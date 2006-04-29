@@ -27,6 +27,8 @@ Change log:
 #define KERVER	"26"
 #define DRIVER_RELEASE_VERSION		KERVER"318.p4"
 
+#define FPNUM "14"
+
 const char driver_version[]  = 
 	"COMM-USB8388-%s-" DRIVER_RELEASE_VERSION
 	"-("

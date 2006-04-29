@@ -42,8 +42,8 @@ Change log:
 		Local Variables
 ********************************************************/
 
-static char *helper_name=NULL;
-static char *fw_name=NULL;
+char *helper_name=NULL;
+char *fw_name=NULL;
 
 module_param(helper_name, charp, 0644);
 module_param(fw_name, charp, 0644);

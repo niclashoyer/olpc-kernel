@@ -19,7 +19,7 @@
 #
 
 # Path to the top directory of the wlan distribution
-PATH_TO_TOP = ../..
+PATH_TO_TOP = ..
 
 # Determine how we should copy things to the install directory
 ABSPATH := $(filter /%, $(INSTALLDIR))
@@ -33,7 +33,7 @@ endif
 CFLAGS := $(filter-out -D__%, $(CFLAGS))
 
 # Add the wlan driver directory to the preprocessor include path
-CFLAGS +=  -I$(PATH_TO_TOP)/wlan
+CFLAGS +=  -I$(PATH_TO_TOP)/
 
 #
 # List of application executables to create

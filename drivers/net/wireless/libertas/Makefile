@@ -1,4 +1,3 @@
-
 usb8xxx-objs := wlan_main.o wlan_fw.o wlan_wext.o \
 		wlan_rx.o wlan_tx.o \
 		wlan_cmd.o wlan_cmdresp.o \

@@ -23,8 +23,9 @@ Change log:
 	10/04/05: Add Doxygen format comments
 	
 ********************************************************/
-#include "../release_version.h"
 
+#define KERVER	"26"
+#define DRIVER_RELEASE_VERSION		KERVER"318.p4"
 
 const char driver_version[]  = 
 	"COMM-USB8388-%s-" DRIVER_RELEASE_VERSION

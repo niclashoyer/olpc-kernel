@@ -40,8 +40,8 @@ Change log:
 u8 *helper_name=NULL;
 u8 *fw_name=NULL;
 
-MODULE_PARM( helper_name, "s");
-MODULE_PARM( fw_name, "s" );
+MODULE_PARM(helper_name, "s");
+MODULE_PARM(fw_name, "s" );
 
 
 /********************************************************

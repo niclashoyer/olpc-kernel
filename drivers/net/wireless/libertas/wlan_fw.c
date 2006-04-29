@@ -28,21 +28,25 @@ Change log:
 
 ********************************************************/
 
-#include	"include.h"
-#include <linux/vmalloc.h>
+#include <linux/module.h>
+#include <linux/moduleparam.h>
+#include <linux/config.h>
 
-#include	<linux/firmware.h>
+#include <linux/vmalloc.h>
+#include <linux/firmware.h>
+#include <linux/version.h>
+
+#include "include.h"
 
 /********************************************************
 		Local Variables
 ********************************************************/
 
-u8 *helper_name=NULL;
-u8 *fw_name=NULL;
+static char *helper_name=NULL;
+static char *fw_name=NULL;
 
-MODULE_PARM(helper_name, "s");
-MODULE_PARM(fw_name, "s" );
-
+module_param(helper_name, charp, 0644);
+module_param(fw_name, charp, 0644);
 
 /********************************************************
 		Global Variables

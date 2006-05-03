@@ -25,9 +25,9 @@ typedef struct __WLAN_DRV_TIMER
 	struct timer_list 	tl;
 	void			(*timer_function)(void *context);
 	void			*function_context;
-	UINT 			time_period;
-	BOOLEAN 		timer_is_periodic;
-	BOOLEAN 		timer_is_canceled;
+	unsigned int		time_period;
+	u8			timer_is_periodic;
+	u8			timer_is_canceled;
 } __ATTRIB_PACK__ WLAN_DRV_TIMER, *PWLAN_DRV_TIMER;
 
 static inline void TimerHandler(unsigned long fcontext)

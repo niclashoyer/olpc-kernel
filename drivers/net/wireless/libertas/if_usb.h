@@ -78,9 +78,9 @@ struct usb_card_rec
 	u8			FwDnldOver;
 	u8			FWFinalBlk;
 
-	BOOLEAN		tx_urb_pending;
-	BOOLEAN		rx_urb_pending;
-	BOOLEAN		rx_urb_recall;
+	u8			tx_urb_pending;
+	u8			rx_urb_pending;
+	u8			rx_urb_recall;
 } ;
 
 typedef void *	(*usb_notifier_fn_add) (struct usb_card_rec *);

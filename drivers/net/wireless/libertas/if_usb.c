@@ -53,8 +53,8 @@ Change log:
 static wlan_private *pwlanpriv;
 static struct usb_card_rec usb_cardp;
 const char usbdriver_name[] = "usb8xxx"; 
-static u8	usb_int_cause = 0;
-BOOLEAN		usb_fw_ready = TRUE;
+static u8 usb_int_cause = 0;
+u8 usb_fw_ready = TRUE;
 
 /** struct This structure contains the device signature */
 struct usb_device_id if_usb_table[] = {

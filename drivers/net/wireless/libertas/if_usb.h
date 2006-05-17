@@ -115,8 +115,8 @@ typedef struct _FWData {
 
 /** FWSyncHeader */
 typedef struct _FWSyncHeader {
-	u32		Cmd __ATTRIB_ALIGN__;
-	u32		SeqNum __ATTRIB_ALIGN__;
+	u32		Cmd __attribute__((aligned(4)));
+	u32		SeqNum __attribute__((aligned(4)));
 } __attribute__ ((packed)) FWSyncHeader;
 
 #define REQ_TYPE	0 /* for compilation only */

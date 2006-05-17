@@ -116,7 +116,7 @@ typedef struct _CmdCtrlNode {
 	/* wait queue */
 	u16 CmdWaitQWoken;
 	wait_queue_head_t cmdwait_q __ATTRIB_ALIGN__;
-} __ATTRIB_PACK__ CmdCtrlNode, *PCmdCtrlNode;
+} __attribute__ ((packed)) CmdCtrlNode, *PCmdCtrlNode;
 
 #endif
 
@@ -138,7 +138,7 @@ typedef struct _WLAN_802_11_KEY {
 	WLAN_802_11_MAC_ADDRESS BSSID;
 	WLAN_802_11_KEY_RSC KeyRSC;
 	u8 KeyMaterial[MRVL_MAX_KEY_WPA_KEY_LENGTH];
-} __ATTRIB_PACK__ WLAN_802_11_KEY, *PWLAN_802_11_KEY;
+} __attribute__ ((packed)) WLAN_802_11_KEY, *PWLAN_802_11_KEY;
 
 /* MRVL_WPA_KEY */
 typedef struct _MRVL_WPA_KEY {
@@ -179,7 +179,7 @@ typedef struct _WLAN_802_11_WEP {
 
 	/* variable length depending on above field */
 	u8 KeyMaterial[1];
-} __ATTRIB_PACK__ WLAN_802_11_WEP, *PWLAN_802_11_WEP;
+} __attribute__ ((packed)) WLAN_802_11_WEP, *PWLAN_802_11_WEP;
 
 /* WLAN_802_11_SSID */
 typedef struct _WLAN_802_11_SSID {
@@ -283,13 +283,13 @@ typedef struct _HostCmd_DS_GET_HW_SPEC {
 
 	/*FW/HW Capability */
 	u32 fwCapInfo;
-} __ATTRIB_PACK__ HostCmd_DS_GET_HW_SPEC, *PHostCmd_DS_GET_HW_SPEC;
+} __attribute__ ((packed)) HostCmd_DS_GET_HW_SPEC, *PHostCmd_DS_GET_HW_SPEC;
 
 /* HostCmd_CMD_EEPROM_UPDATE */
 typedef struct _HostCmd_DS_EEPROM_UPDATE {
 	u16 Action;
 	u32 Value;
-} __ATTRIB_PACK__ HostCmd_DS_EEPROM_UPDATE, *PHostCmd_DS_EEPROM_UPDATE;
+} __attribute__ ((packed)) HostCmd_DS_EEPROM_UPDATE, *PHostCmd_DS_EEPROM_UPDATE;
 
 /* HostCmd_CMD_802_11_RESET */
 typedef struct _HostCmd_DS_802_11_RESET {
@@ -387,7 +387,7 @@ typedef struct _HostCmd_DS_802_11_ASSOCIATE {
 	MrvlIEtypes_SsParamSet_t SsParamSet;
 	MrvlIEtypes_RatesParamSet_t RatesParamSet;
 #endif
-} __ATTRIB_PACK__ HostCmd_DS_802_11_ASSOCIATE, *PHostCmd_DS_802_11_ASSOCIATE;
+} __attribute__ ((packed)) HostCmd_DS_802_11_ASSOCIATE, *PHostCmd_DS_802_11_ASSOCIATE;
 
 /* HostCmd_CMD_802_11_DISASSOCIATE */
 typedef struct _HostCmd_DS_802_11_DISASSOCIATE {
@@ -398,7 +398,7 @@ typedef struct _HostCmd_DS_802_11_DISASSOCIATE {
 /* HostCmd_RET_802_11_ASSOCIATE */
 typedef struct {
 	IEEEtypes_AssocRsp_t assocRsp;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_ASSOCIATE_RSP;
+} __attribute__ ((packed)) HostCmd_DS_802_11_ASSOCIATE_RSP;
 
 /* HostCmd_RET_802_11_AD_HOC_JOIN */
 typedef struct _HostCmd_DS_802_11_AD_HOC_RESULT {
@@ -666,7 +666,7 @@ typedef struct _HostCmd_DS_802_11_AD_HOC_START {
 	IEEEtypes_CapInfo_t Cap;
 	u8 DataRate[HOSTCMD_SUPPORTED_RATES];
 	u8 tlv_memory_size_pad[100];
-} __ATTRIB_PACK__ HostCmd_DS_802_11_AD_HOC_START,
+} __attribute__ ((packed)) HostCmd_DS_802_11_AD_HOC_START,
 	*PHostCmd_DS_802_11_AD_HOC_START;
 
 /* AdHoc_BssDesc_t */
@@ -687,7 +687,7 @@ typedef struct _AdHoc_BssDesc_t {
 	 * Adhoc join command and will cause a binary layout mismatch with 
 	 * the firmware 
 	 */
-} __ATTRIB_PACK__ AdHoc_BssDesc_t;
+} __attribute__ ((packed)) AdHoc_BssDesc_t;
 
 /* HostCmd_DS_802_11_AD_HOC_JOIN */
 typedef struct _HostCmd_DS_802_11_AD_HOC_JOIN {
@@ -695,7 +695,7 @@ typedef struct _HostCmd_DS_802_11_AD_HOC_JOIN {
 	u16 FailTimeOut;
 	u16 ProbeDelay;
 
-} __ATTRIB_PACK__ HostCmd_DS_802_11_AD_HOC_JOIN,
+} __attribute__ ((packed)) HostCmd_DS_802_11_AD_HOC_JOIN,
 	*PHostCmd_DS_802_11_AD_HOC_JOIN;
 
 /* HostCmd_DS_802_11_ENABLE_RSN */
@@ -823,7 +823,7 @@ typedef struct _MrvlIEtype_KeyParamSet_t {
 typedef struct _HostCmd_DS_802_11_KEY_MATERIAL {
 	u16 Action;
 	MrvlIEtype_KeyParamSet_t KeyParamSet;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_KEY_MATERIAL,
+} __attribute__ ((packed)) HostCmd_DS_802_11_KEY_MATERIAL,
 	*PHostCmd_DS_802_11_KEY_MATERIAL;
 
 /* HostCmd_DS_802_11_EEPROM_ACCESS */
@@ -834,7 +834,7 @@ typedef struct _HostCmd_DS_802_11_EEPROM_ACCESS {
 	u16 Offset;
 	u16 ByteCount;
 	u8 Value;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_EEPROM_ACCESS,
+} __attribute__ ((packed)) HostCmd_DS_802_11_EEPROM_ACCESS,
 	*pHostCmd_DS_802_11_EEPROM_ACCESS;
 
 /* HostCmd_DS_802_11_TPC_CFG */
@@ -845,14 +845,14 @@ typedef struct _HostCmd_DS_802_11_TPC_CFG {
 	s8 P1;
 	s8 P2;
 	u8 UseSNR;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_TPC_CFG;
+} __attribute__ ((packed)) HostCmd_DS_802_11_TPC_CFG;
 
 /* HostCmd_DS_802_11_LED_CTRL */
 typedef struct _HostCmd_DS_802_11_LED_CTRL {
 	u16 Action;
 	u16 NumLed;
 	u8 data[256];
-} __ATTRIB_PACK__ HostCmd_DS_802_11_LED_CTRL;
+} __attribute__ ((packed)) HostCmd_DS_802_11_LED_CTRL;
 
 /** HostCmd_DS_802_11_PWR_CFG */
 typedef struct _HostCmd_DS_802_11_PWR_CFG {
@@ -861,7 +861,7 @@ typedef struct _HostCmd_DS_802_11_PWR_CFG {
 	s8 PA_P0;
 	s8 PA_P1;
 	s8 PA_P2;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_PWR_CFG;
+} __attribute__ ((packed)) HostCmd_DS_802_11_PWR_CFG;
 
 /* HostCmd_DS_802_11_AFC */
 typedef struct _HostCmd_DS_802_11_AFC {
@@ -876,7 +876,7 @@ typedef struct _HostCmd_DS_802_11_AFC {
 			s16 carrier_offset;
 		} manual_mode;
 	} b;
-} __ATTRIB_PACK__ HostCmd_DS_802_11_AFC;
+} __attribute__ ((packed)) HostCmd_DS_802_11_AFC;
 
 #define afc_data b.data
 #define afc_thre b.auto_mode.threshold
@@ -886,11 +886,11 @@ typedef struct _HostCmd_DS_802_11_AFC {
 
 typedef struct _HostCmd_TX_RATE_QUERY {
 	u16 TxRate;
-} __ATTRIB_PACK__ HostCmd_TX_RATE_QUERY, *PHostCmd_TX_RATE_QUERY;
+} __attribute__ ((packed)) HostCmd_TX_RATE_QUERY, *PHostCmd_TX_RATE_QUERY;
 
 typedef struct {
 	u64 TsfValue;
-} __ATTRIB_PACK__ HostCmd_DS_GET_TSF;
+} __attribute__ ((packed)) HostCmd_DS_GET_TSF;
 
 /* _HostCmd_DS_COMMAND*/
 struct _HostCmd_DS_COMMAND {
@@ -955,6 +955,6 @@ struct _HostCmd_DS_COMMAND {
 		HostCmd_TX_RATE_QUERY txrate;
 		HostCmd_DS_GET_TSF gettsf;
 	} params;
-} __ATTRIB_PACK__;
+} __attribute__ ((packed));
 
 #endif

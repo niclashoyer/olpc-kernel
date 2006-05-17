@@ -246,7 +246,7 @@ typedef struct _wlan_ioctl_sleep_params_config  {
 	u8		CalControl;	
 	u8		ExtSleepClk;	
 	u16		Reserved;
-} __ATTRIB_PACK__ wlan_ioctl_sleep_params_config,
+} __attribute__ ((packed)) wlan_ioctl_sleep_params_config,
 	*pwlan_ioctl_sleep_params_config;
 
 /** BCA TIME SHARE */
@@ -259,13 +259,13 @@ typedef struct _wlan_ioctl_bca_timeshare_config {
 	u32 	 	TimeShareInterval; 
  	/** PTA arbiter time in msec */	
 	u32	 	BTTime;
-} __ATTRIB_PACK__ wlan_ioctl_bca_timeshare_config,
+} __attribute__ ((packed)) wlan_ioctl_bca_timeshare_config,
 	*pwlan_ioctl_bca_timeshare_config;
 
 typedef struct _wlan_ioctl_reassociation_info {
     u8 CurrentBSSID[6];
     u8 DesiredBSSID[6];
     char DesiredSSID[IW_ESSID_MAX_SIZE + 1];
-} __ATTRIB_PACK__ wlan_ioctl_reassociation_info;
+} __attribute__ ((packed)) wlan_ioctl_reassociation_info;
 
 #endif /* _WLAN_WEXT_H_ */

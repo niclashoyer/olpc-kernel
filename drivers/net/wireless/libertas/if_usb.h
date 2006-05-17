@@ -103,7 +103,7 @@ typedef struct _FWHeader {
 	u32	BaseAddr;
 	u32	DataLength;
 	u32	CRC;
-} __ATTRIB_PACK__ FWHeader, *pFWHeader;
+} __attribute__ ((packed)) FWHeader, *pFWHeader;
 
 #define FW_MAX_DATA_BLK_SIZE	600
 /** FWData */
@@ -111,13 +111,13 @@ typedef struct _FWData {
 	FWHeader	fwheader;
 	u32		SeqNum;
 	u8		data[FW_MAX_DATA_BLK_SIZE];
-} __ATTRIB_PACK__ FWData, pFWData;
+} __attribute__ ((packed)) FWData, pFWData;
 
 /** FWSyncHeader */
 typedef struct _FWSyncHeader {
 	u32		Cmd __ATTRIB_ALIGN__;
 	u32		SeqNum __ATTRIB_ALIGN__;
-} __ATTRIB_PACK__ FWSyncHeader;
+} __attribute__ ((packed)) FWSyncHeader;
 
 #define REQ_TYPE	0 /* for compilation only */
 #define REQ_CTRL	0 /* for compilation only */

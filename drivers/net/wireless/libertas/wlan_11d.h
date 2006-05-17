@@ -50,28 +50,28 @@ typedef struct _IEEEtypes_SubbandSet {
 	u8	FirstChan;
 	u8	NoOfChan;
 	u8	MaxTxPwr;	
-} __ATTRIB_PACK__ IEEEtypes_SubbandSet_t;
+} __attribute__ ((packed)) IEEEtypes_SubbandSet_t;
 
 typedef struct _IEEEtypes_CountryInfoSet {
 	u8	ElementId;
 	u8	Len;
 	u8	CountryCode[COUNTRY_CODE_LEN];
 	IEEEtypes_SubbandSet_t	Subband[1];
-} __ATTRIB_PACK__ IEEEtypes_CountryInfoSet_t;
+} __attribute__ ((packed)) IEEEtypes_CountryInfoSet_t;
 
 typedef struct _IEEEtypes_CountryInfoFullSet {
 	u8	ElementId;
 	u8	Len;
 	u8	CountryCode[COUNTRY_CODE_LEN];
 	IEEEtypes_SubbandSet_t	Subband[MRVDRV_MAX_SUBBAND_802_11D];
-} __ATTRIB_PACK__ IEEEtypes_CountryInfoFullSet_t;
+} __attribute__ ((packed)) IEEEtypes_CountryInfoFullSet_t;
 
 
 typedef struct _MrvlIEtypes_DomainParamSet {
 	MrvlIEtypesHeader_t	Header;
 	u8			CountryCode[COUNTRY_CODE_LEN];
  	IEEEtypes_SubbandSet_t	Subband[1];
-} __ATTRIB_PACK__ MrvlIEtypes_DomainParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_DomainParamSet_t;
 
 
 
@@ -79,14 +79,14 @@ typedef struct _MrvlIEtypes_DomainParamSet {
 typedef struct _HostCmd_DS_802_11D_DOMAIN_INFO {
 	u16	Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
-} __ATTRIB_PACK__ HostCmd_DS_802_11D_DOMAIN_INFO, 
+} __attribute__ ((packed)) HostCmd_DS_802_11D_DOMAIN_INFO, 
 	*PHostCmd_DS_802_11D_DOMAIN_INFO;
 
 /** Define data structure for HostCmd_RET_802_11D_DOMAIN_INFO */
 typedef struct _HostCmd_DS_802_11D_DOMAIN_INFO_RSP {
 	u16	Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
-} __ATTRIB_PACK__ HostCmd_DS_802_11D_DOMAIN_INFO_RSP, 
+} __attribute__ ((packed)) HostCmd_DS_802_11D_DOMAIN_INFO_RSP, 
 	*PHostCmd_DS_802_11D_DOMIAN_INFO_RSP;
 
 /** domain regulatory information */
@@ -103,7 +103,7 @@ typedef struct _wlan_802_11d_domain_reg
 typedef struct  _chan_power_11d {
 	u8 chan;
 	u8 pwr;
-} __ATTRIB_PACK__ chan_power_11d_t;
+} __attribute__ ((packed)) chan_power_11d_t;
 
 typedef struct  _parsed_region_chan_11d {
 	u8 			band;
@@ -111,7 +111,7 @@ typedef struct  _parsed_region_chan_11d {
 	s8 			CountryCode[COUNTRY_CODE_LEN];
 	chan_power_11d_t 	chanPwr[MAX_NO_OF_CHAN];
 	u8 			NoOfChan;
-} __ATTRIB_PACK__ parsed_region_chan_11d_t;
+} __attribute__ ((packed)) parsed_region_chan_11d_t;
 
 /** Data for state machine */
 typedef struct _wlan_802_11d_state {

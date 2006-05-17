@@ -53,7 +53,7 @@ typedef enum _IEEEtypes_ElementId_e {
     WPA2_IE = 48,
     
     EXTRA_IE = 133,
-} __ATTRIB_PACK__ IEEEtypes_ElementId_e;
+} __attribute__ ((packed)) IEEEtypes_ElementId_e;
 
 
 #define CAPINFO_MASK    (~( W_BIT_15 | W_BIT_14 |               \
@@ -75,7 +75,7 @@ typedef struct _IEEEtypes_CapInfo_t {
 	u8	Rsvrd2:1;
 	u8	DSSSOFDM:1;
 	u8	Rsrvd1:2;
-} __ATTRIB_PACK__ IEEEtypes_CapInfo_t;
+} __attribute__ ((packed)) IEEEtypes_CapInfo_t;
 
 
 /** IEEEtypes_CfParamSet_t */
@@ -86,19 +86,19 @@ typedef struct _IEEEtypes_CfParamSet_t {
 	u8	CfpPeriod;
 	u16	CfpMaxDuration;
 	u16	CfpDurationRemaining;
-} __ATTRIB_PACK__ IEEEtypes_CfParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_CfParamSet_t;
 
 typedef struct IEEEtypes_IbssParamSet_t {
 	u8	ElementId;
 	u8	Len;
 	u16	AtimWindow;
-} __ATTRIB_PACK__ IEEEtypes_IbssParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_IbssParamSet_t;
 
 /** IEEEtypes_SsParamSet_t */
 typedef union _IEEEtypes_SsParamSet_t {
 	IEEEtypes_CfParamSet_t		CfParamSet;
 	IEEEtypes_IbssParamSet_t	IbssParamSet;
-} __ATTRIB_PACK__ IEEEtypes_SsParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_SsParamSet_t;
 
 /** IEEEtypes_FhParamSet_t */
 typedef struct _IEEEtypes_FhParamSet_t {
@@ -108,19 +108,19 @@ typedef struct _IEEEtypes_FhParamSet_t {
 	u8	HopSet;
 	u8	HopPattern;
 	u8	HopIndex;
-} __ATTRIB_PACK__ IEEEtypes_FhParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_FhParamSet_t;
 
 typedef struct _IEEEtypes_DsParamSet_t {
 	u8	ElementId;
 	u8	Len;
 	u8	CurrentChan;
-} __ATTRIB_PACK__ IEEEtypes_DsParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_DsParamSet_t;
 
 /** IEEEtypes_DsParamSet_t */
 typedef union IEEEtypes_PhyParamSet_t {
 	IEEEtypes_FhParamSet_t	FhParamSet;
 	IEEEtypes_DsParamSet_t	DsParamSet;
-} __ATTRIB_PACK__ IEEEtypes_PhyParamSet_t;
+} __attribute__ ((packed)) IEEEtypes_PhyParamSet_t;
 
 typedef u16 IEEEtypes_AId_t;
 typedef u16 IEEEtypes_StatusCode_t;
@@ -130,7 +130,7 @@ typedef struct {
     IEEEtypes_StatusCode_t StatusCode;
     IEEEtypes_AId_t AId;
     u8 IEBuffer[1];
-} __ATTRIB_PACK__ IEEEtypes_AssocRsp_t;
+} __attribute__ ((packed)) IEEEtypes_AssocRsp_t;
 
 /** TLV  type ID definition */
 #define PROPRIETARY_TLV_BASE_ID		0x0100
@@ -176,39 +176,39 @@ typedef struct {
 typedef struct _MrvlIEtypesHeader {
 	u16	Type;
 	u16	Len;
-} __ATTRIB_PACK__ MrvlIEtypesHeader_t;
+} __attribute__ ((packed)) MrvlIEtypesHeader_t;
 
 /** MrvlIEtypes_Data_t */
 typedef struct 	_MrvlIEtypes_Data_t {
 	MrvlIEtypesHeader_t	Header;
 	u8	Data[1];
-} __ATTRIB_PACK__ MrvlIEtypes_Data_t;
+} __attribute__ ((packed)) MrvlIEtypes_Data_t;
 
 /** MrvlIEtypes_RatesParamSet_t */
 typedef struct 	_MrvlIEtypes_RatesParamSet_t {
 	MrvlIEtypesHeader_t	Header;
 	u8	Rates[1];
-} __ATTRIB_PACK__ MrvlIEtypes_RatesParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_RatesParamSet_t;
 
 /** MrvlIEtypes_SsIdParamSet_t */
 typedef struct 	_MrvlIEtypes_SsIdParamSet_t {
 	MrvlIEtypesHeader_t	Header;
 	u8	SsId[1];
-} __ATTRIB_PACK__ MrvlIEtypes_SsIdParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_SsIdParamSet_t;
 
 /** MrvlIEtypes_WildCardSsIdParamSet_t */
 typedef struct 	_MrvlIEtypes_WildCardSsIdParamSet_t {
 	MrvlIEtypesHeader_t	Header;
 	u8  MaxSsidLength;
 	u8	SsId[1];
-} __ATTRIB_PACK__ MrvlIEtypes_WildCardSsIdParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_WildCardSsIdParamSet_t;
 
 /** ChanScanMode_t */
 typedef struct {
 	u8 PassiveScan     : 1;
 	u8 DisableChanFilt : 1;
 	u8 Reserved_2_7    : 6;
-} __ATTRIB_PACK__ ChanScanMode_t;
+} __attribute__ ((packed)) ChanScanMode_t;
 
 /** ChanScanParamSet_t */
 typedef struct _ChanScanParamSet_t{
@@ -217,13 +217,13 @@ typedef struct _ChanScanParamSet_t{
 	ChanScanMode_t ChanScanMode;
 	u16            MinScanTime;
 	u16            MaxScanTime;
-} __ATTRIB_PACK__ ChanScanParamSet_t;
+} __attribute__ ((packed)) ChanScanParamSet_t;
 
 /** MrvlIEtypes_ChanListParamSet_t */
 typedef struct 	_MrvlIEtypes_ChanListParamSet_t {
 	MrvlIEtypesHeader_t	Header;
 	ChanScanParamSet_t 	ChanScanParam[1];
-} __ATTRIB_PACK__ MrvlIEtypes_ChanListParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_ChanListParamSet_t;
 
 /** CfParamSet_t */
 typedef struct _CfParamSet_t {
@@ -231,12 +231,12 @@ typedef struct _CfParamSet_t {
 	u8	CfpPeriod;
 	u16	CfpMaxDuration;
 	u16	CfpDurationRemaining;
-} __ATTRIB_PACK__ CfParamSet_t;
+} __attribute__ ((packed)) CfParamSet_t;
 
 /** IbssParamSet_t */
 typedef struct _IbssParamSet_t {
 	u16	AtimWindow;
-} __ATTRIB_PACK__ IbssParamSet_t;
+} __attribute__ ((packed)) IbssParamSet_t;
 
 /** MrvlIEtypes_SsParamSet_t */
 typedef struct _MrvlIEtypes_SsParamSet_t {
@@ -245,7 +245,7 @@ typedef struct _MrvlIEtypes_SsParamSet_t {
 		CfParamSet_t	CfParamSet[1];
 		IbssParamSet_t	IbssParamSet[1];
 	} cf_ibss;
-} __ATTRIB_PACK__ MrvlIEtypes_SsParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_SsParamSet_t;
 
 /** FhParamSet_t */
 typedef struct _FhParamSet_t {
@@ -253,12 +253,12 @@ typedef struct _FhParamSet_t {
 	u8	HopSet;
 	u8	HopPattern;
 	u8	HopIndex;
-} __ATTRIB_PACK__ FhParamSet_t;
+} __attribute__ ((packed)) FhParamSet_t;
 
 /** DsParamSet_t */
 typedef struct _DsParamSet_t {
 	u8	CurrentChan;
-} __ATTRIB_PACK__ DsParamSet_t;
+} __attribute__ ((packed)) DsParamSet_t;
 
 /** MrvlIEtypes_PhyParamSet_t */
 typedef struct _MrvlIEtypes_PhyParamSet_t {
@@ -267,84 +267,84 @@ typedef struct _MrvlIEtypes_PhyParamSet_t {
 		FhParamSet_t	FhParamSet[1];
 		DsParamSet_t	DsParamSet[1];
 	} fh_ds;
-} __ATTRIB_PACK__ MrvlIEtypes_PhyParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_PhyParamSet_t;
 
 
 /** MrvlIEtypes_RsnParamSet_t */
 typedef struct 	_MrvlIEtypes_RsnParamSet_t {
 	MrvlIEtypesHeader_t	Header;
 	u8	RsnIE[1];
-} __ATTRIB_PACK__ MrvlIEtypes_RsnParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_RsnParamSet_t;
 
 
 typedef struct {
 	MrvlIEtypesHeader_t	Header;
     u64 tsfTable[1];
-} __ATTRIB_PACK__ MrvlIEtypes_TsfTimestamp_t;
+} __attribute__ ((packed)) MrvlIEtypes_TsfTimestamp_t;
 
 /**  Local Power Capability */
 typedef struct _MrvlIEtypes_PowerCapability_t {
 	MrvlIEtypesHeader_t	Header;
 	s8 	MinPower;
 	s8	MaxPower;
-} __ATTRIB_PACK__ MrvlIEtypes_PowerCapability_t;
+} __attribute__ ((packed)) MrvlIEtypes_PowerCapability_t;
 
 /** MrvlIEtypes_RssiParamSet_t */
 typedef struct _MrvlIEtypes_RssiThreshold_t {
 	MrvlIEtypesHeader_t	Header;
 	u8			RSSIValue;
 	u8			RSSIFreq;
-} __ATTRIB_PACK__ MrvlIEtypes_RssiParamSet_t;
+} __attribute__ ((packed)) MrvlIEtypes_RssiParamSet_t;
 
 /** MrvlIEtypes_SnrThreshold_t */
 typedef struct _MrvlIEtypes_SnrThreshold_t {
 	MrvlIEtypesHeader_t	Header;
 	u8			SNRValue;
 	u8			SNRFreq;
-} __ATTRIB_PACK__ MrvlIEtypes_SnrThreshold_t;
+} __attribute__ ((packed)) MrvlIEtypes_SnrThreshold_t;
 
 /** MrvlIEtypes_FailureCount_t */
 typedef struct _MrvlIEtypes_FailureCount_t {
 	MrvlIEtypesHeader_t	Header;
 	u8			FailValue;
 	u8			FailFreq;
-} __ATTRIB_PACK__ MrvlIEtypes_FailureCount_t;
+} __attribute__ ((packed)) MrvlIEtypes_FailureCount_t;
 
 /** MrvlIEtypes_BeaconsMissed_t */
 typedef struct _MrvlIEtypes_BeaconsMissed_t {
 	MrvlIEtypesHeader_t	Header;
 	u8			BeaconMissed;
 	u8			Reserved;
-} __ATTRIB_PACK__ MrvlIEtypes_BeaconsMissed_t;
+} __attribute__ ((packed)) MrvlIEtypes_BeaconsMissed_t;
 
 /** MrvlIEtypes_NumProbes_t */
 typedef struct 	_MrvlIEtypes_NumProbes_t {
 	MrvlIEtypesHeader_t	Header;
 	u16 			NumProbes;
-} __ATTRIB_PACK__ MrvlIEtypes_NumProbes_t;
+} __attribute__ ((packed)) MrvlIEtypes_NumProbes_t;
 
 /** MrvlIEtypes_BcastProbe_t */
 typedef struct 	_MrvlIEtypes_BcastProbe_t {
 	MrvlIEtypesHeader_t	Header;
 	u16 			BcastProbe;
-} __ATTRIB_PACK__ MrvlIEtypes_BcastProbe_t;
+} __attribute__ ((packed)) MrvlIEtypes_BcastProbe_t;
 
 /** MrvlIEtypes_NumSSIDProbe_t */
 typedef struct 	_MrvlIEtypes_NumSSIDProbe_t {
 	MrvlIEtypesHeader_t	Header;
 	u16 			NumSSIDProbe;
-} __ATTRIB_PACK__ MrvlIEtypes_NumSSIDProbe_t;
+} __attribute__ ((packed)) MrvlIEtypes_NumSSIDProbe_t;
 
 typedef struct {
   u8 Led;
   u8 Pin;
-} __ATTRIB_PACK__ Led_Pin;
+} __attribute__ ((packed)) Led_Pin;
 
 /** MrvlIEtypes_LedGpio_t */
 typedef struct 	_MrvlIEtypes_LedGpio_t {
 	MrvlIEtypesHeader_t	Header;
 	Led_Pin			LedPin[1];
-} __ATTRIB_PACK__ MrvlIEtypes_LedGpio_t;
+} __attribute__ ((packed)) MrvlIEtypes_LedGpio_t;
 
 
 #endif /* _WLAN_TYPES_ */

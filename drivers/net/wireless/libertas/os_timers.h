@@ -28,7 +28,7 @@ typedef struct __WLAN_DRV_TIMER
 	unsigned int		time_period;
 	u8			timer_is_periodic;
 	u8			timer_is_canceled;
-} __ATTRIB_PACK__ WLAN_DRV_TIMER, *PWLAN_DRV_TIMER;
+} __attribute__ ((packed)) WLAN_DRV_TIMER, *PWLAN_DRV_TIMER;
 
 static inline void TimerHandler(unsigned long fcontext)
 {

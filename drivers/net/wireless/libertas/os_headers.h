@@ -24,10 +24,6 @@
 #define __ATTRIB_ALIGN__ __attribute__((aligned(4)))
 #endif
 
-#ifndef __ATTRIB_PACK__
-#define __ATTRIB_PACK__ __attribute__ ((packed))
-#endif
-
 /* Linux header files */
 #include        <linux/kernel.h>
 #include        <linux/module.h>

@@ -37,7 +37,7 @@ typedef struct
     u8  src_addr[6];
     u16 h803_len;
 
-} __ATTRIB_PACK__ Eth803Hdr_t;
+} __attribute__ ((packed)) Eth803Hdr_t;
 
 typedef struct
 {
@@ -47,7 +47,7 @@ typedef struct
     u8  snap_oui[3];
     u16 snap_type;
 
-} __ATTRIB_PACK__ Rfc1042Hdr_t;
+} __attribute__ ((packed)) Rfc1042Hdr_t;
 
 typedef struct
 {
@@ -55,7 +55,7 @@ typedef struct
     Eth803Hdr_t  eth803_hdr;
     Rfc1042Hdr_t rfc1042_hdr;
 
-} __ATTRIB_PACK__ RxPacketHdr_t;
+} __attribute__ ((packed)) RxPacketHdr_t;
 
 typedef struct
 {
@@ -63,14 +63,14 @@ typedef struct
     u8  src_addr[6];
     u16 ethertype;
 
-} __ATTRIB_PACK__ EthII_Hdr_t; 
+} __attribute__ ((packed)) EthII_Hdr_t; 
 
 typedef struct
 {
     RxPD         rx_pd;
     void*        eth80211_hdr;
 
-} __ATTRIB_PACK__ Rx80211PacketHdr_t;
+} __attribute__ ((packed)) Rx80211PacketHdr_t;
 
 typedef struct
 {
@@ -83,7 +83,7 @@ typedef struct
     u8           antsignal;
     u16          rx_flags;
     //u8           pad[IEEE80211_RADIOTAP_HDRLEN - 18];
-} __ATTRIB_PACK__ RxRadiotapHdr_t;
+} __attribute__ ((packed)) RxRadiotapHdr_t;
 
 #define RX_RADIOTAP_PRESENT (   \
 		(1 << IEEE80211_RADIOTAP_FLAGS)   | \

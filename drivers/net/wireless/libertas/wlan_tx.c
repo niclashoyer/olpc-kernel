@@ -40,7 +40,7 @@ typedef struct
     u8           rts_retries;
     u8           data_retries;
     //u8           pad[IEEE80211_RADIOTAP_HDRLEN - 12];
-} __ATTRIB_PACK__ TxRadiotapHdr_t;
+} __attribute__ ((packed)) TxRadiotapHdr_t;
 
 #define TX_RADIOTAP_PRESENT (   \
 		(1 << IEEE80211_RADIOTAP_RATE)    | \
@@ -55,7 +55,7 @@ typedef struct
     u8  src_addr[6];
     u16 ethertype;
 
-} __ATTRIB_PACK__ EthII_Hdr_t;
+} __attribute__ ((packed)) EthII_Hdr_t;
 
 #define IEEE80211_FC_VERSION_MASK    0x0003
 #define IEEE80211_FC_TYPE_MASK       0x000c
@@ -80,7 +80,7 @@ typedef struct
     u16  SeqControl;
     u8  address4[6];
 
-} __ATTRIB_PACK__ IEEE80211_Hdr_t;
+} __attribute__ ((packed)) IEEE80211_Hdr_t;
 
 
 /********************************************************

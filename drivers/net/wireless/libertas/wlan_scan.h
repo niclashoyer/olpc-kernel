@@ -158,7 +158,7 @@ typedef struct {
      *  @brief Variable number (fixed maximum) of channels to scan up
      */
     wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-} __ATTRIB_PACK__ wlan_ioctl_user_scan_cfg;
+} __attribute__ ((packed)) wlan_ioctl_user_scan_cfg;
 
 /**
  *  @brief Sub-structure passed in wlan_ioctl_get_scan_table_entry for each BSS
@@ -171,7 +171,7 @@ typedef struct {
     u8  channel;    //!< Channel this beacon/probe response was detected
     u8  rssi;       //!< RSSI for the received packet
     u64 networkTSF; //!< TSF value from the firmware at packet reception
-}  __ATTRIB_PACK__ wlan_ioctl_get_scan_table_fixed;
+}  __attribute__ ((packed)) wlan_ioctl_get_scan_table_fixed;
 
 /**
  *  @brief Structure passed in the wlan_ioctl_get_scan_table_info for each
@@ -212,7 +212,7 @@ typedef struct {
      *   - IEEE Infomation Elements; variable number & length per 802.11 spec
      */
     u8  bssInfoBuffer[1];
-}  __ATTRIB_PACK__ wlan_ioctl_get_scan_table_entry;
+}  __attribute__ ((packed)) wlan_ioctl_get_scan_table_entry;
 
 /**
  *  @brief WLAN_GET_SCAN_RESP private IOCTL struct to retrieve the scan table
@@ -233,7 +233,7 @@ typedef struct {
       */
      u8  scan_table_entry_buffer[1];
 
- } __ATTRIB_PACK__ wlan_ioctl_get_scan_table_info;
+ } __attribute__ ((packed)) wlan_ioctl_get_scan_table_info;
 
 /**
  *  @brief Structure used to store information for each beacon/probe response

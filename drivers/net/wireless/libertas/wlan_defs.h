@@ -509,7 +509,6 @@ typedef enum _mv_ms_type{
 
 /* Set of 8 data rates */
 typedef u8 WLAN_802_11_RATES[WLAN_SUPPORTED_RATES]; 
-typedef u8 WLAN_802_11_MAC_ADDRESS[ETH_ALEN];
 
 /* Hardware status codes (OID_GEN_HARDWARE_STATUS). */
 /** WLAN_HARDWARE_STATUS */

@@ -158,7 +158,7 @@ static u8 *wlan_code_2_region( u8 code )
  *  @param NoOfChan   number of channels
  *  @return 	      the NoOfChan-th chan number
 */
-static BOOLEAN wlan_get_chan_11d( u8 band, u8 firstChan, u8 NoOfChan, u8 * chan )
+static u8 wlan_get_chan_11d( u8 band, u8 firstChan, u8 NoOfChan, u8 * chan )
 /*find the NoOfChan-th chan after the firstChan*/
 {
 	u8 i;
@@ -198,7 +198,7 @@ static BOOLEAN wlan_get_chan_11d( u8 band, u8 firstChan, u8 NoOfChan, u8 * chan 
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d_t     
  *  @return 	                TRUE; FALSE
 */
-BOOLEAN wlan_channel_known_11d ( u8 chan,  
+u8 wlan_channel_known_11d ( u8 chan,  
 				parsed_region_chan_11d_t *parsed_region_chan)
 {
 	chan_power_11d_t 	*chanPwr = parsed_region_chan->chanPwr;
@@ -382,7 +382,7 @@ void  wlan_generate_parsed_region_chan_11d(
  *  @param chan                 chan
  *  @return 	                TRUE;FALSE
 */
-BOOLEAN wlan_region_chan_supported_11d( u8 region, u8 band, u8 chan )
+u8 wlan_region_chan_supported_11d( u8 region, u8 band, u8 chan )
 {
 	CHANNEL_FREQ_POWER *cfp;
 	int cfp_no;

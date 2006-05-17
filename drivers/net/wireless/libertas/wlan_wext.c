@@ -1679,7 +1679,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	CHANNEL_FREQ_POWER	*cfp;
 	WLAN_802_11_RATES	rates;
 
-	BOOLEAN		flag = FALSE;
+	u8 flag = FALSE;
 
 	ENTER();
 

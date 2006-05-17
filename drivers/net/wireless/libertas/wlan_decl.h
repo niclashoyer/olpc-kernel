@@ -39,7 +39,7 @@ int SetMacPacketFilter(wlan_private *priv);
 
 int SendNullPacket(wlan_private *priv, u8 pwr_mgmt);
 void SendTxFeedback(wlan_private *priv);
-BOOLEAN CheckLastPacketIndication(wlan_private *priv);
+u8 CheckLastPacketIndication(wlan_private *priv);
 
 
 void Wep_encrypt(wlan_private *priv,  u8* Buf, u32 Len);
@@ -49,7 +49,7 @@ CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private *priv);
 
 void SetCmdCtrlNode(wlan_private * priv,
 	       CmdCtrlNode * pTempNode,
-	       WLAN_OID cmd_oid,
+	       u32 cmd_oid,
 	       u16 wait_option, 
 	       void *pdata_buf);
 
@@ -57,12 +57,12 @@ int PrepareAndSendCommand(wlan_private * priv,
 	       		u16 cmd_no,
 		       	u16 cmd_action,
 		      	u16 wait_option,
-		       	WLAN_OID cmd_oid,
+		       	u32 cmd_oid,
 		      	void *pdata_buf);
 
-void QueueCmd(wlan_adapter *Adapter, CmdCtrlNode *CmdNode, BOOLEAN addtail);
+void QueueCmd(wlan_adapter *Adapter, CmdCtrlNode *CmdNode, u8 addtail);
 
-int SetDeepSleep(wlan_private *priv, BOOLEAN bDeepSleep);
+int SetDeepSleep(wlan_private *priv, u8 bDeepSleep);
 int AllocateCmdBuffer(wlan_private *priv);
 int ExecuteNextCommand(wlan_private *priv);
 int wlan_process_event(wlan_private *priv);

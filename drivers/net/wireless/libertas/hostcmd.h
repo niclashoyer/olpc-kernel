@@ -100,7 +100,7 @@ typedef struct _CmdCtrlNode {
 	u32 Status;
 
 	/* CMD ID */
-	WLAN_OID cmd_oid;
+	u32 cmd_oid;
 
 	/*CMD wait option: wait for finish or no wait */
 	u16 wait_option;
@@ -128,15 +128,13 @@ typedef struct _MRVL_WEP_KEY {
 	u8 KeyMaterial[MRVL_KEY_BUFFER_SIZE_IN_BYTE];
 } MRVL_WEP_KEY, *PMRVL_WEP_KEY;
 
-typedef ULONGLONG WLAN_802_11_KEY_RSC;
-
 /* WLAN_802_11_KEY */
 typedef struct _WLAN_802_11_KEY {
 	u32 Length;
 	u32 KeyIndex;
 	u32 KeyLength;
-	WLAN_802_11_MAC_ADDRESS BSSID;
-	WLAN_802_11_KEY_RSC KeyRSC;
+	u8 BSSID[ETH_ALEN];
+	unsigned long long KeyRSC;
 	u8 KeyMaterial[MRVL_MAX_KEY_WPA_KEY_LENGTH];
 } __attribute__ ((packed)) WLAN_802_11_KEY, *PWLAN_802_11_KEY;
 
@@ -162,9 +160,6 @@ typedef struct _IE_WPA {
 	u8 oui[4];
 	u16 version;
 } IE_WPA, *PIE_WPA;
-
-/* Received Signal Strength Indication in dBm*/
-typedef LONG WLAN_802_11_RSSI;
 
 /* WLAN_802_11_WEP */
 typedef struct _WLAN_802_11_WEP {
@@ -230,7 +225,7 @@ typedef struct _WLAN_802_11_AI_RESFI {
 typedef struct _WLAN_802_11_AI_REQFI {
 	u16 Capabilities;
 	u16 ListenInterval;
-	WLAN_802_11_MAC_ADDRESS CurrentAPAddress;
+	u8  CurrentAPAddress[ETH_ALEN];
 } WLAN_802_11_AI_REQFI, *PWLAN_802_11_AI_REQFI;
 
 /* Define general data structure */

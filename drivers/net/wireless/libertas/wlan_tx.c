@@ -371,10 +371,10 @@ done:
  *
  *  @return 	   TRUE or FALSE
  */
-BOOLEAN CheckLastPacketIndication(wlan_private *priv)
+u8 CheckLastPacketIndication(wlan_private *priv)
 {
 	wlan_adapter 	*Adapter = priv->adapter;
-	BOOLEAN ret = FALSE; 
+	u8 ret = FALSE; 
 	if(Adapter->sleep_period.period == 0)
 		goto done;
 done:	

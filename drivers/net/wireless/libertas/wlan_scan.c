@@ -246,7 +246,7 @@ static int IsNetworkCompatible(wlan_adapter* Adapter, int index, int mode)
  *
  *  @return        TRUE or FALSE
  */
-static BOOLEAN ssid_valid(WLAN_802_11_SSID* pSsid)
+static u8 ssid_valid(WLAN_802_11_SSID* pSsid)
 {
     int ssidIdx;
 
@@ -336,7 +336,7 @@ static void wlan_scan_process_results(wlan_private* priv)
  */
 static void wlan_scan_create_channel_list(wlan_private* priv,
                                           ChanScanParamSet_t* scanChanList,
-                                          BOOLEAN filteredScan)
+                                          u8 filteredScan)
 {
 
     wlan_adapter*       Adapter = priv->adapter;
@@ -460,8 +460,8 @@ void wlan_scan_setup_scan_config(wlan_private* priv,
                                  MrvlIEtypes_ChanListParamSet_t** ppChanTlvOut,
                                  ChanScanParamSet_t* pScanChanList,
                                  int* pMaxChanPerScan,
-                                 BOOLEAN* pFilteredScan,
-                                 BOOLEAN* pScanCurrentOnly)
+                                 u8* pFilteredScan,
+                                 u8* pScanCurrentOnly)
 {
     wlan_adapter*               Adapter           = priv->adapter;
     const u8                    zeroMac[ETH_ALEN] = {0, 0, 0, 0, 0, 0};
@@ -646,7 +646,7 @@ void wlan_scan_setup_scan_config(wlan_private* priv,
  */
 static int wlan_scan_channel_list(wlan_private* priv,
                                   int maxChanPerScan,
-                                  BOOLEAN filteredScan,
+                                  u8 filteredScan,
                                   wlan_scan_cmd_config* pScanCfgOut,
                                   MrvlIEtypes_ChanListParamSet_t* pChanTlvOut,
                                   ChanScanParamSet_t* pScanChanList)
@@ -787,9 +787,9 @@ static int wlan_scan_networks(wlan_private* priv,
 
     ChanScanParamSet_t             scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
     wlan_scan_cmd_config_tlv       scanCfgOut;
-    BOOLEAN                        keepPreviousScan;
-    BOOLEAN                        filteredScan;
-    BOOLEAN                        scanCurrentChanOnly;
+    u8                             keepPreviousScan;
+    u8                             filteredScan;
+    u8                             scanCurrentChanOnly;
     int                            maxChanPerScan;
     int                            ret;
 
@@ -984,7 +984,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
     u8                          bytesToCopy;
     u8                          rateSize;
     u16                         beaconSize;
-    BOOLEAN                     foundDataRateIE;
+    u8                          foundDataRateIE;
     int                         bytesLeftForCurrentBeacon;
 
     PWPA_SUPPLICANT             pwpa_supplicant;
@@ -1048,7 +1048,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
      */
 
     /* RSSI is 1 byte long */
-    pBSSEntry->Rssi = wlan_le32_to_cpu((LONG) (*pCurrentPtr));
+    pBSSEntry->Rssi = wlan_le32_to_cpu((long) (*pCurrentPtr));
     PRINTM(INFO, "InterpretIE: RSSI=%02X\n", *pCurrentPtr );
     pCurrentPtr += 1;
     bytesLeftForCurrentBeacon -= 1;
@@ -1565,7 +1565,7 @@ int wlan_set_scan(struct net_device* dev, struct iw_request_info* info,
  */
 int SendSpecificSSIDScan(wlan_private* priv, 
                          WLAN_802_11_SSID* pRequestedSSID,
-                         BOOLEAN keepPreviousScan)
+                         u8 keepPreviousScan)
 {
     wlan_adapter*            Adapter = priv->adapter;
     wlan_ioctl_user_scan_cfg scanCfg;
@@ -1603,7 +1603,7 @@ int SendSpecificSSIDScan(wlan_private* priv,
  */
 int SendSpecificBSSIDScan(wlan_private* priv, 
                           u8* bssid,
-                          BOOLEAN keepPreviousScan)
+                          u8 keepPreviousScan)
 {
     wlan_ioctl_user_scan_cfg scanCfg;
 

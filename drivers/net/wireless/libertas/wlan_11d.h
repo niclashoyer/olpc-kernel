@@ -116,7 +116,7 @@ typedef struct  _parsed_region_chan_11d {
 /** Data for state machine */
 typedef struct _wlan_802_11d_state {
 	/** True for Enabling  11D*/
-	BOOLEAN		Enable11D;
+	u8		Enable11D;
 } wlan_802_11d_state_t;
 
 

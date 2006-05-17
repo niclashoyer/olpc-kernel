@@ -61,13 +61,13 @@ typedef struct _CHANNEL_FREQ_POWER {
 	/** Max allowed Tx power level	*/
 	u16	MaxTxPower;
 	/** TRUE:channel unsupported;  FLASE:supported*/
-	BOOLEAN	Unsupported;
+	u8	Unsupported;
 } CHANNEL_FREQ_POWER;
 
 /** region-band mapping table*/
 typedef	struct	_REGION_CHANNEL {
 	/** TRUE if this entry is valid		     */
-	BOOLEAN	Valid;
+	u8	Valid;
 	/** Region code for US, Japan ...	     */
 	u8	Region;
 	/** Band B/G/A, used for BAND_CONFIG cmd	     */
@@ -81,8 +81,8 @@ typedef	struct	_REGION_CHANNEL {
 
 typedef struct  _wlan_802_11_security_t
 {
-	BOOLEAN				WPAEnabled;
-	BOOLEAN				WPA2Enabled;
+	u8				WPAEnabled;
+	u8				WPA2Enabled;
 	WLAN_802_11_WEP_STATUS 		WEPStatus;
 	WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
 	WLAN_802_1X_AUTH_ALG 		Auth1XAlg;
@@ -215,11 +215,11 @@ struct _wlan_adapter
 
 	/** Timers */ 
 	WLAN_DRV_TIMER 		MrvDrvCommandTimer  __ATTRIB_ALIGN__;
-	BOOLEAN 		CommandTimerIsSet;
+	u8 		        CommandTimerIsSet;
 
 #ifdef REASSOCIATION
 	/**Reassociation timer*/
-	BOOLEAN 		TimerIsSet;
+	u8			TimerIsSet;
 	WLAN_DRV_TIMER		MrvDrvTimer __ATTRIB_ALIGN__;
 #endif /* REASSOCIATION */
 
@@ -257,11 +257,11 @@ struct _wlan_adapter
 
 #ifdef REASSOCIATION
 	/** Reassociation on and off */
-	BOOLEAN 		Reassoc_on;
+	u8	 		Reassoc_on;
 	SEMAPHORE		ReassocSem;
 #endif /* REASSOCIATION */
 
-	BOOLEAN			ATIMEnabled;
+	u8			ATIMEnabled;
 
 	/** MAC address information */
 	u8 			PermanentAddr[MRVDRV_ETH_ADDR_LEN];
@@ -273,13 +273,13 @@ struct _wlan_adapter
 	/** 802.11 statistics */
 	HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
-	BOOLEAN 		AdHocCreated;
-	BOOLEAN 		AdHocFailed;
+	u8	 		AdHocCreated;
+	u8	 		AdHocFailed;
 
 	u16			EnableHwAuto;
 	u16			RateBitmap;
 	/** control G Rates */
-	BOOLEAN 		adhoc_grate_enabled;
+	u8 			adhoc_grate_enabled;
 
 	WLAN_802_11_ANTENNA 	TxAntenna;
 	WLAN_802_11_ANTENNA 	RxAntenna;
@@ -289,7 +289,7 @@ struct _wlan_adapter
 	WLAN_802_11_RTS_THRESHOLD RTSThsd;
 	
 	u32 			DataRate; 
-	BOOLEAN			Is_DataRate_Auto;
+	u8			Is_DataRate_Auto;
 
 	/** number of association attempts for the current SSID cmd */
 	u32 			m_NumAssociationAttemp;
@@ -316,14 +316,14 @@ struct _wlan_adapter
 	u16 			TxPowerLevel;
 
 	/** POWER MANAGEMENT AND PnP SUPPORT */
-	BOOLEAN 		SurpriseRemoved;
+	u8	 		SurpriseRemoved;
 	u16 			AtimWindow;
 
 	u16 			PSMode;	/* Wlan802_11PowerModeCAM=disable
 					   Wlan802_11PowerModeMAX_PSP=enable */
 	u16			MultipleDtim;
 	u32 			PSState;
-	BOOLEAN			NeedToWakeup;
+	u8			NeedToWakeup;
 
 	PS_CMD_ConfirmSleep	PSConfirmSleep;
 	u16			LocalListenInterval;
@@ -336,7 +336,7 @@ struct _wlan_adapter
 	u16 			CurrentWepKeyIndex; 
 	WLAN_802_11_ENCRYPTION_STATUS EncryptionStatus;
 
-	BOOLEAN			IsGTK_SET; 
+	u8			IsGTK_SET; 
 
 	/** Encryption Key*/	
 	u8			Wpa_ie[256];
@@ -364,7 +364,7 @@ struct _wlan_adapter
 	u32			RxPDSNRAge;
 	u16			RxPDRate;
 
-	BOOLEAN			RadioOn;
+	u8			RadioOn;
 	u32			Preamble;
 
 	/** Multi Bands Parameter*/

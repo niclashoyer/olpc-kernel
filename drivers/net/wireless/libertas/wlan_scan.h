@@ -239,7 +239,7 @@ typedef struct {
  *  @brief Structure used to store information for each beacon/probe response
  */
 typedef struct {
-    WLAN_802_11_MAC_ADDRESS MacAddress;
+    u8 MacAddress[ETH_ALEN];
 
     WLAN_802_11_SSID Ssid;
 
@@ -247,7 +247,7 @@ typedef struct {
     u32 Privacy;
 
     /* receive signal strength in dBm */
-    WLAN_802_11_RSSI Rssi;
+    long Rssi;
 
     u32 Channel;
 
@@ -288,10 +288,10 @@ extern int FindBestNetworkSsid(wlan_private* priv, WLAN_802_11_SSID* pSSID);
 
 extern int SendSpecificSSIDScan(wlan_private* priv, 
                                 WLAN_802_11_SSID* pRequestedSSID,
-                                BOOLEAN keepPreviousScan);
+                                u8 keepPreviousScan);
 extern int SendSpecificBSSIDScan(wlan_private* priv, 
                                  u8* bssid,
-                                 BOOLEAN keepPreviousScan);
+                                 u8 keepPreviousScan);
 
 extern u8 wlan_scan_radio_to_band(u8 scanBand);
 

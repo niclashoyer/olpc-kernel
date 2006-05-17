@@ -57,7 +57,7 @@ static inline void InitializeTimer(PWLAN_DRV_TIMER timer,
 	timer->timer_is_canceled = FALSE;
 }
 
-static inline void SetTimer(PWLAN_DRV_TIMER timer, UINT MillisecondPeriod)
+static inline void SetTimer(PWLAN_DRV_TIMER timer, unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = FALSE;
@@ -66,7 +66,8 @@ static inline void SetTimer(PWLAN_DRV_TIMER timer, UINT MillisecondPeriod)
 	timer->timer_is_canceled = FALSE;
 }
 
-static inline void ModTimer(PWLAN_DRV_TIMER timer, UINT MillisecondPeriod)
+static inline void ModTimer(PWLAN_DRV_TIMER timer,
+                            unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = FALSE;
@@ -75,7 +76,7 @@ static inline void ModTimer(PWLAN_DRV_TIMER timer, UINT MillisecondPeriod)
 }
 
 static inline void SetPeriodicTimer(PWLAN_DRV_TIMER timer,
-		                                    UINT MillisecondPeriod)
+                                    unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = TRUE;

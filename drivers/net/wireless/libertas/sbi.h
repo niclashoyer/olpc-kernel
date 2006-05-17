@@ -83,8 +83,8 @@ typedef enum _mv_sd_type{
 typedef wlan_private *	(*wlan_notifier_fn_add)(void *dev_id);
 typedef int		(*wlan_notifier_fn_remove)(void *dev_id);
 
-typedef IRQ_RET_TYPE (*isr_notifier_fn_t)(s32 irq, void *dev_id, struct pt_regs *reg);
-typedef IRQ_RET_TYPE (*handler_fn_t)(s32 irq, void *dev_id, struct pt_regs *);
+typedef irqreturn_t (*isr_notifier_fn_t)(s32 irq, void *dev_id, struct pt_regs *reg);
+typedef irqreturn_t (*handler_fn_t)(s32 irq, void *dev_id, struct pt_regs *);
 
 /* Probe and Check if the card is present*/
 int sbi_probe_card (void *card); 

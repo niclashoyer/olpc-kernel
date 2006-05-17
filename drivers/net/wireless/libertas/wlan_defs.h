@@ -31,8 +31,6 @@ Change log:
 #ifndef _WLAN_DEFS_H_
 #define _WLAN_DEFS_H_
 
-#include	"os_defs.h"
-
 /** Double-Word(32Bit) Bit definition */
 #define DW_BIT_0	0x00000001
 #define DW_BIT_1	0x00000002

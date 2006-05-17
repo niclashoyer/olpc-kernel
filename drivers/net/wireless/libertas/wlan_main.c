@@ -216,7 +216,7 @@ u32	DSFreqList[15] = {
 u16	RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
 		{ 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
-extern	BOOLEAN	usb_fw_ready;
+extern	u8	usb_fw_ready;
 
 u8	*default_fw_name = "usb8388.bin";
 extern u8 *fw_name;

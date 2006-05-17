@@ -60,7 +60,7 @@ static u16 Commands_Allowed_In_PS[] = {
  *  @param Command the command ID
  *  @return 	   TRUE or FALSE
  */
-static BOOLEAN Is_Command_Allowed_In_PS(u16 Command)
+static u8 Is_Command_Allowed_In_PS(u16 Command)
 {
 	int count = sizeof(Commands_Allowed_In_PS) 
 				/ sizeof(Commands_Allowed_In_PS[0]);
@@ -400,7 +400,7 @@ static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 static int wlan_cmd_802_11_key_material(wlan_private * priv,
 				HostCmd_DS_COMMAND * cmd,
 			       	u16 cmd_action,
-			       	WLAN_OID cmd_oid,
+			       	u32 cmd_oid,
 			       	void *pdata_buf)
 {
 	HostCmd_DS_802_11_KEY_MATERIAL 	*pKeyMaterial = &cmd->params.keymaterial;
@@ -425,7 +425,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 		PRINTM(INFO, "WPA_AES\n");
 		pKeyMaterial->KeyParamSet.KeyTypeId = wlan_cpu_to_le16(KEY_TYPE_ID_AES);
 
-		if ( cmd_oid == (WLAN_OID)KEY_INFO_ENABLED )
+		if ( cmd_oid == (u32)KEY_INFO_ENABLED )
 			pKeyMaterial->KeyParamSet.KeyInfo = wlan_cpu_to_le16(KEY_INFO_AES_ENABLED);
 		else
 			pKeyMaterial->KeyParamSet.KeyInfo = !(wlan_cpu_to_le16(KEY_INFO_AES_ENABLED));
@@ -570,7 +570,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			pSNMPMIB->QueryType = HostCmd_ACT_GEN_SET;
 			pSNMPMIB->BufSize = sizeof(u16);
 			ulTemp = *(u32*) pdata_buf;
-			*((PUSHORT) (pSNMPMIB->Value)) = 
+			*((unsigned short *) (pSNMPMIB->Value)) = 
 						wlan_cpu_to_le16((u16) ulTemp);
 		}
 		break;
@@ -591,7 +591,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			pSNMPMIB->BufSize = wlan_cpu_to_le16(sizeof(u16));
 			ulTemp = *((WLAN_802_11_FRAGMENTATION_THRESHOLD *)
 							pdata_buf);
-			*((PUSHORT) (pSNMPMIB->Value)) = 
+			*((unsigned short *) (pSNMPMIB->Value)) = 
 						wlan_cpu_to_le16((u16) ulTemp);
 			
 		} 
@@ -613,7 +613,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			ulTemp =
 				*((WLAN_802_11_RTS_THRESHOLD *) 
 						pdata_buf);
-			*(PUSHORT) (pSNMPMIB->Value) = 
+			*(unsigned short *) (pSNMPMIB->Value) = 
 						wlan_cpu_to_le16((u16) ulTemp);
 			
 		} 
@@ -627,7 +627,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		} else if (cmd_action == HostCmd_ACT_SET) {
 			pSNMPMIB->QueryType = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
 			pSNMPMIB->BufSize = wlan_cpu_to_le16(sizeof(u16));
-			*((PUSHORT) (pSNMPMIB->Value)) = 
+			*((unsigned short *) (pSNMPMIB->Value)) = 
 				wlan_cpu_to_le16((u16)Adapter->TxRetryCount);
 		}
 
@@ -1078,7 +1078,7 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private *priv,
  *  @param addtail	specify if the cmd needs to be queued in the header or tail
  *  @return 	   	n/a
  */
-void QueueCmd(wlan_adapter *Adapter, CmdCtrlNode *CmdNode, BOOLEAN addtail)
+void QueueCmd(wlan_adapter *Adapter, CmdCtrlNode *CmdNode, u8 addtail)
 {
 	ulong             	flags;
 	HostCmd_DS_COMMAND 	*CmdPtr;
@@ -1344,7 +1344,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 	       		u16 cmd_no,
 		       	u16 cmd_action,
 		      	u16 wait_option,
-		       	WLAN_OID cmd_oid,
+		       	u32 cmd_oid,
 		      	void *pdata_buf)
 {
 	int ret = WLAN_STATUS_SUCCESS;
@@ -1732,7 +1732,7 @@ done:
 int FreeCmdBuffer(wlan_private * priv)
 {
     	u32           ulBufSize;
-    	UINT            i;
+    	unsigned int	i;
     	CmdCtrlNode    *TempCmdArray;
     	wlan_adapter   *Adapter = priv->adapter;
 
@@ -1823,7 +1823,7 @@ void CleanUpCmdCtrlNode(CmdCtrlNode * pTempNode)
 	pTempNode->CmdWaitQWoken = TRUE;
 	wake_up_interruptible(&pTempNode->cmdwait_q);
 	pTempNode->Status = 0;
-	pTempNode->cmd_oid = (WLAN_OID) 0;
+	pTempNode->cmd_oid = (u32) 0;
 	pTempNode->wait_option = 0;
 	pTempNode->pdata_buf = NULL;
 
@@ -1846,7 +1846,7 @@ void CleanUpCmdCtrlNode(CmdCtrlNode * pTempNode)
  */
 void SetCmdCtrlNode(wlan_private * priv,
 	       CmdCtrlNode * pTempNode,
-	       WLAN_OID cmd_oid,
+	       u32 cmd_oid,
 	       u16 wait_option, 
 	       void *pdata_buf)
 {
@@ -2161,7 +2161,7 @@ void PSWakeup(wlan_private *priv, int wait_option)
 void PSConfirmSleep(wlan_private * priv, u16 PSMode)
 {
 	wlan_adapter   	*Adapter = priv->adapter;
-	BOOLEAN 	allowed = TRUE;
+	u8	 	allowed = TRUE;
  
 	ENTER();
 

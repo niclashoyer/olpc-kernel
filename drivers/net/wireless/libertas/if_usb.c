@@ -700,12 +700,13 @@ int sbi_reenable_host_interrupt(wlan_private *priv, u8 bits)
 
 int sbi_get_int_status(wlan_private *priv , u8 *ireg)
 {
+	unsigned long flags;
 	ENTER();
 
-	OS_INT_DISABLE;
+	spin_lock_irqsave(&driver_lock, flags);
 	*ireg = usb_int_cause;
 	usb_int_cause = 0;
-	OS_INT_RESTORE;
+	spin_unlock_irqrestore(&driver_lock, flags);
 
 	PRINTM(INFO, "Int cause is 0x%X\n", *ireg);
 	

@@ -21,10 +21,6 @@
 #define _OS_MACROS_H
 
 extern spinlock_t	driver_lock;
-extern unsigned long	driver_flags;
-#define OS_INT_DISABLE	spin_lock_irqsave(&driver_lock, driver_flags)
-#define	OS_INT_RESTORE	spin_unlock_irqrestore(&driver_lock, driver_flags); \
-			driver_lock = SPIN_LOCK_UNLOCKED
 
 #define	TX_DISABLE			/* require for threadx */
 #define TX_RESTORE			/* require for threadx */

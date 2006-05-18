@@ -1189,9 +1189,9 @@ static int DownloadCommandToStation(wlan_private * priv, CmdCtrlNode * CmdNode)
 	ret = sbi_host_to_card(priv, MVMS_CMD, (u8 *) CmdPtr, CmdSize);
 
 	/* clear TxDone interrupt bit */
-	OS_INT_DISABLE;
+	spin_lock_irqsave(&driver_lock, flags);
 	Adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
-	OS_INT_RESTORE;
+	spin_unlock_irqrestore(&driver_lock, flags);
 	
 	if (ret != 0) {
 		PRINTM(INFO, "DNLD_CMD: Host to Card Failed\n");
@@ -2064,6 +2064,7 @@ void send_iwevcustom_event(wlan_private *priv, s8 *str)
  */
 int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 {
+	unsigned long flags;
 	wlan_adapter *Adapter = priv->adapter;
 	int             ret = WLAN_STATUS_SUCCESS;
 
@@ -2082,15 +2083,14 @@ int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 	if (ret) {
 		PRINTM(MSG, "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
 	} else {
-		OS_INT_DISABLE;
+		spin_lock_irqsave(&driver_lock, flags);	
 		if(!Adapter->IntCounter) {
 			Adapter->PSState = PS_STATE_SLEEP;
 		}
 		else {
 			PRINTM(INFO, "SEND_SLEEPC_CMD: After sent,IntC=%d\n", Adapter->IntCounter);
 		}
-		OS_INT_RESTORE;
-
+		spin_unlock_irqrestore(&driver_lock, flags);
 
 		PRINTM(INFO, "SEND_SLEEPC_CMD: Sent Confirm Sleep command\n");
 		PRINTM(INFO, "+");

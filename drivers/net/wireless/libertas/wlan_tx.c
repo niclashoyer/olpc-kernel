@@ -259,6 +259,7 @@ done:
  */
 void wlan_process_tx(wlan_private *priv)
 {
+	unsigned long flags;
 	wlan_adapter   *Adapter = priv->adapter;
 
 	OS_INTERRUPT_SAVE_AREA;	
@@ -274,9 +275,9 @@ void wlan_process_tx(wlan_private *priv)
 
 	SendSinglePacket(priv, Adapter->CurrentTxSkb);
 
-		OS_INT_DISABLE;
-		priv->adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
-		OS_INT_RESTORE;
+	spin_lock_irqsave(&driver_lock, flags);
+	priv->adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
+	spin_unlock_irqrestore(&driver_lock, flags);
 
 done:
 	LEAVE();

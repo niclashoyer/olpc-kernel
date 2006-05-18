@@ -56,7 +56,6 @@ static struct pm_dev *wlan_pm_dev = NULL;
 #endif 
 
 spinlock_t	driver_lock = SPIN_LOCK_UNLOCKED;
-ulong		driver_flags;
 
 #define WLAN_TX_PWR_DEFAULT		20 		/*100mW*/
 #define WLAN_TX_PWR_US_DEFAULT		20 		/*100mW*/
@@ -644,6 +643,7 @@ static struct sk_buff* wlan_pop_rx_skb(struct sk_buff *RxSkbQ)
  */
 static int wlan_service_main_thread(void *data)
 {
+	unsigned long 	flags;
 	wlan_thread	*thread = data;
 	wlan_private	*priv = thread->priv;
 	wlan_adapter	*Adapter = priv->adapter;
@@ -718,17 +718,17 @@ static int wlan_service_main_thread(void *data)
 		}
 
 		if (Adapter->IntCounter) {
-			OS_INT_DISABLE;
+			spin_lock_irqsave(&driver_lock, flags);
 			Adapter->IntCounter = 0;
-			OS_INT_RESTORE;
+			spin_unlock_irqrestore(&driver_lock, flags);
 		
 			if (sbi_get_int_status(priv, &ireg)) {
 				PRINTM(INFO, "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;
 			}
-			OS_INT_DISABLE;
+			spin_lock_irqsave(&driver_lock, flags);
 			Adapter->HisRegCpy |= ireg;
-			OS_INT_RESTORE;
+			spin_unlock_irqrestore(&driver_lock, flags);
 		}
 
 		PRINTM(INFO, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
@@ -742,9 +742,9 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			PRINTM(INFO, "main-thread: Cmd response ready.\n");
 
-			OS_INT_DISABLE;
+			spin_lock_irqsave(&driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-			OS_INT_RESTORE;
+			spin_unlock_irqrestore(&driver_lock, flags);
 
 			wlan_process_rx_command(priv);
 		}
@@ -752,10 +752,10 @@ static int wlan_service_main_thread(void *data)
 		/* Any received data? */
 		if (Adapter->HisRegCpy & HIS_RxUpLdRdy) {
 			PRINTM(INFO, "main-thread: Rx Packet ready.\n");
-			
-			OS_INT_DISABLE;
+		
+			spin_lock_irqsave(&driver_lock, flags);	
 			Adapter->HisRegCpy &= ~HIS_RxUpLdRdy;
-			OS_INT_RESTORE;
+			spin_unlock_irqrestore(&driver_lock, flags);
 
 			wlan_send_rxskbQ(priv);
 		}
@@ -764,9 +764,9 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
 			PRINTM(INFO, "main-thread: Card Event Activity.\n");
 
-			OS_INT_DISABLE;
+			spin_lock_irqsave(&driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
-			OS_INT_RESTORE;
+			spin_unlock_irqrestore(&driver_lock, flags);
 
 			if (sbi_read_event_cause(priv)) {
 				PRINTM(MSG, "main-thread: sbi_read_event_cause failed.\n");

@@ -40,11 +40,6 @@ extern spinlock_t	driver_lock;
 #define MODULE_GET	try_module_get(THIS_MODULE)
 #define MODULE_PUT	module_put(THIS_MODULE)
 
-#define OS_INIT_SEMAPHORE(x)    	init_MUTEX(x)
-#define OS_ACQ_SEMAPHORE_BLOCK(x)	down_interruptible(x)
-#define OS_ACQ_SEMAPHORE_NOBLOCK(x)	down_trylock(x)
-#define OS_REL_SEMAPHORE(x) 		up(x)
-
 static inline void os_sched_timeout(u32 millisec)
 {
 	set_current_state(TASK_INTERRUPTIBLE);

@@ -289,7 +289,7 @@ static void wlan_init_adapter(wlan_private *priv)
 	Adapter->NumInScanTable = 0;
 	Adapter->pAttemptedBSSDesc = NULL;
 #ifdef REASSOCIATION
-	OS_INIT_SEMAPHORE(&Adapter->ReassocSem);
+	init_MUTEX(&Adapter->ReassocSem);
 #endif
 
 	Adapter->Prescan = CMD_ENABLED;

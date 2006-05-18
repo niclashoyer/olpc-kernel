@@ -191,7 +191,7 @@ int wlan_set_essid(struct net_device* dev, struct iw_request_info* info,
         Adapter->TimerIsSet = FALSE;
     }
 
-    if (OS_ACQ_SEMAPHORE_BLOCK(&Adapter->ReassocSem)) {
+    if (down_interruptible(&Adapter->ReassocSem)) {
         PRINTM(FATAL, "Acquire semaphore error, wlan_set_essid\n");
         return -EBUSY;
     }
@@ -316,7 +316,7 @@ int wlan_set_essid(struct net_device* dev, struct iw_request_info* info,
 
 setessid_ret:
 #ifdef REASSOCIATION
-    OS_REL_SEMAPHORE(&Adapter->ReassocSem);
+    up(&Adapter->ReassocSem);
 #endif
 
     LEAVE();
@@ -1587,13 +1587,13 @@ int wlan_reassociation_thread(void *data)
            Reassociation should be disabled completely by application if 
            wlan_set_user_scan_ioctl/wlan_set_wap is used.
         */
-        if (OS_ACQ_SEMAPHORE_BLOCK(&Adapter->ReassocSem)) {
+        if (down_interruptible(&Adapter->ReassocSem)) {
             PRINTM(FATAL, "Acquire semaphore error, reassociation thread\n");
             goto settimer;
         }
 
         if (Adapter->MediaConnectStatus != WlanMediaStateDisconnected) {
-            OS_REL_SEMAPHORE(&Adapter->ReassocSem);
+            up(&Adapter->ReassocSem);
             PRINTM(MSG, "Reassoc: Adapter->MediaConnectStatus is wrong\n");
             continue;
         }
@@ -1623,7 +1623,7 @@ int wlan_reassociation_thread(void *data)
             wlan_associate(priv, &Adapter->ScanTable[i]);
         }
 
-        OS_REL_SEMAPHORE(&Adapter->ReassocSem);
+        up(&Adapter->ReassocSem);
 
 settimer:
         if (Adapter->MediaConnectStatus == WlanMediaStateDisconnected) {

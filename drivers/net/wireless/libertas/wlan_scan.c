@@ -1531,7 +1531,7 @@ int wlan_set_scan(struct net_device* dev, struct iw_request_info* info,
 
 
 #ifdef REASSOCIATION
-    if (OS_ACQ_SEMAPHORE_BLOCK(&Adapter->ReassocSem)) {
+    if (down_interruptible(&Adapter->ReassocSem)) {
         PRINTM(FATAL, "Acquire semaphore error, wlan_set_scan\n");
         return -EBUSY;
     }
@@ -1543,7 +1543,7 @@ int wlan_set_scan(struct net_device* dev, struct iw_request_info* info,
     }
 
 #ifdef REASSOCIATION
-    OS_REL_SEMAPHORE(&Adapter->ReassocSem);
+    up(&Adapter->ReassocSem);
 #endif
 
     if (Adapter->SurpriseRemoved)

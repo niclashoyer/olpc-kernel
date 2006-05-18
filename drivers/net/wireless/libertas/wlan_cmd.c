@@ -1203,7 +1203,7 @@ static int DownloadCommandToStation(wlan_private * priv, CmdCtrlNode * CmdNode)
 		goto done;
     	}
 
-    	PRINTM(INFO, "DNLD_CMD: Sent command 0x%x @ %lu\n", Command, os_time_get());
+    	PRINTM(INFO, "DNLD_CMD: Sent command 0x%x @ %lu\n", Command, jiffies);
     	HEXDUMP("DNLD_CMD: Command", CmdNode->BufVirtualAddr, CmdSize);
 
     	/* Setup the timer after transmit command */

@@ -183,7 +183,7 @@ static void wlan_compute_rssi(wlan_private *priv, RxPD *pRxPD)
 	Adapter->NF[TYPE_RXPD][TYPE_NOAVG] = pRxPD->NF;
 	wlan_save_rawSNRNF(priv , pRxPD);
 
-	Adapter->RxPDSNRAge = os_time_get();
+	Adapter->RxPDSNRAge = jiffies;
 	Adapter->RxPDRate = pRxPD->RxRate;
 	
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = wlan_getAvgSNR(priv) * AVG_SCALE;

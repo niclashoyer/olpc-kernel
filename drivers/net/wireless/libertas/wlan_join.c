@@ -1601,7 +1601,7 @@ int wlan_reassociation_thread(void *data)
         PRINTM(INFO, "Reassoc: Required ESSID: %s\n",
                Adapter->PreviousSSID.Ssid);
 
-        PRINTM(INFO, "Reassoc: Performing Active Scan @ %lu\n", os_time_get());
+        PRINTM(INFO, "Reassoc: Performing Active Scan @ %lu\n", jiffies);
 
         SendSpecificSSIDScan(priv, &Adapter->PreviousSSID, TRUE);
 
@@ -1628,7 +1628,7 @@ int wlan_reassociation_thread(void *data)
 settimer:
         if (Adapter->MediaConnectStatus == WlanMediaStateDisconnected) {
             PRINTM(INFO, "Reassoc: No AP found or assoc failed."
-                   "Restarting re-assoc Timer @ %lu\n", os_time_get());
+                   "Restarting re-assoc Timer @ %lu\n", jiffies);
 
             Adapter->TimerIsSet = TRUE;
             ModTimer(&Adapter->MrvDrvTimer, 10 * 1000); /* 10s (in ms) */

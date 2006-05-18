@@ -20,8 +20,6 @@
 #ifndef	_OS_MACROS_H
 #define _OS_MACROS_H
 
-#define os_time_get()	jiffies
-
 extern spinlock_t	driver_lock;
 extern unsigned long	driver_flags;
 #define OS_INT_DISABLE	spin_lock_irqsave(&driver_lock, driver_flags)

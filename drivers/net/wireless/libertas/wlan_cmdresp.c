@@ -820,7 +820,7 @@ int wlan_process_rx_command(wlan_private * priv)
 
 	ENTER();
 
-	PRINTM(INFO, "CMD_RESP: @ %lu\n", os_time_get());
+	PRINTM(INFO, "CMD_RESP: @ %lu\n", jiffies);
 
 	/* Now we got response from FW, cancel the command timer */
 	if (Adapter->CommandTimerIsSet) {

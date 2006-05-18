@@ -211,20 +211,20 @@ struct _wlan_adapter
 	u8			nodeName[16]; 	/* nickname */
 
 	/** spin locks */
-	spinlock_t 		QueueSpinLock  __attribute__((aligned(4)));
+	spinlock_t 		QueueSpinLock;
 
 	/** Timers */ 
-	WLAN_DRV_TIMER 		MrvDrvCommandTimer  __attribute__((aligned(4)));
+	WLAN_DRV_TIMER 		MrvDrvCommandTimer;
 	u8 		        CommandTimerIsSet;
 
 #ifdef REASSOCIATION
 	/**Reassociation timer*/
 	u8			TimerIsSet;
-	WLAN_DRV_TIMER		MrvDrvTimer __attribute__((aligned(4)));
+	WLAN_DRV_TIMER		MrvDrvTimer;
 #endif /* REASSOCIATION */
 
 	/** Event Queues */
-	wait_queue_head_t	ds_awake_q __attribute__((aligned(4)));
+	wait_queue_head_t	ds_awake_q;
 
 	u8			HisRegCpy;
 
@@ -298,14 +298,14 @@ struct _wlan_adapter
 	u8			TxRetryCount;
 
 	/** Tx-related variables (for single packet tx) */
-	spinlock_t 		TxSpinLock  __attribute__((aligned(4)));
+	spinlock_t 		TxSpinLock;
 	struct sk_buff 		*CurrentTxSkb;
 	struct sk_buff		RxSkbQ;
 	struct sk_buff		TxSkbQ;
 	u32			TxSkbNum;
 	u16			TxLockFlag;			
 	u16			gen_null_pkg;
-	spinlock_t 		CurrentTxLock  __attribute__((aligned(4)));
+	spinlock_t 		CurrentTxLock;
 
 	/** NIC Operation characteristics */
 	u32 			LinkSpeed;

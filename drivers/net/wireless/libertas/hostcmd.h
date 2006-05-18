@@ -115,7 +115,7 @@ typedef struct _CmdCtrlNode {
 
 	/* wait queue */
 	u16 CmdWaitQWoken;
-	wait_queue_head_t cmdwait_q __attribute__((aligned(4)));
+	wait_queue_head_t cmdwait_q;
 } __attribute__ ((packed)) CmdCtrlNode, *PCmdCtrlNode;
 
 #endif

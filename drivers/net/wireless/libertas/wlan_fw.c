@@ -432,12 +432,6 @@ void wlan_free_adapter(wlan_private *priv)
 	FreeTimer(&Adapter->MrvDrvTimer);
 #endif /* REASSOCIATION */
 
-
-	/* The following is needed for Threadx and are dummy in linux */
-	OS_FREE_LOCK(&Adapter->CurrentTxLock);
-	OS_FREE_LOCK(&Adapter->QueueSpinLock);
-
-
 	PRINTM(INFO, "Free ScanTable\n");
 	if (Adapter->ScanTable) {
 		kfree(Adapter->ScanTable);
@@ -505,7 +499,6 @@ void MrvDrvTimerFunction(void *FunctionContext)
 {
 	wlan_private   *priv = (wlan_private *) FunctionContext;
 	wlan_adapter   *Adapter = priv->adapter;
-	OS_INTERRUPT_SAVE_AREA;
 
 	ENTER();
 

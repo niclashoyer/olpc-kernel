@@ -22,15 +22,6 @@
 
 extern spinlock_t	driver_lock;
 
-#define	TX_DISABLE			/* require for threadx */
-#define TX_RESTORE			/* require for threadx */
-#define	ConfigureThreadPriority()	/* required for threadx */
-
-/* Define these to nothing, these are needed only for threadx */
-#define OS_INTERRUPT_SAVE_AREA
-#define OS_FREE_LOCK(x)
-#define TX_EVENT_FLAGS_SET(x, y, z)
-
 #define UpdateTransStart(dev) { \
 	dev->trans_start = jiffies; \
 }

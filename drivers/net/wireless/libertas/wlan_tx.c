@@ -262,8 +262,6 @@ void wlan_process_tx(wlan_private *priv)
 	unsigned long flags;
 	wlan_adapter   *Adapter = priv->adapter;
 
-	OS_INTERRUPT_SAVE_AREA;	
-
 	ENTER();
     
 	if(priv->wlan_dev.dnld_sent) {

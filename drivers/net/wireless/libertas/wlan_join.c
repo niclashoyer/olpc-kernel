@@ -1549,8 +1549,6 @@ int wlan_reassociation_thread(void *data)
     wait_queue_t  wait;
     int           i;
 
-    OS_INTERRUPT_SAVE_AREA;
-
     ENTER();
 
     wlan_activate_thread(thread);

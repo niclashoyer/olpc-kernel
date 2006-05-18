@@ -1149,8 +1149,6 @@ static int DownloadCommandToStation(wlan_private * priv, struct CmdCtrlNode * Cm
 	u16			CmdSize;
 	u16			Command;
 	
-	OS_INTERRUPT_SAVE_AREA;
-
 	ENTER();
 
 	if (!Adapter || !CmdNode) {
@@ -1397,7 +1395,6 @@ int PrepareAndSendCommand(wlan_private * priv,
 	CmdPtr->Command = cmd_no;
 	CmdPtr->Result = 0; 
 
-	TX_EVENT_FLAGS_SET(&CmdNode->cmdwait_q, 0, TX_AND);
 	switch (cmd_no) {
 		case HostCmd_CMD_GET_HW_SPEC:
 			ret = wlan_cmd_hw_spec(priv, CmdPtr);

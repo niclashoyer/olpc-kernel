@@ -650,9 +650,6 @@ static int wlan_service_main_thread(void *data)
 	wait_queue_t    wait;
 	u8              ireg = 0;
 		
-
-	OS_INTERRUPT_SAVE_AREA;	
-
 	ENTER();
 
 	wlan_activate_thread(thread);
@@ -671,8 +668,6 @@ static int wlan_service_main_thread(void *data)
 		add_wait_queue(&thread->waitQ, &wait);
 		OS_SET_THREAD_STATE(TASK_INTERRUPTIBLE);
 
-		TX_DISABLE;
-		
 		if (
 			(Adapter->PSState == PS_STATE_SLEEP
 			) ||
@@ -689,10 +684,7 @@ static int wlan_service_main_thread(void *data)
 				Adapter->PSMode,
 			       	Adapter->PSState);			
 
-			TX_RESTORE;
 			schedule();
-		} else {
-			TX_RESTORE;
 		}
 
 		PRINTM(INFO, "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
@@ -908,8 +900,6 @@ static wlan_private *wlan_add_card(void *card)
 		       		&priv->MainThread,
 				"wlan_main_service");
 
-	ConfigureThreadPriority();
-
 #ifdef REASSOCIATION
 	priv->ReassocThread.priv = priv;
 	wlan_create_thread(wlan_reassociation_thread,
@@ -1114,7 +1104,6 @@ void wlan_process_txqueue(wlan_private * priv)
 	wlan_adapter   *Adapter = priv->adapter;
 	ulong		flags;
 	struct sk_buff *Q;
-	OS_INTERRUPT_SAVE_AREA;	/* Needed for Threadx; Dummy for Linux */
 	ENTER();
 	spin_lock_irqsave(&Adapter->CurrentTxLock, flags);
 	if(Adapter->TxSkbNum > 0){

@@ -676,10 +676,10 @@ int wlan_set_universaltable(wlan_private *priv, u8 band)
  *  @return 	      WLAN_STATUS_SUCCESS
 */
 int wlan_cmd_802_11d_domain_info(wlan_private * priv,
-			   HostCmd_DS_COMMAND * cmd, u16 cmdno, u16 CmdOption)
+			   struct HostCmd_DS_COMMAND * cmd, u16 cmdno, u16 CmdOption)
 
 {
-	HostCmd_DS_802_11D_DOMAIN_INFO *pDomainInfo = &cmd->params.domaininfo;
+	struct HostCmd_DS_802_11D_DOMAIN_INFO *pDomainInfo = &cmd->params.domaininfo;
 	MrvlIEtypes_DomainParamSet_t	*domain = &pDomainInfo->Domain;
 	wlan_adapter   *Adapter = priv->adapter;
 	u8 NoOfSubband = Adapter->DomainReg.NoOfSubband;
@@ -769,9 +769,9 @@ int wlan_cmd_enable_11d( wlan_private *priv,  struct iwreq *wrq )
  *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11d_domain_info(wlan_private * priv, 
-				HostCmd_DS_COMMAND * resp)
+				struct HostCmd_DS_COMMAND * resp)
 {
-	HostCmd_DS_802_11D_DOMAIN_INFO_RSP
+	struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP
 			*domaininfo = &resp->params.domaininforesp;
 	MrvlIEtypes_DomainParamSet_t	
 			*domain = &domaininfo->Domain;

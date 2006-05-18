@@ -51,7 +51,7 @@ typedef struct
 
 typedef struct
 {
-    RxPD         rx_pd;
+    struct RxPD         rx_pd;
     Eth803Hdr_t  eth803_hdr;
     Rfc1042Hdr_t rfc1042_hdr;
 
@@ -67,7 +67,7 @@ typedef struct
 
 typedef struct
 {
-    RxPD         rx_pd;
+    struct RxPD         rx_pd;
     void*        eth80211_hdr;
 
 } __attribute__ ((packed)) Rx80211PacketHdr_t;
@@ -147,7 +147,7 @@ static u8 wlan_getAvgNF(wlan_private * priv)
  *  @param pRxPD   A pointer to RxPD structure of received packet
  *  @return 	   n/a
  */
-static void wlan_save_rawSNRNF(wlan_private * priv, RxPD * pRxPD)
+static void wlan_save_rawSNRNF(wlan_private * priv, struct RxPD * pRxPD)
 {
 	wlan_adapter   *Adapter = priv->adapter;
 	if(Adapter->numSNRNF < Adapter->data_avg_factor)
@@ -168,7 +168,7 @@ static void wlan_save_rawSNRNF(wlan_private * priv, RxPD * pRxPD)
  *  @param pRxPD   A pointer to RxPD structure of received packet
  *  @return 	   n/a
  */
-static void wlan_compute_rssi(wlan_private *priv, RxPD *pRxPD)
+static void wlan_compute_rssi(wlan_private *priv, struct RxPD *pRxPD)
 {
 	wlan_adapter   *Adapter = priv->adapter;
 
@@ -221,7 +221,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
 	int          ret = WLAN_STATUS_SUCCESS;
 
 	RxPacketHdr_t* pRxPkt;
-	RxPD*          pRxPD;
+	struct RxPD*   pRxPD;
 
 	int            hdrChop;
 	EthII_Hdr_t*   pEthHdr;
@@ -243,7 +243,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
  	HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));
 
 
-		if (skb->len < (ETH_HLEN + 8 + sizeof(RxPD))) {
+		if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
 			PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 			priv->stats.rx_length_errors++;
 			ret = WLAN_STATUS_SUCCESS;
@@ -263,7 +263,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
 
 	
 	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(RxPD), skb->len - sizeof(RxPD));
+	       skb->len, sizeof(RxPD), skb->len - sizeof(struct RxPD));
 
 	HEXDUMP("RX Data: Dest", pRxPkt->eth803_hdr.dest_addr,
             sizeof(pRxPkt->eth803_hdr.dest_addr));
@@ -378,7 +378,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 	int          ret = WLAN_STATUS_SUCCESS;
 
 	Rx80211PacketHdr_t* pRxPkt;
-	RxPD*          pRxPD;
+	struct RxPD*          pRxPD;
 	RxRadiotapHdr_t radiotap_hdr;
 	RxRadiotapHdr_t *pradiotap_hdr;
 
@@ -389,7 +389,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 
  	// HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));
 
-	if (skb->len < (ETH_HLEN + 8 + sizeof(RxPD))) {
+	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
 		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = WLAN_STATUS_SUCCESS;
@@ -405,14 +405,14 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 	}
 
 	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(RxPD), skb->len - sizeof(RxPD));
+	       skb->len, sizeof(RxPD), skb->len - sizeof(struct RxPD));
 
 	/* create the exported radio header */
 	switch (priv->adapter->radiomode) {
 		case WLAN_RADIOMODE_NONE:
 			/* no radio header */
 			/* chop the RxPD */
-			skb_pull(skb, sizeof(RxPD));
+			skb_pull(skb, sizeof(struct RxPD));
 			break;
 
 		case WLAN_RADIOMODE_RADIOTAP:
@@ -439,7 +439,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 			// HEXDUMP1("RX radiomode packet BEF: ", skb->data, MIN(skb->len, 100));
 
 			/* chop the RxPD */
-			skb_pull(skb, sizeof(RxPD));
+			skb_pull(skb, sizeof(struct RxPD));
 
 			/* add space for the new radio header */
 			if ( (skb_headroom(skb) < sizeof(RxRadiotapHdr_t)) &&
@@ -458,7 +458,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 			PRINTM(MSG, "Unknown radiomode (%i)\n", priv->adapter->radiomode);
 			/* don't export any header */
 			/* chop the RxPD */
-			skb_pull(skb, sizeof(RxPD));
+			skb_pull(skb, sizeof(struct RxPD));
 			break;
 	}
 

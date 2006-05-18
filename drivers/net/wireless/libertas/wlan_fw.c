@@ -232,10 +232,10 @@ static int wlan_allocate_adapter(wlan_private *priv)
 	/* Allocate the command buffers */
 	AllocateCmdBuffer(priv);
 
-	memset(&Adapter->PSConfirmSleep, 0, sizeof(PS_CMD_ConfirmSleep));
+	memset(&Adapter->PSConfirmSleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->PSConfirmSleep.SeqNum = wlan_cpu_to_le16(++Adapter->SeqNum);
 	Adapter->PSConfirmSleep.Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
-	Adapter->PSConfirmSleep.Size = wlan_cpu_to_le16(sizeof(PS_CMD_ConfirmSleep));
+	Adapter->PSConfirmSleep.Size = wlan_cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->PSConfirmSleep.Result = 0;
 	Adapter->PSConfirmSleep.Action = wlan_cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
@@ -279,7 +279,7 @@ static void wlan_init_adapter(wlan_private *priv)
 	/* 802.11 specific */
 	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
 	for(i = 0; i < sizeof(Adapter->WepKey)/sizeof(Adapter->WepKey[0]); i++)
-		memset(&Adapter->WepKey[i], 0, sizeof(MRVL_WEP_KEY));
+		memset(&Adapter->WepKey[i], 0, sizeof(struct MRVL_WEP_KEY));
 	Adapter->CurrentWepKeyIndex = 0;
 	Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
@@ -464,7 +464,7 @@ void MrvDrvCommandTimerFunction(void *FunctionContext)
 {
 	wlan_private	*priv = (wlan_private *)FunctionContext;
 	wlan_adapter	*Adapter = priv->adapter;
-	CmdCtrlNode	*pTempNode;
+	struct CmdCtrlNode *pTempNode;
 	ulong		flags;
 
 	ENTER();

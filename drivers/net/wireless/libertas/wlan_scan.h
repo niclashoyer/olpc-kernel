@@ -241,7 +241,7 @@ typedef struct {
 typedef struct {
     u8 MacAddress[ETH_ALEN];
 
-    WLAN_802_11_SSID Ssid;
+    struct WLAN_802_11_SSID Ssid;
 
     /* WEP encryption requirement */
     u32 Privacy;
@@ -272,22 +272,22 @@ typedef struct {
 
     IEEEtypes_CountryInfoFullSet_t CountryInfo;
 
-    WPA_SUPPLICANT      wpa_supplicant;
-    WPA_SUPPLICANT      wpa2_supplicant;
+    struct WPA_SUPPLICANT   wpa_supplicant;
+    struct WPA_SUPPLICANT   wpa2_supplicant;
 
 
 } BSSDescriptor_t;
 
-extern int SSIDcmp(WLAN_802_11_SSID* ssid1, WLAN_802_11_SSID* ssid2);
+extern int SSIDcmp(struct WLAN_802_11_SSID* ssid1, struct WLAN_802_11_SSID* ssid2);
 extern int FindSSIDInList(wlan_adapter* Adapter,
-                          WLAN_802_11_SSID* ssid, u8* bssid, int mode );
+                          struct WLAN_802_11_SSID* ssid, u8* bssid, int mode );
 extern int FindBestSSIDInList(wlan_adapter* Adapter);
 extern int FindBSSIDInList(wlan_adapter* Adapter, u8* bssid, int mode);
 
-extern int FindBestNetworkSsid(wlan_private* priv, WLAN_802_11_SSID* pSSID);
+extern int FindBestNetworkSsid(wlan_private* priv, struct WLAN_802_11_SSID* pSSID);
 
 extern int SendSpecificSSIDScan(wlan_private* priv, 
-                                WLAN_802_11_SSID* pRequestedSSID,
+                                struct WLAN_802_11_SSID* pRequestedSSID,
                                 u8 keepPreviousScan);
 extern int SendSpecificBSSIDScan(wlan_private* priv, 
                                  u8* bssid,
@@ -301,10 +301,10 @@ extern int wlan_set_user_scan_ioctl(wlan_private* priv, struct iwreq* wrq);
 extern int wlan_associate(wlan_private* priv, BSSDescriptor_t* pBSSDesc);
 
 extern int wlan_cmd_802_11_scan(wlan_private* priv,
-                                HostCmd_DS_COMMAND* cmd,
+                                struct HostCmd_DS_COMMAND* cmd,
                                 void* pdata_buf);
 
-extern int wlan_ret_802_11_scan(wlan_private* priv, HostCmd_DS_COMMAND* resp);
+extern int wlan_ret_802_11_scan(wlan_private* priv, struct HostCmd_DS_COMMAND* resp);
 
 extern int wlan_extscan_ioctl(wlan_private* priv, struct ifreq* req);
 

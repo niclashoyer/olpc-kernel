@@ -129,8 +129,8 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 {
 	wlan_adapter   *Adapter = priv->adapter;
 	int             ret = WLAN_STATUS_SUCCESS;
-	TxPD		LocalTxPD;
-	TxPD		*pLocalTxPD = &LocalTxPD;
+	struct TxPD	LocalTxPD;
+	struct TxPD	*pLocalTxPD = &LocalTxPD;
 	u8		*p802x_hdr;
 	TxRadiotapHdr_t *pradiotap_hdr;
 	u32 new_rate;
@@ -149,7 +149,7 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 			goto done;
 		}
 
-		memset(pLocalTxPD, 0, sizeof(TxPD));
+		memset(pLocalTxPD, 0, sizeof(struct TxPD));
 
 		pLocalTxPD->TxPacketLength = skb->len;
 
@@ -161,7 +161,7 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 			}
 		}
 		/* offset of actual data */
-		pLocalTxPD->TxPacketLocation = sizeof(TxPD);
+		pLocalTxPD->TxPacketLocation = sizeof(struct TxPD);
 
 		/* TxCtrl set by user or default */
 		pLocalTxPD->TxControl = Adapter->PktTxCtrl;
@@ -197,18 +197,18 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 
 
 
-		HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(TxPD));
+		HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(struct TxPD));
 
-		memcpy(ptr, pLocalTxPD, sizeof(TxPD));
+		memcpy(ptr, pLocalTxPD, sizeof(struct TxPD));
 	
-		ptr += sizeof(TxPD);
+		ptr += sizeof(struct TxPD);
 		
 		HEXDUMP("Tx Data", (u8 *) p802x_hdr, 
 				pLocalTxPD->TxPacketLength);
 		memcpy(ptr, p802x_hdr, pLocalTxPD->TxPacketLength);
 		ret = sbi_host_to_card(priv, MVMS_DAT,
 		       		priv->adapter->TmpTxBuf,  
-				pLocalTxPD->TxPacketLength + sizeof(TxPD));
+				pLocalTxPD->TxPacketLength + sizeof(struct TxPD));
 
 
 	if (ret) {
@@ -326,7 +326,7 @@ int wlan_tx_packet(wlan_private *priv, struct sk_buff *skb)
 int SendNullPacket(wlan_private *priv, u8 pwr_mgmt)
 {
 	wlan_adapter 	*Adapter = priv->adapter;
-  	TxPD txpd;
+  	struct TxPD txpd;
   	int ret = WLAN_STATUS_SUCCESS;
 	u8		*ptr = priv->adapter->TmpTxBuf;
 
@@ -342,17 +342,17 @@ int SendNullPacket(wlan_private *priv, u8 pwr_mgmt)
 		goto done;
    	}
 
-  	memset(&txpd, 0, sizeof(TxPD));
+  	memset(&txpd, 0, sizeof(struct TxPD));
 
   	txpd.TxControl   = Adapter->PktTxCtrl;
  	txpd.PowerMgmt   = pwr_mgmt;
- 	txpd.TxPacketLocation = sizeof(TxPD);
+ 	txpd.TxPacketLocation = sizeof(struct TxPD);
 
 
-   	memcpy(ptr, &txpd, sizeof(TxPD));
+   	memcpy(ptr, &txpd, sizeof(struct TxPD));
 
    	ret = sbi_host_to_card(priv, MVMS_DAT,
-		       		 priv->adapter->TmpTxBuf, sizeof(TxPD));
+		       		 priv->adapter->TmpTxBuf, sizeof(struct TxPD));
 
    	if (ret != 0)
   	{

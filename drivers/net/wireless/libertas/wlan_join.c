@@ -177,7 +177,7 @@ int wlan_set_essid(struct net_device* dev, struct iw_request_info* info,
     wlan_private*       priv    = dev->priv;
     wlan_adapter*       Adapter = priv->adapter;
     int                 ret     = WLAN_STATUS_SUCCESS;
-    WLAN_802_11_SSID    reqSSID;
+    struct WLAN_802_11_SSID    reqSSID;
     int                 i;
 
     ENTER();
@@ -203,7 +203,7 @@ int wlan_set_essid(struct net_device* dev, struct iw_request_info* info,
         goto setessid_ret;
     }
 
-    memset(&reqSSID, 0, sizeof(WLAN_802_11_SSID));
+    memset(&reqSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
     /*
      * Check if we asked for `any' or 'particular'
@@ -460,7 +460,7 @@ int wlan_associate(wlan_private* priv, BSSDescriptor_t* pBSSDesc)
  *  @param AdhocSSID    The ssid of the Adhoc Network
  *  @return             WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
  */
-int StartAdhocNetwork(wlan_private* priv, WLAN_802_11_SSID* AdhocSSID)
+int StartAdhocNetwork(wlan_private* priv, struct WLAN_802_11_SSID* AdhocSSID)
 {
     wlan_adapter* Adapter = priv->adapter;
     int           ret     = WLAN_STATUS_SUCCESS;
@@ -551,10 +551,10 @@ int JoinAdhocNetwork(wlan_private* priv, BSSDescriptor_t* pBSSDesc)
     Adapter->AdhocCreate = FALSE;
 
     // store the SSID info temporarily
-    memset(&Adapter->AttemptedSSIDBeforeScan, 0, sizeof(WLAN_802_11_SSID));
+    memset(&Adapter->AttemptedSSIDBeforeScan, 0, sizeof(struct WLAN_802_11_SSID));
     memcpy(&Adapter->AttemptedSSIDBeforeScan,
            &pBSSDesc->Ssid,
-           sizeof(WLAN_802_11_SSID));
+           sizeof(struct WLAN_802_11_SSID));
 
     ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
                                 0, HostCmd_OPTION_WAITFORRSP,
@@ -684,7 +684,7 @@ int wlanidle_on(wlan_private* priv)
                    Adapter->PreviousSSID.Ssid);
             memmove(&Adapter->PreviousSSID,
                     &Adapter->CurBssParams.ssid,
-                    sizeof(WLAN_802_11_SSID));
+                    sizeof(struct WLAN_802_11_SSID));
             wlan_send_deauth(priv);
 
         } else if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
@@ -719,15 +719,15 @@ int wlanidle_on(wlan_private* priv)
  *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_authenticate(wlan_private* priv,
-                                 HostCmd_DS_COMMAND* cmd,
+                                 struct HostCmd_DS_COMMAND* cmd,
                                  void* pdata_buf)
 {
     wlan_adapter*                   Adapter       = priv->adapter;
-    HostCmd_DS_802_11_AUTHENTICATE* pAuthenticate = &cmd->params.auth;
+    struct HostCmd_DS_802_11_AUTHENTICATE* pAuthenticate = &cmd->params.auth;
     u8*                             bssid         = (u8*)pdata_buf;
 
     cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AUTHENTICATE);
-    cmd->Size = wlan_cpu_to_le16(sizeof(HostCmd_DS_802_11_AUTHENTICATE)
+    cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AUTHENTICATE)
                                  + S_DS_GEN);
 
     pAuthenticate->AuthType = Adapter->SecInfo.AuthenticationMode;
@@ -748,16 +748,16 @@ int wlan_cmd_802_11_authenticate(wlan_private* priv,
  *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_deauthenticate(wlan_private* priv,
-                                   HostCmd_DS_COMMAND* cmd)
+                                   struct HostCmd_DS_COMMAND* cmd)
 {
     wlan_adapter*                     Adapter = priv->adapter;
-    HostCmd_DS_802_11_DEAUTHENTICATE* dauth   = &cmd->params.deauth;
+    struct HostCmd_DS_802_11_DEAUTHENTICATE* dauth   = &cmd->params.deauth;
 
     ENTER();
 
     cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_DEAUTHENTICATE);
     cmd->Size =
-        wlan_cpu_to_le16(sizeof(HostCmd_DS_802_11_DEAUTHENTICATE) + S_DS_GEN);
+        wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_DEAUTHENTICATE) + S_DS_GEN);
 
     /* set AP MAC address */
     memmove(dauth->MacAddr, Adapter->CurBssParams.bssid, MRVDRV_ETH_ADDR_LEN);
@@ -780,11 +780,11 @@ int wlan_cmd_802_11_deauthenticate(wlan_private* priv,
  *  @return          WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_associate(wlan_private* priv,
-                              HostCmd_DS_COMMAND* cmd,
+                              struct HostCmd_DS_COMMAND* cmd,
                               void* pdata_buf)
 {
     wlan_adapter*                 Adapter  = priv->adapter;
-    HostCmd_DS_802_11_ASSOCIATE*  pAsso    = &cmd->params.associate;
+    struct HostCmd_DS_802_11_ASSOCIATE*  pAsso    = &cmd->params.associate;
     int                           ret      = WLAN_STATUS_SUCCESS;
     BSSDescriptor_t*              pBSSDesc;
     u8*                           card_rates;
@@ -944,11 +944,11 @@ done:
  *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_ad_hoc_start(wlan_private* priv,
-                                 HostCmd_DS_COMMAND * cmd,
+                                 struct HostCmd_DS_COMMAND * cmd,
                                  void *pssid)
 {
     wlan_adapter*                    Adapter       = priv->adapter;
-    HostCmd_DS_802_11_AD_HOC_START*  adhs          = &cmd->params.ads;
+    struct HostCmd_DS_802_11_AD_HOC_START*  adhs          = &cmd->params.ads;
     int                              ret           = WLAN_STATUS_SUCCESS;
     int                              cmdAppendSize = 0;
     int                              i;
@@ -981,17 +981,17 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private* priv,
 
     memset(adhs->SSID, 0, MRVDRV_MAX_SSID_LENGTH);
 
-    memcpy(adhs->SSID,((PWLAN_802_11_SSID) pssid)->Ssid,
-           ((PWLAN_802_11_SSID) pssid)->SsidLength);
+    memcpy(adhs->SSID,((struct WLAN_802_11_SSID *) pssid)->Ssid,
+           ((struct WLAN_802_11_SSID *) pssid)->SsidLength);
 
     PRINTM(INFO, "ADHOC_S_CMD: SSID = %s\n", adhs->SSID);
 
     memset(pBSSDesc->Ssid.Ssid, 0, MRVDRV_MAX_SSID_LENGTH);
     memcpy(pBSSDesc->Ssid.Ssid,
-           ((PWLAN_802_11_SSID) pssid)->Ssid,
-           ((PWLAN_802_11_SSID) pssid)->SsidLength);
+           ((struct WLAN_802_11_SSID *) pssid)->Ssid,
+           ((struct WLAN_802_11_SSID *) pssid)->SsidLength);
 
-    pBSSDesc->Ssid.SsidLength = ((PWLAN_802_11_SSID) pssid)->SsidLength;
+    pBSSDesc->Ssid.SsidLength = ((struct WLAN_802_11_SSID *) pssid)->SsidLength;
 
     /* set the BSS type */
     adhs->BSSType = HostCmd_BSS_TYPE_IBSS;
@@ -1088,7 +1088,7 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private* priv,
     }
 
 
-    cmd->Size = wlan_cpu_to_le16(sizeof(HostCmd_DS_802_11_AD_HOC_START)
+    cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_START)
                                  + S_DS_GEN + cmdAppendSize);
 
     memcpy(&TmpCap, &adhs->Cap, sizeof(u16));
@@ -1109,10 +1109,10 @@ done:
  *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_ad_hoc_stop(wlan_private* priv,
-                                HostCmd_DS_COMMAND* cmd)
+                                struct HostCmd_DS_COMMAND* cmd)
 {
     cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
-    cmd->Size = wlan_cpu_to_le16(sizeof(HostCmd_DS_802_11_AD_HOC_STOP)
+    cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_STOP)
                                  + S_DS_GEN);
 
 
@@ -1129,11 +1129,11 @@ int wlan_cmd_802_11_ad_hoc_stop(wlan_private* priv,
  *  @return          WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_cmd_802_11_ad_hoc_join(wlan_private* priv,
-                                HostCmd_DS_COMMAND* cmd,
+                                struct HostCmd_DS_COMMAND* cmd,
                                 void* pdata_buf)
 {
     wlan_adapter*                  Adapter       = priv->adapter;
-    HostCmd_DS_802_11_AD_HOC_JOIN* pAdHocJoin    = &cmd->params.adj;
+    struct HostCmd_DS_802_11_AD_HOC_JOIN* pAdHocJoin    = &cmd->params.adj;
     BSSDescriptor_t*               pBSSDesc      = (BSSDescriptor_t*)pdata_buf;
     int                            cmdAppendSize = 0;
     int                            ret           = WLAN_STATUS_SUCCESS;
@@ -1263,7 +1263,7 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private* priv,
     }
 
 
-    cmd->Size = wlan_cpu_to_le16(sizeof(HostCmd_DS_802_11_AD_HOC_JOIN)
+    cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_JOIN)
                                  + S_DS_GEN + cmdAppendSize);
 
     memcpy(&TmpCap, &pAdHocJoin->BssDescriptor.Cap,
@@ -1288,7 +1288,7 @@ done:
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11_authenticate(wlan_private* priv,
-                                 HostCmd_DS_COMMAND* resp)
+                                 struct HostCmd_DS_COMMAND* resp)
 {
     return WLAN_STATUS_SUCCESS;
 }
@@ -1302,7 +1302,7 @@ int wlan_ret_802_11_authenticate(wlan_private* priv,
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11_associate(wlan_private* priv,
-                              HostCmd_DS_COMMAND* resp)
+                              struct HostCmd_DS_COMMAND* resp)
 {
     wlan_adapter*           Adapter = priv->adapter;
     int                     ret     = WLAN_STATUS_SUCCESS;
@@ -1343,7 +1343,7 @@ int wlan_ret_802_11_associate(wlan_private* priv,
     /* Set the new SSID to current SSID */
     memcpy(&Adapter->CurBssParams.ssid,
            &pBSSDesc->Ssid,
-           sizeof(WLAN_802_11_SSID));
+           sizeof(struct WLAN_802_11_SSID));
 
     /* Set the new BSSID (AP's MAC address) to current BSSID */
     memcpy(Adapter->CurBssParams.bssid,
@@ -1400,7 +1400,7 @@ done:
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11_disassociate(wlan_private* priv,
-                                 HostCmd_DS_COMMAND* resp)
+                                 struct HostCmd_DS_COMMAND* resp)
 {
     ENTER();
 
@@ -1418,13 +1418,13 @@ int wlan_ret_802_11_disassociate(wlan_private* priv,
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11_ad_hoc_start(wlan_private* priv,
-                                 HostCmd_DS_COMMAND* resp)
+                                 struct HostCmd_DS_COMMAND* resp)
 {
     wlan_adapter*                    Adapter = priv->adapter;
     int                              ret     = WLAN_STATUS_SUCCESS;
     u16                              Command = wlan_le16_to_cpu(resp->Command);
     u16                              Result  = wlan_le16_to_cpu(resp->Result);
-    HostCmd_DS_802_11_AD_HOC_RESULT* pAdHocResult;
+    struct HostCmd_DS_802_11_AD_HOC_RESULT* pAdHocResult;
     union iwreq_data                 wrqu;
     BSSDescriptor_t*                 pBSSDesc;
 
@@ -1491,7 +1491,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private* priv,
     /* Set the new SSID to current SSID */
     memcpy(&Adapter->CurBssParams.ssid,
            &pBSSDesc->Ssid,
-           sizeof(WLAN_802_11_SSID));
+           sizeof(struct WLAN_802_11_SSID));
 
     os_carrier_on(priv);
     os_start_queue(priv);
@@ -1522,7 +1522,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private* priv,
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 int wlan_ret_802_11_ad_hoc_stop(wlan_private* priv,
-                                HostCmd_DS_COMMAND* resp)
+                                struct HostCmd_DS_COMMAND* resp)
 {
     ENTER();
 

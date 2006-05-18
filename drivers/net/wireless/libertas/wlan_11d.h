@@ -40,6 +40,8 @@ Change log:
 
 typedef struct _REGION_CHANNEL *PREGION_CHANNEL;
 
+struct HostCmd_DS_COMMAND;
+
 typedef enum {
 	DISABLE_11D = 0,
 	ENABLE_11D  = 1,
@@ -76,18 +78,16 @@ typedef struct _MrvlIEtypes_DomainParamSet {
 
 
 /** Define data structure for HostCmd_CMD_802_11D_DOMAIN_INFO */
-typedef struct _HostCmd_DS_802_11D_DOMAIN_INFO {
+struct HostCmd_DS_802_11D_DOMAIN_INFO {
 	u16	Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
-} __attribute__ ((packed)) HostCmd_DS_802_11D_DOMAIN_INFO, 
-	*PHostCmd_DS_802_11D_DOMAIN_INFO;
+} __attribute__ ((packed));
 
 /** Define data structure for HostCmd_RET_802_11D_DOMAIN_INFO */
-typedef struct _HostCmd_DS_802_11D_DOMAIN_INFO_RSP {
+struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP {
 	u16	Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
-} __attribute__ ((packed)) HostCmd_DS_802_11D_DOMAIN_INFO_RSP, 
-	*PHostCmd_DS_802_11D_DOMIAN_INFO_RSP;
+} __attribute__ ((packed));
 
 /** domain regulatory information */
 typedef struct _wlan_802_11d_domain_reg
@@ -155,12 +155,12 @@ void  wlan_generate_parsed_region_chan_11d(
 
 
 int wlan_cmd_802_11d_domain_info(wlan_private * priv,
-	   HostCmd_DS_COMMAND * cmd, u16 cmdno, u16 CmdOption);
+	   struct HostCmd_DS_COMMAND * cmd, u16 cmdno, u16 CmdOption);
 
 int wlan_cmd_enable_11d( wlan_private *priv, struct iwreq *wrq );
 
 int wlan_ret_802_11d_domain_info(wlan_private * priv, 
-				HostCmd_DS_COMMAND * resp);
+				struct HostCmd_DS_COMMAND * resp);
 
 int wlan_parse_dnld_countryinfo_11d( wlan_private *priv );
 

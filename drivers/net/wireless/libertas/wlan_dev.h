@@ -39,14 +39,16 @@ Change log:
 /* For the extended Scan */
 #define MAX_EXTENDED_SCAN_BSSID_LIST    MAX_BSSID_PER_CHANNEL * \
 						MRVDRV_MAX_CHANNEL_SIZE + 1
-						
+
+#if 0						
 typedef struct _PER_CHANNEL_BSSID_LIST_DATA {
 	u8	ucStart;
 	u8	ucNumEntry;
 } PER_CHANNEL_BSSID_LIST_DATA, *PPER_CHANNEL_BSSID_LIST_DATA;
+#endif
 
 typedef struct _MRV_BSSID_IE_LIST {
-	WLAN_802_11_FIXED_IEs   FixedIE;
+	struct WLAN_802_11_FIXED_IEs   FixedIE;
 	u8                   VariableIE[MRVDRV_SCAN_LIST_VAR_IE_SPACE];
 } MRV_BSSID_IE_LIST, *PMRV_BSSID_IE_LIST;
 
@@ -97,7 +99,7 @@ typedef struct CurrentBSSParams
 	/** bssid */
 	u8 bssid[MRVDRV_ETH_ADDR_LEN];
 	/** ssid */
-	WLAN_802_11_SSID 	ssid;
+	struct WLAN_802_11_SSID	ssid;
 
 	/** band */
 	u8			band;
@@ -190,9 +192,9 @@ struct _wlan_adapter
 
 	/** Command-related variables */
 	u16 			SeqNum;
-	CmdCtrlNode 		*CmdArray;
-	/** Current Command */	
-	CmdCtrlNode 		*CurCmd;
+	struct CmdCtrlNode 	*CmdArray;
+	/** Current Command */
+	struct CmdCtrlNode 	*CurCmd;
 	int			CurCmdRetCode;
 
 	/** Command Queues */
@@ -239,8 +241,8 @@ struct _wlan_adapter
 
 	BSSDescriptor_t* 	pAttemptedBSSDesc;
 
-	WLAN_802_11_SSID 	AttemptedSSIDBeforeScan;
-	WLAN_802_11_SSID 	PreviousSSID;
+	struct WLAN_802_11_SSID	AttemptedSSIDBeforeScan;
+	struct WLAN_802_11_SSID	PreviousSSID;
 	u8 			PreviousBSSID[MRVDRV_ETH_ADDR_LEN];
 
 	BSSDescriptor_t* 	ScanTable;
@@ -271,7 +273,7 @@ struct _wlan_adapter
 	u32 			NumOfMulticastMACAddr;
 
 	/** 802.11 statistics */
-	HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
+	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
 	u8	 		AdHocCreated;
 	u8	 		AdHocFailed;
@@ -281,12 +283,12 @@ struct _wlan_adapter
 	/** control G Rates */
 	u8 			adhoc_grate_enabled;
 
-	WLAN_802_11_ANTENNA 	TxAntenna;
-	WLAN_802_11_ANTENNA 	RxAntenna;
+	u32			TxAntenna;
+	u32			RxAntenna;
 	
 	u8 			AdhocChannel;
-	WLAN_802_11_FRAGMENTATION_THRESHOLD FragThsd;
-	WLAN_802_11_RTS_THRESHOLD RTSThsd;
+	u32			FragThsd;
+	u32			RTSThsd;
 	
 	u32 			DataRate; 
 	u8			Is_DataRate_Auto;
@@ -325,14 +327,14 @@ struct _wlan_adapter
 	u32 			PSState;
 	u8			NeedToWakeup;
 
-	PS_CMD_ConfirmSleep	PSConfirmSleep;
+	struct PS_CMD_ConfirmSleep	PSConfirmSleep;
 	u16			LocalListenInterval;
 	u16			NullPktInterval;
 
 	/** Encryption parameter */
 	wlan_802_11_security_t  SecInfo;
 
-	MRVL_WEP_KEY 		WepKey[4];
+	struct MRVL_WEP_KEY 	WepKey[4];
 	u16 			CurrentWepKeyIndex; 
 	WLAN_802_11_ENCRYPTION_STATUS EncryptionStatus;
 
@@ -342,9 +344,9 @@ struct _wlan_adapter
 	u8			Wpa_ie[256];
 	u8			Wpa_ie_len;
 
-	MRVL_WPA_KEY		WpaPwkKey, WpaGrpKey;
+	struct MRVL_WPA_KEY	WpaPwkKey, WpaGrpKey;
 
-	HostCmd_DS_802_11_KEY_MATERIAL		aeskey;
+	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey;
 
 	/* Advanced Encryption Standard */
 
@@ -398,11 +400,11 @@ struct _wlan_adapter
 	u8 			CisInfoBuf[512];
 	u16 			CisInfoLen;
 	u8			*pRdeeprom;
-	wlan_offset_value	OffsetValue;
+	struct wlan_offset_value OffsetValue;
 
 	wait_queue_head_t	cmd_get_log;
 	
-	HostCmd_DS_802_11_GET_LOG LogMsg;
+	struct HostCmd_DS_802_11_GET_LOG LogMsg;
   	u16 ScanProbes;
 
 	u32			PktTxCtrl;

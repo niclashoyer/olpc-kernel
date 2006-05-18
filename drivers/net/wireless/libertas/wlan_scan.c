@@ -246,7 +246,7 @@ static int IsNetworkCompatible(wlan_adapter* Adapter, int index, int mode)
  *
  *  @return        TRUE or FALSE
  */
-static u8 ssid_valid(WLAN_802_11_SSID* pSsid)
+static u8 ssid_valid(struct WLAN_802_11_SSID* pSsid)
 {
     int ssidIdx;
 
@@ -977,7 +977,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
     IEEEtypes_CfParamSet_t*     pCF;
     IEEEtypes_IbssParamSet_t*   pIbss;
     IEEEtypes_CapInfo_t*        pCap;
-    WLAN_802_11_FIXED_IEs       fixedIE;
+    struct WLAN_802_11_FIXED_IEs       fixedIE;
     u8*                         pCurrentPtr;
     u8*                         pRate;
     u8                          elemLen;
@@ -987,9 +987,9 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
     u8                          foundDataRateIE;
     int                         bytesLeftForCurrentBeacon;
 
-    PWPA_SUPPLICANT             pwpa_supplicant;
-    PWPA_SUPPLICANT             pwpa2_supplicant;
-    IE_WPA*                     pIe;
+    struct WPA_SUPPLICANT       *pwpa_supplicant;
+    struct WPA_SUPPLICANT       *pwpa2_supplicant;
+    struct IE_WPA*              pIe;
     const u8                    oui01[4] = { 0x00, 0x50, 0xf2, 0x01 };
 
     IEEEtypes_CountryInfoSet_t* pcountryinfo;
@@ -1219,7 +1219,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
 
         case VENDOR_SPECIFIC_221:
 #define IE_ID_LEN_FIELDS_BYTES 2
-            pIe = (IE_WPA *) pCurrentPtr;
+            pIe = (struct IE_WPA *) pCurrentPtr;
 
             if (!memcmp(pIe->oui, oui01, sizeof(oui01))) {
                 pwpa_supplicant->Wpa_ie_len
@@ -1232,7 +1232,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
             }
             break;
         case WPA2_IE:
-            pIe = (IE_WPA *)pCurrentPtr;
+            pIe = (struct IE_WPA *)pCurrentPtr;
             pwpa2_supplicant->Wpa_ie_len
                 = MIN(elemLen + IE_ID_LEN_FIELDS_BYTES,
                       sizeof(pwpa2_supplicant->Wpa_ie));
@@ -1268,7 +1268,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t* pBSSEntry,
  *
  *  @return         0--ssid is same, otherwise is different
  */
-int SSIDcmp(WLAN_802_11_SSID* ssid1, WLAN_802_11_SSID* ssid2)
+int SSIDcmp(struct WLAN_802_11_SSID* ssid1, struct WLAN_802_11_SSID* ssid2)
 {
     if (!ssid1 || !ssid2)
         return -1;
@@ -1333,7 +1333,7 @@ int FindBSSIDInList(wlan_adapter* Adapter, u8* bssid, int mode)
  *  @return         index in BSSID list
  */
 int FindSSIDInList(wlan_adapter* Adapter,
-                   WLAN_802_11_SSID* ssid, u8* bssid, int mode)
+                   struct WLAN_802_11_SSID* ssid, u8* bssid, int mode)
 {
     int net      = -ENETUNREACH;
     u8  bestrssi = 0;
@@ -1440,7 +1440,7 @@ int FindBestSSIDInList(wlan_adapter* Adapter)
  *
  *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
  */
-int FindBestNetworkSsid(wlan_private* priv, WLAN_802_11_SSID* pSSID)
+int FindBestNetworkSsid(wlan_private* priv, struct WLAN_802_11_SSID* pSSID)
 {
     wlan_adapter*    Adapter = priv->adapter;
     int              ret     = WLAN_STATUS_SUCCESS;
@@ -1449,7 +1449,7 @@ int FindBestNetworkSsid(wlan_private* priv, WLAN_802_11_SSID* pSSID)
 
     ENTER();
 
-    memset(pSSID, 0, sizeof(WLAN_802_11_SSID));
+    memset(pSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
     wlan_scan_networks(priv, NULL);
 
@@ -1458,7 +1458,7 @@ int FindBestNetworkSsid(wlan_private* priv, WLAN_802_11_SSID* pSSID)
     if (i >= 0) {
 
         pReqBSSID = &Adapter->ScanTable[i];
-        memcpy(pSSID, &pReqBSSID->Ssid, sizeof(WLAN_802_11_SSID));
+        memcpy(pSSID, &pReqBSSID->Ssid, sizeof(struct WLAN_802_11_SSID));
 
         /* Make sure we are in the right mode */
         if (Adapter->InfrastructureMode == Wlan802_11AutoUnknown) {
@@ -1564,7 +1564,7 @@ int wlan_set_scan(struct net_device* dev, struct iw_request_info* info,
  *  @return                WLAN_STATUS_SUCCESS-success, otherwise fail
  */
 int SendSpecificSSIDScan(wlan_private* priv, 
-                         WLAN_802_11_SSID* pRequestedSSID,
+                         struct WLAN_802_11_SSID* pRequestedSSID,
                          u8 keepPreviousScan)
 {
     wlan_adapter*            Adapter = priv->adapter;
@@ -2066,10 +2066,10 @@ int wlan_set_user_scan_ioctl(wlan_private* priv, struct iwreq* wrq)
  *  @sa wlan_scan_create_channel_list
  */
 int wlan_cmd_802_11_scan(wlan_private* priv,
-                         HostCmd_DS_COMMAND* cmd,
+                         struct HostCmd_DS_COMMAND* cmd,
                          void* pdata_buf)
 {
-    HostCmd_DS_802_11_SCAN* pScan = &cmd->params.scan;
+    struct HostCmd_DS_802_11_SCAN* pScan = &cmd->params.scan;
     wlan_scan_cmd_config*   pScanCfg;
 
     ENTER();
@@ -2120,10 +2120,10 @@ int wlan_cmd_802_11_scan(wlan_private* priv,
  *
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_ret_802_11_scan(wlan_private* priv, HostCmd_DS_COMMAND* resp)
+int wlan_ret_802_11_scan(wlan_private* priv, struct HostCmd_DS_COMMAND* resp)
 {
     wlan_adapter*               Adapter = priv->adapter;
-    HostCmd_DS_802_11_SCAN_RSP* pScan;
+    struct HostCmd_DS_802_11_SCAN_RSP* pScan;
     BSSDescriptor_t             newBssEntry;
     MrvlIEtypes_Data_t*         pTlv;
     MrvlIEtypes_TsfTimestamp_t* pTsfTlv;
@@ -2280,7 +2280,7 @@ int wlan_ret_802_11_scan(wlan_private* priv, HostCmd_DS_COMMAND* resp)
  */
 int wlan_extscan_ioctl(wlan_private* priv, struct ifreq* req)
 {
-    WLAN_802_11_SSID Ext_Scan_SSID;
+    struct WLAN_802_11_SSID Ext_Scan_SSID;
     union iwreq_data wrqu;
 
     ENTER();

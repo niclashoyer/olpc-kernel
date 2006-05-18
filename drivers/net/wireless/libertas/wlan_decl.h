@@ -44,11 +44,11 @@ u8 CheckLastPacketIndication(wlan_private *priv);
 
 void Wep_encrypt(wlan_private *priv,  u8* Buf, u32 Len);
 int FreeCmdBuffer(wlan_private *priv);
-void CleanUpCmdCtrlNode(CmdCtrlNode *pTempNode);
-CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private *priv);
+void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
+struct CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private *priv);
 
 void SetCmdCtrlNode(wlan_private * priv,
-	       CmdCtrlNode * pTempNode,
+	       struct CmdCtrlNode * pTempNode,
 	       u32 cmd_oid,
 	       u16 wait_option, 
 	       void *pdata_buf);
@@ -60,7 +60,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		       	u32 cmd_oid,
 		      	void *pdata_buf);
 
-void QueueCmd(wlan_adapter *Adapter, CmdCtrlNode *CmdNode, u8 addtail);
+void QueueCmd(wlan_adapter *Adapter, struct CmdCtrlNode *CmdNode, u8 addtail);
 
 int SetDeepSleep(wlan_private *priv, u8 bDeepSleep);
 int AllocateCmdBuffer(wlan_private *priv);
@@ -81,7 +81,7 @@ void wlan_debug_entry(wlan_private *priv, struct net_device *dev);
 void wlan_debug_remove(wlan_private *priv);
 int wlan_process_rx_command(wlan_private * priv);
 void wlan_process_tx(wlan_private * priv);
-void CleanupAndInsertCmd(wlan_private * priv, CmdCtrlNode * pTempCmd);
+void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode * pTempCmd);
 void MrvDrvCommandTimerFunction(void *FunctionContext);
 
 #ifdef REASSOCIATION

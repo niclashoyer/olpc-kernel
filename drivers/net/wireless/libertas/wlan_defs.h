@@ -290,10 +290,10 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_MAXIMUM_ETH_PACKET_SIZE	1550
 
 #define MRVDRV_ETH_TX_PACKET_BUFFER_SIZE \
-	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(TxPD) + EXTRA_LEN)
+	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(struct TxPD) + EXTRA_LEN)
 
 #define MRVDRV_ETH_RX_PACKET_BUFFER_SIZE \
-	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(RxPD) \
+	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(struct RxPD) \
 	 + MRVDRV_SNAP_HEADER_LEN + EXTRA_LEN)
 
 #define	CMD_F_HOSTCMD		(1 << 0)
@@ -401,7 +401,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** Global Varibale Declaration */
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;
-typedef struct _HostCmd_DS_COMMAND HostCmd_DS_COMMAND;
 
 extern u32 DSFreqList[15];
 extern const char driver_version[];

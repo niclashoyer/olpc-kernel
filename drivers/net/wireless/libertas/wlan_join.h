@@ -41,20 +41,20 @@ Change Log:
 #define MRVDRV_ASSOC_RSP_BUF_SIZE 500
 
 extern int wlan_cmd_802_11_authenticate(wlan_private* priv,
-                                        HostCmd_DS_COMMAND* cmd,
+                                        struct HostCmd_DS_COMMAND* cmd,
                                         void* pdata_buf);
 extern int wlan_cmd_802_11_ad_hoc_join(wlan_private* priv,
-                                       HostCmd_DS_COMMAND* cmd,
+                                       struct HostCmd_DS_COMMAND* cmd,
                                        void* pdata_buf);
 extern int wlan_cmd_802_11_ad_hoc_stop(wlan_private* priv,
-                                       HostCmd_DS_COMMAND* cmd);
+                                       struct HostCmd_DS_COMMAND* cmd);
 extern int wlan_cmd_802_11_ad_hoc_start(wlan_private* priv,
-                                        HostCmd_DS_COMMAND* cmd,
+                                        struct HostCmd_DS_COMMAND* cmd,
                                         void* pssid);
 extern int wlan_cmd_802_11_deauthenticate(wlan_private* priv,
-                                          HostCmd_DS_COMMAND* cmd);
+                                          struct HostCmd_DS_COMMAND* cmd);
 extern int wlan_cmd_802_11_associate(wlan_private* priv,
-                                     HostCmd_DS_COMMAND* cmd,
+                                     struct HostCmd_DS_COMMAND* cmd,
                                      void* pdata_buf);
 extern int wlan_cmd_append_reassoc_tlv( wlan_private* priv, u8** ppBuffer );
 
@@ -64,15 +64,15 @@ extern int wlan_cmd_append_generic_ie( wlan_private* priv, u8** ppBuffer );
 
 
 extern int wlan_ret_802_11_authenticate(wlan_private* priv,
-                                        HostCmd_DS_COMMAND* resp);
+                                        struct HostCmd_DS_COMMAND* resp);
 extern int wlan_ret_802_11_ad_hoc_start(wlan_private* priv,
-                                        HostCmd_DS_COMMAND* resp);
+                                        struct HostCmd_DS_COMMAND* resp);
 extern int wlan_ret_802_11_ad_hoc_stop(wlan_private* priv,
-                                       HostCmd_DS_COMMAND* resp);
+                                       struct HostCmd_DS_COMMAND* resp);
 extern int wlan_ret_802_11_disassociate(wlan_private* priv,
-                                        HostCmd_DS_COMMAND* resp);
+                                        struct HostCmd_DS_COMMAND* resp);
 extern int wlan_ret_802_11_associate(wlan_private* priv,
-                                     HostCmd_DS_COMMAND* resp);
+                                     struct HostCmd_DS_COMMAND* resp);
 
 
 extern int wlan_associate(wlan_private* priv, BSSDescriptor_t* pBSSDesc);
@@ -83,7 +83,7 @@ extern int wlanidle_off(wlan_private* priv);
 extern int wlan_do_adhocstop_ioctl(wlan_private* priv);
 extern int wlan_reassociation_thread(void* data);
 
-extern int StartAdhocNetwork(wlan_private* priv, WLAN_802_11_SSID* AdhocSSID);
+extern int StartAdhocNetwork(wlan_private* priv, struct WLAN_802_11_SSID* AdhocSSID);
 extern int JoinAdhocNetwork(wlan_private* priv, BSSDescriptor_t* pBSSDesc);
 extern int StopAdhocNetwork(wlan_private* priv);
 

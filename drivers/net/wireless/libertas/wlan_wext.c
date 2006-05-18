@@ -326,13 +326,13 @@ static int ChangeAdhocChannel(wlan_private *priv, int channel)
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		int			i;
-		WLAN_802_11_SSID	curAdhocSsid;
+		struct WLAN_802_11_SSID	curAdhocSsid;
 		
 		PRINTM(INFO, "Channel Changed while in an IBSS\n");
 
 		/* Copy the current ssid */
 		memcpy(&curAdhocSsid, &Adapter->CurBssParams.ssid, 
-				sizeof(WLAN_802_11_SSID));
+				sizeof(struct WLAN_802_11_SSID));
 		
 		/* Exit Adhoc mode */
 		PRINTM(INFO, "In ChangeAdhocChannel(): Sending Adhoc Stop\n");
@@ -384,12 +384,12 @@ static int wlan_set_encode_wpa(struct net_device *dev,
 {
 	int			ret = WLAN_STATUS_SUCCESS;
 	wlan_private		*priv = dev->priv;
-	PWLAN_802_11_KEY	pKey;
+	struct WLAN_802_11_KEY	*pKey;
 
 	ENTER();
 
 
-	pKey = (PWLAN_802_11_KEY) extra;
+	pKey = (struct WLAN_802_11_KEY *) extra;
 
 	HEXDUMP("Key buffer: ", extra, dwrq->length);
 
@@ -443,8 +443,8 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 	int			ret = WLAN_STATUS_SUCCESS;
 	wlan_private		*priv = dev->priv;
 	wlan_adapter		*Adapter = priv->adapter;
-	MRVL_WEP_KEY		*pWep;
-	WLAN_802_11_SSID	ssid;
+	struct MRVL_WEP_KEY	*pWep;
+	struct WLAN_802_11_SSID	ssid;
 	int			index, PrevAuthMode;
 
 	ENTER();
@@ -490,7 +490,7 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 		 */
 		if (!(dwrq->flags & IW_ENCODE_NOKEY)) {
 			/* Cleanup */
-			memset(pWep, 0, sizeof(MRVL_WEP_KEY));
+			memset(pWep, 0, sizeof(struct MRVL_WEP_KEY));
 
 			/* Copy the key in the driver */
 			memcpy(pWep->KeyMaterial, extra, dwrq->length);
@@ -2545,8 +2545,8 @@ struct iw_handler_def wlan_handler_def = {
 static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 {
 	u8		*tempResponseBuffer;
-	CmdCtrlNode	*pCmdNode;
-	HostCmd_DS_GEN	*gencmd, *pCmdPtr;
+	struct CmdCtrlNode *pCmdNode;
+	struct HostCmd_DS_GEN	*gencmd, *pCmdPtr;
 	wlan_private	*priv = dev->priv;
 	wlan_adapter	*Adapter = priv->adapter;
 	u16		wait_option = 0;
@@ -2571,7 +2571,7 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req, int cmd
 	SetCmdCtrlNode(priv, pCmdNode, 0, wait_option, NULL);
 	init_waitqueue_head(&pCmdNode->cmdwait_q);
 
-	pCmdPtr = (HostCmd_DS_GEN *) pCmdNode->BufVirtualAddr;
+	pCmdPtr = (struct HostCmd_DS_GEN *) pCmdNode->BufVirtualAddr;
 	if (copy_from_user(&gencmd, req->ifr_data, sizeof(gencmd))) {
 		PRINTM(INFO, "Copy from user failed\n");
 		return -EFAULT;
@@ -2608,7 +2608,7 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req, int cmd
 	}
 		
 	/* Copy the response back to user space */
-	pCmdPtr = (HostCmd_DS_GEN *) tempResponseBuffer;
+	pCmdPtr = (struct HostCmd_DS_GEN *) tempResponseBuffer;
 
 	if (copy_to_user(req->ifr_data, tempResponseBuffer, pCmdPtr->Size))
 		PRINTM(INFO, "ERROR: copy_to_user failed!\n");
@@ -3041,7 +3041,7 @@ static int wlan_version_ioctl(wlan_private *priv, struct ifreq *req)
 static int wlan_regrdwr_ioctl(wlan_private *priv, struct ifreq *req)
 {
 	wlan_ioctl_regrdwr	regrdwr;
-	wlan_offset_value	offval;
+	struct wlan_offset_value offval;
 	wlan_adapter		*Adapter = priv->adapter;
 	int			ret = WLAN_STATUS_SUCCESS;
 
@@ -3577,7 +3577,7 @@ static int wlan_sleep_period(wlan_private *priv, struct iwreq *wrq)
 	int ret;		
 	int data;
 	wlan_adapter *Adapter = priv->adapter;
-	HostCmd_DS_802_11_SLEEP_PERIOD	sleeppd;
+	struct HostCmd_DS_802_11_SLEEP_PERIOD	sleeppd;
        
 	ENTER();
 
@@ -4392,7 +4392,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
       		case WLAN_TPCCFG:
      	 	{
         		int data[5];
-			HostCmd_DS_802_11_TPC_CFG cfg;
+			struct HostCmd_DS_802_11_TPC_CFG cfg;
         		memset(&cfg, 0, sizeof(cfg));
         		if ((wrq->u.data.length > 1) && (wrq->u.data.length != 5))
           			return WLAN_STATUS_FAILURE;
@@ -4435,7 +4435,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
       		case WLAN_POWERCFG:
       		{
       			int data[4];
-        		HostCmd_DS_802_11_PWR_CFG cfg;
+        		struct HostCmd_DS_802_11_PWR_CFG cfg;
         		memset(&cfg, 0, sizeof(cfg));
         		if ((wrq->u.data.length > 1) && (wrq->u.data.length != 4))
           			return WLAN_STATUS_FAILURE;
@@ -4472,7 +4472,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
   		case WLAN_AUTO_FREQ_SET: 
       		{
 			int data[3];
-        		HostCmd_DS_802_11_AFC afc;
+        		struct HostCmd_DS_802_11_AFC afc;
         		memset(&afc, 0, sizeof(afc));
 			if (wrq->u.data.length != 3)
 		 		return WLAN_STATUS_FAILURE;
@@ -4496,7 +4496,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_AUTO_FREQ_GET: 
       		{
         		int data[3];
-        		HostCmd_DS_802_11_AFC afc;
+        		struct HostCmd_DS_802_11_AFC afc;
         		memset(&afc, 0, sizeof(afc));
         		ret = PrepareAndSendCommand(priv,HostCmd_CMD_802_11_GET_AFC,0, 
           			HostCmd_OPTION_WAITFORRSP,0,(void *) &afc);
@@ -4538,7 +4538,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
       			int i;
       			int data[16];
       
-      			HostCmd_DS_802_11_LED_CTRL ctrl;
+      			struct HostCmd_DS_802_11_LED_CTRL ctrl;
       			MrvlIEtypes_LedGpio_t *gpio = (MrvlIEtypes_LedGpio_t *) ctrl.data;
 
       			memset(&ctrl, 0, sizeof(ctrl));
@@ -5022,12 +5022,12 @@ int wlan_set_encode(struct net_device *dev,
 		struct iw_point *dwrq, char *extra)
 {
 
-	PWLAN_802_11_KEY pKey = NULL;
+	struct WLAN_802_11_KEY *pKey = NULL;
 
 	ENTER();
 	
 	if (dwrq->length > MAX_KEY_SIZE) {
-		pKey = (PWLAN_802_11_KEY) extra;
+		pKey = (struct WLAN_802_11_KEY *) extra;
 
 		if(pKey->KeyLength <= MAX_KEY_SIZE) {
 			//dynamic WEP

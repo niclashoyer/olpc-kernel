@@ -167,7 +167,7 @@ static void if_usb_free(struct usb_card_rec *cardp)
 	if (cardp->rx_urb)		
 		usb_kill_urb(cardp->rx_urb);
 
-	os_sched_timeout(10);
+	msleep_interruptible(10);
 
 	/* Free tx & rx urb */
 	if (cardp->tx_urb) {
@@ -793,7 +793,7 @@ void sbi_unregister(void)
 	if (pwlanpriv) {
 		PrepareAndSendCommand(pwlanpriv, HostCmd_CMD_802_11_RESET,
 			HostCmd_ACT_HALT, 0, 0, NULL);
-		os_sched_timeout(10);
+		msleep_interruptible(10);
 	}
 
 	/* API unregisters thedriver from USB subsystem */
@@ -946,7 +946,7 @@ int sbi_prog_firmware(wlan_private *priv)
 	do {
 		PRINTM(INFO, "Wlan sched timeout\n");
 		i ++;
-		os_sched_timeout(100);
+		msleep_interruptible(100);
 		if (priv->adapter->SurpriseRemoved || i>=20)
 			break;
 	} while (!cardp->FwDnldOver);
@@ -960,7 +960,7 @@ int sbi_prog_firmware(wlan_private *priv)
 	if_usb_submit_rx_urb(priv);
 
 	/* Delay 200 ms to waiting for the FW ready */
-	os_sched_timeout(200);
+	msleep_interruptible(200);
 	
 	usb_fw_ready = TRUE;
 

@@ -245,7 +245,7 @@ static int wlan_open(struct net_device *dev)
 		
 		while (!usb_fw_ready && i<20) {
 			i ++;
-			os_sched_timeout(100); 
+			msleep_interruptible(100); 
 		}
 		if (!usb_fw_ready) {
 			PRINTM(FATAL, "FW not ready, wlan_open() return failure\n");
@@ -1030,7 +1030,7 @@ static int wlan_remove_card(void *card)
 	PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
 			HostCmd_ACT_HALT, 0, 0, NULL);
 
-	os_sched_timeout(200);
+	msleep_interruptible(200);
 
 #ifdef ENABLE_PM
         pm_unregister(wlan_pm_dev);
@@ -1065,7 +1065,7 @@ static int wlan_remove_card(void *card)
 	/* Last reference is our one */
 	PRINTM(INFO, "refcnt = %d\n", atomic_read(&dev->refcnt));
 	
-	os_schedule(10);
+	msleep(10);
 	
 	PRINTM(INFO, "netdev_finish_unregister: %s%s.\n", dev->name,
 	       (dev->features & NETIF_F_DYNALLOC)?"":", old style");

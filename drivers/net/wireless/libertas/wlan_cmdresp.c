@@ -78,7 +78,7 @@ void MacEventDisconnected(wlan_private * priv)
 	 * It causes problem in the Supplicant
 	 */
 
-	os_sched_timeout(1000);
+	msleep_interruptible(1000);
 	wireless_send_event(priv->wlan_dev.netdev,
 		       		SIOCGIWAP, &wrqu, NULL);
 

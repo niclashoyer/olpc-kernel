@@ -40,18 +40,6 @@ extern spinlock_t	driver_lock;
 #define MODULE_GET	try_module_get(THIS_MODULE)
 #define MODULE_PUT	module_put(THIS_MODULE)
 
-static inline void os_sched_timeout(u32 millisec)
-{
-	set_current_state(TASK_INTERRUPTIBLE);
-
-	schedule_timeout((millisec * HZ) / 1000);
-}
-
-static inline void os_schedule(u32 millisec)
-{
-	schedule_timeout((millisec * HZ) / 1000);
-}
-
 static inline int CopyMulticastAddrs(wlan_adapter *Adapter, 
 						struct net_device *dev)
 {

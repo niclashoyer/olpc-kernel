@@ -263,7 +263,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
 
 	
 	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(RxPD), skb->len - sizeof(struct RxPD));
+	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
 
 	HEXDUMP("RX Data: Dest", pRxPkt->eth803_hdr.dest_addr,
             sizeof(pRxPkt->eth803_hdr.dest_addr));
@@ -405,7 +405,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 	}
 
 	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(RxPD), skb->len - sizeof(struct RxPD));
+	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
 
 	/* create the exported radio header */
 	switch (priv->adapter->radiomode) {

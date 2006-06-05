@@ -883,7 +883,16 @@ struct HostCmd_DS_GET_TSF {
 	u64 TsfValue;
 } __attribute__ ((packed));
 
-/* HostCmd_DS_COMMAND*/
+/* HostCmd_CMD_DFT_ACCESS */
+struct HostCmd_DS_DFT_ACCESS
+{
+	u16	action;
+	u32	id;
+	u8	addr1[ETH_ALEN];
+	u8	addr2[ETH_ALEN];
+} __attribute__ ((packed));
+
+/* HostCmd_DS_COMMAND */
 struct HostCmd_DS_COMMAND {
 	/* Command Header */
 	u16 Command;
@@ -944,6 +953,7 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_DS_802_11_LED_CTRL ledgpio;
 
 		struct HostCmd_TX_RATE_QUERY txrate;
+		struct HostCmd_DS_DFT_ACCESS dft;
 		struct HostCmd_DS_GET_TSF gettsf;
 	} params;
 } __attribute__ ((packed));

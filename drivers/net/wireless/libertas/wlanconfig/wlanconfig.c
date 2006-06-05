@@ -54,9 +54,9 @@ typedef unsigned char		u8;
 typedef unsigned short  	u16;
 typedef unsigned long		u32;
 typedef unsigned long long	u64;
-typedef signed char		s8;
-typedef signed short  		s16;
-typedef signed long		s32;
+typedef char		s8;
+typedef short  		s16;
+typedef long		s32;
 
 #ifdef 	BYTE_SWAP
 #define 	cpu_to_le16(x)	__swab16(x)
@@ -626,7 +626,8 @@ static int wlan_get_hostcmd_data(FILE *fp, int *ln, u8 *buf, u16 *size)
  */
 static int process_host_cmd(int argc, char *argv[])
 {
-	u8		line[256], cmdname[256], *buf, *pos;
+	u8		line[256], cmdname[256], *pos;
+	s8		*buf;
 	FILE		*fp;
 	HostCmd_DS_GEN	*hostcmd;
 	struct ifreq	userdata;

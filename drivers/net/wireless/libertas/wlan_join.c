@@ -1564,6 +1564,7 @@ int wlan_reassociation_thread(void *data)
 
         OS_SET_THREAD_STATE(TASK_RUNNING);
         remove_wait_queue(&thread->waitQ, &wait);
+        try_to_freeze();
 
         if (Adapter->SurpriseRemoved) {
             break;

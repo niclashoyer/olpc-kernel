@@ -422,8 +422,9 @@ int wlan_parse_domain_info_11d(
 		parsed_region_chan_11d_t * parsed_region_chan ) 
 {
 	u8 	NoOfSubband, NoOfChan;
-	u8 	lastChan, firstChan, curChan;
+	u8 	lastChan, firstChan;
 	u8	region;
+	u8	curChan = 0;
 
 	u8 	idx =0;		/*chan index in parsed_region_chan*/
 	

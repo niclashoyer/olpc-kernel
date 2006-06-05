@@ -59,40 +59,10 @@ typedef struct
 
 typedef struct
 {
-    u8  dest_addr[6];
-    u8  src_addr[6];
-    u16 ethertype;
-
-} __attribute__ ((packed)) EthII_Hdr_t; 
-
-typedef struct
-{
     struct RxPD         rx_pd;
     void*        eth80211_hdr;
 
 } __attribute__ ((packed)) Rx80211PacketHdr_t;
-
-typedef struct
-{
-    struct ieee80211_radiotap_header hdr;
-    u8           flags;
-    u8           rate;
-    u16          chan_freq;
-    u16          chan_flags;
-    u8           antenna;
-    u8           antsignal;
-    u16          rx_flags;
-    //u8           pad[IEEE80211_RADIOTAP_HDRLEN - 18];
-} __attribute__ ((packed)) RxRadiotapHdr_t;
-
-#define RX_RADIOTAP_PRESENT (   \
-		(1 << IEEE80211_RADIOTAP_FLAGS)   | \
-		(1 << IEEE80211_RADIOTAP_RATE)    | \
-		(1 << IEEE80211_RADIOTAP_CHANNEL) | \
-		(1 << IEEE80211_RADIOTAP_ANTENNA) | \
-		(1 << IEEE80211_RADIOTAP_DB_ANTSIGNAL)  | \
-		(1 << IEEE80211_RADIOTAP_RX_FLAGS)  | \
-		0)
 
 /********************************************************
 		Global Variables
@@ -224,7 +194,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
 	struct RxPD*   pRxPD;
 
 	int            hdrChop;
-	EthII_Hdr_t*   pEthHdr;
+	struct EthII_Hdr*   pEthHdr;
 
 	
 	const u8 rfc1042_eth_hdr[] = { 0xaa, 0xaa, 0x03, 0x00, 0x00, 0x00 };
@@ -282,7 +252,7 @@ int ProcessRxedPacket(wlan_private *priv, struct sk_buff *skb)
          *  To create the Ethernet II, just move the src, dst address right
          *    before the snap_type.
          */
-        pEthHdr = (EthII_Hdr_t*)
+        pEthHdr = (struct EthII_Hdr *)
             ((u8*)&pRxPkt->eth803_hdr
              + sizeof(pRxPkt->eth803_hdr) + sizeof(pRxPkt->rfc1042_hdr)
              - sizeof(pRxPkt->eth803_hdr.dest_addr)
@@ -379,8 +349,8 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 
 	Rx80211PacketHdr_t* pRxPkt;
 	struct RxPD*          pRxPD;
-	RxRadiotapHdr_t radiotap_hdr;
-	RxRadiotapHdr_t *pradiotap_hdr;
+	struct RxRadiotapHdr radiotap_hdr;
+	struct RxRadiotapHdr *pradiotap_hdr;
 
 	ENTER();
 
@@ -420,7 +390,7 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 			radiotap_hdr.hdr.it_version = 0;
 			/* XXX must check this value for pad */
 			radiotap_hdr.hdr.it_pad = 0;
-			radiotap_hdr.hdr.it_len = sizeof(RxRadiotapHdr_t);
+			radiotap_hdr.hdr.it_len = sizeof(struct RxRadiotapHdr);
 			radiotap_hdr.hdr.it_present = RX_RADIOTAP_PRESENT;
 			/* unknown values */
 			radiotap_hdr.flags = 0;
@@ -442,14 +412,14 @@ int ProcessRxed_802_11_Packet(wlan_private *priv, struct sk_buff *skb)
 			skb_pull(skb, sizeof(struct RxPD));
 
 			/* add space for the new radio header */
-			if ( (skb_headroom(skb) < sizeof(RxRadiotapHdr_t)) &&
-					pskb_expand_head(skb, sizeof(RxRadiotapHdr_t), 0, GFP_ATOMIC)) {
+			if ( (skb_headroom(skb) < sizeof(struct RxRadiotapHdr)) &&
+					pskb_expand_head(skb, sizeof(struct RxRadiotapHdr), 0, GFP_ATOMIC)) {
 				PRINTM(MSG, "%s: couldn't pskb_expand_head\n", __func__);
 			}
 
 
-			pradiotap_hdr = (RxRadiotapHdr_t *) skb_push(skb, sizeof(RxRadiotapHdr_t));
-			memcpy(pradiotap_hdr, &radiotap_hdr, sizeof(RxRadiotapHdr_t));
+			pradiotap_hdr = (struct RxRadiotapHdr *) skb_push(skb, sizeof(struct RxRadiotapHdr));
+			memcpy(pradiotap_hdr, &radiotap_hdr, sizeof(struct RxRadiotapHdr));
 			//HEXDUMP1("RX radiomode packet AFT: ", skb->data, MIN(skb->len, 100));
 			break;
 

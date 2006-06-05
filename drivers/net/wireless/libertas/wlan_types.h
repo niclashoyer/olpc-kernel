@@ -346,6 +346,11 @@ typedef struct 	_MrvlIEtypes_LedGpio_t {
 	Led_Pin			LedPin[1];
 } __attribute__ ((packed)) MrvlIEtypes_LedGpio_t;
 
+struct EthII_Hdr {
+	u8	dest_addr[ETH_ALEN];
+	u8	src_addr[ETH_ALEN];
+	u16	ethertype;
+} __attribute__ ((packed));
 
 #endif /* _WLAN_TYPES_ */
 

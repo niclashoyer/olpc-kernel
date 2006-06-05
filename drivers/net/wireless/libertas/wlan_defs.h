@@ -223,7 +223,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 #define MRVDRV_DEFAULT_LISTEN_INTERVAL		10
 #define MRVDRV_DEFAULT_LOCAL_LISTEN_INTERVAL		0
-#define MRVDRV_MAX_TX_POWER		      	15
 
 #define	MRVDRV_CHANNELS_PER_SCAN		4
 #define	MRVDRV_MAX_CHANNELS_PER_SCAN		14
@@ -287,7 +286,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 /* This is for firmware specific length */
 #define EXTRA_LEN	36 
-#define MRVDRV_MAXIMUM_ETH_PACKET_SIZE	1550
+#define MRVDRV_MAXIMUM_ETH_PACKET_SIZE	1514
 
 #define MRVDRV_ETH_TX_PACKET_BUFFER_SIZE \
 	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(struct TxPD) + EXTRA_LEN)

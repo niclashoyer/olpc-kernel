@@ -31,9 +31,6 @@ Change log:
 
 const char driver_version[]  = 
 	"COMM-USB8388-%s-" DRIVER_RELEASE_VERSION
-	"-("
-	"FP" FPNUM
-	")"
 #ifdef	DEBUG_LEVEL2
 	"-dbg"
 #endif

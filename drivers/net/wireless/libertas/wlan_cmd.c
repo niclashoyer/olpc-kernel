@@ -1065,8 +1065,68 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private *priv,
 	return WLAN_STATUS_SUCCESS;
 }
 
+/** 
+ *  @brief This function prepares command of DFT access.
+ *  
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
+ *  @param cmd_action   the action: ADD, DEL, RESET, or LIST
+ *  @param pdata_buf	A pointer to data buffer
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int wlan_cmd_dft_access(wlan_private * priv,
+			   struct HostCmd_DS_COMMAND * cmd,
+			   u16 cmd_action,
+			   void *pdata_buf)
+{
+	struct HostCmd_DS_DFT_ACCESS *dft_access = &cmd->params.dft;
+	PRINTM(INFO, "DFT CMD(%d)\n", cmd_action);
 
+	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_DFT_ACCESS);
+	cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_DFT_ACCESS)
+                                 + S_DS_GEN);
+	cmd->Result 	= 0;
+	dft_access->action = wlan_cpu_to_le16(cmd_action);
 
+	switch (cmd_action) {
+		case HostCmd_ACT_DFT_ACCESS_ADD:
+			memcpy(dft_access->addr1, pdata_buf, 2*ETH_ALEN);
+			HEXDUMP("DFT_ADD: index mac address-", 
+				dft_access->addr1, 6);
+			HEXDUMP("DFT_ADD: yield mac address-", 
+				dft_access->addr2, 6);
+			break;
+		case HostCmd_ACT_DFT_ACCESS_DEL:
+			memcpy(dft_access->addr1, pdata_buf, 1*ETH_ALEN);
+			HEXDUMP("DFT_DEL: index mac address-", 
+				dft_access->addr1, 6);
+			break;
+		case HostCmd_ACT_DFT_ACCESS_LIST:
+			dft_access->id = wlan_cpu_to_le32(*(u32 *)pdata_buf);
+			break;
+		case HostCmd_ACT_DFT_ACCESS_RESET:
+			break;
+		case HostCmd_ACT_BT_ACCESS_ADD:
+			memcpy(dft_access->addr1, pdata_buf, 2*ETH_ALEN);
+			HEXDUMP("BT_ADD: blinded mac address-", 
+				dft_access->addr1, 6);
+			break;
+		case HostCmd_ACT_BT_ACCESS_DEL:
+			memcpy(dft_access->addr1, pdata_buf, 1*ETH_ALEN);
+			HEXDUMP("BT_DEL: blinded mac address-", 
+				dft_access->addr1, 6);
+			break;
+		case HostCmd_ACT_BT_ACCESS_LIST:
+			dft_access->id = wlan_cpu_to_le32(*(u32 *)pdata_buf);
+			break;
+		case HostCmd_ACT_BT_ACCESS_RESET:
+			break;
+		default:
+			break;
+	}
+
+	return WLAN_STATUS_SUCCESS;
+}
 
 /** 
  *  @brief This function queues the command to cmd list.
@@ -1611,6 +1671,10 @@ int PrepareAndSendCommand(wlan_private * priv,
 							cmd_action, pdata_buf);
 			break;
 
+		case HostCmd_CMD_DFT_ACCESS:
+			ret = wlan_cmd_dft_access(priv, CmdPtr,
+				cmd_action, pdata_buf);
+			break;
 
 		case HostCmd_CMD_GET_TSF:
             CmdPtr->Command = wlan_cpu_to_le16(HostCmd_CMD_GET_TSF);

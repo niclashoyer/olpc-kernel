@@ -26,6 +26,7 @@ Change log:
 	01/11/06: Conditionalize new scan/join structures.
 	04/18/06: Remove old Subscrive Event and add new Subscribe Event
 		  implementation through generic hostcmd API
+	05/08/06: Remove PermanentAddr from Adapter
 
  ************************************************************/
 
@@ -266,7 +267,6 @@ struct _wlan_adapter
 	u8			ATIMEnabled;
 
 	/** MAC address information */
-	u8 			PermanentAddr[MRVDRV_ETH_ADDR_LEN];
 	u8 			CurrentAddr[MRVDRV_ETH_ADDR_LEN];
 	u8 			MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE]
 						[MRVDRV_ETH_ADDR_LEN];

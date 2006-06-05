@@ -33,6 +33,7 @@ Change log:
 	04/10/06: Add hostcmd generic API
 	04/18/06: Remove old Subscrive Event and add new Subscribe Event
 		  implementation through generic hostcmd API
+	05/08/06: Remove Adapter->PermanentAddr memcpy
 ********************************************************/
 
 #include	"include.h"
@@ -280,16 +281,6 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	Adapter->HardwareStatus = WlanHardwareStatusReady;
 	Adapter->fwCapInfo = wlan_le32_to_cpu(hwspec->fwCapInfo);
 
-
-	/* permanent address should only be set once at start up */
-	if (Adapter->PermanentAddr[0] == 0xff) {
-		/* permanent address has not been set yet, set it */
-		memcpy(Adapter->PermanentAddr, hwspec->PermanentAddr,
-							MRVDRV_ETH_ADDR_LEN);
-	}
-
-	memcpy(priv->wlan_dev.netdev->dev_addr, hwspec->PermanentAddr,
-								ETH_ALEN);
 	Adapter->FWReleaseNumber = hwspec->FWReleaseNumber;
 
 	PRINTM(INFO, "GET_HW_SPEC: FWReleaseVersion- 0x%X\n", Adapter->FWReleaseNumber);
@@ -321,6 +312,8 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 		memmove(Adapter->CurrentAddr, hwspec->PermanentAddr,
 				MRVDRV_ETH_ADDR_LEN);
 	}
+
+	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
 	if (wlan_set_regiontable(priv, Adapter->RegionCode, 0)) {
 			ret = WLAN_STATUS_FAILURE;
@@ -1100,6 +1093,11 @@ int wlan_process_rx_command(wlan_private * priv)
                &resp->params.gettsf.TsfValue,
                sizeof(u64));
 	    break;
+	case HostCmd_RET_DFT_ACCESS:
+		if (Adapter->CurCmd->pdata_buf)
+			memcpy(Adapter->CurCmd->pdata_buf,
+				&resp->params.dft.addr1, 2*ETH_ALEN);
+		break;
 	case  HostCmd_RTE_802_11_TX_RATE_QUERY:
 	    priv->adapter->TxRate = resp->params.txrate.TxRate;
 	    break;

@@ -35,6 +35,8 @@ Change log:
 #include    "os_headers.h"
 #include    "wlan_defs.h"
 #include    "wlan_thread.h"
+#include "radiotap.h"
+#include <linux/kernel.h>
 #include    "wlan_types.h"
 
 #include    "wlan_11d.h"
@@ -55,5 +57,4 @@ Change log:
 #include    "wlan_fw.h"
 #include    "wlan_wext.h"
 #include    "wlan_decl.h"
-#include    "radiotap.h"
 #endif /* _INCLUDE_H_ */

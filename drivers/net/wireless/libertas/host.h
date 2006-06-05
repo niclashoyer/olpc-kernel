@@ -185,9 +185,8 @@ Change log:
 
 #define HostCmd_CMD_GET_TSF                      0x0080
 
-
-
-
+#define HostCmd_CMD_DFT_ACCESS			0x0087
+#define HostCmd_RET_DFT_ACCESS			0x8087
 
 /* For the IEEE Power Save */
 #define HostCmd_SubCmd_Enter_PS               0x0030
@@ -450,6 +449,18 @@ Change log:
 #define HostCmd_TYPE_CAM                        0x0000
 #define HostCmd_TYPE_MAX_PSP                    0x0001
 #define HostCmd_TYPE_FAST_PSP                   0x0002
+
+/* Define action or option for HostCmd_CMD_DFT_ACCESS */
+enum HostCmd_CMD_DFT_ACCESS_OPTS {
+	HostCmd_ACT_DFT_ACCESS_ADD = 1,
+	HostCmd_ACT_DFT_ACCESS_DEL,
+	HostCmd_ACT_DFT_ACCESS_LIST,
+	HostCmd_ACT_DFT_ACCESS_RESET,
+	HostCmd_ACT_BT_ACCESS_ADD,
+	HostCmd_ACT_BT_ACCESS_DEL,
+	HostCmd_ACT_BT_ACCESS_LIST,
+	HostCmd_ACT_BT_ACCESS_RESET
+};
 
 /** Card Event definition */
 #define MACREG_INT_CODE_TX_PPA_FREE             0x00000000

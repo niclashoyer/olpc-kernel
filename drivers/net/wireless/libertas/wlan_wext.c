@@ -88,7 +88,17 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 static int wlan_get_txpow(struct net_device *dev, struct iw_request_info *info,
                           struct iw_param *vwrq, char *extra);
 
+/* DFT function declaration */
+static int wlan_dft_add_ioctl(wlan_private *priv, struct ifreq *req);
+static int wlan_dft_del_ioctl(wlan_private *priv, struct ifreq *req);
+static int wlan_dft_reset_ioctl(wlan_private *priv);
+static int wlan_dft_list_ioctl(wlan_private *priv, struct ifreq *req);
 
+/* BT function declaration */
+static int wlan_bt_add_ioctl(wlan_private *priv, struct ifreq *req);
+static int wlan_bt_del_ioctl(wlan_private *priv, struct ifreq *req);
+static int wlan_bt_reset_ioctl(wlan_private *priv);
+static int wlan_bt_list_ioctl(wlan_private *priv, struct ifreq *req);
 
 /** 
  *  @brief Find a character in a string.
@@ -2355,6 +2365,18 @@ static const struct iw_priv_args wlan_private_args[] = {
 	"wlanidle-off"
 	},
 	{
+	WLAN_SUBCMD_DFT_RESET,
+	IW_PRIV_TYPE_NONE,
+	IW_PRIV_TYPE_NONE,
+	"dft_reset"
+	},
+	{
+	WLAN_SUBCMD_BT_RESET,
+	IW_PRIV_TYPE_NONE,
+	IW_PRIV_TYPE_NONE,
+	"bt_reset"
+	},
+	{
 	WLAN_SET64CHAR_GET64CHAR,
 	IW_PRIV_TYPE_CHAR | 64,
 	IW_PRIV_TYPE_CHAR | 64,
@@ -2366,7 +2388,44 @@ static const struct iw_priv_args wlan_private_args[] = {
 	IW_PRIV_TYPE_CHAR | 64,
 	"sleepparams"
 	},
-
+	/* DFT Management */
+	{
+	WLAN_SUBCMD_DFT_ADD,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"dft_add"
+	},
+	{
+	WLAN_SUBCMD_DFT_DEL,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"dft_del"
+	},
+	{
+	WLAN_SUBCMD_DFT_LIST,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"dft_list"
+	},
+	/* BT Management */
+	{
+	WLAN_SUBCMD_BT_ADD,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"bt_add"
+	},
+	{
+	WLAN_SUBCMD_BT_DEL,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"bt_del"
+	},
+	{
+	WLAN_SUBCMD_BT_LIST,
+	IW_PRIV_TYPE_CHAR | 64, 
+	IW_PRIV_TYPE_CHAR | 64, 
+	"bt_list"
+	},
 	{
 	WLANSCAN_MODE,
 	IW_PRIV_TYPE_CHAR | 64,
@@ -2520,8 +2579,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 		IW_PRIV_TYPE_BYTE | 2000,
 		"getscantable"
 	},
-
-
 };
 
 struct iw_handler_def wlan_handler_def = {
@@ -2572,16 +2629,14 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req, int cmd
 	init_waitqueue_head(&pCmdNode->cmdwait_q);
 
 	pCmdPtr = (struct HostCmd_DS_GEN *) pCmdNode->BufVirtualAddr;
-	if (copy_from_user(&gencmd, req->ifr_data, sizeof(gencmd))) {
-		PRINTM(INFO, "Copy from user failed\n");
-		return -EFAULT;
-	}
+	gencmd = (struct HostCmd_DS_GEN *) req->ifr_data;
 
 	/*
 	 * Copy the whole command into the command buffer 
 	 */
 	if (copy_from_user(pCmdPtr, req->ifr_data, gencmd->Size)) {
 		PRINTM(INFO, "Copy from user failed\n");
+		kfree(tempResponseBuffer);
 		return -EFAULT;
 	}
 
@@ -3369,6 +3424,21 @@ static int wlan_setencryptionmode_ioctl(wlan_private *priv, struct ifreq *req)
 	return WLAN_STATUS_SUCCESS;
 }
 
+static void adjust_mtu(wlan_private *priv)
+{
+	int mtu_increment = 0;
+
+	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
+		mtu_increment += sizeof(struct IEEE80211_Hdr);
+
+	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)
+		mtu_increment += max(sizeof(struct TxRadiotapHdr),
+				     sizeof(struct RxRadiotapHdr));
+	priv->wlan_dev.netdev->mtu = MRVDRV_MAXIMUM_ETH_PACKET_SIZE 
+			              - sizeof(struct EthII_Hdr)
+	 			      + mtu_increment; 
+}
+
 /** 
  *  @brief Set Link-Layer Layer mode
  *  @param priv                 A pointer to wlan_private structure
@@ -3384,20 +3454,20 @@ static int wlan_set_linkmode_ioctl(wlan_private *priv, struct ifreq *req)
 	mode = (int) ((struct ifreq *)((u8 *)req + 4))->ifr_data;
 
 	switch (mode) {
-		case 0:
-			// mode: normal (802.3)
+		case WLAN_LINKMODE_802_3:
 			priv->adapter->linkmode = mode;
 			break;
-		case 2:
-			// mode: monitor (802.11)
+		case WLAN_LINKMODE_802_11:
 			priv->adapter->linkmode = mode;
 			break;
 		default:
-			printk(KERN_ALERT "usb8388-5: invalid link-layer mode (%#x)\n", mode);
+			PRINTM(FATAL, "usb8388-5: invalid link-layer mode (%#x)\n", mode);
 			return WLAN_STATUS_NOT_ACCEPTED;
 			break;
 	}
-	printk(KERN_ALERT "usb8388-5: link-layer mode is %#x\n", mode);
+	PRINTM(INFO, "usb8388-5: link-layer mode is %#x\n", mode);
+
+	adjust_mtu(priv);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -3418,24 +3488,20 @@ static int wlan_set_radiomode_ioctl(wlan_private *priv, struct ifreq *req)
 	mode = (int) ((struct ifreq *)((u8 *)req + 4))->ifr_data;
 
 	switch (mode) {
-		case 0:
-			// mode: no radioheader
+		case WLAN_RADIOMODE_NONE:
 			priv->adapter->radiomode = mode;
 			break;
-		case 1:
-			// mode: prism
-			printk(KERN_ALERT "usb8388-5: prism radio header still unsupported\n");
-			break;
-		case 2:
-			// mode: radiotap
+		case WLAN_RADIOMODE_RADIOTAP:
 			priv->adapter->radiomode = mode;
 			break;
 		default:
-			printk(KERN_ALERT "usb8388-5: invalid radio header mode (%#x)\n", mode);
+			PRINTM(INFO, "usb8388-5: invalid radio header mode (%#x)\n", mode);
 			return WLAN_STATUS_NOT_ACCEPTED;
 			break;
 	}
-	printk(KERN_ALERT "usb8388-5: radio-header mode is %#x\n", mode);
+	PRINTM(INFO, "usb8388-5: radio-header mode is %#x\n", mode);
+
+	adjust_mtu(priv);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -4106,6 +4172,12 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLANWLANIDLEOFF:
 			wlanidle_off(priv);
 			break;
+		case WLAN_SUBCMD_DFT_RESET:	/* dft_reset */
+			wlan_dft_reset_ioctl(priv);
+			break;
+		case WLAN_SUBCMD_BT_RESET:	/* bt_reset */
+			wlan_bt_reset_ioctl(priv);
+			break;
 		}	/* End of switch */
 		break;
 
@@ -4278,7 +4350,6 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		
 		break;
 
-
 	case WLAN_SETNONE_GETTWELVE_CHAR: /* Get Antenna settings */
 		/* 
 		 * We've not used IW_PRIV_TYPE_FIXED so sub-ioctl number is
@@ -4317,6 +4388,24 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		
 		case WLAN_GET_ADHOC_STATUS:
 			ret = wlan_get_adhoc_status_ioctl(priv, wrq);
+			break;
+		case WLAN_SUBCMD_DFT_ADD:
+			ret = wlan_dft_add_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_DFT_DEL: 
+			ret = wlan_dft_del_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_DFT_LIST: 
+			ret = wlan_dft_list_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_BT_ADD:
+			ret = wlan_bt_add_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_BT_DEL: 
+			ret = wlan_bt_del_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_BT_LIST: 
+			ret = wlan_bt_list_ioctl(priv, req);
 			break;
 		}
 		break;
@@ -5184,4 +5273,366 @@ void get_version(wlan_adapter *adapter, char *version, int maxlen)
 	snprintf(version, maxlen, driver_version, fwver);
 }
 
+static inline int hex2int(char c)
+{
+	if (c >= '0' && c <= '9')
+		return (c - '0');
+	if (c >= 'a' && c <= 'f')
+		return (c - 'a' + 10);
+	if (c >= 'A' && c <= 'F')
+		return (c - 'A' + 10);
+	return -1;
+}
+
+/* Convert a string representation of a MAC address ("xx:xx:xx:xx:xx:xx")
+   into binary format (6 bytes).
+
+   This function expects that each byte is represented with 2 characters
+   (e.g., 11:2:11:11:11:11 is invalid) 
+
+ */
+static char *eth_str2addr(char *ethstr, u8 *addr)
+{
+	int i, val, val2;
+	char *pos = ethstr;
+
+	/* get rid of initial blanks */
+	while (*pos == ' ' || *pos == '\t') ++pos;
+
+	for (i = 0; i < 6; i++) {
+		val = hex2int(*pos++);
+		if (val < 0)
+			return NULL;
+		val2 = hex2int(*pos++);
+		if (val2 < 0)
+			return NULL;
+		addr[i] = (val * 16 + val2) & 0xff;
+
+		if (i < 5 && *pos++ != ':')
+			return NULL;
+	}
+	return pos;
+}
+
+/* this writes xx:xx:xx:xx:xx:xx into ethstr 
+   (ethstr must have space for 18 chars) */
+static int eth_addr2str(u8 *addr, char *ethstr)
+{
+	int i;
+	char *pos = ethstr;
+
+	for (i = 0; i < 6; i++) {
+		sprintf (pos, "%02x", addr[i] & 0xff);
+		pos += 2;
+		if (i < 5 )
+			*pos++ = ':';
+	}
+	return 17;
+}
+
+/** 
+ *  @brief          Add an entry to the DFT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_dft_add_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *) req;
+	char ethaddrs_str[36];
+	char *pos;
+	u8 ethaddrs[2*ETH_ALEN];
+#define ethaddr1 (ethaddrs+0)
+#define ethaddr2 (ethaddrs+6)
+
+	ENTER();
+	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
+			   sizeof(ethaddrs_str)))
+		return -EFAULT;
+
+	if ((pos = eth_str2addr(ethaddrs_str, ethaddr1)) == NULL) {
+		PRINTM(FATAL, "DFT_ADD: Invalid MAC address 1\n");
+		return -EINVAL;
+	}
+
+	if (eth_str2addr(pos, ethaddr2) == NULL) {
+		PRINTM(FATAL, "DFT_ADD: Invalid MAC address 2\n");
+		return -EINVAL;
+	}
+
+#ifdef DEBUG_LEVEL4
+	{
+	char ethaddr1_str[18], ethaddr2_str[18];
+	PRINTM(INFO, "DFT: adding %s\n", ethaddrs_str);
+	eth_addr2str(ethaddr1, ethaddr1_str);
+	eth_addr2str(ethaddr2, ethaddr2_str);
+	PRINTM(INFO, "DFT: adding (%s,%s)\n", ethaddr1_str, ethaddr2_str);
+	}
+#endif
+
+	LEAVE();
+	return (PrepareAndSendCommand(priv, HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_DFT_ACCESS_ADD,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			ethaddrs));
+}
+
+/** 
+ *  @brief          Delete an entry from the DFT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_dft_del_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *) req;
+	char ethaddrs_str[18];
+	u8 ethaddr[ETH_ALEN];
+	char *pos;
+
+	ENTER();
+	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
+			   sizeof(ethaddrs_str)))
+		return -EFAULT;
+
+	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
+		PRINTM(FATAL, "Invalid MAC address\n");
+		return -EINVAL;
+	}
+
+	PRINTM(INFO, "DFT: deleting %s\n", ethaddrs_str);
+
+	LEAVE();
+	return (PrepareAndSendCommand(priv, 
+			HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_DFT_ACCESS_DEL,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			ethaddr));
+}
+
+/** 
+ *  @brief          Reset all entries from the DFT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_dft_reset_ioctl(wlan_private *priv)
+{
+	ENTER();
+
+	PRINTM(MSG, "DFT: resetting\n");
+
+	LEAVE();
+	return (PrepareAndSendCommand(priv, 
+			HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_DFT_ACCESS_RESET,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			NULL));
+}
+
+/** 
+ *  @brief          List an entry from the DFT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_dft_list_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	int pos;
+	char *addr1, *addr2;
+	struct iwreq *wrq = (struct iwreq *) req;
+	/* used to pass id and store the dft entry returned by the FW */
+	union {
+		int id;
+		char addr1addr2[2 * ETH_ALEN];
+	} param;
+	static char outstr[64];
+	char *pbuf = outstr;
+	int ret;
+
+	ENTER();
+
+	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
+		PRINTM(INFO, "Copy from user failed\n");
+		return WLAN_STATUS_FAILURE;
+	}
+	param.id = simple_strtoul(outstr, NULL, 10);	
+	pos = sprintf(pbuf, "%d: ", param.id);
+	pbuf += pos;
+
+	ret = PrepareAndSendCommand(priv, HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_DFT_ACCESS_LIST,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			(char *) &param);
+
+	if (ret == WLAN_STATUS_SUCCESS) {
+		addr1 = param.addr1addr2;
+		addr2 = param.addr1addr2+ ETH_ALEN;
+		
+		pos = sprintf(pbuf, "da ");
+		pbuf += pos;
+		pos = eth_addr2str(addr1, pbuf);		
+		pbuf += pos;		
+		pos = sprintf(pbuf, "    next hop ");
+		pbuf += pos;		
+		pos = eth_addr2str(addr2, pbuf);		
+		pbuf += pos;		
+	} else {
+		sprintf(pbuf, "(null)");
+		pbuf += pos;
+	}
+	wrq->u.data.length = strlen(outstr);
+	if (copy_to_user(wrq->u.data.pointer, (char *) outstr, 
+			 wrq->u.data.length)) {
+		PRINTM(INFO, "DFT_LIST: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief          Add an entry to the BT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_bt_add_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *) req;
+	char ethaddrs_str[18];
+	char *pos;
+	u8 ethaddr[ETH_ALEN];
+
+	ENTER();
+	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
+			   sizeof(ethaddrs_str)))
+		return -EFAULT;
+
+	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
+		PRINTM(FATAL, "BT_ADD: Invalid MAC address\n");
+		return -EINVAL;
+	}
+
+	PRINTM(INFO, "BT: adding %s\n", ethaddrs_str);
+	LEAVE();
+	return (PrepareAndSendCommand(priv, HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_BT_ACCESS_ADD,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			ethaddr));
+}
+
+/** 
+ *  @brief          Delete an entry from the BT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_bt_del_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *) req;
+	char ethaddrs_str[18];
+	u8 ethaddr[ETH_ALEN];
+	char *pos;
+
+	ENTER();
+	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
+			   sizeof(ethaddrs_str)))
+		return -EFAULT;
+
+	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
+		PRINTM(FATAL, "Invalid MAC address\n"); 
+		return -EINVAL;
+	}
+
+	PRINTM(INFO, "BT: deleting %s\n", ethaddrs_str);
+
+
+	return (PrepareAndSendCommand(priv, 
+			HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_BT_ACCESS_DEL,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			ethaddr));
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief          Reset all entries from the BT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_bt_reset_ioctl(wlan_private *priv)
+{
+	ENTER();
+
+	PRINTM(MSG, "BT: resetting\n");
+
+	return (PrepareAndSendCommand(priv, 
+			HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_BT_ACCESS_RESET,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			NULL));
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief          List an entry from the BT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_bt_list_ioctl(wlan_private *priv, struct ifreq *req)
+{
+	int pos;
+	char *addr1;
+	struct iwreq *wrq = (struct iwreq *) req;
+	/* used to pass id and store the bt entry returned by the FW */
+	union {
+		int id;
+		char addr1addr2[2 * ETH_ALEN];
+	} param;
+	static char outstr[64];
+	char *pbuf = outstr;
+	int ret;
+
+	ENTER();
+
+	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
+		PRINTM(INFO, "Copy from user failed\n");
+		return WLAN_STATUS_FAILURE;
+	}
+	param.id = simple_strtoul(outstr, NULL, 10);	
+	pos = sprintf(pbuf, "%d: ", param.id);
+	pbuf += pos;
+
+	ret = PrepareAndSendCommand(priv, HostCmd_CMD_DFT_ACCESS, 
+			HostCmd_ACT_BT_ACCESS_LIST,
+			HostCmd_OPTION_WAITFORRSP, 0,
+			(char *) &param);
+
+	if (ret == WLAN_STATUS_SUCCESS) {
+		addr1 = param.addr1addr2;
+		
+		pos = sprintf(pbuf, "ignoring traffic from ");
+		pbuf += pos;
+		pos = eth_addr2str(addr1, pbuf);		
+		pbuf += pos;		
+	} else {
+		sprintf(pbuf, "(null)");
+		pbuf += pos;
+	}
+
+	wrq->u.data.length = strlen(outstr);
+	if (copy_to_user(wrq->u.data.pointer, (char *) outstr, 
+			 wrq->u.data.length)) {
+		PRINTM(INFO, "BT_LIST: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
 

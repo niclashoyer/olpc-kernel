@@ -25,6 +25,7 @@ Change log:
 	01/11/06: Conditionalize new scan/join functions.
 	          Cleanup association response handler initialization.
 	01/06/05: Add FW file read
+	05/08/06: Remove the 2nd GET_HW_SPEC command and TempAddr/PermanentAddr
 
 ********************************************************/
 
@@ -68,17 +69,16 @@ static int wlan_setup_station_hw(wlan_private *priv)
 {
 	int 		ret = WLAN_STATUS_SUCCESS;
 	wlan_adapter   *adapter = priv->adapter;
-	u16		dbm = MRVDRV_MAX_TX_POWER;
- 	u8           TempAddr[MRVDRV_ETH_ADDR_LEN];
-	
 
     	ENTER();
     
 	sbi_disable_host_int(priv);
 
 
-	if ((ret=request_firmware(&priv->firmware, fw_name, priv->hotplug_device)) < 0) {
-		PRINTM(FATAL, "request_firmware() failed, error code = %#x\n", ret);
+	if ((ret=request_firmware(&priv->firmware, fw_name,
+			priv->hotplug_device)) < 0) {
+		PRINTM(MSG, "request_firmware() failed, error code = %#x\n", ret);
+		PRINTM(MSG, "%s not found in /lib/firmware\n", fw_name);
 		goto done;
 	}
 
@@ -108,16 +108,8 @@ static int wlan_setup_station_hw(wlan_private *priv)
 
 	/*
 	 * Read MAC address from HW
-	 * permanent address is not read first before it gets set if
-	 * NetworkAddress entry exists in the registry, so need to read it
-	 * first
-	 * 
-	 * use permanentaddr as temp variable to store currentaddr if
-	 * NetworkAddress entry exists
 	 */
-	memmove(TempAddr, adapter->CurrentAddr, MRVDRV_ETH_ADDR_LEN);
 	memset(adapter->CurrentAddr, 0xff, MRVDRV_ETH_ADDR_LEN);
-	memset(adapter->PermanentAddr, 0xff, MRVDRV_ETH_ADDR_LEN);
 
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC, 
 			0, HostCmd_OPTION_WAITFORRSP,
@@ -128,38 +120,7 @@ static int wlan_setup_station_hw(wlan_private *priv)
 		goto done;
 	}
 
-	if (TempAddr[0] != 0xff) {
-		/*
-		 * an address was read, so need to send GET_HW_SPEC again to
-		 * set the soft mac
-		 */
-
-		memmove(adapter->CurrentAddr, TempAddr, MRVDRV_ETH_ADDR_LEN);
-
-		ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC,
-			0, HostCmd_OPTION_WAITFORRSP,
-			0, NULL);
-
-		if (ret) {
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
-		}
-	}
-
 	SetMacPacketFilter(priv);
-
-
-	/* set the max tx power */
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RF_TX_POWER,
-		HostCmd_ACT_TX_POWER_OPT_SET_LOW,
-		HostCmd_OPTION_WAITFORRSP, 0,
-		&dbm);
-
-	if (ret) {
-		ret = WLAN_STATUS_FAILURE;
-		goto done;
-	}
-
 
 	/* Get the supported Data Rates */
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_DATA_RATE,
@@ -341,12 +302,8 @@ static void wlan_init_adapter(wlan_private *priv)
 	INIT_LIST_HEAD((struct list_head *)&Adapter->TxSkbQ);
 	Adapter->TxSkbNum = 0;
 
-
 	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 
-	priv->adapter->linkmode = WLAN_LINKMODE_802_11;
-	priv->adapter->radiomode = WLAN_RADIOMODE_RADIOTAP;
-	
 	spin_lock_init(&Adapter->CurrentTxLock);
 
 	Adapter->CurrentTxSkb = NULL;

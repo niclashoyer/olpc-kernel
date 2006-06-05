@@ -65,6 +65,8 @@ Change log:
 
 #define WLANWLANIDLEON				10
 #define WLANWLANIDLEOFF				11
+#define WLAN_SUBCMD_DFT_RESET			12
+#define WLAN_SUBCMD_BT_RESET			13
 
 #define WLANGETLOG                  	(WLANIOCTL + 9)
 #define WLAN_SETCONF_GETCONF		(WLANIOCTL + 10)
@@ -136,6 +138,12 @@ Change log:
 
 #define WLAN_GET_ADHOC_STATUS			9
 
+#define WLAN_SUBCMD_DFT_ADD			15
+#define WLAN_SUBCMD_DFT_DEL   			16
+#define WLAN_SUBCMD_DFT_LIST			17 
+#define WLAN_SUBCMD_BT_ADD			18	
+#define WLAN_SUBCMD_BT_DEL   			19
+#define WLAN_SUBCMD_BT_LIST			20 
 
 #define WLANEXTSCAN			(WLANIOCTL + 26)
 

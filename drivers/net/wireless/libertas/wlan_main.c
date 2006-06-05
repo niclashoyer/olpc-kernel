@@ -254,13 +254,11 @@ static int wlan_open(struct net_device *dev)
 		}
 	}
 	
-	memcpy(dev->dev_addr, adapter->PermanentAddr, ETH_ALEN);
-	
 	MODULE_GET;
 
 	priv->open = TRUE;
 
-	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
+	if (adapter->MediaConnectStatus == WlanMediaStateConnected)
 		os_carrier_on(priv);
 	else
 		os_carrier_off(priv);
@@ -695,6 +693,7 @@ static int wlan_service_main_thread(void *data)
 
 		OS_SET_THREAD_STATE(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
+		try_to_freeze();
 
 		PRINTM(INFO, "main-thread 333: IntCounter=%d CurrentTxSkb=%p "
 				"dnld_sent=%d\n",
@@ -868,7 +867,6 @@ static wlan_private *wlan_add_card(void *card)
 
 #define	WLAN_WATCHDOG_TIMEOUT	(2 * HZ)
 
-	dev->mtu = MRVDRV_MAXIMUM_ETH_PACKET_SIZE;	
 	dev->tx_timeout = wlan_tx_timeout;
 	dev->get_stats = wlan_get_stats;
 	dev->watchdog_timeo = WLAN_WATCHDOG_TIMEOUT;

@@ -32,56 +32,6 @@ Change log:
 		Local Variables
 ********************************************************/
 
-typedef struct
-{
-    struct ieee80211_radiotap_header hdr;
-    u8           rate;
-    u8           txpower;
-    u8           rts_retries;
-    u8           data_retries;
-    //u8           pad[IEEE80211_RADIOTAP_HDRLEN - 12];
-} __attribute__ ((packed)) TxRadiotapHdr_t;
-
-#define TX_RADIOTAP_PRESENT (   \
-		(1 << IEEE80211_RADIOTAP_RATE)    | \
-		(1 << IEEE80211_RADIOTAP_DBM_TX_POWER)  | \
-		(1 << IEEE80211_RADIOTAP_RTS_RETRIES) | \
-		(1 << IEEE80211_RADIOTAP_DATA_RETRIES)  | \
-		0)
-
-typedef struct
-{
-    u8  dest_addr[6];
-    u8  src_addr[6];
-    u16 ethertype;
-
-} __attribute__ ((packed)) EthII_Hdr_t;
-
-#define IEEE80211_FC_VERSION_MASK    0x0003
-#define IEEE80211_FC_TYPE_MASK       0x000c
-#define IEEE80211_FC_TYPE_MGT        0x0000
-#define IEEE80211_FC_TYPE_CTL        0x0004
-#define IEEE80211_FC_TYPE_DATA       0x0008
-#define IEEE80211_FC_SUBTYPE_MASK    0x00f0
-#define IEEE80211_FC_TOFROMDS_MASK   0x0300
-#define IEEE80211_FC_TODS_MASK       0x0100
-#define IEEE80211_FC_FROMDS_MASK     0x0200
-#define IEEE80211_FC_NODS            0x0000
-#define IEEE80211_FC_TODS            0x0100
-#define IEEE80211_FC_FROMDS          0x0200
-#define IEEE80211_FC_DSTODS          0x0300
-typedef struct
-{
-    u16  FrameControl;
-    u16  DurationID;
-    u8  address1[6];
-    u8  address2[6];
-    u8  address3[6];
-    u16  SeqControl;
-    u8  address4[6];
-
-} __attribute__ ((packed)) IEEE80211_Hdr_t;
-
 
 /********************************************************
 		Global Variables
@@ -132,7 +82,7 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 	struct TxPD	LocalTxPD;
 	struct TxPD	*pLocalTxPD = &LocalTxPD;
 	u8		*p802x_hdr;
-	TxRadiotapHdr_t *pradiotap_hdr;
+	struct TxRadiotapHdr *pradiotap_hdr;
 	u32 new_rate;
 	u8		*ptr = priv->adapter->TmpTxBuf;
 
@@ -170,7 +120,7 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 		if ( priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP ) {
 
 			/* locate radiotap header */
-			pradiotap_hdr = (TxRadiotapHdr_t*)skb->data;
+			pradiotap_hdr = (struct TxRadiotapHdr*)skb->data;
 		
 			/* set TxPD fields from the radiotap header */
 			new_rate = convert_radiotap_rate_to_mv(
@@ -183,8 +133,8 @@ static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
 			}
 
 			/* skip the radiotap header */
-			p802x_hdr += sizeof(TxRadiotapHdr_t);
-			pLocalTxPD->TxPacketLength -= sizeof(TxRadiotapHdr_t);	
+			p802x_hdr += sizeof(struct TxRadiotapHdr);
+			pLocalTxPD->TxPacketLength -= sizeof(struct TxRadiotapHdr);	
 
 		}
 		/* copy destination address from 802.3 or 802.11 header */
@@ -392,7 +342,7 @@ done:
 void SendTxFeedback(wlan_private *priv)
 {
 	wlan_adapter 	*Adapter = priv->adapter;
-	TxRadiotapHdr_t *radiotap_hdr; 	
+	struct TxRadiotapHdr *radiotap_hdr; 	
 	u32 		status = Adapter->EventCause;
 	int txfail;
 	int try_count;
@@ -402,7 +352,7 @@ void SendTxFeedback(wlan_private *priv)
 	    Adapter->CurrentTxSkb == NULL)
 		return;
 
-	radiotap_hdr = (TxRadiotapHdr_t*) Adapter->CurrentTxSkb->data;
+	radiotap_hdr = (struct TxRadiotapHdr*) Adapter->CurrentTxSkb->data;
 
 	if ((Adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0 )
 		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr, 

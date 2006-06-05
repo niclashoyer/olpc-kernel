@@ -74,6 +74,8 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs);
 static int if_usb_probe(struct usb_interface *intf,  
 			const struct usb_device_id *id);
 static void if_usb_disconnect(struct usb_interface *intf);
+static int if_usb_suspend(struct usb_interface *intf, pm_message_t message);
+static int if_usb_resume(struct usb_interface *intf);
 
 /** if_usb_driver */
 static struct usb_driver if_usb_driver = {
@@ -89,6 +91,8 @@ static struct usb_driver if_usb_driver = {
 		/* device signature table */
 	.id_table = if_usb_table,
 
+	.suspend = if_usb_suspend,
+	.resume = if_usb_resume,
 };
 
 MODULE_DEVICE_TABLE(usb, if_usb_table);
@@ -144,7 +148,8 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 	}
 	if (!cardp->IsFWDnld) {
 		usb_int_cause |= HIS_TxDnLdRdy;
-		if_usb_interrupt(priv, HIS_TxDnLdRdy, TX_SUCCESS);
+		if (priv->adapter->PSState != PS_STATE_SLEEP)
+			if_usb_interrupt(priv, HIS_TxDnLdRdy, TX_SUCCESS);
 	}
 
 tx_exit:		
@@ -1009,5 +1014,39 @@ inline int sbi_resume(wlan_private * priv)
    	return WLAN_STATUS_SUCCESS;
 }
 #endif
+
+static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
+{
+	struct usb_card_rec	*cardp = usb_get_intfdata(intf);
+	wlan_private	*priv = cardp->priv;
+
+	ENTER();
+
+	if (priv->adapter->PSState != PS_STATE_FULL_POWER)
+		return -1;
+	netif_device_detach(cardp->eth_dev);
+
+	cardp->rx_urb_recall = TRUE;
+
+	LEAVE();
+	return 0;
+}
+
+static int if_usb_resume(struct usb_interface *intf)
+{
+	struct usb_card_rec	*cardp = usb_get_intfdata(intf);
+
+	ENTER();
+
+	cardp->rx_urb_recall = FALSE;
+	if (!cardp->rx_urb_pending) {
+		if_usb_submit_rx_urb(cardp->priv);
+	}
+
+	netif_device_attach(cardp->eth_dev);
+
+	LEAVE();
+	return 0;
+}
 
 

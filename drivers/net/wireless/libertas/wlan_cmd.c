@@ -1244,11 +1244,6 @@ static int DownloadCommandToStation(wlan_private * priv, struct CmdCtrlNode * Cm
 
 	ret = sbi_host_to_card(priv, MVMS_CMD, (u8 *) CmdPtr, CmdSize);
 
-	/* clear TxDone interrupt bit */
-	spin_lock_irqsave(&driver_lock, flags);
-	Adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
-	spin_unlock_irqrestore(&driver_lock, flags);
-	
 	if (ret != 0) {
 		PRINTM(INFO, "DNLD_CMD: Host to Card Failed\n");
 		CleanupAndInsertCmd(priv, Adapter->CurCmd);

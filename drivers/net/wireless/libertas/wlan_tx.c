@@ -208,7 +208,6 @@ done:
  */
 int wlan_process_tx(wlan_private *priv, struct sk_buff *skb)
 {
-	unsigned long flags;
 	int ret = WLAN_STATUS_FAILURE;
 
 	ENTER();
@@ -224,10 +223,6 @@ int wlan_process_tx(wlan_private *priv, struct sk_buff *skb)
 	priv->adapter->CurrentTxSkb = skb;
 
 	ret = SendSinglePacket(priv, skb);
-
-	spin_lock_irqsave(&driver_lock, flags);
-	priv->adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
-	spin_unlock_irqrestore(&driver_lock, flags);
 
 done:
 	LEAVE();

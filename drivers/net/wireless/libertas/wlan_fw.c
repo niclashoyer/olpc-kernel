@@ -254,7 +254,6 @@ static void wlan_init_adapter(wlan_private *priv)
 #endif
 
 	Adapter->Prescan = CMD_ENABLED;
-	Adapter->HisRegCpy |= HIS_TxDnLdRdy;
 
 	memset(&Adapter->CurBssParams, 0, sizeof(Adapter->CurBssParams));
 

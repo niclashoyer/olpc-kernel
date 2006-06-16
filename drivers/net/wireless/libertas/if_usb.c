@@ -136,11 +136,6 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 	if (urb->status != 0) {
 		/* print the failure status number for debug */
 		PRINTM(FATAL, "URB in failure status\n");
-		if (!cardp->IsFWDnld) {
-			if_usb_interrupt(priv, 0, TX_FAILURE);
-		} else {
-			goto tx_exit;
-		}
 	} else {
 		PRINTM(INFO, "URB status is successfull\n");
 		PRINTM(INFO, "Actual length transmitted %d\n", urb->actual_length);
@@ -148,13 +143,7 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 		if (priv->adapter->MediaConnectStatus==WlanMediaStateConnected)
 			netif_wake_queue(priv->wlan_dev.netdev);
 	}
-	if (!cardp->IsFWDnld) {
-		usb_int_cause |= HIS_TxDnLdRdy;
-		if (priv->adapter->PSState != PS_STATE_SLEEP)
-			if_usb_interrupt(priv, HIS_TxDnLdRdy, TX_SUCCESS);
-	}
 
-tx_exit:		
 	LEAVE();
 	return;
 }

@@ -490,7 +490,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	u32 RecvType;
 	u8 *cmdBuf;
 
-	FWSyncHeader SyncFWHeader;
+	struct FWSyncHeader SyncFWHeader;
 
 #define MRVDRV_MIN_PKT_LEN	30
 
@@ -525,7 +525,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 	if (cardp->IsFWDnld) {
 
-		memcpy(&SyncFWHeader, RecvBuff, sizeof(FWSyncHeader));
+		memcpy(&SyncFWHeader, RecvBuff, sizeof(struct FWSyncHeader));
 
 		if (!SyncFWHeader.Cmd) {
 			PRINTM(INFO, "FW received Blk with correct CRC\n");
@@ -867,7 +867,7 @@ int sbi_verify_fw_download(wlan_private * priv)
 int if_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	FWData fwdata;
+	struct FWData fwdata;
 
 	u8 *firmware = priv->firmware->data;
 
@@ -881,10 +881,10 @@ int if_prog_firmware(wlan_private * priv)
 	PRINTM(INFO, "TotalBytes = %d\n", cardp->TotalBytes);
 
 	memcpy(&fwdata.fwheader, &firmware[cardp->TotalBytes],
-	       sizeof(FWHeader));
+	       sizeof(struct FWHeader));
 
 	cardp->FwLastBlkSent = cardp->TotalBytes;
-	cardp->TotalBytes += sizeof(FWHeader);
+	cardp->TotalBytes += sizeof(struct FWHeader);
 
 	PRINTM(INFO, "Copy Data\n");
 	memcpy(fwdata.data, &firmware[cardp->TotalBytes],

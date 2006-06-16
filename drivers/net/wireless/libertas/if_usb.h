@@ -84,38 +84,27 @@ struct usb_card_rec {
 typedef void *(*usb_notifier_fn_add) (struct usb_card_rec *);
 typedef int (*usb_notifier_fn_remove) (struct usb_card_rec *);
 
-/** if_usb_context_data */
-typedef struct _if_usb_context_data {
-	int done;
-} if_usb_context_data;
-
-/** TransmitBuffer */
-typedef struct _TransmitBuffer {
-	u32 TransmitType;
-	u8 payload[MRVDRV_ETH_TX_PACKET_BUFFER_SIZE];
-} TransmitBuffer;
-
 /** FWHeader */
-typedef struct _FWHeader {
+struct FWHeader {
 	u32 DnldCmd;
 	u32 BaseAddr;
 	u32 DataLength;
 	u32 CRC;
-} __attribute__ ((packed)) FWHeader, *pFWHeader;
+} __attribute__ ((packed));
 
 #define FW_MAX_DATA_BLK_SIZE	600
 /** FWData */
-typedef struct _FWData {
-	FWHeader fwheader;
+struct FWData {
+	struct FWHeader fwheader;
 	u32 SeqNum;
 	u8 data[FW_MAX_DATA_BLK_SIZE];
-} __attribute__ ((packed)) FWData, pFWData;
+} __attribute__ ((packed));
 
 /** FWSyncHeader */
-typedef struct _FWSyncHeader {
+struct FWSyncHeader {
 	u32 Cmd __attribute__ ((aligned(4)));
 	u32 SeqNum __attribute__ ((aligned(4)));
-} __attribute__ ((packed)) FWSyncHeader;
+} __attribute__ ((packed));
 
 #define REQ_TYPE	0	/* for compilation only */
 #define REQ_CTRL	0	/* for compilation only */
@@ -125,4 +114,4 @@ typedef struct _FWSyncHeader {
 #define FW_HAS_LAST_BLOCK		0x00000004
 
 #define FW_DATA_XMIT_SIZE \
-	sizeof(FWHeader) + fwdata.fwheader.DataLength + sizeof(u32)
+	sizeof(struct FWHeader) + fwdata.fwheader.DataLength + sizeof(u32)

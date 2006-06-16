@@ -258,12 +258,13 @@ static int wlan_open(struct net_device *dev)
 
 	priv->open = TRUE;
 
-	if (adapter->MediaConnectStatus == WlanMediaStateConnected)
-		os_carrier_on(priv);
-	else
-		os_carrier_off(priv);
+	if (adapter->MediaConnectStatus == WlanMediaStateConnected) {
+		netif_carrier_on(priv->wlan_dev.netdev);
+		netif_wake_queue(priv->wlan_dev.netdev);
+	} else
+		netif_carrier_off(priv->wlan_dev.netdev);
 
-	os_start_queue(priv);
+	
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -418,15 +419,15 @@ static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
     	ENTER();
 
-	os_stop_queue(priv);
-
+	netif_stop_queue(priv->wlan_dev.netdev);
+	
 	if (priv->wlan_dev.dnld_sent || priv->adapter->TxLockFlag) {
 		priv->stats.tx_dropped++;
 		goto done;
 	}
 
 	if (wlan_process_tx(priv, skb) == 0)
-		UpdateTransStart(dev);
+		dev->trans_start = jiffies;
 done:
 
 	LEAVE();
@@ -449,7 +450,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 	PRINTM(FATAL, "tx watch dog timeout!\n");
 
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
-	UpdateTransStart(dev);
+	dev->trans_start = jiffies;
 
 	if (priv->adapter->CurrentTxSkb) {
 		if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
@@ -459,10 +460,8 @@ static void wlan_tx_timeout(struct net_device *dev)
 			SendTxFeedback(priv);
 		} else
 		wake_up_interruptible(&priv->MainThread.waitQ);
-	}
-	else {
-		os_start_queue(priv);
-	}
+	} else if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
+		netif_wake_queue(priv->wlan_dev.netdev);
 
 	LEAVE();
 }

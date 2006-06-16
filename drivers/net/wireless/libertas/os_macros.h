@@ -22,10 +22,6 @@
 
 extern spinlock_t	driver_lock;
 
-#define UpdateTransStart(dev) { \
-	dev->trans_start = jiffies; \
-}
-
 #define OS_SET_THREAD_STATE(x)		set_current_state(x)
 
 #define MODULE_GET	try_module_get(THIS_MODULE)
@@ -82,34 +78,6 @@ static inline int os_upload_rx_packet(wlan_private *priv,
  xmit-done					x
  tx-timeout
  */
-
-static inline void os_carrier_on(wlan_private *priv) 
-{
-	if (!netif_carrier_ok(priv->wlan_dev.netdev) &&
-		(priv->adapter->MediaConnectStatus == WlanMediaStateConnected))
-		netif_carrier_on(priv->wlan_dev.netdev);
-}
-
-static inline void os_carrier_off(wlan_private *priv) 
-{
-	if (netif_carrier_ok(priv->wlan_dev.netdev))
-		netif_carrier_off(priv->wlan_dev.netdev);
-}
-
-static inline void os_start_queue(wlan_private *priv) 
-{
-	if (netif_queue_stopped(priv->wlan_dev.netdev) && 
- 		(priv->adapter->MediaConnectStatus == WlanMediaStateConnected)) {
-		netif_wake_queue(priv->wlan_dev.netdev);
-	}
-}
-
-static inline void os_stop_queue(wlan_private *priv) 
-{
-	if (!netif_queue_stopped(priv->wlan_dev.netdev)) {
-		netif_stop_queue(priv->wlan_dev.netdev);
-	}
-}
 
 static inline int os_queue_is_active(wlan_private *priv)
 {

@@ -88,8 +88,8 @@ void MacEventDisconnected(wlan_private * priv)
 	priv->adapter->CurrentTxSkb = NULL;
 
 	/* report disconnect to upper layer */
-	os_stop_queue(priv);
-	os_carrier_off(priv);
+	netif_stop_queue(priv->wlan_dev.netdev);
+	netif_carrier_off(priv->wlan_dev.netdev);
 
 	/* reset SNR/NF/RSSI values */
 	memset(Adapter->SNR, 0x00, sizeof(Adapter->SNR));

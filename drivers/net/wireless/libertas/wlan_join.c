@@ -1377,8 +1377,8 @@ int wlan_ret_802_11_associate(wlan_private* priv,
 
 
     {
-        os_carrier_on(priv);
-        os_start_queue(priv);
+        netif_carrier_on(priv->wlan_dev.netdev);
+        netif_wake_queue(priv->wlan_dev.netdev);
     }
 
     PRINTM(INFO, "ASSOC_RESP: Associated \n");
@@ -1493,8 +1493,8 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private* priv,
            &pBSSDesc->Ssid,
            sizeof(struct WLAN_802_11_SSID));
 
-    os_carrier_on(priv);
-    os_start_queue(priv);
+    netif_carrier_on(priv->wlan_dev.netdev);
+    netif_wake_queue(priv->wlan_dev.netdev);
 
     memset(&wrqu, 0, sizeof(wrqu));
     memcpy(wrqu.ap_addr.sa_data, Adapter->CurBssParams.bssid, ETH_ALEN);

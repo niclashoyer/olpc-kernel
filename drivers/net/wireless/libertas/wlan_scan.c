@@ -821,8 +821,8 @@ static int wlan_scan_networks(wlan_private* priv,
 
     /* Keep the data path active if we are only scanning our current channel */
     if (!scanCurrentChanOnly) {
-        os_stop_queue(priv);
-        os_carrier_off(priv);
+        netif_stop_queue(priv->wlan_dev.netdev);
+        netif_carrier_off(priv->wlan_dev.netdev);
     }
 
 
@@ -839,9 +839,10 @@ static int wlan_scan_networks(wlan_private* priv,
      */
     wlan_scan_process_results(priv);
 
-
-    os_carrier_on(priv);
-    os_start_queue(priv);
+    if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected) {
+        netif_carrier_on(priv->wlan_dev.netdev);
+        netif_wake_queue(priv->wlan_dev.netdev);
+    }
 
     LEAVE();
     return ret;

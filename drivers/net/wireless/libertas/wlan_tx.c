@@ -183,7 +183,7 @@ done:
 		   received from FW */
 		skb_orphan(skb);
 		/* stop processing outgoing pkts */
-		os_stop_queue(priv);
+		netif_stop_queue(priv->wlan_dev.netdev);
 		/* freeze any packets already in our queues */
 		priv->adapter->TxLockFlag = 1;
 	} else {
@@ -343,5 +343,6 @@ void SendTxFeedback(wlan_private *priv)
 	os_upload_rx_packet(priv, Adapter->CurrentTxSkb);
 	Adapter->CurrentTxSkb = NULL;
 	priv->adapter->TxLockFlag = 0;
-	os_start_queue(priv);
+	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)	
+		netif_wake_queue(priv->wlan_dev.netdev);
 }

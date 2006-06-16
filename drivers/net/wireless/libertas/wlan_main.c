@@ -282,8 +282,8 @@ static int wlan_close(struct net_device *dev)
 	
 	ENTER();
 
-	os_stop_queue(priv);
-	os_carrier_off(priv);
+	netif_stop_queue(priv->wlan_dev.netdev);
+	netif_carrier_off(priv->wlan_dev.netdev);
 
 	MODULE_PUT;
 
@@ -979,8 +979,8 @@ static int wlan_remove_card(void *card)
         pm_unregister(wlan_pm_dev);
 #endif
 
-	os_stop_queue(priv);
-	os_carrier_off(priv);
+	netif_stop_queue(priv->wlan_dev.netdev);
+	netif_carrier_off(priv->wlan_dev.netdev);
 
 	Adapter->SurpriseRemoved = TRUE;
 

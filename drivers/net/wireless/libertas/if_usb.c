@@ -196,11 +196,6 @@ static void if_usb_free(struct usb_card_rec *cardp)
 		}
 	}
 
-	if (cardp->skb) {
-		kfree_skb(cardp->skb);
-		cardp->skb = NULL;
-	}
-
 	if (cardp->bulk_out_buffer) {
 		kfree(cardp->bulk_out_buffer);
 		cardp->bulk_out_buffer = NULL;
@@ -413,6 +408,12 @@ tx_ret:
 	return ret;
 }
 
+/* read callback private data */
+struct read_cb_info {
+	wlan_private *priv;
+	struct sk_buff *skb;
+};
+
 /**  
  *  @brief This function submit the rx data to OS
  *  @param priv		pointer to wlan_private structure
@@ -421,21 +422,32 @@ tx_ret:
 static int if_usb_submit_rx_urb(wlan_private *priv)
 {
 	struct usb_card_rec	*cardp = priv->wlan_dev.card;
+	struct sk_buff *skb;
+	struct read_cb_info *rinfo;
 	int			ret = WLAN_STATUS_FAILURE;
 	
 	ENTER();
 
-	if(!(cardp->skb = dev_alloc_skb(MRVDRV_ETH_RX_PACKET_BUFFER_SIZE))) {
-		PRINTM(FATAL, "No free skb\n");
+	if(!(rinfo = kmalloc(sizeof (struct read_cb_info), GFP_ATOMIC))) {
+		PRINTM(FATAL, "No free read_callback_info\n");
 		goto rx_ret;
 	}
+
+	if(!(skb = dev_alloc_skb(MRVDRV_ETH_RX_PACKET_BUFFER_SIZE))) {
+		PRINTM(FATAL, "No free skb\n");
+		kfree(rinfo);
+		goto rx_ret;
+	}
+
+	rinfo->skb = skb;
+	rinfo->priv = priv;
 
 	/* Fill the receive configuration URB and initialise the Rx call back */
 	usb_fill_bulk_urb(cardp->rx_urb, cardp->udev,
 			usb_rcvbulkpipe(cardp->udev, cardp->bulk_in_endpointAddr),
-			cardp->skb->tail + IPFIELD_ALIGN_OFFSET,
+			skb->tail + IPFIELD_ALIGN_OFFSET,
 			MRVDRV_ETH_RX_PACKET_BUFFER_SIZE,
-			if_usb_receive, priv);
+			if_usb_receive, rinfo);
 
 	cardp->rx_urb->transfer_flags |= URB_ZERO_PACKET;
 
@@ -465,7 +477,9 @@ rx_ret:
  */
 static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 {
-	wlan_private	*priv = (wlan_private *)urb->context;
+	struct read_cb_info *rinfo = (struct read_cb_info *)urb->context;
+	wlan_private	*priv = rinfo->priv;
+	struct		sk_buff *skb = rinfo->skb;
 	struct		usb_card_rec *cardp = 
 			(struct usb_card_rec *)priv->wlan_dev.card;
 
@@ -476,23 +490,23 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 	FWSyncHeader	SyncFWHeader;
 
+
 #define MRVDRV_MIN_PKT_LEN	30
 
 	ENTER();
+
+	kfree(rinfo);
 
 	cardp->rx_urb_pending = FALSE;
 
 	if (RecvLength) {
 		if (urb->status) {
 			PRINTM(INFO, "URB Status is failed\n");
-			if (cardp->skb) {
-				kfree_skb(cardp->skb);
-				cardp->skb = NULL;
-			}
+			kfree_skb(skb);
 			goto setup_for_next;
 		}
 
-		RecvBuff = cardp->skb->data + IPFIELD_ALIGN_OFFSET;
+		RecvBuff = skb->data + IPFIELD_ALIGN_OFFSET;
 		memcpy(&RecvType, RecvBuff, sizeof(u32));
 		PRINTM(INFO, "Recv length = 0x%x\n", RecvLength);
 		PRINTM(INFO, "Receive type = 0x%X\n", RecvType);
@@ -522,10 +536,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 			cardp->CRC_OK = FALSE;
 		}
 		
-		if (cardp->skb) {
-			kfree_skb(cardp->skb);
-			cardp->skb = NULL;
-		}
+		kfree_skb(skb);
 
 		if (cardp->FWFinalBlk) {
 			cardp->FwDnldOver = TRUE;
@@ -546,33 +557,24 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 				MESSAGE_HEADER_LEN || RecvLength < MRVDRV_MIN_PKT_LEN) {
 				PRINTM(INFO, "Packet length is Invalid\n");
 
-				if (cardp->skb) {
-					kfree_skb(cardp->skb);
-					cardp->skb = NULL;
-				}
+				kfree_skb(skb);
 
 				break;
 			}
 
-			usb_int_cause |= HIS_RxUpLdRdy;
-			skb_reserve(cardp->skb, IPFIELD_ALIGN_OFFSET);
-		        skb_put(cardp->skb, RecvLength);
-			skb_pull(cardp->skb, MESSAGE_HEADER_LEN);
-			list_add_tail((struct list_head *)cardp->skb,
-				(struct list_head *)&priv->adapter->RxSkbQ);	
+			skb_reserve(skb, IPFIELD_ALIGN_OFFSET);
+		        skb_put(skb, RecvLength);
+			skb_pull(skb, MESSAGE_HEADER_LEN);
+			ProcessRxedPacket(priv, skb);
 
 			priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 
-			if_usb_interrupt(priv, HIS_RxUpLdRdy, RX_SUCCESS);
 			break;
 
 		case CMD_TYPE_REQUEST: 
 			if (RecvLength > MRVDRV_SIZE_OF_CMD_BUFFER) {
 				PRINTM(INFO, "The receive buffer is too large\n");
-				if (cardp->skb) {
-					kfree_skb(cardp->skb);
-					cardp->skb = NULL;
-				}
+				kfree_skb(skb);
 
 				break;	
 			}
@@ -591,10 +593,8 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 			memcpy(cmdBuf, RecvBuff+MESSAGE_HEADER_LEN,
 				       		priv->wlan_dev.upld_len);
 			
-			if (cardp->skb) {
-				kfree_skb(cardp->skb);
-				cardp->skb = NULL;
-			}
+			kfree_skb(skb);
+
 			PRINTM(INFO, "Wake up main thread to handle cmd response\n");
 			if_usb_interrupt(priv, HIS_CmdUpLdRdy, RX_SUCCESS);
 			break;
@@ -611,19 +611,13 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 			priv->adapter->EventCause = wlan_le32_to_cpu(priv->adapter->EventCause) << 3; 
 
 			usb_int_cause |= HIS_CardEvent;
-			if (cardp->skb) {
-				kfree_skb(cardp->skb);
-				cardp->skb = NULL;
-			}
+			kfree_skb(skb);
 			if_usb_interrupt(priv, HIS_CardEvent, RX_SUCCESS);
 			
 			break;
 
 		default:
-			if (cardp->skb) {
-				kfree_skb(cardp->skb);
-				cardp->skb = NULL;
-			}
+			kfree_skb(skb);
 			break;
 	}
 	

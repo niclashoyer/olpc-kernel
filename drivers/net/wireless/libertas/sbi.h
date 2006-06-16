@@ -43,7 +43,6 @@ Change log:
 #define B_BIT_10	0x400
 
 /** INT Status Bit Definition*/
-#define HIS_RxUpLdRdy			B_BIT_0
 #define HIS_TxDnLdRdy			B_BIT_1
 #define HIS_CmdDnLdRdy			B_BIT_2
 #define HIS_CardEvent			B_BIT_3

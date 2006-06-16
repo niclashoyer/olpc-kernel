@@ -86,7 +86,6 @@ void MacEventDisconnected(wlan_private * priv)
 	/* Free Tx and Rx packets */
 	kfree_skb(priv->adapter->CurrentTxSkb);
 	priv->adapter->CurrentTxSkb = NULL;
-	wlan_send_rxskbQ(priv);
 
 	/* report disconnect to upper layer */
 	os_stop_queue(priv);

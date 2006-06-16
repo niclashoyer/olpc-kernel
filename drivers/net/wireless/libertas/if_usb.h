@@ -60,7 +60,6 @@ struct usb_card_rec
 	void                    (*user_isr)(int, void*, struct pt_regs*);
 	void			*priv;
 	
-	struct sk_buff		*skb;
 	int			bulk_in_size;
 	u8			bulk_in_endpointAddr;
 

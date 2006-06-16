@@ -297,7 +297,6 @@ static void wlan_init_adapter(wlan_private *priv)
 	Adapter->adhoc_grate_enabled=FALSE;
 
 	Adapter->IntCounter = Adapter->IntCounterSaved = 0;
-	INIT_LIST_HEAD((struct list_head *)&Adapter->RxSkbQ);
 
 	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 

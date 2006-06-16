@@ -43,8 +43,8 @@ Change log:
 		Local Variables
 ********************************************************/
 
-char *helper_name=NULL;
-char *fw_name=NULL;
+char *helper_name = NULL;
+char *fw_name = NULL;
 
 module_param(helper_name, charp, 0644);
 module_param(fw_name, charp, 0644);
@@ -65,19 +65,19 @@ module_param(fw_name, charp, 0644);
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int wlan_setup_station_hw(wlan_private *priv)
+static int wlan_setup_station_hw(wlan_private * priv)
 {
-	int 		ret = WLAN_STATUS_SUCCESS;
-	wlan_adapter   *adapter = priv->adapter;
+	int ret = WLAN_STATUS_SUCCESS;
+	wlan_adapter *adapter = priv->adapter;
 
-    	ENTER();
-    
+	ENTER();
+
 	sbi_disable_host_int(priv);
 
-
-	if ((ret=request_firmware(&priv->firmware, fw_name,
-			priv->hotplug_device)) < 0) {
-		PRINTM(MSG, "request_firmware() failed, error code = %#x\n", ret);
+	if ((ret = request_firmware(&priv->firmware, fw_name,
+				    priv->hotplug_device)) < 0) {
+		PRINTM(MSG, "request_firmware() failed, error code = %#x\n",
+		       ret);
 		PRINTM(MSG, "%s not found in /lib/firmware\n", fw_name);
 		goto done;
 	}
@@ -91,7 +91,6 @@ static int wlan_setup_station_hw(wlan_private *priv)
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
-	
 
 	/* check if the fimware is downloaded successfully or not */
 	if (sbi_verify_fw_download(priv)) {
@@ -99,21 +98,18 @@ static int wlan_setup_station_hw(wlan_private *priv)
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
-
 #define RF_REG_OFFSET 0x07
 #define RF_REG_VALUE  0xc8
 
-    	sbi_enable_host_int(priv);
-
+	sbi_enable_host_int(priv);
 
 	/*
 	 * Read MAC address from HW
 	 */
 	memset(adapter->CurrentAddr, 0xff, MRVDRV_ETH_ADDR_LEN);
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC, 
-			0, HostCmd_OPTION_WAITFORRSP,
-			0, NULL);
+	ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC,
+				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
 		ret = WLAN_STATUS_FAILURE;
@@ -124,9 +120,8 @@ static int wlan_setup_station_hw(wlan_private *priv)
 
 	/* Get the supported Data Rates */
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_DATA_RATE,
-			HostCmd_ACT_GET_TX_RATE,
-			HostCmd_OPTION_WAITFORRSP,
-			0, NULL);
+				    HostCmd_ACT_GET_TX_RATE,
+				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
 		ret = WLAN_STATUS_FAILURE;
@@ -134,7 +129,7 @@ static int wlan_setup_station_hw(wlan_private *priv)
 	}
 
 	ret = WLAN_STATUS_SUCCESS;
-done:	
+      done:
 	LEAVE();
 
 	return (ret);
@@ -146,9 +141,9 @@ done:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-static void init_sync_objects(wlan_private *priv)
+static void init_sync_objects(wlan_private * priv)
 {
-	wlan_adapter   *Adapter = priv->adapter;
+	wlan_adapter *Adapter = priv->adapter;
 
 	InitializeTimer(&Adapter->MrvDrvCommandTimer,
 			MrvDrvCommandTimerFunction, priv);
@@ -156,10 +151,9 @@ static void init_sync_objects(wlan_private *priv)
 
 #ifdef REASSOCIATION
 	/* Initialize the timer for the reassociation */
-	InitializeTimer(&Adapter->MrvDrvTimer,
-		       	MrvDrvTimerFunction, priv);
- 	Adapter->TimerIsSet = FALSE;
-#endif /* REASSOCIATION */
+	InitializeTimer(&Adapter->MrvDrvTimer, MrvDrvTimerFunction, priv);
+	Adapter->TimerIsSet = FALSE;
+#endif				/* REASSOCIATION */
 
 	return;
 }
@@ -171,12 +165,12 @@ static void init_sync_objects(wlan_private *priv)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int wlan_allocate_adapter(wlan_private *priv)
+static int wlan_allocate_adapter(wlan_private * priv)
 {
-	u32           ulBufSize;
-	wlan_adapter   *Adapter = priv->adapter;
+	u32 ulBufSize;
+	wlan_adapter *Adapter = priv->adapter;
 
-	BSSDescriptor_t* pTempScanTable;
+	BSSDescriptor_t *pTempScanTable;
 
 	/* Allocate buffer to store the BSSID list */
 	ulBufSize = sizeof(BSSDescriptor_t) * MRVDRV_MAX_BSSID_LIST;
@@ -195,10 +189,13 @@ static int wlan_allocate_adapter(wlan_private *priv)
 
 	memset(&Adapter->PSConfirmSleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->PSConfirmSleep.SeqNum = wlan_cpu_to_le16(++Adapter->SeqNum);
-	Adapter->PSConfirmSleep.Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
-	Adapter->PSConfirmSleep.Size = wlan_cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
+	Adapter->PSConfirmSleep.Command =
+	    wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
+	Adapter->PSConfirmSleep.Size =
+	    wlan_cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->PSConfirmSleep.Result = 0;
-	Adapter->PSConfirmSleep.Action = wlan_cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
+	Adapter->PSConfirmSleep.Action =
+	    wlan_cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -210,18 +207,18 @@ static int wlan_allocate_adapter(wlan_private *priv)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-static void wlan_init_adapter(wlan_private *priv)
+static void wlan_init_adapter(wlan_private * priv)
 {
-	wlan_adapter	*Adapter = priv->adapter;
-	int		i;
+	wlan_adapter *Adapter = priv->adapter;
+	int i;
 
 	Adapter->ScanProbes = 0;
 
-	Adapter->bcn_avg_factor  = DEFAULT_BCN_AVG_FACTOR;
+	Adapter->bcn_avg_factor = DEFAULT_BCN_AVG_FACTOR;
 	Adapter->data_avg_factor = DEFAULT_DATA_AVG_FACTOR;
 
 	/* ATIM params */
-  	Adapter->AtimWindow = 0;
+	Adapter->AtimWindow = 0;
 	Adapter->ATIMEnabled = FALSE;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
@@ -239,7 +236,8 @@ static void wlan_init_adapter(wlan_private *priv)
 
 	/* 802.11 specific */
 	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
-	for(i = 0; i < sizeof(Adapter->WepKey)/sizeof(Adapter->WepKey[0]); i++)
+	for (i = 0; i < sizeof(Adapter->WepKey) / sizeof(Adapter->WepKey[0]);
+	     i++)
 		memset(&Adapter->WepKey[i], 0, sizeof(struct MRVL_WEP_KEY));
 	Adapter->CurrentWepKeyIndex = 0;
 	Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
@@ -261,12 +259,12 @@ static void wlan_init_adapter(wlan_private *priv)
 	Adapter->SurpriseRemoved = FALSE;
 
 	Adapter->CurrentPacketFilter =
-		HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
+	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
 	Adapter->RadioOn = RADIO_ON;
 #ifdef REASSOCIATION
 	Adapter->Reassoc_on = TRUE;
-#endif /* REASSOCIATION */
+#endif				/* REASSOCIATION */
 	Adapter->TxAntenna = RF_ANTENNA_2;
 	Adapter->RxAntenna = RF_ANTENNA_AUTO;
 
@@ -284,16 +282,14 @@ static void wlan_init_adapter(wlan_private *priv)
 	Adapter->MultipleDtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
 
 	Adapter->ListenInterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
-	
+
 	Adapter->PSState = PS_STATE_FULL_POWER;
 	Adapter->NeedToWakeup = FALSE;
 	Adapter->LocalListenInterval = 0;	/* default value in firmware will be used */
 
+	Adapter->DataRate = 0;	// Initially indicate the rate as auto 
 
-
-	Adapter->DataRate = 0; // Initially indicate the rate as auto 
-
-	Adapter->adhoc_grate_enabled=FALSE;
+	Adapter->adhoc_grate_enabled = FALSE;
 
 	Adapter->IntCounter = Adapter->IntCounterSaved = 0;
 
@@ -303,7 +299,7 @@ static void wlan_init_adapter(wlan_private *priv)
 
 	Adapter->CurrentTxSkb = NULL;
 	Adapter->PktTxCtrl = 0;
-	
+
 	return;
 }
 
@@ -317,17 +313,17 @@ static void wlan_init_adapter(wlan_private *priv)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_init_fw(wlan_private *priv)
+int wlan_init_fw(wlan_private * priv)
 {
-	int  ret = WLAN_STATUS_SUCCESS;
+	int ret = WLAN_STATUS_SUCCESS;
 
 	ENTER();
-	
+
 	/* Allocate adapter structure */
 	if ((ret = wlan_allocate_adapter(priv)) != WLAN_STATUS_SUCCESS) {
 		goto done;
 	}
-	
+
 	/* init adapter structure */
 	wlan_init_adapter(priv);
 
@@ -341,10 +337,10 @@ int wlan_init_fw(wlan_private *priv)
 	}
 
 	/* init 802.11d */
-	wlan_init_11d( priv );
+	wlan_init_11d(priv);
 
 	ret = WLAN_STATUS_SUCCESS;
-done:
+      done:
 	LEAVE();
 	return ret;
 }
@@ -355,17 +351,17 @@ done:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-void wlan_free_adapter(wlan_private *priv)
+void wlan_free_adapter(wlan_private * priv)
 {
-	wlan_adapter   *Adapter = priv->adapter;
-	
+	wlan_adapter *Adapter = priv->adapter;
+
 	ENTER();
 
 	if (!Adapter) {
 		PRINTM(INFO, "Why double free adapter?:)\n");
 		return;
 	}
-	
+
 	PRINTM(INFO, "Free Command buffer\n");
 	FreeCmdBuffer(priv);
 
@@ -382,14 +378,13 @@ void wlan_free_adapter(wlan_private *priv)
 		Adapter->TimerIsSet = FALSE;
 	}
 	FreeTimer(&Adapter->MrvDrvTimer);
-#endif /* REASSOCIATION */
+#endif				/* REASSOCIATION */
 
 	PRINTM(INFO, "Free ScanTable\n");
 	if (Adapter->ScanTable) {
 		kfree(Adapter->ScanTable);
 		Adapter->ScanTable = NULL;
 	}
-
 
 	PRINTM(INFO, "Free Adapter\n");
 
@@ -408,10 +403,10 @@ void wlan_free_adapter(wlan_private *priv)
  */
 void MrvDrvCommandTimerFunction(void *FunctionContext)
 {
-	wlan_private	*priv = (wlan_private *)FunctionContext;
-	wlan_adapter	*Adapter = priv->adapter;
+	wlan_private *priv = (wlan_private *) FunctionContext;
+	wlan_adapter *Adapter = priv->adapter;
 	struct CmdCtrlNode *pTempNode;
-	ulong		flags;
+	ulong flags;
 
 	ENTER();
 
@@ -421,9 +416,9 @@ void MrvDrvCommandTimerFunction(void *FunctionContext)
 
 	pTempNode = Adapter->CurCmd;
 
-	if(pTempNode == NULL){
+	if (pTempNode == NULL) {
 		PRINTM(INFO, "PTempnode Empty\n");
-		return ;
+		return;
 	}
 
 	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
@@ -431,7 +426,7 @@ void MrvDrvCommandTimerFunction(void *FunctionContext)
 	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
 	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
-	QueueCmd(Adapter,pTempNode, FALSE);
+	QueueCmd(Adapter, pTempNode, FALSE);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -449,8 +444,8 @@ void MrvDrvCommandTimerFunction(void *FunctionContext)
  */
 void MrvDrvTimerFunction(void *FunctionContext)
 {
-	wlan_private   *priv = (wlan_private *) FunctionContext;
-	wlan_adapter   *Adapter = priv->adapter;
+	wlan_private *priv = (wlan_private *) FunctionContext;
+	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
 
@@ -460,8 +455,8 @@ void MrvDrvTimerFunction(void *FunctionContext)
 		/* wait until Exit_PS command returns */
 		Adapter->TimerIsSet = TRUE;
 		ModTimer(&Adapter->MrvDrvTimer, MRVDRV_TIMER_1S);
-		PRINTM(INFO, "MrvDrvTimerFunction(PSState=%d) waiting" 
-				"for Exit_PS done\n",Adapter->PSState);
+		PRINTM(INFO, "MrvDrvTimerFunction(PSState=%d) waiting"
+		       "for Exit_PS done\n", Adapter->PSState);
 		LEAVE();
 		return;
 	}
@@ -473,6 +468,4 @@ void MrvDrvTimerFunction(void *FunctionContext)
 	LEAVE();
 	return;
 }
-#endif /* REASSOCIATION */
-
-
+#endif				/* REASSOCIATION */

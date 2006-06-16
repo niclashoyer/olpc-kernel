@@ -53,8 +53,7 @@ Change log:
 #include    "os_macros.h"
 #include    "sbi.h"
 
-
 #include    "wlan_fw.h"
 #include    "wlan_wext.h"
 #include    "wlan_decl.h"
-#endif /* _INCLUDE_H_ */
+#endif				/* _INCLUDE_H_ */

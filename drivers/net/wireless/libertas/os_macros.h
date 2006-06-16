@@ -20,31 +20,29 @@
 #ifndef	_OS_MACROS_H
 #define _OS_MACROS_H
 
-extern spinlock_t	driver_lock;
+extern spinlock_t driver_lock;
 
 #define OS_SET_THREAD_STATE(x)		set_current_state(x)
 
 #define MODULE_GET	try_module_get(THIS_MODULE)
 #define MODULE_PUT	module_put(THIS_MODULE)
 
-static inline int CopyMulticastAddrs(wlan_adapter *Adapter, 
-						struct net_device *dev)
+static inline int CopyMulticastAddrs(wlan_adapter * Adapter,
+				     struct net_device *dev)
 {
-	int			i = 0;
-	struct dev_mc_list	*mcptr = dev->mc_list;
-				
+	int i = 0;
+	struct dev_mc_list *mcptr = dev->mc_list;
+
 	for (i = 0; i < dev->mc_count; i++) {
 		memcpy(&Adapter->MulticastList[i], mcptr->dmi_addr, ETH_ALEN);
 		mcptr = mcptr->next;
 	}
 
-
 	return i;
 
 }
 
-static inline int os_upload_rx_packet(wlan_private *priv, 
-				struct sk_buff *skb)
+static inline int os_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
 {
 
 #define IPFIELD_ALIGN_OFFSET	2
@@ -54,7 +52,6 @@ static inline int os_upload_rx_packet(wlan_private *priv,
 	skb->protocol = eth_type_trans(skb, priv->wlan_dev.netdev);
 	skb->ip_summed = CHECKSUM_UNNECESSARY;
 
-	
 	netif_rx(skb);
 
 	return 0;
@@ -79,10 +76,10 @@ static inline int os_upload_rx_packet(wlan_private *priv,
  tx-timeout
  */
 
-static inline int os_queue_is_active(wlan_private *priv)
+static inline int os_queue_is_active(wlan_private * priv)
 {
-    return (netif_carrier_ok(priv->wlan_dev.netdev)
-            && !netif_queue_stopped(priv->wlan_dev.netdev));
+	return (netif_carrier_ok(priv->wlan_dev.netdev)
+		&& !netif_queue_stopped(priv->wlan_dev.netdev));
 }
 
-#endif /* _OS_MACROS_H */
+#endif				/* _OS_MACROS_H */

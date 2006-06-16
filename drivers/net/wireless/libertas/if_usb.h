@@ -46,44 +46,43 @@ Change log:
 #define USB8388_PID_2	0x8388
 
 /** USB card description structure*/
-struct usb_card_rec
-{
-	struct net_device	*eth_dev;
-	struct usb_device	*udev;
-	struct urb		*rx_urb, *tx_urb;	
-	u16			irq;
-	u32			port;
-	u8			flag;
-	u16			host_int_mask;
-	void *		        (*add)(struct usb_card_rec *card);
-	int                     (*remove)(struct usb_card_rec *card);
-	void                    (*user_isr)(int, void*, struct pt_regs*);
-	void			*priv;
-	
-	int			bulk_in_size;
-	u8			bulk_in_endpointAddr;
+struct usb_card_rec {
+	struct net_device *eth_dev;
+	struct usb_device *udev;
+	struct urb *rx_urb, *tx_urb;
+	u16 irq;
+	u32 port;
+	u8 flag;
+	u16 host_int_mask;
+	void *(*add) (struct usb_card_rec * card);
+	int (*remove) (struct usb_card_rec * card);
+	void (*user_isr) (int, void *, struct pt_regs *);
+	void *priv;
 
-	u8			*bulk_out_buffer;
-	int			bulk_out_size;
-	u8			bulk_out_endpointAddr;
+	int bulk_in_size;
+	u8 bulk_in_endpointAddr;
 
-	u8			CRC_OK;
-	u8			SendNextBlk;
-	u8			IsFWDnld;
-	u32			FWSeqNum;
-	u32			LastSeqNum;
-	u32			TotalBytes;
-	u32			FwLastBlkSent;
-	u8			FwDnldOver;
-	u8			FWFinalBlk;
+	u8 *bulk_out_buffer;
+	int bulk_out_size;
+	u8 bulk_out_endpointAddr;
 
-	u8			tx_urb_pending;
-	u8			rx_urb_pending;
-	u8			rx_urb_recall;
-} ;
+	u8 CRC_OK;
+	u8 SendNextBlk;
+	u8 IsFWDnld;
+	u32 FWSeqNum;
+	u32 LastSeqNum;
+	u32 TotalBytes;
+	u32 FwLastBlkSent;
+	u8 FwDnldOver;
+	u8 FWFinalBlk;
 
-typedef void *	(*usb_notifier_fn_add) (struct usb_card_rec *);
-typedef int	(*usb_notifier_fn_remove) (struct usb_card_rec *);
+	u8 tx_urb_pending;
+	u8 rx_urb_pending;
+	u8 rx_urb_recall;
+};
+
+typedef void *(*usb_notifier_fn_add) (struct usb_card_rec *);
+typedef int (*usb_notifier_fn_remove) (struct usb_card_rec *);
 
 /** if_usb_context_data */
 typedef struct _if_usb_context_data {
@@ -92,40 +91,38 @@ typedef struct _if_usb_context_data {
 
 /** TransmitBuffer */
 typedef struct _TransmitBuffer {
-	u32	TransmitType;
-	u8	payload[MRVDRV_ETH_TX_PACKET_BUFFER_SIZE];
+	u32 TransmitType;
+	u8 payload[MRVDRV_ETH_TX_PACKET_BUFFER_SIZE];
 } TransmitBuffer;
 
 /** FWHeader */
 typedef struct _FWHeader {
-	u32	DnldCmd;
-	u32	BaseAddr;
-	u32	DataLength;
-	u32	CRC;
+	u32 DnldCmd;
+	u32 BaseAddr;
+	u32 DataLength;
+	u32 CRC;
 } __attribute__ ((packed)) FWHeader, *pFWHeader;
 
 #define FW_MAX_DATA_BLK_SIZE	600
 /** FWData */
 typedef struct _FWData {
-	FWHeader	fwheader;
-	u32		SeqNum;
-	u8		data[FW_MAX_DATA_BLK_SIZE];
+	FWHeader fwheader;
+	u32 SeqNum;
+	u8 data[FW_MAX_DATA_BLK_SIZE];
 } __attribute__ ((packed)) FWData, pFWData;
 
 /** FWSyncHeader */
 typedef struct _FWSyncHeader {
-	u32		Cmd __attribute__((aligned(4)));
-	u32		SeqNum __attribute__((aligned(4)));
+	u32 Cmd __attribute__ ((aligned(4)));
+	u32 SeqNum __attribute__ ((aligned(4)));
 } __attribute__ ((packed)) FWSyncHeader;
 
-#define REQ_TYPE	0 /* for compilation only */
-#define REQ_CTRL	0 /* for compilation only */
-#define TIME_OUT_VALUE	0 /* for compilation only */	
-
+#define REQ_TYPE	0	/* for compilation only */
+#define REQ_CTRL	0	/* for compilation only */
+#define TIME_OUT_VALUE	0	/* for compilation only */
 
 #define FW_HAS_DATA_TO_RECV		0x00000001
 #define FW_HAS_LAST_BLOCK		0x00000004
 
 #define FW_DATA_XMIT_SIZE \
 	sizeof(FWHeader) + fwdata.fwheader.DataLength + sizeof(u32)
-

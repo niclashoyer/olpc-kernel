@@ -70,7 +70,7 @@ Change log:
 #define FIRMWARE_TRANSFER_NBLOCK	2
 #define SBI_EVENT_CAUSE_SHIFT		3
 
-typedef enum _mv_sd_type{
+typedef enum _mv_sd_type {
 	MVSD_DAT = 0,
 	MVSD_CMD = 1,
 	MVSD_TXDONE = 2,
@@ -78,29 +78,29 @@ typedef enum _mv_sd_type{
 } mv_sd_type;
 
 /** Function Prototype Declaration */
-typedef wlan_private *	(*wlan_notifier_fn_add)(void *dev_id);
-typedef int		(*wlan_notifier_fn_remove)(void *dev_id);
+typedef wlan_private *(*wlan_notifier_fn_add) (void *dev_id);
+typedef int (*wlan_notifier_fn_remove) (void *dev_id);
 
-typedef irqreturn_t (*isr_notifier_fn_t)(s32 irq, void *dev_id, struct pt_regs *reg);
-typedef irqreturn_t (*handler_fn_t)(s32 irq, void *dev_id, struct pt_regs *);
+typedef irqreturn_t(*isr_notifier_fn_t) (s32 irq, void *dev_id,
+					 struct pt_regs * reg);
+typedef irqreturn_t(*handler_fn_t) (s32 irq, void *dev_id, struct pt_regs *);
 
 /* Probe and Check if the card is present*/
-int sbi_probe_card (void *card); 
-int sbi_register_dev (wlan_private *priv); 
-int sbi_unregister_dev (wlan_private *);
-int  sbi_disable_host_int(wlan_private *priv);
-int sbi_get_int_status(wlan_private *priv, u8 *);
-int *sbi_register(wlan_notifier_fn_add,wlan_notifier_fn_remove,void *);
+int sbi_probe_card(void *card);
+int sbi_register_dev(wlan_private * priv);
+int sbi_unregister_dev(wlan_private *);
+int sbi_disable_host_int(wlan_private * priv);
+int sbi_get_int_status(wlan_private * priv, u8 *);
+int *sbi_register(wlan_notifier_fn_add, wlan_notifier_fn_remove, void *);
 void sbi_unregister(void);
 int sbi_prog_firmware(wlan_private *);
 int sbi_verify_fw_download(wlan_private *);
 
-
 int sbi_read_event_cause(wlan_private *);
 int sbi_reenable_host_interrupt(wlan_private *, u8);
-int sbi_host_to_card(wlan_private *priv, u8 type, u8 *payload, u16 nb);
-int sbi_card_to_host(wlan_private *priv, u32 type, u32 *nb, u8 *payload,
-							u16 npayload);
+int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
+int sbi_card_to_host(wlan_private * priv, u32 type, u32 * nb, u8 * payload,
+		     u16 npayload);
 int sbi_enable_host_int(wlan_private *);
 
 #ifdef ENABLE_PM
@@ -108,8 +108,7 @@ inline int sbi_suspend(wlan_private *);
 inline int sbi_resume(wlan_private *);
 #endif
 
-
-int sbi_get_cis_info(wlan_private *priv);
+int sbi_get_cis_info(wlan_private * priv);
 
 static inline u32 get_utimeofday(void)
 {
@@ -117,10 +116,8 @@ static inline u32 get_utimeofday(void)
 	u32 ut;
 
 	do_gettimeofday(&t);
-	ut = (u32)t.tv_sec * 1000000 + ((u32)t.tv_usec);
+	ut = (u32) t.tv_sec * 1000000 + ((u32) t.tv_usec);
 	return ut;
 }
 
-
-#endif /* _SBI_H */
-
+#endif				/* _SBI_H */

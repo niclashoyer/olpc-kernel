@@ -36,12 +36,11 @@ Change log:
 /** PRIVATE CMD ID */
 #define	WLANIOCTL			SIOCIWFIRSTPRIV
 
-#define WLANSETWPAIE			(WLANIOCTL + 0)  
+#define WLANSETWPAIE			(WLANIOCTL + 0)
 #define WLANCISDUMP 			(WLANIOCTL + 1)
 #define	WLANREGRDWR			(WLANIOCTL + 3)
 #define MAX_EEPROM_DATA     			256
 #define	WLANHOSTCMD			(WLANIOCTL + 4)
-
 
 #define WLAN_SETINT_GETINT		(WLANIOCTL + 7)
 #define WLANNF					1
@@ -55,13 +54,13 @@ Change log:
 #define WLANRADIOON                 		2
 #define WLANRADIOOFF                		3
 #define WLANREMOVEADHOCAES          		4
-#define WLANADHOCSTOP               		5	
+#define WLANADHOCSTOP               		5
 #define WLANCIPHERTEST              		6
 #define WLANCRYPTOTEST				7
 #ifdef REASSOCIATION
 #define WLANREASSOCIATIONAUTO			8
 #define WLANREASSOCIATIONUSER			9
-#endif /* REASSOCIATION */
+#endif				/* REASSOCIATION */
 
 #define WLANWLANIDLEON				10
 #define WLANWLANIDLEOFF				11
@@ -71,13 +70,11 @@ Change log:
 #define WLANGETLOG                  	(WLANIOCTL + 9)
 #define WLAN_SETCONF_GETCONF		(WLANIOCTL + 10)
 
-
 #define WLANSCAN_TYPE			(WLANIOCTL + 11)
 
 #define WLAN_SET_GET_2K         (WLANIOCTL + 13)
 #define WLAN_SET_USER_SCAN              1
 #define WLAN_GET_SCAN_TABLE             2
-
 
 #define WLAN_SETNONE_GETONEINT		(WLANIOCTL + 15)
 #define WLANGETREGION				1
@@ -102,11 +99,11 @@ Change log:
 #define WLAN_GET_TSF                3
 
 #define WLAN_SETWORDCHAR_GETNONE	(WLANIOCTL + 20)
-#define WLANSETADHOCAES				1	
+#define WLANSETADHOCAES				1
 
 #define WLAN_SETNONE_GETWORDCHAR	(WLANIOCTL + 21)
-#define WLANGETADHOCAES				1	
-#define WLANVERSION				2	
+#define WLANGETADHOCAES				1
+#define WLANVERSION				2
 
 #define WLAN_SETONEINT_GETONEINT	(WLANIOCTL + 23)
 #define WLAN_BEACON_INTERVAL			1
@@ -132,7 +129,7 @@ Change log:
 #define WLAN_SET_RADIOMODE			16
 #define WLAN_SET_DEBUGMODE			17
 
-#define WLAN_SET64CHAR_GET64CHAR	(WLANIOCTL + 25)	
+#define WLAN_SET64CHAR_GET64CHAR	(WLANIOCTL + 25)
 #define WLANSLEEPPARAMS 			2
 #define WLANSCAN_MODE				6
 
@@ -140,10 +137,10 @@ Change log:
 
 #define WLAN_SUBCMD_DFT_ADD			15
 #define WLAN_SUBCMD_DFT_DEL   			16
-#define WLAN_SUBCMD_DFT_LIST			17 
-#define WLAN_SUBCMD_BT_ADD			18	
+#define WLAN_SUBCMD_DFT_LIST			17
+#define WLAN_SUBCMD_BT_ADD			18
 #define WLAN_SUBCMD_BT_DEL   			19
-#define WLAN_SUBCMD_BT_LIST			20 
+#define WLAN_SUBCMD_BT_LIST			20
 
 #define WLANEXTSCAN			(WLANIOCTL + 26)
 
@@ -188,11 +185,11 @@ Change log:
 /** wlan_ioctl */
 typedef struct _wlan_ioctl {
 	/** Command ID */
-	u16	command;
+	u16 command;
 	/** data length */
-	u16	len;
+	u16 len;
 	/** data pointer */
-	u8	*data;
+	u8 *data;
 } wlan_ioctl;
 
 /** wlan_ioctl_rfantenna */
@@ -204,76 +201,76 @@ typedef struct _wlan_ioctl_rfantenna {
 /** wlan_ioctl_regrdwr */
 typedef struct _wlan_ioctl_regrdwr {
 	/** Which register to access */
-	u16	WhichReg;
+	u16 WhichReg;
 	/** Read or Write */
-	u16	Action;
-	u32	Offset;
-	u16	NOB;
-	u32	Value;
+	u16 Action;
+	u32 Offset;
+	u16 NOB;
+	u32 Value;
 } wlan_ioctl_regrdwr;
 
 /** wlan_ioctl_cfregrdwr */
 typedef struct _wlan_ioctl_cfregrdwr {
 	/** Read or Write */
-	u8	Action;
+	u8 Action;
 	/** register address */
-	u16	Offset;
+	u16 Offset;
 	/** register value */
-	u16	Value;
+	u16 Value;
 } wlan_ioctl_cfregrdwr;
 
 /** wlan_ioctl_rdeeprom */
 typedef struct _wlan_ioctl_rdeeprom {
-	u16	WhichReg;
-	u16	Action;
-	u16	Offset;
-	u16	NOB;
-	u8	Value;
+	u16 WhichReg;
+	u16 Action;
+	u16 Offset;
+	u16 NOB;
+	u8 Value;
 } wlan_ioctl_rdeeprom;
 
 /** wlan_ioctl_adhoc_key_info */
 typedef struct _wlan_ioctl_adhoc_key_info {
-	u16	action;
-	u8	key[16];
-	u8 	tkiptxmickey[16];
-	u8	tkiprxmickey[16];
-}wlan_ioctl_adhoc_key_info;			
+	u16 action;
+	u8 key[16];
+	u8 tkiptxmickey[16];
+	u8 tkiprxmickey[16];
+} wlan_ioctl_adhoc_key_info;
 
 #ifdef __KERNEL__
-extern  struct iw_handler_def wlan_handler_def;
+extern struct iw_handler_def wlan_handler_def;
 struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev);
 int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 #endif
 
-/** sleep_params */	
-typedef struct _wlan_ioctl_sleep_params_config  {
-	u16		Action;
-	u16 		Error;
-	u16 		Offset;
-	u16 		StableTime;
-	u8		CalControl;	
-	u8		ExtSleepClk;	
-	u16		Reserved;
+/** sleep_params */
+typedef struct _wlan_ioctl_sleep_params_config {
+	u16 Action;
+	u16 Error;
+	u16 Offset;
+	u16 StableTime;
+	u8 CalControl;
+	u8 ExtSleepClk;
+	u16 Reserved;
 } __attribute__ ((packed)) wlan_ioctl_sleep_params_config,
-	*pwlan_ioctl_sleep_params_config;
+    *pwlan_ioctl_sleep_params_config;
 
 /** BCA TIME SHARE */
 typedef struct _wlan_ioctl_bca_timeshare_config {
-	/** ACT_GET/ACT_SET */	
-	u16	 	Action;
- 	/** Type: WLAN, BT */
-	u16	 	TrafficType;
+	/** ACT_GET/ACT_SET */
+	u16 Action;
+	/** Type: WLAN, BT */
+	u16 TrafficType;
 	/** Interval: 20msec - 60000msec */
-	u32 	 	TimeShareInterval; 
- 	/** PTA arbiter time in msec */	
-	u32	 	BTTime;
+	u32 TimeShareInterval;
+	/** PTA arbiter time in msec */
+	u32 BTTime;
 } __attribute__ ((packed)) wlan_ioctl_bca_timeshare_config,
-	*pwlan_ioctl_bca_timeshare_config;
+    *pwlan_ioctl_bca_timeshare_config;
 
 typedef struct _wlan_ioctl_reassociation_info {
-    u8 CurrentBSSID[6];
-    u8 DesiredBSSID[6];
-    char DesiredSSID[IW_ESSID_MAX_SIZE + 1];
+	u8 CurrentBSSID[6];
+	u8 DesiredBSSID[6];
+	char DesiredSSID[IW_ESSID_MAX_SIZE + 1];
 } __attribute__ ((packed)) wlan_ioctl_reassociation_info;
 
-#endif /* _WLAN_WEXT_H_ */
+#endif				/* _WLAN_WEXT_H_ */

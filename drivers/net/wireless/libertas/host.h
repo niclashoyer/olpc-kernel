@@ -90,10 +90,9 @@ Change log:
 /*  512 usec */
 #define HostCmd_DELAY_NORMAL                  0x00000200
 /*  256 usec */
-#define HostCmd_DELAY_MIN                     0x00000100      
+#define HostCmd_DELAY_MIN                     0x00000100
 /* 1024 usec */
-#define HostCmd_DELAY_MAX                     0x00000400      
-
+#define HostCmd_DELAY_MAX                     0x00000400
 
 /** Host Command ID */
 #define HostCmd_CMD_NONE                      0x0000
@@ -139,25 +138,19 @@ Change log:
 #define HostCmd_CMD_802_11_GROUP_TSC          0x0037
 #define HostCmd_CMD_802_11_KEY_MATERIAL       0x005e
 
-
 #define HostCmd_CMD_802_11_SET_AFC            0x003c
 #define HostCmd_CMD_802_11_GET_AFC            0x003d
 
 #define HostCmd_CMD_802_11_AD_HOC_STOP        0x0040
-
 
 #define HostCmd_CMD_802_11_BEACON_STOP        0x0049
 
 #define HostCmd_CMD_802_11_MAC_ADDRESS        0x004D
 #define HostCmd_CMD_802_11_EEPROM_ACCESS      0x0059
 
-
-
 #define HostCmd_CMD_802_11_BAND_CONFIG        0x0058
 
 #define HostCmd_CMD_802_11D_DOMAIN_INFO       0x005b
-
-
 
 #define HostCmd_CMD_802_11_SLEEP_PARAMS          0x0066
 
@@ -165,13 +158,8 @@ Change log:
 
 #define HostCmd_CMD_802_11_SLEEP_PERIOD          0x0068
 
-
-
-
-
 #define HostCmd_CMD_802_11_TPC_CFG               0x0072
 #define HostCmd_CMD_802_11_PWR_CFG               0x0073
-
 
 #define HostCmd_CMD_802_11_LED_GPIO_CTRL         0x004e
 
@@ -179,9 +167,7 @@ Change log:
 
 #define HostCmd_CMD_802_11_RATE_ADAPT_RATESET    0x0076
 
-
 #define HostCmd_CMD_802_11_TX_RATE_QUERY	0x007f
-
 
 #define HostCmd_CMD_GET_TSF                      0x0080
 
@@ -247,19 +233,15 @@ Change log:
 #define HostCmd_ACT_SET_AES                   (HostCmd_ACT_SET + 2)
 #define HostCmd_ACT_REMOVE_AES                (HostCmd_ACT_SET + 3)
 
-
 #define HostCmd_RET_802_11_SET_AFC            0x803c
 #define HostCmd_RET_802_11_GET_AFC            0x803d
 
 #define HostCmd_RET_802_11_AD_HOC_STOP        0x8040
 
-
 #define HostCmd_RET_802_11_BEACON_STOP        0x8049
 
 #define HostCmd_RET_802_11_MAC_ADDRESS        0x804D
 #define HostCmd_RET_802_11_EEPROM_ACCESS      0x8059
-
-
 
 #define HostCmd_RET_802_11_BAND_CONFIG        0x8058
 
@@ -272,37 +254,28 @@ Change log:
 #define HostCmd_RET_802_11D_DOMAIN_INFO      (0x8000 |                  \
                                               HostCmd_CMD_802_11D_DOMAIN_INFO)
 
-
-
-
-
 #define HostCmd_RET_802_11_TPC_CFG        (HostCmd_CMD_802_11_TPC_CFG | 0x8000)
 #define HostCmd_RET_802_11_PWR_CFG        (HostCmd_CMD_802_11_PWR_CFG | 0x8000)
 
 #define HostCmd_RET_802_11_LED_GPIO_CTRL     0x804e
 
-
 #define HostCmd_RET_802_11_SUBSCRIBE_EVENT	(HostCmd_CMD_802_11_SUBSCRIBE_EVENT | 0x8000)
 
 #define HostCmd_RET_802_11_RATE_ADAPT_RATESET	(HostCmd_CMD_802_11_RATE_ADAPT_RATESET | 0x8000)
-
 
 #define HostCmd_RTE_802_11_TX_RATE_QUERY 	(HostCmd_CMD_802_11_TX_RATE_QUERY | 0x8000)
 
 #define HostCmd_RET_GET_TSF             0x8080
 
-
-
-
 /** General Result Code*/
 /* OK */
-#define HostCmd_RESULT_OK                    0x0000  
+#define HostCmd_RESULT_OK                    0x0000
 /* Genenral error */
-#define HostCmd_RESULT_ERROR                 0x0001  
+#define HostCmd_RESULT_ERROR                 0x0001
 /* Command is not valid */
-#define HostCmd_RESULT_NOT_SUPPORT           0x0002  
+#define HostCmd_RESULT_NOT_SUPPORT           0x0002
 /* Command is pending */
-#define HostCmd_RESULT_PENDING               0x0003  
+#define HostCmd_RESULT_PENDING               0x0003
 /* System is busy (command ignored) */
 #define HostCmd_RESULT_BUSY                  0x0004
 /* Data buffer is not big enough */
@@ -364,7 +337,6 @@ Change log:
 
 #define HostCmd_SCAN_MIN_CH_TIME                6
 
-
 #define HostCmd_SCAN_MAX_CH_TIME                100
 
 #define HostCmd_SCAN_RADIO_TYPE_BG		0
@@ -390,21 +362,21 @@ Change log:
 
 /* Define action or option for HostCmd_CMD_802_11_SNMP_MIB */
 /* Boolean */
-#define HostCmd_TYPE_MIB_FLD_BOOLEAN            0x0001  
+#define HostCmd_TYPE_MIB_FLD_BOOLEAN            0x0001
 /* Integer */
-#define HostCmd_TYPE_MIB_FLD_INTEGER            0x0002 
+#define HostCmd_TYPE_MIB_FLD_INTEGER            0x0002
 /* Counter */
-#define HostCmd_TYPE_MIB_FLD_COUNTER            0x0003  
+#define HostCmd_TYPE_MIB_FLD_COUNTER            0x0003
 /* Octet string */
-#define HostCmd_TYPE_MIB_FLD_OCT_STR            0x0004 
+#define HostCmd_TYPE_MIB_FLD_OCT_STR            0x0004
 /* String */
-#define HostCmd_TYPE_MIB_FLD_DISPLAY_STR        0x0005  
+#define HostCmd_TYPE_MIB_FLD_DISPLAY_STR        0x0005
 /* MAC address */
-#define HostCmd_TYPE_MIB_FLD_MAC_ADR            0x0006  
+#define HostCmd_TYPE_MIB_FLD_MAC_ADR            0x0006
 /* IP address */
-#define HostCmd_TYPE_MIB_FLD_IP_ADR             0x0007  
+#define HostCmd_TYPE_MIB_FLD_IP_ADR             0x0007
 /* WEP */
-#define HostCmd_TYPE_MIB_FLD_WEP                0x0008 
+#define HostCmd_TYPE_MIB_FLD_WEP                0x0008
 
 /* Define action or option for HostCmd_CMD_802_11_RADIO_CONTROL */
 #define HostCmd_TYPE_AUTO_PREAMBLE              0x0001
@@ -479,11 +451,10 @@ enum HostCmd_CMD_DFT_ACCESS_OPTS {
 #define MACREG_INT_CODE_MIC_ERR_UNICAST         0x0000000e
 #define MACREG_INT_CODE_WM_AWAKE                0x0000000f
 #define MACREG_INT_CODE_ADHOC_BCN_LOST          0x00000011
-#define MACREG_INT_CODE_RSSI_LOW		0x00000019 
-#define MACREG_INT_CODE_SNR_LOW			0x0000001a 
-#define MACREG_INT_CODE_MAX_FAIL		0x0000001b 
-#define MACREG_INT_CODE_RSSI_HIGH		0x0000001c 
-#define MACREG_INT_CODE_SNR_HIGH		0x0000001d 
+#define MACREG_INT_CODE_RSSI_LOW		0x00000019
+#define MACREG_INT_CODE_SNR_LOW			0x0000001a
+#define MACREG_INT_CODE_MAX_FAIL		0x0000001b
+#define MACREG_INT_CODE_RSSI_HIGH		0x0000001c
+#define MACREG_INT_CODE_SNR_HIGH		0x0000001d
 
-
-#endif /* _HOST_H_ */
+#endif				/* _HOST_H_ */

@@ -32,7 +32,6 @@ Change log:
 		Local Variables
 ********************************************************/
 
-
 /********************************************************
 		Global Variables
 ********************************************************/
@@ -51,18 +50,30 @@ Change log:
 u32 convert_radiotap_rate_to_mv(u8 rate)
 {
 	switch (rate) {
-		case  2: /*   1 Mbps */ return 0 | (1<<4);
-		case  4: /*   2 Mbps */ return 1 | (1<<4);
-		case 11: /* 5.5 Mbps */ return 2 | (1<<4);
-		case 22: /*  11 Mbps */ return 3 | (1<<4);
-		case 12: /*   6 Mbps */ return 4 | (1<<4);
-		case 18: /*   9 Mbps */ return 5 | (1<<4);
-		case 24: /*  12 Mbps */ return 6 | (1<<4);
-		case 36: /*  18 Mbps */ return 7 | (1<<4);
-		case 48: /*  24 Mbps */ return 8 | (1<<4);
-		case 72: /*  36 Mbps */ return 9 | (1<<4);
-		case 96: /*  48 Mbps */ return 10 | (1<<4);
-		case 108: /*  54 Mbps */ return 11 | (1<<4);
+	case 2:		/*   1 Mbps */
+		return 0 | (1 << 4);
+	case 4:		/*   2 Mbps */
+		return 1 | (1 << 4);
+	case 11:		/* 5.5 Mbps */
+		return 2 | (1 << 4);
+	case 22:		/*  11 Mbps */
+		return 3 | (1 << 4);
+	case 12:		/*   6 Mbps */
+		return 4 | (1 << 4);
+	case 18:		/*   9 Mbps */
+		return 5 | (1 << 4);
+	case 24:		/*  12 Mbps */
+		return 6 | (1 << 4);
+	case 36:		/*  18 Mbps */
+		return 7 | (1 << 4);
+	case 48:		/*  24 Mbps */
+		return 8 | (1 << 4);
+	case 72:		/*  36 Mbps */
+		return 9 | (1 << 4);
+	case 96:		/*  48 Mbps */
+		return 10 | (1 << 4);
+	case 108:		/*  54 Mbps */
+		return 11 | (1 << 4);
 	}
 	return 0;
 }
@@ -75,110 +86,104 @@ u32 convert_radiotap_rate_to_mv(u8 rate)
  *  @param skb     A pointer to skb which includes TX packet
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int SendSinglePacket(wlan_private *priv, struct sk_buff *skb)
+static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 {
-	wlan_adapter   *Adapter = priv->adapter;
-	int             ret = WLAN_STATUS_SUCCESS;
-	struct TxPD	LocalTxPD;
-	struct TxPD	*pLocalTxPD = &LocalTxPD;
-	u8		*p802x_hdr;
+	wlan_adapter *Adapter = priv->adapter;
+	int ret = WLAN_STATUS_SUCCESS;
+	struct TxPD LocalTxPD;
+	struct TxPD *pLocalTxPD = &LocalTxPD;
+	u8 *p802x_hdr;
 	struct TxRadiotapHdr *pradiotap_hdr;
 	u32 new_rate;
-	u8		*ptr = priv->adapter->TmpTxBuf;
+	u8 *ptr = priv->adapter->TmpTxBuf;
 
 	ENTER();
 
-	if ( (priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0 )
+	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		HEXDUMP("TX packet: ", skb->data, MIN(skb->len, 100));
 
-		if (!skb->len || (skb->len > 
-					MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
-			PRINTM(INFO, "Tx Error: Bad skb length %d : %d\n",
-				skb->len, MRVDRV_ETH_TX_PACKET_BUFFER_SIZE);
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
+	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
+		PRINTM(INFO, "Tx Error: Bad skb length %d : %d\n",
+		       skb->len, MRVDRV_ETH_TX_PACKET_BUFFER_SIZE);
+		ret = WLAN_STATUS_FAILURE;
+		goto done;
+	}
+
+	memset(pLocalTxPD, 0, sizeof(struct TxPD));
+
+	pLocalTxPD->TxPacketLength = skb->len;
+
+	if (Adapter->PSState != PS_STATE_FULL_POWER) {
+		if (TRUE == CheckLastPacketIndication(priv)) {
+			Adapter->TxLockFlag = 1;
+			pLocalTxPD->PowerMgmt =
+			    MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
+		}
+	}
+	/* offset of actual data */
+	pLocalTxPD->TxPacketLocation = sizeof(struct TxPD);
+
+	/* TxCtrl set by user or default */
+	pLocalTxPD->TxControl = Adapter->PktTxCtrl;
+
+	p802x_hdr = skb->data;
+	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
+
+		/* locate radiotap header */
+		pradiotap_hdr = (struct TxRadiotapHdr *)skb->data;
+
+		/* set TxPD fields from the radiotap header */
+		new_rate = convert_radiotap_rate_to_mv(pradiotap_hdr->rate);
+		if (new_rate != 0) {
+			/* erase TxControl[4:0] */
+			pLocalTxPD->TxControl &= ~0x1f;
+			/* write new TxControl[4:0] */
+			pLocalTxPD->TxControl |= new_rate;
 		}
 
-		memset(pLocalTxPD, 0, sizeof(struct TxPD));
+		/* skip the radiotap header */
+		p802x_hdr += sizeof(struct TxRadiotapHdr);
+		pLocalTxPD->TxPacketLength -= sizeof(struct TxRadiotapHdr);
 
-		pLocalTxPD->TxPacketLength = skb->len;
+	}
+	/* copy destination address from 802.3 or 802.11 header */
+	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
+		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr + 4,
+		       MRVDRV_ETH_ADDR_LEN);
+	else
+		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr,
+		       MRVDRV_ETH_ADDR_LEN);
 
-		if(Adapter->PSState != PS_STATE_FULL_POWER){
-			if(TRUE == CheckLastPacketIndication(priv)){
-				Adapter->TxLockFlag = 1;
-				pLocalTxPD->PowerMgmt = 
-					MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
-			}
-		}
-		/* offset of actual data */
-		pLocalTxPD->TxPacketLocation = sizeof(struct TxPD);
+	HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(struct TxPD));
 
-		/* TxCtrl set by user or default */
-		pLocalTxPD->TxControl = Adapter->PktTxCtrl;
+	memcpy(ptr, pLocalTxPD, sizeof(struct TxPD));
 
-		p802x_hdr = skb->data;
-		if ( priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP ) {
+	ptr += sizeof(struct TxPD);
 
-			/* locate radiotap header */
-			pradiotap_hdr = (struct TxRadiotapHdr*)skb->data;
-		
-			/* set TxPD fields from the radiotap header */
-			new_rate = convert_radiotap_rate_to_mv(
-							pradiotap_hdr->rate);
-			if ( new_rate != 0 ) {
-				/* erase TxControl[4:0] */
-				pLocalTxPD->TxControl &= ~0x1f;
-				/* write new TxControl[4:0] */
-				pLocalTxPD->TxControl |= new_rate;
-			}
-
-			/* skip the radiotap header */
-			p802x_hdr += sizeof(struct TxRadiotapHdr);
-			pLocalTxPD->TxPacketLength -= sizeof(struct TxRadiotapHdr);	
-
-		}
-		/* copy destination address from 802.3 or 802.11 header */
-		if ( priv->adapter->linkmode == WLAN_LINKMODE_802_11 )  
-			memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr + 4, 
-			       MRVDRV_ETH_ADDR_LEN);
-		else
-			memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr, 
-			       MRVDRV_ETH_ADDR_LEN);
-
-
-
-		HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(struct TxPD));
-
-		memcpy(ptr, pLocalTxPD, sizeof(struct TxPD));
-	
-		ptr += sizeof(struct TxPD);
-		
-		HEXDUMP("Tx Data", (u8 *) p802x_hdr, 
-				pLocalTxPD->TxPacketLength);
-		memcpy(ptr, p802x_hdr, pLocalTxPD->TxPacketLength);
-		ret = sbi_host_to_card(priv, MVMS_DAT,
-		       		priv->adapter->TmpTxBuf,  
-				pLocalTxPD->TxPacketLength + sizeof(struct TxPD));
-
+	HEXDUMP("Tx Data", (u8 *) p802x_hdr, pLocalTxPD->TxPacketLength);
+	memcpy(ptr, p802x_hdr, pLocalTxPD->TxPacketLength);
+	ret = sbi_host_to_card(priv, MVMS_DAT,
+			       priv->adapter->TmpTxBuf,
+			       pLocalTxPD->TxPacketLength +
+			       sizeof(struct TxPD));
 
 	if (ret) {
-		PRINTM(INFO, "Tx Error: sbi_host_to_card failed: 0x%X\n",ret);
+		PRINTM(INFO, "Tx Error: sbi_host_to_card failed: 0x%X\n", ret);
 		goto done;
 	}
 
 	PRINTM(INFO, "SendSinglePacket succeeds\n");
 
-done:
+      done:
 	if (!ret) {
 		priv->stats.tx_packets++;
-			priv->stats.tx_bytes += skb->len;
-	}
-	else {
+		priv->stats.tx_bytes += skb->len;
+	} else {
 		priv->stats.tx_dropped++;
 		priv->stats.tx_errors++;
 	}
 
-	if (!ret && priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)  {
+	if (!ret && priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
 		/* Keep the skb to echo it back once Tx feedback is 
 		   received from FW */
 		skb_orphan(skb);
@@ -206,17 +211,17 @@ done:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-int wlan_process_tx(wlan_private *priv, struct sk_buff *skb)
+int wlan_process_tx(wlan_private * priv, struct sk_buff *skb)
 {
 	int ret = WLAN_STATUS_FAILURE;
 
 	ENTER();
 
- 	HEXDUMP("TX Data", skb->data, MIN(skb->len, 100));
-    
-	if(priv->wlan_dev.dnld_sent) {
+	HEXDUMP("TX Data", skb->data, MIN(skb->len, 100));
+
+	if (priv->wlan_dev.dnld_sent) {
 		PRINTM(MSG, "TX Error: dnld_sent = %d, not sending\n",
-						priv->wlan_dev.dnld_sent);
+		       priv->wlan_dev.dnld_sent);
 		goto done;
 	}
 
@@ -224,7 +229,7 @@ int wlan_process_tx(wlan_private *priv, struct sk_buff *skb)
 
 	ret = SendSinglePacket(priv, skb);
 
-done:
+      done:
 	LEAVE();
 	return ret;
 }
@@ -236,45 +241,43 @@ done:
  *  @param pwr_mgmt indicate if power management bit should be 0 or 1
  *  @return 	    n/a
  */
-int SendNullPacket(wlan_private *priv, u8 pwr_mgmt)
+int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
 {
-	wlan_adapter 	*Adapter = priv->adapter;
-  	struct TxPD txpd;
-  	int ret = WLAN_STATUS_SUCCESS;
-	u8		*ptr = priv->adapter->TmpTxBuf;
+	wlan_adapter *Adapter = priv->adapter;
+	struct TxPD txpd;
+	int ret = WLAN_STATUS_SUCCESS;
+	u8 *ptr = priv->adapter->TmpTxBuf;
 
 	ENTER();
 
 	if (priv->adapter->SurpriseRemoved == TRUE) {
-    		ret = WLAN_STATUS_FAILURE;
+		ret = WLAN_STATUS_FAILURE;
 		goto done;
-   	}
+	}
 
 	if (priv->adapter->MediaConnectStatus == WlanMediaStateDisconnected) {
-    		ret = WLAN_STATUS_FAILURE;
+		ret = WLAN_STATUS_FAILURE;
 		goto done;
-   	}
+	}
 
-  	memset(&txpd, 0, sizeof(struct TxPD));
+	memset(&txpd, 0, sizeof(struct TxPD));
 
-  	txpd.TxControl   = Adapter->PktTxCtrl;
- 	txpd.PowerMgmt   = pwr_mgmt;
- 	txpd.TxPacketLocation = sizeof(struct TxPD);
+	txpd.TxControl = Adapter->PktTxCtrl;
+	txpd.PowerMgmt = pwr_mgmt;
+	txpd.TxPacketLocation = sizeof(struct TxPD);
 
+	memcpy(ptr, &txpd, sizeof(struct TxPD));
 
-   	memcpy(ptr, &txpd, sizeof(struct TxPD));
+	ret = sbi_host_to_card(priv, MVMS_DAT,
+			       priv->adapter->TmpTxBuf, sizeof(struct TxPD));
 
-   	ret = sbi_host_to_card(priv, MVMS_DAT,
-		       		 priv->adapter->TmpTxBuf, sizeof(struct TxPD));
-
-   	if (ret != 0)
-  	{
-   		PRINTM(INFO, "TX Error: SendNullPacket failed!\n");
+	if (ret != 0) {
+		PRINTM(INFO, "TX Error: SendNullPacket failed!\n");
 		goto done;
-   	}
+	}
 
-done:
-  	LEAVE();
+      done:
+	LEAVE();
 	return ret;
 }
 
@@ -285,14 +288,14 @@ done:
  *
  *  @return 	   TRUE or FALSE
  */
-u8 CheckLastPacketIndication(wlan_private *priv)
+u8 CheckLastPacketIndication(wlan_private * priv)
 {
-	wlan_adapter 	*Adapter = priv->adapter;
-	u8 ret = FALSE; 
-	if(Adapter->sleep_period.period == 0)
+	wlan_adapter *Adapter = priv->adapter;
+	u8 ret = FALSE;
+	if (Adapter->sleep_period.period == 0)
 		goto done;
-done:	
-	return ret;	
+      done:
+	return ret;
 }
 
 /** 
@@ -304,27 +307,26 @@ done:
  *
  *  @returns void
  */
-void SendTxFeedback(wlan_private *priv)
+void SendTxFeedback(wlan_private * priv)
 {
-	wlan_adapter 	*Adapter = priv->adapter;
-	struct TxRadiotapHdr *radiotap_hdr; 	
-	u32 		status = Adapter->EventCause;
+	wlan_adapter *Adapter = priv->adapter;
+	struct TxRadiotapHdr *radiotap_hdr;
+	u32 status = Adapter->EventCause;
 	int txfail;
 	int try_count;
 
-
-	if (Adapter->radiomode != WLAN_RADIOMODE_RADIOTAP || 
+	if (Adapter->radiomode != WLAN_RADIOMODE_RADIOTAP ||
 	    Adapter->CurrentTxSkb == NULL)
 		return;
 
-	radiotap_hdr = (struct TxRadiotapHdr*) Adapter->CurrentTxSkb->data;
+	radiotap_hdr = (struct TxRadiotapHdr *)Adapter->CurrentTxSkb->data;
 
-	if ((Adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0 )
-		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr, 
-			 MIN(Adapter->CurrentTxSkb->len, 100));
+	if ((Adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
+		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr,
+			MIN(Adapter->CurrentTxSkb->len, 100));
 
 	txfail = (status >> 24);
-	
+
 #if 0
 	/* The version of roofnet that we've tested does not use this yet 
 	 * But it may be used in the future.
@@ -333,11 +335,11 @@ void SendTxFeedback(wlan_private *priv)
 		radiotap_hdr->flags &= IEEE80211_RADIOTAP_F_TX_FAIL;
 #endif
 	try_count = (status >> 16) & 0xff;
-	radiotap_hdr->data_retries = (try_count) ? 
-		(1 + Adapter->TxRetryCount - try_count) : 0;
+	radiotap_hdr->data_retries = (try_count) ?
+	    (1 + Adapter->TxRetryCount - try_count) : 0;
 	os_upload_rx_packet(priv, Adapter->CurrentTxSkb);
 	Adapter->CurrentTxSkb = NULL;
 	priv->adapter->TxLockFlag = 0;
-	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)	
+	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 }

@@ -32,8 +32,8 @@ Change log:
 #define UNIVERSAL_REGION_CODE			0xff
 
 /** (Beaconsize(256)-5(IEId,len,contrystr(3))/3(FirstChan,NoOfChan,MaxPwr) 
- */ 
-#define MRVDRV_MAX_SUBBAND_802_11D		83 
+ */
+#define MRVDRV_MAX_SUBBAND_802_11D		83
 
 #define COUNTRY_CODE_LEN			3
 #define MAX_NO_OF_CHAN 				40
@@ -44,127 +44,119 @@ struct HostCmd_DS_COMMAND;
 
 typedef enum {
 	DISABLE_11D = 0,
-	ENABLE_11D  = 1,
+	ENABLE_11D = 1,
 } state_11d_t;
 
 /** Data structure for Country IE*/
 typedef struct _IEEEtypes_SubbandSet {
-	u8	FirstChan;
-	u8	NoOfChan;
-	u8	MaxTxPwr;	
+	u8 FirstChan;
+	u8 NoOfChan;
+	u8 MaxTxPwr;
 } __attribute__ ((packed)) IEEEtypes_SubbandSet_t;
 
 typedef struct _IEEEtypes_CountryInfoSet {
-	u8	ElementId;
-	u8	Len;
-	u8	CountryCode[COUNTRY_CODE_LEN];
-	IEEEtypes_SubbandSet_t	Subband[1];
+	u8 ElementId;
+	u8 Len;
+	u8 CountryCode[COUNTRY_CODE_LEN];
+	IEEEtypes_SubbandSet_t Subband[1];
 } __attribute__ ((packed)) IEEEtypes_CountryInfoSet_t;
 
 typedef struct _IEEEtypes_CountryInfoFullSet {
-	u8	ElementId;
-	u8	Len;
-	u8	CountryCode[COUNTRY_CODE_LEN];
-	IEEEtypes_SubbandSet_t	Subband[MRVDRV_MAX_SUBBAND_802_11D];
+	u8 ElementId;
+	u8 Len;
+	u8 CountryCode[COUNTRY_CODE_LEN];
+	IEEEtypes_SubbandSet_t Subband[MRVDRV_MAX_SUBBAND_802_11D];
 } __attribute__ ((packed)) IEEEtypes_CountryInfoFullSet_t;
 
-
 typedef struct _MrvlIEtypes_DomainParamSet {
-	MrvlIEtypesHeader_t	Header;
-	u8			CountryCode[COUNTRY_CODE_LEN];
- 	IEEEtypes_SubbandSet_t	Subband[1];
+	MrvlIEtypesHeader_t Header;
+	u8 CountryCode[COUNTRY_CODE_LEN];
+	IEEEtypes_SubbandSet_t Subband[1];
 } __attribute__ ((packed)) MrvlIEtypes_DomainParamSet_t;
-
-
 
 /** Define data structure for HostCmd_CMD_802_11D_DOMAIN_INFO */
 struct HostCmd_DS_802_11D_DOMAIN_INFO {
-	u16	Action;
+	u16 Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
 } __attribute__ ((packed));
 
 /** Define data structure for HostCmd_RET_802_11D_DOMAIN_INFO */
 struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP {
-	u16	Action;
+	u16 Action;
 	MrvlIEtypes_DomainParamSet_t Domain;
 } __attribute__ ((packed));
 
 /** domain regulatory information */
-typedef struct _wlan_802_11d_domain_reg
-{
+typedef struct _wlan_802_11d_domain_reg {
 	/** country Code*/
-	u8			CountryCode[COUNTRY_CODE_LEN];
+	u8 CountryCode[COUNTRY_CODE_LEN];
 	/** No. of subband*/
-	u8			NoOfSubband;
-	IEEEtypes_SubbandSet_t	Subband[MRVDRV_MAX_SUBBAND_802_11D]; 
+	u8 NoOfSubband;
+	IEEEtypes_SubbandSet_t Subband[MRVDRV_MAX_SUBBAND_802_11D];
 } wlan_802_11d_domain_reg_t;
 
-	
-typedef struct  _chan_power_11d {
+typedef struct _chan_power_11d {
 	u8 chan;
 	u8 pwr;
 } __attribute__ ((packed)) chan_power_11d_t;
 
-typedef struct  _parsed_region_chan_11d {
-	u8 			band;
-	u8 			region;
-	s8 			CountryCode[COUNTRY_CODE_LEN];
-	chan_power_11d_t 	chanPwr[MAX_NO_OF_CHAN];
-	u8 			NoOfChan;
+typedef struct _parsed_region_chan_11d {
+	u8 band;
+	u8 region;
+	s8 CountryCode[COUNTRY_CODE_LEN];
+	chan_power_11d_t chanPwr[MAX_NO_OF_CHAN];
+	u8 NoOfChan;
 } __attribute__ ((packed)) parsed_region_chan_11d_t;
 
 /** Data for state machine */
 typedef struct _wlan_802_11d_state {
 	/** True for Enabling  11D*/
-	u8		Enable11D;
+	u8 Enable11D;
 } wlan_802_11d_state_t;
 
-
-typedef struct _region_code_mapping{
-	s8	region[COUNTRY_CODE_LEN];
-	u8	code;
+typedef struct _region_code_mapping {
+	s8 region[COUNTRY_CODE_LEN];
+	u8 code;
 } region_code_mapping_t;
 
 /* function prototypes*/
-int wlan_generate_domain_info_11d( 
-		parsed_region_chan_11d_t * parsed_region_chan, 
-		wlan_802_11d_domain_reg_t *domaininfo);
+int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
+				  wlan_802_11d_domain_reg_t * domaininfo);
 
-int wlan_parse_domain_info_11d(
-		IEEEtypes_CountryInfoFullSet_t *CountryInfo, u8 band,
-		parsed_region_chan_11d_t * parsed_region_chan );
- 
-u8 wlan_get_scan_type_11d(  u8 chan,  
-			parsed_region_chan_11d_t *parsed_region_chan);
+int wlan_parse_domain_info_11d(IEEEtypes_CountryInfoFullSet_t * CountryInfo,
+			       u8 band,
+			       parsed_region_chan_11d_t * parsed_region_chan);
 
-u32 chan_2_freq( u8 chan, u8 band );
+u8 wlan_get_scan_type_11d(u8 chan,
+			  parsed_region_chan_11d_t * parsed_region_chan);
 
-int wlan_set_domain_info_11d( wlan_private * priv );
+u32 chan_2_freq(u8 chan, u8 band);
 
-state_11d_t wlan_get_state_11d( wlan_private *priv );
+int wlan_set_domain_info_11d(wlan_private * priv);
 
-void wlan_init_11d( wlan_private *priv );
+state_11d_t wlan_get_state_11d(wlan_private * priv);
 
-int wlan_enable_11d( wlan_private * priv, state_11d_t flag );
+void wlan_init_11d(wlan_private * priv);
 
-int wlan_set_universaltable(wlan_private *priv, u8 band);
+int wlan_enable_11d(wlan_private * priv, state_11d_t flag);
 
-void  wlan_generate_parsed_region_chan_11d(
-		PREGION_CHANNEL region_chan,
-		parsed_region_chan_11d_t *parsed_region_chan );
+int wlan_set_universaltable(wlan_private * priv, u8 band);
 
+void wlan_generate_parsed_region_chan_11d(PREGION_CHANNEL region_chan,
+					  parsed_region_chan_11d_t *
+					  parsed_region_chan);
 
 int wlan_cmd_802_11d_domain_info(wlan_private * priv,
-	   struct HostCmd_DS_COMMAND * cmd, u16 cmdno, u16 CmdOption);
+				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
+				 u16 CmdOption);
 
-int wlan_cmd_enable_11d( wlan_private *priv, struct iwreq *wrq );
+int wlan_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 
-int wlan_ret_802_11d_domain_info(wlan_private * priv, 
-				struct HostCmd_DS_COMMAND * resp);
+int wlan_ret_802_11d_domain_info(wlan_private * priv,
+				 struct HostCmd_DS_COMMAND *resp);
 
-int wlan_parse_dnld_countryinfo_11d( wlan_private *priv );
+int wlan_parse_dnld_countryinfo_11d(wlan_private * priv);
 
-int wlan_create_dnld_countryinfo_11d( wlan_private *priv );
+int wlan_create_dnld_countryinfo_11d(wlan_private * priv);
 
-#endif /* _WLAN_11D_ */
-
+#endif				/* _WLAN_11D_ */

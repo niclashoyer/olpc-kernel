@@ -51,9 +51,9 @@ struct TxPD {
 	u8 TxDestAddrLow[4];
 	/* Pkt Priority */
 	u8 Priority;
-	/* Pkt Trasnit Power control*/
+	/* Pkt Trasnit Power control */
 	u8 PowerMgmt;
-	/* Amount of time the packet has been queued in the driver (units = 2ms)*/
+	/* Amount of time the packet has been queued in the driver (units = 2ms) */
 	u8 PktDelay_2ms;
 	/* Reserved */
 	u8 Reserved1;
@@ -79,7 +79,7 @@ struct RxPD {
 	/* Rx Packet Rate */
 	u8 RxRate;
 
-	/* Pkt addr*/
+	/* Pkt addr */
 	u32 PktPtr;
 
 	/* Next Rx RxPD addr */
@@ -227,7 +227,7 @@ struct WLAN_802_11_AI_RESFI {
 struct WLAN_802_11_AI_REQFI {
 	u16 Capabilities;
 	u16 ListenInterval;
-	u8  CurrentAPAddress[ETH_ALEN];
+	u8 CurrentAPAddress[ETH_ALEN];
 };
 
 /* Define general data structure */
@@ -308,9 +308,9 @@ struct HostCmd_DS_802_11_SCAN {
 	u8 BSSID[ETH_ALEN];
 	u8 TlvBuffer[1];
 #if 0
-	MrvlIEtypes_SsIdParamSet_t SsIdParamSet; 
+	MrvlIEtypes_SsIdParamSet_t SsIdParamSet;
 	MrvlIEtypes_ChanListParamSet_t ChanListParamSet;
-	MrvlIEtypes_RatesParamSet_t OpRateSet; 
+	MrvlIEtypes_RatesParamSet_t OpRateSet;
 #endif
 };
 
@@ -884,12 +884,11 @@ struct HostCmd_DS_GET_TSF {
 } __attribute__ ((packed));
 
 /* HostCmd_CMD_DFT_ACCESS */
-struct HostCmd_DS_DFT_ACCESS
-{
-	u16	action;
-	u32	id;
-	u8	addr1[ETH_ALEN];
-	u8	addr2[ETH_ALEN];
+struct HostCmd_DS_DFT_ACCESS {
+	u16 action;
+	u32 id;
+	u8 addr1[ETH_ALEN];
+	u8 addr2[ETH_ALEN];
 } __attribute__ ((packed));
 
 /* HostCmd_DS_COMMAND */

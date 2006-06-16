@@ -26,18 +26,17 @@ Change log:
 ********************************************************/
 #include 	"include.h"
 
-
 /********************************************************
 		Local Variables
 ********************************************************/
 
-static char    *szModes[] = {
+static char *szModes[] = {
 	"Ad-hoc",
 	"Managed",
 	"Auto"
 };
 
-static char    *szStates[] = {
+static char *szStates[] = {
 	"Connected",
 	"Disconnected"
 };
@@ -45,7 +44,6 @@ static char    *szStates[] = {
 /********************************************************
 		Global Variables
 ********************************************************/
-
 
 /********************************************************
 		Local Functions
@@ -62,15 +60,15 @@ static char    *szStates[] = {
  *  @return 	   number of output data
  */
 static int wlan_proc_read(char *page, char **start, off_t offset,
-	       int count, int *eof, void *data)
+			  int count, int *eof, void *data)
 {
 #ifdef CONFIG_PROC_FS
-	int             	i;
-	char           		*p = page;
-	struct net_device 	*netdev = data;
-	struct dev_mc_list 	*mcptr = netdev->mc_list;
-	char           		fmt[64];
-	wlan_private		*priv = netdev->priv;
+	int i;
+	char *p = page;
+	struct net_device *netdev = data;
+	struct dev_mc_list *mcptr = netdev->mc_list;
+	char fmt[64];
+	wlan_private *priv = netdev->priv;
 #endif
 
 	if (offset != 0) {
@@ -79,46 +77,56 @@ static int wlan_proc_read(char *page, char **start, off_t offset,
 	}
 
 	get_version(priv->adapter, fmt, sizeof(fmt) - 1);
-	
+
 	p += sprintf(p, "driver_name = " "\"wlan\"\n");
 	p += sprintf(p, "driver_version = %s", fmt);
 	p += sprintf(p, "\nInterfaceName=\"%s\"\n", netdev->name);
-	p += sprintf(p, "Mode=\"%s\"\n", szModes[priv->adapter->InfrastructureMode]);
+	p += sprintf(p, "Mode=\"%s\"\n",
+		     szModes[priv->adapter->InfrastructureMode]);
 	p += sprintf(p, "State=\"%s\"\n",
-			szStates[priv->adapter->MediaConnectStatus]);
+		     szStates[priv->adapter->MediaConnectStatus]);
 	p += sprintf(p, "MACAddress=\"%02x:%02x:%02x:%02x:%02x:%02x\"\n",
-			netdev->dev_addr[0], netdev->dev_addr[1],
-			netdev->dev_addr[2], netdev->dev_addr[3],
-			netdev->dev_addr[4], netdev->dev_addr[5]);
+		     netdev->dev_addr[0], netdev->dev_addr[1],
+		     netdev->dev_addr[2], netdev->dev_addr[3],
+		     netdev->dev_addr[4], netdev->dev_addr[5]);
 
-    	p += sprintf(p, "MCCount=\"%d\"\n", netdev->mc_count);
-	p += sprintf(p, "ESSID=\"%s\"\n", (u8 *)priv->adapter->CurBssParams.ssid.Ssid);
-	p += sprintf(p, "Channel=\"%d\"\n", priv->adapter->CurBssParams.channel);
-	p += sprintf(p, "region_code = \"%02x\"\n", (u32)priv->adapter->RegionCode);
-	
+	p += sprintf(p, "MCCount=\"%d\"\n", netdev->mc_count);
+	p += sprintf(p, "ESSID=\"%s\"\n",
+		     (u8 *) priv->adapter->CurBssParams.ssid.Ssid);
+	p += sprintf(p, "Channel=\"%d\"\n",
+		     priv->adapter->CurBssParams.channel);
+	p += sprintf(p, "region_code = \"%02x\"\n",
+		     (u32) priv->adapter->RegionCode);
+
 	/*
 	 * Put out the multicast list 
 	 */
 	for (i = 0; i < netdev->mc_count; i++) {
 		p += sprintf(p,
-				"MCAddr[%d]=\"%02x:%02x:%02x:%02x:%02x:%02x\"\n",
-				i, 
-				mcptr->dmi_addr[0], mcptr->dmi_addr[1],
-				mcptr->dmi_addr[2], mcptr->dmi_addr[3], 
-				mcptr->dmi_addr[4], mcptr->dmi_addr[5]);
+			     "MCAddr[%d]=\"%02x:%02x:%02x:%02x:%02x:%02x\"\n",
+			     i,
+			     mcptr->dmi_addr[0], mcptr->dmi_addr[1],
+			     mcptr->dmi_addr[2], mcptr->dmi_addr[3],
+			     mcptr->dmi_addr[4], mcptr->dmi_addr[5]);
 
 		mcptr = mcptr->next;
 	}
-	p += sprintf(p, "num_tx_bytes_transmited = \"%lu\"\n",priv->stats.tx_bytes);
-	p += sprintf(p, "num_rx_bytes_recieved = \"%lu\"\n",priv->stats.rx_bytes);
-	p += sprintf(p, "num_tx_packets_transmited = \"%lu\"\n",priv->stats.tx_packets);
-	p += sprintf(p, "num_rx_packets_received = \"%lu\"\n",priv->stats.rx_packets);
-	p += sprintf(p, "num_tx_packets_dropped = \"%lu\"\n",priv->stats.tx_dropped);
-	p += sprintf(p, "num_rx_packets_dropped = \"%lu\"\n",priv->stats.rx_dropped);
-	p += sprintf(p, "num_tx_errors= \"%lu\"\n",priv->stats.tx_errors);
-	p += sprintf(p, "num_rx_errors= \"%lu\"\n",priv->stats.rx_errors);
+	p += sprintf(p, "num_tx_bytes_transmited = \"%lu\"\n",
+		     priv->stats.tx_bytes);
+	p += sprintf(p, "num_rx_bytes_recieved = \"%lu\"\n",
+		     priv->stats.rx_bytes);
+	p += sprintf(p, "num_tx_packets_transmited = \"%lu\"\n",
+		     priv->stats.tx_packets);
+	p += sprintf(p, "num_rx_packets_received = \"%lu\"\n",
+		     priv->stats.rx_packets);
+	p += sprintf(p, "num_tx_packets_dropped = \"%lu\"\n",
+		     priv->stats.tx_dropped);
+	p += sprintf(p, "num_rx_packets_dropped = \"%lu\"\n",
+		     priv->stats.rx_dropped);
+	p += sprintf(p, "num_tx_errors= \"%lu\"\n", priv->stats.tx_errors);
+	p += sprintf(p, "num_rx_errors= \"%lu\"\n", priv->stats.rx_errors);
 
-exit:
+      exit:
 	return (p - page);
 }
 
@@ -133,7 +141,7 @@ exit:
  *  @param dev     pointer net_device
  *  @return 	   N/A
  */
-void wlan_proc_entry(wlan_private *priv, struct net_device *dev)
+void wlan_proc_entry(wlan_private * priv, struct net_device *dev)
 {
 
 #ifdef	CONFIG_PROC_FS
@@ -144,7 +152,7 @@ void wlan_proc_entry(wlan_private *priv, struct net_device *dev)
 
 		if (priv->proc_entry) {
 			priv->proc_dev = create_proc_read_entry
-				("info", 0, priv->proc_entry, wlan_proc_read, dev);
+			    ("info", 0, priv->proc_entry, wlan_proc_read, dev);
 		}
 	}
 #endif
@@ -156,7 +164,7 @@ void wlan_proc_entry(wlan_private *priv, struct net_device *dev)
  *  @param priv	   pointer wlan_private
  *  @return 	   N/A
  */
-void wlan_proc_remove(wlan_private *priv)
+void wlan_proc_remove(wlan_private * priv)
 {
 #ifdef CONFIG_PROC_FS
 	if (priv->proc_entry)

@@ -38,7 +38,7 @@
 #ifndef DLT_IEEE802_11_RADIO
 #define	DLT_IEEE802_11_RADIO	127	/* 802.11 plus WLAN header */
 #endif
-#endif /* defined(__KERNEL__) || defined(_KERNEL) */
+#endif				/* defined(__KERNEL__) || defined(_KERNEL) */
 
 /* XXX tcpdump/libpcap do not tolerate variable-length headers,
  * yet, so we pad every radiotap header to 64 bytes. Ugh.
@@ -47,25 +47,25 @@
 
 /* The radio capture header precedes the 802.11 header. */
 struct ieee80211_radiotap_header {
-	u_int8_t	it_version;	/* Version 0. Only increases
-					 * for drastic changes,
-					 * introduction of compatible
-					 * new fields does not count.
-					 */
-	u_int8_t	it_pad;
-	u_int16_t       it_len;         /* length of the whole
-					 * header in bytes, including
-					 * it_version, it_pad,
-					 * it_len, and data fields.
-					 */
-	u_int32_t       it_present;     /* A bitmap telling which
-					 * fields are present. Set bit 31
-					 * (0x80000000) to extend the
-					 * bitmap by another 32 bits.
-					 * Additional extensions are made
-					 * by setting bit 31.
-					 */
-} __attribute__((__packed__));
+	u_int8_t it_version;	/* Version 0. Only increases
+				 * for drastic changes,
+				 * introduction of compatible
+				 * new fields does not count.
+				 */
+	u_int8_t it_pad;
+	u_int16_t it_len;	/* length of the whole
+				 * header in bytes, including
+				 * it_version, it_pad,
+				 * it_len, and data fields.
+				 */
+	u_int32_t it_present;	/* A bitmap telling which
+				 * fields are present. Set bit 31
+				 * (0x80000000) to extend the
+				 * bitmap by another 32 bits.
+				 * Additional extensions are made
+				 * by setting bit 31.
+				 */
+} __attribute__ ((__packed__));
 
 /* Name                                 Data type       Units
  * ----                                 ---------       -----
@@ -188,15 +188,15 @@ enum ieee80211_radiotap_type {
 
 #if !defined(__KERNEL__) && !defined(_KERNEL)
 /* Channel flags. */
-#define IEEE80211_CHAN_TURBO    0x0010  /* Turbo channel */
-#define IEEE80211_CHAN_CCK      0x0020  /* CCK channel */
-#define IEEE80211_CHAN_OFDM     0x0040  /* OFDM channel */
-#define IEEE80211_CHAN_2GHZ     0x0080  /* 2 GHz spectrum channel. */
-#define IEEE80211_CHAN_5GHZ     0x0100  /* 5 GHz spectrum channel */
-#define IEEE80211_CHAN_PASSIVE  0x0200  /* Only passive scan allowed */
+#define IEEE80211_CHAN_TURBO    0x0010	/* Turbo channel */
+#define IEEE80211_CHAN_CCK      0x0020	/* CCK channel */
+#define IEEE80211_CHAN_OFDM     0x0040	/* OFDM channel */
+#define IEEE80211_CHAN_2GHZ     0x0080	/* 2 GHz spectrum channel. */
+#define IEEE80211_CHAN_5GHZ     0x0100	/* 5 GHz spectrum channel */
+#define IEEE80211_CHAN_PASSIVE  0x0200	/* Only passive scan allowed */
 #define	IEEE80211_CHAN_DYN	0x0400	/* Dynamic CCK-OFDM channel */
 #define	IEEE80211_CHAN_GFSK	0x0800	/* GFSK channel (FHSS PHY) */
-#endif /* !defined(__KERNEL__) && !defined(_KERNEL) */
+#endif				/* !defined(__KERNEL__) && !defined(_KERNEL) */
 
 /* For IEEE80211_RADIOTAP_FLAGS */
 #define	IEEE80211_RADIOTAP_F_CFP	0x01	/* sent/received
@@ -227,25 +227,25 @@ enum ieee80211_radiotap_type {
 #define	IEEE80211_RADIOTAP_F_TX_RTS	0x0004	/* used rts/cts handshake */
 
 struct IEEE80211_Hdr {
-	u16	FrameControl;
-	u16	DurationID;
-	u8	address1[ETH_ALEN];
-	u8	address2[ETH_ALEN];
-	u8	address3[ETH_ALEN];
-	u16	SeqControl;
-	u8	address4[ETH_ALEN];
-} __attribute__((packed));
+	u16 FrameControl;
+	u16 DurationID;
+	u8 address1[ETH_ALEN];
+	u8 address2[ETH_ALEN];
+	u8 address3[ETH_ALEN];
+	u16 SeqControl;
+	u8 address4[ETH_ALEN];
+} __attribute__ ((packed));
 
 struct TxRadiotapHdr {
 	struct ieee80211_radiotap_header hdr;
-	u8	rate;
-	u8	txpower;
-	u8	rts_retries;
-	u8	data_retries;
+	u8 rate;
+	u8 txpower;
+	u8 rts_retries;
+	u8 data_retries;
 #if 0
-	u8	pad[IEEE80211_RADIOTAP_HDRLEN - 12];
+	u8 pad[IEEE80211_RADIOTAP_HDRLEN - 12];
 #endif
-} __attribute__((packed));
+} __attribute__ ((packed));
 
 #define TX_RADIOTAP_PRESENT (				\
 	(1 << IEEE80211_RADIOTAP_RATE) |		\
@@ -270,17 +270,17 @@ struct TxRadiotapHdr {
 
 struct RxRadiotapHdr {
 	struct ieee80211_radiotap_header hdr;
-	u8	flags;
-	u8	rate;
-	u16	chan_freq;
-	u16	chan_flags;
-	u8	antenna;
-	u8	antsignal;
-	u16	rx_flags;
+	u8 flags;
+	u8 rate;
+	u16 chan_freq;
+	u16 chan_flags;
+	u8 antenna;
+	u8 antsignal;
+	u16 rx_flags;
 #if 0
-	u8	pad[IEEE80211_RADIOTAP_HDRLEN - 18];
+	u8 pad[IEEE80211_RADIOTAP_HDRLEN - 18];
 #endif
-} __attribute__((packed));
+} __attribute__ ((packed));
 
 #define RX_RADIOTAP_PRESENT (			\
 	(1 << IEEE80211_RADIOTAP_FLAGS) |	\
@@ -291,4 +291,4 @@ struct RxRadiotapHdr {
 	(1 << IEEE80211_RADIOTAP_RX_FLAGS) |	\
 	0)
 
-#endif /* _NET_IF_IEEE80211RADIOTAP_H_ */
+#endif				/* _NET_IF_IEEE80211RADIOTAP_H_ */

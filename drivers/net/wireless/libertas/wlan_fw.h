@@ -40,9 +40,9 @@ Change log:
 #define FIRMWARE_TRANSFER_BLOCK_SIZE    1536
 
 /** function prototypes */
-int wlan_init_fw(wlan_private *priv);
-int wlan_disable_host_int(wlan_private *priv,u8 reg);
-int wlan_enable_host_int(wlan_private *priv, u8 mask);
-int wlan_free_cmd_buffers(wlan_private *priv);
+int wlan_init_fw(wlan_private * priv);
+int wlan_disable_host_int(wlan_private * priv, u8 reg);
+int wlan_enable_host_int(wlan_private * priv, u8 mask);
+int wlan_free_cmd_buffers(wlan_private * priv);
 
-#endif  /* _WLAN_FW_H_ */
+#endif				/* _WLAN_FW_H_ */

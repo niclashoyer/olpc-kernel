@@ -20,14 +20,13 @@
 #ifndef	_OS_TIMERS_H
 #define _OS_TIMERS_H
 
-typedef struct __WLAN_DRV_TIMER
-{
-	struct timer_list 	tl;
-	void			(*timer_function)(void *context);
-	void			*function_context;
-	unsigned int		time_period;
-	u8			timer_is_periodic;
-	u8			timer_is_canceled;
+typedef struct __WLAN_DRV_TIMER {
+	struct timer_list tl;
+	void (*timer_function) (void *context);
+	void *function_context;
+	unsigned int time_period;
+	u8 timer_is_periodic;
+	u8 timer_is_canceled;
 } __attribute__ ((packed)) WLAN_DRV_TIMER, *PWLAN_DRV_TIMER;
 
 static inline void TimerHandler(unsigned long fcontext)
@@ -38,13 +37,13 @@ static inline void TimerHandler(unsigned long fcontext)
 
 	if (timer->timer_is_periodic == TRUE) {
 		mod_timer(&timer->tl,
-			jiffies + ((timer->time_period * HZ) / 1000));
+			  jiffies + ((timer->time_period * HZ) / 1000));
 	}
 }
 
 static inline void InitializeTimer(PWLAN_DRV_TIMER timer,
-                                   void (*TimerFunction)(void *context),
-		                                   void *FunctionContext)
+				   void (*TimerFunction) (void *context),
+				   void *FunctionContext)
 {
 	// first, setup the timer to trigger the WlanTimerHandler proxy
 	init_timer(&timer->tl);
@@ -57,7 +56,8 @@ static inline void InitializeTimer(PWLAN_DRV_TIMER timer,
 	timer->timer_is_canceled = FALSE;
 }
 
-static inline void SetTimer(PWLAN_DRV_TIMER timer, unsigned int MillisecondPeriod)
+static inline void SetTimer(PWLAN_DRV_TIMER timer,
+			    unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = FALSE;
@@ -67,7 +67,7 @@ static inline void SetTimer(PWLAN_DRV_TIMER timer, unsigned int MillisecondPerio
 }
 
 static inline void ModTimer(PWLAN_DRV_TIMER timer,
-                            unsigned int MillisecondPeriod)
+			    unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = FALSE;
@@ -76,7 +76,7 @@ static inline void ModTimer(PWLAN_DRV_TIMER timer,
 }
 
 static inline void SetPeriodicTimer(PWLAN_DRV_TIMER timer,
-                                    unsigned int MillisecondPeriod)
+				    unsigned int MillisecondPeriod)
 {
 	timer->time_period = MillisecondPeriod;
 	timer->timer_is_periodic = TRUE;
@@ -87,10 +87,10 @@ static inline void SetPeriodicTimer(PWLAN_DRV_TIMER timer,
 
 #define	FreeTimer	CancelTimer
 
-static inline void CancelTimer(WLAN_DRV_TIMER *timer)
+static inline void CancelTimer(WLAN_DRV_TIMER * timer)
 {
 	del_timer(&timer->tl);
 	timer->timer_is_canceled = TRUE;
 }
 
-#endif /* _OS_TIMERS_H */
+#endif				/* _OS_TIMERS_H */

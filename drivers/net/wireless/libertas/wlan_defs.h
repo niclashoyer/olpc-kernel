@@ -93,7 +93,6 @@ Change log:
 #define B_BIT_6		0x40
 #define B_BIT_7		0x80
 
-
 /** Debug Macro definition*/
 #ifdef	DEBUG_LEVEL4
 #define	PRINTM_INFO(msg...)	printk(KERN_DEBUG msg)
@@ -144,7 +143,7 @@ do {								\
 #if defined(DEBUG_LEVEL4) && defined(__KERNEL__)
 static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 {
-	int             i = 0;
+	int i = 0;
 
 	printk(KERN_DEBUG "%s: ", prompt);
 	for (i = 1; i <= len; i++) {
@@ -191,7 +190,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_NUM_OF_TxPD		0x00000020
 #define MRVDRV_MAX_MULTICAST_LIST_SIZE	32
 #define MRVDRV_NUM_OF_CMD_BUFFER        10
-#define MRVDRV_SIZE_OF_CMD_BUFFER       (2 * 1024) 
+#define MRVDRV_SIZE_OF_CMD_BUFFER       (2 * 1024)
 #define MRVDRV_MAX_CHANNEL_SIZE		14
 #define MRVDRV_MAX_BSSID_LIST		64
 #define MRVDRV_TIMER_10S		10000
@@ -234,7 +233,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 #define MRVDRV_MIN_BEACON_INTERVAL		20
 #define MRVDRV_MAX_BEACON_INTERVAL		1000
-#define MRVDRV_BEACON_INTERVAL			100						    
+#define MRVDRV_BEACON_INTERVAL			100
 
 /** TxPD Status */
 
@@ -249,22 +248,18 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 #define MRVDRV_TX_CTRL_NODE_STATUS_IDLE      0x0000
 
-
 /** RxPD Status */
 
 #define MRVDRV_RXPD_STATUS_OK                0x0001
 #define MRVDRV_RXPD_STATUS_MULTICAST_RX      0x0002
 
-
 /** RxPD Status - Received packet types */
 
 #define	MRVDRV_RXPD_STATUS_MAXTYPES_RX		6
 
-
 /* Link spped */
-#define MRVDRV_LINK_SPEED_1mbps          10000   /* in unit of 100bps */
+#define MRVDRV_LINK_SPEED_1mbps          10000	/* in unit of 100bps */
 #define MRVDRV_LINK_SPEED_11mbps         110000
-
 
 /** RSSI-related defines */
 /*	RSSI constants are used to implement 802.11 RSSI threshold 
@@ -285,7 +280,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVL_FIXED_IE_SIZE      12
 
 /* This is for firmware specific length */
-#define EXTRA_LEN	36 
+#define EXTRA_LEN	36
 #define MRVDRV_MAXIMUM_ETH_PACKET_SIZE	1514
 
 #define MRVDRV_ETH_TX_PACKET_BUFFER_SIZE \
@@ -304,7 +299,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_SCAN_LIST_VAR_IE_SPACE  	256
 #define FW_IS_WPA_ENABLED(_adapter) \
 		(_adapter->fwCapInfo & FW_CAPINFO_WPA)
-						    
+
 #define FW_CAPINFO_WPA  	(1 << 0)
 #define WLAN_802_11_AI_REQFI_CAPABILITIES 	1
 #define WLAN_802_11_AI_REQFI_LISTENINTERVAL 	2
@@ -314,7 +309,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define WLAN_802_11_AI_RESFI_STATUSCODE 	2
 #define WLAN_802_11_AI_RESFI_ASSOCIATIONID 	4
 
-/** WPA Key LENGTH*/						    
+/** WPA Key LENGTH*/
 /* Support 4 keys per key set */
 #define MRVL_NUM_WPA_KEY_PER_SET        4
 #define MRVL_MAX_WPA_KEY_LENGTH 	32
@@ -333,13 +328,12 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define RF_ANTENNA_1		0x1
 #define RF_ANTENNA_2		0x2
 #define RF_ANTENNA_AUTO		0xFFFF
-						    
+
 #define HOSTCMD_SUPPORTED_RATES G_SUPPORTED_RATES
 
 #define	BAND_B			(0x01)
-#define	BAND_G			(0x02) 
+#define	BAND_G			(0x02)
 #define ALL_802_11_BANDS	(BAND_B | BAND_G)
-
 
 #define KEY_INFO_ENABLED	0x01
 
@@ -351,7 +345,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define NF_BEACON		2
 #define NF_RXPD			3
 
-						    
 /** MACRO DEFINITIONS */
 #define CAL_NF(NF)			((s32)(-(s32)(NF)))
 #define CAL_RSSI(SNR, NF) 		((s32)((s32)(SNR) + CAL_NF(NF)))
@@ -376,7 +369,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define WLAN_MAX_SSID_LENGTH		32
 
 #define	MAX_LEDS			8
-
 
 /* S_SWAP : To swap 2 u8 */
 #define S_SWAP(a,b) 	do { \
@@ -403,18 +395,17 @@ typedef struct _wlan_adapter wlan_adapter;
 
 extern u32 DSFreqList[15];
 extern const char driver_version[];
-extern u32	DSFreqList[];
-extern u16	RegionCodeToIndex[MRVDRV_MAX_REGION_CODE];
+extern u32 DSFreqList[];
+extern u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE];
 
-extern u8	WlanDataRates[WLAN_SUPPORTED_RATES];
+extern u8 WlanDataRates[WLAN_SUPPORTED_RATES];
 
-extern u8 	SupportedRates[G_SUPPORTED_RATES];
+extern u8 SupportedRates[G_SUPPORTED_RATES];
 
-extern u8 	AdhocRates_G[G_SUPPORTED_RATES];
+extern u8 AdhocRates_G[G_SUPPORTED_RATES];
 
-extern u8 	AdhocRates_B[4];
-extern wlan_private	*wlanpriv;
-
+extern u8 AdhocRates_B[4];
+extern wlan_private *wlanpriv;
 
 /** ENUM definition*/
 /** SNRNF_TYPE */
@@ -432,16 +423,14 @@ typedef enum _SNRNF_DATA {
 } SNRNF_DATA;
 
 /** WLAN_802_11_AUTH_ALG*/
-typedef enum _WLAN_802_11_AUTH_ALG
-{
+typedef enum _WLAN_802_11_AUTH_ALG {
 	AUTH_ALG_OPEN_SYSTEM = 1,
 	AUTH_ALG_SHARED_KEY = 2,
 	AUTH_ALG_NETWORK_EAP = 8,
 } WLAN_802_11_AUTH_ALG;
 
 /** WLAN_802_1X_AUTH_ALG */
-typedef enum _WLAN_802_1X_AUTH_ALG
-{
+typedef enum _WLAN_802_1X_AUTH_ALG {
 	WLAN_1X_AUTH_ALG_NONE = 1,
 	WLAN_1X_AUTH_ALG_LEAP = 2,
 	WLAN_1X_AUTH_ALG_TLS = 4,
@@ -450,8 +439,7 @@ typedef enum _WLAN_802_1X_AUTH_ALG
 } WLAN_802_1X_AUTH_ALG;
 
 /** WLAN_802_11_ENCRYPTION_MODE */
-typedef enum _WLAN_802_11_ENCRYPTION_MODE
-{
+typedef enum _WLAN_802_11_ENCRYPTION_MODE {
 	CIPHER_NONE,
 	CIPHER_WEP40,
 	CIPHER_TKIP,
@@ -460,18 +448,17 @@ typedef enum _WLAN_802_11_ENCRYPTION_MODE
 } WLAN_802_11_ENCRYPTION_MODE;
 
 /** WLAN_802_11_POWER_MODE */
-typedef enum _WLAN_802_11_POWER_MODE
-{
+typedef enum _WLAN_802_11_POWER_MODE {
 	Wlan802_11PowerModeCAM,
 	Wlan802_11PowerModeMAX_PSP,
 	Wlan802_11PowerModeFast_PSP,
-	
+
 	/*not a real mode, defined as an upper bound */
-	Wlan802_11PowerModeMax		
+	Wlan802_11PowerModeMax
 } WLAN_802_11_POWER_MODE, *PWLAN_802_11_POWER_MODE;
 
 /** PS_STATE */
-typedef enum _PS_STATE{
+typedef enum _PS_STATE {
 	PS_STATE_FULL_POWER,
 	PS_STATE_AWAKE,
 	PS_STATE_PRE_SLEEP,
@@ -479,7 +466,7 @@ typedef enum _PS_STATE{
 } PS_STATE;
 
 /** DNLD_STATE */
-typedef enum _DNLD_STATE{
+typedef enum _DNLD_STATE {
 	DNLD_RES_RECEIVED,
 	DNLD_DATA_SENT,
 	DNLD_CMD_SENT
@@ -498,7 +485,7 @@ typedef enum _WLAN_802_11_PRIVACY_FILTER {
 } WLAN_802_11_PRIVACY_FILTER, *PWLAN_802_11_PRIVACY_FILTER;
 
 /** mv_ms_type */
-typedef enum _mv_ms_type{
+typedef enum _mv_ms_type {
 	MVMS_DAT = 0,
 	MVMS_CMD = 1,
 	MVMS_TXDONE = 2,
@@ -506,7 +493,7 @@ typedef enum _mv_ms_type{
 } mv_ms_type;
 
 /* Set of 8 data rates */
-typedef u8 WLAN_802_11_RATES[WLAN_SUPPORTED_RATES]; 
+typedef u8 WLAN_802_11_RATES[WLAN_SUPPORTED_RATES];
 
 /* Hardware status codes (OID_GEN_HARDWARE_STATUS). */
 /** WLAN_HARDWARE_STATUS */
@@ -522,8 +509,8 @@ typedef enum _WLAN_HARDWARE_STATUS {
 typedef enum _WLAN_802_11_NETWORK_TYPE {
 	Wlan802_11FH,
 	Wlan802_11DS,
-	/*defined as upper bound*/
-	Wlan802_11NetworkTypeMax	
+	/*defined as upper bound */
+	Wlan802_11NetworkTypeMax
 } WLAN_802_11_NETWORK_TYPE, *PWLAN_802_11_NETWORK_TYPE;
 
 /** WLAN_802_11_NETWORK_INFRASTRUCTURE */
@@ -531,8 +518,8 @@ typedef enum _WLAN_802_11_NETWORK_INFRASTRUCTURE {
 	Wlan802_11IBSS,
 	Wlan802_11Infrastructure,
 	Wlan802_11AutoUnknown,
-	/*defined as upper bound*/
-	Wlan802_11InfrastructureMax	
+	/*defined as upper bound */
+	Wlan802_11InfrastructureMax
 } WLAN_802_11_NETWORK_INFRASTRUCTURE, *PWLAN_802_11_NETWORK_INFRASTRUCTURE;
 
 /** WLAN_802_11_AUTHENTICATION_MODE */
@@ -547,16 +534,15 @@ typedef enum _WLAN_802_11_WEP_STATUS {
 	Wlan802_11WEPEnabled,
 	Wlan802_11WEPDisabled,
 	Wlan802_11WEPKeyAbsent,
-	Wlan802_11WEPNotSupported
-	,Wlan802_11Encryption2Enabled,
+	Wlan802_11WEPNotSupported, Wlan802_11Encryption2Enabled,
 	Wlan802_11Encryption2KeyAbsent,
 	Wlan802_11Encryption3Enabled,
 	Wlan802_11Encryption3KeyAbsent
-} WLAN_802_11_WEP_STATUS, *PWLAN_802_11_WEP_STATUS
-,WLAN_802_11_ENCRYPTION_STATUS, *PWLAN_802_11_ENCRYPTION_STATUS;
+} WLAN_802_11_WEP_STATUS, *PWLAN_802_11_WEP_STATUS,
+    WLAN_802_11_ENCRYPTION_STATUS, *PWLAN_802_11_ENCRYPTION_STATUS;
 
 /** SNMP_MIB_INDEX_e */
-typedef enum _SNMP_MIB_INDEX_e{
+typedef enum _SNMP_MIB_INDEX_e {
 	DesiredBssType_i = 0,
 	OpRateSet_i,
 	BcnPeriod_i,
@@ -577,35 +563,35 @@ typedef enum _SNMP_MIB_INDEX_e{
 } SNMP_MIB_INDEX_e;
 
 /** KEY_TYPE_ID */
-typedef enum _KEY_TYPE_ID{
+typedef enum _KEY_TYPE_ID {
 	KEY_TYPE_ID_WEP = 0,
 	KEY_TYPE_ID_TKIP,
 	KEY_TYPE_ID_AES
 } KEY_TYPE_ID;
 
 /** KEY_INFO_WEP*/
-typedef enum _KEY_INFO_WEP{
+typedef enum _KEY_INFO_WEP {
 	KEY_INFO_WEP_DEFAULT_KEY = 0x01
 } KEY_INFO_WEP;
 
 /** KEY_INFO_TKIP */
-typedef enum _KEY_INFO_TKIP{
+typedef enum _KEY_INFO_TKIP {
 	KEY_INFO_TKIP_MCAST = 0x01,
 	KEY_INFO_TKIP_UNICAST = 0x02,
 	KEY_INFO_TKIP_ENABLED = 0x04
 } KEY_INFO_TKIP;
 
 /** KEY_INFO_AES*/
-typedef enum _KEY_INFO_AES{
+typedef enum _KEY_INFO_AES {
 	KEY_INFO_AES_MCAST = 0x01,
 	KEY_INFO_AES_UNICAST = 0x02,
 	KEY_INFO_AES_ENABLED = 0x04
 } KEY_INFO_AES;
 
 /** SNMP_MIB_VALUE_e */
-typedef enum _SNMP_MIB_VALUE_e{
+typedef enum _SNMP_MIB_VALUE_e {
 	SNMP_MIB_VALUE_INFRA = 1,
 	SNMP_MIB_VALUE_ADHOC
 } SNMP_MIB_VALUE_e;
 
-#endif /* _WLAN_DEFS_H_ */
+#endif				/* _WLAN_DEFS_H_ */

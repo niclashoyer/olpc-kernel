@@ -53,81 +53,80 @@ Change log:
 
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
-#endif 
+#endif
 
-spinlock_t	driver_lock = SPIN_LOCK_UNLOCKED;
+spinlock_t driver_lock = SPIN_LOCK_UNLOCKED;
 
-#define WLAN_TX_PWR_DEFAULT		20 		/*100mW*/
-#define WLAN_TX_PWR_US_DEFAULT		20 		/*100mW*/
-#define WLAN_TX_PWR_JP_DEFAULT		16 		/*50mW*/
-#define WLAN_TX_PWR_FR_DEFAULT		20 		/*100mW*/
-#define WLAN_TX_PWR_EMEA_DEFAULT	20 		/*100mW*/
+#define WLAN_TX_PWR_DEFAULT		20	/*100mW */
+#define WLAN_TX_PWR_US_DEFAULT		20	/*100mW */
+#define WLAN_TX_PWR_JP_DEFAULT		16	/*50mW */
+#define WLAN_TX_PWR_FR_DEFAULT		20	/*100mW */
+#define WLAN_TX_PWR_EMEA_DEFAULT	20	/*100mW */
 
 /* Format { Channel, Frequency (MHz), MaxTxPower } */
 /* Band: 'B/G', Region: USA FCC/Canada IC */
 static CHANNEL_FREQ_POWER channel_freq_power_US_BG[] = {
-			{1, 2412, WLAN_TX_PWR_US_DEFAULT},   
-			{2, 2417, WLAN_TX_PWR_US_DEFAULT},
-			{3, 2422, WLAN_TX_PWR_US_DEFAULT}, 
-			{4, 2427, WLAN_TX_PWR_US_DEFAULT}, 
-			{5, 2432, WLAN_TX_PWR_US_DEFAULT}, 
-			{6, 2437, WLAN_TX_PWR_US_DEFAULT}, 
-			{7, 2442, WLAN_TX_PWR_US_DEFAULT}, 
-			{8, 2447, WLAN_TX_PWR_US_DEFAULT}, 
-			{9, 2452, WLAN_TX_PWR_US_DEFAULT},
-			{10, 2457, WLAN_TX_PWR_US_DEFAULT},
-			{11, 2462, WLAN_TX_PWR_US_DEFAULT}
+	{1, 2412, WLAN_TX_PWR_US_DEFAULT},
+	{2, 2417, WLAN_TX_PWR_US_DEFAULT},
+	{3, 2422, WLAN_TX_PWR_US_DEFAULT},
+	{4, 2427, WLAN_TX_PWR_US_DEFAULT},
+	{5, 2432, WLAN_TX_PWR_US_DEFAULT},
+	{6, 2437, WLAN_TX_PWR_US_DEFAULT},
+	{7, 2442, WLAN_TX_PWR_US_DEFAULT},
+	{8, 2447, WLAN_TX_PWR_US_DEFAULT},
+	{9, 2452, WLAN_TX_PWR_US_DEFAULT},
+	{10, 2457, WLAN_TX_PWR_US_DEFAULT},
+	{11, 2462, WLAN_TX_PWR_US_DEFAULT}
 };
 
 /* Band: 'B/G', Region: Europe ETSI */
 static CHANNEL_FREQ_POWER channel_freq_power_EU_BG[] = {
-			{1, 2412, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{2, 2417, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{3, 2422, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{4, 2427, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{5, 2432, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{6, 2437, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{7, 2442, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{8, 2447, WLAN_TX_PWR_EMEA_DEFAULT},
-			{9, 2452, WLAN_TX_PWR_EMEA_DEFAULT},
-			{10, 2457, WLAN_TX_PWR_EMEA_DEFAULT},
-			{11, 2462, WLAN_TX_PWR_EMEA_DEFAULT},
-			{12, 2467, WLAN_TX_PWR_EMEA_DEFAULT}, 
-			{13, 2472, WLAN_TX_PWR_EMEA_DEFAULT} 
+	{1, 2412, WLAN_TX_PWR_EMEA_DEFAULT},
+	{2, 2417, WLAN_TX_PWR_EMEA_DEFAULT},
+	{3, 2422, WLAN_TX_PWR_EMEA_DEFAULT},
+	{4, 2427, WLAN_TX_PWR_EMEA_DEFAULT},
+	{5, 2432, WLAN_TX_PWR_EMEA_DEFAULT},
+	{6, 2437, WLAN_TX_PWR_EMEA_DEFAULT},
+	{7, 2442, WLAN_TX_PWR_EMEA_DEFAULT},
+	{8, 2447, WLAN_TX_PWR_EMEA_DEFAULT},
+	{9, 2452, WLAN_TX_PWR_EMEA_DEFAULT},
+	{10, 2457, WLAN_TX_PWR_EMEA_DEFAULT},
+	{11, 2462, WLAN_TX_PWR_EMEA_DEFAULT},
+	{12, 2467, WLAN_TX_PWR_EMEA_DEFAULT},
+	{13, 2472, WLAN_TX_PWR_EMEA_DEFAULT}
 };
 
 /* Band: 'B/G', Region: Spain */
 static CHANNEL_FREQ_POWER channel_freq_power_SPN_BG[] = {
-			{10, 2457, WLAN_TX_PWR_DEFAULT}, 
-			{11, 2462, WLAN_TX_PWR_DEFAULT} 
+	{10, 2457, WLAN_TX_PWR_DEFAULT},
+	{11, 2462, WLAN_TX_PWR_DEFAULT}
 };
 
 /* Band: 'B/G', Region: France */
 static CHANNEL_FREQ_POWER channel_freq_power_FR_BG[] = {
-			{10, 2457, WLAN_TX_PWR_FR_DEFAULT}, 
-			{11, 2462, WLAN_TX_PWR_FR_DEFAULT},
-			{12, 2467, WLAN_TX_PWR_FR_DEFAULT}, 
-			{13, 2472, WLAN_TX_PWR_FR_DEFAULT} 
+	{10, 2457, WLAN_TX_PWR_FR_DEFAULT},
+	{11, 2462, WLAN_TX_PWR_FR_DEFAULT},
+	{12, 2467, WLAN_TX_PWR_FR_DEFAULT},
+	{13, 2472, WLAN_TX_PWR_FR_DEFAULT}
 };
 
 /* Band: 'B/G', Region: Japan */
 static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
-			{1, 2412, WLAN_TX_PWR_JP_DEFAULT}, 
-			{2, 2417, WLAN_TX_PWR_JP_DEFAULT}, 
-			{3, 2422, WLAN_TX_PWR_JP_DEFAULT}, 
-			{4, 2427, WLAN_TX_PWR_JP_DEFAULT}, 
-			{5, 2432, WLAN_TX_PWR_JP_DEFAULT}, 
-			{6, 2437, WLAN_TX_PWR_JP_DEFAULT}, 
-			{7, 2442, WLAN_TX_PWR_JP_DEFAULT}, 
-			{8, 2447, WLAN_TX_PWR_JP_DEFAULT},
-			{9, 2452, WLAN_TX_PWR_JP_DEFAULT}, 
-			{10, 2457, WLAN_TX_PWR_JP_DEFAULT},
-			{11, 2462, WLAN_TX_PWR_JP_DEFAULT}, 
-			{12, 2467, WLAN_TX_PWR_JP_DEFAULT},
-			{13, 2472, WLAN_TX_PWR_JP_DEFAULT}, 
-			{14, 2484, WLAN_TX_PWR_JP_DEFAULT} 
+	{1, 2412, WLAN_TX_PWR_JP_DEFAULT},
+	{2, 2417, WLAN_TX_PWR_JP_DEFAULT},
+	{3, 2422, WLAN_TX_PWR_JP_DEFAULT},
+	{4, 2427, WLAN_TX_PWR_JP_DEFAULT},
+	{5, 2432, WLAN_TX_PWR_JP_DEFAULT},
+	{6, 2437, WLAN_TX_PWR_JP_DEFAULT},
+	{7, 2442, WLAN_TX_PWR_JP_DEFAULT},
+	{8, 2447, WLAN_TX_PWR_JP_DEFAULT},
+	{9, 2452, WLAN_TX_PWR_JP_DEFAULT},
+	{10, 2457, WLAN_TX_PWR_JP_DEFAULT},
+	{11, 2462, WLAN_TX_PWR_JP_DEFAULT},
+	{12, 2467, WLAN_TX_PWR_JP_DEFAULT},
+	{13, 2472, WLAN_TX_PWR_JP_DEFAULT},
+	{14, 2484, WLAN_TX_PWR_JP_DEFAULT}
 };
-
 
 /********************************************************
 		Global Variables
@@ -136,7 +135,7 @@ static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
 /**
  * the structure for channel, frequency and power
  */
-typedef struct _region_cfp_table { 
+typedef struct _region_cfp_table {
 	u8 region;
 	CHANNEL_FREQ_POWER *cfp_BG;
 	int cfp_no_BG;
@@ -146,65 +145,69 @@ typedef struct _region_cfp_table {
  * the structure for the mapping between region and CFP
  */
 region_cfp_table_t region_cfp_table[] = {
-	{ 0x10, /*US FCC*/ 
-		channel_freq_power_US_BG, 
-		sizeof(channel_freq_power_US_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-	{ 0x20,	/*CANADA IC*/
-		channel_freq_power_US_BG, 
-		sizeof(channel_freq_power_US_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-	{ 0x30,	/*EU*/
-		channel_freq_power_EU_BG, 
-		sizeof(channel_freq_power_EU_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-	{ 0x31,	/*SPAIN*/
-		channel_freq_power_SPN_BG, 
-		sizeof(channel_freq_power_SPN_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-	{ 0x32,	/*FRANCE*/
-		channel_freq_power_FR_BG, 
-		sizeof(channel_freq_power_FR_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-	{ 0x40,	/*JAPAN*/
-		channel_freq_power_JPN_BG, 
-		sizeof(channel_freq_power_JPN_BG)/sizeof(CHANNEL_FREQ_POWER),
-	},
-/*Add new region here */	
+	{0x10,			/*US FCC */
+	 channel_freq_power_US_BG,
+	 sizeof(channel_freq_power_US_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+	{0x20,			/*CANADA IC */
+	 channel_freq_power_US_BG,
+	 sizeof(channel_freq_power_US_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+	{0x30, /*EU*/ channel_freq_power_EU_BG,
+	 sizeof(channel_freq_power_EU_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+	{0x31, /*SPAIN*/ channel_freq_power_SPN_BG,
+	 sizeof(channel_freq_power_SPN_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+	{0x32, /*FRANCE*/ channel_freq_power_FR_BG,
+	 sizeof(channel_freq_power_FR_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+	{0x40, /*JAPAN*/ channel_freq_power_JPN_BG,
+	 sizeof(channel_freq_power_JPN_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 }
+	,
+/*Add new region here */
 };
 
 /**
  * the rates supported by the card
  */
-u8	WlanDataRates[WLAN_SUPPORTED_RATES] = 
-		{ 0x02, 0x04, 0x0B, 0x16, 0x00, 0x0C, 0x12, 
-		  0x18, 0x24, 0x30, 0x48, 0x60, 0x6C, 0x00 };
+u8 WlanDataRates[WLAN_SUPPORTED_RATES] =
+    { 0x02, 0x04, 0x0B, 0x16, 0x00, 0x0C, 0x12,
+	0x18, 0x24, 0x30, 0x48, 0x60, 0x6C, 0x00
+};
 
 /**
  * the rates supported
  */
-u8	SupportedRates[G_SUPPORTED_RATES] =
-		{ 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c, 0}; 
+u8 SupportedRates[G_SUPPORTED_RATES] =
+    { 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c,
+0 };
 
 /**
  * the rates supported for ad-hoc G mode
  */
-u8	AdhocRates_G[G_SUPPORTED_RATES] =
-		{ 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c, 0};
+u8 AdhocRates_G[G_SUPPORTED_RATES] =
+    { 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c,
+0 };
 
 /**
  * the rates supported for ad-hoc B mode
  */
-u8	AdhocRates_B[4] =
-		{ 0x82, 0x84, 0x8b, 0x96};
+u8 AdhocRates_B[4] = { 0x82, 0x84, 0x8b, 0x96 };
 
 /**
  * the global variable of a pointer to wlan_private
  * structure variable
  */
-wlan_private   *wlanpriv = NULL;
+wlan_private *wlanpriv = NULL;
 
-u32	DSFreqList[15] = {
+u32 DSFreqList[15] = {
 	0, 2412000, 2417000, 2422000, 2427000, 2432000, 2437000, 2442000,
 	2447000, 2452000, 2457000, 2462000, 2467000, 2472000, 2484000
 };
@@ -212,14 +215,13 @@ u32	DSFreqList[15] = {
 /**
  * the table to keep region code
  */
-u16	RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
-		{ 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
+u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
+    { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
-extern	u8	usb_fw_ready;
+extern u8 usb_fw_ready;
 
-u8	*default_fw_name = "usb8388.bin";
+u8 *default_fw_name = "usb8388.bin";
 extern u8 *fw_name;
-
 
 /********************************************************
 		Local Functions
@@ -233,27 +235,28 @@ extern u8 *fw_name;
  */
 static int wlan_open(struct net_device *dev)
 {
-	wlan_private   *priv = (wlan_private *) dev->priv;
-	wlan_adapter   *adapter = priv->adapter;
+	wlan_private *priv = (wlan_private *) dev->priv;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
 	// For USB adapter, on some systems the device open handler will be called before FW ready.
 	// Use the following flag check and wait function to work around the issue.
 	{
-		int	i = 0;
-		
-		while (!usb_fw_ready && i<20) {
-			i ++;
-			msleep_interruptible(100); 
+		int i = 0;
+
+		while (!usb_fw_ready && i < 20) {
+			i++;
+			msleep_interruptible(100);
 		}
 		if (!usb_fw_ready) {
-			PRINTM(FATAL, "FW not ready, wlan_open() return failure\n");
+			PRINTM(FATAL,
+			       "FW not ready, wlan_open() return failure\n");
 			LEAVE();
 			return WLAN_STATUS_FAILURE;
 		}
 	}
-	
+
 	MODULE_GET;
 
 	priv->open = TRUE;
@@ -263,8 +266,6 @@ static int wlan_open(struct net_device *dev)
 		netif_wake_queue(priv->wlan_dev.netdev);
 	} else
 		netif_carrier_off(priv->wlan_dev.netdev);
-
-	
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -278,8 +279,8 @@ static int wlan_open(struct net_device *dev)
  */
 static int wlan_close(struct net_device *dev)
 {
-	wlan_private   *priv = dev->priv;
-	
+	wlan_private *priv = dev->priv;
+
 	ENTER();
 
 	netif_stop_queue(priv->wlan_dev.netdev);
@@ -307,103 +308,102 @@ static int wlan_close(struct net_device *dev)
 static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 			    void *pmdata)
 {
-	wlan_private 		*priv = wlanpriv;
-	wlan_adapter 		*Adapter = priv->adapter;
-	struct net_device 	*dev = priv->wlan_dev.netdev;
+	wlan_private *priv = wlanpriv;
+	wlan_adapter *Adapter = priv->adapter;
+	struct net_device *dev = priv->wlan_dev.netdev;
 
-        PRINTM(INFO, "WPRM_PM_CALLBACK: pmreq = %d.\n", pmreq);
+	PRINTM(INFO, "WPRM_PM_CALLBACK: pmreq = %d.\n", pmreq);
 
 	switch (pmreq) {
-		case PM_SUSPEND:
-                        PRINTM(INFO, "WPRM_PM_CALLBACK: enter PM_SUSPEND.\n");
+	case PM_SUSPEND:
+		PRINTM(INFO, "WPRM_PM_CALLBACK: enter PM_SUSPEND.\n");
 
-                        /* in associated mode */
-                        if(Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-                                if(
-                                	(Adapter->PSState != PS_STATE_SLEEP)
-				) {
-					PRINTM(INFO, "wlan_pm_callback: can't enter sleep mode\n");
-                                        return WLAN_STATUS_FAILURE;
-                                }
-                                else
-				{
+		/* in associated mode */
+		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+			if ((Adapter->PSState != PS_STATE_SLEEP)
+			    ) {
+				PRINTM(INFO,
+				       "wlan_pm_callback: can't enter sleep mode\n");
+				return WLAN_STATUS_FAILURE;
+			} else {
 
-                                        /*
-                                         * Detach the network interface
-                                         * if the network is running
-                                         */
-                                        if (netif_running(dev)) {
-                                                netif_device_detach(dev);
-                                                PRINTM(INFO, "netif_device_detach().\n");
-                                        }
-                                        sbi_suspend(priv);
-                                }
-                                break;
-                        }
- 
-                        /* in non associated mode */
-
-			/*
-			 * Detach the network interface 
-			 * if the network is running
-			 */
-			if (netif_running(dev))
-				netif_device_detach(dev);
-
-			/* 
-			 * Storing and restoring of the regs be taken care 
-			 * at the driver rest will be done at wlan driver
-			 * this makes driver independent of the card
-			 */
-			
-			sbi_suspend(priv);
-
+				/*
+				 * Detach the network interface
+				 * if the network is running
+				 */
+				if (netif_running(dev)) {
+					netif_device_detach(dev);
+					PRINTM(INFO,
+					       "netif_device_detach().\n");
+				}
+				sbi_suspend(priv);
+			}
 			break;
+		}
 
-		case PM_RESUME:
-                        /* in associated mode */
-                        if(Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-				{
-                                        /*
-                                         * Bring the inteface up first
-                                         * This case should not happen still ...
-                                         */
-                                        sbi_resume(priv);
+		/* in non associated mode */
 
-                                        /*
-                                         * Attach the network interface
-                                         * if the network is running
-                                         */
-                                        if (netif_running(dev)) {
-                                                netif_device_attach(dev);
-                                                PRINTM(INFO, "after netif_device_attach().\n");
-                                        }
-                                        PRINTM(INFO, "After netif attach, in associated mode.\n");
-                                }
-                        	break;
-                        }
- 
-                        /* in non associated mode */
+		/*
+		 * Detach the network interface 
+		 * if the network is running
+		 */
+		if (netif_running(dev))
+			netif_device_detach(dev);
 
-			/*
-			 * Bring the inteface up first 
-			 * This case should not happen still ...
-			 */
+		/* 
+		 * Storing and restoring of the regs be taken care 
+		 * at the driver rest will be done at wlan driver
+		 * this makes driver independent of the card
+		 */
 
+		sbi_suspend(priv);
 
-			sbi_resume(priv);
+		break;
 
-		      
-			if (netif_running(dev))
-				netif_device_attach(dev);
+	case PM_RESUME:
+		/* in associated mode */
+		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+			{
+				/*
+				 * Bring the inteface up first
+				 * This case should not happen still ...
+				 */
+				sbi_resume(priv);
 
-                        PRINTM(INFO, "after netif attach, in NON associated mode.\n");
+				/*
+				 * Attach the network interface
+				 * if the network is running
+				 */
+				if (netif_running(dev)) {
+					netif_device_attach(dev);
+					PRINTM(INFO,
+					       "after netif_device_attach().\n");
+				}
+				PRINTM(INFO,
+				       "After netif attach, in associated mode.\n");
+			}
 			break;
+		}
+
+		/* in non associated mode */
+
+		/*
+		 * Bring the inteface up first 
+		 * This case should not happen still ...
+		 */
+
+		sbi_resume(priv);
+
+		if (netif_running(dev))
+			netif_device_attach(dev);
+
+		PRINTM(INFO, "after netif attach, in NON associated mode.\n");
+		break;
 	}
 
 	return WLAN_STATUS_SUCCESS;
 }
-#endif /* ENABLE_PM */
+#endif				/* ENABLE_PM */
 
 /** 
  *  @brief This function handles packet transmission
@@ -414,13 +414,13 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
  */
 static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
-	int             ret = 0;
-	wlan_private   *priv = dev->priv;
+	int ret = 0;
+	wlan_private *priv = dev->priv;
 
-    	ENTER();
+	ENTER();
 
 	netif_stop_queue(priv->wlan_dev.netdev);
-	
+
 	if (priv->wlan_dev.dnld_sent || priv->adapter->TxLockFlag) {
 		priv->stats.tx_dropped++;
 		goto done;
@@ -428,7 +428,7 @@ static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	if (wlan_process_tx(priv, skb) == 0)
 		dev->trans_start = jiffies;
-done:
+      done:
 
 	LEAVE();
 	return ret;
@@ -443,10 +443,10 @@ done:
  */
 static void wlan_tx_timeout(struct net_device *dev)
 {
-	wlan_private   *priv = (wlan_private *) dev->priv;
+	wlan_private *priv = (wlan_private *) dev->priv;
 
 	ENTER();
-	
+
 	PRINTM(FATAL, "tx watch dog timeout!\n");
 
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
@@ -459,7 +459,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 			priv->adapter->EventCause = 0x01000000;
 			SendTxFeedback(priv);
 		} else
-		wake_up_interruptible(&priv->MainThread.waitQ);
+			wake_up_interruptible(&priv->MainThread.waitQ);
 	} else if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 
@@ -472,9 +472,9 @@ static void wlan_tx_timeout(struct net_device *dev)
  *  @param dev     A pointer to wlan_private structure
  *  @return 	   A pointer to net_device_stats structure
  */
-static struct net_device_stats *wlan_get_stats(struct net_device *dev)         
+static struct net_device_stats *wlan_get_stats(struct net_device *dev)
 {
-	wlan_private   *priv = (wlan_private *) dev->priv;
+	wlan_private *priv = (wlan_private *) dev->priv;
 
 	return &priv->stats;
 }
@@ -488,15 +488,15 @@ static struct net_device_stats *wlan_get_stats(struct net_device *dev)
  */
 static int wlan_set_mac_address(struct net_device *dev, void *addr)
 {
-	int		ret = WLAN_STATUS_SUCCESS;
-	wlan_private	*priv = (wlan_private *) dev->priv;
-	wlan_adapter	*Adapter = priv->adapter;
-	struct sockaddr	*pHwAddr = (struct sockaddr *)addr;
-	
+	int ret = WLAN_STATUS_SUCCESS;
+	wlan_private *priv = (wlan_private *) dev->priv;
+	wlan_adapter *Adapter = priv->adapter;
+	struct sockaddr *pHwAddr = (struct sockaddr *)addr;
+
 	ENTER();
-	
-	memset(Adapter->CurrentAddr, 0, MRVDRV_ETH_ADDR_LEN); 
-	
+
+	memset(Adapter->CurrentAddr, 0, MRVDRV_ETH_ADDR_LEN);
+
 	/* dev->dev_addr is 8 bytes */
 	HEXDUMP("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
 
@@ -504,9 +504,8 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	memcpy(Adapter->CurrentAddr, pHwAddr->sa_data, ETH_ALEN);
 
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
-		HostCmd_ACT_SET,
-		HostCmd_OPTION_WAITFORRSP,
-		0, NULL);
+				    HostCmd_ACT_SET,
+				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
 		PRINTM(INFO, "set mac address failed.\n");
@@ -517,7 +516,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	HEXDUMP("Adapter->MacAddr:", Adapter->CurrentAddr, ETH_ALEN);
 	memcpy(dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
-done:
+      done:
 	LEAVE();
 	return ret;
 }
@@ -530,9 +529,9 @@ done:
  */
 static void wlan_set_multicast_list(struct net_device *dev)
 {
-	wlan_private   *priv = dev->priv;
-	wlan_adapter   *Adapter = priv->adapter;
-	int             OldPacketFilter;
+	wlan_private *priv = dev->priv;
+	wlan_adapter *Adapter = priv->adapter;
+	int OldPacketFilter;
 
 	ENTER();
 
@@ -540,58 +539,59 @@ static void wlan_set_multicast_list(struct net_device *dev)
 
 	if (dev->flags & IFF_PROMISC) {
 		PRINTM(INFO, "Enable Promiscuous mode\n");
-		Adapter->CurrentPacketFilter |= 
-			HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
+		Adapter->CurrentPacketFilter |=
+		    HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
 		Adapter->CurrentPacketFilter &=
-			~(HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE |
-					HostCmd_ACT_MAC_MULTICAST_ENABLE);
+		    ~(HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE |
+		      HostCmd_ACT_MAC_MULTICAST_ENABLE);
 	} else {
 		/* Multicast */
 		Adapter->CurrentPacketFilter &=
-			~HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
+		    ~HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
 
-		if (dev->flags & IFF_ALLMULTI || dev->mc_count > 
-					MRVDRV_MAX_MULTICAST_LIST_SIZE) {
+		if (dev->flags & IFF_ALLMULTI || dev->mc_count >
+		    MRVDRV_MAX_MULTICAST_LIST_SIZE) {
 			PRINTM(INFO, "Enabling All Multicast!\n");
 			Adapter->CurrentPacketFilter |=
-				HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
+			    HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 			Adapter->CurrentPacketFilter &=
-				~HostCmd_ACT_MAC_MULTICAST_ENABLE;
+			    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
 		} else {
 			Adapter->CurrentPacketFilter &=
-				~HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
+			    ~HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 
 			if (!dev->mc_count) {
 				PRINTM(INFO, "No multicast addresses - "
-						"disabling multicast!\n");
+				       "disabling multicast!\n");
 				Adapter->CurrentPacketFilter &=
-					~HostCmd_ACT_MAC_MULTICAST_ENABLE;
+				    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
 			} else {
-				int	i;
-				
+				int i;
+
 				Adapter->CurrentPacketFilter |=
-					HostCmd_ACT_MAC_MULTICAST_ENABLE;
+				    HostCmd_ACT_MAC_MULTICAST_ENABLE;
 
-				Adapter->NumOfMulticastMACAddr = 
-					CopyMulticastAddrs(Adapter, dev);
+				Adapter->NumOfMulticastMACAddr =
+				    CopyMulticastAddrs(Adapter, dev);
 
-				PRINTM(INFO, "Multicast addresses: %d\n", 
-							dev->mc_count);
-				
+				PRINTM(INFO, "Multicast addresses: %d\n",
+				       dev->mc_count);
+
 				for (i = 0; i < dev->mc_count; i++) {
 					PRINTM(INFO, "Multicast address %d:"
-						"%x %x %x %x %x %x\n", i,
-						Adapter->MulticastList[i][0],
-						Adapter->MulticastList[i][1],
-						Adapter->MulticastList[i][2],
-						Adapter->MulticastList[i][3],
-						Adapter->MulticastList[i][4],
-						Adapter->MulticastList[i][5]);
+					       "%x %x %x %x %x %x\n", i,
+					       Adapter->MulticastList[i][0],
+					       Adapter->MulticastList[i][1],
+					       Adapter->MulticastList[i][2],
+					       Adapter->MulticastList[i][3],
+					       Adapter->MulticastList[i][4],
+					       Adapter->MulticastList[i][5]);
 				}
 				/* set multicast addresses to firmware */
-				PrepareAndSendCommand(priv, HostCmd_CMD_MAC_MULTICAST_ADR,
-							HostCmd_ACT_GEN_SET,
-							0, 0, NULL);
+				PrepareAndSendCommand(priv,
+						      HostCmd_CMD_MAC_MULTICAST_ADR,
+						      HostCmd_ACT_GEN_SET, 0, 0,
+						      NULL);
 			}
 		}
 	}
@@ -613,69 +613,61 @@ static void wlan_set_multicast_list(struct net_device *dev)
  */
 static int wlan_service_main_thread(void *data)
 {
-	unsigned long 	flags;
-	wlan_thread	*thread = data;
-	wlan_private	*priv = thread->priv;
-	wlan_adapter	*Adapter = priv->adapter;
-	wait_queue_t    wait;
-	u8              ireg = 0;
-		
+	unsigned long flags;
+	wlan_thread *thread = data;
+	wlan_private *priv = thread->priv;
+	wlan_adapter *Adapter = priv->adapter;
+	wait_queue_t wait;
+	u8 ireg = 0;
+
 	ENTER();
 
 	wlan_activate_thread(thread);
-	
+
 	init_waitqueue_entry(&wait, current);
-
-
 
 	for (;;) {
 		PRINTM(INFO, "main-thread 111: IntCounter=%d "
-			"CurrentTxSkb=%p dnld_sent=%d\n",
-		       	Adapter->IntCounter, 
-			Adapter->CurrentTxSkb,
-		       	priv->wlan_dev.dnld_sent);
+		       "CurrentTxSkb=%p dnld_sent=%d\n",
+		       Adapter->IntCounter,
+		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		add_wait_queue(&thread->waitQ, &wait);
 		OS_SET_THREAD_STATE(TASK_INTERRUPTIBLE);
 
-		if (
-			(Adapter->PSState == PS_STATE_SLEEP
-			) ||
-			(
-			!Adapter->IntCounter 
-			&& (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
-				list_empty(&Adapter->CmdPendingQ))
-			)
-		) {
-			PRINTM(INFO, "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
-				Adapter->MediaConnectStatus,
-			       	Adapter->IntCounter,				
-				Adapter->PSMode,
-			       	Adapter->PSState);			
+		if ((Adapter->PSState == PS_STATE_SLEEP) ||
+		    (!Adapter->IntCounter
+		     && (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
+			 list_empty(&Adapter->CmdPendingQ))
+		    )
+		    ) {
+			PRINTM(INFO,
+			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
+			       Adapter->MediaConnectStatus, Adapter->IntCounter,
+			       Adapter->PSMode, Adapter->PSState);
 
 			schedule();
 		}
 
-		PRINTM(INFO, "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
-				"dnld_sent=%d\n",
-			       	Adapter->IntCounter, 
-				Adapter->CurrentTxSkb,
-				priv->wlan_dev.dnld_sent);
+		PRINTM(INFO,
+		       "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
+		       "dnld_sent=%d\n", Adapter->IntCounter,
+		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		OS_SET_THREAD_STATE(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 
 		PRINTM(INFO, "main-thread 333: IntCounter=%d CurrentTxSkb=%p "
-				"dnld_sent=%d\n",
-			       	Adapter->IntCounter, 
-				Adapter->CurrentTxSkb,
-				priv->wlan_dev.dnld_sent);
+		       "dnld_sent=%d\n",
+		       Adapter->IntCounter,
+		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		if (kthread_should_stop()
-			|| Adapter->SurpriseRemoved) {
-			PRINTM(INFO, "main-thread: break from main thread: SurpriseRemoved=0x%x\n",
-					Adapter->SurpriseRemoved);
+		    || Adapter->SurpriseRemoved) {
+			PRINTM(INFO,
+			       "main-thread: break from main thread: SurpriseRemoved=0x%x\n",
+			       Adapter->SurpriseRemoved);
 			break;
 		}
 
@@ -683,9 +675,10 @@ static int wlan_service_main_thread(void *data)
 			spin_lock_irqsave(&driver_lock, flags);
 			Adapter->IntCounter = 0;
 			spin_unlock_irqrestore(&driver_lock, flags);
-		
+
 			if (sbi_get_int_status(priv, &ireg)) {
-				PRINTM(INFO, "main-thread: reading HOST_INT_STATUS_REG failed\n");
+				PRINTM(INFO,
+				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;
 			}
 			spin_lock_irqsave(&driver_lock, flags);
@@ -694,11 +687,9 @@ static int wlan_service_main_thread(void *data)
 		}
 
 		PRINTM(INFO, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
-				"dnld_sent=%d\n",
-			       	Adapter->IntCounter, 
-				Adapter->CurrentTxSkb,
-				priv->wlan_dev.dnld_sent);
-
+		       "dnld_sent=%d\n",
+		       Adapter->IntCounter,
+		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		/* Command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
@@ -720,7 +711,8 @@ static int wlan_service_main_thread(void *data)
 			spin_unlock_irqrestore(&driver_lock, flags);
 
 			if (sbi_read_event_cause(priv)) {
-				PRINTM(MSG, "main-thread: sbi_read_event_cause failed.\n");
+				PRINTM(MSG,
+				       "main-thread: sbi_read_event_cause failed.\n");
 				continue;
 			}
 			wlan_process_event(priv);
@@ -729,30 +721,33 @@ static int wlan_service_main_thread(void *data)
 		/* Check if we need to confirm Sleep Request received previously */
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {
 			if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
-                            if(Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-				PRINTM(INFO, "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
-					"dnld_sent=%d CurCmd=%p, confirm now\n",
-				       	Adapter->IntCounter, 
-					Adapter->CurrentTxSkb,
-					priv->wlan_dev.dnld_sent,
-					Adapter->CurCmd);
+				if (Adapter->MediaConnectStatus ==
+				    WlanMediaStateConnected) {
+					PRINTM(INFO,
+					       "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
+					       "dnld_sent=%d CurCmd=%p, confirm now\n",
+					       Adapter->IntCounter,
+					       Adapter->CurrentTxSkb,
+					       priv->wlan_dev.dnld_sent,
+					       Adapter->CurCmd);
 
-				PSConfirmSleep(priv, (u16) Adapter->PSMode);
-			    }
-			    else {
-				/* workaround for firmware sending deauth/linkloss event
-					immediately after sleep request, remove this after
-					firmware fixes it */
-				Adapter->PSState = PS_STATE_AWAKE;
-				PRINTM(MSG, "main-thread: ignore PS_SleepConfirm in non-connected state\n");
-			    }
+					PSConfirmSleep(priv,
+						       (u16) Adapter->PSMode);
+				} else {
+					/* workaround for firmware sending deauth/linkloss event
+					   immediately after sleep request, remove this after
+					   firmware fixes it */
+					Adapter->PSState = PS_STATE_AWAKE;
+					PRINTM(MSG,
+					       "main-thread: ignore PS_SleepConfirm in non-connected state\n");
+				}
 			}
 		}
 
 		/* The PS state is changed during processing of Sleep Request event above */
 		if ((priv->adapter->PSState == PS_STATE_SLEEP)
-			|| (priv->adapter->PSState == PS_STATE_PRE_SLEEP)
-		) {
+		    || (priv->adapter->PSState == PS_STATE_PRE_SLEEP)
+		    ) {
 			continue;
 		}
 
@@ -779,7 +774,7 @@ static int wlan_service_main_thread(void *data)
 static wlan_private *wlan_add_card(void *card)
 {
 	struct net_device *dev = NULL;
-	wlan_private   *priv = NULL;
+	wlan_private *priv = NULL;
 
 	ENTER();
 
@@ -796,7 +791,7 @@ static wlan_private *wlan_add_card(void *card)
 	}
 
 	priv = dev->priv;
-	
+
 	/* allocate buffer for wlan_adapter */
 	if (!(priv->adapter = kmalloc(sizeof(wlan_adapter), GFP_KERNEL))) {
 		PRINTM(MSG, "Allocate buffer for wlan_adapter failed!\n");
@@ -819,7 +814,6 @@ static wlan_private *wlan_add_card(void *card)
 	dev->do_ioctl = wlan_do_ioctl;
 	dev->set_mac_address = wlan_set_mac_address;
 
-
 #define	WLAN_WATCHDOG_TIMEOUT	(2 * HZ)
 
 	dev->tx_timeout = wlan_tx_timeout;
@@ -828,37 +822,33 @@ static wlan_private *wlan_add_card(void *card)
 
 #ifdef	WIRELESS_EXT
 	dev->get_wireless_stats = wlan_get_wireless_stats;
-	dev->wireless_handlers = (struct iw_handler_def *) &wlan_handler_def;
+	dev->wireless_handlers = (struct iw_handler_def *)&wlan_handler_def;
 #endif
 #define NETIF_F_DYNALLOC 16
 	dev->features |= NETIF_F_DYNALLOC;
 	dev->flags |= IFF_BROADCAST | IFF_MULTICAST;
 	dev->set_multicast_list = wlan_set_multicast_list;
 
-
 	init_waitqueue_head(&priv->adapter->ds_awake_q);
 
 #ifdef ENABLE_PM
-  	if(!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
+	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
 		PRINTM(MSG, "Failed to register PM callback\n");
 #endif
 
- 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
-        INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
+	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
+	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
-	
 	PRINTM(INFO, "Starting kthread...\n");
 	priv->MainThread.priv = priv;
 	wlan_create_thread(wlan_service_main_thread,
-		       		&priv->MainThread,
-				"wlan_main_service");
+			   &priv->MainThread, "wlan_main_service");
 
 #ifdef REASSOCIATION
 	priv->ReassocThread.priv = priv;
 	wlan_create_thread(wlan_reassociation_thread,
-		       		&priv->ReassocThread,
-				"wlan_reassoc_service");
-#endif /* REASSOCIATION */
+			   &priv->ReassocThread, "wlan_reassoc_service");
+#endif				/* REASSOCIATION */
 
 	/*
 	 * Register the device. Fillup the private data structure with
@@ -872,8 +862,8 @@ static wlan_private *wlan_add_card(void *card)
 	}
 
 	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
-			"revision 0x%02X at IRQ %i\n", dev->name,
-			priv->adapter->chip_rev, dev->irq);
+	       "revision 0x%02X at IRQ %i\n", dev->name,
+	       priv->adapter->chip_rev, dev->irq);
 
 	wlan_proc_entry(priv, dev);
 #ifdef PROC_DEBUG
@@ -882,7 +872,7 @@ static wlan_private *wlan_add_card(void *card)
 
 	/* Get the CIS Table */
 	sbi_get_cis_info(priv);
-	
+
 	/* init FW and HW */
 	if (wlan_init_fw(priv)) {
 		PRINTM(INFO, "Firmware Init Failed\n");
@@ -897,10 +887,10 @@ static wlan_private *wlan_add_card(void *card)
 	LEAVE();
 	return priv;
 
-err_init_fw:
+      err_init_fw:
 	sbi_unregister_dev(priv);
 
-err_registerdev:
+      err_registerdev:
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
 	wlan_terminate_thread(&priv->MainThread);
@@ -908,8 +898,8 @@ err_registerdev:
 #ifdef REASSOCIATION
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 	wlan_terminate_thread(&priv->ReassocThread);
-#endif /* REASSOCIATION */
-err_kmalloc:
+#endif				/* REASSOCIATION */
+      err_kmalloc:
 	unregister_netdev(dev);
 	kfree(priv->adapter);
 	wlanpriv = NULL;
@@ -926,10 +916,10 @@ err_kmalloc:
  */
 static int wlan_remove_card(void *card)
 {
-	wlan_private		*priv = wlanpriv;
-	wlan_adapter		*Adapter;
-	struct net_device	*dev;
-	union	iwreq_data	wrqu;
+	wlan_private *priv = wlanpriv;
+	wlan_adapter *Adapter;
+	struct net_device *dev;
+	union iwreq_data wrqu;
 
 	ENTER();
 
@@ -944,10 +934,8 @@ static int wlan_remove_card(void *card)
 		LEAVE();
 		return WLAN_STATUS_SUCCESS;
 	}
-	
-	
-	dev = priv->wlan_dev.netdev;
 
+	dev = priv->wlan_dev.netdev;
 
 	wake_up_interruptible(&Adapter->ds_awake_q);
 
@@ -957,7 +945,7 @@ static int wlan_remove_card(void *card)
 	}
 
 	Adapter->CurCmd = NULL;
-	
+
 	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
 		Adapter->PSMode = Wlan802_11PowerModeCAM;
 		PSWakeup(priv, HostCmd_OPTION_WAITFORRSP);
@@ -971,12 +959,12 @@ static int wlan_remove_card(void *card)
 	sbi_disable_host_int(priv);
 
 	PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
-			HostCmd_ACT_HALT, 0, 0, NULL);
+			      HostCmd_ACT_HALT, 0, 0, NULL);
 
 	msleep_interruptible(200);
 
 #ifdef ENABLE_PM
-        pm_unregister(wlan_pm_dev);
+	pm_unregister(wlan_pm_dev);
 #endif
 
 	netif_stop_queue(priv->wlan_dev.netdev);
@@ -989,26 +977,26 @@ static int wlan_remove_card(void *card)
 
 #ifdef REASSOCIATION
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
-#endif /* REASSOCIATION */
+#endif				/* REASSOCIATION */
 
 #ifdef PROC_DEBUG
 	wlan_debug_remove(priv);
 #endif
 	wlan_proc_remove(priv);
-	
+
 	PRINTM(INFO, "unregester dev\n");
-    	sbi_unregister_dev(priv);
+	sbi_unregister_dev(priv);
 
 	PRINTM(INFO, "Free Adapter\n");
-    	wlan_free_adapter(priv);
-    
+	wlan_free_adapter(priv);
+
 	/* Last reference is our one */
 	PRINTM(INFO, "refcnt = %d\n", atomic_read(&dev->refcnt));
-	
+
 	msleep(10);
-	
+
 	PRINTM(INFO, "netdev_finish_unregister: %s%s.\n", dev->name,
-	       (dev->features & NETIF_F_DYNALLOC)?"":", old style");
+	       (dev->features & NETIF_F_DYNALLOC) ? "" : ", old style");
 
 	unregister_netdev(dev);
 
@@ -1033,14 +1021,15 @@ static int wlan_remove_card(void *card)
  */
 CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
 {
-	int  i;
+	int i;
 
 	ENTER();
-			
-	for ( i=0; i< sizeof(region_cfp_table)/sizeof(region_cfp_table_t); 
-		i++ ) {
-		PRINTM(INFO, "region_cfp_table[i].region=%d\n", region_cfp_table[i].region );
-		if (region_cfp_table[i].region == region ) {
+
+	for (i = 0; i < sizeof(region_cfp_table) / sizeof(region_cfp_table_t);
+	     i++) {
+		PRINTM(INFO, "region_cfp_table[i].region=%d\n",
+		       region_cfp_table[i].region);
+		if (region_cfp_table[i].region == region) {
 			{
 				*cfp_no = region_cfp_table[i].cfp_no_BG;
 				LEAVE();
@@ -1048,8 +1037,8 @@ CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
 			}
 		}
 	}
-	
-	LEAVE();	
+
+	LEAVE();
 	return NULL;
 }
 
@@ -1061,31 +1050,31 @@ CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
  *  @param band	   The band
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_set_regiontable(wlan_private *priv, u8 region, u8 band)
+int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
 {
-	wlan_adapter	*Adapter = priv->adapter;
-	int		i = 0;
+	wlan_adapter *Adapter = priv->adapter;
+	int i = 0;
 
 	CHANNEL_FREQ_POWER *cfp;
-	int 		cfp_no;
+	int cfp_no;
 
 	ENTER();
-	
+
 	memset(Adapter->region_channel, 0, sizeof(Adapter->region_channel));
 
 	{
-		cfp = wlan_get_region_cfp_table( region, band, &cfp_no);
-		if ( cfp != NULL ) {
+		cfp = wlan_get_region_cfp_table(region, band, &cfp_no);
+		if (cfp != NULL) {
 			Adapter->region_channel[i].NrCFP = cfp_no;
-			Adapter->region_channel[i].CFP = cfp; 
-		}
-		else {
-			PRINTM(INFO, "wrong region code %#x in Band B-G\n",region);
+			Adapter->region_channel[i].CFP = cfp;
+		} else {
+			PRINTM(INFO, "wrong region code %#x in Band B-G\n",
+			       region);
 			return WLAN_STATUS_FAILURE;
 		}
-		Adapter->region_channel[i].Valid	= TRUE;
-		Adapter->region_channel[i].Region	= region;
-		Adapter->region_channel[i].Band		= band;
+		Adapter->region_channel[i].Valid = TRUE;
+		Adapter->region_channel[i].Region = region;
+		Adapter->region_channel[i].Band = band;
 		i++;
 	}
 	LEAVE();
@@ -1102,20 +1091,18 @@ int wlan_set_regiontable(wlan_private *priv, u8 region, u8 band)
  */
 void wlan_interrupt(struct net_device *dev)
 {
-	wlan_private   *priv = dev->priv;
+	wlan_private *priv = dev->priv;
 
 	ENTER();
 
 	PRINTM(INFO, "wlan_interrupt: IntCounter=%d\n",
-			priv->adapter->IntCounter);
+	       priv->adapter->IntCounter);
 
 	priv->adapter->IntCounter++;
 
-
-	if(priv->adapter->PSState == PS_STATE_SLEEP) {
+	if (priv->adapter->PSState == PS_STATE_SLEEP) {
 		priv->adapter->PSState = PS_STATE_AWAKE;
 	}
-
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -1134,7 +1121,7 @@ int wlan_init_module(void)
 
 	ENTER();
 
-	if(fw_name == NULL) {
+	if (fw_name == NULL) {
 		fw_name = default_fw_name;
 	}
 
@@ -1143,7 +1130,7 @@ int wlan_init_module(void)
 		goto done;
 	}
 
-done: 
+      done:
 	LEAVE();
 	return ret;
 }

@@ -68,7 +68,6 @@ struct usb_card_rec {
 
 	u8 CRC_OK;
 	u8 SendNextBlk;
-	u8 IsFWDnld;
 	u32 FWSeqNum;
 	u32 LastSeqNum;
 	u32 TotalBytes;

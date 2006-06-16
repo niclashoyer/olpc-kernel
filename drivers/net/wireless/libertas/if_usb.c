@@ -70,14 +70,18 @@ struct usb_device_id if_usb_table[] = {
 };
 
 int if_prog_firmware(wlan_private * priv);
-static int if_usb_submit_rx_urb(wlan_private * priv);
 
 static void if_usb_receive(struct urb *urb, struct pt_regs *regs);
+static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs);
 static int if_usb_probe(struct usb_interface *intf,
 			const struct usb_device_id *id);
 static void if_usb_disconnect(struct usb_interface *intf);
 static int if_usb_suspend(struct usb_interface *intf, pm_message_t message);
 static int if_usb_resume(struct usb_interface *intf);
+
+static int __if_usb_submit_rx_urb(wlan_private * priv,
+				  void (*callbackfn)
+				  (struct urb *urb, struct pt_regs *regs));
 
 /** if_usb_driver */
 static struct usb_driver if_usb_driver = {
@@ -418,11 +422,35 @@ struct read_cb_info {
 };
 
 /**  
+ *  @brief This function submit the rx data to OS, used at firmware load time.
+ *  @param priv		pointer to wlan_private structure
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
+{
+	return __if_usb_submit_rx_urb(priv, &if_usb_receive_fwload);
+}
+
+/**  
  *  @brief This function submit the rx data to OS
  *  @param priv		pointer to wlan_private structure
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int if_usb_submit_rx_urb(wlan_private * priv)
+static inline int if_usb_submit_rx_urb(wlan_private * priv)
+{
+	return __if_usb_submit_rx_urb(priv, &if_usb_receive);
+}
+
+
+/**  
+ *  @brief This function submit the rx data to OS
+ *  @param priv		pointer to wlan_private structure
+ *  @callbackfn		pointer to callback function to use
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int __if_usb_submit_rx_urb(wlan_private * priv,
+				  void (*callbackfn)
+				  (struct urb *urb, struct pt_regs *regs))
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct sk_buff *skb;
@@ -450,7 +478,7 @@ static int if_usb_submit_rx_urb(wlan_private * priv)
 			  usb_rcvbulkpipe(cardp->udev,
 					  cardp->bulk_in_endpointAddr),
 			  skb->tail + IPFIELD_ALIGN_OFFSET,
-			  MRVDRV_ETH_RX_PACKET_BUFFER_SIZE, if_usb_receive,
+			  MRVDRV_ETH_RX_PACKET_BUFFER_SIZE, callbackfn,
 			  rinfo);
 
 	cardp->rx_urb->transfer_flags |= URB_ZERO_PACKET;
@@ -471,6 +499,62 @@ static int if_usb_submit_rx_urb(wlan_private * priv)
 	return ret;
 }
 
+
+static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs)
+{
+	struct read_cb_info *rinfo = (struct read_cb_info *)urb->context;
+	wlan_private *priv = rinfo->priv;
+	struct sk_buff *skb = rinfo->skb;
+	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
+	struct FWSyncHeader *SyncFWHeader;
+
+	ENTER();
+
+	kfree(rinfo);
+
+	if (urb->status) {
+		PRINTM(INFO, "URB Status is failed during fw load\n");
+		kfree_skb(skb);
+		return;
+	}
+
+	SyncFWHeader = kmalloc(sizeof(struct FWSyncHeader), GFP_ATOMIC);
+	if (!SyncFWHeader) {
+		PRINTM(INFO, "Failure to allocate SyncFWHeader\n");
+		kfree_skb(skb);
+		return;
+	}
+	
+	memcpy(&SyncFWHeader, skb->data + IPFIELD_ALIGN_OFFSET,
+			sizeof(struct FWSyncHeader));
+
+	if (!SyncFWHeader->Cmd) {
+		PRINTM(INFO, "FW received Blk with correct CRC\n");
+		PRINTM(INFO, "FW received Blk SeqNum = %d\n",
+		       SyncFWHeader->SeqNum);
+		cardp->CRC_OK = TRUE;
+	} else {
+		PRINTM(INFO, "FW received Blk with CRC error\n");
+		cardp->CRC_OK = FALSE;
+	}
+
+	kfree_skb(skb);
+
+	if (cardp->FWFinalBlk) {
+		cardp->FwDnldOver = TRUE;
+		goto exit;
+	}
+
+	if_prog_firmware(priv);
+
+	if_usb_submit_rx_urb_fwload(priv);
+exit:
+	kfree(SyncFWHeader);
+
+	return;
+
+}
+
 /**  
  *  @brief This function reads of the packet into the upload buff, 
  *  wake up the main thread and initialise the Rx callack.
@@ -489,8 +573,6 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	u8 *RecvBuff = NULL;
 	u32 RecvType;
 	u8 *cmdBuf;
-
-	struct FWSyncHeader SyncFWHeader;
 
 #define MRVDRV_MIN_PKT_LEN	30
 
@@ -523,34 +605,6 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		goto rx_exit;
 	}
 
-	if (cardp->IsFWDnld) {
-
-		memcpy(&SyncFWHeader, RecvBuff, sizeof(struct FWSyncHeader));
-
-		if (!SyncFWHeader.Cmd) {
-			PRINTM(INFO, "FW received Blk with correct CRC\n");
-			PRINTM(INFO, "FW received Blk SeqNum = %d\n",
-			       SyncFWHeader.SeqNum);
-			cardp->CRC_OK = TRUE;
-		} else {
-			PRINTM(INFO, "FW received Blk with CRC error\n");
-			cardp->CRC_OK = FALSE;
-		}
-
-		kfree_skb(skb);
-
-		if (cardp->FWFinalBlk) {
-			cardp->FwDnldOver = TRUE;
-			cardp->IsFWDnld = FALSE;
-			goto rx_exit;
-		}
-
-		if_prog_firmware(priv);
-
-		if_usb_submit_rx_urb(priv);
-
-		goto rx_exit;
-	}
 
 	switch (RecvType) {
 	case CMD_TYPE_DATA:
@@ -836,7 +890,7 @@ int sbi_register_dev(wlan_private * priv)
 	 * or data receive
 	 */
 	PRINTM(INFO, "cardp = %p  priv = %p\n", cardp, priv);
-	if (if_usb_submit_rx_urb(priv) < 0) {
+	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
 		PRINTM(INFO, "URB submission is failed\n");
 		sbi_unregister();
 		LEAVE();
@@ -942,7 +996,6 @@ int sbi_prog_firmware(wlan_private * priv)
 	cardp->FwLastBlkSent = 0;
 	cardp->CRC_OK = TRUE;
 	cardp->FwDnldOver = FALSE;
-	cardp->IsFWDnld = TRUE;
 	cardp->FWSeqNum = -1;
 	cardp->TotalBytes = 0;
 	cardp->FWFinalBlk = FALSE;

@@ -64,21 +64,6 @@ static inline int os_upload_rx_packet(wlan_private *priv,
 	return 0;
 }
 
-static inline void os_free_tx_packet(wlan_private *priv)
-{
-	ulong	flags;
-
-	spin_lock_irqsave(&priv->adapter->CurrentTxLock, flags);
-	
-	if (priv->adapter->CurrentTxSkb) {
-		kfree_skb(priv->adapter->CurrentTxSkb);
-	}
-
-	priv->adapter->CurrentTxSkb = NULL;
-	
-	spin_unlock_irqrestore(&priv->adapter->CurrentTxLock, flags);
-}
-
 /* netif carrier_on/off and start(wake)/stop_queue handling
 		carrier_on	carrier_off	start_queue	stop_queue
  open		x(connect)	x(disconnect)	x

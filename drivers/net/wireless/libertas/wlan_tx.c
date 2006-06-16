@@ -181,15 +181,14 @@ done:
 	if (!ret && priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)  {
 		/* Keep the skb to echo it back once Tx feedback is 
 		   received from FW */
-		skb_orphan(priv->adapter->CurrentTxSkb);
+		skb_orphan(skb);
 		/* stop processing outgoing pkts */
 		os_stop_queue(priv);
 		/* freeze any packets already in our queues */
 		priv->adapter->TxLockFlag = 1;
-	} else 
-	{
-		os_free_tx_packet(priv);
-		os_start_queue(priv);
+	} else {
+		dev_kfree_skb_any(skb);
+		priv->adapter->CurrentTxSkb = NULL;
 	}
 
 	LEAVE();
@@ -207,12 +206,14 @@ done:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-void wlan_process_tx(wlan_private *priv)
+int wlan_process_tx(wlan_private *priv, struct sk_buff *skb)
 {
 	unsigned long flags;
-	wlan_adapter   *Adapter = priv->adapter;
+	int ret = WLAN_STATUS_FAILURE;
 
 	ENTER();
+
+ 	HEXDUMP("TX Data", skb->data, MIN(skb->len, 100));
     
 	if(priv->wlan_dev.dnld_sent) {
 		PRINTM(MSG, "TX Error: dnld_sent = %d, not sending\n",
@@ -220,8 +221,9 @@ void wlan_process_tx(wlan_private *priv)
 		goto done;
 	}
 
+	priv->adapter->CurrentTxSkb = skb;
 
-	SendSinglePacket(priv, Adapter->CurrentTxSkb);
+	ret = SendSinglePacket(priv, skb);
 
 	spin_lock_irqsave(&driver_lock, flags);
 	priv->adapter->HisRegCpy &= ~HIS_TxDnLdRdy;
@@ -229,40 +231,8 @@ void wlan_process_tx(wlan_private *priv)
 
 done:
 	LEAVE();
-}
-
-/** 
- *  @brief This function queues the packet received from
- *  kernel/upper layer and wake up the main thread to handle it.
- *  
- *  @param priv    A pointer to wlan_private structure
-  * @param skb     A pointer to skb which includes TX packet
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
- */
-int wlan_tx_packet(wlan_private *priv, struct sk_buff *skb)
-{
-	ulong		flags;
-	wlan_adapter 	*Adapter = priv->adapter;
-	int		ret = WLAN_STATUS_SUCCESS;
-
-	ENTER();
-
- 	HEXDUMP("TX Data", skb->data, MIN(skb->len, 100));
-
-	spin_lock_irqsave(&Adapter->CurrentTxLock, flags);
-
-	{
-		Adapter->TxSkbNum ++;
-		list_add_tail((struct list_head *) skb,(struct list_head *) &priv->adapter->TxSkbQ);
-		wake_up_interruptible(&priv->MainThread.waitQ);
-	}
-	spin_unlock_irqrestore(&Adapter->CurrentTxLock, flags);
-
-	LEAVE();
-
 	return ret;
 }
-
 
 /** 
  *  @brief This function tells firmware to send a NULL data packet.

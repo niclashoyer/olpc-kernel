@@ -80,7 +80,7 @@ void wlan_proc_remove(wlan_private *priv);
 void wlan_debug_entry(wlan_private *priv, struct net_device *dev);
 void wlan_debug_remove(wlan_private *priv);
 int wlan_process_rx_command(wlan_private * priv);
-void wlan_process_tx(wlan_private * priv);
+int wlan_process_tx(wlan_private * priv, struct sk_buff *skb);
 void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode * pTempCmd);
 void MrvDrvCommandTimerFunction(void *FunctionContext);
 
@@ -113,9 +113,6 @@ extern void MacEventDisconnected(wlan_private * priv);
 #if WIRELESS_EXT > 14
 void send_iwevcustom_event(wlan_private *priv, s8 *str);
 #endif
-
-void cleanup_txqueues(wlan_private *priv);
-void wlan_process_txqueue(wlan_private * priv);
 
 
 #endif /* _WLAN_DECL_H_ */

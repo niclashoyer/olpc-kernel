@@ -415,27 +415,20 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
  */
 static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
-	int             ret;
+	int             ret = 0;
 	wlan_private   *priv = dev->priv;
 
     	ENTER();
 
-	
+	os_stop_queue(priv);
 
-	if (wlan_tx_packet(priv, skb)) {
-		/* Transmit failed */
-		ret = WLAN_STATUS_FAILURE;
+	if (priv->wlan_dev.dnld_sent || priv->adapter->TxLockFlag) {
+		priv->stats.tx_dropped++;
 		goto done;
-	} else {
-		/* Transmit succeeded */
-		if(priv->adapter->TxSkbNum >= MAX_NUM_IN_TX_Q) 
-		{
-			UpdateTransStart(dev);
-			os_stop_queue(priv);
-		}
 	}
-    
-    	ret = WLAN_STATUS_SUCCESS;
+
+	if (wlan_process_tx(priv, skb) == 0)
+		UpdateTransStart(dev);
 done:
 
 	LEAVE();
@@ -671,7 +664,6 @@ static int wlan_service_main_thread(void *data)
 			) ||
 			(
 			!Adapter->IntCounter 
-			&& (priv->wlan_dev.dnld_sent || !Adapter->TxSkbNum )
 			&& (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
 				list_empty(&Adapter->CmdPendingQ))
 			)
@@ -801,11 +793,6 @@ static int wlan_service_main_thread(void *data)
 			ExecuteNextCommand(priv);
 		}
 
-
-			if(!priv->wlan_dev.dnld_sent && (Adapter->TxLockFlag == 0) 
-					&& !list_empty((struct list_head *)&priv->adapter->TxSkbQ)){
-				wlan_process_txqueue(priv);
-			}
 	}
 
 	wlan_deactivate_thread(thread);
@@ -1026,7 +1013,6 @@ static int wlan_remove_card(void *card)
 
 	/* Flush all the packets upto the OS before stopping */
 	wlan_send_rxskbQ(priv);
-	cleanup_txqueues(priv);
 	os_stop_queue(priv);
 	os_carrier_off(priv);
 
@@ -1069,55 +1055,6 @@ static int wlan_remove_card(void *card)
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
 }
-
-/********************************************************
-		Global Functions
-********************************************************/
-/** 
- *  @brief Cleanup TX queue
- *  @param priv       pointer to wlan_private
- *  @return 	      N/A
-*/
-void cleanup_txqueues(wlan_private *priv)
-{
-	struct sk_buff	*delNode, *Q;
-
-	Q = &priv->adapter->TxSkbQ;
-	while (!list_empty((struct list_head *)Q)) {
-		delNode = Q->next;
-		list_del((struct list_head *)delNode);
-		kfree_skb(delNode);
-	}
-	priv->adapter->TxSkbNum = 0;
-}
-
-
-/** 
- *  @brief handle TX Queue
- *  @param priv       pointer to wlan_private
- *  @return 	      N/A
-*/
-void wlan_process_txqueue(wlan_private * priv)
-{
-	wlan_adapter   *Adapter = priv->adapter;
-	ulong		flags;
-	struct sk_buff *Q;
-	ENTER();
-	spin_lock_irqsave(&Adapter->CurrentTxLock, flags);
-	if(Adapter->TxSkbNum > 0){
-		Q = &priv->adapter->TxSkbQ;
-		Adapter->CurrentTxSkb = Q->next;	   
-		list_del((struct list_head *) Adapter->CurrentTxSkb);
-		Adapter->TxSkbNum --;
-	}
-	spin_unlock_irqrestore(&Adapter->CurrentTxLock, flags);
-	if (Adapter->CurrentTxSkb) {
-		wlan_process_tx(priv);
-	}
-	
-	LEAVE();
-}
-
 
 /**
  * @brief This function sends the rx packets to the os from the skb queue

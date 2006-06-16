@@ -299,9 +299,6 @@ static void wlan_init_adapter(wlan_private *priv)
 	Adapter->IntCounter = Adapter->IntCounterSaved = 0;
 	INIT_LIST_HEAD((struct list_head *)&Adapter->RxSkbQ);
 
-	INIT_LIST_HEAD((struct list_head *)&Adapter->TxSkbQ);
-	Adapter->TxSkbNum = 0;
-
 	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 
 	spin_lock_init(&Adapter->CurrentTxLock);

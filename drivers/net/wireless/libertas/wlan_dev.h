@@ -303,8 +303,6 @@ struct _wlan_adapter
 	spinlock_t 		TxSpinLock;
 	struct sk_buff 		*CurrentTxSkb;
 	struct sk_buff		RxSkbQ;
-	struct sk_buff		TxSkbQ;
-	u32			TxSkbNum;
 	u16			TxLockFlag;			
 	u16			gen_null_pkg;
 	spinlock_t 		CurrentTxLock;

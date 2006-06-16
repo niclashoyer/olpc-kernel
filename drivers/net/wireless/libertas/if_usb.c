@@ -145,6 +145,7 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 		PRINTM(INFO, "URB status is successfull\n");
 		PRINTM(INFO, "Actual length transmitted %d\n", urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
+		os_start_queue(priv);
 	}
 	if (!cardp->IsFWDnld) {
 		usb_int_cause |= HIS_TxDnLdRdy;

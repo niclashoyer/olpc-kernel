@@ -84,7 +84,8 @@ void MacEventDisconnected(wlan_private * priv)
 		       		SIOCGIWAP, &wrqu, NULL);
 
 	/* Free Tx and Rx packets */
-	os_free_tx_packet(priv);
+	kfree_skb(priv->adapter->CurrentTxSkb);
+	priv->adapter->CurrentTxSkb = NULL;
 	wlan_send_rxskbQ(priv);
 
 	/* report disconnect to upper layer */
@@ -110,8 +111,6 @@ void MacEventDisconnected(wlan_private * priv)
 	/* reset internal flags */
 	Adapter->AdHocCreated = FALSE;
 
-	cleanup_txqueues(priv);
-		
 	Adapter->SecInfo.WPAEnabled = FALSE;
 	Adapter->SecInfo.WPA2Enabled = FALSE;
 	Adapter->Wpa_ie_len = 0;

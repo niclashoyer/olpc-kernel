@@ -76,7 +76,6 @@ struct usb_card_rec {
 	u8 FWFinalBlk;
 
 	u8 tx_urb_pending;
-	u8 rx_urb_pending;
 	u8 rx_urb_recall;
 };
 

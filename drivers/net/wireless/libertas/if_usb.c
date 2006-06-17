@@ -183,12 +183,8 @@ static void if_usb_free(struct usb_card_rec *cardp)
 	}
 
 	if (cardp->rx_urb) {
-		if (!cardp->rx_urb_pending) {
-			usb_free_urb(cardp->rx_urb);
-			cardp->rx_urb = NULL;
-		} else {
-			PRINTM(FATAL, "Rx urb pending, can not free rx urb\n");
-		}
+		usb_free_urb(cardp->rx_urb);
+		cardp->rx_urb = NULL;
 	}
 
 	if (cardp->bulk_out_buffer) {
@@ -257,7 +253,6 @@ static int if_usb_probe(struct usb_interface *intf,
 					       "Rx URB allocation failed\n");
 					goto error;
 				}
-				usb_cardp.rx_urb_pending = FALSE;
 				usb_cardp.rx_urb_recall = FALSE;
 
 				usb_cardp.bulk_in_size =
@@ -489,7 +484,6 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 		PRINTM(INFO, "Submit Rx URB failed\n");
 		ret = WLAN_STATUS_FAILURE;
 	} else {
-		cardp->rx_urb_pending = TRUE;
 		PRINTM(INFO, "Submit Rx URB Success\n");
 		ret = WLAN_STATUS_SUCCESS;
 	}
@@ -579,8 +573,6 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	ENTER();
 
 	kfree(rinfo);
-
-	cardp->rx_urb_pending = FALSE;
 
 	if (RecvLength) {
 		if (urb->status) {
@@ -1078,7 +1070,12 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 
 	if (priv->adapter->PSState != PS_STATE_FULL_POWER)
 		return -1;
+
 	netif_device_detach(cardp->eth_dev);
+
+	/* Unlink tx & rx urb */
+	usb_kill_urb(cardp->tx_urb);
+	usb_kill_urb(cardp->rx_urb);
 
 	cardp->rx_urb_recall = TRUE;
 
@@ -1093,9 +1090,8 @@ static int if_usb_resume(struct usb_interface *intf)
 	ENTER();
 
 	cardp->rx_urb_recall = FALSE;
-	if (!cardp->rx_urb_pending) {
-		if_usb_submit_rx_urb(cardp->priv);
-	}
+
+	if_usb_submit_rx_urb(cardp->priv);
 
 	netif_device_attach(cardp->eth_dev);
 

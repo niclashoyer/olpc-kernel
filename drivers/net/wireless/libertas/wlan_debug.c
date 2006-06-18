@@ -111,8 +111,6 @@ static int wlan_debug_read(char *page, char **s, off_t off, int cnt, int *eof,
 
 	struct debug_data *d = (struct debug_data *)data;
 
-	MODULE_GET;
-
 	for (i = 0; i < num_of_items; i++) {
 		if (d[i].size == 1)
 			val = *((u8 *) d[i].addr);
@@ -124,8 +122,6 @@ static int wlan_debug_read(char *page, char **s, off_t off, int cnt, int *eof,
 		p += sprintf(p, "%s=%d\n", d[i].name, val);
 
 	}
-
-	MODULE_PUT;
 
 	return p - page;
 }
@@ -149,8 +145,6 @@ static int wlan_debug_write(struct file *f, const char *buf, unsigned long cnt,
 	char *p1;
 	char *p2;
 	struct debug_data *d = (struct debug_data *)data;
-
-	MODULE_GET;
 
 	pdata = (char *)kmalloc(cnt, GFP_KERNEL);
 	if (pdata == NULL)
@@ -186,8 +180,6 @@ static int wlan_debug_write(struct file *f, const char *buf, unsigned long cnt,
 		} while (TRUE);
 	}
 	kfree(pdata);
-
-	MODULE_PUT;
 
 	return cnt;
 

@@ -24,9 +24,6 @@ extern spinlock_t driver_lock;
 
 #define OS_SET_THREAD_STATE(x)		set_current_state(x)
 
-#define MODULE_GET	try_module_get(THIS_MODULE)
-#define MODULE_PUT	module_put(THIS_MODULE)
-
 static inline int CopyMulticastAddrs(wlan_adapter * Adapter,
 				     struct net_device *dev)
 {

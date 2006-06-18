@@ -257,8 +257,6 @@ static int wlan_open(struct net_device *dev)
 		}
 	}
 
-	MODULE_GET;
-
 	priv->open = TRUE;
 
 	if (adapter->MediaConnectStatus == WlanMediaStateConnected) {
@@ -285,8 +283,6 @@ static int wlan_close(struct net_device *dev)
 
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
-
-	MODULE_PUT;
 
 	priv->open = FALSE;
 

@@ -1317,11 +1317,9 @@ static int DownloadCommandToStation(wlan_private * priv,
 	if (Command == HostCmd_CMD_802_11_SCAN
 	    || Command == HostCmd_CMD_802_11_AUTHENTICATE
 	    || Command == HostCmd_CMD_802_11_ASSOCIATE)
-		ModTimer(&Adapter->MrvDrvCommandTimer, MRVDRV_TIMER_10S);
+		mod_timer(&Adapter->command_timer, jiffies + (10*HZ));
 	else
-		ModTimer(&Adapter->MrvDrvCommandTimer, MRVDRV_TIMER_5S);
-
-	Adapter->CommandTimerIsSet = TRUE;
+		mod_timer(&Adapter->command_timer, jiffies + (5*HZ));
 
 	ret = WLAN_STATUS_SUCCESS;
 

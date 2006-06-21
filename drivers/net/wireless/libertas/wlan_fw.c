@@ -136,29 +136,6 @@ static int wlan_setup_station_hw(wlan_private * priv)
 }
 
 /** 
- *  @brief This function initializes timers.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   n/a
- */
-static void init_sync_objects(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	InitializeTimer(&Adapter->MrvDrvCommandTimer,
-			MrvDrvCommandTimerFunction, priv);
-	Adapter->CommandTimerIsSet = FALSE;
-
-#ifdef REASSOCIATION
-	/* Initialize the timer for the reassociation */
-	InitializeTimer(&Adapter->MrvDrvTimer, MrvDrvTimerFunction, priv);
-	Adapter->TimerIsSet = FALSE;
-#endif				/* REASSOCIATION */
-
-	return;
-}
-
-/** 
  *  @brief This function allocates buffer for the member of adapter
  *  structure like command buffer and BSSID list.
  *  
@@ -316,6 +293,7 @@ static void wlan_init_adapter(wlan_private * priv)
 int wlan_init_fw(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
+	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
 
@@ -328,7 +306,14 @@ int wlan_init_fw(wlan_private * priv)
 	wlan_init_adapter(priv);
 
 	/* init timer etc. */
-	init_sync_objects(priv);
+	setup_timer(&Adapter->command_timer, command_timer_fn,
+			(unsigned long)priv);
+
+#ifdef REASSOCIATION
+        /* Initialize the timer for the reassociation */
+	setup_timer(&Adapter->reassoc_timer, reassoc_timer_fn,
+			(unsigned long)priv);	
+#endif                          /* REASSOCIATION */
 
 	/* download fimrware etc. */
 	if ((ret = wlan_setup_station_hw(priv)) != WLAN_STATUS_SUCCESS) {
@@ -366,18 +351,10 @@ void wlan_free_adapter(wlan_private * priv)
 	FreeCmdBuffer(priv);
 
 	PRINTM(INFO, "Free CommandTimer\n");
-	if (Adapter->CommandTimerIsSet) {
-		CancelTimer(&Adapter->MrvDrvCommandTimer);
-		Adapter->CommandTimerIsSet = FALSE;
-	}
-	FreeTimer(&Adapter->MrvDrvCommandTimer);
+	del_timer(&Adapter->command_timer);
 #ifdef REASSOCIATION
-	PRINTM(INFO, "Free MrvDrvTimer\n");
-	if (Adapter->TimerIsSet) {
-		CancelTimer(&Adapter->MrvDrvTimer);
-		Adapter->TimerIsSet = FALSE;
-	}
-	FreeTimer(&Adapter->MrvDrvTimer);
+	PRINTM(INFO, "Free reassoc_timer\n");
+	del_timer(&Adapter->reassoc_timer);
 #endif				/* REASSOCIATION */
 
 	PRINTM(INFO, "Free ScanTable\n");
@@ -401,18 +378,16 @@ void wlan_free_adapter(wlan_private * priv)
  *  @param FunctionContext    A pointer to FunctionContext
  *  @return 	   n/a
  */
-void MrvDrvCommandTimerFunction(void *FunctionContext)
+void command_timer_fn(unsigned long data)
 {
-	wlan_private *priv = (wlan_private *) FunctionContext;
+	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;
 	struct CmdCtrlNode *pTempNode;
 	ulong flags;
 
 	ENTER();
 
-	PRINTM(FATAL, "MrvDrvCommandTimer fired.\n");
-
-	Adapter->CommandTimerIsSet = FALSE;
+	PRINTM(FATAL, "command_timer_fn fired.\n");
 
 	pTempNode = Adapter->CurCmd;
 
@@ -442,20 +417,18 @@ void MrvDrvCommandTimerFunction(void *FunctionContext)
  *  @param FunctionContext    A pointer to FunctionContext
  *  @return 	   n/a
  */
-void MrvDrvTimerFunction(void *FunctionContext)
+void reassoc_timer_fn(unsigned long data)
 {
-	wlan_private *priv = (wlan_private *) FunctionContext;
+	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
 
-	PRINTM(INFO, "MrvDrvTimer fired.\n");
-	Adapter->TimerIsSet = FALSE;
+	PRINTM(INFO, "reassoc_timer fired.\n");
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		/* wait until Exit_PS command returns */
-		Adapter->TimerIsSet = TRUE;
-		ModTimer(&Adapter->MrvDrvTimer, MRVDRV_TIMER_1S);
-		PRINTM(INFO, "MrvDrvTimerFunction(PSState=%d) waiting"
+		mod_timer(&Adapter->reassoc_timer, jiffies + 1*HZ);
+		PRINTM(INFO, "reassoc_timer_fn(PSState=%d) waiting"
 		       "for Exit_PS done\n", Adapter->PSState);
 		LEAVE();
 		return;

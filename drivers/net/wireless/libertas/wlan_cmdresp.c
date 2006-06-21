@@ -156,8 +156,7 @@ static void HandleDisconnectEvent(wlan_private * priv)
 #ifdef REASSOCIATION
 		if (Adapter->Reassoc_on == TRUE) {
 			PRINTM(INFO, "RE-ASSOC: trigger the timer\n");
-			Adapter->TimerIsSet = TRUE;
-			ModTimer(&Adapter->MrvDrvTimer, 0);
+			mod_timer(&Adapter->reassoc_timer, 0);
 		}
 #endif				/* REASSOCIATION */
 	}
@@ -816,10 +815,7 @@ int wlan_process_rx_command(wlan_private * priv)
 	PRINTM(INFO, "CMD_RESP: @ %lu\n", jiffies);
 
 	/* Now we got response from FW, cancel the command timer */
-	if (Adapter->CommandTimerIsSet) {
-		CancelTimer(&Adapter->MrvDrvCommandTimer);
-		Adapter->CommandTimerIsSet = FALSE;
-	}
+	del_timer(&Adapter->command_timer);
 
 	if (!Adapter->CurCmd) {
 		PRINTM(INFO, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);

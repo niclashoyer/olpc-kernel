@@ -819,10 +819,7 @@ static int reassociation_off(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->TimerIsSet == TRUE) {
-		CancelTimer(&Adapter->MrvDrvTimer);
-		Adapter->TimerIsSet = FALSE;
-	}
+	del_timer(&Adapter->MrvDrvTimer);
 
 	Adapter->Reassoc_on = FALSE;
 

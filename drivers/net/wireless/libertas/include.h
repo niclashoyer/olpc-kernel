@@ -41,8 +41,6 @@ Change log:
 
 #include    "wlan_11d.h"
 
-#include    "os_timers.h"
-
 #include    "host.h"
 #include    "hostcmd.h"
 

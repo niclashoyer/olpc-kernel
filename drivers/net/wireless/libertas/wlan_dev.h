@@ -210,13 +210,11 @@ struct _wlan_adapter {
 	spinlock_t QueueSpinLock;
 
 	/** Timers */
-	WLAN_DRV_TIMER MrvDrvCommandTimer;
-	u8 CommandTimerIsSet;
+	struct timer_list command_timer;
 
 #ifdef REASSOCIATION
 	/**Reassociation timer*/
-	u8 TimerIsSet;
-	WLAN_DRV_TIMER MrvDrvTimer;
+	struct timer_list reassoc_timer;
 #endif				/* REASSOCIATION */
 
 	/** Event Queues */

@@ -77,10 +77,10 @@ void wlan_debug_remove(wlan_private * priv);
 int wlan_process_rx_command(wlan_private * priv);
 int wlan_process_tx(wlan_private * priv, struct sk_buff *skb);
 void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd);
-void MrvDrvCommandTimerFunction(void *FunctionContext);
+void command_timer_fn(unsigned long data);
 
 #ifdef REASSOCIATION
-void MrvDrvTimerFunction(void *FunctionContext);
+void reassoc_timer_fn(void data);
 #endif				/* REASSOCIATION */
 
 int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,

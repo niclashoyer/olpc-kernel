@@ -180,10 +180,7 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 
 #ifdef REASSOCIATION
 	// cancel re-association timer if there's one
-	if (Adapter->TimerIsSet == TRUE) {
-		CancelTimer(&Adapter->MrvDrvTimer);
-		Adapter->TimerIsSet = FALSE;
-	}
+    del_timer(&Adapter->reassoc_timer);
 
 	if (down_interruptible(&Adapter->ReassocSem)) {
 		PRINTM(FATAL, "Acquire semaphore error, wlan_set_essid\n");
@@ -349,10 +346,7 @@ int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 
 #ifdef REASSOCIATION
 	// cancel re-association timer if there's one
-	if (Adapter->TimerIsSet == TRUE) {
-		CancelTimer(&Adapter->MrvDrvTimer);
-		Adapter->TimerIsSet = FALSE;
-	}
+	del_timer(&Adapter->reassoc_timer);
 #endif				/* REASSOCIATION */
 
 	if (!memcmp(bcast, awrq->sa_data, ETH_ALEN)) {
@@ -696,10 +690,7 @@ int wlanidle_on(wlan_private * priv)
 
 	}
 #ifdef REASSOCIATION
-	if (Adapter->TimerIsSet == TRUE) {
-		CancelTimer(&Adapter->MrvDrvTimer);
-		Adapter->TimerIsSet = FALSE;
-	}
+		del_timer(&Adapter->reassoc_timer);
 #endif				/* REASSOCIATION */
 
 	PRINTM(INFO, "\nwlanidle is on");
@@ -1588,8 +1579,7 @@ int wlan_reassociation_thread(void *data)
 			PRINTM(INFO, "Reassoc: No AP found or assoc failed."
 			       "Restarting re-assoc Timer @ %lu\n", jiffies);
 
-			Adapter->TimerIsSet = TRUE;
-			ModTimer(&Adapter->MrvDrvTimer, 10 * 1000);	/* 10s (in ms) */
+            mod_timer(&Adapter->reassoc_timer, jiffies + 10*HZ); /* 10s */
 		}
 	}
 

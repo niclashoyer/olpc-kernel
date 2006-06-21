@@ -73,10 +73,4 @@ static inline int os_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
  tx-timeout
  */
 
-static inline int os_queue_is_active(wlan_private * priv)
-{
-	return (netif_carrier_ok(priv->wlan_dev.netdev)
-		&& !netif_queue_stopped(priv->wlan_dev.netdev));
-}
-
 #endif				/* _OS_MACROS_H */

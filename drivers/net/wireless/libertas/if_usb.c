@@ -519,7 +519,7 @@ static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs)
 		return;
 	}
 	
-	memcpy(&SyncFWHeader, skb->data + IPFIELD_ALIGN_OFFSET,
+	memcpy(SyncFWHeader, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(struct FWSyncHeader));
 
 	if (!SyncFWHeader->Cmd) {

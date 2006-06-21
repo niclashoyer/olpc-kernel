@@ -319,7 +319,7 @@ static int if_usb_probe(struct usb_interface *intf,
 		PRINTM(INFO, "VID = 0x%X PID = 0x%X\n",
 		       udev->descriptor.idVendor, udev->descriptor.idProduct);
 	}
-      error:
+error:
 	if_usb_free(&usb_cardp);
 
 	LEAVE();
@@ -405,7 +405,7 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 		ret = WLAN_STATUS_SUCCESS;
 	}
 
-      tx_ret:
+tx_ret:
 	LEAVE();
 	return ret;
 }
@@ -488,7 +488,7 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 		ret = WLAN_STATUS_SUCCESS;
 	}
 
-      rx_ret:
+rx_ret:
 	LEAVE();
 	return ret;
 }
@@ -670,9 +670,9 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		break;
 	}
 
-      setup_for_next:
+setup_for_next:
 	if_usb_submit_rx_urb(priv);
-      rx_exit:
+rx_exit:
 	LEAVE();
 	return;
 }

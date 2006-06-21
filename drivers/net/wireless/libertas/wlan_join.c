@@ -1503,13 +1503,13 @@ int wlan_reassociation_thread(void *data)
 
 	for (;;) {
 		add_wait_queue(&thread->waitQ, &wait);
-		OS_SET_THREAD_STATE(TASK_INTERRUPTIBLE);
+		set_current_state(TASK_INTERRUPTIBLE);
 
 		PRINTM(INFO, "Reassoc: Thread sleeping...\n");
 
 		schedule();
 
-		OS_SET_THREAD_STATE(TASK_RUNNING);
+		set_current_state(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 

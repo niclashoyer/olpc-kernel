@@ -629,7 +629,7 @@ static int wlan_service_main_thread(void *data)
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		add_wait_queue(&thread->waitQ, &wait);
-		OS_SET_THREAD_STATE(TASK_INTERRUPTIBLE);
+		set_current_state(TASK_INTERRUPTIBLE);
 
 		if ((Adapter->PSState == PS_STATE_SLEEP) ||
 		    (!Adapter->IntCounter
@@ -650,7 +650,7 @@ static int wlan_service_main_thread(void *data)
 		       "dnld_sent=%d\n", Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
-		OS_SET_THREAD_STATE(TASK_RUNNING);
+		set_current_state(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 

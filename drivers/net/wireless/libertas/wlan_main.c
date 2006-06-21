@@ -218,8 +218,6 @@ u32 DSFreqList[15] = {
 u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
-extern u8 usb_fw_ready;
-
 u8 *default_fw_name = "usb8388.bin";
 extern u8 *fw_name;
 
@@ -237,24 +235,23 @@ static int wlan_open(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *adapter = priv->adapter;
+	int i = 0;
 
 	ENTER();
 
-	// For USB adapter, on some systems the device open handler will be called before FW ready.
-	// Use the following flag check and wait function to work around the issue.
-	{
-		int i = 0;
-
-		while (!usb_fw_ready && i < 20) {
-			i++;
-			msleep_interruptible(100);
-		}
-		if (!usb_fw_ready) {
-			PRINTM(FATAL,
-			       "FW not ready, wlan_open() return failure\n");
-			LEAVE();
-			return WLAN_STATUS_FAILURE;
-		}
+	/* For USB adapter, on some systems the device open handler will be 
+	 * called before FW ready. Use the following flag check and wait 
+	 * function to work around the issue.
+	 */
+	while (!adapter->fw_ready && i < 20) {
+		i++;
+		msleep_interruptible(100);
+	}
+	if (!adapter->fw_ready) {
+		PRINTM(FATAL,
+		       "FW not ready, wlan_open() return failure\n");
+		LEAVE();
+		return WLAN_STATUS_FAILURE;
 	}
 
 	priv->open = TRUE;

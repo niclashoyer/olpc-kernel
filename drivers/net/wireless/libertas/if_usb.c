@@ -54,7 +54,6 @@ static wlan_private *pwlanpriv;
 static struct usb_card_rec usb_cardp;
 const char usbdriver_name[] = "usb8xxx";
 static u8 usb_int_cause = 0;
-u8 usb_fw_ready = TRUE;
 
 /** struct This structure contains the device signature */
 struct usb_device_id if_usb_table[] = {
@@ -982,7 +981,7 @@ int sbi_prog_firmware(wlan_private * priv)
 
 	ENTER();
 
-	usb_fw_ready = FALSE;
+	priv->adapter->fw_ready = FALSE;
 
 	cardp->TotalBytes = 0;
 	cardp->FwLastBlkSent = 0;
@@ -1013,7 +1012,7 @@ int sbi_prog_firmware(wlan_private * priv)
 	/* Delay 200 ms to waiting for the FW ready */
 	msleep_interruptible(200);
 
-	usb_fw_ready = TRUE;
+	priv->adapter->fw_ready = TRUE;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;

@@ -397,6 +397,7 @@ struct _wlan_adapter {
 	u32 linkmode;
 	u32 radiomode;
 	u32 debugmode;
+	u8 fw_ready;
 };
 
 #endif				/* _WLAN_DEV_H_ */

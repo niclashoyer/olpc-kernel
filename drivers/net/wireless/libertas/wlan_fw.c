@@ -129,7 +129,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	}
 
 	ret = WLAN_STATUS_SUCCESS;
-      done:
+done:
 	LEAVE();
 
 	return (ret);
@@ -325,7 +325,7 @@ int wlan_init_fw(wlan_private * priv)
 	wlan_init_11d(priv);
 
 	ret = WLAN_STATUS_SUCCESS;
-      done:
+done:
 	LEAVE();
 	return ret;
 }

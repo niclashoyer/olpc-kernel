@@ -129,11 +129,8 @@ static void if_usb_interrupt(wlan_private * priv, u8 flags, int context)
 static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 {
 	wlan_private *priv = (wlan_private *) (urb->context);
-	struct usb_card_rec *cardp = priv->wlan_dev.card;
 
 	ENTER();
-
-	cardp->tx_urb_pending = FALSE;
 
 	/* handle the transmission complete validations */
 
@@ -164,32 +161,17 @@ static void if_usb_free(struct usb_card_rec *cardp)
 	ENTER();
 
 	/* Unlink tx & rx urb */
-	if (cardp->tx_urb)
-		usb_kill_urb(cardp->tx_urb);
-	if (cardp->rx_urb)
-		usb_kill_urb(cardp->rx_urb);
+	usb_kill_urb(cardp->tx_urb);
+	usb_kill_urb(cardp->rx_urb);
 
-	msleep_interruptible(10);
+	usb_free_urb(cardp->tx_urb);
+	cardp->tx_urb = NULL;
 
-	/* Free tx & rx urb */
-	if (cardp->tx_urb) {
-		if (!cardp->tx_urb_pending) {
-			usb_free_urb(cardp->tx_urb);
-			cardp->tx_urb = NULL;
-		} else {
-			PRINTM(FATAL, "Tx urb pending, can not free tx urb\n");
-		}
-	}
+	usb_free_urb(cardp->rx_urb);
+	cardp->rx_urb = NULL;
 
-	if (cardp->rx_urb) {
-		usb_free_urb(cardp->rx_urb);
-		cardp->rx_urb = NULL;
-	}
-
-	if (cardp->bulk_out_buffer) {
-		kfree(cardp->bulk_out_buffer);
-		cardp->bulk_out_buffer = NULL;
-	}
+	kfree(cardp->bulk_out_buffer);
+	cardp->bulk_out_buffer = NULL;
 
 	LEAVE();
 	return;
@@ -276,7 +258,6 @@ static int if_usb_probe(struct usb_interface *intf,
 					       "Tx URB allocation failed\n");
 					goto error;
 				}
-				usb_cardp.tx_urb_pending = FALSE;
 
 				usb_cardp.bulk_out_size =
 				    endpoint->wMaxPacketSize;
@@ -399,7 +380,6 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 
 		ret = WLAN_STATUS_FAILURE;
 	} else {
-		cardp->tx_urb_pending = TRUE;
 		PRINTM(INFO, "usb_submit_urb Success\n");
 		ret = WLAN_STATUS_SUCCESS;
 	}

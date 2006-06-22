@@ -57,13 +57,11 @@ static u8 usb_int_cause = 0;
 
 /** struct This structure contains the device signature */
 struct usb_device_id if_usb_table[] = {
-
 	/* Enter the device signature inside */
 	{MARVELL_USB_DEVICE
 	 (USB8388_VID_1, USB8388_PID_1, "Marvell WLAN USB Adapter")},
 	{MARVELL_USB_DEVICE
 	 (USB8388_VID_2, USB8388_PID_2, "Marvell WLAN USB Adapter")},
-
 	/* Terminating entry */
 	{},
 };
@@ -86,25 +84,17 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 static struct usb_driver if_usb_driver = {
 	/* driver name */
 	.name = usbdriver_name,
-
 	/* probe function name */
 	.probe = if_usb_probe,
-
 	/* disconnect function  name */
 	.disconnect = if_usb_disconnect,
-
 	/* device signature table */
 	.id_table = if_usb_table,
-
 	.suspend = if_usb_suspend,
 	.resume = if_usb_resume,
 };
 
 MODULE_DEVICE_TABLE(usb, if_usb_table);
-
-/********************************************************
-		Global Variables
-********************************************************/
 
 /********************************************************
 		Local Functions
@@ -825,7 +815,7 @@ void sbi_unregister(void)
 		msleep_interruptible(10);
 	}
 
-	/* API unregisters thedriver from USB subsystem */
+	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);
 
 	LEAVE();

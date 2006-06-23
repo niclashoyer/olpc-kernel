@@ -1194,7 +1194,7 @@ int wlan_process_event(wlan_private * priv)
 			 * wait for the command processing to finish
 			 * before resuming sending 
 			 * Adapter->NeedToWakeup will be set to FALSE 
-			 * in PSWakup()
+			 * in PSWakeup()
 			 */
 			PRINTM(INFO, "Waking up...\n");
 			PSWakeup(priv, 0);

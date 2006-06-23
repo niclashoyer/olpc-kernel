@@ -119,6 +119,8 @@ static void if_usb_interrupt(wlan_private * priv, u8 flags, int context)
 static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 {
 	wlan_private *priv = (wlan_private *) (urb->context);
+	wlan_adapter *adapter = priv->adapter;
+	struct net_device *dev = priv->wlan_dev.netdev;
 
 	ENTER();
 
@@ -132,9 +134,9 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 		PRINTM(INFO, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
-		if (priv->adapter->MediaConnectStatus ==
-		    WlanMediaStateConnected)
-			netif_wake_queue(priv->wlan_dev.netdev);
+		if ((adapter->MediaConnectStatus == WlanMediaStateConnected) &&
+		    adapter->PSState != PS_STATE_SLEEP)
+			netif_wake_queue(dev);
 	}
 
 	LEAVE();

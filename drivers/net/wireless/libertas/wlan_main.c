@@ -807,7 +807,7 @@ static wlan_private *wlan_add_card(void *card)
 	dev->do_ioctl = wlan_do_ioctl;
 	dev->set_mac_address = wlan_set_mac_address;
 
-#define	WLAN_WATCHDOG_TIMEOUT	(2 * HZ)
+#define	WLAN_WATCHDOG_TIMEOUT	(5 * HZ)
 
 	dev->tx_timeout = wlan_tx_timeout;
 	dev->get_stats = wlan_get_stats;
@@ -1095,6 +1095,7 @@ void wlan_interrupt(struct net_device *dev)
 
 	if (priv->adapter->PSState == PS_STATE_SLEEP) {
 		priv->adapter->PSState = PS_STATE_AWAKE;
+		netif_wake_queue(dev);
 	}
 
 	wake_up_interruptible(&priv->MainThread.waitQ);

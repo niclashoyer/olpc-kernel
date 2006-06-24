@@ -80,7 +80,7 @@ void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd);
 void command_timer_fn(unsigned long data);
 
 #ifdef REASSOCIATION
-void reassoc_timer_fn(void data);
+void reassoc_timer_fn(unsigned long data);
 #endif				/* REASSOCIATION */
 
 int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,

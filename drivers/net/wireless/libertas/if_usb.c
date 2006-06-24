@@ -860,6 +860,8 @@ int sbi_register_dev(wlan_private * priv)
 		return WLAN_STATUS_FAILURE;
 	}
 
+	SET_NETDEV_DEV(cardp->eth_dev, &(cardp->udev->dev));
+
 	PRINTM(INFO, "udev pointer is at %p\n", cardp->udev);
 
 	LEAVE();

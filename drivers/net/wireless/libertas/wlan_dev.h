@@ -248,7 +248,7 @@ struct _wlan_adapter {
 #ifdef REASSOCIATION
 	/** Reassociation on and off */
 	u8 Reassoc_on;
-	SEMAPHORE ReassocSem;
+	struct semaphore ReassocSem;
 #endif				/* REASSOCIATION */
 
 	u8 ATIMEnabled;

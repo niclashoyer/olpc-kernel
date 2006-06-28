@@ -2286,6 +2286,10 @@ void PSConfirmSleep(wlan_private * priv, u16 PSMode)
 	if (allowed && !netif_queue_stopped(dev)) {
 		PRINTM(INFO, "Sending PSConfirmSleep\n");
 		netif_stop_queue(dev);
+		/* Keep the watchdog happy, under PS mode the queue
+		 * will be stopped most of the time.
+		 */
+		priv->wlan_dev.netdev->trans_start = jiffies;
 		SendConfirmSleep(priv, (u8 *) & Adapter->PSConfirmSleep,
 				 sizeof(struct PS_CMD_ConfirmSleep));
 	} else {

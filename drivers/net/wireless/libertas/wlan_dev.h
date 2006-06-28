@@ -287,11 +287,9 @@ struct _wlan_adapter {
 	u8 TxRetryCount;
 
 	/** Tx-related variables (for single packet tx) */
-	spinlock_t TxSpinLock;
 	struct sk_buff *CurrentTxSkb;
 	u16 TxLockFlag;
 	u16 gen_null_pkg;
-	spinlock_t CurrentTxLock;
 
 	/** NIC Operation characteristics */
 	u32 LinkSpeed;

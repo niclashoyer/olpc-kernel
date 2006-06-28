@@ -272,8 +272,6 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 
-	spin_lock_init(&Adapter->CurrentTxLock);
-
 	Adapter->CurrentTxSkb = NULL;
 	Adapter->PktTxCtrl = 0;
 

@@ -814,7 +814,6 @@ static wlan_private *wlan_add_card(void *card)
 	dev->watchdog_timeo = WLAN_WATCHDOG_TIMEOUT;
 
 #ifdef	WIRELESS_EXT
-	dev->get_wireless_stats = wlan_get_wireless_stats;
 	dev->wireless_handlers = (struct iw_handler_def *)&wlan_handler_def;
 #endif
 #define NETIF_F_DYNALLOC 16

@@ -2483,13 +2483,14 @@ static const struct iw_priv_args wlan_private_args[] = {
 };
 
 struct iw_handler_def wlan_handler_def = {
-      num_standard:sizeof(wlan_handler) / sizeof(iw_handler),
-      num_private:sizeof(wlan_private_handler) / sizeof(iw_handler),
-      num_private_args:sizeof(wlan_private_args) /
-	    sizeof(struct iw_priv_args),
-      standard:(iw_handler *) wlan_handler,
-      private:(iw_handler *) wlan_private_handler,
-      private_args:(struct iw_priv_args *)wlan_private_args,
+	.num_standard	= sizeof(wlan_handler) / sizeof(iw_handler),
+	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
+	.num_private_args = sizeof(wlan_private_args) /
+		sizeof(struct iw_priv_args),
+	.standard	= (iw_handler *) wlan_handler,
+	.private	= (iw_handler *) wlan_private_handler,
+	.private_args	= (struct iw_priv_args *)wlan_private_args,
+	.get_wireless_stats = wlan_get_wireless_stats,
 };
 
 /** 

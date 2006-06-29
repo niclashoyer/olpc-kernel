@@ -73,8 +73,13 @@ static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs);
 static int if_usb_probe(struct usb_interface *intf,
 			const struct usb_device_id *id);
 static void if_usb_disconnect(struct usb_interface *intf);
+#ifdef CONFIG_PM
 static int if_usb_suspend(struct usb_interface *intf, pm_message_t message);
 static int if_usb_resume(struct usb_interface *intf);
+#else
+#define if_usb_suspend NULL
+#define if_usb_resume NULL
+#endif
 
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
@@ -1051,6 +1056,7 @@ inline int sbi_resume(wlan_private * priv)
 }
 #endif
 
+#ifdef CONFIG_PM
 static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
@@ -1088,3 +1094,4 @@ static int if_usb_resume(struct usb_interface *intf)
 	LEAVE();
 	return 0;
 }
+#endif

@@ -95,6 +95,8 @@ void PSSleep(wlan_private * priv, int wait_option);
 void PSConfirmSleep(wlan_private * priv, u16 PSMode);
 void PSWakeup(wlan_private * priv, int wait_option);
 
+void wlan_tx_runqueue(wlan_private *priv);
+
 #define SDIO_HEADER_LEN		4
 
 void wlan_send_rxskbQ(wlan_private * priv);

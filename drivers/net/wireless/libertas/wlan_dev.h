@@ -35,7 +35,7 @@ Change log:
 
 #define	MAX_BSSID_PER_CHANNEL		16
 
-#define MAX_NUM_IN_TX_Q			3
+#define NR_TX_QUEUE			3
 
 /* For the extended Scan */
 #define MAX_EXTENDED_SCAN_BSSID_LIST    MAX_BSSID_PER_CHANNEL * \
@@ -216,6 +216,11 @@ struct _wlan_adapter {
 	/**Reassociation timer*/
 	struct timer_list reassoc_timer;
 #endif				/* REASSOCIATION */
+
+	/* TX queue used in PS mode */
+	spinlock_t txqueue_lock;
+	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
+	unsigned int tx_queue_idx;
 
 	/** Event Queues */
 	wait_queue_head_t ds_awake_q;

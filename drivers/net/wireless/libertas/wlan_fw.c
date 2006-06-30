@@ -275,6 +275,10 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->CurrentTxSkb = NULL;
 	Adapter->PktTxCtrl = 0;
 
+	memset(&Adapter->tx_queue_ps, 0, NR_TX_QUEUE*sizeof(struct sk_buff*));
+	Adapter->tx_queue_idx = 0;
+	spin_lock_init(&Adapter->txqueue_lock);
+
 	return;
 }
 

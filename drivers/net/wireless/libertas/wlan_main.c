@@ -412,17 +412,16 @@ static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	ENTER();
 
-	netif_stop_queue(priv->wlan_dev.netdev);
-
 	if (priv->wlan_dev.dnld_sent || priv->adapter->TxLockFlag) {
 		priv->stats.tx_dropped++;
 		goto done;
 	}
 
+	netif_stop_queue(priv->wlan_dev.netdev);
+
 	if (wlan_process_tx(priv, skb) == 0)
 		dev->trans_start = jiffies;
-      done:
-
+done:
 	LEAVE();
 	return ret;
 }
@@ -748,6 +747,8 @@ static int wlan_service_main_thread(void *data)
 		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
 			ExecuteNextCommand(priv);
 		}
+
+		wlan_tx_runqueue(priv);
 
 	}
 

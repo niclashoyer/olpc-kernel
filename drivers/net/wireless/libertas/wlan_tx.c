@@ -200,9 +200,38 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	return ret;
 }
 
-/********************************************************
-		Global functions
-********************************************************/
+
+void wlan_tx_runqueue(wlan_private *priv)
+{
+	wlan_adapter *adapter = priv->adapter;
+	int i;
+
+	spin_lock(&adapter->txqueue_lock);
+	for (i = 0; i < adapter->tx_queue_idx; i++) {
+	 	struct sk_buff *skb = adapter->tx_queue_ps[i];
+		spin_unlock(&adapter->txqueue_lock);
+		SendSinglePacket(priv, skb);
+		spin_lock(&adapter->txqueue_lock);
+	}
+	adapter->tx_queue_idx = 0;
+	spin_unlock(&adapter->txqueue_lock);
+}
+
+static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
+{
+	wlan_adapter *adapter = priv->adapter;
+
+	spin_lock(&adapter->txqueue_lock);
+
+	WARN_ON(priv->adapter->tx_queue_idx >= NR_TX_QUEUE);
+	adapter->tx_queue_ps[adapter->tx_queue_idx++] = skb;
+	if (adapter->tx_queue_idx == NR_TX_QUEUE)
+		netif_stop_queue(priv->wlan_dev.netdev);
+	else
+		netif_start_queue(priv->wlan_dev.netdev);
+
+	spin_unlock(&adapter->txqueue_lock);
+}
 
 /** 
  *  @brief This function checks the conditions and sends packet to IF
@@ -225,11 +254,16 @@ int wlan_process_tx(wlan_private * priv, struct sk_buff *skb)
 		goto done;
 	}
 
+	if ((priv->adapter->PSState == PS_STATE_SLEEP) ||
+	    (priv->adapter->PSState == PS_STATE_PRE_SLEEP)) {
+		wlan_tx_queue(priv, skb);
+		return ret;
+	}
+
 	priv->adapter->CurrentTxSkb = skb;
 
 	ret = SendSinglePacket(priv, skb);
-
-      done:
+done:
 	LEAVE();
 	return ret;
 }

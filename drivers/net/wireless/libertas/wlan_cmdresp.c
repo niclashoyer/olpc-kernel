@@ -862,10 +862,7 @@ int wlan_process_rx_command(wlan_private * priv)
 		} else if (psmode->Action == HostCmd_SubCmd_Enter_PS) {
 			Adapter->NeedToWakeup = FALSE;
 			Adapter->PSState = PS_STATE_AWAKE;
-			/* Keep the watchdog happy, under PS mode the queue 
-			 * will be stopped most of the time. 
-			 */
-			priv->wlan_dev.netdev->trans_start = jiffies;	
+
 			PRINTM(INFO, "CMD_RESP: Enter_PS command response\n");
 			if (Adapter->MediaConnectStatus !=
 			    WlanMediaStateConnected) {

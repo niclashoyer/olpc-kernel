@@ -2262,7 +2262,6 @@ void PSWakeup(wlan_private * priv, int wait_option)
 void PSConfirmSleep(wlan_private * priv, u16 PSMode)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	struct net_device *dev = priv->wlan_dev.netdev;
 	u8 allowed = 1;
 
 	ENTER();
@@ -2276,20 +2275,10 @@ void PSConfirmSleep(wlan_private * priv, u16 PSMode)
 	} else if (Adapter->IntCounter > 0) {
 		allowed = 0;
 		PRINTM(INFO, "I%d", Adapter->IntCounter);
-	/* sleep if no data has been transmitted in the past 250ms */
-	} else if (!time_after(jiffies, dev->trans_start + (HZ/4))) {
-		allowed = 0;
-		PRINTM(INFO, "S sleep=%lx now=%lx\n",
-			dev->trans_start + (HZ/4), jiffies);
 	}
 
-	if (allowed && !netif_queue_stopped(dev)) {
+	if (allowed) {
 		PRINTM(INFO, "Sending PSConfirmSleep\n");
-		netif_stop_queue(dev);
-		/* Keep the watchdog happy, under PS mode the queue
-		 * will be stopped most of the time.
-		 */
-		priv->wlan_dev.netdev->trans_start = jiffies;
 		SendConfirmSleep(priv, (u8 *) & Adapter->PSConfirmSleep,
 				 sizeof(struct PS_CMD_ConfirmSleep));
 	} else {

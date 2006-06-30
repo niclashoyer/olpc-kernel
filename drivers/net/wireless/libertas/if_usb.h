@@ -111,4 +111,4 @@ struct FWSyncHeader {
 #define FW_HAS_LAST_BLOCK		0x00000004
 
 #define FW_DATA_XMIT_SIZE \
-	sizeof(struct FWHeader) + fwdata.fwheader.DataLength + sizeof(u32)
+	sizeof(struct FWHeader) + fwdata->fwheader.DataLength + sizeof(u32)

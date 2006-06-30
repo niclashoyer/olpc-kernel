@@ -908,11 +908,18 @@ int sbi_verify_fw_download(wlan_private * priv)
 int if_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	struct FWData fwdata;
-
+	struct FWData *fwdata;
+	struct FWHeader *fwheader;
 	u8 *firmware = priv->firmware->data;
 
 	ENTER();
+
+	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
+
+	if (!fwdata)
+		return WLAN_STATUS_FAILURE;
+
+	fwheader = &fwdata->fwheader;
 
 	if (!cardp->CRC_OK) {
 		cardp->TotalBytes = cardp->FwLastBlkSent;
@@ -921,44 +928,43 @@ int if_prog_firmware(wlan_private * priv)
 
 	PRINTM(INFO, "TotalBytes = %d\n", cardp->TotalBytes);
 
-	memcpy(&fwdata.fwheader, &firmware[cardp->TotalBytes],
+	memcpy(fwheader, &firmware[cardp->TotalBytes],
 	       sizeof(struct FWHeader));
 
 	cardp->FwLastBlkSent = cardp->TotalBytes;
 	cardp->TotalBytes += sizeof(struct FWHeader);
 
 	PRINTM(INFO, "Copy Data\n");
-	memcpy(fwdata.data, &firmware[cardp->TotalBytes],
-	       fwdata.fwheader.DataLength);
+	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
+	       fwdata->fwheader.DataLength);
 
-	PRINTM(INFO, "Data Length = %d\n", fwdata.fwheader.DataLength);
+	PRINTM(INFO, "Data Length = %d\n", fwdata->fwheader.DataLength);
 
 	cardp->FWSeqNum = cardp->FWSeqNum + 1;
 
-	fwdata.SeqNum = cardp->FWSeqNum;
-	cardp->LastSeqNum = fwdata.SeqNum;
-	cardp->TotalBytes += fwdata.fwheader.DataLength;
+	fwdata->SeqNum = cardp->FWSeqNum;
+	cardp->LastSeqNum = fwdata->SeqNum;
+	cardp->TotalBytes += fwdata->fwheader.DataLength;
 
-	if (fwdata.fwheader.DnldCmd == FW_HAS_DATA_TO_RECV) {
+	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
 		PRINTM(INFO, "There is data to follow\n");
 		PRINTM(INFO, "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
 		       cardp->TotalBytes);
-		memcpy(cardp->bulk_out_buffer, &fwdata.fwheader,
-		       FW_DATA_XMIT_SIZE);
+		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 
-	} else if (fwdata.fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
+	} else if (fwdata->fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
 		PRINTM(INFO, "Host has finished FW downloading\n");
 		PRINTM(INFO, "Donwloading FW JUMP BLOCK\n");
-		memcpy(cardp->bulk_out_buffer, &fwdata.fwheader,
-		       FW_DATA_XMIT_SIZE);
+		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
-
 		cardp->FWFinalBlk = TRUE;
 	}
 
 	PRINTM(INFO, "The firmware download is done size is %d\n",
-	       cardp->TotalBytes);
+		cardp->TotalBytes);
+
+	kfree(fwdata);
 
 	LEAVE();
 

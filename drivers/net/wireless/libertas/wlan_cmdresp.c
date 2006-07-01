@@ -779,10 +779,6 @@ static int wlan_ret_get_log(wlan_private * priv,
 	return WLAN_STATUS_SUCCESS;
 }
 
-/********************************************************
-		Global Functions
-********************************************************/
-
 /** 
  *  @brief This function handles the command response
  *  

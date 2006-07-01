@@ -38,10 +38,6 @@ Change Log:
 #include <net/ieee80211.h>
 #include    "include.h"
 
-/********************************************************
-    Local Constants
-********************************************************/
-
 //! Approximate amount of data needed to pass a scan result back to iwlist
 #define MAX_SCAN_CELL_SIZE  (IW_EV_ADDR_LEN             \
                              + MRVDRV_MAX_SSID_LENGTH   \
@@ -89,10 +85,6 @@ Change Log:
 #else
 #define CHECK_SSID_IS_VALID(x) TRUE
 #endif
-
-/********************************************************
-    Local Variables and Types
-********************************************************/
 
 /**
  * @brief Interally used to send a configured scan cmd between driver routines

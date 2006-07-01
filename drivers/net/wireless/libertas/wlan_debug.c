@@ -27,10 +27,6 @@ Change log:
 
 #include  "include.h"
 
-/********************************************************
-		Local Variables
-********************************************************/
-
 #define item_size(n) (sizeof ((wlan_adapter *)0)->n)
 #define item_addr(n) ((u32) &((wlan_adapter *)0)->n)
 
@@ -49,14 +45,6 @@ static struct debug_data items[] = {
 };
 
 static int num_of_items = sizeof(items) / sizeof(items[0]);
-
-/********************************************************
-		Global Variables
-********************************************************/
-
-/********************************************************
-		Local Functions
-********************************************************/
 
 /** 
  *  @brief convert string to number
@@ -185,9 +173,6 @@ static int wlan_debug_write(struct file *f, const char *buf, unsigned long cnt,
 
 }
 
-/********************************************************
-		Global Functions
-********************************************************/
 /** 
  *  @brief create debug proc file
  *

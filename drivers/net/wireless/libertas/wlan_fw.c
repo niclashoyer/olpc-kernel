@@ -39,23 +39,11 @@ Change log:
 
 #include "include.h"
 
-/********************************************************
-		Local Variables
-********************************************************/
-
 char *helper_name = NULL;
 char *fw_name = NULL;
 
 module_param(helper_name, charp, 0644);
 module_param(fw_name, charp, 0644);
-
-/********************************************************
-		Global Variables
-********************************************************/
-
-/********************************************************
-		Local Functions
-********************************************************/
 
 /** 
  *  @brief This function downloads firmware image, gets
@@ -281,10 +269,6 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	return;
 }
-
-/********************************************************
-		Global Functions
-********************************************************/
 
 /** 
  *  @brief This function initializes firmware

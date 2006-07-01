@@ -47,10 +47,6 @@ Change log:
 
 #include	"include.h"
 
-/********************************************************
-		Local Variables
-********************************************************/
-
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif
@@ -127,10 +123,6 @@ static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
 	{13, 2472, WLAN_TX_PWR_JP_DEFAULT},
 	{14, 2484, WLAN_TX_PWR_JP_DEFAULT}
 };
-
-/********************************************************
-		Global Variables
-********************************************************/
 
 /**
  * the structure for channel, frequency and power
@@ -220,10 +212,6 @@ u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
 
 u8 *default_fw_name = "usb8388.bin";
 extern u8 *fw_name;
-
-/********************************************************
-		Local Functions
-********************************************************/
 
 /** 
  *  @brief This function opens the network device

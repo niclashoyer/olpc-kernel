@@ -47,17 +47,7 @@ Change log:
 				IW_EV_PARAM_LEN + 40)	/* 40 for WPAIE */
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)
-/********************************************************
-		Local Variables
-********************************************************/
 
-/********************************************************
-		Global Variables
-********************************************************/
-
-/********************************************************
-		Local Functions
-********************************************************/
 static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra);
 static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
@@ -3971,9 +3961,6 @@ static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 	return WLAN_STATUS_SUCCESS;
 }
 
-/********************************************************
-		Global Functions
-********************************************************/
 /** 
  *  @brief ioctl function - entry point
  *  

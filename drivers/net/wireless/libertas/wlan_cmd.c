@@ -37,21 +37,9 @@ Change log:
 
 #include	"include.h"
 
-/********************************************************
-		Local Variables
-********************************************************/
-
 static u16 Commands_Allowed_In_PS[] = {
 	HostCmd_CMD_802_11_RSSI,
 };
-
-/********************************************************
-		Global Variables
-********************************************************/
-
-/********************************************************
-		Local Functions
-********************************************************/
 
 /** 
  *  @brief This function checks if the commans is allowed
@@ -1353,10 +1341,6 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
 }
-
-/********************************************************
-		Global Functions
-********************************************************/
 
 /** 
  *  @brief This function inserts command node to CmdFreeQ

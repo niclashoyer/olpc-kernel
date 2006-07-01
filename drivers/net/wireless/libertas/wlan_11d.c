@@ -18,16 +18,8 @@
   * this warranty disclaimer.
   *
   */
-/********************************************************
-Change log:
-	10/04/05: Add Doxygen format comments
-	
-********************************************************/
 #include	"include.h"
 
-/********************************************************
-		Local Variables
-********************************************************/
 #define TX_PWR_DEFAULT	10
 
 static region_code_mapping_t region_code_mapping[] = {
@@ -42,9 +34,6 @@ static region_code_mapping_t region_code_mapping[] = {
 	{"JP ", 0x40},		/* Japan       */
 };
 
-/********************************************************
-		Global Variables
-********************************************************/
 /* Following 2 structure defines the supported channels */
 CHANNEL_FREQ_POWER channel_freq_power_UN_BG[] = {
 	{1, 2412, TX_PWR_DEFAULT},
@@ -105,9 +94,6 @@ channels for 11J JP 10M channel gap */
 extern CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region,
 						     u8 band, int *cfp_no);
 
-/********************************************************
-		Local Functions
-********************************************************/
 /** 
  *  @brief This function convert Region string to code integer
  *  @param region     region string
@@ -218,10 +204,6 @@ u8 wlan_channel_known_11d(u8 chan,
 	LEAVE();
 	return FALSE;
 }
-
-/********************************************************
-		Global Functions
-********************************************************/
 
 /** 
  *  @brief This function Converts chan to frequency

@@ -36,9 +36,6 @@ Change log:
 
 #include	<linux/firmware.h>
 
-/********************************************************
-		Local Variables
-********************************************************/
 #define MARVELL_USB_DEVICE(vid, pid, name) \
            USB_DEVICE(vid, pid),  \
            .driver_info = (u32)name
@@ -101,9 +98,6 @@ static struct usb_driver if_usb_driver = {
 
 MODULE_DEVICE_TABLE(usb, if_usb_table);
 
-/********************************************************
-		Local Functions
-********************************************************/
 /** 
  *  @brief  Interrupt handler
  *  @param priv         pointer to wlan_private
@@ -667,10 +661,6 @@ rx_exit:
 	LEAVE();
 	return;
 }
-
-/********************************************************
-		Global Functions
-********************************************************/
 
 /** 
  *  @brief This function downloads data to FW  

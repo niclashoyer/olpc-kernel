@@ -39,10 +39,8 @@ Change log:
 
 #include "include.h"
 
-char *helper_name = NULL;
 char *fw_name = NULL;
 
-module_param(helper_name, charp, 0644);
 module_param(fw_name, charp, 0644);
 
 /** 

@@ -133,8 +133,7 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 		PRINTM(INFO, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
-		if ((adapter->MediaConnectStatus == WlanMediaStateConnected) &&
-		    adapter->PSState != PS_STATE_SLEEP)
+		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
 			netif_wake_queue(dev);
 	}
 

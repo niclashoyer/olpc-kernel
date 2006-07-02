@@ -730,7 +730,8 @@ struct HostCmd_DS_802_11_GROUP_TSC {
 	u16 Txlv16;
 };
 
-typedef union _KeyInfo_WEP_t {
+#if 0
+union KeyInfo_WEP_t {
 	u8 Reserved;
 
 	/* bits 1-4: Specifies the index of key */
@@ -739,9 +740,9 @@ typedef union _KeyInfo_WEP_t {
 	/* bit 0: Specifies that this key is 
 	 * to be used as the default for TX data packets */
 	u8 isWepDefaultKey;
-} KeyInfo_WEP_t;
+};
 
-typedef union _KeyInfo_TKIP_t {
+union KeyInfo_TKIP_t {
 	u8 Reserved;
 
 	/* bit 2: Specifies that this key is 
@@ -755,9 +756,9 @@ typedef union _KeyInfo_TKIP_t {
 	/* bit 0: Specifies that this key is 
 	 * to be used as the multicast key */
 	u8 isMulticastKey;
-} KeyInfo_TKIP_t;
+};
 
-typedef union _KeyInfo_AES_t {
+union KeyInfo_AES_t {
 	u8 Reserved;
 
 	/* bit 2: Specifies that this key is
@@ -790,6 +791,7 @@ struct KeyMaterial_AES_t {
 	/* AES encryption/decryption key */
 	u8 AesKey[16];
 };
+#endif
 
 /* MrvlIEtype_KeyParamSet_t */
 struct MrvlIEtype_KeyParamSet {

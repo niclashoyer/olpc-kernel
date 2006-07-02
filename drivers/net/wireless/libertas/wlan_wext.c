@@ -2824,43 +2824,6 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 }
 
 /** 
- *  @brief Get Support Rates
- *   
- *  @param priv                 A pointer to wlan_private structure
- *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_getrate_ioctl(wlan_private * priv, struct iwreq *wrq)
-{
-	wlan_adapter *Adapter = priv->adapter;
-	WLAN_802_11_RATES rates;
-	int rate[16];
-	int i;
-
-	ENTER();
-
-	memset(rates, 0, sizeof(rates));
-	memset(rate, 0, sizeof(rate));
-	wrq->u.data.length = get_active_data_rates(Adapter, rates);
-	if (wrq->u.data.length > 16)
-		wrq->u.data.length = 16;
-
-	for (i = 0; i < wrq->u.data.length; i++) {
-		rates[i] &= ~0x80;
-		rate[i] = rates[i];
-	}
-
-	if (copy_to_user
-	    (wrq->u.data.pointer, rate, wrq->u.data.length * sizeof(int))) {
-		PRINTM(INFO, "Copy to user failed\n");
-		return -EFAULT;
-	}
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief Get TxRate
  *   
  *  @param priv                 A pointer to wlan_private structure
@@ -4610,9 +4573,6 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case WLANSNR:
 			ret = wlan_get_snr(priv, wrq);
-			break;
-		case WLAN_GET_RATE:
-			ret = wlan_getrate_ioctl(priv, wrq);
 			break;
 		case WLAN_GET_RXINFO:
 			ret = wlan_get_rxinfo(priv, wrq);

@@ -632,22 +632,18 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 	case CMD_TYPE_INDICATION:
 		/* Event cause handling */
-		priv->adapter->EventCause =
-		    *(u32 *) (RecvBuff + MESSAGE_HEADER_LEN);
+		cardp->usb_event_cause = *(u32 *) (RecvBuff + MESSAGE_HEADER_LEN);
 
-		PRINTM(INFO, "**EVENT** 0x%X\n", priv->adapter->EventCause);
-		if (priv->adapter->EventCause & 0xffff0000) {
+		PRINTM(INFO, "**EVENT** 0x%X\n", cardp->usb_event_cause);
+		if (cardp->usb_event_cause & 0xffff0000) {
 			SendTxFeedback(priv);
 			break;
 		}
-		priv->adapter->EventCause =
-		    wlan_le32_to_cpu(priv->adapter->EventCause) << 3;
-
+		cardp->usb_event_cause = wlan_le32_to_cpu(cardp->usb_event_cause) << 3;
 		usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
 		if_usb_interrupt(priv, HIS_CardEvent, RX_SUCCESS);
-
-		break;
+		goto rx_exit;
 
 	default:
 		kfree_skb(skb);
@@ -753,6 +749,10 @@ int sbi_get_int_status(wlan_private * priv, u8 * ireg)
  */
 int sbi_read_event_cause(wlan_private * priv)
 {
+	struct usb_card_rec *cardp = priv->wlan_dev.card;
+	priv->adapter->EventCause = cardp->usb_event_cause;
+	/* Re-submit rx urb here to avoid event lost issue */
+	if_usb_submit_rx_urb(priv);
 	return WLAN_STATUS_SUCCESS;
 }
 

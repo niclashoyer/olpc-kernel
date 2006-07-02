@@ -127,16 +127,16 @@ static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
 /**
  * the structure for channel, frequency and power
  */
-typedef struct _region_cfp_table {
+struct region_cfp_table {
 	u8 region;
 	CHANNEL_FREQ_POWER *cfp_BG;
 	int cfp_no_BG;
-} region_cfp_table_t;
+};
 
 /**
  * the structure for the mapping between region and CFP
  */
-region_cfp_table_t region_cfp_table[] = {
+struct region_cfp_table region_cfp_table[] = {
 	{0x10,			/*US FCC */
 	 channel_freq_power_US_BG,
 	 sizeof(channel_freq_power_US_BG) / sizeof(CHANNEL_FREQ_POWER),
@@ -1002,20 +1002,19 @@ static int wlan_remove_card(void *card)
  */
 CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
 {
-	int i;
+	int i, end;
 
 	ENTER();
 
-	for (i = 0; i < sizeof(region_cfp_table) / sizeof(region_cfp_table_t);
-	     i++) {
+	end = sizeof(region_cfp_table)/sizeof(struct region_cfp_table);
+
+	for (i = 0; i < end ; i++) {
 		PRINTM(INFO, "region_cfp_table[i].region=%d\n",
-		       region_cfp_table[i].region);
+			region_cfp_table[i].region);
 		if (region_cfp_table[i].region == region) {
-			{
-				*cfp_no = region_cfp_table[i].cfp_no_BG;
-				LEAVE();
-				return region_cfp_table[i].cfp_BG;
-			}
+			*cfp_no = region_cfp_table[i].cfp_no_BG;
+			LEAVE();
+			return region_cfp_table[i].cfp_BG;
 		}
 	}
 

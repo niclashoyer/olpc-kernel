@@ -27,34 +27,30 @@ Change log:
 
 #include	"include.h"
 
-typedef struct {
+struct Eth803Hdr {
 	u8 dest_addr[6];
 	u8 src_addr[6];
 	u16 h803_len;
+} __attribute__ ((packed));
 
-} __attribute__ ((packed)) Eth803Hdr_t;
-
-typedef struct {
+struct Rfc1042Hdr {
 	u8 llc_dsap;
 	u8 llc_ssap;
 	u8 llc_ctrl;
 	u8 snap_oui[3];
 	u16 snap_type;
+} __attribute__ ((packed));
 
-} __attribute__ ((packed)) Rfc1042Hdr_t;
-
-typedef struct {
+struct RxPacketHdr {
 	struct RxPD rx_pd;
-	Eth803Hdr_t eth803_hdr;
-	Rfc1042Hdr_t rfc1042_hdr;
+	struct Eth803Hdr eth803_hdr;
+	struct Rfc1042Hdr rfc1042_hdr;
+} __attribute__ ((packed));
 
-} __attribute__ ((packed)) RxPacketHdr_t;
-
-typedef struct {
+struct Rx80211PacketHdr {
 	struct RxPD rx_pd;
 	void *eth80211_hdr;
-
-} __attribute__ ((packed)) Rx80211PacketHdr_t;
+} __attribute__ ((packed));
 
 /** 
  *  @brief This function computes the AvgSNR .
@@ -173,7 +169,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 
-	RxPacketHdr_t *pRxPkt;
+	struct RxPacketHdr *pRxPkt;
 	struct RxPD *pRxPD;
 
 	int hdrChop;
@@ -189,7 +185,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
 		return ProcessRxed_802_11_Packet(priv, skb);
 
-	pRxPkt = (RxPacketHdr_t *) skb->data;
+	pRxPkt = (struct RxPacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
 
 	HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));
@@ -340,14 +336,14 @@ int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 
-	Rx80211PacketHdr_t *pRxPkt;
+	struct Rx80211PacketHdr *pRxPkt;
 	struct RxPD *pRxPD;
 	struct RxRadiotapHdr radiotap_hdr;
 	struct RxRadiotapHdr *pradiotap_hdr;
 
 	ENTER();
 
-	pRxPkt = (Rx80211PacketHdr_t *) skb->data;
+	pRxPkt = (struct Rx80211PacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
 
 	// HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));

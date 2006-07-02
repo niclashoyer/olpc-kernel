@@ -89,10 +89,10 @@ Change Log:
 /**
  * @brief Interally used to send a configured scan cmd between driver routines
  */
-typedef union {
-	wlan_scan_cmd_config config;	//!< Scan configuration (variable length)
-	u8 configAllocBuf[MAX_SCAN_CFG_ALLOC];	//!< Max allocated block
-} wlan_scan_cmd_config_tlv;
+union wlan_scan_cmd_config_tlv {
+	wlan_scan_cmd_config config; //!< Scan configuration (variable length)
+	u8 configAllocBuf[MAX_SCAN_CFG_ALLOC]; //!< Max allocated block
+};
 
 /**
  *  @brief Check if a scanned network compatible with the driver settings
@@ -795,7 +795,7 @@ static int wlan_scan_networks(wlan_private * priv,
 	MrvlIEtypes_ChanListParamSet_t *pChanTlvOut;
 
 	ChanScanParamSet_t scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-	wlan_scan_cmd_config_tlv scanCfgOut;
+	union wlan_scan_cmd_config_tlv scanCfgOut;
 	u8 keepPreviousScan;
 	u8 filteredScan;
 	u8 scanCurrentChanOnly;

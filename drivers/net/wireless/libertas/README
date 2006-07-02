@@ -651,7 +651,6 @@ wlanconfig ethX version
 wlanconfig ethX <rdmac|rdbbp|rdrf> <offset>
 wlanconfig ethX <wrmac|wrbbp|wrrf> <offset> <n>
 wlanconfig ethX rdeeprom <offset> <length>
-wlanconfig ethX getrate
 wlanconfig ethX sleepparams <config values>
 wlanconfig ethX extscan <ssid>
 wlanconfig ethX getscanlist
@@ -713,9 +712,6 @@ rdeeprom
 	Usage:
 	wlanconfig ethX rdeeprom 0x00 0x10
 
-getrate
-	To get the supported rates and the current rate.
-	
 sleepparams       
 	This command is used to set the sleepclock configurations
 	

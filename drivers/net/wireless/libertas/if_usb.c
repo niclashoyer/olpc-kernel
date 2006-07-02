@@ -767,8 +767,18 @@ int sbi_get_cis_info(wlan_private * priv)
 	return WLAN_STATUS_SUCCESS;
 }
 
+int reset_device(wlan_private *priv)
+{
+	int ret;
+
+	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
+			   	    HostCmd_ACT_HALT, 0, 0, NULL);
+	msleep_interruptible(10);
+
+	return ret;
+}
+
 /** 
- *  @brief This is a dummy function
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
@@ -780,13 +790,8 @@ int sbi_unregister_dev(wlan_private * priv)
 	 * and wlan_remove_card() called, then device can handle FW download
 	 * again.
 	 */
-	if (priv) {
-		if (PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
-					  HostCmd_ACT_HALT, 0, 0, NULL) !=
-				WLAN_STATUS_SUCCESS)
-			ret = WLAN_STATUS_FAILURE;
-		msleep_interruptible(10);		
-	}
+	if (priv)
+		reset_device(priv);
 
 	return ret;
 }
@@ -973,6 +978,7 @@ int sbi_prog_firmware(wlan_private * priv)
 
 	ENTER();
 
+restart:
 	priv->adapter->fw_ready = FALSE;
 
 	cardp->TotalBytes = 0;
@@ -994,6 +1000,13 @@ int sbi_prog_firmware(wlan_private * priv)
 	} while (!cardp->FwDnldOver);
 
 	if (!cardp->FwDnldOver) {
+		PRINTM(FATAL, "Failed to load fw, resetting device!\n");
+		if (!usb_reset_device(cardp->udev)) {
+			msleep(10);
+			reset_device(priv);
+			msleep(10);
+			goto restart;
+		}
 		PRINTM(FATAL, "FW download failure, time = %d ms\n", i * 100);
 		LEAVE();
 		return WLAN_STATUS_FAILURE;

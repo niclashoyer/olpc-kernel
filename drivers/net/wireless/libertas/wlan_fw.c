@@ -375,6 +375,9 @@ void command_timer_fn(unsigned long data)
 
 	pTempNode = Adapter->CurCmd;
 
+	if (!Adapter->fw_ready)
+		return;
+
 	if (pTempNode == NULL) {
 		PRINTM(INFO, "PTempnode Empty\n");
 		return;

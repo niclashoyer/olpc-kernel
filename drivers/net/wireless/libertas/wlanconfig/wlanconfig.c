@@ -629,7 +629,7 @@ static int process_host_cmd(int argc, char *argv[])
 	u8		line[256], cmdname[256], *pos;
 	s8		*buf;
 	FILE		*fp;
-	HostCmd_DS_GEN	*hostcmd;
+	struct HostCmd_DS_GEN	*hostcmd;
 	struct ifreq	userdata;
 	int 		ln = 0;
 	int		cmdname_found = 0, cmdcode_found = 0;
@@ -648,7 +648,7 @@ static int process_host_cmd(int argc, char *argv[])
 
 	buf = (u8 *)malloc(MRVDRV_SIZE_OF_CMD_BUFFER);
 	memset(buf, 0, MRVDRV_SIZE_OF_CMD_BUFFER);
-	hostcmd = (PHostCmd_DS_GEN)buf;
+	hostcmd = (struct HostCmd_DS_GEN *)buf;
 
 	hostcmd->Command = 0xffff;
 
@@ -703,9 +703,9 @@ static int process_host_cmd(int argc, char *argv[])
 		switch (hostcmd->Command) {
 		case HostCmd_RET_802_11_SUBSCRIBE_EVENT:
 		{
-			HostCmd_DS_802_11_SUBSCRIBE_EVENT *se = (HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(buf + S_DS_GEN);
+			struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *se = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(buf + S_DS_GEN);
 			if (se->Action == HostCmd_ACT_GET) {
-				int len = S_DS_GEN + sizeof(HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+				int len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
 				printf("\nEvent\t\tValue\tFreq\tsubscribed\n\n");
 				while (len < hostcmd->Size) {
 					MrvlIEtypesHeader_t *header = (MrvlIEtypesHeader_t *)(buf + len);

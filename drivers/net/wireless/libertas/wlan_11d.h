@@ -38,8 +38,6 @@ Change log:
 #define COUNTRY_CODE_LEN			3
 #define MAX_NO_OF_CHAN 				40
 
-typedef struct _REGION_CHANNEL *PREGION_CHANNEL;
-
 struct HostCmd_DS_COMMAND;
 
 typedef enum {
@@ -142,7 +140,8 @@ int wlan_enable_11d(wlan_private * priv, state_11d_t flag);
 
 int wlan_set_universaltable(wlan_private * priv, u8 band);
 
-void wlan_generate_parsed_region_chan_11d(PREGION_CHANNEL region_chan,
+struct region_channel;
+void wlan_generate_parsed_region_chan_11d(struct region_channel *region,
 					  parsed_region_chan_11d_t *
 					  parsed_region_chan);
 

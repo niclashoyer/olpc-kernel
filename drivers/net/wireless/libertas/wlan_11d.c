@@ -35,7 +35,7 @@ static region_code_mapping_t region_code_mapping[] = {
 };
 
 /* Following 2 structure defines the supported channels */
-CHANNEL_FREQ_POWER channel_freq_power_UN_BG[] = {
+struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{1, 2412, TX_PWR_DEFAULT},
 	{2, 2417, TX_PWR_DEFAULT},
 	{3, 2422, TX_PWR_DEFAULT},
@@ -52,7 +52,7 @@ CHANNEL_FREQ_POWER channel_freq_power_UN_BG[] = {
 	{14, 2484, TX_PWR_DEFAULT}
 };
 
-CHANNEL_FREQ_POWER channel_freq_power_UN_AJ[] = {
+struct chan_freq_power channel_freq_power_UN_AJ[] = {
 	{8, 5040, TX_PWR_DEFAULT},
 	{12, 5060, TX_PWR_DEFAULT},
 	{16, 5080, TX_PWR_DEFAULT},
@@ -91,7 +91,7 @@ CHANNEL_FREQ_POWER channel_freq_power_UN_AJ[] = {
 channels for 11J JP 10M channel gap */
 };
 
-extern CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region,
+extern struct chan_freq_power *wlan_get_region_cfp_table(u8 region,
 						     u8 band, int *cfp_no);
 
 /** 
@@ -145,7 +145,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstChan, u8 NoOfChan, u8 * chan)
 /*find the NoOfChan-th chan after the firstChan*/
 {
 	u8 i;
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 	u8 cfp_no;
 
 	ENTER();
@@ -153,7 +153,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstChan, u8 NoOfChan, u8 * chan)
 	{
 		cfp = channel_freq_power_UN_BG;
 		cfp_no = sizeof(channel_freq_power_UN_BG) /
-		    sizeof(CHANNEL_FREQ_POWER);
+		    sizeof(struct chan_freq_power);
 	}
 
 	for (i = 0; i < cfp_no; i++) {
@@ -213,7 +213,7 @@ u8 wlan_channel_known_11d(u8 chan,
 */
 u32 chan_2_freq(u8 chan, u8 band)
 {
-	CHANNEL_FREQ_POWER *cf;
+	struct chan_freq_power *cf;
 	u16 cnt;
 	u16 i;
 	u32 freq = 0;
@@ -224,7 +224,7 @@ u32 chan_2_freq(u8 chan, u8 band)
 		cf = channel_freq_power_UN_BG;
 		cnt =
 		    sizeof(channel_freq_power_UN_BG) /
-		    sizeof(CHANNEL_FREQ_POWER);
+		    sizeof(struct chan_freq_power);
 	}
 
 	for (i = 0; i < cnt; i++) {
@@ -307,16 +307,16 @@ int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
 
 /** 
  *  @brief This function generates parsed_region_chan from Domain Info learned from AP/IBSS
- *  @param region_chan          pointer to REGION_CHANNEL
+ *  @param region_chan          pointer to struct region_channel
  *  @param *parsed_region_chan  pointer to parsed_region_chan_11d_t
  *  @return 	                N/A
 */
-void wlan_generate_parsed_region_chan_11d(REGION_CHANNEL * region_chan,
+void wlan_generate_parsed_region_chan_11d(struct region_channel * region_chan,
 					  parsed_region_chan_11d_t *
 					  parsed_region_chan)
 {
 	u8 i;
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 
 	ENTER();
 
@@ -363,7 +363,7 @@ void wlan_generate_parsed_region_chan_11d(REGION_CHANNEL * region_chan,
 */
 u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 {
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 	int cfp_no;
 	u8 idx;
 
@@ -617,7 +617,7 @@ int wlan_set_domain_info_11d(wlan_private * priv)
 int wlan_set_universaltable(wlan_private * priv, u8 band)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	u16 size = sizeof(CHANNEL_FREQ_POWER);
+	u16 size = sizeof(struct chan_freq_power);
 	u16 i = 0;
 
 	ENTER();
@@ -842,7 +842,7 @@ int wlan_create_dnld_countryinfo_11d(wlan_private * priv)
 {
 	int ret;
 	wlan_adapter *Adapter = priv->adapter;
-	REGION_CHANNEL *region_chan;
+	struct region_channel *region_chan;
 	u8 j;
 
 	ENTER();

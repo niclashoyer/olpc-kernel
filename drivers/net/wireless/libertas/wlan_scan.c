@@ -335,8 +335,8 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 {
 
 	wlan_adapter *Adapter = priv->adapter;
-	REGION_CHANNEL *scanRegion;
-	CHANNEL_FREQ_POWER *cfp;
+	struct region_channel *scanRegion;
+	struct chan_freq_power *cfp;
 	int rgnIdx;
 	int chanIdx;
 	int nextChan;
@@ -1654,7 +1654,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 	int ret = WLAN_STATUS_SUCCESS;
 	char *current_ev = extra;
 	char *end_buf = extra + IW_SCAN_MAX_DATA;
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 	BSSDescriptor_t *pScanTable;
 	char *current_val;	/* For rates */
 	struct iw_event iwe;	/* Temporary buffer */

@@ -160,13 +160,13 @@ static int mw_to_dbm(int mw)
  *  @param adapter 	A pointer to wlan_adapter structure
  *  @param band		it can be BAND_A, BAND_G or BAND_B
  *  @param channel      the channel for looking	
- *  @return 	   	A pointer to CHANNEL_FREQ_POWER structure or NULL if not find.
+ *  @return 	   	A pointer to struct chan_freq_power structure or NULL if not find.
  */
-CHANNEL_FREQ_POWER *find_cfp_by_band_and_channel(wlan_adapter * adapter,
+struct chan_freq_power *find_cfp_by_band_and_channel(wlan_adapter * adapter,
 						 u8 band, u16 channel)
 {
-	CHANNEL_FREQ_POWER *cfp = NULL;
-	REGION_CHANNEL *rc;
+	struct chan_freq_power *cfp = NULL;
+	struct region_channel *rc;
 	int count = sizeof(adapter->region_channel) /
 	    sizeof(adapter->region_channel[0]);
 	int i, j;
@@ -202,13 +202,13 @@ CHANNEL_FREQ_POWER *find_cfp_by_band_and_channel(wlan_adapter * adapter,
  *  @param adapter 	A pointer to wlan_adapter structure
  *  @param band		it can be BAND_A, BAND_G or BAND_B
  *  @param freq	        the frequency for looking	
- *  @return 	   	A pointer to CHANNEL_FREQ_POWER structure or NULL if not find.
+ *  @return 	   	A pointer to struct chan_freq_power structure or NULL if not find.
  */
-static CHANNEL_FREQ_POWER *find_cfp_by_band_and_freq(wlan_adapter * adapter,
+static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 						     u8 band, u32 freq)
 {
-	CHANNEL_FREQ_POWER *cfp = NULL;
-	REGION_CHANNEL *rc;
+	struct chan_freq_power *cfp = NULL;
+	struct region_channel *rc;
 	int count = sizeof(adapter->region_channel) /
 	    sizeof(adapter->region_channel[0]);
 	int i, j;
@@ -1061,7 +1061,7 @@ static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 {
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 
 	ENTER();
 
@@ -1653,7 +1653,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	struct iw_range *range = (struct iw_range *)extra;
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 	WLAN_802_11_RATES rates;
 
 	u8 flag = FALSE;
@@ -3471,7 +3471,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 		return -ENOTSUPP;
 
 	memset(&sleeppd, 0, sizeof(sleeppd));
-	memset(&Adapter->sleep_period, 0, sizeof(SleepPeriod));
+	memset(&Adapter->sleep_period, 0, sizeof(struct sleep_period));
 
 	if (wrq->u.data.length == 0) {
 		sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
@@ -3680,14 +3680,14 @@ static int wlan_sleep_params_ioctl(wlan_private * priv, struct iwreq *wrq)
 		return -EFAULT;
 	}
 
-	memcpy(&Adapter->sp, &sp.Error, sizeof(SleepParams));
+	memcpy(&Adapter->sp, &sp.Error, sizeof(struct sleep_params));
 
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_SLEEP_PARAMS,
 				    sp.Action, HostCmd_OPTION_WAITFORRSP,
 				    0, NULL);
 
 	if (!ret && !sp.Action && wrq->u.data.pointer) {
-		memcpy(&sp.Error, &Adapter->sp, sizeof(SleepParams));
+		memcpy(&sp.Error, &Adapter->sp, sizeof(struct sleep_params));
 		if (copy_to_user(wrq->u.data.pointer, &sp, sizeof(sp))) {
 			PRINTM(INFO, "Copy to user failed\n");
 			return -EFAULT;
@@ -4715,7 +4715,7 @@ int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	int rc = -EINPROGRESS;	/* Call commit handler */
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 
 	ENTER();
 

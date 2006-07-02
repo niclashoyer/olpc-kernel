@@ -56,7 +56,7 @@ typedef struct _MRV_BSSID_IE_LIST {
 #define	MAX_REGION_CHANNEL_NUM	2
 
 /** Chan-Freq-TxPower mapping table*/
-typedef struct _CHANNEL_FREQ_POWER {
+struct chan_freq_power {
 	/** Channel Number		*/
 	u16 Channel;
 	/** Frequency of this Channel	*/
@@ -65,10 +65,10 @@ typedef struct _CHANNEL_FREQ_POWER {
 	u16 MaxTxPower;
 	/** TRUE:channel unsupported;  FLASE:supported*/
 	u8 Unsupported;
-} CHANNEL_FREQ_POWER;
+};
 
 /** region-band mapping table*/
-typedef struct _REGION_CHANNEL {
+struct region_channel {
 	/** TRUE if this entry is valid		     */
 	u8 Valid;
 	/** Region code for US, Japan ...	     */
@@ -78,21 +78,20 @@ typedef struct _REGION_CHANNEL {
 	/** Actual No. of elements in the array below */
 	u8 NrCFP;
 	/** chan-freq-txpower mapping table*/
-	CHANNEL_FREQ_POWER *CFP;
-} REGION_CHANNEL;
+	struct chan_freq_power *CFP;
+};
 
-typedef struct _wlan_802_11_security_t {
+struct wlan_802_11_security {
 	u8 WPAEnabled;
 	u8 WPA2Enabled;
 	WLAN_802_11_WEP_STATUS WEPStatus;
 	WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
 	WLAN_802_1X_AUTH_ALG Auth1XAlg;
 	WLAN_802_11_ENCRYPTION_MODE EncryptionMode;
-} wlan_802_11_security_t;
+};
 
 /** Current Basic Service Set State Structure */
-typedef struct CurrentBSSParams {
-
+struct current_bss_params {
 	BSSDescriptor_t BSSDescriptor;
 	/** bssid */
 	u8 bssid[MRVDRV_ETH_ADDR_LEN];
@@ -107,23 +106,23 @@ typedef struct CurrentBSSParams {
 	int NumOfRates;
 	/** supported rates*/
 	u8 DataRates[WLAN_SUPPORTED_RATES];
-} CurrentBSSParams;
+};
 
 /** sleep_params */
-typedef struct SleepParams {
+struct sleep_params {
 	u16 sp_error;
 	u16 sp_offset;
 	u16 sp_stabletime;
 	u8 sp_calcontrol;
 	u8 sp_extsleepclk;
 	u16 sp_reserved;
-} SleepParams;
+};
 
 /** sleep_period */
-typedef struct SleepPeriod {
+struct sleep_period {
 	u16 period;
 	u16 reserved;
-} SleepPeriod;
+};
 
 /** Data structure for the Marvell WLAN device */
 typedef struct _wlan_dev {
@@ -228,7 +227,7 @@ struct _wlan_adapter {
 	u8 HisRegCpy;
 
 	/** current ssid/bssid related parameters*/
-	CurrentBSSParams CurBssParams;
+	struct current_bss_params CurBssParams;
 
 	WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
 
@@ -319,7 +318,7 @@ struct _wlan_adapter {
 	u16 NullPktInterval;
 
 	/** Encryption parameter */
-	wlan_802_11_security_t SecInfo;
+	struct wlan_802_11_security SecInfo;
 
 	struct MRVL_WEP_KEY WepKey[4];
 	u16 CurrentWepKeyIndex;
@@ -362,18 +361,18 @@ struct _wlan_adapter {
 	/** Blue Tooth Co-existence Arbitration */
 
 	/** sleep_params */
-	SleepParams sp;
+	struct sleep_params sp;
 
 	/** sleep_period (Enhanced Power Save) */
-	SleepPeriod sleep_period;
+	struct sleep_period sleep_period;
 
 	/** RF calibration data */
 
 #define	MAX_REGION_CHANNEL_NUM	2
 	/** Region Channel data */
-	REGION_CHANNEL region_channel[MAX_REGION_CHANNEL_NUM];
+	struct region_channel region_channel[MAX_REGION_CHANNEL_NUM];
 
-	REGION_CHANNEL universal_channel[MAX_REGION_CHANNEL_NUM];
+	struct region_channel universal_channel[MAX_REGION_CHANNEL_NUM];
 
 	/** 11D and Domain Regulatory Data */
 	wlan_802_11d_domain_reg_t DomainReg;

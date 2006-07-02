@@ -101,7 +101,7 @@ void wlan_tx_runqueue(wlan_private *priv);
 
 void wlan_send_rxskbQ(wlan_private * priv);
 
-extern CHANNEL_FREQ_POWER *find_cfp_by_band_and_channel(wlan_adapter * adapter,
+extern struct chan_freq_power *find_cfp_by_band_and_channel(wlan_adapter * adapter,
 							u8 band, u16 channel);
 
 extern void MacEventDisconnected(wlan_private * priv);

@@ -61,7 +61,7 @@ spinlock_t driver_lock = SPIN_LOCK_UNLOCKED;
 
 /* Format { Channel, Frequency (MHz), MaxTxPower } */
 /* Band: 'B/G', Region: USA FCC/Canada IC */
-static CHANNEL_FREQ_POWER channel_freq_power_US_BG[] = {
+static struct chan_freq_power channel_freq_power_US_BG[] = {
 	{1, 2412, WLAN_TX_PWR_US_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_US_DEFAULT},
 	{3, 2422, WLAN_TX_PWR_US_DEFAULT},
@@ -76,7 +76,7 @@ static CHANNEL_FREQ_POWER channel_freq_power_US_BG[] = {
 };
 
 /* Band: 'B/G', Region: Europe ETSI */
-static CHANNEL_FREQ_POWER channel_freq_power_EU_BG[] = {
+static struct chan_freq_power channel_freq_power_EU_BG[] = {
 	{1, 2412, WLAN_TX_PWR_EMEA_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_EMEA_DEFAULT},
 	{3, 2422, WLAN_TX_PWR_EMEA_DEFAULT},
@@ -93,13 +93,13 @@ static CHANNEL_FREQ_POWER channel_freq_power_EU_BG[] = {
 };
 
 /* Band: 'B/G', Region: Spain */
-static CHANNEL_FREQ_POWER channel_freq_power_SPN_BG[] = {
+static struct chan_freq_power channel_freq_power_SPN_BG[] = {
 	{10, 2457, WLAN_TX_PWR_DEFAULT},
 	{11, 2462, WLAN_TX_PWR_DEFAULT}
 };
 
 /* Band: 'B/G', Region: France */
-static CHANNEL_FREQ_POWER channel_freq_power_FR_BG[] = {
+static struct chan_freq_power channel_freq_power_FR_BG[] = {
 	{10, 2457, WLAN_TX_PWR_FR_DEFAULT},
 	{11, 2462, WLAN_TX_PWR_FR_DEFAULT},
 	{12, 2467, WLAN_TX_PWR_FR_DEFAULT},
@@ -107,7 +107,7 @@ static CHANNEL_FREQ_POWER channel_freq_power_FR_BG[] = {
 };
 
 /* Band: 'B/G', Region: Japan */
-static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
+static struct chan_freq_power channel_freq_power_JPN_BG[] = {
 	{1, 2412, WLAN_TX_PWR_JP_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_JP_DEFAULT},
 	{3, 2422, WLAN_TX_PWR_JP_DEFAULT},
@@ -129,7 +129,7 @@ static CHANNEL_FREQ_POWER channel_freq_power_JPN_BG[] = {
  */
 struct region_cfp_table {
 	u8 region;
-	CHANNEL_FREQ_POWER *cfp_BG;
+	struct chan_freq_power *cfp_BG;
 	int cfp_no_BG;
 };
 
@@ -139,28 +139,28 @@ struct region_cfp_table {
 struct region_cfp_table region_cfp_table[] = {
 	{0x10,			/*US FCC */
 	 channel_freq_power_US_BG,
-	 sizeof(channel_freq_power_US_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_US_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 	{0x20,			/*CANADA IC */
 	 channel_freq_power_US_BG,
-	 sizeof(channel_freq_power_US_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_US_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 	{0x30, /*EU*/ channel_freq_power_EU_BG,
-	 sizeof(channel_freq_power_EU_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_EU_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 	{0x31, /*SPAIN*/ channel_freq_power_SPN_BG,
-	 sizeof(channel_freq_power_SPN_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_SPN_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 	{0x32, /*FRANCE*/ channel_freq_power_FR_BG,
-	 sizeof(channel_freq_power_FR_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_FR_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 	{0x40, /*JAPAN*/ channel_freq_power_JPN_BG,
-	 sizeof(channel_freq_power_JPN_BG) / sizeof(CHANNEL_FREQ_POWER),
+	 sizeof(channel_freq_power_JPN_BG) / sizeof(struct chan_freq_power),
 	 }
 	,
 /*Add new region here */
@@ -1000,7 +1000,7 @@ static int wlan_remove_card(void *card)
  *  @param cfp_no  A pointer to CFP number
  *  @return 	   A pointer to CFP
  */
-CHANNEL_FREQ_POWER *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
+struct chan_freq_power *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
 {
 	int i, end;
 
@@ -1035,7 +1035,7 @@ int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
 	wlan_adapter *Adapter = priv->adapter;
 	int i = 0;
 
-	CHANNEL_FREQ_POWER *cfp;
+	struct chan_freq_power *cfp;
 	int cfp_no;
 
 	ENTER();

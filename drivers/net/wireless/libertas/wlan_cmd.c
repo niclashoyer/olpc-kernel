@@ -215,7 +215,7 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PARAMS);
 
 	if (cmd_action == HostCmd_ACT_GEN_GET) {
-		memset(&Adapter->sp, 0, sizeof(SleepParams));
+		memset(&Adapter->sp, 0, sizeof(struct sleep_params));
 		memset(sp, 0, sizeof(struct HostCmd_DS_802_11_SLEEP_PARAMS));
 		sp->Action = wlan_cpu_to_le16(cmd_action);
 	} else if (cmd_action == HostCmd_ACT_GEN_SET) {

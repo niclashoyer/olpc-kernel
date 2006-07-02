@@ -1678,7 +1678,6 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 	PRINTM(INFO, "Scan: Get: NumInScanTable = %d\n",
 	       Adapter->NumInScanTable);
 
-#if WIRELESS_EXT > 13
 	/* The old API using SIOCGIWAPLIST had a hard limit of IW_MAX_AP.
 	 * The new API using SIOCGIWSCAN is only limited by buffer size
 	 * WE-14 -> WE-16 the buffer is limited to IW_SCAN_MAX_DATA bytes
@@ -1877,7 +1876,6 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 					&iwe, buf);
 		}
 
-#if WIRELESS_EXT > 14
 
 		if (Adapter->ScanTable[i].extra_ie != 0) {
 			memset(&iwe, 0, sizeof(iwe));
@@ -1896,7 +1894,6 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 			    iwe_stream_add_point(current_ev, end_buf, &iwe,
 						 buf);
 		}
-#endif
 
 		current_val = current_ev + IW_EV_LCP_LEN;
 
@@ -1911,7 +1908,6 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 	dwrq->flags = 0;
 
 	LEAVE();
-#endif
 	return WLAN_STATUS_SUCCESS;
 }
 

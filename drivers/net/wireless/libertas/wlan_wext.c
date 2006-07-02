@@ -108,7 +108,6 @@ static void *wlan_memchr(void *s, int c, int n)
 	return NULL;
 }
 
-#if WIRELESS_EXT > 14
 /** 
  *  @brief Convert mw value to dbm value
  *   
@@ -154,7 +153,6 @@ static int mw_to_dbm(int mw)
 	else
 		return 21;
 }
-#endif
 
 /** 
  *  @brief Find the channel frequency power info with specific channel
@@ -1956,34 +1954,17 @@ static const iw_handler wlan_handler[] = {
 	(iw_handler) NULL,	/* SIOCGIWPRIV */
 	(iw_handler) NULL,	/* SIOCSIWSTATS */
 	(iw_handler) NULL,	/* SIOCGIWSTATS */
-#if WIRELESS_EXT > 15
 	iw_handler_set_spy,	/* SIOCSIWSPY */
 	iw_handler_get_spy,	/* SIOCGIWSPY */
 	iw_handler_set_thrspy,	/* SIOCSIWTHRSPY */
 	iw_handler_get_thrspy,	/* SIOCGIWTHRSPY */
-#else				/* WIRELESS_EXT > 15 */
-#ifdef WIRELESS_SPY
-	(iw_handler) wlan_set_spy,	/* SIOCSIWSPY */
-	(iw_handler) wlan_get_spy,	/* SIOCGIWSPY */
-#else				/* WIRELESS_SPY */
-	(iw_handler) NULL,	/* SIOCSIWSPY */
-	(iw_handler) NULL,	/* SIOCGIWSPY */
-#endif				/* WIRELESS_SPY */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-#endif				/* WIRELESS_EXT > 15 */
 	(iw_handler) wlan_set_wap,	/* SIOCSIWAP */
 	(iw_handler) wlan_get_wap,	/* SIOCGIWAP */
 	(iw_handler) NULL,	/* -- hole -- */
 	//(iw_handler) wlan_get_aplist,         /* SIOCGIWAPLIST */
 	NULL,			/* SIOCGIWAPLIST */
-#if WIRELESS_EXT > 13
 	(iw_handler) wlan_set_scan,	/* SIOCSIWSCAN */
 	(iw_handler) wlan_get_scan,	/* SIOCGIWSCAN */
-#else				/* WIRELESS_EXT > 13 */
-	(iw_handler) NULL,	/* SIOCSIWSCAN */
-	(iw_handler) NULL,	/* SIOCGIWSCAN */
-#endif				/* WIRELESS_EXT > 13 */
 	(iw_handler) wlan_set_essid,	/* SIOCSIWESSID */
 	(iw_handler) wlan_get_essid,	/* SIOCGIWESSID */
 	(iw_handler) wlan_set_nick,	/* SIOCSIWNICKN */
@@ -2004,12 +1985,10 @@ static const iw_handler wlan_handler[] = {
 	(iw_handler) wlan_get_encode,	/* SIOCGIWENCODE */
 	(iw_handler) wlan_set_power,	/* SIOCSIWPOWER */
 	(iw_handler) wlan_get_power,	/* SIOCGIWPOWER */
-#if (WIRELESS_EXT >= 18)
 	(iw_handler) NULL,	/* -- hole -- */
 	(iw_handler) NULL,	/* -- hole -- */
 	(iw_handler) NULL,	/* -- hole -- */
 	(iw_handler) NULL,	/* -- hole -- */
-#endif				/* WIRELESSS_EXT >= 18 */
 };
 
 /*
@@ -5123,11 +5102,9 @@ int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 
 	wlan_radio_ioctl(priv, RADIO_ON);
 
-#if WIRELESS_EXT > 14
 	if ((vwrq->flags & IW_TXPOW_TYPE) == IW_TXPOW_MWATT) {
 		dbm = (u16) mw_to_dbm(vwrq->value);
 	} else
-#endif
 		dbm = (u16) vwrq->value;
 
 	/* auto tx power control */

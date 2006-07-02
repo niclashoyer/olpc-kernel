@@ -2102,7 +2102,6 @@ int ExecuteNextCommand(wlan_private * priv)
 	return ret;
 }
 
-#if WIRELESS_EXT > 14
 /** 
  *  @brief This function sends customized event to application.
  *  
@@ -2136,7 +2135,6 @@ void send_iwevcustom_event(wlan_private * priv, s8 * str)
 	LEAVE();
 	return;
 }
-#endif
 
 /** 
  *  @brief This function sends sleep confirm command to firmware.

@@ -268,7 +268,7 @@ typedef struct {
 
 	u64 networkTSF;		//!< TSF timestamp from the current firmware TSF
 
-	IEEEtypes_CountryInfoFullSet_t CountryInfo;
+	struct IEEEtypes_CountryInfoFullSet CountryInfo;
 
 	struct WPA_SUPPLICANT wpa_supplicant;
 	struct WPA_SUPPLICANT wpa2_supplicant;

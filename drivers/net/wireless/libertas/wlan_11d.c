@@ -22,7 +22,7 @@
 
 #define TX_PWR_DEFAULT	10
 
-static region_code_mapping_t region_code_mapping[] = {
+static struct region_code_mapping region_code_mapping[] = {
 	{"US ", 0x10},		/* US FCC      */
 	{"CA ", 0x10},		/* IC Canada   */
 	{"SG ", 0x10},		/* Singapore   */
@@ -102,7 +102,8 @@ extern struct chan_freq_power *wlan_get_region_cfp_table(u8 region,
 static u8 wlan_region_2_code(s8 * region)
 {
 	u8 i;
-	u8 size = sizeof(region_code_mapping) / sizeof(region_code_mapping_t);
+	u8 size = sizeof(region_code_mapping)/
+		  sizeof(struct region_code_mapping);
 
 	for (i = 0; region[i] && i < COUNTRY_CODE_LEN; i++)
 		region[i] = toupper(region[i]);
@@ -125,7 +126,8 @@ static u8 wlan_region_2_code(s8 * region)
 static u8 *wlan_code_2_region(u8 code)
 {
 	u8 i;
-	u8 size = sizeof(region_code_mapping) / sizeof(region_code_mapping_t);
+	u8 size = sizeof(region_code_mapping)
+		  / sizeof(struct region_code_mapping);
 	for (i = 0; i < size; i++) {
 		if (region_code_mapping[i].code == code)
 			return (region_code_mapping[i].region);
@@ -178,19 +180,19 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstChan, u8 NoOfChan, u8 * chan)
 /** 
  *  @brief This function Checks if chan txpwr is learned from AP/IBSS
  *  @param chan                 chan number
- *  @param parsed_region_chan   pointer to parsed_region_chan_11d_t     
+ *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                TRUE; FALSE
 */
 u8 wlan_channel_known_11d(u8 chan,
-			  parsed_region_chan_11d_t * parsed_region_chan)
+			  struct parsed_region_chan_11d * parsed_region_chan)
 {
-	chan_power_11d_t *chanPwr = parsed_region_chan->chanPwr;
+	struct chan_power_11d *chanPwr = parsed_region_chan->chanPwr;
 	u8 NoOfChan = parsed_region_chan->NoOfChan;
 	u8 i = 0;
 
 	ENTER();
 	HEXDUMP("11D:parsed_region_chan:", (char *)chanPwr,
-		sizeof(chan_power_11d_t) * NoOfChan);
+		sizeof(struct chan_power_11d) * NoOfChan);
 
 	for (i = 0; i < NoOfChan; i++) {
 		if (chan == chanPwr[i].chan) {
@@ -238,12 +240,13 @@ u32 chan_2_freq(u8 chan, u8 band)
 
 /** 
  *  @brief This function generates domaininfo from parsed_region_chan
- *  @param parsed_region_chan   pointer to parsed_region_chan_11d_t
- *  @param domaininfo           pointer to wlan_802_11d_domain_reg_t
+ *  @param parsed_region_chan   pointer to parsed_region_chan_11d
+ *  @param domaininfo           pointer to wlan_802_11d_domain_reg
  *  @return 	                WLAN_STATUS_SUCCESS
 */
-int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
-				  wlan_802_11d_domain_reg_t * domaininfo)
+int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
+				  *parsed_region_chan,
+				  struct wlan_802_11d_domain_reg * domaininfo)
 {
 	u8 NoOfSubband = 0;
 
@@ -261,7 +264,7 @@ int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
 
 	PRINTM(INFO, "11D:NoOfChan=%d\n", NoOfChan);
 	HEXDUMP("11D:parsed_region_chan:", (char *)parsed_region_chan,
-		sizeof(parsed_region_chan_11d_t));
+		sizeof(struct parsed_region_chan_11d));
 
 	for (i = 0; i < NoOfChan; i++) {
 		if (!flag) {
@@ -300,7 +303,7 @@ int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
 	PRINTM(INFO, "NoOfSubband=%x\n", domaininfo->NoOfSubband);
 	HEXDUMP("11D:domaininfo:", (char *)domaininfo,
 		COUNTRY_CODE_LEN + 1 +
-		sizeof(IEEEtypes_SubbandSet_t) * NoOfSubband);
+		sizeof(struct IEEEtypes_SubbandSet) * NoOfSubband);
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
 }
@@ -308,11 +311,11 @@ int wlan_generate_domain_info_11d(parsed_region_chan_11d_t * parsed_region_chan,
 /** 
  *  @brief This function generates parsed_region_chan from Domain Info learned from AP/IBSS
  *  @param region_chan          pointer to struct region_channel
- *  @param *parsed_region_chan  pointer to parsed_region_chan_11d_t
+ *  @param *parsed_region_chan  pointer to parsed_region_chan_11d
  *  @return 	                N/A
 */
 void wlan_generate_parsed_region_chan_11d(struct region_channel * region_chan,
-					  parsed_region_chan_11d_t *
+					  struct parsed_region_chan_11d *
 					  parsed_region_chan)
 {
 	u8 i;
@@ -392,12 +395,13 @@ u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 /** 
  *  @brief This function checks if chan txpwr is learned from AP/IBSS
  *  @param chan                 chan number
- *  @param parsed_region_chan   pointer to parsed_region_chan_11d_t     
+ *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                WLAN_STATUS_SUCCESS       
 */
-int wlan_parse_domain_info_11d(IEEEtypes_CountryInfoFullSet_t * CountryInfo,
+int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
 			       u8 band,
-			       parsed_region_chan_11d_t * parsed_region_chan)
+			       struct parsed_region_chan_11d *
+			       parsed_region_chan)
 {
 	u8 NoOfSubband, NoOfChan;
 	u8 lastChan, firstChan;
@@ -442,7 +446,7 @@ int wlan_parse_domain_info_11d(IEEEtypes_CountryInfoFullSet_t * CountryInfo,
 	       COUNTRY_CODE_LEN);
 
 	NoOfSubband = (CountryInfo->Len - COUNTRY_CODE_LEN) /
-	    sizeof(IEEEtypes_SubbandSet_t);
+	    sizeof(struct IEEEtypes_SubbandSet);
 
 	for (j = 0, lastChan = 0; j < NoOfSubband; j++) {
 
@@ -491,7 +495,7 @@ int wlan_parse_domain_info_11d(IEEEtypes_CountryInfoFullSet_t * CountryInfo,
 
 	PRINTM(INFO, "NoOfChan=%x\n", parsed_region_chan->NoOfChan);
 	HEXDUMP("11D:parsed_region_chan:", (s8 *) parsed_region_chan,
-		2 + COUNTRY_CODE_LEN + sizeof(parsed_region_chan_11d_t) * idx);
+		2 + COUNTRY_CODE_LEN + sizeof(struct parsed_region_chan_11d) * idx);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -500,11 +504,11 @@ int wlan_parse_domain_info_11d(IEEEtypes_CountryInfoFullSet_t * CountryInfo,
 /** 
  *  @brief This function calculates the scan type for channels
  *  @param chan                 chan number
- *  @param parsed_region_chan   pointer to parsed_region_chan_11d_t     
+ *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                PASSIVE if chan is unknown; ACTIVE if chan is known
 */
 u8 wlan_get_scan_type_11d(u8 chan,
-			  parsed_region_chan_11d_t * parsed_region_chan)
+			  struct parsed_region_chan_11d * parsed_region_chan)
 {
 	u8 scan_type = HostCmd_SCAN_TYPE_PASSIVE;
 
@@ -527,10 +531,10 @@ u8 wlan_get_scan_type_11d(u8 chan,
  *  @param priv       pointer to wlan_private
  *  @return 	      ENABLE_11D;DISABLE_11D
 */
-state_11d_t wlan_get_state_11d(wlan_private * priv)
+enum state_11d wlan_get_state_11d(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_802_11d_state_t *state = &Adapter->State11D;
+	struct wlan_802_11d_state *state = &Adapter->State11D;
 	return (state->Enable11D);
 }
 
@@ -542,12 +546,12 @@ state_11d_t wlan_get_state_11d(wlan_private * priv)
 void wlan_init_11d(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_802_11d_state_t *state = &Adapter->State11D;
+	struct wlan_802_11d_state *state = &Adapter->State11D;
 
 	state->Enable11D = DISABLE_11D;
 
 	memset(&(priv->adapter->parsed_region_chan), 0,
-	       sizeof(parsed_region_chan_11d_t));
+	       sizeof(struct parsed_region_chan_11d));
 
 	return;
 }
@@ -558,12 +562,12 @@ void wlan_init_11d(wlan_private * priv)
  *  @param flag       enable/disable flag
  *  @return 	      WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
 */
-int wlan_enable_11d(wlan_private * priv, state_11d_t flag)
+int wlan_enable_11d(wlan_private * priv, enum state_11d flag)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_802_11d_state_t *state = &Adapter->State11D;
+	struct wlan_802_11d_state *state = &Adapter->State11D;
 	int ret;
-	state_11d_t enable = flag;
+	enum state_11d enable = flag;
 
 	ENTER();
 
@@ -656,7 +660,7 @@ int wlan_cmd_802_11d_domain_info(wlan_private * priv,
 {
 	struct HostCmd_DS_802_11D_DOMAIN_INFO *pDomainInfo =
 	    &cmd->params.domaininfo;
-	MrvlIEtypes_DomainParamSet_t *domain = &pDomainInfo->Domain;
+	struct MrvlIEtypes_DomainParamSet *domain = &pDomainInfo->Domain;
 	wlan_adapter *Adapter = priv->adapter;
 	u8 NoOfSubband = Adapter->DomainReg.NoOfSubband;
 
@@ -680,12 +684,12 @@ int wlan_cmd_802_11d_domain_info(wlan_private * priv,
 	       sizeof(domain->CountryCode));
 
 	domain->Header.Len =
-	    wlan_cpu_to_le16(NoOfSubband * sizeof(IEEEtypes_SubbandSet_t) +
+	    wlan_cpu_to_le16(NoOfSubband * sizeof(struct IEEEtypes_SubbandSet) +
 			     sizeof(domain->CountryCode));
 
 	if (NoOfSubband) {
 		memcpy(domain->Subband, Adapter->DomainReg.Subband,
-		       NoOfSubband * sizeof(IEEEtypes_SubbandSet_t));
+		       NoOfSubband * sizeof(struct IEEEtypes_SubbandSet));
 
 		cmd->Size = wlan_cpu_to_le16(sizeof(pDomainInfo->Action) +
 					     domain->Header.Len +
@@ -753,7 +757,7 @@ int wlan_ret_802_11d_domain_info(wlan_private * priv,
 {
 	struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP
 	*domaininfo = &resp->params.domaininforesp;
-	MrvlIEtypes_DomainParamSet_t * domain = &domaininfo->Domain;
+	struct MrvlIEtypes_DomainParamSet *domain = &domaininfo->Domain;
 	u16 Action = wlan_le16_to_cpu(domaininfo->Action);
 	s16 ret = WLAN_STATUS_SUCCESS;
 	u8 NoOfSubband = 0;
@@ -763,7 +767,7 @@ int wlan_ret_802_11d_domain_info(wlan_private * priv,
 	HEXDUMP("11D DOMAIN Info Rsp Data:", (u8 *) resp,
 		(int)wlan_le16_to_cpu(resp->Size));
 
-	NoOfSubband = (domain->Header.Len - 3) / sizeof(IEEEtypes_SubbandSet_t);
+	NoOfSubband = (domain->Header.Len - 3) / sizeof(struct IEEEtypes_SubbandSet);
 	/* countrycode 3 bytes */
 
 	PRINTM(INFO, "11D Domain Info Resp: NoOfSubband=%d\n", NoOfSubband);
@@ -803,7 +807,7 @@ int wlan_parse_dnld_countryinfo_11d(wlan_private * priv)
 	if (wlan_get_state_11d(priv) == ENABLE_11D) {
 
 		memset(&Adapter->parsed_region_chan, 0,
-		       sizeof(parsed_region_chan_11d_t));
+		       sizeof(struct parsed_region_chan_11d));
 
 		ret =
 		    wlan_parse_domain_info_11d(&Adapter->pAttemptedBSSDesc->
@@ -817,7 +821,7 @@ int wlan_parse_dnld_countryinfo_11d(wlan_private * priv)
 		}
 
 		memset(&Adapter->DomainReg, 0,
-		       sizeof(wlan_802_11d_domain_reg_t));
+		       sizeof(struct wlan_802_11d_domain_reg));
 		wlan_generate_domain_info_11d(&Adapter->parsed_region_chan,
 					      &Adapter->DomainReg);
 
@@ -875,13 +879,13 @@ int wlan_create_dnld_countryinfo_11d(wlan_private * priv)
 		}
 
 		memset(&Adapter->parsed_region_chan, 0,
-		       sizeof(parsed_region_chan_11d_t));
+		       sizeof(struct parsed_region_chan_11d));
 		wlan_generate_parsed_region_chan_11d(region_chan,
 						     &Adapter->
 						     parsed_region_chan);
 
 		memset(&Adapter->DomainReg, 0,
-		       sizeof(wlan_802_11d_domain_reg_t));
+		       sizeof(struct wlan_802_11d_domain_reg));
 		wlan_generate_domain_info_11d(&Adapter->parsed_region_chan,
 					      &Adapter->DomainReg);
 

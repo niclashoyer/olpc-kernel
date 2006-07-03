@@ -375,11 +375,11 @@ struct _wlan_adapter {
 	struct region_channel universal_channel[MAX_REGION_CHANNEL_NUM];
 
 	/** 11D and Domain Regulatory Data */
-	wlan_802_11d_domain_reg_t DomainReg;
-	parsed_region_chan_11d_t parsed_region_chan;
+	struct wlan_802_11d_domain_reg DomainReg;
+	struct parsed_region_chan_11d parsed_region_chan;
 
 	/** FSM variable for 11d support */
-	wlan_802_11d_state_t State11D;
+	struct wlan_802_11d_state State11D;
 
 	/**	MISCELLANEOUS */
 	/* Card Information Structure */

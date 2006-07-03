@@ -998,7 +998,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t * pBSSEntry,
 	struct IE_WPA *pIe;
 	const u8 oui01[4] = { 0x00, 0x50, 0xf2, 0x01 };
 
-	IEEEtypes_CountryInfoSet_t *pcountryinfo;
+	struct IEEEtypes_CountryInfoSet *pcountryinfo;
 
 	ENTER();
 
@@ -1181,7 +1181,7 @@ static int InterpretBSSDescriptionWithIE(BSSDescriptor_t * pBSSEntry,
 			/* Handle Country Info IE */
 		case COUNTRY_INFO:
 			pcountryinfo =
-			    (IEEEtypes_CountryInfoSet_t *) pCurrentPtr;
+			    (struct IEEEtypes_CountryInfoSet *) pCurrentPtr;
 
 			if (pcountryinfo->Len <
 			    sizeof(pcountryinfo->CountryCode)

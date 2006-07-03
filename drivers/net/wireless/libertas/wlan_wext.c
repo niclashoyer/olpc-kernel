@@ -1683,7 +1683,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 		u8 chan_no;
 		u8 band;
 
-		parsed_region_chan_11d_t *parsed_region_chan =
+		struct parsed_region_chan_11d *parsed_region_chan =
 		    &Adapter->parsed_region_chan;
 
 		if (parsed_region_chan == NULL) {

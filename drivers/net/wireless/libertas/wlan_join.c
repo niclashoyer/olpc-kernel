@@ -1490,7 +1490,7 @@ int wlan_ret_802_11_ad_hoc_stop(wlan_private * priv,
  */
 int wlan_reassociation_thread(void *data)
 {
-	wlan_thread *thread = data;
+	struct wlan_thread *thread = data;
 	wlan_private *priv = thread->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	wait_queue_t wait;

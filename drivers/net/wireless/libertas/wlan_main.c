@@ -594,7 +594,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 static int wlan_service_main_thread(void *data)
 {
 	unsigned long flags;
-	wlan_thread *thread = data;
+	struct wlan_thread *thread = data;
 	wlan_private *priv = thread->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	wait_queue_t wait;

@@ -165,11 +165,11 @@ struct _wlan_private {
 	struct device *hotplug_device;
 
 	/** thread to service interrupts */
-	wlan_thread MainThread;
+	struct wlan_thread MainThread;
 
 #ifdef REASSOCIATION
 	/** thread to service mac events */
-	wlan_thread ReassocThread;
+	struct wlan_thread ReassocThread;
 #endif				/* REASSOCIATION */
 };
 

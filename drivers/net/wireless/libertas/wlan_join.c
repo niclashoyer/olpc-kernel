@@ -1209,7 +1209,7 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 
 	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
 		/* wake up first */
-		WLAN_802_11_POWER_MODE LocalPSMode;
+		enum WLAN_802_11_POWER_MODE LocalPSMode;
 
 		LocalPSMode = Wlan802_11PowerModeCAM;
 		ret = PrepareAndSendCommand(priv,

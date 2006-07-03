@@ -254,9 +254,9 @@ typedef struct {
 
 	u32 ATIMWindow;
 
-	WLAN_802_11_NETWORK_TYPE NetworkTypeInUse;
-	WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
-	WLAN_802_11_RATES SupportedRates;
+	enum WLAN_802_11_NETWORK_TYPE NetworkTypeInUse;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
+	u8 SupportedRates[WLAN_SUPPORTED_RATES];
 
 	int extra_ie;
 

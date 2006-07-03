@@ -2217,7 +2217,7 @@ void PSSleep(wlan_private * priv, int wait_option)
  */
 void PSWakeup(wlan_private * priv, int wait_option)
 {
-	WLAN_802_11_POWER_MODE LocalPSMode;
+	enum WLAN_802_11_POWER_MODE LocalPSMode;
 
 	ENTER();
 

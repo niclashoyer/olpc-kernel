@@ -867,7 +867,7 @@ static inline int CopyRates(u8 * dest, int pos, u8 * src, int len)
 	int i;
 
 	for (i = 0; i < len && src[i]; i++, pos++) {
-		if (pos >= sizeof(WLAN_802_11_RATES))
+		if (pos >= sizeof(u8) * WLAN_SUPPORTED_RATES)
 			break;
 		dest[pos] = src[i];
 	}
@@ -883,7 +883,7 @@ static inline int CopyRates(u8 * dest, int pos, u8 * src, int len)
  *  @return 	   	        The number of Rates
  */
 static int get_active_data_rates(wlan_adapter * Adapter,
-				 WLAN_802_11_RATES rates)
+				 u8* rates)
 {
 	int k = 0;
 
@@ -1654,7 +1654,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	wlan_adapter *Adapter = priv->adapter;
 	struct iw_range *range = (struct iw_range *)extra;
 	struct chan_freq_power *cfp;
-	WLAN_802_11_RATES rates;
+	u8 rates[WLAN_SUPPORTED_RATES];
 
 	u8 flag = FALSE;
 
@@ -4838,7 +4838,7 @@ int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 	u32 data_rate;
 	u16 action;
 	int ret = WLAN_STATUS_SUCCESS;
-	WLAN_802_11_RATES rates;
+	u8 rates[WLAN_SUPPORTED_RATES];
 	u8 *rate;
 
 	ENTER();
@@ -4929,7 +4929,7 @@ int wlan_set_mode(struct net_device *dev,
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
 
-	WLAN_802_11_NETWORK_INFRASTRUCTURE WantedMode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE WantedMode;
 
 	ENTER();
 

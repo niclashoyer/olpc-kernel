@@ -84,10 +84,10 @@ struct region_channel {
 struct wlan_802_11_security {
 	u8 WPAEnabled;
 	u8 WPA2Enabled;
-	WLAN_802_11_WEP_STATUS WEPStatus;
-	WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
-	WLAN_802_1X_AUTH_ALG Auth1XAlg;
-	WLAN_802_11_ENCRYPTION_MODE EncryptionMode;
+	enum WLAN_802_11_WEP_STATUS WEPStatus;
+	enum WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
+	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
+	enum WLAN_802_11_ENCRYPTION_MODE EncryptionMode;
 };
 
 /** Current Basic Service Set State Structure */
@@ -176,7 +176,7 @@ struct _wlan_private {
 /** Wlan Adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	WLAN_HARDWARE_STATUS HardwareStatus;
+	enum WLAN_HARDWARE_STATUS HardwareStatus;
 	u32 FWReleaseNumber;
 	u32 fwCapInfo;
 
@@ -229,7 +229,7 @@ struct _wlan_adapter {
 	/** current ssid/bssid related parameters*/
 	struct current_bss_params CurBssParams;
 
-	WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
 
 	BSSDescriptor_t *pAttemptedBSSDesc;
 
@@ -322,7 +322,7 @@ struct _wlan_adapter {
 
 	struct MRVL_WEP_KEY WepKey[4];
 	u16 CurrentWepKeyIndex;
-	WLAN_802_11_ENCRYPTION_STATUS EncryptionStatus;
+	enum WLAN_802_11_WEP_STATUS EncryptionStatus;
 
 	u8 IsGTK_SET;
 

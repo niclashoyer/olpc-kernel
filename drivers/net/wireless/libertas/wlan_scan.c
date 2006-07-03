@@ -57,7 +57,7 @@ Change Log:
 #define SSID_TLV_MAX_SIZE  (1 * sizeof(MrvlIEtypes_SsIdParamSet_t))
 
 //! Maximum memory needed for a wlan_scan_cmd_config with all TLVs at max
-#define MAX_SCAN_CFG_ALLOC (sizeof(wlan_scan_cmd_config)        \
+#define MAX_SCAN_CFG_ALLOC (sizeof(struct wlan_scan_cmd_config)  \
                             + sizeof(MrvlIEtypes_NumProbes_t)   \
                             + CHAN_TLV_MAX_SIZE                 \
                             + SSID_TLV_MAX_SIZE)
@@ -90,7 +90,7 @@ Change Log:
  * @brief Interally used to send a configured scan cmd between driver routines
  */
 union wlan_scan_cmd_config_tlv {
-	wlan_scan_cmd_config config; //!< Scan configuration (variable length)
+	struct wlan_scan_cmd_config config; //!< Scan configuration (variable length)
 	u8 configAllocBuf[MAX_SCAN_CFG_ALLOC]; //!< Max allocated block
 };
 
@@ -453,8 +453,8 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
  */
 static
 void wlan_scan_setup_scan_config(wlan_private * priv,
-				 const wlan_ioctl_user_scan_cfg * pUserScanIn,
-				 wlan_scan_cmd_config * pScanCfgOut,
+				 const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
+				 struct wlan_scan_cmd_config * pScanCfgOut,
 				 MrvlIEtypes_ChanListParamSet_t ** ppChanTlvOut,
 				 ChanScanParamSet_t * pScanChanList,
 				 int *pMaxChanPerScan,
@@ -656,7 +656,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 static int wlan_scan_channel_list(wlan_private * priv,
 				  int maxChanPerScan,
 				  u8 filteredScan,
-				  wlan_scan_cmd_config * pScanCfgOut,
+				  struct wlan_scan_cmd_config * pScanCfgOut,
 				  MrvlIEtypes_ChanListParamSet_t * pChanTlvOut,
 				  ChanScanParamSet_t * pScanChanList)
 {
@@ -789,7 +789,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
  *  @return              WLAN_STATUS_SUCCESS or < 0 if error
  */
 static int wlan_scan_networks(wlan_private * priv,
-			      const wlan_ioctl_user_scan_cfg * pUserScanIn)
+			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	MrvlIEtypes_ChanListParamSet_t *pChanTlvOut;
@@ -823,7 +823,7 @@ static int wlan_scan_networks(wlan_private * priv,
 
 	if (keepPreviousScan == FALSE) {
 		memset(Adapter->ScanTable, 0x00,
-		       sizeof(BSSDescriptor_t) * MRVDRV_MAX_BSSID_LIST);
+		       sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST);
 		Adapter->NumInScanTable = 0;
 	}
 
@@ -868,7 +868,7 @@ static int wlan_scan_networks(wlan_private * priv,
  *  @return          void
  */
 static void wlan_scan_create_brief_scan_table(u8 ** ppBuffer,
-					      BSSDescriptor_t * pBssDesc)
+					      struct bss_descriptor * pBssDesc)
 {
 	u8 *pTmpBuf = *ppBuffer;
 	u8 tmpSSIDHdr[2];
@@ -968,13 +968,13 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(MrvlIEtypes_Data_t * pTlv,
  *
  *  Parse the various fixed fields and IEs passed back for a a BSS probe
  *   response or beacon from the scan command.  Record information as needed
- *   in the scan table BSSDescriptor_t for that entry.
+ *   in the scan table struct bss_descriptor for that entry.
  *
  *  @param pBSSIDEntry  Output parameter: Pointer to the BSS Entry
  *
  *  @return             WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int InterpretBSSDescriptionWithIE(BSSDescriptor_t * pBSSEntry,
+static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 					 u8 ** pBeaconInfo, int *bytesLeft)
 {
 	IEEEtypes_ElementId_e elemID;
@@ -1461,7 +1461,7 @@ int FindBestNetworkSsid(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
-	BSSDescriptor_t *pReqBSSID;
+	struct bss_descriptor *pReqBSSID;
 	int i;
 
 	ENTER();
@@ -1584,7 +1584,7 @@ int SendSpecificSSIDScan(wlan_private * priv,
 			 u8 keepPreviousScan)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_ioctl_user_scan_cfg scanCfg;
+	struct wlan_ioctl_user_scan_cfg scanCfg;
 
 	ENTER();
 
@@ -1618,7 +1618,7 @@ int SendSpecificSSIDScan(wlan_private * priv,
  */
 int SendSpecificBSSIDScan(wlan_private * priv, u8 * bssid, u8 keepPreviousScan)
 {
-	wlan_ioctl_user_scan_cfg scanCfg;
+	struct wlan_ioctl_user_scan_cfg scanCfg;
 
 	ENTER();
 
@@ -1655,7 +1655,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 	char *current_ev = extra;
 	char *end_buf = extra + IW_SCAN_MAX_DATA;
 	struct chan_freq_power *cfp;
-	BSSDescriptor_t *pScanTable;
+	struct bss_descriptor *pScanTable;
 	char *current_val;	/* For rates */
 	struct iw_event iwe;	/* Temporary buffer */
 	int i;
@@ -1922,10 +1922,10 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	wlan_adapter *Adapter;
-	BSSDescriptor_t *pBssInfo;
-	wlan_ioctl_get_scan_table_info *pRspInfo;
-	wlan_ioctl_get_scan_table_entry *pRspEntry;
-	wlan_ioctl_get_scan_table_entry tmpRspEntry;
+	struct bss_descriptor *pBssInfo;
+	struct wlan_ioctl_get_scan_table_info *pRspInfo;
+	struct wlan_ioctl_get_scan_table_entry *pRspEntry;
+	struct wlan_ioctl_get_scan_table_entry tmpRspEntry;
 	int retcode;
 	int retlen;
 	int spaceNeeded;
@@ -1959,7 +1959,7 @@ int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
 		numScansDone = 0;
 
 		pRspInfo =
-		    (wlan_ioctl_get_scan_table_info *) wrq->u.data.pointer;
+		    (struct wlan_ioctl_get_scan_table_info *) wrq->u.data.pointer;
 		pCurrent = pRspInfo->scan_table_entry_buffer;
 		pBufferEnd = wrq->u.data.pointer + wrq->u.data.length - 1;
 		spaceLeft = pBufferEnd - pCurrent;
@@ -2063,7 +2063,7 @@ int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
  */
 int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_ioctl_user_scan_cfg scanReq;
+	struct wlan_ioctl_user_scan_cfg scanReq;
 	int retcode;
 	union iwreq_data wrqu;
 
@@ -2109,11 +2109,11 @@ int wlan_cmd_802_11_scan(wlan_private * priv,
 			 struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
 {
 	struct HostCmd_DS_802_11_SCAN *pScan = &cmd->params.scan;
-	wlan_scan_cmd_config *pScanCfg;
+	struct wlan_scan_cmd_config *pScanCfg;
 
 	ENTER();
 
-	pScanCfg = (wlan_scan_cmd_config *) pdata_buf;
+	pScanCfg = (struct wlan_scan_cmd_config *) pdata_buf;
 
 	/* Set fixed field variables in scan command */
 	pScan->BSSType = pScanCfg->bssType;
@@ -2161,7 +2161,7 @@ int wlan_ret_802_11_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_SCAN_RSP *pScan;
-	BSSDescriptor_t newBssEntry;
+	struct bss_descriptor newBssEntry;
 	MrvlIEtypes_Data_t *pTlv;
 	MrvlIEtypes_TsfTimestamp_t *pTsfTlv;
 	u8 *pBssInfo;

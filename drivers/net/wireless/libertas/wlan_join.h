@@ -73,7 +73,7 @@ extern int wlan_ret_802_11_disassociate(wlan_private * priv,
 extern int wlan_ret_802_11_associate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *resp);
 
-extern int wlan_associate(wlan_private * priv, BSSDescriptor_t * pBSSDesc);
+extern int wlan_associate(wlan_private * priv, struct bss_descriptor *pBSSDesc);
 
 extern int wlanidle_on(wlan_private * priv);
 extern int wlanidle_off(wlan_private * priv);
@@ -83,7 +83,7 @@ extern int wlan_reassociation_thread(void *data);
 
 extern int StartAdhocNetwork(wlan_private * priv,
 			     struct WLAN_802_11_SSID *AdhocSSID);
-extern int JoinAdhocNetwork(wlan_private * priv, BSSDescriptor_t * pBSSDesc);
+extern int JoinAdhocNetwork(wlan_private * priv, struct bss_descriptor *pBSSDesc);
 extern int StopAdhocNetwork(wlan_private * priv);
 
 extern int SendDeauthentication(wlan_private * priv);

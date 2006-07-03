@@ -133,10 +133,10 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	u32 ulBufSize;
 	wlan_adapter *Adapter = priv->adapter;
 
-	BSSDescriptor_t *pTempScanTable;
+	struct bss_descriptor *pTempScanTable;
 
 	/* Allocate buffer to store the BSSID list */
-	ulBufSize = sizeof(BSSDescriptor_t) * MRVDRV_MAX_BSSID_LIST;
+	ulBufSize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
 	if (!(pTempScanTable = kmalloc(ulBufSize, GFP_KERNEL))) {
 		wlan_free_adapter(priv);
 		return WLAN_STATUS_FAILURE;

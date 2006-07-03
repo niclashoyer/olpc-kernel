@@ -92,7 +92,7 @@ struct wlan_802_11_security {
 
 /** Current Basic Service Set State Structure */
 struct current_bss_params {
-	BSSDescriptor_t BSSDescriptor;
+	struct bss_descriptor BSSDescriptor;
 	/** bssid */
 	u8 bssid[MRVDRV_ETH_ADDR_LEN];
 	/** ssid */
@@ -231,13 +231,13 @@ struct _wlan_adapter {
 
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
 
-	BSSDescriptor_t *pAttemptedBSSDesc;
+	struct bss_descriptor *pAttemptedBSSDesc;
 
 	struct WLAN_802_11_SSID AttemptedSSIDBeforeScan;
 	struct WLAN_802_11_SSID PreviousSSID;
 	u8 PreviousBSSID[MRVDRV_ETH_ADDR_LEN];
 
-	BSSDescriptor_t *ScanTable;
+	struct bss_descriptor *ScanTable;
 	u32 NumInScanTable;
 
 	u8 ScanType;

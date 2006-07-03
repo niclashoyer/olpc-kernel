@@ -418,7 +418,7 @@ int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
  *
  *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
  */
-int wlan_associate(wlan_private * priv, BSSDescriptor_t * pBSSDesc)
+int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	int ret;
 
@@ -485,7 +485,7 @@ int StartAdhocNetwork(wlan_private * priv, struct WLAN_802_11_SSID *AdhocSSID)
  *
  *  @return             WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
  */
-int JoinAdhocNetwork(wlan_private * priv, BSSDescriptor_t * pBSSDesc)
+int JoinAdhocNetwork(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
@@ -777,7 +777,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_ASSOCIATE *pAsso = &cmd->params.associate;
 	int ret = WLAN_STATUS_SUCCESS;
-	BSSDescriptor_t *pBSSDesc;
+	struct bss_descriptor *pBSSDesc;
 	u8 *card_rates;
 	u8 *pos;
 	int card_rates_size;
@@ -790,7 +790,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 
 	ENTER();
 
-	pBSSDesc = (BSSDescriptor_t *) pdata_buf;
+	pBSSDesc = (struct bss_descriptor *) pdata_buf;
 	pos = (u8 *) pAsso;
 
 	if (!Adapter) {
@@ -931,7 +931,7 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private * priv,
 	int cmdAppendSize = 0;
 	int i;
 	u16 TmpCap;
-	BSSDescriptor_t *pBSSDesc;
+	struct bss_descriptor *pBSSDesc;
 
 	ENTER();
 
@@ -1107,7 +1107,7 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_AD_HOC_JOIN *pAdHocJoin = &cmd->params.adj;
-	BSSDescriptor_t *pBSSDesc = (BSSDescriptor_t *) pdata_buf;
+	struct bss_descriptor *pBSSDesc = (struct bss_descriptor *) pdata_buf;
 	int cmdAppendSize = 0;
 	int ret = WLAN_STATUS_SUCCESS;
 	u8 *card_rates;
@@ -1271,7 +1271,7 @@ int wlan_ret_802_11_associate(wlan_private * priv,
 	int ret = WLAN_STATUS_SUCCESS;
 	union iwreq_data wrqu;
 	IEEEtypes_AssocRsp_t *pAssocRsp;
-	BSSDescriptor_t *pBSSDesc;
+	struct bss_descriptor *pBSSDesc;
 
 	ENTER();
 
@@ -1313,7 +1313,7 @@ int wlan_ret_802_11_associate(wlan_private * priv,
 
 	/* Make a copy of current BSSID descriptor */
 	memcpy(&Adapter->CurBssParams.BSSDescriptor,
-	       pBSSDesc, sizeof(BSSDescriptor_t));
+	       pBSSDesc, sizeof(struct bss_descriptor));
 
 	PRINTM(INFO, "ASSOC_RESP: CurrentPacketFilter is %x\n",
 	       Adapter->CurrentPacketFilter);
@@ -1381,7 +1381,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private * priv,
 	u16 Result = wlan_le16_to_cpu(resp->Result);
 	struct HostCmd_DS_802_11_AD_HOC_RESULT *pAdHocResult;
 	union iwreq_data wrqu;
-	BSSDescriptor_t *pBSSDesc;
+	struct bss_descriptor *pBSSDesc;
 
 	ENTER();
 
@@ -1432,7 +1432,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private * priv,
 		 *   the current descriptor is already being used for adhoc start
 		 */
 		memmove(&Adapter->CurBssParams.BSSDescriptor,
-			pBSSDesc, sizeof(BSSDescriptor_t));
+			pBSSDesc, sizeof(struct bss_descriptor));
 	}
 
 	/* Set the BSSID from the joined/started descriptor */

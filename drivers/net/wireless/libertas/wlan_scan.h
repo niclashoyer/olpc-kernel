@@ -61,7 +61,7 @@ Change Log:
  * @sa wlan_scan_networks
  *
  */
-typedef struct {
+struct wlan_scan_cmd_config {
     /**
      *  @brief BSS Type to be sent in the firmware command
      *
@@ -91,7 +91,7 @@ typedef struct {
      *  @sa TLV_TYPE_SSID, MrvlIEtypes_SsIdParamSet_t
      */
 	u8 tlvBuffer[1];	//!< SSID TLV(s) and ChanList TLVs are stored here
-} wlan_scan_cmd_config;
+};
 
 /**
  *  @brief IOCTL channel sub-structure sent in wlan_ioctl_user_scan_cfg
@@ -99,12 +99,12 @@ typedef struct {
  *  Multiple instances of this structure are included in the IOCTL command
  *   to configure a instance of a scan on the specific channel.
  */
-typedef struct {
+struct wlan_ioctl_user_scan_chan {
 	u8 chanNumber;		//!< Channel Number to scan
 	u8 radioType;		//!< Radio type: 'B/G' Band = 0, 'A' Band = 1
 	u8 scanType;		//!< Scan type: Active = 0, Passive = 1
 	u16 scanTime;		//!< Scan duration in milliseconds; if 0 default used
-} wlan_ioctl_user_scan_chan;
+};
 
 /**
  *  @brief IOCTL input structure to configure an immediate scan cmd to firmware
@@ -116,7 +116,7 @@ typedef struct {
  *
  *  @sa wlan_set_user_scan_ioctl
  */
-typedef struct {
+struct wlan_ioctl_user_scan_cfg {
 
     /**
      *  @brief Flag set to keep the previous scan table intact
@@ -156,8 +156,8 @@ typedef struct {
     /**
      *  @brief Variable number (fixed maximum) of channels to scan up
      */
-	wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-} __attribute__ ((packed)) wlan_ioctl_user_scan_cfg;
+	struct wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
+} __attribute__ ((packed));
 
 /**
  *  @brief Sub-structure passed in wlan_ioctl_get_scan_table_entry for each BSS
@@ -165,12 +165,12 @@ typedef struct {
  *  Fixed field information returned for the scan response in the IOCTL
  *    response.
  */
-typedef struct {
+struct wlan_ioctl_get_scan_table_fixed {
 	u8 bssid[6];		//!< BSSID of this network
 	u8 channel;		//!< Channel this beacon/probe response was detected
 	u8 rssi;		//!< RSSI for the received packet
 	u64 networkTSF;		//!< TSF value from the firmware at packet reception
-} __attribute__ ((packed)) wlan_ioctl_get_scan_table_fixed;
+} __attribute__ ((packed));
 
 /**
  *  @brief Structure passed in the wlan_ioctl_get_scan_table_info for each
@@ -178,7 +178,7 @@ typedef struct {
  *
  *  @sa wlan_get_scan_table_ioctl
  */
-typedef struct {
+struct wlan_ioctl_get_scan_table_entry {
 
     /**
      *  @brief Fixed field length included in the response.
@@ -192,7 +192,7 @@ typedef struct {
     /**
      *  @brief Always present, fixed length data fields for the BSS
      */
-	wlan_ioctl_get_scan_table_fixed fixedFields;
+	struct wlan_ioctl_get_scan_table_fixed fixedFields;
 
     /**
      *  @brief Length of the BSS Information (probe resp or beacon) that
@@ -211,14 +211,14 @@ typedef struct {
      *   - IEEE Infomation Elements; variable number & length per 802.11 spec
      */
 	u8 bssInfoBuffer[1];
-} __attribute__ ((packed)) wlan_ioctl_get_scan_table_entry;
+} __attribute__ ((packed));
 
 /**
  *  @brief WLAN_GET_SCAN_RESP private IOCTL struct to retrieve the scan table
  *
  *  @sa wlan_get_scan_table_ioctl
  */
-typedef struct {
+struct wlan_ioctl_get_scan_table_info {
 
     /**
      *  - Zero based scan entry to start retrieval in command request
@@ -232,12 +232,12 @@ typedef struct {
       */
 	u8 scan_table_entry_buffer[1];
 
-} __attribute__ ((packed)) wlan_ioctl_get_scan_table_info;
+} __attribute__ ((packed));
 
 /**
  *  @brief Structure used to store information for each beacon/probe response
  */
-typedef struct {
+struct bss_descriptor {
 	u8 MacAddress[ETH_ALEN];
 
 	struct WLAN_802_11_SSID Ssid;
@@ -273,7 +273,7 @@ typedef struct {
 	struct WPA_SUPPLICANT wpa_supplicant;
 	struct WPA_SUPPLICANT wpa2_supplicant;
 
-} BSSDescriptor_t;
+};
 
 extern int SSIDcmp(struct WLAN_802_11_SSID *ssid1,
 		   struct WLAN_802_11_SSID *ssid2);
@@ -296,7 +296,7 @@ extern u8 wlan_scan_radio_to_band(u8 scanBand);
 extern int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq);
 extern int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
 
-extern int wlan_associate(wlan_private * priv, BSSDescriptor_t * pBSSDesc);
+extern int wlan_associate(wlan_private * priv, struct bss_descriptor *pBSSDesc);
 
 extern int wlan_cmd_802_11_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,

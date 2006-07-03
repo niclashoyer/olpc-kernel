@@ -70,12 +70,12 @@ Change log:
 #define FIRMWARE_TRANSFER_NBLOCK	2
 #define SBI_EVENT_CAUSE_SHIFT		3
 
-typedef enum _mv_sd_type {
-	MVSD_DAT = 0,
-	MVSD_CMD = 1,
-	MVSD_TXDONE = 2,
-	MVSD_EVENT
-} mv_sd_type;
+enum mv_sd_type {
+	MVSD_DAT,
+	MVSD_CMD,
+	MVSD_TXDONE,
+	MVSD_EVENT,
+};
 
 /** Function Prototype Declaration */
 typedef wlan_private *(*wlan_notifier_fn_add) (void *dev_id);

@@ -89,7 +89,7 @@ struct FWHeader {
 	u32 BaseAddr;
 	u32 DataLength;
 	u32 CRC;
-} __attribute__ ((packed));
+};
 
 #define FW_MAX_DATA_BLK_SIZE	600
 /** FWData */
@@ -97,13 +97,13 @@ struct FWData {
 	struct FWHeader fwheader;
 	u32 SeqNum;
 	u8 data[FW_MAX_DATA_BLK_SIZE];
-} __attribute__ ((packed));
+};
 
 /** FWSyncHeader */
 struct FWSyncHeader {
-	u32 Cmd __attribute__ ((aligned(4)));
-	u32 SeqNum __attribute__ ((aligned(4)));
-} __attribute__ ((packed));
+	u32 Cmd;
+	u32 SeqNum;
+};
 
 #define REQ_TYPE	0	/* for compilation only */
 #define REQ_CTRL	0	/* for compilation only */

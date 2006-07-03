@@ -67,7 +67,7 @@ struct IEEEtypes_CountryInfoFullSet {
 } __attribute__ ((packed));
 
 struct MrvlIEtypes_DomainParamSet {
-	MrvlIEtypesHeader_t Header;
+	struct MrvlIEtypesHeader Header;
 	u8 CountryCode[COUNTRY_CODE_LEN];
 	struct IEEEtypes_SubbandSet Subband[1];
 } __attribute__ ((packed));

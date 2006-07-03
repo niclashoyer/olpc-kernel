@@ -373,7 +373,7 @@ struct HostCmd_DS_802_11_DEAUTHENTICATE {
 /* HostCmd_DS_802_11_ASSOCIATE */
 struct HostCmd_DS_802_11_ASSOCIATE {
 	u8 PeerStaAddr[6];
-	IEEEtypes_CapInfo_t CapInfo;
+	struct IEEEtypes_CapInfo CapInfo;
 	u16 ListenInterval;
 	u16 BcnPeriod;
 	u8 DtimPeriod;
@@ -394,7 +394,7 @@ struct HostCmd_DS_802_11_DISASSOCIATE {
 
 /* HostCmd_RET_802_11_ASSOCIATE */
 struct HostCmd_DS_802_11_ASSOCIATE_RSP {
-	IEEEtypes_AssocRsp_t assocRsp;
+	struct IEEEtypes_AssocRsp assocRsp;
 } __attribute__ ((packed));
 
 /* HostCmd_RET_802_11_AD_HOC_JOIN */
@@ -657,10 +657,10 @@ struct HostCmd_DS_802_11_AD_HOC_START {
 	u8 BSSType;
 	u16 BeaconPeriod;
 	u8 DTIMPeriod;
-	IEEEtypes_SsParamSet_t SsParamSet;
-	IEEEtypes_PhyParamSet_t PhyParamSet;
+	union IEEEtypes_SsParamSet SsParamSet;
+	union IEEEtypes_PhyParamSet PhyParamSet;
 	u16 ProbeDelay;
-	IEEEtypes_CapInfo_t Cap;
+	struct IEEEtypes_CapInfo Cap;
 	u8 DataRate[HOSTCMD_SUPPORTED_RATES];
 	u8 tlv_memory_size_pad[100];
 } __attribute__ ((packed));
@@ -674,9 +674,9 @@ struct AdHoc_BssDesc {
 	u8 DTIMPeriod;
 	u8 TimeStamp[8];
 	u8 LocalTime[8];
-	IEEEtypes_PhyParamSet_t PhyParamSet;
-	IEEEtypes_SsParamSet_t SsParamSet;
-	IEEEtypes_CapInfo_t Cap;
+	union IEEEtypes_PhyParamSet PhyParamSet;
+	union IEEEtypes_SsParamSet SsParamSet;
+	struct IEEEtypes_CapInfo Cap;
 	u8 DataRates[HOSTCMD_SUPPORTED_RATES];
 
 	/* DO NOT ADD ANY FIELDS TO THIS STRUCTURE. It is used below in the

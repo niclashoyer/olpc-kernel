@@ -261,9 +261,9 @@ struct bss_descriptor {
 	int extra_ie;
 
 	u8 TimeStamp[8];	//!< TSF value included in the beacon/probe response
-	IEEEtypes_PhyParamSet_t PhyParamSet;
-	IEEEtypes_SsParamSet_t SsParamSet;
-	IEEEtypes_CapInfo_t Cap;
+	union IEEEtypes_PhyParamSet PhyParamSet;
+	union IEEEtypes_SsParamSet SsParamSet;
+	struct IEEEtypes_CapInfo Cap;
 	u8 DataRates[WLAN_SUPPORTED_RATES];
 
 	u64 networkTSF;		//!< TSF timestamp from the current firmware TSF

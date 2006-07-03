@@ -693,7 +693,7 @@ int wlan_cmd_802_11d_domain_info(wlan_private * priv,
 
 		cmd->Size = wlan_cpu_to_le16(sizeof(pDomainInfo->Action) +
 					     domain->Header.Len +
-					     sizeof(MrvlIEtypesHeader_t) +
+					     sizeof(struct MrvlIEtypesHeader) +
 					     S_DS_GEN);
 	} else {
 		cmd->Size =

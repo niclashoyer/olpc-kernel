@@ -49,16 +49,16 @@ Change Log:
                              + 40)	/* 40 for WPAIE */
 
 //! Memory needed to store a max sized Channel List TLV for a firmware scan
-#define CHAN_TLV_MAX_SIZE  (sizeof(MrvlIEtypesHeader_t)         \
+#define CHAN_TLV_MAX_SIZE  (sizeof(struct MrvlIEtypesHeader)    \
                             + (MRVDRV_MAX_CHANNELS_PER_SCAN     \
-                               * sizeof(ChanScanParamSet_t)))
+                               * sizeof(struct ChanScanParamSet)))
 
 //! Memory needed to store a max number/size SSID TLV for a firmware scan
-#define SSID_TLV_MAX_SIZE  (1 * sizeof(MrvlIEtypes_SsIdParamSet_t))
+#define SSID_TLV_MAX_SIZE  (1 * sizeof(struct MrvlIEtypes_SsIdParamSet))
 
 //! Maximum memory needed for a wlan_scan_cmd_config with all TLVs at max
 #define MAX_SCAN_CFG_ALLOC (sizeof(struct wlan_scan_cmd_config)  \
-                            + sizeof(MrvlIEtypes_NumProbes_t)   \
+                            + sizeof(struct MrvlIEtypes_NumProbes)   \
                             + CHAN_TLV_MAX_SIZE                 \
                             + SSID_TLV_MAX_SIZE)
 
@@ -330,7 +330,7 @@ static void wlan_scan_process_results(wlan_private * priv)
  *  @return              void
  */
 static void wlan_scan_create_channel_list(wlan_private * priv,
-					  ChanScanParamSet_t * scanChanList,
+					  struct ChanScanParamSet * scanChanList,
 					  u8 filteredScan)
 {
 
@@ -455,15 +455,15 @@ static
 void wlan_scan_setup_scan_config(wlan_private * priv,
 				 const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
 				 struct wlan_scan_cmd_config * pScanCfgOut,
-				 MrvlIEtypes_ChanListParamSet_t ** ppChanTlvOut,
-				 ChanScanParamSet_t * pScanChanList,
+				 struct MrvlIEtypes_ChanListParamSet ** ppChanTlvOut,
+				 struct ChanScanParamSet * pScanChanList,
 				 int *pMaxChanPerScan,
 				 u8 * pFilteredScan, u8 * pScanCurrentOnly)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	const u8 zeroMac[ETH_ALEN] = { 0, 0, 0, 0, 0, 0 };
-	MrvlIEtypes_NumProbes_t *pNumProbesTlv;
-	MrvlIEtypes_SsIdParamSet_t *pSsidTlv;
+	struct MrvlIEtypes_NumProbes *pNumProbesTlv;
+	struct MrvlIEtypes_SsIdParamSet *pSsidTlv;
 	u8 *pTlvPos;
 	u16 numProbes;
 	u16 ssidLen;
@@ -527,7 +527,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 
 		if (ssidLen) {
 			pSsidTlv =
-			    (MrvlIEtypes_SsIdParamSet_t *) pScanCfgOut->
+			    (struct MrvlIEtypes_SsIdParamSet *) pScanCfgOut->
 			    tlvBuffer;
 			pSsidTlv->Header.Type = wlan_cpu_to_le16(TLV_TYPE_SSID);
 			pSsidTlv->Header.Len = wlan_cpu_to_le16(ssidLen);
@@ -554,7 +554,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 
 	/* If the input config or adapter has the number of Probes set, add tlv */
 	if (numProbes) {
-		pNumProbesTlv = (MrvlIEtypes_NumProbes_t *) pTlvPos;
+		pNumProbesTlv = (struct MrvlIEtypes_NumProbes *) pTlvPos;
 		pNumProbesTlv->Header.Type =
 		    wlan_cpu_to_le16(TLV_TYPE_NUMPROBES);
 		pNumProbesTlv->Header.Len = sizeof(pNumProbesTlv->NumProbes);
@@ -573,7 +573,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 	 *   Channel TLVs will be added past this for each scan command, preserving
 	 *   the TLVs that were previously added.
 	 */
-	*ppChanTlvOut = (MrvlIEtypes_ChanListParamSet_t *) pTlvPos;
+	*ppChanTlvOut = (struct MrvlIEtypes_ChanListParamSet *) pTlvPos;
 
 	if (pUserScanIn && pUserScanIn->chanList[0].chanNumber) {
 
@@ -657,11 +657,11 @@ static int wlan_scan_channel_list(wlan_private * priv,
 				  int maxChanPerScan,
 				  u8 filteredScan,
 				  struct wlan_scan_cmd_config * pScanCfgOut,
-				  MrvlIEtypes_ChanListParamSet_t * pChanTlvOut,
-				  ChanScanParamSet_t * pScanChanList)
+				  struct MrvlIEtypes_ChanListParamSet * pChanTlvOut,
+				  struct ChanScanParamSet * pScanChanList)
 {
-	ChanScanParamSet_t *pTmpChan;
-	ChanScanParamSet_t *pStartChan;
+	struct ChanScanParamSet *pTmpChan;
+	struct ChanScanParamSet *pStartChan;
 	u8 scanBand;
 	int doneEarly;
 	int tlvIdx;
@@ -792,9 +792,9 @@ static int wlan_scan_networks(wlan_private * priv,
 			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	MrvlIEtypes_ChanListParamSet_t *pChanTlvOut;
+	struct MrvlIEtypes_ChanListParamSet *pChanTlvOut;
 
-	ChanScanParamSet_t scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
+	struct ChanScanParamSet scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
 	union wlan_scan_cmd_config_tlv scanCfgOut;
 	u8 keepPreviousScan;
 	u8 filteredScan;
@@ -925,11 +925,11 @@ static void wlan_scan_create_brief_scan_table(u8 ** ppBuffer,
  *  @return            void
  */
 static
-void wlan_ret_802_11_scan_get_tlv_ptrs(MrvlIEtypes_Data_t * pTlv,
+void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * pTlv,
 				       int tlvBufSize,
-				       MrvlIEtypes_TsfTimestamp_t ** pTsfTlv)
+				       struct MrvlIEtypes_TsfTimestamp ** pTsfTlv)
 {
-	MrvlIEtypes_Data_t *pCurrentTlv;
+	struct MrvlIEtypes_Data *pCurrentTlv;
 	int tlvBufLeft;
 	u16 tlvType;
 	u16 tlvLen;
@@ -941,13 +941,13 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(MrvlIEtypes_Data_t * pTlv,
 	PRINTM(INFO, "SCAN_RESP: tlvBufSize = %d\n", tlvBufSize);
 	HEXDUMP("SCAN_RESP: TLV Buf", (u8 *) pTlv, tlvBufSize);
 
-	while (tlvBufLeft >= sizeof(MrvlIEtypesHeader_t)) {
+	while (tlvBufLeft >= sizeof(struct MrvlIEtypesHeader)) {
 		tlvType = wlan_le16_to_cpu(pCurrentTlv->Header.Type);
 		tlvLen = wlan_le16_to_cpu(pCurrentTlv->Header.Len);
 
 		switch (tlvType) {
 		case TLV_TYPE_TSFTIMESTAMP:
-			*pTsfTlv = (MrvlIEtypes_TsfTimestamp_t *) pCurrentTlv;
+			*pTsfTlv = (struct MrvlIEtypes_TsfTimestamp *) pCurrentTlv;
 			break;
 
 		default:
@@ -959,7 +959,7 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(MrvlIEtypes_Data_t * pTlv,
 
 		tlvBufLeft -= (sizeof(pTlv->Header) + tlvLen);
 		pCurrentTlv =
-		    (MrvlIEtypes_Data_t *) (pCurrentTlv->Data + tlvLen);
+		    (struct MrvlIEtypes_Data *) (pCurrentTlv->Data + tlvLen);
 	}			/* while */
 }
 
@@ -977,12 +977,12 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(MrvlIEtypes_Data_t * pTlv,
 static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 					 u8 ** pBeaconInfo, int *bytesLeft)
 {
-	IEEEtypes_ElementId_e elemID;
-	IEEEtypes_FhParamSet_t *pFH;
-	IEEEtypes_DsParamSet_t *pDS;
-	IEEEtypes_CfParamSet_t *pCF;
-	IEEEtypes_IbssParamSet_t *pIbss;
-	IEEEtypes_CapInfo_t *pCap;
+	enum IEEEtypes_ElementId elemID;
+	struct IEEEtypes_FhParamSet *pFH;
+	struct IEEEtypes_DsParamSet *pDS;
+	struct IEEEtypes_CfParamSet *pCF;
+	struct IEEEtypes_IbssParamSet *pIbss;
+	struct IEEEtypes_CapInfo *pCap;
 	struct WLAN_802_11_FIXED_IEs fixedIE;
 	u8 *pCurrentPtr;
 	u8 *pRate;
@@ -1076,8 +1076,8 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	PRINTM(INFO, "InterpretIE: fixedIE.Capabilities=0x%X\n",
 	       fixedIE.Capabilities);
 	fixedIE.Capabilities = wlan_le16_to_cpu(fixedIE.Capabilities);
-	pCap = (IEEEtypes_CapInfo_t *) & fixedIE.Capabilities;
-	memcpy(&pBSSEntry->Cap, pCap, sizeof(IEEEtypes_CapInfo_t));
+	pCap = (struct IEEEtypes_CapInfo *) & fixedIE.Capabilities;
+	memcpy(&pBSSEntry->Cap, pCap, sizeof(struct IEEEtypes_CapInfo));
 	pCurrentPtr += 2;
 	bytesLeftForCurrentBeacon -= 2;
 
@@ -1103,7 +1103,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	/* process variable IE */
 	while (bytesLeftForCurrentBeacon >= 2) {
-		elemID = (IEEEtypes_ElementId_e) (*((u8 *) pCurrentPtr));
+		elemID = (enum IEEEtypes_ElementId) (*((u8 *) pCurrentPtr));
 		elemLen = *((u8 *) pCurrentPtr + 1);
 
 		if (bytesLeftForCurrentBeacon < elemLen) {
@@ -1137,10 +1137,10 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			break;
 
 		case FH_PARAM_SET:
-			pFH = (IEEEtypes_FhParamSet_t *) pCurrentPtr;
+			pFH = (struct IEEEtypes_FhParamSet *) pCurrentPtr;
 			pBSSEntry->NetworkTypeInUse = Wlan802_11FH;
 			memmove(&pBSSEntry->PhyParamSet.FhParamSet, pFH,
-				sizeof(IEEEtypes_FhParamSet_t));
+				sizeof(struct IEEEtypes_FhParamSet));
 			pBSSEntry->PhyParamSet.FhParamSet.DwellTime
 			    =
 			    wlan_le16_to_cpu(pBSSEntry->PhyParamSet.FhParamSet.
@@ -1148,29 +1148,29 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			break;
 
 		case DS_PARAM_SET:
-			pDS = (IEEEtypes_DsParamSet_t *) pCurrentPtr;
+			pDS = (struct IEEEtypes_DsParamSet *) pCurrentPtr;
 
 			pBSSEntry->NetworkTypeInUse = Wlan802_11DS;
 			pBSSEntry->Channel = pDS->CurrentChan;
 
 			memcpy(&pBSSEntry->PhyParamSet.DsParamSet, pDS,
-			       sizeof(IEEEtypes_DsParamSet_t));
+			       sizeof(struct IEEEtypes_DsParamSet));
 			break;
 
 		case CF_PARAM_SET:
-			pCF = (IEEEtypes_CfParamSet_t *) pCurrentPtr;
+			pCF = (struct IEEEtypes_CfParamSet *) pCurrentPtr;
 
 			memcpy(&pBSSEntry->SsParamSet.CfParamSet, pCF,
-			       sizeof(IEEEtypes_CfParamSet_t));
+			       sizeof(struct IEEEtypes_CfParamSet));
 			break;
 
 		case IBSS_PARAM_SET:
-			pIbss = (IEEEtypes_IbssParamSet_t *) pCurrentPtr;
+			pIbss = (struct IEEEtypes_IbssParamSet *) pCurrentPtr;
 			pBSSEntry->ATIMWindow =
 			    wlan_le32_to_cpu(pIbss->AtimWindow);
 
 			memmove(&pBSSEntry->SsParamSet.IbssParamSet, pIbss,
-				sizeof(IEEEtypes_IbssParamSet_t));
+				sizeof(struct IEEEtypes_IbssParamSet));
 
 			pBSSEntry->SsParamSet.IbssParamSet.AtimWindow
 			    =
@@ -2162,8 +2162,8 @@ int wlan_ret_802_11_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_SCAN_RSP *pScan;
 	struct bss_descriptor newBssEntry;
-	MrvlIEtypes_Data_t *pTlv;
-	MrvlIEtypes_TsfTimestamp_t *pTsfTlv;
+	struct MrvlIEtypes_Data *pTlv;
+	struct MrvlIEtypes_TsfTimestamp *pTsfTlv;
 	u8 *pBssInfo;
 	u16 scanRespSize;
 	int bytesLeft;
@@ -2204,7 +2204,7 @@ int wlan_ret_802_11_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
 				     + sizeof(pScan->NumberOfSets)
 				     + S_DS_GEN);
 
-	pTlv = (MrvlIEtypes_Data_t *) (pScan->BssDescAndTlvBuffer + bytesLeft);
+	pTlv = (struct MrvlIEtypes_Data *) (pScan->BssDescAndTlvBuffer + bytesLeft);
 
 	/* Search the TLV buffer space in the scan response for any valid TLVs */
 	wlan_ret_802_11_scan_get_tlv_ptrs(pTlv, tlvBufSize, &pTsfTlv);

@@ -247,7 +247,7 @@ struct _wlan_adapter {
 	u8 AdhocCreate;
 
 	/** Capability Info used in Association, start, join */
-	IEEEtypes_CapInfo_t capInfo;
+	struct IEEEtypes_CapInfo capInfo;
 
 #ifdef REASSOCIATION
 	/** Reassociation on and off */

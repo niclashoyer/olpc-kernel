@@ -782,11 +782,11 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 	u8 *pos;
 	int card_rates_size;
 	u16 TmpCap;
-	MrvlIEtypes_SsIdParamSet_t *ssid;
-	MrvlIEtypes_PhyParamSet_t *phy;
-	MrvlIEtypes_SsParamSet_t *ss;
-	MrvlIEtypes_RatesParamSet_t *rates;
-	MrvlIEtypes_RsnParamSet_t *rsn;
+	struct MrvlIEtypes_SsIdParamSet *ssid;
+	struct MrvlIEtypes_PhyParamSet *phy;
+	struct MrvlIEtypes_SsParamSet *ss;
+	struct MrvlIEtypes_RatesParamSet *rates;
+	struct MrvlIEtypes_RsnParamSet *rsn;
 
 	ENTER();
 
@@ -824,14 +824,14 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 	pos += sizeof(pAsso->BcnPeriod);
 	pos += sizeof(pAsso->DtimPeriod);
 
-	ssid = (MrvlIEtypes_SsIdParamSet_t *) pos;
+	ssid = (struct MrvlIEtypes_SsIdParamSet *) pos;
 	ssid->Header.Type = wlan_cpu_to_le16(TLV_TYPE_SSID);
 	ssid->Header.Len = pBSSDesc->Ssid.SsidLength;
 	memcpy(ssid->SsId, pBSSDesc->Ssid.Ssid, ssid->Header.Len);
 	pos += sizeof(ssid->Header) + ssid->Header.Len;
 	ssid->Header.Len = wlan_cpu_to_le16(ssid->Header.Len);
 
-	phy = (MrvlIEtypes_PhyParamSet_t *) pos;
+	phy = (struct MrvlIEtypes_PhyParamSet *) pos;
 	phy->Header.Type = wlan_cpu_to_le16(TLV_TYPE_PHY_DS);
 	phy->Header.Len = sizeof(phy->fh_ds.DsParamSet);
 	memcpy(&phy->fh_ds.DsParamSet,
@@ -840,13 +840,13 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 	pos += sizeof(phy->Header) + phy->Header.Len;
 	phy->Header.Len = wlan_cpu_to_le16(phy->Header.Len);
 
-	ss = (MrvlIEtypes_SsParamSet_t *) pos;
+	ss = (struct MrvlIEtypes_SsParamSet *) pos;
 	ss->Header.Type = wlan_cpu_to_le16(TLV_TYPE_CF);
 	ss->Header.Len = sizeof(ss->cf_ibss.CfParamSet);
 	pos += sizeof(ss->Header) + ss->Header.Len;
 	ss->Header.Len = wlan_cpu_to_le16(ss->Header.Len);
 
-	rates = (MrvlIEtypes_RatesParamSet_t *) pos;
+	rates = (struct MrvlIEtypes_RatesParamSet *) pos;
 	rates->Header.Type = wlan_cpu_to_le16(TLV_TYPE_RATES);
 
 	memcpy(&rates->Rates, &pBSSDesc->SupportedRates, WLAN_SUPPORTED_RATES);
@@ -867,7 +867,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 	rates->Header.Len = wlan_cpu_to_le16(rates->Header.Len);
 
 	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled) {
-		rsn = (MrvlIEtypes_RsnParamSet_t *) pos;
+		rsn = (struct MrvlIEtypes_RsnParamSet *) pos;
 		rsn->Header.Type = (u16) Adapter->Wpa_ie[0];	/* WPA_IE or WPA2_IE */
 		rsn->Header.Type = wlan_cpu_to_le16(rsn->Header.Type);
 		rsn->Header.Len = (u16) Adapter->Wpa_ie[1];
@@ -995,7 +995,7 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private * priv,
 	adhs->PhyParamSet.DsParamSet.CurrentChan = Adapter->AdhocChannel;
 
 	memcpy(&pBSSDesc->PhyParamSet,
-	       &adhs->PhyParamSet, sizeof(IEEEtypes_PhyParamSet_t));
+	       &adhs->PhyParamSet, sizeof(union IEEEtypes_PhyParamSet));
 
 	pBSSDesc->NetworkTypeInUse = Wlan802_11DS;
 
@@ -1007,7 +1007,7 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private * priv,
 	adhs->SsParamSet.IbssParamSet.Len = IBSS_PARA_IE_LEN;
 	adhs->SsParamSet.IbssParamSet.AtimWindow = Adapter->AtimWindow;
 	memcpy(&pBSSDesc->SsParamSet,
-	       &adhs->SsParamSet, sizeof(IEEEtypes_SsParamSet_t));
+	       &adhs->SsParamSet, sizeof(union IEEEtypes_SsParamSet));
 
 	/* set Capability info */
 	adhs->Cap.Ess = 0;
@@ -1132,19 +1132,19 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 	       &pBSSDesc->Ssid.Ssid, pBSSDesc->Ssid.SsidLength);
 
 	memcpy(&pAdHocJoin->BssDescriptor.PhyParamSet,
-	       &pBSSDesc->PhyParamSet, sizeof(IEEEtypes_PhyParamSet_t));
+	       &pBSSDesc->PhyParamSet, sizeof(union IEEEtypes_PhyParamSet));
 
 	memcpy(&pAdHocJoin->BssDescriptor.SsParamSet,
-	       &pBSSDesc->SsParamSet, sizeof(IEEEtypes_SsParamSet_t));
+	       &pBSSDesc->SsParamSet, sizeof(union IEEEtypes_SsParamSet));
 
-	memcpy(&TmpCap, &pBSSDesc->Cap, sizeof(IEEEtypes_CapInfo_t));
+	memcpy(&TmpCap, &pBSSDesc->Cap, sizeof(struct IEEEtypes_CapInfo));
 
 	TmpCap &= CAPINFO_MASK;
 
 	PRINTM(INFO, "ADHOC_J_CMD: TmpCap=%4X CAPINFO_MASK=%4X\n",
 	       TmpCap, CAPINFO_MASK);
 	memcpy(&pAdHocJoin->BssDescriptor.Cap, &TmpCap,
-	       sizeof(IEEEtypes_CapInfo_t));
+	       sizeof(struct IEEEtypes_CapInfo));
 
 	/* information on BSSID descriptor passed to FW */
 	PRINTM(INFO,
@@ -1233,11 +1233,11 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 			     + S_DS_GEN + cmdAppendSize);
 
 	memcpy(&TmpCap, &pAdHocJoin->BssDescriptor.Cap,
-	       sizeof(IEEEtypes_CapInfo_t));
+	       sizeof(struct IEEEtypes_CapInfo));
 	TmpCap = wlan_cpu_to_le16(TmpCap);
 
 	memcpy(&pAdHocJoin->BssDescriptor.Cap,
-	       &TmpCap, sizeof(IEEEtypes_CapInfo_t));
+	       &TmpCap, sizeof(struct IEEEtypes_CapInfo));
 
       done:
 	LEAVE();
@@ -1270,12 +1270,12 @@ int wlan_ret_802_11_associate(wlan_private * priv,
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 	union iwreq_data wrqu;
-	IEEEtypes_AssocRsp_t *pAssocRsp;
+	struct IEEEtypes_AssocRsp *pAssocRsp;
 	struct bss_descriptor *pBSSDesc;
 
 	ENTER();
 
-	pAssocRsp = (IEEEtypes_AssocRsp_t *) & resp->params;
+	pAssocRsp = (struct IEEEtypes_AssocRsp *) & resp->params;
 
 	if (pAssocRsp->StatusCode) {
 

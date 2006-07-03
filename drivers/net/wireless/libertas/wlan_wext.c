@@ -4484,8 +4484,8 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				int data[16];
 
 				struct HostCmd_DS_802_11_LED_CTRL ctrl;
-				MrvlIEtypes_LedGpio_t *gpio =
-				    (MrvlIEtypes_LedGpio_t *) ctrl.data;
+				struct MrvlIEtypes_LedGpio *gpio =
+				    (struct MrvlIEtypes_LedGpio *) ctrl.data;
 
 				memset(&ctrl, 0, sizeof(ctrl));
 				if (wrq->u.data.length > MAX_LEDS * 2)

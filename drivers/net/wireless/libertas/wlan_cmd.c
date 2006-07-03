@@ -1653,9 +1653,9 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 	case HostCmd_CMD_802_11_LED_GPIO_CTRL:
 		{
-			MrvlIEtypes_LedGpio_t *gpio =
-			    (MrvlIEtypes_LedGpio_t *) CmdPtr->params.ledgpio.
-			    data;
+			struct MrvlIEtypes_LedGpio *gpio =
+			    (struct MrvlIEtypes_LedGpio*)
+			    CmdPtr->params.ledgpio.data;
 
 			memmove(&CmdPtr->params.ledgpio,
 				pdata_buf,

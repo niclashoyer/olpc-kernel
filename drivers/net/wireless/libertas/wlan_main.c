@@ -242,7 +242,7 @@ static int wlan_open(struct net_device *dev)
 		return WLAN_STATUS_FAILURE;
 	}
 
-	priv->open = TRUE;
+	priv->open = 1;
 
 	if (adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		netif_carrier_on(priv->wlan_dev.netdev);
@@ -269,7 +269,7 @@ static int wlan_close(struct net_device *dev)
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
 
-	priv->open = FALSE;
+	priv->open = 0;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -475,7 +475,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 
 	ENTER();
 
-	memset(Adapter->CurrentAddr, 0, MRVDRV_ETH_ADDR_LEN);
+	memset(Adapter->CurrentAddr, 0, ETH_ALEN);
 
 	/* dev->dev_addr is 8 bytes */
 	HEXDUMP("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
@@ -951,7 +951,7 @@ static int wlan_remove_card(void *card)
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
 
-	Adapter->SurpriseRemoved = TRUE;
+	Adapter->SurpriseRemoved = 1;
 
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1052,7 +1052,7 @@ int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
 			       region);
 			return WLAN_STATUS_FAILURE;
 		}
-		Adapter->region_channel[i].Valid = TRUE;
+		Adapter->region_channel[i].Valid = 1;
 		Adapter->region_channel[i].Region = region;
 		Adapter->region_channel[i].Band = band;
 		i++;

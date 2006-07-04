@@ -236,7 +236,7 @@ static int if_usb_probe(struct usb_interface *intf,
 				       "Rx URB allocation failed\n");
 				goto dealloc;
 			}
-			usb_cardp->rx_urb_recall = FALSE;
+			usb_cardp->rx_urb_recall = 0;
 
 			usb_cardp->bulk_in_size =
 			    endpoint->wMaxPacketSize;
@@ -327,7 +327,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	 *  Free all the URB's allocated 
 	 */
 	if (!Adapter->SurpriseRemoved) {
-		Adapter->SurpriseRemoved = TRUE;
+		Adapter->SurpriseRemoved = 1;
 	}
 
 	/* Unlink and free urb */
@@ -507,16 +507,16 @@ static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs)
 		PRINTM(INFO, "FW received Blk with correct CRC\n");
 		PRINTM(INFO, "FW received Blk SeqNum = %d\n",
 		       SyncFWHeader->SeqNum);
-		cardp->CRC_OK = TRUE;
+		cardp->CRC_OK = 1;
 	} else {
 		PRINTM(INFO, "FW received Blk with CRC error\n");
-		cardp->CRC_OK = FALSE;
+		cardp->CRC_OK = 0;
 	}
 
 	kfree_skb(skb);
 
 	if (cardp->FWFinalBlk) {
-		cardp->FwDnldOver = TRUE;
+		cardp->FwDnldOver = 1;
 		goto exit;
 	}
 
@@ -571,7 +571,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	} else if (urb->status) {
 		if (!cardp->rx_urb_recall) {
 			PRINTM(INFO, "Card Is Removed\n");
-			priv->adapter->SurpriseRemoved = TRUE;
+			priv->adapter->SurpriseRemoved = 1;
 			// Wake up main thread to handle card removal.
 			if_usb_interrupt(priv, 0, 0);
 		}
@@ -949,7 +949,7 @@ int if_prog_firmware(wlan_private * priv)
 		PRINTM(INFO, "Donwloading FW JUMP BLOCK\n");
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
-		cardp->FWFinalBlk = TRUE;
+		cardp->FWFinalBlk = 1;
 	}
 
 	PRINTM(INFO, "The firmware download is done size is %d\n",
@@ -975,15 +975,15 @@ int sbi_prog_firmware(wlan_private * priv)
 	ENTER();
 
 restart:
-	priv->adapter->fw_ready = FALSE;
+	priv->adapter->fw_ready = 0;
 
 	cardp->TotalBytes = 0;
 	cardp->FwLastBlkSent = 0;
-	cardp->CRC_OK = TRUE;
-	cardp->FwDnldOver = FALSE;
+	cardp->CRC_OK = 1;
+	cardp->FwDnldOver = 0;
 	cardp->FWSeqNum = -1;
 	cardp->TotalBytes = 0;
-	cardp->FWFinalBlk = FALSE;
+	cardp->FWFinalBlk = 0;
 
 	if_prog_firmware(priv);
 
@@ -1013,7 +1013,7 @@ restart:
 	/* Delay 200 ms to waiting for the FW ready */
 	msleep_interruptible(200);
 
-	priv->adapter->fw_ready = TRUE;
+	priv->adapter->fw_ready = 1;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1078,7 +1078,7 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	usb_kill_urb(cardp->tx_urb);
 	usb_kill_urb(cardp->rx_urb);
 
-	cardp->rx_urb_recall = TRUE;
+	cardp->rx_urb_recall = 1;
 
 	LEAVE();
 	return 0;
@@ -1090,7 +1090,7 @@ static int if_usb_resume(struct usb_interface *intf)
 
 	ENTER();
 
-	cardp->rx_urb_recall = FALSE;
+	cardp->rx_urb_recall = 0;
 
 	if_usb_submit_rx_urb(cardp->priv);
 

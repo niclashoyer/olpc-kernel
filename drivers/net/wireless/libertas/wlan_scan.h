@@ -77,7 +77,7 @@ struct wlan_scan_cmd_config {
     /**
      *  @brief Specific BSSID used to filter scan results in the firmware
      */
-	u8 specificBSSID[MRVDRV_ETH_ADDR_LEN];
+	u8 specificBSSID[ETH_ALEN];
 
     /**
      *  @brief Length of TLVs sent in command starting at tlvBuffer
@@ -146,7 +146,7 @@ struct wlan_ioctl_user_scan_cfg {
     /**
      *  @brief BSSID filter sent in the firmware command to limit the results
      */
-	u8 specificBSSID[MRVDRV_ETH_ADDR_LEN];
+	u8 specificBSSID[ETH_ALEN];
 
     /**
      *  @brief SSID filter sent in the firmware command to limit the results

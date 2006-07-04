@@ -88,7 +88,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	ENTER();
 
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
-		HEXDUMP("TX packet: ", skb->data, MIN(skb->len, 100));
+		HEXDUMP("TX packet: ", skb->data, min(skb->len, 100));
 
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
 		PRINTM(INFO, "Tx Error: Bad skb length %d : %d\n",
@@ -102,7 +102,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	pLocalTxPD->TxPacketLength = skb->len;
 
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
-		if (TRUE == CheckLastPacketIndication(priv)) {
+		if (CheckLastPacketIndication(priv)) {
 			Adapter->TxLockFlag = 1;
 			pLocalTxPD->PowerMgmt =
 			    MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
@@ -136,11 +136,9 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	}
 	/* copy destination address from 802.3 or 802.11 header */
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
-		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr + 4,
-		       MRVDRV_ETH_ADDR_LEN);
+		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr + 4, ETH_ALEN);
 	else
-		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr,
-		       MRVDRV_ETH_ADDR_LEN);
+		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr, ETH_ALEN);
 
 	HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(struct TxPD));
 
@@ -234,7 +232,7 @@ int wlan_process_tx(wlan_private * priv, struct sk_buff *skb)
 
 	ENTER();
 
-	HEXDUMP("TX Data", skb->data, MIN(skb->len, 100));
+	HEXDUMP("TX Data", skb->data, min(skb->len, 100));
 
 	if (priv->wlan_dev.dnld_sent) {
 		PRINTM(MSG, "TX Error: dnld_sent = %d, not sending\n",
@@ -272,7 +270,7 @@ int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
 
 	ENTER();
 
-	if (priv->adapter->SurpriseRemoved == TRUE) {
+	if (priv->adapter->SurpriseRemoved) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -313,7 +311,7 @@ int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
 u8 CheckLastPacketIndication(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	u8 ret = FALSE;
+	u8 ret = 0;
 	if (Adapter->sleep_period.period == 0)
 		goto done;
       done:
@@ -345,7 +343,7 @@ void SendTxFeedback(wlan_private * priv)
 
 	if ((Adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr,
-			MIN(Adapter->CurrentTxSkb->len, 100));
+			min(Adapter->CurrentTxSkb->len, 100));
 
 	txfail = (status >> 24);
 

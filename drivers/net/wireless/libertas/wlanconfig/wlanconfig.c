@@ -90,10 +90,6 @@ typedef long		s32;
 #include	"wlan_wext.h"
 #include	"wlanconfig.h"
 
-#ifndef MIN
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-#endif /* MIN */
-
 enum COMMANDS {
 	CMD_HOSTCMD,
 	CMD_RDMAC,
@@ -581,7 +577,7 @@ static int wlan_get_hostcmd_data(FILE *fp, int *ln, u8 *buf, u16 *size)
 			}
 			*pos3 = '\0';
 			memset(buf, 0, len);
-			memmove(buf, pos2, MIN(strlen(pos2),len));
+			memmove(buf, pos2, min(strlen(pos2),len));
 			buf += len;
 		}
 		else if (*pos2 == '\'') {
@@ -1292,7 +1288,7 @@ static int process_setuserscan(int argc, char *argv[])
     char chanScratch[10];
     char* pScratch;
     int tmpIdx;
-	unsigned int mac[MRVDRV_ETH_ADDR_LEN];
+	unsigned int mac[ETH_ALEN];
     int scanTime;
 
     memset(&scanReq, 0x00, sizeof(scanReq));

@@ -92,7 +92,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	/*
 	 * Read MAC address from HW
 	 */
-	memset(adapter->CurrentAddr, 0xff, MRVDRV_ETH_ADDR_LEN);
+	memset(adapter->CurrentAddr, 0xff, ETH_ALEN);
 
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
@@ -182,11 +182,11 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	/* ATIM params */
 	Adapter->AtimWindow = 0;
-	Adapter->ATIMEnabled = FALSE;
+	Adapter->ATIMEnabled = 0;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
 	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;
-	memset(Adapter->CurrentAddr, 0xff, MRVDRV_ETH_ADDR_LEN);
+	memset(Adapter->CurrentAddr, 0xff, ETH_ALEN);
 
 	/* Status variables */
 	Adapter->HardwareStatus = WlanHardwareStatusInitializing;
@@ -219,19 +219,19 @@ static void wlan_init_adapter(wlan_private * priv)
 	memset(&Adapter->CurBssParams, 0, sizeof(Adapter->CurBssParams));
 
 	/* PnP and power profile */
-	Adapter->SurpriseRemoved = FALSE;
+	Adapter->SurpriseRemoved = 0;
 
 	Adapter->CurrentPacketFilter =
 	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
 	Adapter->RadioOn = RADIO_ON;
 #ifdef REASSOCIATION
-	Adapter->Reassoc_on = TRUE;
+	Adapter->Reassoc_on = 1;
 #endif				/* REASSOCIATION */
 	Adapter->TxAntenna = RF_ANTENNA_2;
 	Adapter->RxAntenna = RF_ANTENNA_AUTO;
 
-	Adapter->Is_DataRate_Auto = TRUE;
+	Adapter->Is_DataRate_Auto = 1;
 	Adapter->BeaconPeriod = MRVDRV_BEACON_INTERVAL;
 
 	// set default value of capInfo.
@@ -247,12 +247,12 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->ListenInterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
 
 	Adapter->PSState = PS_STATE_FULL_POWER;
-	Adapter->NeedToWakeup = FALSE;
+	Adapter->NeedToWakeup = 0;
 	Adapter->LocalListenInterval = 0;	/* default value in firmware will be used */
 
 	Adapter->DataRate = 0;	// Initially indicate the rate as auto 
 
-	Adapter->adhoc_grate_enabled = FALSE;
+	Adapter->adhoc_grate_enabled = 0;
 
 	Adapter->IntCounter = Adapter->IntCounterSaved = 0;
 
@@ -388,7 +388,7 @@ void command_timer_fn(unsigned long data)
 	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
 	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
-	QueueCmd(Adapter, pTempNode, FALSE);
+	QueueCmd(Adapter, pTempNode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 

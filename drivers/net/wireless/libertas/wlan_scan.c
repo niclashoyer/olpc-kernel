@@ -83,7 +83,7 @@ Change Log:
 #ifdef DISCARD_BAD_SSID
 #define CHECK_SSID_IS_VALID(x) ssid_valid(&bssidEntry.Ssid)
 #else
-#define CHECK_SSID_IS_VALID(x) TRUE
+#define CHECK_SSID_IS_VALID(x) 1 
 #endif
 
 /**
@@ -248,11 +248,11 @@ static u8 ssid_valid(struct WLAN_802_11_SSID *pSsid)
 
 	for (ssidIdx = 0; ssidIdx < pSsid->SsidLength; ssidIdx++) {
 		if (!isprint(pSsid->Ssid[ssidIdx])) {
-			return FALSE;
+			return 0;
 		}
 	}
 
-	return TRUE;
+	return 1;
 }
 
 /**
@@ -275,7 +275,7 @@ static void wlan_scan_process_results(wlan_private * priv)
 	int foundCurrent;
 	int i;
 
-	foundCurrent = FALSE;
+	foundCurrent = 0;
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		/* try to find the current BSSID in the new scan list */
@@ -284,8 +284,8 @@ static void wlan_scan_process_results(wlan_private * priv)
 				     &Adapter->CurBssParams.ssid) &&
 			    !memcmp(Adapter->CurBssParams.bssid,
 				    Adapter->ScanTable[i].MacAddress,
-				    MRVDRV_ETH_ADDR_LEN)) {
-				foundCurrent = TRUE;
+				    ETH_ALEN)) {
+				foundCurrent = 1;
 			}
 		}
 
@@ -393,20 +393,20 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 				    wlan_cpu_to_le16
 				    (MRVDRV_PASSIVE_SCAN_CHAN_TIME);
 				scanChanList[chanIdx].ChanScanMode.PassiveScan =
-				    TRUE;
+				    1;
 			} else {
 				scanChanList[chanIdx].MaxScanTime =
 				    wlan_cpu_to_le16
 				    (MRVDRV_ACTIVE_SCAN_CHAN_TIME);
 				scanChanList[chanIdx].ChanScanMode.PassiveScan =
-				    FALSE;
+				    0;
 			}
 
 			scanChanList[chanIdx].ChanNumber = cfp->Channel;
 
 			if (filteredScan) {
 				scanChanList[chanIdx].ChanScanMode.
-				    DisableChanFilt = TRUE;
+				    DisableChanFilt = 1;
 			}
 		}
 	}
@@ -496,13 +496,13 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 	/* Initialize the scan as un-filtered by firmware, set to TRUE below if
 	 *   a SSID or BSSID filter is sent in the command
 	 */
-	*pFilteredScan = FALSE;
+	*pFilteredScan = 0; 
 
 	/* Initialize the scan as not being only on the current channel.  If
 	 *   the channel list is customized, only contains one channel, and
 	 *   is the active channel, this is set true and data flow is not halted.
 	 */
-	*pScanCurrentOnly = FALSE;
+	*pScanCurrentOnly = 0;
 
 	if (pUserScanIn) {
 
@@ -545,7 +545,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 		if (ssidLen || (memcmp(pScanCfgOut->specificBSSID,
 				       &zeroMac, sizeof(zeroMac)) != 0)) {
 			*pMaxChanPerScan = MRVDRV_MAX_CHANNELS_PER_SCAN;
-			*pFilteredScan = TRUE;
+			*pFilteredScan = 1;
 		}
 	} else {
 		pScanCfgOut->bssType = Adapter->ScanMode;
@@ -593,10 +593,10 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 
 			if (scanType == HostCmd_SCAN_TYPE_PASSIVE) {
 				(pScanChanList +
-				 chanIdx)->ChanScanMode.PassiveScan = TRUE;
+				 chanIdx)->ChanScanMode.PassiveScan = 1;
 			} else {
 				(pScanChanList +
-				 chanIdx)->ChanScanMode.PassiveScan = FALSE;
+				 chanIdx)->ChanScanMode.PassiveScan = 0;
 			}
 
 			if (pUserScanIn->chanList[chanIdx].scanTime) {
@@ -620,7 +620,7 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 		if ((chanIdx == 1) && (pUserScanIn->chanList[0].chanNumber
 				       ==
 				       priv->adapter->CurBssParams.channel)) {
-			*pScanCurrentOnly = TRUE;
+			*pScanCurrentOnly = 1;
 			PRINTM(INFO, "Scan: Scanning current channel only");
 		}
 
@@ -692,7 +692,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		pChanTlvOut->Header.Len = 0;
 		scanBand = pTmpChan->RadioType;
 		pStartChan = pTmpChan;
-		doneEarly = FALSE;
+		doneEarly = 0;
 
 		/* Construct the Channel TLV for the scan command.  Continue to
 		 *  insert channel TLVs until:
@@ -735,7 +735,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			/* Increment the index to the channel tlv we are constructing */
 			tlvIdx++;
 
-			doneEarly = FALSE;
+			doneEarly = 0;
 
 			/* Stop the loop if the *current* channel is in the 1,6,11 set
 			 *   and we are not filtering on a BSSID or SSID.
@@ -743,7 +743,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			if (!filteredScan && (pTmpChan->ChanNumber == 1
 					      || pTmpChan->ChanNumber == 6
 					      || pTmpChan->ChanNumber == 11)) {
-				doneEarly = TRUE;
+				doneEarly = 1;
 			}
 
 			/* Increment the tmp pointer to the next channel to be scanned */
@@ -756,7 +756,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			if (!filteredScan && (pTmpChan->ChanNumber == 1
 					      || pTmpChan->ChanNumber == 6
 					      || pTmpChan->ChanNumber == 11)) {
-				doneEarly = TRUE;
+				doneEarly = 1;
 			}
 		}
 
@@ -807,7 +807,7 @@ static int wlan_scan_networks(wlan_private * priv,
 	memset(scanChanList, 0x00, sizeof(scanChanList));
 	memset(&scanCfgOut, 0x00, sizeof(scanCfgOut));
 
-	keepPreviousScan = FALSE;
+	keepPreviousScan = 0;
 
 	wlan_scan_setup_scan_config(priv,
 				    pUserScanIn,
@@ -821,7 +821,7 @@ static int wlan_scan_networks(wlan_private * priv,
 		keepPreviousScan = pUserScanIn->keepPreviousScan;
 	}
 
-	if (keepPreviousScan == FALSE) {
+	if (!keepPreviousScan) {
 		memset(Adapter->ScanTable, 0x00,
 		       sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST);
 		Adapter->NumInScanTable = 0;
@@ -1002,7 +1002,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	ENTER();
 
-	foundDataRateIE = FALSE;
+	foundDataRateIE = 0;
 	rateSize = 0;
 	beaconSize = 0;
 
@@ -1034,14 +1034,14 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	pwpa_supplicant = &pBSSEntry->wpa_supplicant;
 	pwpa2_supplicant = &pBSSEntry->wpa2_supplicant;
 
-	memcpy(pBSSEntry->MacAddress, pCurrentPtr, MRVDRV_ETH_ADDR_LEN);
+	memcpy(pBSSEntry->MacAddress, pCurrentPtr, ETH_ALEN);
 	PRINTM(INFO, "InterpretIE: AP MAC Addr-%x:%x:%x:%x:%x:%x\n",
 	       pBSSEntry->MacAddress[0], pBSSEntry->MacAddress[1],
 	       pBSSEntry->MacAddress[2], pBSSEntry->MacAddress[3],
 	       pBSSEntry->MacAddress[4], pBSSEntry->MacAddress[5]);
 
-	pCurrentPtr += MRVDRV_ETH_ADDR_LEN;
-	bytesLeftForCurrentBeacon -= MRVDRV_ETH_ADDR_LEN;
+	pCurrentPtr += ETH_ALEN;
+	bytesLeftForCurrentBeacon -= ETH_ALEN;
 
 	if (bytesLeftForCurrentBeacon < 12) {
 		PRINTM(INFO, "InterpretIE: Not enough bytes left\n");
@@ -1128,7 +1128,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			memmove(pBSSEntry->SupportedRates, (pCurrentPtr + 2),
 				elemLen);
 			rateSize = elemLen;
-			foundDataRateIE = TRUE;
+			foundDataRateIE = 1;
 			break;
 
 		case EXTRA_IE:
@@ -1233,7 +1233,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 			if (!memcmp(pIe->oui, oui01, sizeof(oui01))) {
 				pwpa_supplicant->Wpa_ie_len
-				    = MIN(elemLen + IE_ID_LEN_FIELDS_BYTES,
+				    = min(elemLen + IE_ID_LEN_FIELDS_BYTES,
 					  sizeof(pwpa_supplicant->Wpa_ie));
 				memcpy(pwpa_supplicant->Wpa_ie,
 				       pCurrentPtr,
@@ -1245,7 +1245,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case WPA2_IE:
 			pIe = (struct IE_WPA *)pCurrentPtr;
 			pwpa2_supplicant->Wpa_ie_len
-			    = MIN(elemLen + IE_ID_LEN_FIELDS_BYTES,
+			    = min(elemLen + IE_ID_LEN_FIELDS_BYTES,
 				  sizeof(pwpa2_supplicant->Wpa_ie));
 			memcpy(pwpa2_supplicant->Wpa_ie,
 			       pCurrentPtr, pwpa2_supplicant->Wpa_ie_len);
@@ -1704,7 +1704,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 			continue;
 		}
 
-		if (ssid_valid(&Adapter->ScanTable[i].Ssid) == FALSE) {
+		if (!ssid_valid(&Adapter->ScanTable[i].Ssid)) {
 			continue;
 		}
 
@@ -2069,7 +2069,7 @@ int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	if (copy_from_user(&scanReq,
 			   wrq->u.data.pointer,
-			   MIN(wrq->u.data.length, sizeof(scanReq))) != 0) {
+			   min(wrq->u.data.length, sizeof(scanReq))) != 0) {
 		/* copy_from_user failed  */
 		PRINTM(INFO, "SetUserScan: copy from user failed\n");
 		retcode = -EFAULT;
@@ -2340,7 +2340,7 @@ int wlan_extscan_ioctl(wlan_private * priv, struct ifreq *req)
 		LEAVE();
 		return -EFAULT;
 	}
-	SendSpecificSSIDScan(priv, &Ext_Scan_SSID, TRUE);
+	SendSpecificSSIDScan(priv, &Ext_Scan_SSID, 1);
 
 	memset(&wrqu, 0, sizeof(union iwreq_data));
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);

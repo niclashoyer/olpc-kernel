@@ -169,12 +169,12 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstChan, u8 NoOfChan, u8 * chan)
 		/*if beyond the boundary */
 		if (i + NoOfChan < cfp_no) {
 			*chan = (cfp + i + NoOfChan)->Channel;
-			return TRUE;
+			return 1;
 		}
 	}
 
 	LEAVE();
-	return FALSE;
+	return 0;
 }
 
 /** 
@@ -198,13 +198,13 @@ u8 wlan_channel_known_11d(u8 chan,
 		if (chan == chanPwr[i].chan) {
 			PRINTM(INFO, "11D: Found Chan:%d\n", chan);
 			LEAVE();
-			return TRUE;
+			return 1;
 		}
 	}
 
 	PRINTM(INFO, "11D: Not Find Chan:%d\n", chan);
 	LEAVE();
-	return FALSE;
+	return 0;
 }
 
 /** 
@@ -373,23 +373,23 @@ u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 	ENTER();
 
 	if ((cfp = wlan_get_region_cfp_table(region, band, &cfp_no)) == NULL) {
-		return FALSE;
+		return 0;
 	}
 
 	for (idx = 0; idx < cfp_no; idx++) {
 		if (chan == (cfp + idx)->Channel) {
 			/* If Mrvl Chip Supported? */
 			if ((cfp + idx)->Unsupported) {
-				return FALSE;
+				return 0;
 			} else {
-				return TRUE;
+				return 1;
 			}
 		}
 	}
 
 	/*chan is not in the region table */
 	LEAVE();
-	return FALSE;
+	return 0;
 }
 
 /** 
@@ -463,8 +463,7 @@ int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
 		for (i = 0; idx < MAX_NO_OF_CHAN && i < NoOfChan; i++) {
 			/*step4: channel is supported? */
 
-			if (wlan_get_chan_11d(band, firstChan, i, &curChan)
-			    == FALSE) {
+			if (!wlan_get_chan_11d(band, firstChan, i, &curChan)) {
 				/* Chan is not found in UN table */
 				PRINTM(INFO, "chan is not supported: %d \n", i);
 				break;
@@ -636,7 +635,7 @@ int wlan_set_universaltable(wlan_private * priv, u8 band)
 		       Adapter->universal_channel[i].NrCFP);
 
 		Adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
-		Adapter->universal_channel[i].Valid = TRUE;
+		Adapter->universal_channel[i].Valid = 1;
 		Adapter->universal_channel[i].Region = UNIVERSAL_REGION_CODE;
 		Adapter->universal_channel[i].Band = band;
 		i++;

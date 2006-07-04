@@ -56,10 +56,10 @@ static u8 Is_Command_Allowed_In_PS(u16 Command)
 
 	for (i = 0; i < count; i++) {
 		if (Command == wlan_cpu_to_le16(Commands_Allowed_In_PS[i]))
-			return TRUE;
+			return 1;
 	}
 
-	return FALSE;
+	return 0;
 }
 
 /** 
@@ -1203,7 +1203,7 @@ void QueueCmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail)
 		struct HostCmd_DS_802_11_PS_MODE *psm = &CmdPtr->params.psmode;
 		if (psm->Action == HostCmd_SubCmd_Exit_PS) {
 			if (Adapter->PSState != PS_STATE_FULL_POWER)
-				addtail = FALSE;
+				addtail = 0;
 		}
 	}
 
@@ -1283,7 +1283,7 @@ static int DownloadCommandToStation(wlan_private * priv,
 
 	Command = wlan_cpu_to_le16(CmdPtr->Command);
 
-	CmdNode->CmdWaitQWoken = FALSE;
+	CmdNode->CmdWaitQWoken = 0;
 	CmdSize = wlan_cpu_to_le16(CmdSize);
 
 	ret = sbi_host_to_card(priv, MVMS_CMD, (u8 *) CmdPtr, CmdSize);
@@ -1722,9 +1722,9 @@ int PrepareAndSendCommand(wlan_private * priv,
 		goto done;
 	}
 
-	CmdNode->CmdWaitQWoken = FALSE;
+	CmdNode->CmdWaitQWoken = 0;
 
-	QueueCmd(Adapter, CmdNode, TRUE);
+	QueueCmd(Adapter, CmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	sbi_reenable_host_interrupt(priv, 0x00);
@@ -1903,7 +1903,7 @@ void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode)
 
 	if (!pTempNode)
 		return;
-	pTempNode->CmdWaitQWoken = TRUE;
+	pTempNode->CmdWaitQWoken = 1;
 	wake_up_interruptible(&pTempNode->cmdwait_q);
 	pTempNode->Status = 0;
 	pTempNode->cmd_oid = (u32) 0;
@@ -2022,7 +2022,7 @@ int ExecuteNextCommand(wlan_private * priv)
 				    ) {
 					/* w/ new scheme, it will not reach here.
 					   since it is blocked in main_thread. */
-					Adapter->NeedToWakeup = TRUE;
+					Adapter->NeedToWakeup = 1;
 				} else
 					PSWakeup(priv, 0);
 
@@ -2057,7 +2057,7 @@ int ExecuteNextCommand(wlan_private * priv)
 					       "EXEC_NEXT_CMD: Ignore ExitPS cmd in sleep\n");
 					list_del((struct list_head *)CmdNode);
 					CleanupAndInsertCmd(priv, CmdNode);
-					Adapter->NeedToWakeup = TRUE;
+					Adapter->NeedToWakeup = 1;
 
 					ret = WLAN_STATUS_SUCCESS;
 					goto done;

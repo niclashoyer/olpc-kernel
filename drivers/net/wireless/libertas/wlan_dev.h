@@ -94,7 +94,7 @@ struct wlan_802_11_security {
 struct current_bss_params {
 	struct bss_descriptor BSSDescriptor;
 	/** bssid */
-	u8 bssid[MRVDRV_ETH_ADDR_LEN];
+	u8 bssid[ETH_ALEN];
 	/** ssid */
 	struct WLAN_802_11_SSID ssid;
 
@@ -235,7 +235,7 @@ struct _wlan_adapter {
 
 	struct WLAN_802_11_SSID AttemptedSSIDBeforeScan;
 	struct WLAN_802_11_SSID PreviousSSID;
-	u8 PreviousBSSID[MRVDRV_ETH_ADDR_LEN];
+	u8 PreviousBSSID[ETH_ALEN];
 
 	struct bss_descriptor *ScanTable;
 	u32 NumInScanTable;
@@ -258,9 +258,8 @@ struct _wlan_adapter {
 	u8 ATIMEnabled;
 
 	/** MAC address information */
-	u8 CurrentAddr[MRVDRV_ETH_ADDR_LEN];
-	u8 MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE]
-	    [MRVDRV_ETH_ADDR_LEN];
+	u8 CurrentAddr[ETH_ALEN];
+	u8 MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE][ETH_ALEN];
 	u32 NumOfMulticastMACAddr;
 
 	/** 802.11 statistics */

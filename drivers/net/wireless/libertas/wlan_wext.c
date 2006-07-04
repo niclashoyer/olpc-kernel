@@ -338,7 +338,7 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
-		SendSpecificSSIDScan(priv, &curAdhocSsid, FALSE);
+		SendSpecificSSIDScan(priv, &curAdhocSsid, 0);
 
 		// find out the BSSID that matches the current SSID 
 		i = FindSSIDInList(Adapter, &curAdhocSsid, NULL,
@@ -789,7 +789,7 @@ static int reassociation_on(wlan_private * priv)
 
 	ENTER();
 
-	Adapter->Reassoc_on = TRUE;
+	Adapter->Reassoc_on = 1;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -809,7 +809,7 @@ static int reassociation_off(wlan_private * priv)
 
 	del_timer(&Adapter->reassoc_timer);
 
-	Adapter->Reassoc_on = FALSE;
+	Adapter->Reassoc_on = 0;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1656,7 +1656,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	struct chan_freq_power *cfp;
 	u8 rates[WLAN_SUPPORTED_RATES];
 
-	u8 flag = FALSE;
+	u8 flag = 0;
 
 	ENTER();
 
@@ -1669,7 +1669,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	memset(rates, 0, sizeof(rates));
 	range->num_bitrates = get_active_data_rates(Adapter, rates);
 
-	for (i = 0; i < MIN(range->num_bitrates, IW_MAX_BITRATES) && rates[i];
+	for (i = 0; i < min(range->num_bitrates, IW_MAX_BITRATES) && rates[i];
 	     i++) {
 		range->bitrate[i] = (rates[i] & 0x7f) * 500000;
 	}
@@ -1705,7 +1705,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 			range->freq[range->num_frequency].e = 1;
 			range->num_frequency++;
 		}
-		flag = TRUE;
+		flag = 1;
 	}
 	if (!flag) {
 		for (j = 0; (range->num_frequency < IW_MAX_FREQUENCIES)
@@ -2520,12 +2520,12 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req,
 
 	PRINTM(INFO, "HOSTCMD Command: 0x%04x Size: %d SeqNum: %d\n",
 	       pCmdPtr->Command, pCmdPtr->Size, pCmdPtr->SeqNum);
-	HEXDUMP("Command Data", (u8 *) (pCmdPtr), MIN(32, pCmdPtr->Size));
+	HEXDUMP("Command Data", (u8 *) (pCmdPtr), min(32, pCmdPtr->Size));
 	PRINTM(INFO, "Copying data from : (user)0x%p -> 0x%p(driver)\n",
 	       req->ifr_data, pCmdPtr);
 
-	pCmdNode->CmdWaitQWoken = FALSE;
-	QueueCmd(Adapter, pCmdNode, TRUE);
+	pCmdNode->CmdWaitQWoken = 0;
+	QueueCmd(Adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
@@ -2587,7 +2587,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 	if (wrq->u.data.length) {
 		if (copy_from_user
 		    (data, wrq->u.data.pointer,
-		     MIN(wrq->u.data.length, 4) * sizeof(int))) {
+		     min(wrq->u.data.length, 4) * sizeof(int))) {
 			PRINTM(INFO, "Copy from user failed\n");
 			return -EFAULT;
 		}
@@ -2848,7 +2848,7 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 	switch (Adapter->InfrastructureMode) {
 	case Wlan802_11IBSS:
 		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			if (Adapter->AdhocCreate == TRUE)
+			if (Adapter->AdhocCreate)
 				memcpy(&status, "AdhocStarted", sizeof(status));
 			else
 				memcpy(&status, "AdhocJoined", sizeof(status));
@@ -3054,20 +3054,20 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 		       Adapter->Wpa_ie[0]);
 		HEXDUMP("Wpa_ie", Adapter->Wpa_ie, Adapter->Wpa_ie_len);
 		if (Adapter->Wpa_ie[0] == WPA_IE)
-			Adapter->SecInfo.WPAEnabled = TRUE;
+			Adapter->SecInfo.WPAEnabled = 1;
 		else if (Adapter->Wpa_ie[0] == WPA2_IE)
-			Adapter->SecInfo.WPA2Enabled = TRUE;
+			Adapter->SecInfo.WPA2Enabled = 1;
 		else {
-			Adapter->SecInfo.WPAEnabled = FALSE;
-			Adapter->SecInfo.WPA2Enabled = FALSE;
+			Adapter->SecInfo.WPAEnabled = 0;
+			Adapter->SecInfo.WPA2Enabled = 0;
 		}
 	} else {
 		memset(Adapter->Wpa_ie, 0, sizeof(Adapter->Wpa_ie));
 		Adapter->Wpa_ie_len = wrq->u.data.length;
 		PRINTM(INFO, "Reset Wpa_ie_len=%d IE=%#x\n",
 		       Adapter->Wpa_ie_len, Adapter->Wpa_ie[0]);
-		Adapter->SecInfo.WPAEnabled = FALSE;
-		Adapter->SecInfo.WPA2Enabled = FALSE;
+		Adapter->SecInfo.WPAEnabled = 0;
+		Adapter->SecInfo.WPA2Enabled = 0;
 	}
 
 	// enable/disable RSN in firmware if WPA is enabled/disabled
@@ -3098,10 +3098,10 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 	PRINTM(INFO, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
 	switch (data) {
 	case CMD_ENABLED:
-		Adapter->Prescan = TRUE;
+		Adapter->Prescan = 1;
 		break;
 	case CMD_DISABLED:
-		Adapter->Prescan = FALSE;
+		Adapter->Prescan = 0;
 		break;
 	default:
 		break;
@@ -3259,7 +3259,7 @@ static void adjust_mtu(wlan_private * priv)
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)
 		mtu_increment += max(sizeof(struct TxRadiotapHdr),
 				     sizeof(struct RxRadiotapHdr));
-	priv->wlan_dev.netdev->mtu = MRVDRV_MAXIMUM_ETH_PACKET_SIZE
+	priv->wlan_dev.netdev->mtu = ETH_FRAME_LEN
 	    - sizeof(struct EthII_Hdr)
 	    + mtu_increment;
 }
@@ -3437,7 +3437,7 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 	} else {
 		if (copy_to_user(wrq->u.data.pointer,
 				 &tsfVal,
-				 MIN(wrq->u.data.length,
+				 min(wrq->u.data.length,
 				     sizeof(tsfVal))) != 0) {
 
 			PRINTM(INFO, "IOCTL: Get TSF; Copy to user failed\n");
@@ -3675,7 +3675,7 @@ static int wlan_sleep_params_ioctl(wlan_private * priv, struct iwreq *wrq)
 	memset(&sp, 0, sizeof(sp));
 
 	if (copy_from_user(&sp, wrq->u.data.pointer,
-			   MIN(sizeof(sp), wrq->u.data.length))) {
+			   min(sizeof(sp), wrq->u.data.length))) {
 		PRINTM(INFO, "Copy from user failed\n");
 		return -EFAULT;
 	}
@@ -3750,7 +3750,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	memset(buf, 0, sizeof(buf));
 
-	if (copy_from_user(buf, wrq->u.data.pointer, MIN(sizeof(buf),
+	if (copy_from_user(buf, wrq->u.data.pointer, min(sizeof(buf),
 							 wrq->u.data.length))) {
 		PRINTM(INFO, "Copy from user failed\n");
 		return -EFAULT;
@@ -3812,7 +3812,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	memset(buf, 0, sizeof(buf));
 
-	if (copy_from_user(buf, wrq->u.data.pointer, MIN(sizeof(buf),
+	if (copy_from_user(buf, wrq->u.data.pointer, min(sizeof(buf),
 							 wrq->u.data.length))) {
 		PRINTM(INFO, "Copy from user failed\n");
 		return -EFAULT;
@@ -3886,10 +3886,10 @@ static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 	data1 = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 	switch (data1) {
 	case 0:
-		Adapter->adhoc_grate_enabled = FALSE;
+		Adapter->adhoc_grate_enabled = 0;
 		break;
 	case 1:
-		Adapter->adhoc_grate_enabled = TRUE;
+		Adapter->adhoc_grate_enabled = 1;
 		break;
 	case 2:
 		break;
@@ -4102,7 +4102,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_SET_ATIM_WINDOW:
 			Adapter->AtimWindow =
 			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			Adapter->AtimWindow = MIN(Adapter->AtimWindow, 50);
+			Adapter->AtimWindow = min(Adapter->AtimWindow, 50);
 			break;
 		case WLANSETBCNAVG:
 			Adapter->bcn_avg_factor =
@@ -4847,7 +4847,7 @@ int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 
 	if (vwrq->value == -1) {
 		action = HostCmd_ACT_SET_TX_AUTO;	// Auto
-		Adapter->Is_DataRate_Auto = TRUE;
+		Adapter->Is_DataRate_Auto = 1;
 		Adapter->DataRate = 0;
 	} else {
 		if (vwrq->value % 100000) {
@@ -4874,7 +4874,7 @@ int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 
 		Adapter->DataRate = data_rate;
 		action = HostCmd_ACT_SET_TX_FIX_RATE;
-		Adapter->Is_DataRate_Auto = FALSE;
+		Adapter->Is_DataRate_Auto = 0;
 	}
 
 	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_DATA_RATE,
@@ -5161,7 +5161,7 @@ int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 
 	/* To make the driver backward compatible with WPA supplicant v0.2.4 */
 	if (dwrq->length == 32)	/* check with WPA supplicant buffer size */
-		dwrq->length = MIN(Adapter->CurBssParams.ssid.SsidLength,
+		dwrq->length = min(Adapter->CurBssParams.ssid.SsidLength,
 				   IW_ESSID_MAX_SIZE);
 	else
 		dwrq->length = Adapter->CurBssParams.ssid.SsidLength + 1;

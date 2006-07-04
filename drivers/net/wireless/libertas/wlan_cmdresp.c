@@ -93,10 +93,10 @@ void MacEventDisconnected(wlan_private * priv)
 	       Adapter->PreviousSSID.Ssid, Adapter->PreviousSSID.SsidLength);
 
 	/* reset internal flags */
-	Adapter->AdHocCreated = FALSE;
+	Adapter->AdHocCreated = 0;
 
-	Adapter->SecInfo.WPAEnabled = FALSE;
-	Adapter->SecInfo.WPA2Enabled = FALSE;
+	Adapter->SecInfo.WPAEnabled = 0;
+	Adapter->SecInfo.WPA2Enabled = 0;
 	Adapter->Wpa_ie_len = 0;
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
@@ -111,7 +111,7 @@ void MacEventDisconnected(wlan_private * priv)
 	memcpy(&Adapter->PreviousSSID,
 	       &Adapter->CurBssParams.ssid, sizeof(struct WLAN_802_11_SSID));
 	memcpy(Adapter->PreviousBSSID,
-	       Adapter->CurBssParams.bssid, MRVDRV_ETH_ADDR_LEN);
+	       Adapter->CurBssParams.bssid, ETH_ALEN);
 
 	/* need to erase the current SSID and BSSID info */
 	Adapter->pAttemptedBSSDesc = 0;
@@ -142,7 +142,7 @@ static void HandleDisconnectEvent(wlan_private * priv)
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		MacEventDisconnected(priv);
 #ifdef REASSOCIATION
-		if (Adapter->Reassoc_on == TRUE) {
+		if (Adapter->Reassoc_on) {
 			PRINTM(INFO, "RE-ASSOC: trigger the timer\n");
 			mod_timer(&Adapter->reassoc_timer, 0);
 		}
@@ -291,7 +291,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 
 	if (Adapter->CurrentAddr[0] == 0xff) {
 		memmove(Adapter->CurrentAddr, hwspec->PermanentAddr,
-			MRVDRV_ETH_ADDR_LEN);
+			ETH_ALEN);
 	}
 
 	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
@@ -508,7 +508,7 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	ENTER();
 
 	if (pKey->Action == HostCmd_ACT_SET)
-		Adapter->IsGTK_SET = TRUE;
+		Adapter->IsGTK_SET = 1;
 
 	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
 	       sizeof(pKey->KeyParamSet.Key));
@@ -856,7 +856,7 @@ int wlan_process_rx_command(wlan_private * priv)
 					    Wlan802_11PowerModeCAM;
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Enter_PS) {
-			Adapter->NeedToWakeup = FALSE;
+			Adapter->NeedToWakeup = 0;
 			Adapter->PSState = PS_STATE_AWAKE;
 
 			PRINTM(INFO, "CMD_RESP: Enter_PS command response\n");
@@ -871,7 +871,7 @@ int wlan_process_rx_command(wlan_private * priv)
 				PSWakeup(priv, 0);
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Exit_PS) {
-			Adapter->NeedToWakeup = FALSE;
+			Adapter->NeedToWakeup = 0;
 			Adapter->PSState = PS_STATE_FULL_POWER;
 			PRINTM(INFO, "CMD_RESP: Exit_PS command response\n");
 		} else {
@@ -1162,7 +1162,7 @@ int wlan_process_event(wlan_private * priv)
 		}
 
 		Adapter->TxLockFlag = 0;
-		if (TRUE == CheckLastPacketIndication(priv)) {
+		if (CheckLastPacketIndication(priv)) {
 			if (Adapter->gen_null_pkg) {
 				SendNullPacket(priv,
 					       MRVDRV_TxPD_POWER_MGMT_NULL_PACKET
@@ -1174,7 +1174,7 @@ int wlan_process_event(wlan_private * priv)
 
 		Adapter->PSState = PS_STATE_AWAKE;
 
-		if (Adapter->NeedToWakeup == TRUE) {
+		if (Adapter->NeedToWakeup) {
 			/*
 			 * wait for the command processing to finish
 			 * before resuming sending 

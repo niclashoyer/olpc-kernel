@@ -180,7 +180,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	ENTER();
 
 	if (priv->adapter->debugmode & MRVDRV_DEBUG_RX_PATH)
-		HEXDUMP("RX packet: ", skb->data, MIN(skb->len, 100));
+		HEXDUMP("RX packet: ", skb->data, min(skb->len, 100));
 
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
 		return ProcessRxed_802_11_Packet(priv, skb);
@@ -188,7 +188,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	pRxPkt = (struct RxPacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
 
-	HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));
+	HEXDUMP("RX Data: Before chop RxPD", skb->data, min(skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
 		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
@@ -346,7 +346,7 @@ int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	pRxPkt = (struct Rx80211PacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
 
-	// HEXDUMP("RX Data: Before chop RxPD", skb->data, MIN(skb->len, 100));
+	// HEXDUMP("RX Data: Before chop RxPD", skb->data, min(skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
 		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
@@ -395,7 +395,7 @@ int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 			radiotap_hdr.rx_flags |= IEEE80211_RADIOTAP_F_RX_BADFCS;
 		//memset(radiotap_hdr.pad, 0x11, IEEE80211_RADIOTAP_HDRLEN - 18);
 
-		// HEXDUMP1("RX radiomode packet BEF: ", skb->data, MIN(skb->len, 100));
+		// HEXDUMP1("RX radiomode packet BEF: ", skb->data, min(skb->len, 100));
 
 		/* chop the RxPD */
 		skb_pull(skb, sizeof(struct RxPD));
@@ -414,7 +414,7 @@ int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 							    RxRadiotapHdr));
 		memcpy(pradiotap_hdr, &radiotap_hdr,
 		       sizeof(struct RxRadiotapHdr));
-		//HEXDUMP1("RX radiomode packet AFT: ", skb->data, MIN(skb->len, 100));
+		//HEXDUMP1("RX radiomode packet AFT: ", skb->data, min(skb->len, 100));
 		break;
 
 	default:

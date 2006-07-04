@@ -156,17 +156,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define HEXDUMP(x,y,z)
 #endif
 
-#ifndef	TRUE
-#define TRUE			1
-#endif
-#ifndef	FALSE
-#define	FALSE			0
-#endif
-
-#ifndef MIN
-#define MIN(a,b)		((a) < (b) ? (a) : (b))
-#endif
-
 #ifndef NELEMENTS
 #define NELEMENTS(x) (sizeof(x)/sizeof(x[0]))
 #endif
@@ -193,20 +182,11 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_SIZE_OF_CMD_BUFFER       (2 * 1024)
 #define MRVDRV_MAX_CHANNEL_SIZE		14
 #define MRVDRV_MAX_BSSID_LIST		64
-#define MRVDRV_TIMER_10S		10000
-#define MRVDRV_TIMER_5S			5000
-#define MRVDRV_TIMER_1S			1000
 #define MRVDRV_ASSOCIATION_TIME_OUT	255
 #define MRVDRV_SNAP_HEADER_LEN          8
-#define MRVDRV_ETH_ADDR_LEN             6
-#define MRVDRV_ETH_HEADER_SIZE          14
 
 #define	WLAN_UPLD_SIZE			2312
 #define DEV_NAME_LEN			32
-
-#ifndef	ETH_ALEN
-#define ETH_ALEN			6
-#endif
 
 /** Misc constants */
 /* This section defines 802.11 specific contants */
@@ -281,13 +261,12 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 /* This is for firmware specific length */
 #define EXTRA_LEN	36
-#define MRVDRV_MAXIMUM_ETH_PACKET_SIZE	1514
 
 #define MRVDRV_ETH_TX_PACKET_BUFFER_SIZE \
-	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(struct TxPD) + EXTRA_LEN)
+	(ETH_FRAME_LEN + sizeof(struct TxPD) + EXTRA_LEN)
 
 #define MRVDRV_ETH_RX_PACKET_BUFFER_SIZE \
-	(MRVDRV_MAXIMUM_ETH_PACKET_SIZE + sizeof(struct RxPD) \
+	(ETH_FRAME_LEN + sizeof(struct RxPD) \
 	 + MRVDRV_SNAP_HEADER_LEN + EXTRA_LEN)
 
 #define	CMD_F_HOSTCMD		(1 << 0)

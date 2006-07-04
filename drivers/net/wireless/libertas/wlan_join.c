@@ -63,7 +63,7 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 	int i;
 
 	memset(&tmp, 0, sizeof(tmp));
-	memcpy(&tmp, rate1, MIN(rate1_size, sizeof(tmp)));
+	memcpy(&tmp, rate1, min(rate1_size, sizeof(tmp)));
 	memset(rate1, 0, rate1_size);
 
 	/* Mask the top bit of the original values */
@@ -235,7 +235,7 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 			}
 		}
 		if (Adapter->Prescan)
-			SendSpecificSSIDScan(priv, &reqSSID, TRUE);
+			SendSpecificSSIDScan(priv, &reqSSID, 1);
 		i = FindSSIDInList(Adapter, &reqSSID, NULL,
 				   Wlan802_11Infrastructure);
 		if (i >= 0) {
@@ -275,7 +275,7 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
-		SendSpecificSSIDScan(priv, &reqSSID, FALSE);
+		SendSpecificSSIDScan(priv, &reqSSID, 0);
 
 		/* Search for the requested SSID in the scan table */
 		i = FindSSIDInList(Adapter, &reqSSID, NULL, Wlan802_11IBSS);
@@ -452,7 +452,7 @@ int StartAdhocNetwork(wlan_private * priv, struct WLAN_802_11_SSID *AdhocSSID)
 
 	ENTER();
 
-	Adapter->AdhocCreate = TRUE;
+	Adapter->AdhocCreate = 1;
 
 	if (!Adapter->capInfo.ShortPreamble) {
 		PRINTM(INFO, "AdhocStart: Long Preamble\n");
@@ -529,7 +529,7 @@ int JoinAdhocNetwork(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 	       Adapter->CurBssParams.channel);
 	PRINTM(INFO, "CurBssParams.band = %c\n", Adapter->CurBssParams.band);
 
-	Adapter->AdhocCreate = FALSE;
+	Adapter->AdhocCreate = 0;
 
 	// store the SSID info temporarily
 	memset(&Adapter->AttemptedSSIDBeforeScan, 0,
@@ -609,7 +609,7 @@ int wlanidle_off(wlan_private * priv)
 					SendSpecificBSSIDScan(priv,
 							      Adapter->
 							      PreviousBSSID,
-							      TRUE);
+							      1);
 					i = FindSSIDInList(Adapter,
 							   &Adapter->
 							   PreviousSSID,
@@ -632,7 +632,7 @@ int wlanidle_off(wlan_private * priv)
 					SendSpecificSSIDScan(priv,
 							     &Adapter->
 							     PreviousSSID,
-							     TRUE);
+							     1);
 					i = FindSSIDInList(Adapter,
 							   &Adapter->
 							   PreviousSSID, NULL,
@@ -723,7 +723,7 @@ int wlan_cmd_802_11_authenticate(wlan_private * priv,
 			     + S_DS_GEN);
 
 	pAuthenticate->AuthType = Adapter->SecInfo.AuthenticationMode;
-	memcpy(pAuthenticate->MacAddr, bssid, MRVDRV_ETH_ADDR_LEN);
+	memcpy(pAuthenticate->MacAddr, bssid, ETH_ALEN);
 
 	PRINTM(INFO, "AUTH_CMD: Bssid is : %x:%x:%x:%x:%x:%x\n",
 	       bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5]);
@@ -753,7 +753,7 @@ int wlan_cmd_802_11_deauthenticate(wlan_private * priv,
 
 	/* set AP MAC address */
 	memmove(dauth->MacAddr, Adapter->CurBssParams.bssid,
-		MRVDRV_ETH_ADDR_LEN);
+		ETH_ALEN);
 
 	/* Reason code 3 = Station is leaving */
 #define REASON_CODE_STA_LEAVING 3
@@ -860,7 +860,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 		goto done;
 	}
 
-	rates->Header.Len = MIN(strlen(rates->Rates), WLAN_SUPPORTED_RATES);
+	rates->Header.Len = min(strlen(rates->Rates), WLAN_SUPPORTED_RATES);
 	Adapter->CurBssParams.NumOfRates = rates->Header.Len;
 
 	pos += sizeof(rates->Header) + rates->Header.Len;
@@ -884,7 +884,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 
 	/* Copy the infra. association rates into Current BSS state structure */
 	memcpy(&Adapter->CurBssParams.DataRates, &rates->Rates,
-	       MIN(sizeof(Adapter->CurBssParams.DataRates), rates->Header.Len));
+	       min(sizeof(Adapter->CurBssParams.DataRates), rates->Header.Len));
 
 	PRINTM(INFO, "ASSOC_CMD: rates->Header.Len = %d\n", rates->Header.Len);
 
@@ -1032,12 +1032,12 @@ int wlan_cmd_802_11_ad_hoc_start(wlan_private * priv,
 
 	memset(adhs->DataRate, 0, sizeof(adhs->DataRate));
 
-	if (Adapter->adhoc_grate_enabled == TRUE) {
+	if (Adapter->adhoc_grate_enabled) {
 		memcpy(adhs->DataRate, AdhocRates_G,
-		       MIN(sizeof(adhs->DataRate), sizeof(AdhocRates_G)));
+		       min(sizeof(adhs->DataRate), sizeof(AdhocRates_G)));
 	} else {
 		memcpy(adhs->DataRate, AdhocRates_B,
-		       MIN(sizeof(adhs->DataRate), sizeof(AdhocRates_B)));
+		       min(sizeof(adhs->DataRate), sizeof(AdhocRates_B)));
 	}
 
 	/* Find the last non zero */
@@ -1126,7 +1126,7 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 	pAdHocJoin->BssDescriptor.BeaconPeriod = pBSSDesc->BeaconPeriod;
 
 	memcpy(&pAdHocJoin->BssDescriptor.BSSID,
-	       &pBSSDesc->MacAddress, MRVDRV_ETH_ADDR_LEN);
+	       &pBSSDesc->MacAddress, ETH_ALEN);
 
 	memcpy(&pAdHocJoin->BssDescriptor.SSID,
 	       &pBSSDesc->Ssid.Ssid, pBSSDesc->Ssid.SsidLength);
@@ -1171,7 +1171,7 @@ int wlan_cmd_802_11_ad_hoc_join(wlan_private * priv,
 	memset(pAdHocJoin->BssDescriptor.DataRates, 0,
 	       sizeof(pAdHocJoin->BssDescriptor.DataRates));
 	memcpy(pAdHocJoin->BssDescriptor.DataRates, pBSSDesc->DataRates,
-	       MIN(sizeof(pAdHocJoin->BssDescriptor.DataRates),
+	       min(sizeof(pAdHocJoin->BssDescriptor.DataRates),
 		   sizeof(pBSSDesc->DataRates)));
 
 	card_rates = SupportedRates;
@@ -1309,7 +1309,7 @@ int wlan_ret_802_11_associate(wlan_private * priv,
 
 	/* Set the new BSSID (AP's MAC address) to current BSSID */
 	memcpy(Adapter->CurBssParams.bssid,
-	       pBSSDesc->MacAddress, MRVDRV_ETH_ADDR_LEN);
+	       pBSSDesc->MacAddress, ETH_ALEN);
 
 	/* Make a copy of current BSSID descriptor */
 	memcpy(&Adapter->CurBssParams.BSSDescriptor,
@@ -1321,7 +1321,7 @@ int wlan_ret_802_11_associate(wlan_private * priv,
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
 
 	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled)
-		Adapter->IsGTK_SET = FALSE;
+		Adapter->IsGTK_SET = 0;
 
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
@@ -1405,7 +1405,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private * priv,
 		memset(&Adapter->CurBssParams.BSSDescriptor,
 		       0x00, sizeof(Adapter->CurBssParams.BSSDescriptor));
 
-		Adapter->AdHocFailed = TRUE;
+		Adapter->AdHocFailed = 1;
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
@@ -1421,11 +1421,11 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private * priv,
 	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	if (Command == HostCmd_RET_802_11_AD_HOC_START) {
-		Adapter->AdHocCreated = TRUE;
+		Adapter->AdHocCreated = 1;
 
 		/* Update the created network descriptor with the new BSSID */
 		memcpy(pBSSDesc->MacAddress,
-		       pAdHocResult->BSSID, MRVDRV_ETH_ADDR_LEN);
+		       pAdHocResult->BSSID, ETH_ALEN);
 	} else {
 
 		/* Make a copy of current BSSID descriptor, only needed for join since
@@ -1437,7 +1437,7 @@ int wlan_ret_802_11_ad_hoc_start(wlan_private * priv,
 
 	/* Set the BSSID from the joined/started descriptor */
 	memcpy(&Adapter->CurBssParams.bssid,
-	       pBSSDesc->MacAddress, MRVDRV_ETH_ADDR_LEN);
+	       pBSSDesc->MacAddress, ETH_ALEN);
 
 	/* Set the new SSID to current SSID */
 	memcpy(&Adapter->CurBssParams.ssid,
@@ -1553,7 +1553,7 @@ int wlan_reassociation_thread(void *data)
 		PRINTM(INFO, "Reassoc: Performing Active Scan @ %lu\n",
 		       jiffies);
 
-		SendSpecificSSIDScan(priv, &Adapter->PreviousSSID, TRUE);
+		SendSpecificSSIDScan(priv, &Adapter->PreviousSSID, 1);
 
 		/* Try to find the specific BSSID we were associated to first */
 		i = FindSSIDInList(Adapter,

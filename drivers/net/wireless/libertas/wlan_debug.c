@@ -165,7 +165,7 @@ static int wlan_debug_write(struct file *f, const char *buf, unsigned long cnt,
 			else if (d[i].size == 4)
 				*((u32 *) d[i].addr) = (u32) r;
 			break;
-		} while (TRUE);
+		} while (1);
 	}
 	kfree(pdata);
 

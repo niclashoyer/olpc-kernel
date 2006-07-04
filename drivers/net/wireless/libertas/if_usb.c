@@ -36,10 +36,6 @@ Change log:
 
 #include	<linux/firmware.h>
 
-#define MARVELL_USB_DEVICE(vid, pid, name) \
-           USB_DEVICE(vid, pid),  \
-           .driver_info = (u32)name
-
 /* Context definition for Interrupt simulation */
 #define TX_SUCCESS	1
 #define RX_SUCCESS	2
@@ -55,12 +51,13 @@ static u8 usb_int_cause = 0;
 /** struct This structure contains the device signature */
 struct usb_device_id if_usb_table[] = {
 	/* Enter the device signature inside */
-	{MARVELL_USB_DEVICE
-	 (USB8388_VID_1, USB8388_PID_1, "Marvell WLAN USB Adapter")},
-	{MARVELL_USB_DEVICE
-	 (USB8388_VID_2, USB8388_PID_2, "Marvell WLAN USB Adapter")},
-	/* Terminating entry */
-	{},
+	{
+		USB_DEVICE(USB8388_VID_1, USB8388_PID_1),
+	},
+	{
+		USB_DEVICE(USB8388_VID_2, USB8388_PID_2),
+	},
+	{}	/* Terminating entry */
 };
 
 int if_prog_firmware(wlan_private * priv);

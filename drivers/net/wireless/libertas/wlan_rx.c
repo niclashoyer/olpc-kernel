@@ -189,7 +189,8 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	ENTER();
 
 	if (priv->adapter->debugmode & MRVDRV_DEBUG_RX_PATH)
-		HEXDUMP("RX packet: ", skb->data, min(skb->len, 100));
+		HEXDUMP("RX packet: ", skb->data,
+			 min_t(unsigned int, skb->len, 100));
 
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
 		return ProcessRxed_802_11_Packet(priv, skb);
@@ -197,7 +198,8 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	pRxPkt = (struct RxPacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
 
-	HEXDUMP("RX Data: Before chop RxPD", skb->data, min(skb->len, 100));
+	HEXDUMP("RX Data: Before chop RxPD", skb->data,
+		 min_t(unsigned int, skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
 		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");

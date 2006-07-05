@@ -97,7 +97,8 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	ENTER();
 
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
-		HEXDUMP("TX packet: ", skb->data, min(skb->len, 100));
+		HEXDUMP("TX packet: ", skb->data,
+			 min_t(unsigned int, skb->len, 100));
 
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
 		PRINTM(INFO, "Tx Error: Bad skb length %d : %d\n",
@@ -241,7 +242,7 @@ int wlan_process_tx(wlan_private * priv, struct sk_buff *skb)
 
 	ENTER();
 
-	HEXDUMP("TX Data", skb->data, min(skb->len, 100));
+	HEXDUMP("TX Data", skb->data, min_t(unsigned int, skb->len, 100));
 
 	if (priv->wlan_dev.dnld_sent) {
 		PRINTM(MSG, "TX Error: dnld_sent = %d, not sending\n",
@@ -352,7 +353,7 @@ void SendTxFeedback(wlan_private * priv)
 
 	if ((Adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr,
-			min(Adapter->CurrentTxSkb->len, 100));
+			min_t(unsigned int, Adapter->CurrentTxSkb->len, 100));
 
 	txfail = (status >> 24);
 

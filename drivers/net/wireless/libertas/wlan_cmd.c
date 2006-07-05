@@ -47,6 +47,8 @@ Change log:
 #include "wlan_wext.h"
 #include "os_macros.h"
 
+static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
+
 static u16 Commands_Allowed_In_PS[] = {
 	HostCmd_CMD_802_11_RSSI,
 };
@@ -1907,7 +1909,7 @@ struct CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private * priv)
  *  @param pTempNode	A pointer to CmdCtrlNode structure
  *  @return 		n/a
  */
-void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode)
+static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode)
 {
 	ENTER();
 

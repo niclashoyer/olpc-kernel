@@ -59,6 +59,8 @@ struct Rx80211PacketHdr {
 	void *eth80211_hdr;
 } __attribute__ ((packed));
 
+static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb);
+
 /** 
  *  @brief This function computes the AvgSNR .
  *  
@@ -338,7 +340,7 @@ static u8 convert_mv_rate_to_radiotap(u8 rate)
  *  @param skb     A pointer to skb which includes the received packet
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
+static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;

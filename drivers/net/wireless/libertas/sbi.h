@@ -103,8 +103,6 @@ int sbi_verify_fw_download(wlan_private *);
 int sbi_read_event_cause(wlan_private *);
 int sbi_reenable_host_interrupt(wlan_private *, u8);
 int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
-int sbi_card_to_host(wlan_private * priv, u32 type, u32 * nb, u8 * payload,
-		     u16 npayload);
 int sbi_enable_host_int(wlan_private *);
 
 #ifdef ENABLE_PM

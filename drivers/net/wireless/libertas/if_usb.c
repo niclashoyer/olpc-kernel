@@ -54,11 +54,11 @@ Change log:
 
 static usb_notifier_fn_add wlan_card_add_cb = NULL;
 static usb_notifier_fn_remove wlan_card_remove_cb = NULL;
-const char usbdriver_name[] = "usb8xxx";
+static const char usbdriver_name[] = "usb8xxx";
 static u8 usb_int_cause = 0;
 
 /** struct This structure contains the device signature */
-struct usb_device_id if_usb_table[] = {
+static struct usb_device_id if_usb_table[] = {
 	/* Enter the device signature inside */
 	{
 		USB_DEVICE(USB8388_VID_1, USB8388_PID_1),
@@ -69,8 +69,7 @@ struct usb_device_id if_usb_table[] = {
 	{}	/* Terminating entry */
 };
 
-int if_prog_firmware(wlan_private * priv);
-
+static int if_prog_firmware(wlan_private * priv);
 static void if_usb_receive(struct urb *urb, struct pt_regs *regs);
 static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs);
 static int if_usb_probe(struct usb_interface *intf,
@@ -703,24 +702,6 @@ int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb)
 	return ret;
 }
 
-/**  
- *  @brief This function reads data from FW.
- *  @param priv		pointer to wlan_private structure
- *  @param type		type of data to read
- *  @param nb		number of data bytes
- *  @param payload	buffer for payload data
- *  @param npayload	number of bytes to read
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int sbi_card_to_host(wlan_private * priv, u32 type, u32 * nb, u8 * payload,
-		     u16 npayload)
-{
-	/* handle dummy conditions as upload buf is ready in the 
-	 * Rx callback
-	 */
-	return WLAN_STATUS_SUCCESS;
-}
-
 /** 
  *  @brief This is a dummy function
  *  @param priv		pointer to wlan_private
@@ -905,7 +886,7 @@ int sbi_verify_fw_download(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int if_prog_firmware(wlan_private * priv)
+static int if_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct FWData *fwdata;

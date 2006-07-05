@@ -293,12 +293,8 @@ extern int SendSpecificSSIDScan(wlan_private * priv,
 extern int SendSpecificBSSIDScan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
-extern u8 wlan_scan_radio_to_band(u8 scanBand);
-
 extern int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq);
 extern int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
-
-extern int wlan_associate(wlan_private * priv, struct bss_descriptor *pBSSDesc);
 
 extern int wlan_cmd_802_11_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,

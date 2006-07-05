@@ -238,7 +238,6 @@ typedef struct _wlan_ioctl_adhoc_key_info {
 
 #ifdef __KERNEL__
 extern struct iw_handler_def wlan_handler_def;
-struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev);
 int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 #endif
 

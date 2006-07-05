@@ -149,7 +149,7 @@ struct region_cfp_table {
 /**
  * the structure for the mapping between region and CFP
  */
-struct region_cfp_table region_cfp_table[] = {
+static struct region_cfp_table region_cfp_table[] = {
 	{0x10,			/*US FCC */
 	 channel_freq_power_US_BG,
 	 sizeof(channel_freq_power_US_BG) / sizeof(struct chan_freq_power),
@@ -210,12 +210,7 @@ u8 AdhocRates_B[4] = { 0x82, 0x84, 0x8b, 0x96 };
  * the global variable of a pointer to wlan_private
  * structure variable
  */
-wlan_private *wlanpriv = NULL;
-
-u32 DSFreqList[15] = {
-	0, 2412000, 2417000, 2422000, 2427000, 2432000, 2437000, 2442000,
-	2447000, 2452000, 2457000, 2462000, 2467000, 2472000, 2484000
-};
+static wlan_private *wlanpriv = NULL;
 
 /**
  * the table to keep region code
@@ -223,7 +218,7 @@ u32 DSFreqList[15] = {
 u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
-u8 *default_fw_name = "usb8388.bin";
+static u8 *default_fw_name = "usb8388.bin";
 extern u8 *fw_name;
 
 /** 

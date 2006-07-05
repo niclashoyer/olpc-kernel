@@ -59,11 +59,6 @@ extern int wlan_cmd_802_11_deauthenticate(wlan_private * priv,
 extern int wlan_cmd_802_11_associate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *cmd,
 				     void *pdata_buf);
-extern int wlan_cmd_append_reassoc_tlv(wlan_private * priv, u8 ** ppBuffer);
-
-extern int wlan_cmd_append_marvell_tlv(wlan_private * priv, u8 ** ppBuffer);
-
-extern int wlan_cmd_append_generic_ie(wlan_private * priv, u8 ** ppBuffer);
 
 extern int wlan_ret_802_11_authenticate(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp);
@@ -76,9 +71,6 @@ extern int wlan_ret_802_11_disassociate(wlan_private * priv,
 extern int wlan_ret_802_11_associate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *resp);
 
-struct bss_descriptor;
-extern int wlan_associate(wlan_private * priv, struct bss_descriptor *pBSSDesc);
-
 extern int wlanidle_on(wlan_private * priv);
 extern int wlanidle_off(wlan_private * priv);
 
@@ -86,6 +78,8 @@ extern int wlan_do_adhocstop_ioctl(wlan_private * priv);
 extern int wlan_reassociation_thread(void *data);
 
 struct WLAN_802_11_SSID;
+struct bss_descriptor;
+
 extern int StartAdhocNetwork(wlan_private * priv,
 			     struct WLAN_802_11_SSID *AdhocSSID);
 extern int JoinAdhocNetwork(wlan_private * priv, struct bss_descriptor *pBSSDesc);
@@ -95,9 +89,6 @@ extern int SendDeauthentication(wlan_private * priv);
 extern int wlan_send_deauth(wlan_private * priv);
 
 extern int wlan_do_adhocstop_ioctl(wlan_private * priv);
-struct iwreq;
-extern int wlan_get_assoc_rsp_ioctl(wlan_private * priv, struct iwreq *wrq);
-extern int wlan_set_mrvl_tlv_ioctl(wlan_private * priv, struct iwreq *wrq);
 
 #ifdef __KERNEL__
 struct iw_request_info;

@@ -89,6 +89,8 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 static int wlan_get_txpow(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra);
 
+static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev);
+
 /* DFT function declaration */
 static int wlan_dft_add_ioctl(wlan_private * priv, struct ifreq *req);
 static int wlan_dft_del_ioctl(wlan_private * priv, struct ifreq *req);
@@ -4598,7 +4600,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
  *  @param dev		A pointer to net_device structure
  *  @return 	   	A pointer to iw_statistics buf
  */
-struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
+static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 {
 	enum {
 		POOR = 30,

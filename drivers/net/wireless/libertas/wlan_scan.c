@@ -1516,29 +1516,6 @@ int FindBestNetworkSsid(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
 }
 
 /**
- *  @brief Convert radio type scan paramter to a band config used in join cmd
- *
- *  @param scanBand  Scan parameter indicating the band used for a channel
- *                   in a scan command.
- *
- *  @return          Band type conversion of scanBand used in join/assoc cmds
- *
- */
-u8 wlan_scan_radio_to_band(u8 scanBand)
-{
-	u8 retBand = BAND_G;
-
-	switch (scanBand) {
-	case HostCmd_SCAN_RADIO_TYPE_BG:
-	default:
-		retBand = BAND_G;
-		break;
-	}
-
-	return retBand;
-}
-
-/**
  *  @brief Scan Network
  *
  *  @param dev          A pointer to net_device structure

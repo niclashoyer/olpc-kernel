@@ -120,6 +120,7 @@ struct region_code_mapping {
 	u8 code;
 };
 
+#if 0
 /* function prototypes*/
 int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
 				  *parsed_region_chan,
@@ -129,26 +130,18 @@ int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
 			       u8 band,
 			       struct parsed_region_chan_11d 
 				*parsed_region_chan);
+#endif
 
 u8 wlan_get_scan_type_11d(u8 chan,
 			  struct parsed_region_chan_11d *parsed_region_chan);
 
 u32 chan_2_freq(u8 chan, u8 band);
 
-int wlan_set_domain_info_11d(wlan_private * priv);
-
 enum state_11d wlan_get_state_11d(wlan_private * priv);
 
 void wlan_init_11d(wlan_private * priv);
 
-int wlan_enable_11d(wlan_private * priv, enum state_11d flag);
-
 int wlan_set_universaltable(wlan_private * priv, u8 band);
-
-struct region_channel;
-void wlan_generate_parsed_region_chan_11d(struct region_channel *region,
-					  struct parsed_region_chan_11d *
-					  parsed_region_chan);
 
 int wlan_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,

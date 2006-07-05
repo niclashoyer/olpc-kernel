@@ -274,6 +274,8 @@ static void wlan_init_adapter(wlan_private * priv)
 	return;
 }
 
+static void command_timer_fn(unsigned long data);
+
 /** 
  *  @brief This function initializes firmware
  *  
@@ -368,7 +370,7 @@ void wlan_free_adapter(wlan_private * priv)
  *  @param FunctionContext    A pointer to FunctionContext
  *  @return 	   n/a
  */
-void command_timer_fn(unsigned long data)
+static void command_timer_fn(unsigned long data)
 {
 	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;

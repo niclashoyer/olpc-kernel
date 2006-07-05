@@ -50,7 +50,6 @@ u8 CheckLastPacketIndication(wlan_private * priv);
 void Wep_encrypt(wlan_private * priv, u8 * Buf, u32 Len);
 int FreeCmdBuffer(wlan_private * priv);
 struct CmdCtrlNode;
-void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
 struct CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private * priv);
 
 void SetCmdCtrlNode(wlan_private * priv,
@@ -84,7 +83,6 @@ void wlan_debug_remove(wlan_private * priv);
 int wlan_process_rx_command(wlan_private * priv);
 int wlan_process_tx(wlan_private * priv, struct sk_buff *skb);
 void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd);
-void command_timer_fn(unsigned long data);
 
 #ifdef REASSOCIATION
 void reassoc_timer_fn(unsigned long data);
@@ -97,8 +95,6 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band);
 
 int ProcessRxedPacket(wlan_private * priv, struct sk_buff *);
-
-int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *);
 
 void PSSleep(wlan_private * priv, int wait_option);
 void PSConfirmSleep(wlan_private * priv, u16 PSMode);

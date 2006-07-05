@@ -47,6 +47,8 @@ Change Log:
 #include "wlan_join.h"
 #include "wlan_dev.h"
 
+static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc);
+
 /**
  *  @brief This function finds out the common rates between rate1 and rate2.
  *
@@ -427,7 +429,7 @@ int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
  *
  *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
  */
-int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
+static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	int ret;
 

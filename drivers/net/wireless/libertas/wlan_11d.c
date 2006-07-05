@@ -42,7 +42,7 @@ static struct region_code_mapping region_code_mapping[] = {
 };
 
 /* Following 2 structure defines the supported channels */
-struct chan_freq_power channel_freq_power_UN_BG[] = {
+static struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{1, 2412, TX_PWR_DEFAULT},
 	{2, 2417, TX_PWR_DEFAULT},
 	{3, 2422, TX_PWR_DEFAULT},
@@ -57,45 +57,6 @@ struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{12, 2467, TX_PWR_DEFAULT},
 	{13, 2472, TX_PWR_DEFAULT},
 	{14, 2484, TX_PWR_DEFAULT}
-};
-
-struct chan_freq_power channel_freq_power_UN_AJ[] = {
-	{8, 5040, TX_PWR_DEFAULT},
-	{12, 5060, TX_PWR_DEFAULT},
-	{16, 5080, TX_PWR_DEFAULT},
-	{34, 5170, TX_PWR_DEFAULT},
-	{38, 5190, TX_PWR_DEFAULT},
-	{42, 5210, TX_PWR_DEFAULT},
-	{46, 5230, TX_PWR_DEFAULT},
-	{36, 5180, TX_PWR_DEFAULT},
-	{40, 5200, TX_PWR_DEFAULT},
-	{44, 5220, TX_PWR_DEFAULT},
-	{48, 5240, TX_PWR_DEFAULT},
-	{52, 5260, TX_PWR_DEFAULT},
-	{56, 5280, TX_PWR_DEFAULT},
-	{60, 5300, TX_PWR_DEFAULT},
-	{64, 5320, TX_PWR_DEFAULT},
-	{100, 5500, TX_PWR_DEFAULT},
-	{104, 5520, TX_PWR_DEFAULT},
-	{108, 5540, TX_PWR_DEFAULT},
-	{112, 5560, TX_PWR_DEFAULT},
-	{116, 5580, TX_PWR_DEFAULT},
-	{120, 5600, TX_PWR_DEFAULT},
-	{124, 5620, TX_PWR_DEFAULT},
-	{128, 5640, TX_PWR_DEFAULT},
-	{132, 5660, TX_PWR_DEFAULT},
-	{136, 5680, TX_PWR_DEFAULT},
-	{140, 5700, TX_PWR_DEFAULT},
-	{149, 5745, TX_PWR_DEFAULT},
-	{153, 5765, TX_PWR_DEFAULT},
-	{157, 5785, TX_PWR_DEFAULT},
-	{161, 5805, TX_PWR_DEFAULT},
-	{165, 5825, TX_PWR_DEFAULT},
-/*	{240, 4920, TX_PWR_DEFAULT}, 
-	{244, 4940, TX_PWR_DEFAULT}, 
-	{248, 4960, TX_PWR_DEFAULT}, 
-	{252, 4980, TX_PWR_DEFAULT}, 
-channels for 11J JP 10M channel gap */
 };
 
 extern struct chan_freq_power *wlan_get_region_cfp_table(u8 region,
@@ -251,7 +212,7 @@ u32 chan_2_freq(u8 chan, u8 band)
  *  @param domaininfo           pointer to wlan_802_11d_domain_reg
  *  @return 	                WLAN_STATUS_SUCCESS
 */
-int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
+static int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
 				  *parsed_region_chan,
 				  struct wlan_802_11d_domain_reg * domaininfo)
 {
@@ -321,7 +282,7 @@ int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
  *  @param *parsed_region_chan  pointer to parsed_region_chan_11d
  *  @return 	                N/A
 */
-void wlan_generate_parsed_region_chan_11d(struct region_channel * region_chan,
+static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_chan,
 					  struct parsed_region_chan_11d *
 					  parsed_region_chan)
 {
@@ -405,7 +366,7 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                WLAN_STATUS_SUCCESS       
 */
-int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
+static int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
 			       u8 band,
 			       struct parsed_region_chan_11d *
 			       parsed_region_chan)
@@ -568,7 +529,7 @@ void wlan_init_11d(wlan_private * priv)
  *  @param flag       enable/disable flag
  *  @return 	      WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
 */
-int wlan_enable_11d(wlan_private * priv, enum state_11d flag)
+static int wlan_enable_11d(wlan_private * priv, enum state_11d flag)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct wlan_802_11d_state *state = &Adapter->State11D;
@@ -598,7 +559,7 @@ int wlan_enable_11d(wlan_private * priv, enum state_11d flag)
  *  @param priv       pointer to wlan_private
  *  @return 	      WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
 */
-int wlan_set_domain_info_11d(wlan_private * priv)
+static int wlan_set_domain_info_11d(wlan_private * priv)
 {
 	int ret;
 

@@ -19,6 +19,7 @@
   *
   */
 #include <linux/ctype.h>
+#include <linux/kernel.h>
 #include <linux/wireless.h>
 
 #include "host.h"

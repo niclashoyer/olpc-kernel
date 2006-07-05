@@ -1233,7 +1233,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 			if (!memcmp(pIe->oui, oui01, sizeof(oui01))) {
 				pwpa_supplicant->Wpa_ie_len
-				    = min(elemLen + IE_ID_LEN_FIELDS_BYTES,
+				    = min_t(size_t, elemLen + IE_ID_LEN_FIELDS_BYTES,
 					  sizeof(pwpa_supplicant->Wpa_ie));
 				memcpy(pwpa_supplicant->Wpa_ie,
 				       pCurrentPtr,
@@ -1245,7 +1245,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case WPA2_IE:
 			pIe = (struct IE_WPA *)pCurrentPtr;
 			pwpa2_supplicant->Wpa_ie_len
-			    = min(elemLen + IE_ID_LEN_FIELDS_BYTES,
+			    = min_t(size_t, elemLen + IE_ID_LEN_FIELDS_BYTES,
 				  sizeof(pwpa2_supplicant->Wpa_ie));
 			memcpy(pwpa2_supplicant->Wpa_ie,
 			       pCurrentPtr, pwpa2_supplicant->Wpa_ie_len);
@@ -2069,7 +2069,7 @@ int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	if (copy_from_user(&scanReq,
 			   wrq->u.data.pointer,
-			   min(wrq->u.data.length, sizeof(scanReq))) != 0) {
+			   min_t(size_t, wrq->u.data.length, sizeof(scanReq))) != 0) {
 		/* copy_from_user failed  */
 		PRINTM(INFO, "SetUserScan: copy from user failed\n");
 		retcode = -EFAULT;

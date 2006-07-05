@@ -63,7 +63,7 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 	int i;
 
 	memset(&tmp, 0, sizeof(tmp));
-	memcpy(&tmp, rate1, min(rate1_size, sizeof(tmp)));
+	memcpy(&tmp, rate1, min_t(size_t, rate1_size, sizeof(tmp)));
 	memset(rate1, 0, rate1_size);
 
 	/* Mask the top bit of the original values */
@@ -860,7 +860,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 		goto done;
 	}
 
-	rates->Header.Len = min(strlen(rates->Rates), WLAN_SUPPORTED_RATES);
+	rates->Header.Len = min_t(size_t, strlen(rates->Rates), WLAN_SUPPORTED_RATES);
 	Adapter->CurBssParams.NumOfRates = rates->Header.Len;
 
 	pos += sizeof(rates->Header) + rates->Header.Len;
@@ -884,7 +884,7 @@ int wlan_cmd_802_11_associate(wlan_private * priv,
 
 	/* Copy the infra. association rates into Current BSS state structure */
 	memcpy(&Adapter->CurBssParams.DataRates, &rates->Rates,
-	       min(sizeof(Adapter->CurBssParams.DataRates), rates->Header.Len));
+	       min_t(size_t, sizeof(Adapter->CurBssParams.DataRates), rates->Header.Len));
 
 	PRINTM(INFO, "ASSOC_CMD: rates->Header.Len = %d\n", rates->Header.Len);
 

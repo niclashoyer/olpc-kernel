@@ -44,7 +44,7 @@ Change log:
  *  @param rate    Input rate
  *  @return      Output Rate (0 if invalid)
  */
-u32 convert_radiotap_rate_to_mv(u8 rate)
+static u32 convert_radiotap_rate_to_mv(u8 rate)
 {
 	switch (rate) {
 	case 2:		/*   1 Mbps */

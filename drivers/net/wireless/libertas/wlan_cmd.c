@@ -2154,7 +2154,7 @@ void send_iwevcustom_event(wlan_private * priv, s8 * str)
  *  @param size	   the size of command
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
+static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 {
 	unsigned long flags;
 	wlan_adapter *Adapter = priv->adapter;

@@ -772,7 +772,7 @@ int sbi_get_cis_info(wlan_private * priv)
 	return WLAN_STATUS_SUCCESS;
 }
 
-int reset_device(wlan_private *priv)
+static int reset_device(wlan_private *priv)
 {
 	int ret;
 

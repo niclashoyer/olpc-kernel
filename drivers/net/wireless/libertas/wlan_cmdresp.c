@@ -744,7 +744,7 @@ static int wlan_ret_802_11_rssi(wlan_private * priv,
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_ret_802_11_eeprom_access(wlan_private * priv,
+static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 				  struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;

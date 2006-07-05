@@ -1109,7 +1109,7 @@ void wlan_interrupt(struct net_device *dev)
  *  @param	   n/a    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_init_module(void)
+static int wlan_init_module(void)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 
@@ -1135,7 +1135,7 @@ int wlan_init_module(void)
  *  @param priv    n/a
  *  @return 	   n/a
  */
-void wlan_cleanup_module(void)
+static void wlan_cleanup_module(void)
 {
 	ENTER();
 

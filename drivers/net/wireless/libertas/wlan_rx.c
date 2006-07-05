@@ -298,7 +298,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
  *  @param rate    Input rate
  *  @return 	   Output Rate (0 if invalid)
  */
-u8 convert_mv_rate_to_radiotap(u8 rate)
+static u8 convert_mv_rate_to_radiotap(u8 rate)
 {
 	switch (rate) {
 	case 0:		/*   1 Mbps */

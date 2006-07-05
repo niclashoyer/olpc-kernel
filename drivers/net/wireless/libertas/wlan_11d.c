@@ -190,7 +190,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstChan, u8 NoOfChan, u8 * chan)
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                TRUE; FALSE
 */
-u8 wlan_channel_known_11d(u8 chan,
+static u8 wlan_channel_known_11d(u8 chan,
 			  struct parsed_region_chan_11d * parsed_region_chan)
 {
 	struct chan_power_11d *chanPwr = parsed_region_chan->chanPwr;
@@ -371,7 +371,7 @@ void wlan_generate_parsed_region_chan_11d(struct region_channel * region_chan,
  *  @param chan                 chan
  *  @return 	                TRUE;FALSE
 */
-u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
+static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 {
 	struct chan_freq_power *cfp;
 	int cfp_no;

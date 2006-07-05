@@ -31,6 +31,8 @@ Change log:
 #ifndef _WLAN_TYPES_
 #define _WLAN_TYPES_
 
+#include <linux/if_ether.h>
+
 /** IEEE Type definitions  */
 enum IEEEtypes_ElementId {
 	SSID = 0,

@@ -26,8 +26,11 @@ Change log:
 ********************************************************/
 
 #include <linux/proc_fs.h>
+#include <linux/netdevice.h>
 
-#include 	"include.h"
+#include "wlan_decl.h"
+#include "wlan_defs.h"
+#include "wlan_dev.h"
 
 static char *szModes[] = {
 	"Ad-hoc",

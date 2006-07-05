@@ -38,6 +38,12 @@ Change log:
 #include <linux/usb.h>
 
 #include "if_usb.h"
+#include "host.h"
+#include "sbi.h"
+#include "wlan_decl.h"
+#include "wlan_defs.h"
+#include "wlan_dev.h"
+#include "os_macros.h"
 
 /* Context definition for Interrupt simulation */
 #define TX_SUCCESS	1

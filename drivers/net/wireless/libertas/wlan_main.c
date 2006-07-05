@@ -52,7 +52,13 @@ Change log:
 
 #include <net/iw_handler.h>
 
-#include	"include.h"
+#include "host.h"
+#include "sbi.h"
+#include "wlan_decl.h"
+#include "wlan_dev.h"
+#include "wlan_fw.h"
+#include "wlan_wext.h"
+#include "os_macros.h"
 
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;

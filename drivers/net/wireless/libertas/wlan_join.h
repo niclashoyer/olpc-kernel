@@ -37,9 +37,12 @@ Change Log:
 #ifndef _WLAN_JOIN_H
 #define _WLAN_JOIN_H
 
+#include "wlan_defs.h"
+
 //! Size of buffer allocated to store the association response from firmware
 #define MRVDRV_ASSOC_RSP_BUF_SIZE 500
 
+struct HostCmd_DS_COMMAND;
 extern int wlan_cmd_802_11_authenticate(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *cmd,
 					void *pdata_buf);
@@ -73,6 +76,7 @@ extern int wlan_ret_802_11_disassociate(wlan_private * priv,
 extern int wlan_ret_802_11_associate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *resp);
 
+struct bss_descriptor;
 extern int wlan_associate(wlan_private * priv, struct bss_descriptor *pBSSDesc);
 
 extern int wlanidle_on(wlan_private * priv);
@@ -81,6 +85,7 @@ extern int wlanidle_off(wlan_private * priv);
 extern int wlan_do_adhocstop_ioctl(wlan_private * priv);
 extern int wlan_reassociation_thread(void *data);
 
+struct WLAN_802_11_SSID;
 extern int StartAdhocNetwork(wlan_private * priv,
 			     struct WLAN_802_11_SSID *AdhocSSID);
 extern int JoinAdhocNetwork(wlan_private * priv, struct bss_descriptor *pBSSDesc);

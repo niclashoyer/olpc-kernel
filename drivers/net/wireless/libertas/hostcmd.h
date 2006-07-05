@@ -34,6 +34,9 @@ Change log:
 #ifndef __HOSTCMD__H
 #define __HOSTCMD__H
 
+#include "wlan_11d.h"
+#include "wlan_types.h"
+
 /* 802.11-related definitions */
 
 /* TxPD descriptor */

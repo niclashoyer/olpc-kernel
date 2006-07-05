@@ -42,9 +42,14 @@ Change log:
 
 #include <net/iw_handler.h>
 
-#include	"include.h"
-
-#include	"wlan_version.h"
+#include "host.h"
+#include "radiotap.h"
+#include "wlan_decl.h"
+#include "wlan_defs.h"
+#include "wlan_dev.h"
+#include "wlan_join.h"
+#include "wlan_version.h"
+#include "wlan_wext.h"
 
 #define GETLOG_BUFSIZE  300
 

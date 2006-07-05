@@ -26,7 +26,13 @@ Change log:
 ********************************************************/
 
 #include <linux/types.h>
-#include	"include.h"
+
+#include "hostcmd.h"
+#include "radiotap.h"
+#include "wlan_decl.h"
+#include "wlan_dev.h"
+#include "wlan_wext.h"
+#include "os_macros.h"
 
 struct Eth803Hdr {
 	u8 dest_addr[6];

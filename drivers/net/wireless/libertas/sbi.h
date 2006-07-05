@@ -29,6 +29,10 @@ Change log:
 #ifndef	_SBI_H_
 #define	_SBI_H_
 
+#include <linux/interrupt.h>
+
+#include "wlan_defs.h"
+
 /**Bit Definition*/
 #define B_BIT_0		0x01
 #define B_BIT_1		0x02

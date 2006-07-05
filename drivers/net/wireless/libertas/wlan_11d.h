@@ -27,6 +27,9 @@ Change log:
 #ifndef _WLAN_11D_
 #define _WLAN_11D_
 
+#include "wlan_types.h"
+#include "wlan_defs.h"
+
 #define MAX_CHAN_NUM				255
 
 #define UNIVERSAL_REGION_CODE			0xff

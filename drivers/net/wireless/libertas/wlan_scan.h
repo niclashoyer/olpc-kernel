@@ -36,6 +36,8 @@ Change Log:
 #ifndef _WLAN_SCAN_H
 #define _WLAN_SCAN_H
 
+#include "hostcmd.h"
+
 /**
  *  @brief Maximum number of channels that can be sent in a setuserscan ioctl
  *

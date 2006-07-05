@@ -37,7 +37,13 @@ Change log:
 #include <linux/firmware.h>
 #include <linux/version.h>
 
-#include "include.h"
+#include "host.h"
+#include "sbi.h"
+#include "wlan_defs.h"
+#include "wlan_decl.h"
+#include "wlan_dev.h"
+#include "wlan_fw.h"
+#include "wlan_wext.h"
 
 char *fw_name = NULL;
 

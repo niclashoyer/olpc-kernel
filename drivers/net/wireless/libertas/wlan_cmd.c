@@ -37,7 +37,15 @@ Change log:
 
 #include <net/iw_handler.h>
 
-#include	"include.h"
+#include "host.h"
+#include "hostcmd.h"
+#include "sbi.h"
+#include "wlan_decl.h"
+#include "wlan_defs.h"
+#include "wlan_dev.h"
+#include "wlan_join.h"
+#include "wlan_wext.h"
+#include "os_macros.h"
 
 static u16 Commands_Allowed_In_PS[] = {
 	HostCmd_CMD_802_11_RSSI,

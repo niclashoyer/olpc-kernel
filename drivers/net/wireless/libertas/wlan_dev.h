@@ -36,6 +36,10 @@ Change log:
 #include <linux/netdevice.h>
 #include <linux/wireless.h>
 
+#include "wlan_defs.h"
+#include "wlan_scan.h"
+#include "wlan_thread.h"
+
 #define	MAX_BSSID_PER_CHANNEL		16
 
 #define NR_TX_QUEUE			3

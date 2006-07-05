@@ -25,8 +25,6 @@ Change log:
 	
 ********************************************************/
 
-#include	"include.h"
-
 #define CMD_TYPE_REQUEST                0xF00DFACE
 #define CMD_TYPE_DATA                   0xBEADC0DE
 #define CMD_TYPE_INDICATION             0xBEEFFACE

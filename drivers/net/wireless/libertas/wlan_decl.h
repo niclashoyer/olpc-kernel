@@ -32,7 +32,13 @@ Change log:
 #ifndef _WLAN_DECL_H_
 #define _WLAN_DECL_H_
 
+#include "wlan_defs.h"
+
 /** Function Prototype Declaration */
+struct wlan_private;
+struct sk_buff;
+struct net_device;
+
 int wlan_tx_packet(wlan_private * priv, struct sk_buff *skb);
 void wlan_free_adapter(wlan_private * priv);
 int SetMacPacketFilter(wlan_private * priv);
@@ -43,6 +49,7 @@ u8 CheckLastPacketIndication(wlan_private * priv);
 
 void Wep_encrypt(wlan_private * priv, u8 * Buf, u32 Len);
 int FreeCmdBuffer(wlan_private * priv);
+struct CmdCtrlNode;
 void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
 struct CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private * priv);
 
@@ -84,6 +91,7 @@ void reassoc_timer_fn(unsigned long data);
 #endif				/* REASSOCIATION */
 
 struct iw_point;
+struct iw_request_info;
 int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra);
 int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band);

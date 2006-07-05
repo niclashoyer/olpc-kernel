@@ -21,7 +21,11 @@
 #include <linux/ctype.h>
 #include <linux/wireless.h>
 
-#include	"include.h"
+#include "host.h"
+#include "wlan_decl.h"
+#include "wlan_11d.h"
+#include "wlan_dev.h"
+#include "wlan_wext.h"
 
 #define TX_PWR_DEFAULT	10
 

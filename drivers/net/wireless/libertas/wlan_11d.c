@@ -18,6 +18,9 @@
   * this warranty disclaimer.
   *
   */
+#include <linux/ctype.h>
+#include <linux/wireless.h>
+
 #include	"include.h"
 
 #define TX_PWR_DEFAULT	10

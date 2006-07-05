@@ -83,6 +83,7 @@ void command_timer_fn(unsigned long data);
 void reassoc_timer_fn(unsigned long data);
 #endif				/* REASSOCIATION */
 
+struct iw_point;
 int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra);
 int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band);
@@ -106,8 +107,6 @@ extern struct chan_freq_power *find_cfp_by_band_and_channel(wlan_adapter * adapt
 
 extern void MacEventDisconnected(wlan_private * priv);
 
-#if WIRELESS_EXT > 14
 void send_iwevcustom_event(wlan_private * priv, s8 * str);
-#endif
 
 #endif				/* _WLAN_DECL_H_ */

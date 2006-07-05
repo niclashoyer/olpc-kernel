@@ -35,6 +35,8 @@ Change log:
 	      implementation through generic hostcmd API
 ********************************************************/
 
+#include <net/iw_handler.h>
+
 #include	"include.h"
 
 static u16 Commands_Allowed_In_PS[] = {

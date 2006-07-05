@@ -35,7 +35,14 @@ Change Log:
 
 ************************************************************/
 
+#include <linux/ctype.h>
+#include <linux/if.h>
+#include <linux/netdevice.h>
+#include <linux/wireless.h>
+
 #include <net/ieee80211.h>
+#include <net/iw_handler.h>
+
 #include    "include.h"
 
 //! Approximate amount of data needed to pass a scan result back to iwlist

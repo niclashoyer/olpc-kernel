@@ -26,6 +26,8 @@ Change log:
 	04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
 ********************************************************/
 
+#include <linux/netdevice.h>
+
 #include	"include.h"
 
 /**

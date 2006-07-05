@@ -24,6 +24,9 @@ Change log:
 	01/05/06: Add kernel 2.6.x support	
 	
 ********************************************************/
+
+#include <linux/proc_fs.h>
+
 #include 	"include.h"
 
 static char *szModes[] = {

@@ -305,9 +305,13 @@ extern int wlan_cmd_802_11_scan(wlan_private * priv,
 extern int wlan_ret_802_11_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp);
 
+struct ifreq;
 extern int wlan_extscan_ioctl(wlan_private * priv, struct ifreq *req);
 
 #ifdef __KERNEL__
+struct iw_point;
+struct iw_param;
+struct iw_request_info;
 extern int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra);
 extern int wlan_set_scan(struct net_device *dev, struct iw_request_info *info,

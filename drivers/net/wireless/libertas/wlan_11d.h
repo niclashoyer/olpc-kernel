@@ -151,6 +151,7 @@ int wlan_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
 				 u16 CmdOption);
 
+struct iwreq;
 int wlan_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 
 int wlan_ret_802_11d_domain_info(wlan_private * priv,

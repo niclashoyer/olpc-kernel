@@ -25,6 +25,7 @@ Change log:
 	
 ********************************************************/
 
+#include <linux/types.h>
 #include	"include.h"
 
 struct Eth803Hdr {

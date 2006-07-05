@@ -34,6 +34,14 @@ Change log:
 		  implementation through generic hostcmd API
 ********************************************************/
 
+#include <linux/ctype.h>
+#include <linux/delay.h>
+#include <linux/if.h>
+#include <linux/if_arp.h>
+#include <linux/wireless.h>
+
+#include <net/iw_handler.h>
+
 #include	"include.h"
 
 #include	"wlan_version.h"

@@ -36,6 +36,12 @@ Change log:
 	05/08/06: Remove Adapter->PermanentAddr memcpy
 ********************************************************/
 
+#include <linux/delay.h>
+#include <linux/if_arp.h>
+#include <linux/netdevice.h>
+
+#include <net/iw_handler.h>
+
 #include	"include.h"
 
 /** 

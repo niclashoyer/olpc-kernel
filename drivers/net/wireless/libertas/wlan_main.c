@@ -45,6 +45,13 @@ Change log:
 	02/13/06: Add a patch for USB interoperability issue
 ********************************************************/
 
+#include <linux/delay.h>
+#include <linux/etherdevice.h>
+#include <linux/netdevice.h>
+#include <linux/if_arp.h>
+
+#include <net/iw_handler.h>
+
 #include	"include.h"
 
 #ifdef ENABLE_PM

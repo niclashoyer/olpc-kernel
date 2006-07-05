@@ -25,6 +25,8 @@ Change log:
 	
 ********************************************************/
 
+#include <linux/proc_fs.h>
+
 #include  "include.h"
 
 #define item_size(n) (sizeof ((wlan_adapter *)0)->n)

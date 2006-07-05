@@ -32,7 +32,6 @@ Change log:
 #ifndef _INCLUDE_H_
 #define _INCLUDE_H_
 
-#include    "os_headers.h"
 #include    "wlan_defs.h"
 #include    "wlan_thread.h"
 #include "radiotap.h"

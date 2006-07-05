@@ -32,9 +32,12 @@ Change log:
 	
 ********************************************************/
 
-#include	"if_usb.h"
+#include <linux/delay.h>
+#include <linux/firmware.h>
+#include <linux/netdevice.h>
+#include <linux/usb.h>
 
-#include	<linux/firmware.h>
+#include "if_usb.h"
 
 /* Context definition for Interrupt simulation */
 #define TX_SUCCESS	1

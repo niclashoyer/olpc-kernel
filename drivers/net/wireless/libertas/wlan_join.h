@@ -90,10 +90,12 @@ extern int SendDeauthentication(wlan_private * priv);
 extern int wlan_send_deauth(wlan_private * priv);
 
 extern int wlan_do_adhocstop_ioctl(wlan_private * priv);
+struct iwreq;
 extern int wlan_get_assoc_rsp_ioctl(wlan_private * priv, struct iwreq *wrq);
 extern int wlan_set_mrvl_tlv_ioctl(wlan_private * priv, struct iwreq *wrq);
 
 #ifdef __KERNEL__
+struct iw_request_info;
 extern int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 			struct sockaddr *awrq, char *extra);
 #endif

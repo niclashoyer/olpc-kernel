@@ -362,7 +362,7 @@ struct _wlan_adapter {
 	u32 Preamble;
 
 	/** Multi Bands Parameter*/
-	u8 SupportedRates[G_SUPPORTED_RATES];
+	u8 libertas_supported_rates[G_SUPPORTED_RATES];
 
 	/** Blue Tooth Co-existence Arbitration */
 

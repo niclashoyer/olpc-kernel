@@ -23,7 +23,7 @@
 #include <linux/netdevice.h>
 #include <linux/etherdevice.h>
 
-extern spinlock_t driver_lock;
+extern spinlock_t libertas_driver_lock;
 
 static inline int CopyMulticastAddrs(wlan_adapter * Adapter,
 				     struct net_device *dev)

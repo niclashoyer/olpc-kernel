@@ -21,9 +21,9 @@
 /********************************************************
 Change log:
 	10/10/05: Add Doxygen format comments
-	12/23/05: Modify FindBSSIDInList to search entire table for
+	12/23/05: Modify libertas_find_BSSID_in_list to search entire table for
 	          duplicate BSSIDs when earlier matches are not compatible
-	12/26/05: Remove errant memcpy in wlanidle_off; overwriting stack space
+	12/26/05: Remove errant memcpy in libertas_idle_off; overwriting stack space
 	01/05/06: Add kernel 2.6.x support	
 	01/11/06: Change compile flag BULVERDE_SDIO to SD to support Monahans/Zylonite
 	01/11/06: Conditionalize new scan/join functions.
@@ -177,7 +177,7 @@ static int mw_to_dbm(int mw)
  *  @param channel      the channel for looking	
  *  @return 	   	A pointer to struct chan_freq_power structure or NULL if not find.
  */
-struct chan_freq_power *find_cfp_by_band_and_channel(wlan_adapter * adapter,
+struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * adapter,
 						 u8 band, u16 channel)
 {
 	struct chan_freq_power *cfp = NULL;
@@ -205,7 +205,7 @@ struct chan_freq_power *find_cfp_by_band_and_channel(wlan_adapter * adapter,
 	}
 
 	if (!cfp && channel)
-		PRINTM(INFO, "find_cfp_by_band_and_channel(): cannot find "
+		PRINTM(INFO, "libertas_find_cfp_by_band_and_channel(): cannot find "
 		       "cfp by band %d & channel %d\n", band, channel);
 
 	return cfp;
@@ -344,7 +344,7 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 
 		/* Exit Adhoc mode */
 		PRINTM(INFO, "In ChangeAdhocChannel(): Sending Adhoc Stop\n");
-		ret = StopAdhocNetwork(priv);
+		ret = libertas_stop_adhoc_network(priv);
 
 		if (ret) {
 			LEAVE();
@@ -353,22 +353,22 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
-		SendSpecificSSIDScan(priv, &curAdhocSsid, 0);
+		libertas_send_specific_SSID_scan(priv, &curAdhocSsid, 0);
 
 		// find out the BSSID that matches the current SSID 
-		i = FindSSIDInList(Adapter, &curAdhocSsid, NULL,
+		i = libertas_find_SSID_in_list(Adapter, &curAdhocSsid, NULL,
 				   Wlan802_11IBSS);
 
 		if (i >= 0) {
 			PRINTM(INFO, "SSID found at %d in List,"
 			       "so join\n", i);
-			JoinAdhocNetwork(priv, &Adapter->ScanTable[i]);
+			libertas_join_adhoc_network(priv, &Adapter->ScanTable[i]);
 		} else {
 			// else send START command
 			PRINTM(INFO, "SSID not found in list, "
 			       "so creating adhoc with ssid = %s\n",
 			       curAdhocSsid.Ssid);
-			StartAdhocNetwork(priv, &curAdhocSsid);
+			libertas_start_adhoc_network(priv, &curAdhocSsid);
 		}		// end of else (START command)
 	}
 
@@ -621,7 +621,7 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 			 * De-authenticate from AP 
 			 */
 
-			ret = SendDeauthentication(priv);
+			ret = libertas_send_deauthentication(priv);
 
 			if (ret) {
 				LEAVE();
@@ -846,7 +846,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 
 	for (i = 0; i < MRVDRV_MAX_REGION_CODE; i++) {
 		// use the region code to search for the index
-		if (region_code == RegionCodeToIndex[i]) {
+		if (region_code == libertas_region_code_to_index[i]) {
 			priv->adapter->RegionTableIndex = (u16) i;
 			priv->adapter->RegionCode = region_code;
 			break;
@@ -908,13 +908,13 @@ static int get_active_data_rates(wlan_adapter * Adapter,
 		if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
 			//Infra. mode
 			PRINTM(INFO, "Infra\n");
-			k = CopyRates(rates, k, SupportedRates,
-				      sizeof(SupportedRates));
+			k = CopyRates(rates, k, libertas_supported_rates,
+				      sizeof(libertas_supported_rates));
 		} else {
 			//ad-hoc mode
 			PRINTM(INFO, "Adhoc G\n");
-			k = CopyRates(rates, k, AdhocRates_G,
-				      sizeof(AdhocRates_G));
+			k = CopyRates(rates, k, libertas_adhoc_rates_g,
+				      sizeof(libertas_adhoc_rates_g));
 		}
 	} else {
 		k = CopyRates(rates, 0, Adapter->CurBssParams.DataRates,
@@ -1043,11 +1043,11 @@ static int wlan_get_name(struct net_device *dev, struct iw_request_info *info,
 
 	strcpy(cwrq, mrvl);
 
-	cp = strstr(driver_version, comm);
-	if (cp == driver_version)	//skip leading "COMM-"
-		cp = driver_version + strlen(comm);
+	cp = strstr(libertas_driver_version, comm);
+	if (cp == libertas_driver_version)	//skip leading "COMM-"
+		cp = libertas_driver_version + strlen(comm);
 	else
-		cp = driver_version;
+		cp = libertas_driver_version;
 
 	cnt = strlen(mrvl);
 	cwrq += cnt;
@@ -1080,7 +1080,7 @@ static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-	cfp = find_cfp_by_band_and_channel(Adapter, 0,
+	cfp = libertas_find_cfp_by_band_and_channel(Adapter, 0,
 					   Adapter->CurBssParams.channel);
 
 	if (!cfp) {
@@ -1973,13 +1973,13 @@ static const iw_handler wlan_handler[] = {
 	iw_handler_get_spy,	/* SIOCGIWSPY */
 	iw_handler_set_thrspy,	/* SIOCSIWTHRSPY */
 	iw_handler_get_thrspy,	/* SIOCGIWTHRSPY */
-	(iw_handler) wlan_set_wap,	/* SIOCSIWAP */
+	(iw_handler) libertas_set_wap,	/* SIOCSIWAP */
 	(iw_handler) wlan_get_wap,	/* SIOCGIWAP */
 	(iw_handler) NULL,	/* -- hole -- */
 	//(iw_handler) wlan_get_aplist,         /* SIOCGIWAPLIST */
 	NULL,			/* SIOCGIWAPLIST */
-	(iw_handler) wlan_set_scan,	/* SIOCSIWSCAN */
-	(iw_handler) wlan_get_scan,	/* SIOCGIWSCAN */
+	(iw_handler) libertas_set_scan,	/* SIOCSIWSCAN */
+	(iw_handler) libertas_get_scan,	/* SIOCGIWSCAN */
 	(iw_handler) wlan_set_essid,	/* SIOCSIWESSID */
 	(iw_handler) wlan_get_essid,	/* SIOCGIWESSID */
 	(iw_handler) wlan_set_nick,	/* SIOCSIWNICKN */
@@ -2466,7 +2466,7 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 "getscantable"},
 };
 
-struct iw_handler_def wlan_handler_def = {
+struct iw_handler_def libertas_handler_def = {
 	.num_standard	= sizeof(wlan_handler) / sizeof(iw_handler),
 	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
 	.num_private_args = sizeof(wlan_private_args) /
@@ -3942,7 +3942,7 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	PRINTM(INFO, "wlan_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
 	case WLANEXTSCAN:
-		ret = wlan_extscan_ioctl(priv, req);
+		ret = libertas_extscan_ioctl(priv, req);
 		break;
 	case WLANHOSTCMD:
 		ret = wlan_hostcmd_ioctl(dev, req, cmd);
@@ -3969,12 +3969,12 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch (wrq->u.data.flags) {
 		case WLANDEAUTH:
 			PRINTM(INFO, "Deauth\n");
-			wlan_send_deauth(priv);
+			libertas_send_deauth(priv);
 			break;
 
 		case WLANADHOCSTOP:
 			PRINTM(INFO, "Adhoc stop\n");
-			ret = wlan_do_adhocstop_ioctl(priv);
+			ret = libertas_do_adhocstop_ioctl(priv);
 			break;
 
 		case WLANRADIOON:
@@ -3993,10 +3993,10 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 #endif				/* REASSOCIATION */
 		case WLANWLANIDLEON:
-			wlanidle_on(priv);
+			libertas_idle_on(priv);
 			break;
 		case WLANWLANIDLEOFF:
-			wlanidle_off(priv);
+			libertas_idle_off(priv);
 			break;
 		case WLAN_SUBCMD_DFT_RESET:	/* dft_reset */
 			wlan_dft_reset_ioctl(priv);
@@ -4577,10 +4577,10 @@ int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case WLAN_SET_GET_2K:
 		switch ((int)wrq->u.data.flags) {
 		case WLAN_SET_USER_SCAN:
-			ret = wlan_set_user_scan_ioctl(priv, wrq);
+			ret = libertas_set_user_scan_ioctl(priv, wrq);
 			break;
 		case WLAN_GET_SCAN_TABLE:
-			ret = wlan_get_scan_table_ioctl(priv, wrq);
+			ret = libertas_get_scan_table_ioctl(priv, wrq);
 			break;
 
 		default:
@@ -4766,7 +4766,7 @@ int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 	} else {
 		int channel = fwrq->m;
 
-		cfp = find_cfp_by_band_and_channel(Adapter, 0, channel);
+		cfp = libertas_find_cfp_by_band_and_channel(Adapter, 0, channel);
 		if (!cfp) {
 			rc = -EINVAL;
 		} else {
@@ -4813,10 +4813,10 @@ int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
  */
 u32 index_to_data_rate(u8 index)
 {
-	if (index >= sizeof(WlanDataRates))
+	if (index >= sizeof(libertas_wlan_data_rates))
 		index = 0;
 
-	return WlanDataRates[index];
+	return libertas_wlan_data_rates[index];
 }
 
 /** 
@@ -4830,9 +4830,9 @@ u8 data_rate_to_index(u32 rate)
 	u8 *ptr;
 
 	if (rate)
-		if ((ptr = wlan_memchr(WlanDataRates, (u8) rate,
-				       sizeof(WlanDataRates))))
-			return (ptr - WlanDataRates);
+		if ((ptr = wlan_memchr(libertas_wlan_data_rates, (u8) rate,
+				       sizeof(libertas_wlan_data_rates))))
+			return (ptr - libertas_wlan_data_rates);
 
 	return 0;
 }
@@ -4991,7 +4991,7 @@ int wlan_set_mode(struct net_device *dev,
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
-			ret = SendDeauthentication(priv);
+			ret = libertas_send_deauthentication(priv);
 
 			if (ret) {
 				LEAVE();
@@ -4999,7 +4999,7 @@ int wlan_set_mode(struct net_device *dev,
 			}
 		} else if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
 			/* If current mode is Adhoc, clean stale information */
-			ret = StopAdhocNetwork(priv);
+			ret = libertas_stop_adhoc_network(priv);
 
 			if (ret) {
 				LEAVE();
@@ -5211,7 +5211,7 @@ void get_version(wlan_adapter * adapter, char *version, int maxlen)
 		sprintf(fwver, "%u.%u.%u.p%u",
 			ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
 
-	snprintf(version, maxlen, driver_version, fwver);
+	snprintf(version, maxlen, libertas_driver_version, fwver);
 }
 
 static inline int hex2int(char c)

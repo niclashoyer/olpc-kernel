@@ -1504,7 +1504,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_SCAN:
-		ret = wlan_cmd_802_11_scan(priv, CmdPtr, pdata_buf);
+		ret = libertas_cmd_80211_scan(priv, CmdPtr, pdata_buf);
 		break;
 
 	case HostCmd_CMD_MAC_CONTROL:
@@ -1513,11 +1513,11 @@ int PrepareAndSendCommand(wlan_private * priv,
 
 	case HostCmd_CMD_802_11_ASSOCIATE:
 	case HostCmd_CMD_802_11_REASSOCIATE:
-		ret = wlan_cmd_802_11_associate(priv, CmdPtr, pdata_buf);
+		ret = libertas_cmd_80211_associate(priv, CmdPtr, pdata_buf);
 		break;
 
 	case HostCmd_CMD_802_11_DEAUTHENTICATE:
-		ret = wlan_cmd_802_11_deauthenticate(priv, CmdPtr);
+		ret = libertas_cmd_80211_deauthenticate(priv, CmdPtr);
 		break;
 
 	case HostCmd_CMD_802_11_SET_WEP:
@@ -1525,7 +1525,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_AD_HOC_START:
-		ret = wlan_cmd_802_11_ad_hoc_start(priv, CmdPtr, pdata_buf);
+		ret = libertas_cmd_80211_ad_hoc_start(priv, CmdPtr, pdata_buf);
 		break;
 	case HostCmd_CMD_CODE_DNLD:
 		break;
@@ -1539,7 +1539,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_AUTHENTICATE:
-		ret = wlan_cmd_802_11_authenticate(priv, CmdPtr, pdata_buf);
+		ret = libertas_cmd_80211_authenticate(priv, CmdPtr, pdata_buf);
 		break;
 
 	case HostCmd_CMD_802_11_GET_STAT:
@@ -1589,7 +1589,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_AD_HOC_JOIN:
-		ret = wlan_cmd_802_11_ad_hoc_join(priv, CmdPtr, pdata_buf);
+		ret = libertas_cmd_80211_ad_hoc_join(priv, CmdPtr, pdata_buf);
 		break;
 
 	case HostCmd_CMD_802_11_RSSI:
@@ -1597,7 +1597,7 @@ int PrepareAndSendCommand(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_AD_HOC_STOP:
-		ret = wlan_cmd_802_11_ad_hoc_stop(priv, CmdPtr);
+		ret = libertas_cmd_80211_ad_hoc_stop(priv, CmdPtr);
 		break;
 
 	case HostCmd_CMD_802_11_ENABLE_RSN:
@@ -2179,14 +2179,14 @@ static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 		PRINTM(MSG,
 		       "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
 	} else {
-		spin_lock_irqsave(&driver_lock, flags);
+		spin_lock_irqsave(&libertas_driver_lock, flags);
 		if (!Adapter->IntCounter) {
 			Adapter->PSState = PS_STATE_SLEEP;
 		} else {
 			PRINTM(INFO, "SEND_SLEEPC_CMD: After sent,IntC=%d\n",
 			       Adapter->IntCounter);
 		}
-		spin_unlock_irqrestore(&driver_lock, flags);
+		spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 		PRINTM(INFO, "SEND_SLEEPC_CMD: Sent Confirm Sleep command\n");
 		PRINTM(INFO, "+");

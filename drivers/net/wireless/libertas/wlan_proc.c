@@ -74,7 +74,7 @@ static int wlan_proc_read(char *page, char **start, off_t offset,
 	get_version(priv->adapter, fmt, sizeof(fmt) - 1);
 
 	p += sprintf(p, "driver_name = " "\"wlan\"\n");
-	p += sprintf(p, "driver_version = %s", fmt);
+	p += sprintf(p, "libertas_driver_version = %s", fmt);
 	p += sprintf(p, "\nInterfaceName=\"%s\"\n", netdev->name);
 	p += sprintf(p, "Mode=\"%s\"\n",
 		     szModes[priv->adapter->InfrastructureMode]);

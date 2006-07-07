@@ -64,7 +64,7 @@ Change log:
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif
 
-spinlock_t driver_lock = SPIN_LOCK_UNLOCKED;
+spinlock_t libertas_driver_lock = SPIN_LOCK_UNLOCKED;
 
 #define WLAN_TX_PWR_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_US_DEFAULT		20	/*100mW */
@@ -182,7 +182,7 @@ static struct region_cfp_table region_cfp_table[] = {
 /**
  * the rates supported by the card
  */
-u8 WlanDataRates[WLAN_SUPPORTED_RATES] =
+u8 libertas_wlan_data_rates[WLAN_SUPPORTED_RATES] =
     { 0x02, 0x04, 0x0B, 0x16, 0x00, 0x0C, 0x12,
 	0x18, 0x24, 0x30, 0x48, 0x60, 0x6C, 0x00
 };
@@ -190,21 +190,21 @@ u8 WlanDataRates[WLAN_SUPPORTED_RATES] =
 /**
  * the rates supported
  */
-u8 SupportedRates[G_SUPPORTED_RATES] =
+u8 libertas_supported_rates[G_SUPPORTED_RATES] =
     { 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c,
 0 };
 
 /**
  * the rates supported for ad-hoc G mode
  */
-u8 AdhocRates_G[G_SUPPORTED_RATES] =
+u8 libertas_adhoc_rates_g[G_SUPPORTED_RATES] =
     { 0x82, 0x84, 0x8b, 0x96, 0x0c, 0x12, 0x18, 0x24, 0x30, 0x48, 0x60, 0x6c,
 0 };
 
 /**
  * the rates supported for ad-hoc B mode
  */
-u8 AdhocRates_B[4] = { 0x82, 0x84, 0x8b, 0x96 };
+u8 libertas_adhoc_rates_b[4] = { 0x82, 0x84, 0x8b, 0x96 };
 
 /**
  * the global variable of a pointer to wlan_private
@@ -215,7 +215,7 @@ static wlan_private *wlanpriv = NULL;
 /**
  * the table to keep region code
  */
-u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE] =
+u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
 static u8 *default_fw_name = "usb8388.bin";
@@ -660,18 +660,18 @@ static int wlan_service_main_thread(void *data)
 		}
 
 		if (Adapter->IntCounter) {
-			spin_lock_irqsave(&driver_lock, flags);
+			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->IntCounter = 0;
-			spin_unlock_irqrestore(&driver_lock, flags);
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 			if (sbi_get_int_status(priv, &ireg)) {
 				PRINTM(INFO,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;
 			}
-			spin_lock_irqsave(&driver_lock, flags);
+			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->HisRegCpy |= ireg;
-			spin_unlock_irqrestore(&driver_lock, flags);
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 		}
 
 		PRINTM(INFO, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
@@ -683,9 +683,9 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			PRINTM(INFO, "main-thread: Cmd response ready.\n");
 
-			spin_lock_irqsave(&driver_lock, flags);
+			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-			spin_unlock_irqrestore(&driver_lock, flags);
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 			wlan_process_rx_command(priv);
 		}
@@ -694,9 +694,9 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
 			PRINTM(INFO, "main-thread: Card Event Activity.\n");
 
-			spin_lock_irqsave(&driver_lock, flags);
+			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
-			spin_unlock_irqrestore(&driver_lock, flags);
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 			if (sbi_read_event_cause(priv)) {
 				PRINTM(MSG,
@@ -811,7 +811,7 @@ static wlan_private *wlan_add_card(void *card)
 	dev->watchdog_timeo = WLAN_WATCHDOG_TIMEOUT;
 
 #ifdef	WIRELESS_EXT
-	dev->wireless_handlers = (struct iw_handler_def *)&wlan_handler_def;
+	dev->wireless_handlers = (struct iw_handler_def *)&libertas_handler_def;
 #endif
 #define NETIF_F_DYNALLOC 16
 	dev->features |= NETIF_F_DYNALLOC;
@@ -835,7 +835,7 @@ static wlan_private *wlan_add_card(void *card)
 
 #ifdef REASSOCIATION
 	priv->ReassocThread.priv = priv;
-	wlan_create_thread(wlan_reassociation_thread,
+	wlan_create_thread(libertas_reassociation_thread,
 			   &priv->ReassocThread, "wlan_reassoc_service");
 #endif				/* REASSOCIATION */
 

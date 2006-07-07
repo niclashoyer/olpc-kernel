@@ -717,10 +717,10 @@ int sbi_get_int_status(wlan_private * priv, u8 * ireg)
 	unsigned long flags;
 	ENTER();
 
-	spin_lock_irqsave(&driver_lock, flags);
+	spin_lock_irqsave(&libertas_driver_lock, flags);
 	*ireg = usb_int_cause;
 	usb_int_cause = 0;
-	spin_unlock_irqrestore(&driver_lock, flags);
+	spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 	PRINTM(INFO, "Int cause is 0x%X\n", *ireg);
 

@@ -29,7 +29,7 @@ Change log:
 
 #define FPNUM "14"
 
-const char driver_version[] = "COMM-USB8388-%s-" DRIVER_RELEASE_VERSION
+const char libertas_driver_version[] = "COMM-USB8388-%s-" DRIVER_RELEASE_VERSION
 #ifdef	DEBUG_LEVEL2
     "-dbg"
 #endif

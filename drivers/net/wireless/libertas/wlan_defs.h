@@ -372,16 +372,16 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;
 
-extern const char driver_version[];
-extern u16 RegionCodeToIndex[MRVDRV_MAX_REGION_CODE];
+extern const char libertas_driver_version[];
+extern u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE];
 
-extern u8 WlanDataRates[WLAN_SUPPORTED_RATES];
+extern u8 libertas_wlan_data_rates[WLAN_SUPPORTED_RATES];
 
-extern u8 SupportedRates[G_SUPPORTED_RATES];
+extern u8 libertas_supported_rates[G_SUPPORTED_RATES];
 
-extern u8 AdhocRates_G[G_SUPPORTED_RATES];
+extern u8 libertas_adhoc_rates_g[G_SUPPORTED_RATES];
 
-extern u8 AdhocRates_B[4];
+extern u8 libertas_adhoc_rates_b[4];
 
 /** ENUM definition*/
 /** SNRNF_TYPE */

@@ -290,7 +290,7 @@ static void wlan_scan_process_results(wlan_private * priv)
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		/* try to find the current BSSID in the new scan list */
 		for (i = 0; i < Adapter->NumInScanTable; i++) {
-			if (!SSIDcmp(&Adapter->ScanTable[i].Ssid,
+			if (!libertas_SSID_cmp(&Adapter->ScanTable[i].Ssid,
 				     &Adapter->CurBssParams.ssid) &&
 			    !memcmp(Adapter->CurBssParams.bssid,
 				    Adapter->ScanTable[i].MacAddress,
@@ -1135,7 +1135,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case SUPPORTED_RATES:
 			memcpy(pBSSEntry->DataRates, (pCurrentPtr + 2),
 			       elemLen);
-			memmove(pBSSEntry->SupportedRates, (pCurrentPtr + 2),
+			memmove(pBSSEntry->libertas_supported_rates, (pCurrentPtr + 2),
 				elemLen);
 			rateSize = elemLen;
 			foundDataRateIE = 1;
@@ -1230,7 +1230,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 				pRate += rateSize;
 				memmove(pRate, (pCurrentPtr + 2), bytesToCopy);
 
-				pRate = (u8 *) pBSSEntry->SupportedRates;
+				pRate = (u8 *) pBSSEntry->libertas_supported_rates;
 
 				pRate += rateSize;
 				memmove(pRate, (pCurrentPtr + 2), bytesToCopy);
@@ -1288,7 +1288,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
  *
  *  @return         0--ssid is same, otherwise is different
  */
-int SSIDcmp(struct WLAN_802_11_SSID *ssid1, struct WLAN_802_11_SSID *ssid2)
+int libertas_SSID_cmp(struct WLAN_802_11_SSID *ssid1, struct WLAN_802_11_SSID *ssid2)
 {
 	if (!ssid1 || !ssid2)
 		return -1;
@@ -1308,7 +1308,7 @@ int SSIDcmp(struct WLAN_802_11_SSID *ssid1, struct WLAN_802_11_SSID *ssid2)
  *
  *  @return         index in BSSID list, or error return code (< 0)
  */
-int FindBSSIDInList(wlan_adapter * Adapter, u8 * bssid, int mode)
+int libertas_find_BSSID_in_list(wlan_adapter * Adapter, u8 * bssid, int mode)
 {
 	int ret = -ENETUNREACH;
 	int i;
@@ -1352,7 +1352,7 @@ int FindBSSIDInList(wlan_adapter * Adapter, u8 * bssid, int mode)
  *
  *  @return         index in BSSID list
  */
-int FindSSIDInList(wlan_adapter * Adapter,
+int libertas_find_SSID_in_list(wlan_adapter * Adapter,
 		   struct WLAN_802_11_SSID *ssid, u8 * bssid, int mode)
 {
 	int net = -ENETUNREACH;
@@ -1363,7 +1363,7 @@ int FindSSIDInList(wlan_adapter * Adapter,
 	PRINTM(INFO, "Num of Entries in Table = %d\n", Adapter->NumInScanTable);
 
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
-		if (!SSIDcmp(&Adapter->ScanTable[i].Ssid, ssid) &&
+		if (!libertas_SSID_cmp(&Adapter->ScanTable[i].Ssid, ssid) &&
 		    (!bssid ||
 		     !memcmp(Adapter->ScanTable[i].
 			     MacAddress, bssid, ETH_ALEN))) {
@@ -1419,7 +1419,7 @@ int FindSSIDInList(wlan_adapter * Adapter,
  *
  *  @return         index in BSSID list
  */
-int FindBestSSIDInList(wlan_adapter * Adapter)
+int libertas_find_best_SSID_in_list(wlan_adapter * Adapter)
 {
 	int mode = Adapter->InfrastructureMode;
 	int bestnet = -ENETUNREACH;
@@ -1467,7 +1467,7 @@ int FindBestSSIDInList(wlan_adapter * Adapter)
  *
  *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
  */
-int FindBestNetworkSsid(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
+int libertas_find_best_network_SSID(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
@@ -1480,7 +1480,7 @@ int FindBestNetworkSsid(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
 
 	wlan_scan_networks(priv, NULL);
 
-	i = FindBestSSIDInList(Adapter);
+	i = libertas_find_best_SSID_in_list(Adapter);
 
 	if (i >= 0) {
 
@@ -1525,7 +1525,7 @@ int FindBestNetworkSsid(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
  *
  *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
  */
-int wlan_set_scan(struct net_device *dev, struct iw_request_info *info,
+int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -1536,7 +1536,7 @@ int wlan_set_scan(struct net_device *dev, struct iw_request_info *info,
 
 #ifdef REASSOCIATION
 	if (down_interruptible(&Adapter->ReassocSem)) {
-		PRINTM(FATAL, "Acquire semaphore error, wlan_set_scan\n");
+		PRINTM(FATAL, "Acquire semaphore error, libertas_set_scan\n");
 		return -EBUSY;
 	}
 #endif
@@ -1566,7 +1566,7 @@ int wlan_set_scan(struct net_device *dev, struct iw_request_info *info,
  *
  *  @return                WLAN_STATUS_SUCCESS-success, otherwise fail
  */
-int SendSpecificSSIDScan(wlan_private * priv,
+int libertas_send_specific_SSID_scan(wlan_private * priv,
 			 struct WLAN_802_11_SSID *pRequestedSSID,
 			 u8 keepPreviousScan)
 {
@@ -1603,7 +1603,7 @@ int SendSpecificSSIDScan(wlan_private * priv,
  *
  *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
  */
-int SendSpecificBSSIDScan(wlan_private * priv, u8 * bssid, u8 keepPreviousScan)
+int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPreviousScan)
 {
 	struct wlan_ioctl_user_scan_cfg scanCfg;
 
@@ -1633,7 +1633,7 @@ int SendSpecificBSSIDScan(wlan_private * priv, u8 * bssid, u8 keepPreviousScan)
  *
  *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
  */
-int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
+int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -1683,7 +1683,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 		PRINTM(INFO, "i=%d  Ssid: %32s\n", i, pScanTable->Ssid.Ssid);
 
 		cfp =
-		    find_cfp_by_band_and_channel(Adapter, 0,
+		    libertas_find_cfp_by_band_and_channel(Adapter, 0,
 						 pScanTable->Channel);
 		if (!cfp) {
 			PRINTM(INFO, "Invalid channel number %d\n",
@@ -1756,7 +1756,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 			    CAL_NF(Adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 		}
 		if ((Adapter->InfrastructureMode == Wlan802_11IBSS) &&
-		    !SSIDcmp(&Adapter->CurBssParams.ssid,
+		    !libertas_SSID_cmp(&Adapter->CurBssParams.ssid,
 			     &Adapter->ScanTable[i].Ssid)
 		    && Adapter->AdhocCreate) {
 			ret = PrepareAndSendCommand(priv,
@@ -1799,20 +1799,20 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 		iwe.u.bitrate.value = 0;
 
 		/* Bit rate given in 500 kb/s units (+ 0x80) */
-		for (j = 0; j < sizeof(Adapter->ScanTable[i].SupportedRates);
+		for (j = 0; j < sizeof(Adapter->ScanTable[i].libertas_supported_rates);
 		     j++) {
-			if (Adapter->ScanTable[i].SupportedRates[j] == 0) {
+			if (Adapter->ScanTable[i].libertas_supported_rates[j] == 0) {
 				break;
 			}
 			rate =
-			    (Adapter->ScanTable[i].SupportedRates[j] & 0x7F) *
+			    (Adapter->ScanTable[i].libertas_supported_rates[j] & 0x7F) *
 			    500000;
 			if (rate > iwe.u.bitrate.value) {
 				iwe.u.bitrate.value = rate;
 			}
 
 			iwe.u.bitrate.value =
-			    (Adapter->ScanTable[i].SupportedRates[j]
+			    (Adapter->ScanTable[i].libertas_supported_rates[j]
 			     & 0x7f) * 500000;
 			iwe.len = IW_EV_PARAM_LEN;
 			current_ev =
@@ -1821,7 +1821,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 		}
 		if ((Adapter->ScanTable[i].InfrastructureMode == Wlan802_11IBSS)
-		    && !SSIDcmp(&Adapter->CurBssParams.ssid,
+		    && !libertas_SSID_cmp(&Adapter->CurBssParams.ssid,
 				&Adapter->ScanTable[i].Ssid)
 		    && Adapter->AdhocCreate) {
 			iwe.u.bitrate.value = 22 * 500000;
@@ -1906,7 +1906,7 @@ int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
  *
  *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
  */
-int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
+int libertas_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	wlan_adapter *Adapter;
 	struct bss_descriptor *pBssInfo;
@@ -2048,7 +2048,7 @@ int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq)
  *
  *  @return             0 if successful; IOCTL error code otherwise
  */
-int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
+int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	struct wlan_ioctl_user_scan_cfg scanReq;
 	int retcode;
@@ -2092,7 +2092,7 @@ int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
  *
  *  @sa wlan_scan_create_channel_list
  */
-int wlan_cmd_802_11_scan(wlan_private * priv,
+int libertas_cmd_80211_scan(wlan_private * priv,
 			 struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
 {
 	struct HostCmd_DS_802_11_SCAN *pScan = &cmd->params.scan;
@@ -2144,7 +2144,7 @@ int wlan_cmd_802_11_scan(wlan_private * priv,
  *
  *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_ret_802_11_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
+int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_SCAN_RSP *pScan;
@@ -2314,7 +2314,7 @@ int wlan_ret_802_11_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
  *
  *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
  */
-int wlan_extscan_ioctl(wlan_private * priv, struct ifreq *req)
+int libertas_extscan_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct WLAN_802_11_SSID Ext_Scan_SSID;
 	union iwreq_data wrqu;
@@ -2327,7 +2327,7 @@ int wlan_extscan_ioctl(wlan_private * priv, struct ifreq *req)
 		LEAVE();
 		return -EFAULT;
 	}
-	SendSpecificSSIDScan(priv, &Ext_Scan_SSID, 1);
+	libertas_send_specific_SSID_scan(priv, &Ext_Scan_SSID, 1);
 
 	memset(&wrqu, 0, sizeof(union iwreq_data));
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);

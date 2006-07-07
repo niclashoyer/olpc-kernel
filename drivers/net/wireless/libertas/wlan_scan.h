@@ -58,7 +58,7 @@ Change Log:
  * @brief Structure used internally in the wlan driver to configure a scan.
  *
  * Sent to the command processing module to configure the firmware
- *   scan command prepared by wlan_cmd_802_11_scan.
+ *   scan command prepared by libertas_cmd_80211_scan.
  *
  * @sa wlan_scan_networks
  *
@@ -116,7 +116,7 @@ struct wlan_ioctl_user_scan_chan {
  *   as a channel list (wlan_ioctl_user_scan_chan) for each scan period
  *   desired.
  *
- *  @sa wlan_set_user_scan_ioctl
+ *  @sa libertas_set_user_scan_ioctl
  */
 struct wlan_ioctl_user_scan_cfg {
 
@@ -178,7 +178,7 @@ struct wlan_ioctl_get_scan_table_fixed {
  *  @brief Structure passed in the wlan_ioctl_get_scan_table_info for each
  *         BSS returned in the WLAN_GET_SCAN_RESP IOCTL
  *
- *  @sa wlan_get_scan_table_ioctl
+ *  @sa libertas_get_scan_table_ioctl
  */
 struct wlan_ioctl_get_scan_table_entry {
 
@@ -218,7 +218,7 @@ struct wlan_ioctl_get_scan_table_entry {
 /**
  *  @brief WLAN_GET_SCAN_RESP private IOCTL struct to retrieve the scan table
  *
- *  @sa wlan_get_scan_table_ioctl
+ *  @sa libertas_get_scan_table_ioctl
  */
 struct wlan_ioctl_get_scan_table_info {
 
@@ -258,7 +258,7 @@ struct bss_descriptor {
 
 	enum WLAN_802_11_NETWORK_TYPE NetworkTypeInUse;
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
-	u8 SupportedRates[WLAN_SUPPORTED_RATES];
+	u8 libertas_supported_rates[WLAN_SUPPORTED_RATES];
 
 	int extra_ie;
 
@@ -277,42 +277,42 @@ struct bss_descriptor {
 
 };
 
-extern int SSIDcmp(struct WLAN_802_11_SSID *ssid1,
+extern int libertas_SSID_cmp(struct WLAN_802_11_SSID *ssid1,
 		   struct WLAN_802_11_SSID *ssid2);
-extern int FindSSIDInList(wlan_adapter * Adapter, struct WLAN_802_11_SSID *ssid,
+extern int libertas_find_SSID_in_list(wlan_adapter * Adapter, struct WLAN_802_11_SSID *ssid,
 			  u8 * bssid, int mode);
-extern int FindBestSSIDInList(wlan_adapter * Adapter);
-extern int FindBSSIDInList(wlan_adapter * Adapter, u8 * bssid, int mode);
+extern int libertas_find_best_SSID_in_list(wlan_adapter * Adapter);
+extern int libertas_find_BSSID_in_list(wlan_adapter * Adapter, u8 * bssid, int mode);
 
-extern int FindBestNetworkSsid(wlan_private * priv,
+extern int libertas_find_best_network_SSID(wlan_private * priv,
 			       struct WLAN_802_11_SSID *pSSID);
 
-extern int SendSpecificSSIDScan(wlan_private * priv,
+extern int libertas_send_specific_SSID_scan(wlan_private * priv,
 				struct WLAN_802_11_SSID *pRequestedSSID,
 				u8 keepPreviousScan);
-extern int SendSpecificBSSIDScan(wlan_private * priv,
+extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
-extern int wlan_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq);
-extern int wlan_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
+extern int libertas_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq);
+extern int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
 
-extern int wlan_cmd_802_11_scan(wlan_private * priv,
+extern int libertas_cmd_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,
 				void *pdata_buf);
 
-extern int wlan_ret_802_11_scan(wlan_private * priv,
+extern int libertas_ret_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp);
 
 struct ifreq;
-extern int wlan_extscan_ioctl(wlan_private * priv, struct ifreq *req);
+extern int libertas_extscan_ioctl(wlan_private * priv, struct ifreq *req);
 
 #ifdef __KERNEL__
 struct iw_point;
 struct iw_param;
 struct iw_request_info;
-extern int wlan_get_scan(struct net_device *dev, struct iw_request_info *info,
+extern int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra);
-extern int wlan_set_scan(struct net_device *dev, struct iw_request_info *info,
+extern int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra);
 #endif
 

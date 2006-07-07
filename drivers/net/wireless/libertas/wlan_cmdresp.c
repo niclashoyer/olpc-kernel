@@ -58,7 +58,7 @@ Change log:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-void MacEventDisconnected(wlan_private * priv)
+void libertas_mac_event_disconnected(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	union iwreq_data wrqu;
@@ -152,7 +152,7 @@ static void HandleDisconnectEvent(wlan_private * priv)
 	ENTER();
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-		MacEventDisconnected(priv);
+		libertas_mac_event_disconnected(priv);
 #ifdef REASSOCIATION
 		if (Adapter->Reassoc_on) {
 			PRINTM(INFO, "RE-ASSOC: trigger the timer\n");
@@ -287,7 +287,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 
 	for (i = 0; i < MRVDRV_MAX_REGION_CODE; i++) {
 		/* use the region code to search for the index */
-		if (Adapter->RegionCode == RegionCodeToIndex[i]) {
+		if (Adapter->RegionCode == libertas_region_code_to_index[i]) {
 			Adapter->RegionTableIndex = (u16) i;
 			break;
 		}
@@ -661,8 +661,8 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 
 	Dot11DataRate = pDataRate->DataRate[0];
 	if (pDataRate->Action == HostCmd_ACT_GET_TX_RATE) {
-		memcpy(Adapter->SupportedRates, pDataRate->DataRate,
-		       sizeof(Adapter->SupportedRates));
+		memcpy(Adapter->libertas_supported_rates, pDataRate->DataRate,
+		       sizeof(Adapter->libertas_supported_rates));
 	}
 	Adapter->DataRate = index_to_data_rate(Dot11DataRate);
 
@@ -943,7 +943,7 @@ int wlan_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_SCAN:
-		ret = wlan_ret_802_11_scan(priv, resp);
+		ret = libertas_ret_80211_scan(priv, resp);
 		break;
 
 	case HostCmd_RET_MAC_CONTROL:
@@ -956,12 +956,12 @@ int wlan_process_rx_command(wlan_private * priv)
 
 	case HostCmd_RET_802_11_ASSOCIATE:
 	case HostCmd_RET_802_11_REASSOCIATE:
-		ret = wlan_ret_802_11_associate(priv, resp);
+		ret = libertas_ret_80211_associate(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_DISASSOCIATE:
 	case HostCmd_RET_802_11_DEAUTHENTICATE:
-		ret = wlan_ret_802_11_disassociate(priv, resp);
+		ret = libertas_ret_80211_disassociate(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_SET_WEP:
@@ -970,7 +970,7 @@ int wlan_process_rx_command(wlan_private * priv)
 
 	case HostCmd_RET_802_11_AD_HOC_START:
 	case HostCmd_RET_802_11_AD_HOC_JOIN:
-		ret = wlan_ret_802_11_ad_hoc_start(priv, resp);
+		ret = libertas_ret_80211_ad_hoc_start(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_RESET:
@@ -978,7 +978,7 @@ int wlan_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_AUTHENTICATE:
-		ret = wlan_ret_802_11_authenticate(priv, resp);
+		ret = libertas_ret_80211_authenticate(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_STAT:
@@ -1031,7 +1031,7 @@ int wlan_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_AD_HOC_STOP:
-		ret = wlan_ret_802_11_ad_hoc_stop(priv, resp);
+		ret = libertas_ret_80211_ad_hoc_stop(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_BEACON_STOP:

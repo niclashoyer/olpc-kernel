@@ -361,7 +361,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 	scanType = Adapter->ScanType;
 
 	for (rgnIdx = 0; rgnIdx < NELEMENTS(Adapter->region_channel); rgnIdx++) {
-		if (wlan_get_state_11d(priv) == ENABLE_11D &&
+		if (libertas_get_state_11d(priv) == ENABLE_11D &&
 		    Adapter->MediaConnectStatus != WlanMediaStateConnected) {
 			/* Scan all the supported chan for the first scan */
 			if (!Adapter->universal_channel[rgnIdx].Valid)
@@ -382,9 +382,9 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 
 			cfp = scanRegion->CFP + nextChan;
 
-			if (wlan_get_state_11d(priv) == ENABLE_11D) {
+			if (libertas_get_state_11d(priv) == ENABLE_11D) {
 				scanType =
-				    wlan_get_scan_type_11d(cfp->Channel,
+				    libertas_get_scan_type_11d(cfp->Channel,
 							   &Adapter->
 							   parsed_region_chan);
 			}
@@ -771,7 +771,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		}
 
 		/* Send the scan command to the firmware with the specified cfg */
-		ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_SCAN, 0,
+		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
 					    HostCmd_OPTION_WAITFORRSP, 0,
 					    pScanCfgOut);
 	}
@@ -1493,7 +1493,7 @@ int libertas_find_best_network_SSID(wlan_private * priv, struct WLAN_802_11_SSID
 			Adapter->InfrastructureMode =
 			    pReqBSSID->InfrastructureMode;
 
-			ret = PrepareAndSendCommand(priv,
+			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_SNMP_MIB,
 						    HostCmd_ACT_SET,
 						    HostCmd_OPTION_WAITFORRSP,
@@ -1759,7 +1759,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		    !libertas_SSID_cmp(&Adapter->CurBssParams.ssid,
 			     &Adapter->ScanTable[i].Ssid)
 		    && Adapter->AdhocCreate) {
-			ret = PrepareAndSendCommand(priv,
+			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_RSSI,
 						    0,
 						    HostCmd_OPTION_WAITFORRSP,
@@ -2076,7 +2076,7 @@ int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
  *  @brief Prepare a scan command to be sent to the firmware
  *
  *  Use the wlan_scan_cmd_config sent to the command processing module in
- *   the PrepareAndSendCommand to configure a HostCmd_DS_802_11_SCAN command
+ *   the libertas_prepare_and_send_command to configure a HostCmd_DS_802_11_SCAN command
  *   struct to send to firmware.
  *
  *  The fixed fields specifying the BSS type and BSSID filters as well as a

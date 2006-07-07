@@ -112,7 +112,7 @@ MODULE_DEVICE_TABLE(usb, if_usb_table);
  */
 static void if_usb_interrupt(wlan_private * priv, u8 flags, int context)
 {
-	wlan_interrupt(priv->wlan_dev.netdev);
+	libertas_interrupt(priv->wlan_dev.netdev);
 }
 
 /** 
@@ -291,7 +291,7 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	/* At this point wlan_add_card() will be called.  Don't worry
 	 * about keeping pwlanpriv around since it will be set on our
-	 * usb device data in -> add() -> sbi_register_dev().
+	 * usb device data in -> add() -> libertas_sbi_register_dev().
 	 */
 	if (!(pwlanpriv = usb_cardp->add(usb_cardp))) {
 		goto dealloc;
@@ -601,7 +601,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		skb_reserve(skb, IPFIELD_ALIGN_OFFSET);
 		skb_put(skb, RecvLength);
 		skb_pull(skb, MESSAGE_HEADER_LEN);
-		ProcessRxedPacket(priv, skb);
+		libertas_process_rxed_packet(priv, skb);
 
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 
@@ -641,7 +641,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 		PRINTM(INFO, "**EVENT** 0x%X\n", cardp->usb_event_cause);
 		if (cardp->usb_event_cause & 0xffff0000) {
-			SendTxFeedback(priv);
+			libertas_send_tx_feedback(priv);
 			break;
 		}
 		cardp->usb_event_cause = wlan_le32_to_cpu(cardp->usb_event_cause) << 3;
@@ -670,7 +670,7 @@ rx_exit:
  *  @param len		number of bytes
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb)
+int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb)
 {
 	int ret = WLAN_STATUS_FAILURE;
 	u32 tmp;
@@ -707,12 +707,12 @@ int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
+int libertas_sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
 {
 	return WLAN_STATUS_SUCCESS;
 }
 
-int sbi_get_int_status(wlan_private * priv, u8 * ireg)
+int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
 	unsigned long flags;
 	ENTER();
@@ -734,7 +734,7 @@ int sbi_get_int_status(wlan_private * priv, u8 * ireg)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_read_event_cause(wlan_private * priv)
+int libertas_sbi_read_event_cause(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	priv->adapter->EventCause = cardp->usb_event_cause;
@@ -748,7 +748,7 @@ int sbi_read_event_cause(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_get_cis_info(wlan_private * priv)
+int libertas_sbi_get_cis_info(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -757,7 +757,7 @@ static int reset_device(wlan_private *priv)
 {
 	int ret;
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RESET,
 			   	    HostCmd_ACT_HALT, 0, 0, NULL);
 	msleep_interruptible(10);
 
@@ -768,7 +768,7 @@ static int reset_device(wlan_private *priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_unregister_dev(wlan_private * priv)
+int libertas_sbi_unregister_dev(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 
@@ -789,7 +789,7 @@ int sbi_unregister_dev(wlan_private * priv)
  *  @param arg		pointer to call back function parameter
  *  @return 	   	dummy success variable
  */
-int *sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove remove,
+int *libertas_sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove remove,
 		  void *arg)
 {
 	ENTER();
@@ -813,7 +813,7 @@ int *sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove remove,
  *  @brief This function removes usb driver.
  *  @return 	   	N/A
  */
-void sbi_unregister(void)
+void libertas_sbi_unregister(void)
 {
 	ENTER();
 
@@ -832,7 +832,7 @@ void sbi_unregister(void)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_probe_card(void *card_p)
+int libertas_sbi_probe_card(void *card_p)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -842,7 +842,7 @@ int sbi_probe_card(void *card_p)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int sbi_register_dev(wlan_private * priv)
+int libertas_sbi_register_dev(wlan_private * priv)
 {
 
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
@@ -858,7 +858,7 @@ int sbi_register_dev(wlan_private * priv)
 	PRINTM(INFO, "cardp = %p  priv = %p\n", cardp, priv);
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
 		PRINTM(INFO, "URB submission is failed\n");
-		sbi_unregister();
+		libertas_sbi_unregister();
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
@@ -876,7 +876,7 @@ int sbi_register_dev(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_verify_fw_download(wlan_private * priv)
+int libertas_sbi_verify_fw_download(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -957,7 +957,7 @@ static int if_prog_firmware(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_prog_firmware(wlan_private * priv)
+int libertas_sbi_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	int i = 0;
@@ -1014,7 +1014,7 @@ restart:
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_enable_host_int(wlan_private * priv)
+int libertas_sbi_enable_host_int(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1024,7 +1024,7 @@ int sbi_enable_host_int(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-int sbi_disable_host_int(wlan_private * priv)
+int libertas_sbi_disable_host_int(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1035,7 +1035,7 @@ int sbi_disable_host_int(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-inline int sbi_suspend(wlan_private * priv)
+inline int libertas_sbi_suspend(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1045,7 +1045,7 @@ inline int sbi_suspend(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-inline int sbi_resume(wlan_private * priv)
+inline int libertas_sbi_resume(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }

@@ -71,7 +71,7 @@ static int wlan_proc_read(char *page, char **start, off_t offset,
 		goto exit;
 	}
 
-	get_version(priv->adapter, fmt, sizeof(fmt) - 1);
+	libertas_get_version(priv->adapter, fmt, sizeof(fmt) - 1);
 
 	p += sprintf(p, "driver_name = " "\"wlan\"\n");
 	p += sprintf(p, "libertas_driver_version = %s", fmt);
@@ -132,7 +132,7 @@ static int wlan_proc_read(char *page, char **start, off_t offset,
  *  @param dev     pointer net_device
  *  @return 	   N/A
  */
-void wlan_proc_entry(wlan_private * priv, struct net_device *dev)
+void libertas_proc_entry(wlan_private * priv, struct net_device *dev)
 {
 
 #ifdef	CONFIG_PROC_FS
@@ -155,7 +155,7 @@ void wlan_proc_entry(wlan_private * priv, struct net_device *dev)
  *  @param priv	   pointer wlan_private
  *  @return 	   N/A
  */
-void wlan_proc_remove(wlan_private * priv)
+void libertas_proc_remove(wlan_private * priv)
 {
 #ifdef CONFIG_PROC_FS
 	if (priv->proc_entry)

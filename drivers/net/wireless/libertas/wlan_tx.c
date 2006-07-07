@@ -112,7 +112,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	pLocalTxPD->TxPacketLength = skb->len;
 
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
-		if (CheckLastPacketIndication(priv)) {
+		if (libertas_check_last_packet_indication(priv)) {
 			Adapter->TxLockFlag = 1;
 			pLocalTxPD->PowerMgmt =
 			    MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
@@ -158,13 +158,13 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 
 	HEXDUMP("Tx Data", (u8 *) p802x_hdr, pLocalTxPD->TxPacketLength);
 	memcpy(ptr, p802x_hdr, pLocalTxPD->TxPacketLength);
-	ret = sbi_host_to_card(priv, MVMS_DAT,
+	ret = libertas_sbi_host_to_card(priv, MVMS_DAT,
 			       priv->adapter->TmpTxBuf,
 			       pLocalTxPD->TxPacketLength +
 			       sizeof(struct TxPD));
 
 	if (ret) {
-		PRINTM(INFO, "Tx Error: sbi_host_to_card failed: 0x%X\n", ret);
+		PRINTM(INFO, "Tx Error: libertas_sbi_host_to_card failed: 0x%X\n", ret);
 		goto done;
 	}
 
@@ -197,7 +197,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 }
 
 
-void wlan_tx_runqueue(wlan_private *priv)
+void libertas_tx_runqueue(wlan_private *priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	int i;
@@ -236,7 +236,7 @@ static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-int wlan_process_tx(wlan_private * priv, struct sk_buff *skb)
+int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 {
 	int ret = WLAN_STATUS_FAILURE;
 
@@ -271,7 +271,7 @@ done:
  *  @param pwr_mgmt indicate if power management bit should be 0 or 1
  *  @return 	    n/a
  */
-int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
+int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct TxPD txpd;
@@ -298,11 +298,11 @@ int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
 
 	memcpy(ptr, &txpd, sizeof(struct TxPD));
 
-	ret = sbi_host_to_card(priv, MVMS_DAT,
+	ret = libertas_sbi_host_to_card(priv, MVMS_DAT,
 			       priv->adapter->TmpTxBuf, sizeof(struct TxPD));
 
 	if (ret != 0) {
-		PRINTM(INFO, "TX Error: SendNullPacket failed!\n");
+		PRINTM(INFO, "TX Error: libertas_send_null_packet failed!\n");
 		goto done;
 	}
 
@@ -318,7 +318,7 @@ int SendNullPacket(wlan_private * priv, u8 pwr_mgmt)
  *
  *  @return 	   TRUE or FALSE
  */
-u8 CheckLastPacketIndication(wlan_private * priv)
+u8 libertas_check_last_packet_indication(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	u8 ret = 0;
@@ -337,7 +337,7 @@ u8 CheckLastPacketIndication(wlan_private * priv)
  *
  *  @returns void
  */
-void SendTxFeedback(wlan_private * priv)
+void libertas_send_tx_feedback(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct TxRadiotapHdr *radiotap_hdr;

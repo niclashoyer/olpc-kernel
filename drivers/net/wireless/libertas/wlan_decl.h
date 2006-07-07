@@ -39,78 +39,72 @@ struct wlan_private;
 struct sk_buff;
 struct net_device;
 
-int wlan_tx_packet(wlan_private * priv, struct sk_buff *skb);
-void wlan_free_adapter(wlan_private * priv);
-int SetMacPacketFilter(wlan_private * priv);
+void libertas_free_adapter(wlan_private * priv);
+int libertas_set_mac_packet_filter(wlan_private * priv);
 
-int SendNullPacket(wlan_private * priv, u8 pwr_mgmt);
-void SendTxFeedback(wlan_private * priv);
-u8 CheckLastPacketIndication(wlan_private * priv);
+int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt);
+void libertas_send_tx_feedback(wlan_private * priv);
+u8 libertas_check_last_packet_indication(wlan_private * priv);
 
-void Wep_encrypt(wlan_private * priv, u8 * Buf, u32 Len);
-int FreeCmdBuffer(wlan_private * priv);
+int libertas_free_cmd_buffer(wlan_private * priv);
 struct CmdCtrlNode;
-struct CmdCtrlNode *GetFreeCmdCtrlNode(wlan_private * priv);
+struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv);
 
-void SetCmdCtrlNode(wlan_private * priv,
+void libertas_set_cmd_ctrl_node(wlan_private * priv,
 		    struct CmdCtrlNode *pTempNode,
 		    u32 cmd_oid, u16 wait_option, void *pdata_buf);
 
-int PrepareAndSendCommand(wlan_private * priv,
+int libertas_prepare_and_send_command(wlan_private * priv,
 			  u16 cmd_no,
 			  u16 cmd_action,
 			  u16 wait_option, u32 cmd_oid, void *pdata_buf);
 
-void QueueCmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail);
+void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail);
 
-int SetDeepSleep(wlan_private * priv, u8 bDeepSleep);
-int AllocateCmdBuffer(wlan_private * priv);
-int ExecuteNextCommand(wlan_private * priv);
-int wlan_process_event(wlan_private * priv);
-void wlan_interrupt(struct net_device *);
-int SetRadioControl(wlan_private * priv);
-u32 index_to_data_rate(u8 index);
-u8 data_rate_to_index(u32 rate);
-void HexDump(char *prompt, u8 * data, int len);
-void get_version(wlan_adapter * adapter, char *version, int maxlen);
-void wlan_read_write_rfreg(wlan_private * priv);
+int libertas_allocate_cmd_buffer(wlan_private * priv);
+int libertas_execute_next_command(wlan_private * priv);
+int libertas_process_event(wlan_private * priv);
+void libertas_interrupt(struct net_device *);
+int libertas_set_radio_control(wlan_private * priv);
+u32 libertas_index_to_data_rate(u8 index);
+u8 libertas_data_rate_to_index(u32 rate);
+void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen);
 
 /** The proc fs interface */
-void wlan_proc_entry(wlan_private * priv, struct net_device *dev);
-void wlan_proc_remove(wlan_private * priv);
-void wlan_debug_entry(wlan_private * priv, struct net_device *dev);
-void wlan_debug_remove(wlan_private * priv);
-int wlan_process_rx_command(wlan_private * priv);
-int wlan_process_tx(wlan_private * priv, struct sk_buff *skb);
-void CleanupAndInsertCmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd);
+void libertas_proc_entry(wlan_private * priv, struct net_device *dev);
+void libertas_proc_remove(wlan_private * priv);
+void libertas_debug_entry(wlan_private * priv, struct net_device *dev);
+void libertas_debug_remove(wlan_private * priv);
+int libertas_process_rx_command(wlan_private * priv);
+int libertas_process_tx(wlan_private * priv, struct sk_buff *skb);
+void libertas_cleanup_and_insert_cmd(wlan_private * priv,
+					struct CmdCtrlNode *pTempCmd);
 
 #ifdef REASSOCIATION
-void reassoc_timer_fn(unsigned long data);
+void libertas_reassoc_timer_fn(unsigned long data);
 #endif				/* REASSOCIATION */
 
 struct iw_point;
 struct iw_request_info;
-int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
+int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra);
-int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band);
+int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band);
 
-int ProcessRxedPacket(wlan_private * priv, struct sk_buff *);
+int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *);
 
-void PSSleep(wlan_private * priv, int wait_option);
-void PSConfirmSleep(wlan_private * priv, u16 PSMode);
-void PSWakeup(wlan_private * priv, int wait_option);
+void libertas_ps_sleep(wlan_private * priv, int wait_option);
+void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode);
+void libertas_ps_wakeup(wlan_private * priv, int wait_option);
 
-void wlan_tx_runqueue(wlan_private *priv);
+void libertas_tx_runqueue(wlan_private *priv);
 
 #define SDIO_HEADER_LEN		4
 
-void wlan_send_rxskbQ(wlan_private * priv);
-
-extern struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * adapter,
-							u8 band, u16 channel);
+extern struct chan_freq_power *libertas_find_cfp_by_band_and_channel(
+				wlan_adapter * adapter, u8 band, u16 channel);
 
 extern void libertas_mac_event_disconnected(wlan_private * priv);
 
-void send_iwevcustom_event(wlan_private * priv, s8 * str);
+void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str);
 
 #endif				/* _WLAN_DECL_H_ */

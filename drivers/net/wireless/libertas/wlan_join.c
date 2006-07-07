@@ -178,7 +178,7 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
  *  @param extra        A pointer to extra data buf
  *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
  */
-int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
+int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -194,7 +194,7 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
     del_timer(&Adapter->reassoc_timer);
 
 	if (down_interruptible(&Adapter->ReassocSem)) {
-		PRINTM(FATAL, "Acquire semaphore error, wlan_set_essid\n");
+		PRINTM(FATAL, "Acquire semaphore error, libertas_set_essid\n");
 		return -EBUSY;
 	}
 #endif				/* REASSOCIATION */
@@ -433,7 +433,7 @@ static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	int ret;
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_AUTHENTICATE,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AUTHENTICATE,
 				    0, HostCmd_OPTION_WAITFORRSP,
 				    0, pBSSDesc->MacAddress);
 
@@ -442,7 +442,7 @@ static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 		return ret;
 	}
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_ASSOCIATE,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_ASSOCIATE,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, pBSSDesc);
 
 	LEAVE();
@@ -473,14 +473,14 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
 		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
 	}
 
-	SetRadioControl(priv);
+	libertas_set_radio_control(priv);
 
 	PRINTM(INFO, "Adhoc Channel = %d\n", Adapter->AdhocChannel);
 	PRINTM(INFO, "CurBssParams.channel = %d\n",
 	       Adapter->CurBssParams.channel);
 	PRINTM(INFO, "CurBssParams.band = %d\n", Adapter->CurBssParams.band);
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_AD_HOC_START,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_START,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, AdhocSSID);
 
 	LEAVE();
@@ -534,7 +534,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
 	}
 
-	SetRadioControl(priv);
+	libertas_set_radio_control(priv);
 
 	PRINTM(INFO, "CurBssParams.channel = %d\n",
 	       Adapter->CurBssParams.channel);
@@ -548,7 +548,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 	memcpy(&Adapter->AttemptedSSIDBeforeScan, &pBSSDesc->Ssid,
 	       sizeof(struct WLAN_802_11_SSID));
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
 				    0, HostCmd_OPTION_WAITFORRSP,
 				    OID_802_11_SSID, pBSSDesc);
 
@@ -564,7 +564,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
  */
 int libertas_stop_adhoc_network(wlan_private * priv)
 {
-	return PrepareAndSendCommand(priv, HostCmd_CMD_802_11_AD_HOC_STOP,
+	return libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_STOP,
 				     0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 }
 
@@ -576,7 +576,7 @@ int libertas_stop_adhoc_network(wlan_private * priv)
  */
 int libertas_send_deauthentication(wlan_private * priv)
 {
-	return PrepareAndSendCommand(priv, HostCmd_CMD_802_11_DEAUTHENTICATE,
+	return libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DEAUTHENTICATE,
 				     0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 }
 
@@ -659,7 +659,7 @@ int libertas_idle_off(wlan_private * priv)
 				}
 			}
 		} else if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
-			ret = PrepareAndSendCommand(priv,
+			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_AD_HOC_START,
 						    0,
 						    HostCmd_OPTION_WAITFORRSP,
@@ -825,7 +825,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
 	}
 
-	SetRadioControl(priv);
+	libertas_set_radio_control(priv);
 
 	/* set the listen interval */
 	pAsso->ListenInterval = Adapter->ListenInterval;
@@ -905,7 +905,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 		pAsso->CapInfo.Ess = CAPINFO_ESS_MODE;
 	}
 
-	if (wlan_parse_dnld_countryinfo_11d(priv)) {
+	if (libertas_parse_dnld_countryinfo_11d(priv)) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -1066,7 +1066,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	PRINTM(INFO, "ADHOC_S_CMD: AD HOC Start command is ready\n");
 
-	if (wlan_create_dnld_countryinfo_11d(priv)) {
+	if (libertas_create_dnld_countryinfo_11d(priv)) {
 		PRINTM(INFO, "ADHOC_S_CMD: dnld_countryinfo_11d failed\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -1223,7 +1223,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 		enum WLAN_802_11_POWER_MODE LocalPSMode;
 
 		LocalPSMode = Wlan802_11PowerModeCAM;
-		ret = PrepareAndSendCommand(priv,
+		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_PS_MODE,
 					    HostCmd_ACT_GEN_SET,
 					    0, 0, &LocalPSMode);
@@ -1234,7 +1234,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 		}
 	}
 
-	if (wlan_parse_dnld_countryinfo_11d(priv)) {
+	if (libertas_parse_dnld_countryinfo_11d(priv)) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -1541,7 +1541,7 @@ int libertas_reassociation_thread(void *data)
 		}
 
 		/* The semaphore is used to avoid reassociation thread and 
-		   libertas_set_scan/wlan_set_essid interrupting each other.
+		   libertas_set_scan/libertas_set_essid interrupting each other.
 		   Reassociation should be disabled completely by application if 
 		   libertas_set_user_scan_ioctl/libertas_set_wap is used.
 		 */

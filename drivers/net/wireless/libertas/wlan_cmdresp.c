@@ -132,7 +132,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		/* make firmware to exit PS mode */
 		PRINTM(INFO, "Disconnected, so exit PS mode.\n");
-		PSWakeup(priv, 0);
+		libertas_ps_wakeup(priv, 0);
 	}
 
 	LEAVE();
@@ -185,7 +185,7 @@ static void HandleMICFailureEvent(wlan_private * priv, u32 event)
 		strcat(buf, "multicast ");
 	}
 
-	send_iwevcustom_event(priv, buf);
+	libertas_send_iwevcustom_event(priv, buf);
 
 	LEAVE();
 }
@@ -308,12 +308,12 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 
 	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
-	if (wlan_set_regiontable(priv, Adapter->RegionCode, 0)) {
+	if (libertas_set_regiontable(priv, Adapter->RegionCode, 0)) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
 
-	if (wlan_set_universaltable(priv, 0)) {
+	if (libertas_set_universaltable(priv, 0)) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -664,7 +664,7 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 		memcpy(Adapter->libertas_supported_rates, pDataRate->DataRate,
 		       sizeof(Adapter->libertas_supported_rates));
 	}
-	Adapter->DataRate = index_to_data_rate(Dot11DataRate);
+	Adapter->DataRate = libertas_index_to_data_rate(Dot11DataRate);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -797,7 +797,7 @@ static int wlan_ret_get_log(wlan_private * priv,
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_process_rx_command(wlan_private * priv)
+int libertas_process_rx_command(wlan_private * priv)
 {
 	u16 RespCmd;
 	struct HostCmd_DS_COMMAND *resp;
@@ -833,7 +833,7 @@ int wlan_process_rx_command(wlan_private * priv)
 	if (!(RespCmd & 0x8000)) {
 		PRINTM(INFO, "Invalid response to command!");
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
-		CleanupAndInsertCmd(priv, Adapter->CurCmd);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
@@ -861,7 +861,7 @@ int wlan_process_rx_command(wlan_private * priv)
 				/* 
 				 * We should not re-try enter-ps command in 
 				 * ad-hoc mode. It takes place in 
-				 * ExecuteNextCommand().
+				 * libertas_execute_next_command().
 				 */
 				if (psmode->Action == HostCmd_SubCmd_Enter_PS)
 					Adapter->PSMode =
@@ -879,8 +879,8 @@ int wlan_process_rx_command(wlan_private * priv)
 				 * response, We need to wake up the firmware.
 				 */
 				PRINTM(INFO,
-				       "Disconnected, Going to invoke PSWakeup\n");
-				PSWakeup(priv, 0);
+				       "Disconnected, Going to invoke libertas_ps_wakeup\n");
+				libertas_ps_wakeup(priv, 0);
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Exit_PS) {
 			Adapter->NeedToWakeup = 0;
@@ -891,7 +891,7 @@ int wlan_process_rx_command(wlan_private * priv)
 			       psmode->Action);
 		}
 
-		CleanupAndInsertCmd(priv, Adapter->CurCmd);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
@@ -923,7 +923,7 @@ int wlan_process_rx_command(wlan_private * priv)
 
 		}
 
-		CleanupAndInsertCmd(priv, Adapter->CurCmd);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
@@ -1049,7 +1049,7 @@ int wlan_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11D_DOMAIN_INFO:
-		ret = wlan_ret_802_11d_domain_info(priv, resp);
+		ret = libertas_ret_802_11d_domain_info(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_SLEEP_PARAMS:
@@ -1100,7 +1100,7 @@ int wlan_process_rx_command(wlan_private * priv)
 
 	if (Adapter->CurCmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
-		CleanupAndInsertCmd(priv, Adapter->CurCmd);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
@@ -1117,7 +1117,7 @@ int wlan_process_rx_command(wlan_private * priv)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_process_event(wlan_private * priv)
+int libertas_process_event(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 	wlan_adapter *Adapter = priv->adapter;
@@ -1158,7 +1158,7 @@ int wlan_process_event(wlan_private * priv)
 		}
 		Adapter->PSState = PS_STATE_PRE_SLEEP;
 
-		PSConfirmSleep(priv, (u16) Adapter->PSMode);
+		libertas_ps_confirm_sleep(priv, (u16) Adapter->PSMode);
 
 		break;
 
@@ -1174,9 +1174,9 @@ int wlan_process_event(wlan_private * priv)
 		}
 
 		Adapter->TxLockFlag = 0;
-		if (CheckLastPacketIndication(priv)) {
+		if (libertas_check_last_packet_indication(priv)) {
 			if (Adapter->gen_null_pkg) {
-				SendNullPacket(priv,
+				libertas_send_null_packet(priv,
 					       MRVDRV_TxPD_POWER_MGMT_NULL_PACKET
 					       |
 					       MRVDRV_TxPD_POWER_MGMT_LAST_PACKET);
@@ -1191,10 +1191,10 @@ int wlan_process_event(wlan_private * priv)
 			 * wait for the command processing to finish
 			 * before resuming sending 
 			 * Adapter->NeedToWakeup will be set to FALSE 
-			 * in PSWakeup()
+			 * in libertas_ps_wakeup()
 			 */
 			PRINTM(INFO, "Waking up...\n");
-			PSWakeup(priv, 0);
+			libertas_ps_wakeup(priv, 0);
 		}
 		break;
 

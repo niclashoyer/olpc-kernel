@@ -132,29 +132,29 @@ int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
 				*parsed_region_chan);
 #endif
 
-u8 wlan_get_scan_type_11d(u8 chan,
+u8 libertas_get_scan_type_11d(u8 chan,
 			  struct parsed_region_chan_11d *parsed_region_chan);
 
-u32 chan_2_freq(u8 chan, u8 band);
+u32 libertas_chan_2_freq(u8 chan, u8 band);
 
-enum state_11d wlan_get_state_11d(wlan_private * priv);
+enum state_11d libertas_get_state_11d(wlan_private * priv);
 
-void wlan_init_11d(wlan_private * priv);
+void libertas_init_11d(wlan_private * priv);
 
-int wlan_set_universaltable(wlan_private * priv, u8 band);
+int libertas_set_universaltable(wlan_private * priv, u8 band);
 
-int wlan_cmd_802_11d_domain_info(wlan_private * priv,
+int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
 				 u16 CmdOption);
 
 struct iwreq;
-int wlan_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
+int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 
-int wlan_ret_802_11d_domain_info(wlan_private * priv,
+int libertas_ret_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp);
 
-int wlan_parse_dnld_countryinfo_11d(wlan_private * priv);
+int libertas_parse_dnld_countryinfo_11d(wlan_private * priv);
 
-int wlan_create_dnld_countryinfo_11d(wlan_private * priv);
+int libertas_create_dnld_countryinfo_11d(wlan_private * priv);
 
 #endif				/* _WLAN_11D_ */

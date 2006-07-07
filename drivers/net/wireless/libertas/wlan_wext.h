@@ -238,7 +238,7 @@ typedef struct _wlan_ioctl_adhoc_key_info {
 
 #ifdef __KERNEL__
 extern struct iw_handler_def libertas_handler_def;
-int wlan_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
+int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 #endif
 
 /** sleep_params */

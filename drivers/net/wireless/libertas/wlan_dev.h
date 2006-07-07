@@ -319,7 +319,7 @@ struct _wlan_adapter {
 	u32 PSState;
 	u8 NeedToWakeup;
 
-	struct PS_CMD_ConfirmSleep PSConfirmSleep;
+	struct PS_CMD_ConfirmSleep libertas_ps_confirm_sleep;
 	u16 LocalListenInterval;
 	u16 NullPktInterval;
 

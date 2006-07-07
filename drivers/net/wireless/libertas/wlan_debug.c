@@ -181,7 +181,7 @@ static int wlan_debug_write(struct file *f, const char *buf, unsigned long cnt,
  *  @param dev     pointer net_device
  *  @return 	   N/A
  */
-void wlan_debug_entry(wlan_private * priv, struct net_device *dev)
+void libertas_debug_entry(wlan_private * priv, struct net_device *dev)
 {
 	int i;
 	struct proc_dir_entry *r;
@@ -210,7 +210,7 @@ void wlan_debug_entry(wlan_private * priv, struct net_device *dev)
  *  @param priv	   pointer wlan_private
  *  @return 	   N/A
  */
-void wlan_debug_remove(wlan_private * priv)
+void libertas_debug_remove(wlan_private * priv)
 {
 	remove_proc_entry("debug", priv->proc_entry);
 }

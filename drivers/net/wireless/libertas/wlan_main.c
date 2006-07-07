@@ -219,7 +219,7 @@ u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
 static u8 *default_fw_name = "usb8388.bin";
-extern u8 *fw_name;
+extern u8 *libertas_fw_name;
 
 /** 
  *  @brief This function opens the network device
@@ -325,7 +325,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 					PRINTM(INFO,
 					       "netif_device_detach().\n");
 				}
-				sbi_suspend(priv);
+				libertas_sbi_suspend(priv);
 			}
 			break;
 		}
@@ -345,7 +345,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 		 * this makes driver independent of the card
 		 */
 
-		sbi_suspend(priv);
+		libertas_sbi_suspend(priv);
 
 		break;
 
@@ -357,7 +357,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 				 * Bring the inteface up first
 				 * This case should not happen still ...
 				 */
-				sbi_resume(priv);
+				libertas_sbi_resume(priv);
 
 				/*
 				 * Attach the network interface
@@ -381,7 +381,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 		 * This case should not happen still ...
 		 */
 
-		sbi_resume(priv);
+		libertas_sbi_resume(priv);
 
 		if (netif_running(dev))
 			netif_device_attach(dev);
@@ -415,7 +415,7 @@ static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 
 	netif_stop_queue(priv->wlan_dev.netdev);
 
-	if (wlan_process_tx(priv, skb) == 0)
+	if (libertas_process_tx(priv, skb) == 0)
 		dev->trans_start = jiffies;
 done:
 	LEAVE();
@@ -445,7 +445,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 			/* If we are here, we have not received feedback from
 			   the previous packet.  Assume TX_FAIL and move on. */
 			priv->adapter->EventCause = 0x01000000;
-			SendTxFeedback(priv);
+			libertas_send_tx_feedback(priv);
 		} else
 			wake_up_interruptible(&priv->MainThread.waitQ);
 	} else if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
@@ -491,7 +491,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	HEXDUMP("addr:", pHwAddr->sa_data, ETH_ALEN);
 	memcpy(Adapter->CurrentAddr, pHwAddr->sa_data, ETH_ALEN);
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
 				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
@@ -576,7 +576,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 					       Adapter->MulticastList[i][5]);
 				}
 				/* set multicast addresses to firmware */
-				PrepareAndSendCommand(priv,
+				libertas_prepare_and_send_command(priv,
 						      HostCmd_CMD_MAC_MULTICAST_ADR,
 						      HostCmd_ACT_GEN_SET, 0, 0,
 						      NULL);
@@ -585,7 +585,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 	}
 
 	if (Adapter->CurrentPacketFilter != OldPacketFilter) {
-		SetMacPacketFilter(priv);
+		libertas_set_mac_packet_filter(priv);
 	}
 
 	LEAVE();
@@ -664,7 +664,7 @@ static int wlan_service_main_thread(void *data)
 			Adapter->IntCounter = 0;
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
-			if (sbi_get_int_status(priv, &ireg)) {
+			if (libertas_sbi_get_int_status(priv, &ireg)) {
 				PRINTM(INFO,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;
@@ -687,7 +687,7 @@ static int wlan_service_main_thread(void *data)
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
-			wlan_process_rx_command(priv);
+			libertas_process_rx_command(priv);
 		}
 
 		/* Any Card Event */
@@ -698,12 +698,12 @@ static int wlan_service_main_thread(void *data)
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
-			if (sbi_read_event_cause(priv)) {
+			if (libertas_sbi_read_event_cause(priv)) {
 				PRINTM(MSG,
-				       "main-thread: sbi_read_event_cause failed.\n");
+				       "main-thread: libertas_sbi_read_event_cause failed.\n");
 				continue;
 			}
-			wlan_process_event(priv);
+			libertas_process_event(priv);
 		}
 
 		/* Check if we need to confirm Sleep Request received previously */
@@ -719,7 +719,7 @@ static int wlan_service_main_thread(void *data)
 					       priv->wlan_dev.dnld_sent,
 					       Adapter->CurCmd);
 
-					PSConfirmSleep(priv,
+					libertas_ps_confirm_sleep(priv,
 						       (u16) Adapter->PSMode);
 				} else {
 					/* workaround for firmware sending deauth/linkloss event
@@ -741,10 +741,10 @@ static int wlan_service_main_thread(void *data)
 
 		/* Execute the next command */
 		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
-			ExecuteNextCommand(priv);
+			libertas_execute_next_command(priv);
 		}
 
-		wlan_tx_runqueue(priv);
+		libertas_tx_runqueue(priv);
 
 	}
 
@@ -769,7 +769,7 @@ static wlan_private *wlan_add_card(void *card)
 	ENTER();
 
 	/* probe the card */
-	if (sbi_probe_card(card) < 0) {
+	if (libertas_sbi_probe_card(card) < 0) {
 		PRINTM(MSG, "NO card found!\n");
 		return NULL;
 	}
@@ -801,7 +801,7 @@ static wlan_private *wlan_add_card(void *card)
 	dev->open = wlan_open;
 	dev->hard_start_xmit = wlan_hard_start_xmit;
 	dev->stop = wlan_close;
-	dev->do_ioctl = wlan_do_ioctl;
+	dev->do_ioctl = libertas_do_ioctl;
 	dev->set_mac_address = wlan_set_mac_address;
 
 #define	WLAN_WATCHDOG_TIMEOUT	(5 * HZ)
@@ -845,7 +845,7 @@ static wlan_private *wlan_add_card(void *card)
 	 * IRQ. 
 	 */
 
-	if (sbi_register_dev(priv) < 0) {
+	if (libertas_sbi_register_dev(priv) < 0) {
 		PRINTM(FATAL, "Failed to register wlan device!\n");
 		goto err_registerdev;
 	}
@@ -854,16 +854,16 @@ static wlan_private *wlan_add_card(void *card)
 	       "revision 0x%02X at IRQ %i\n", dev->name,
 	       priv->adapter->chip_rev, dev->irq);
 
-	wlan_proc_entry(priv, dev);
+	libertas_proc_entry(priv, dev);
 #ifdef PROC_DEBUG
-	wlan_debug_entry(priv, dev);
+	libertas_debug_entry(priv, dev);
 #endif
 
 	/* Get the CIS Table */
-	sbi_get_cis_info(priv);
+	libertas_sbi_get_cis_info(priv);
 
 	/* init FW and HW */
-	if (wlan_init_fw(priv)) {
+	if (libertas_init_fw(priv)) {
 		PRINTM(INFO, "Firmware Init Failed\n");
 		goto err_init_fw;
 	}
@@ -877,7 +877,7 @@ static wlan_private *wlan_add_card(void *card)
 	return priv;
 
       err_init_fw:
-	sbi_unregister_dev(priv);
+	libertas_sbi_unregister_dev(priv);
 
       err_registerdev:
 	/* Stop the thread servicing the interrupts */
@@ -937,7 +937,7 @@ static int wlan_remove_card(void *card)
 
 	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
 		Adapter->PSMode = Wlan802_11PowerModeCAM;
-		PSWakeup(priv, HostCmd_OPTION_WAITFORRSP);
+		libertas_ps_wakeup(priv, HostCmd_OPTION_WAITFORRSP);
 	}
 
 	memset(wrqu.ap_addr.sa_data, 0xaa, ETH_ALEN);
@@ -945,9 +945,9 @@ static int wlan_remove_card(void *card)
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWAP, &wrqu, NULL);
 
 	/* Disable interrupts on the card as we cannot handle them after RESET */
-	sbi_disable_host_int(priv);
+	libertas_sbi_disable_host_int(priv);
 
-	PrepareAndSendCommand(priv, HostCmd_CMD_802_11_RESET,
+	libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RESET,
 			      HostCmd_ACT_HALT, 0, 0, NULL);
 
 	msleep_interruptible(200);
@@ -969,15 +969,15 @@ static int wlan_remove_card(void *card)
 #endif				/* REASSOCIATION */
 
 #ifdef PROC_DEBUG
-	wlan_debug_remove(priv);
+	libertas_debug_remove(priv);
 #endif
-	wlan_proc_remove(priv);
+	libertas_proc_remove(priv);
 
 	PRINTM(INFO, "unregester dev\n");
-	sbi_unregister_dev(priv);
+	libertas_sbi_unregister_dev(priv);
 
 	PRINTM(INFO, "Free Adapter\n");
-	wlan_free_adapter(priv);
+	libertas_free_adapter(priv);
 
 	/* Last reference is our one */
 	PRINTM(INFO, "refcnt = %d\n", atomic_read(&dev->refcnt));
@@ -1008,7 +1008,7 @@ static int wlan_remove_card(void *card)
  *  @param cfp_no  A pointer to CFP number
  *  @return 	   A pointer to CFP
  */
-struct chan_freq_power *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
+struct chan_freq_power *libertas_get_region_cfp_table(u8 region, u8 band, int *cfp_no)
 {
 	int i, end;
 
@@ -1038,7 +1038,7 @@ struct chan_freq_power *wlan_get_region_cfp_table(u8 region, u8 band, int *cfp_n
  *  @param band	   The band
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
+int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int i = 0;
@@ -1051,7 +1051,7 @@ int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
 	memset(Adapter->region_channel, 0, sizeof(Adapter->region_channel));
 
 	{
-		cfp = wlan_get_region_cfp_table(region, band, &cfp_no);
+		cfp = libertas_get_region_cfp_table(region, band, &cfp_no);
 		if (cfp != NULL) {
 			Adapter->region_channel[i].NrCFP = cfp_no;
 			Adapter->region_channel[i].CFP = cfp;
@@ -1077,13 +1077,13 @@ int wlan_set_regiontable(wlan_private * priv, u8 region, u8 band)
  *  @param dev     A pointer to net_device structure
  *  @return 	   n/a
  */
-void wlan_interrupt(struct net_device *dev)
+void libertas_interrupt(struct net_device *dev)
 {
 	wlan_private *priv = dev->priv;
 
 	ENTER();
 
-	PRINTM(INFO, "wlan_interrupt: IntCounter=%d\n",
+	PRINTM(INFO, "libertas_interrupt: IntCounter=%d\n",
 	       priv->adapter->IntCounter);
 
 	priv->adapter->IntCounter++;
@@ -1110,11 +1110,11 @@ static int wlan_init_module(void)
 
 	ENTER();
 
-	if (fw_name == NULL) {
-		fw_name = default_fw_name;
+	if (libertas_fw_name == NULL) {
+		libertas_fw_name = default_fw_name;
 	}
 
-	if (sbi_register(wlan_add_card, wlan_remove_card, NULL) == NULL) {
+	if (libertas_sbi_register(wlan_add_card, wlan_remove_card, NULL) == NULL) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -1134,7 +1134,7 @@ static void wlan_cleanup_module(void)
 {
 	ENTER();
 
-	sbi_unregister();
+	libertas_sbi_unregister();
 
 	LEAVE();
 }

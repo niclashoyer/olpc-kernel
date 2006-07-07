@@ -173,7 +173,7 @@ static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
  *  @param skb     A pointer to skb which includes the received packet
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
+int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
@@ -273,7 +273,7 @@ int ProcessRxedPacket(wlan_private * priv, struct sk_buff *skb)
 	 * only if the rate is auto
 	 */
 	if (Adapter->Is_DataRate_Auto) {
-		Adapter->DataRate = index_to_data_rate(pRxPD->RxRate);
+		Adapter->DataRate = libertas_index_to_data_rate(pRxPD->RxRate);
 	}
 
 	wlan_compute_rssi(priv, pRxPD);
@@ -442,7 +442,7 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	 * only if the rate is auto
 	 */
 	if (Adapter->Is_DataRate_Auto) {
-		Adapter->DataRate = index_to_data_rate(pRxPD->RxRate);
+		Adapter->DataRate = libertas_index_to_data_rate(pRxPD->RxRate);
 	}
 
 	wlan_compute_rssi(priv, pRxPD);

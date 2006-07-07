@@ -60,7 +60,7 @@ static struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{14, 2484, TX_PWR_DEFAULT}
 };
 
-extern struct chan_freq_power *wlan_get_region_cfp_table(u8 region,
+extern struct chan_freq_power *libertas_get_region_cfp_table(u8 region,
 						     u8 band, int *cfp_no);
 
 /** 
@@ -182,7 +182,7 @@ static u8 wlan_channel_known_11d(u8 chan,
  *  @param band                 band
  *  @return 	                channel frequency
 */
-u32 chan_2_freq(u8 chan, u8 band)
+u32 libertas_chan_2_freq(u8 chan, u8 band)
 {
 	struct chan_freq_power *cf;
 	u16 cnt;
@@ -341,7 +341,7 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 
 	ENTER();
 
-	if ((cfp = wlan_get_region_cfp_table(region, band, &cfp_no)) == NULL) {
+	if ((cfp = libertas_get_region_cfp_table(region, band, &cfp_no)) == NULL) {
 		return 0;
 	}
 
@@ -475,7 +475,7 @@ static int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* Count
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @return 	                PASSIVE if chan is unknown; ACTIVE if chan is known
 */
-u8 wlan_get_scan_type_11d(u8 chan,
+u8 libertas_get_scan_type_11d(u8 chan,
 			  struct parsed_region_chan_11d * parsed_region_chan)
 {
 	u8 scan_type = HostCmd_SCAN_TYPE_PASSIVE;
@@ -499,7 +499,7 @@ u8 wlan_get_scan_type_11d(u8 chan,
  *  @param priv       pointer to wlan_private
  *  @return 	      ENABLE_11D;DISABLE_11D
 */
-enum state_11d wlan_get_state_11d(wlan_private * priv)
+enum state_11d libertas_get_state_11d(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct wlan_802_11d_state *state = &Adapter->State11D;
@@ -511,7 +511,7 @@ enum state_11d wlan_get_state_11d(wlan_private * priv)
  *  @param priv       pointer to wlan_private
  *  @return 	      N/A
 */
-void wlan_init_11d(wlan_private * priv)
+void libertas_init_11d(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct wlan_802_11d_state *state = &Adapter->State11D;
@@ -542,7 +542,7 @@ static int wlan_enable_11d(wlan_private * priv, enum state_11d flag)
 	state->Enable11D = flag;
 
 	/* send cmd to FW to enable/disable 11D fucntion in FW */
-	ret = PrepareAndSendCommand(priv,
+	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_SNMP_MIB,
 				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP,
@@ -564,12 +564,12 @@ static int wlan_set_domain_info_11d(wlan_private * priv)
 {
 	int ret;
 
-	if (!wlan_get_state_11d(priv)) {
+	if (!libertas_get_state_11d(priv)) {
 		PRINTM(INFO, "11D: dnld domain Info with 11d disabled\n");
 		return WLAN_STATUS_SUCCESS;
 	}
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
 				    HostCmd_ACT_GEN_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	if (ret) {
@@ -586,7 +586,7 @@ static int wlan_set_domain_info_11d(wlan_private * priv)
  *  @param band       band
  *  @return 	      WLAN_STATUS_SUCCESS
 */
-int wlan_set_universaltable(wlan_private * priv, u8 band)
+int libertas_set_universaltable(wlan_private * priv, u8 band)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	u16 size = sizeof(struct chan_freq_power);
@@ -622,7 +622,7 @@ int wlan_set_universaltable(wlan_private * priv, u8 band)
  *  @param CmdOption  cmd action 
  *  @return 	      WLAN_STATUS_SUCCESS
 */
-int wlan_cmd_802_11d_domain_info(wlan_private * priv,
+int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
 				 u16 CmdOption)
 {
@@ -681,7 +681,7 @@ int wlan_cmd_802_11d_domain_info(wlan_private * priv,
  *  @param wrq     pointer to user data 
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
+int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 {
 	int data = 0;
 	int *val;
@@ -720,7 +720,7 @@ int wlan_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
  *  @param resp    pointer to command response buffer
  *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
  */
-int wlan_ret_802_11d_domain_info(wlan_private * priv,
+int libertas_ret_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
 	struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP
@@ -766,13 +766,13 @@ int wlan_ret_802_11d_domain_info(wlan_private * priv,
  *  @param priv    pointer to wlan_private
  *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
  */
-int wlan_parse_dnld_countryinfo_11d(wlan_private * priv)
+int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 {
 	int ret;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
-	if (wlan_get_state_11d(priv) == ENABLE_11D) {
+	if (libertas_get_state_11d(priv) == ENABLE_11D) {
 
 		memset(&Adapter->parsed_region_chan, 0,
 		       sizeof(struct parsed_region_chan_11d));
@@ -810,7 +810,7 @@ int wlan_parse_dnld_countryinfo_11d(wlan_private * priv)
  *  @param priv    pointer to wlan_private
  *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
  */
-int wlan_create_dnld_countryinfo_11d(wlan_private * priv)
+int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 {
 	int ret;
 	wlan_adapter *Adapter = priv->adapter;
@@ -820,7 +820,7 @@ int wlan_create_dnld_countryinfo_11d(wlan_private * priv)
 	ENTER();
 	PRINTM(INFO, "11D:CurBssParams.Band[%d]\n", Adapter->CurBssParams.band);
 
-	if (wlan_get_state_11d(priv) == ENABLE_11D) {
+	if (libertas_get_state_11d(priv) == ENABLE_11D) {
 		/* update parsed_region_chan_11; dnld domaininf to FW */
 
 		for (j = 0; j < sizeof(Adapter->region_channel) /

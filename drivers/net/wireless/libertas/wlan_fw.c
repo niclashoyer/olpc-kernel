@@ -45,9 +45,9 @@ Change log:
 #include "wlan_fw.h"
 #include "wlan_wext.h"
 
-char *fw_name = NULL;
+char *libertas_fw_name = NULL;
 
-module_param(fw_name, charp, 0644);
+module_param_named(fw_name, libertas_fw_name, charp, 0644);
 
 /** 
  *  @brief This function downloads firmware image, gets
@@ -64,17 +64,17 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	ENTER();
 
-	sbi_disable_host_int(priv);
+	libertas_sbi_disable_host_int(priv);
 
-	if ((ret = request_firmware(&priv->firmware, fw_name,
+	if ((ret = request_firmware(&priv->firmware, libertas_fw_name,
 				    priv->hotplug_device)) < 0) {
 		PRINTM(MSG, "request_firmware() failed, error code = %#x\n",
 		       ret);
-		PRINTM(MSG, "%s not found in /lib/firmware\n", fw_name);
+		PRINTM(MSG, "%s not found in /lib/firmware\n", libertas_fw_name);
 		goto done;
 	}
 
-	ret = sbi_prog_firmware(priv);
+	ret = libertas_sbi_prog_firmware(priv);
 
 	release_firmware(priv->firmware);
 
@@ -85,7 +85,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	}
 
 	/* check if the fimware is downloaded successfully or not */
-	if (sbi_verify_fw_download(priv)) {
+	if (libertas_sbi_verify_fw_download(priv)) {
 		PRINTM(INFO, "Firmware failed to be active in time!\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -93,14 +93,14 @@ static int wlan_setup_station_hw(wlan_private * priv)
 #define RF_REG_OFFSET 0x07
 #define RF_REG_VALUE  0xc8
 
-	sbi_enable_host_int(priv);
+	libertas_sbi_enable_host_int(priv);
 
 	/*
 	 * Read MAC address from HW
 	 */
 	memset(adapter->CurrentAddr, 0xff, ETH_ALEN);
 
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_GET_HW_SPEC,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_GET_HW_SPEC,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
@@ -108,10 +108,10 @@ static int wlan_setup_station_hw(wlan_private * priv)
 		goto done;
 	}
 
-	SetMacPacketFilter(priv);
+	libertas_set_mac_packet_filter(priv);
 
 	/* Get the supported Data Rates */
-	ret = PrepareAndSendCommand(priv, HostCmd_CMD_802_11_DATA_RATE,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DATA_RATE,
 				    HostCmd_ACT_GET_TX_RATE,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
@@ -144,7 +144,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	/* Allocate buffer to store the BSSID list */
 	ulBufSize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
 	if (!(pTempScanTable = kmalloc(ulBufSize, GFP_KERNEL))) {
-		wlan_free_adapter(priv);
+		libertas_free_adapter(priv);
 		return WLAN_STATUS_FAILURE;
 	}
 
@@ -154,16 +154,16 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	spin_lock_init(&Adapter->QueueSpinLock);
 
 	/* Allocate the command buffers */
-	AllocateCmdBuffer(priv);
+	libertas_allocate_cmd_buffer(priv);
 
-	memset(&Adapter->PSConfirmSleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->PSConfirmSleep.SeqNum = wlan_cpu_to_le16(++Adapter->SeqNum);
-	Adapter->PSConfirmSleep.Command =
+	memset(&Adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
+	Adapter->libertas_ps_confirm_sleep.SeqNum = wlan_cpu_to_le16(++Adapter->SeqNum);
+	Adapter->libertas_ps_confirm_sleep.Command =
 	    wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
-	Adapter->PSConfirmSleep.Size =
+	Adapter->libertas_ps_confirm_sleep.Size =
 	    wlan_cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->PSConfirmSleep.Result = 0;
-	Adapter->PSConfirmSleep.Action =
+	Adapter->libertas_ps_confirm_sleep.Result = 0;
+	Adapter->libertas_ps_confirm_sleep.Action =
 	    wlan_cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
 	return WLAN_STATUS_SUCCESS;
@@ -282,7 +282,7 @@ static void command_timer_fn(unsigned long data);
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-int wlan_init_fw(wlan_private * priv)
+int libertas_init_fw(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 	wlan_adapter *Adapter = priv->adapter;
@@ -303,7 +303,7 @@ int wlan_init_fw(wlan_private * priv)
 
 #ifdef REASSOCIATION
         /* Initialize the timer for the reassociation */
-	setup_timer(&Adapter->reassoc_timer, reassoc_timer_fn,
+	setup_timer(&Adapter->reassoc_timer, libertas_reassoc_timer_fn,
 			(unsigned long)priv);	
 #endif                          /* REASSOCIATION */
 
@@ -314,7 +314,7 @@ int wlan_init_fw(wlan_private * priv)
 	}
 
 	/* init 802.11d */
-	wlan_init_11d(priv);
+	libertas_init_11d(priv);
 
 	ret = WLAN_STATUS_SUCCESS;
 done:
@@ -328,7 +328,7 @@ done:
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
-void wlan_free_adapter(wlan_private * priv)
+void libertas_free_adapter(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 
@@ -340,7 +340,7 @@ void wlan_free_adapter(wlan_private * priv)
 	}
 
 	PRINTM(INFO, "Free Command buffer\n");
-	FreeCmdBuffer(priv);
+	libertas_free_cmd_buffer(priv);
 
 	PRINTM(INFO, "Free CommandTimer\n");
 	del_timer(&Adapter->command_timer);
@@ -396,7 +396,7 @@ static void command_timer_fn(unsigned long data)
 	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
 	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
-	QueueCmd(Adapter, pTempNode, 0);
+	libertas_queue_cmd(Adapter, pTempNode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -412,7 +412,7 @@ static void command_timer_fn(unsigned long data)
  *  @param FunctionContext    A pointer to FunctionContext
  *  @return 	   n/a
  */
-void reassoc_timer_fn(unsigned long data)
+void libertas_reassoc_timer_fn(unsigned long data)
 {
 	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;
@@ -423,7 +423,7 @@ void reassoc_timer_fn(unsigned long data)
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		/* wait until Exit_PS command returns */
 		mod_timer(&Adapter->reassoc_timer, jiffies + 1*HZ);
-		PRINTM(INFO, "reassoc_timer_fn(PSState=%d) waiting"
+		PRINTM(INFO, "libertas_reassoc_timer_fn(PSState=%d) waiting"
 		       "for Exit_PS done\n", Adapter->PSState);
 		LEAVE();
 		return;

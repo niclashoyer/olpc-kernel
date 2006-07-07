@@ -90,29 +90,29 @@ typedef irqreturn_t(*isr_notifier_fn_t) (s32 irq, void *dev_id,
 typedef irqreturn_t(*handler_fn_t) (s32 irq, void *dev_id, struct pt_regs *);
 
 /* Probe and Check if the card is present*/
-int sbi_probe_card(void *card);
-int sbi_register_dev(wlan_private * priv);
-int sbi_unregister_dev(wlan_private *);
-int sbi_disable_host_int(wlan_private * priv);
-int sbi_get_int_status(wlan_private * priv, u8 *);
-int *sbi_register(wlan_notifier_fn_add, wlan_notifier_fn_remove, void *);
-void sbi_unregister(void);
-int sbi_prog_firmware(wlan_private *);
-int sbi_verify_fw_download(wlan_private *);
+int libertas_sbi_probe_card(void *card);
+int libertas_sbi_register_dev(wlan_private * priv);
+int libertas_sbi_unregister_dev(wlan_private *);
+int libertas_sbi_disable_host_int(wlan_private * priv);
+int libertas_sbi_get_int_status(wlan_private * priv, u8 *);
+int *libertas_sbi_register(wlan_notifier_fn_add, wlan_notifier_fn_remove, void *);
+void libertas_sbi_unregister(void);
+int libertas_sbi_prog_firmware(wlan_private *);
+int libertas_sbi_verify_fw_download(wlan_private *);
 
-int sbi_read_event_cause(wlan_private *);
-int sbi_reenable_host_interrupt(wlan_private *, u8);
-int sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
-int sbi_enable_host_int(wlan_private *);
+int libertas_sbi_read_event_cause(wlan_private *);
+int libertas_sbi_reenable_host_interrupt(wlan_private *, u8);
+int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
+int libertas_sbi_enable_host_int(wlan_private *);
 
 #ifdef ENABLE_PM
-inline int sbi_suspend(wlan_private *);
-inline int sbi_resume(wlan_private *);
+inline int libertas_sbi_suspend(wlan_private *);
+inline int libertas_sbi_resume(wlan_private *);
 #endif
 
-int sbi_get_cis_info(wlan_private * priv);
+int libertas_sbi_get_cis_info(wlan_private * priv);
 
-static inline u32 get_utimeofday(void)
+static inline u32 libertas_get_utimeofday(void)
 {
 	struct timeval t;
 	u32 ut;

@@ -70,6 +70,8 @@ Change log:
 #define WLANGETLOG                  	(WLANIOCTL + 9)
 #define WLAN_SETCONF_GETCONF		(WLANIOCTL + 10)
 
+#define GETLOG_BUFSIZE  300
+
 #define WLANSCAN_TYPE			(WLANIOCTL + 11)
 
 #define WLAN_SET_GET_2K         (WLANIOCTL + 13)
@@ -239,6 +241,10 @@ typedef struct _wlan_ioctl_adhoc_key_info {
 #ifdef __KERNEL__
 extern struct iw_handler_def libertas_handler_def;
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
+int wlan_radio_ioctl(wlan_private * priv, u8 option);
+/* this one should not be needed in do_ioctl */
+int wlan_set_encode(struct net_device *dev, struct iw_request_info *info,
+			   struct iw_point *dwrq, char *extra);
 #endif
 
 /** sleep_params */

@@ -58,13 +58,12 @@ Change log:
 #include "wlan_dev.h"
 #include "wlan_fw.h"
 #include "wlan_wext.h"
-#include "os_macros.h"
 
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif
 
-spinlock_t libertas_driver_lock = SPIN_LOCK_UNLOCKED;
+DEFINE_SPINLOCK(libertas_driver_lock);
 
 #define WLAN_TX_PWR_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_US_DEFAULT		20	/*100mW */
@@ -509,6 +508,21 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	return ret;
 }
 
+static int wlan_copy_multicast_address(wlan_adapter * Adapter,
+				     struct net_device *dev)
+{
+	int i = 0;
+	struct dev_mc_list *mcptr = dev->mc_list;
+
+	for (i = 0; i < dev->mc_count; i++) {
+		memcpy(&Adapter->MulticastList[i], mcptr->dmi_addr, ETH_ALEN);
+		mcptr = mcptr->next;
+	}
+
+	return i;
+
+}
+
 /** 
  *  @brief This function sets multicast addresses to firmware
  *  
@@ -560,7 +574,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				    HostCmd_ACT_MAC_MULTICAST_ENABLE;
 
 				Adapter->NumOfMulticastMACAddr =
-				    CopyMulticastAddrs(Adapter, dev);
+				    wlan_copy_multicast_address(Adapter, dev);
 
 				PRINTM(INFO, "Multicast addresses: %d\n",
 				       dev->mc_count);
@@ -660,11 +674,14 @@ static int wlan_service_main_thread(void *data)
 		}
 
 		if (Adapter->IntCounter) {
+			u8 int_status;
+
 			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->IntCounter = 0;
+			int_status = libertas_sbi_get_int_status(priv, &ireg);
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
-			if (libertas_sbi_get_int_status(priv, &ireg)) {
+			if (int_status) {
 				PRINTM(INFO,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;

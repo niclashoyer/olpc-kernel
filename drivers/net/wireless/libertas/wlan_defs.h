@@ -31,6 +31,8 @@ Change log:
 #ifndef _WLAN_DEFS_H_
 #define _WLAN_DEFS_H_
 
+#include <linux/spinlock.h>
+
 /** Double-Word(32Bit) Bit definition */
 #define DW_BIT_0	0x00000001
 #define DW_BIT_1	0x00000002
@@ -372,6 +374,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;
 
+extern spinlock_t libertas_driver_lock;
 extern const char libertas_driver_version[];
 extern u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE];
 

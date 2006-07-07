@@ -70,6 +70,8 @@ u32 libertas_index_to_data_rate(u8 index);
 u8 libertas_data_rate_to_index(u32 rate);
 void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen);
 
+int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb);
+
 /** The proc fs interface */
 void libertas_proc_entry(wlan_private * priv, struct net_device *dev);
 void libertas_proc_remove(wlan_private * priv);

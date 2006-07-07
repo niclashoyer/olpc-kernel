@@ -43,7 +43,6 @@ Change log:
 #include "wlan_decl.h"
 #include "wlan_defs.h"
 #include "wlan_dev.h"
-#include "os_macros.h"
 
 /* Context definition for Interrupt simulation */
 #define TX_SUCCESS	1
@@ -712,15 +711,13 @@ int libertas_sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
 	return WLAN_STATUS_SUCCESS;
 }
 
+/* called with libertas_driver_lock held */
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
-	unsigned long flags;
 	ENTER();
 
-	spin_lock_irqsave(&libertas_driver_lock, flags);
 	*ireg = usb_int_cause;
 	usb_int_cause = 0;
-	spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 	PRINTM(INFO, "Int cause is 0x%X\n", *ireg);
 
@@ -1035,7 +1032,7 @@ int libertas_sbi_disable_host_int(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-inline int libertas_sbi_suspend(wlan_private * priv)
+int libertas_sbi_suspend(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1045,7 +1042,7 @@ inline int libertas_sbi_suspend(wlan_private * priv)
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS
  */
-inline int libertas_sbi_resume(wlan_private * priv)
+int libertas_sbi_resume(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
 }

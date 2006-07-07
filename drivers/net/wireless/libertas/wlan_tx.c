@@ -35,7 +35,6 @@ Change log:
 #include "wlan_defs.h"
 #include "wlan_dev.h"
 #include "wlan_wext.h"
-#include "os_macros.h"
 
 /**
  *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE 
@@ -367,7 +366,7 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	try_count = (status >> 16) & 0xff;
 	radiotap_hdr->data_retries = (try_count) ?
 	    (1 + Adapter->TxRetryCount - try_count) : 0;
-	os_upload_rx_packet(priv, Adapter->CurrentTxSkb);
+	libertas_upload_rx_packet(priv, Adapter->CurrentTxSkb);
 	Adapter->CurrentTxSkb = NULL;
 	priv->adapter->TxLockFlag = 0;
 	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)

@@ -25,6 +25,7 @@ Change log:
 	
 ********************************************************/
 
+#include <linux/etherdevice.h>
 #include <linux/types.h>
 
 #include "hostcmd.h"
@@ -32,7 +33,6 @@ Change log:
 #include "wlan_decl.h"
 #include "wlan_dev.h"
 #include "wlan_wext.h"
-#include "os_macros.h"
 
 struct Eth803Hdr {
 	u8 dest_addr[6];
@@ -165,6 +165,19 @@ static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
 		Global functions
 ********************************************************/
 
+int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
+{
+	PRINTM(INFO, "skb->data=%p\n", skb->data);
+
+	skb->dev = priv->wlan_dev.netdev;
+	skb->protocol = eth_type_trans(skb, priv->wlan_dev.netdev);
+	skb->ip_summed = CHECKSUM_UNNECESSARY;
+
+	netif_rx(skb);
+
+	return 0;
+}
+
 /**
  *  @brief This function processes received packet and forwards it
  *  to kernel/upper layer
@@ -279,8 +292,8 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	wlan_compute_rssi(priv, pRxPD);
 
 	PRINTM(INFO, "RX Data: Size of actual packet = %d\n", skb->len);
-	if (os_upload_rx_packet(priv, skb)) {
-		PRINTM(INFO, "RX Error: os_upload_rx_packet"
+	if (libertas_upload_rx_packet(priv, skb)) {
+		PRINTM(INFO, "RX Error: libertas_upload_rx_packet"
 		       " returns failure\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -449,8 +462,9 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 
 	PRINTM(INFO, "RX Data: Size of actual packet = %d\n", skb->len);
 
-	if (os_upload_rx_packet(priv, skb)) {
-		PRINTM(INFO, "RX Error: os_upload_rx_packet returns failure\n");
+	if (libertas_upload_rx_packet(priv, skb)) {
+		PRINTM(INFO, "RX Error: libertas_upload_rx_packet "
+			"returns failure\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}

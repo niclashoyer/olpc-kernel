@@ -106,8 +106,8 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 int libertas_sbi_enable_host_int(wlan_private *);
 
 #ifdef ENABLE_PM
-inline int libertas_sbi_suspend(wlan_private *);
-inline int libertas_sbi_resume(wlan_private *);
+int libertas_sbi_suspend(wlan_private *);
+int libertas_sbi_resume(wlan_private *);
 #endif
 
 int libertas_sbi_get_cis_info(wlan_private * priv);

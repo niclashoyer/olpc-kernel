@@ -45,7 +45,6 @@ Change log:
 #include "wlan_dev.h"
 #include "wlan_join.h"
 #include "wlan_wext.h"
-#include "os_macros.h"
 
 static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
 

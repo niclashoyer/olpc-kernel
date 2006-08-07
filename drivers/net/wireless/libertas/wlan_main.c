@@ -837,11 +837,6 @@ static wlan_private *wlan_add_card(void *card)
 
 	init_waitqueue_head(&priv->adapter->ds_awake_q);
 
-#ifdef ENABLE_PM
-	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
-		PRINTM(MSG, "Failed to register PM callback\n");
-#endif
-
 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
@@ -861,7 +856,6 @@ static wlan_private *wlan_add_card(void *card)
 	 * relevant information from the card and request for the required
 	 * IRQ. 
 	 */
-
 	if (libertas_sbi_register_dev(priv) < 0) {
 		PRINTM(FATAL, "Failed to register wlan device!\n");
 		goto err_registerdev;
@@ -882,7 +876,7 @@ static wlan_private *wlan_add_card(void *card)
 	/* init FW and HW */
 	if (libertas_init_fw(priv)) {
 		PRINTM(INFO, "Firmware Init Failed\n");
-		goto err_init_fw;
+		goto err_registerdev;
 	}
 
 	if (register_netdev(dev)) {
@@ -890,24 +884,27 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_init_fw;
 	}
 
+#ifdef ENABLE_PM
+	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
+		PRINTM(MSG, "Failed to register PM callback\n");
+#endif
+
 	LEAVE();
 	return priv;
 
-      err_init_fw:
+err_init_fw:
 	libertas_sbi_unregister_dev(priv);
-
-      err_registerdev:
+err_registerdev:
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
 	wlan_terminate_thread(&priv->MainThread);
-
 #ifdef REASSOCIATION
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 	wlan_terminate_thread(&priv->ReassocThread);
 #endif				/* REASSOCIATION */
-      err_kmalloc:
-	unregister_netdev(dev);
 	kfree(priv->adapter);
+err_kmalloc:
+	free_netdev(dev);
 	wlanpriv = NULL;
 
 	LEAVE();

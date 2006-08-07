@@ -59,7 +59,7 @@ module_param_named(fw_name, libertas_fw_name, charp, 0644);
  */
 static int wlan_setup_station_hw(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = WLAN_STATUS_FAILURE;
 	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
@@ -284,7 +284,7 @@ static void command_timer_fn(unsigned long data);
  */
 int libertas_init_fw(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = WLAN_STATUS_FAILURE;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
@@ -309,7 +309,10 @@ int libertas_init_fw(wlan_private * priv)
 
 	/* download fimrware etc. */
 	if ((ret = wlan_setup_station_hw(priv)) != WLAN_STATUS_SUCCESS) {
-		ret = WLAN_STATUS_FAILURE;
+		del_timer_sync(&Adapter->command_timer);
+#ifdef REASSOCIATION
+		del_timer_sync(&Adapter->reassoc_timer);
+#endif
 		goto done;
 	}
 

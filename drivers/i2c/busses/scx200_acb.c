@@ -563,7 +563,7 @@ static struct pci_device_id scx200_pci[] = {
 };
 
 static struct {
-	char *name;
+	const char *name;
 	int bar;
 } scx200_data[] = {
 	{ "SCx200", -1 },

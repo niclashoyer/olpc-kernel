@@ -60,6 +60,10 @@ Change log:
 #include "wlan_wext.h"
 #include "wlan_debugfs.h"
 
+#ifdef REASSOCIATION
+#include "wlan_join.h"
+#endif
+
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif

@@ -405,7 +405,7 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 		 * Check the size of the key 
 		 */
 
-		if (dwrq->length > MAX_KEY_SIZE) {
+		if (dwrq->length > MAX_WEP_KEY_SIZE) {
 			return -EINVAL;
 		}
 
@@ -429,11 +429,11 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 			memcpy(pWep->KeyMaterial, extra, dwrq->length);
 
 			/* Set the length */
-			if (dwrq->length > MIN_KEY_SIZE) {
-				pWep->KeyLength = MAX_KEY_SIZE;
+			if (dwrq->length > MIN_WEP_KEY_SIZE) {
+				pWep->KeyLength = MAX_WEP_KEY_SIZE;
 			} else {
 				if (dwrq->length > 0) {
-					pWep->KeyLength = MIN_KEY_SIZE;
+					pWep->KeyLength = MIN_WEP_KEY_SIZE;
 				} else {
 					/* Disable the key */
 					pWep->KeyLength = 0;
@@ -1129,7 +1129,7 @@ static int wlan_get_encode(struct net_device *dev,
 
 	if (adapter->EncryptionStatus == Wlan802_11Encryption2Enabled
 	    && !dwrq->length) {
-		dwrq->length = MAX_KEY_SIZE;
+		dwrq->length = MAX_WEP_KEY_SIZE;
 	}
 
 	PRINTM(INFO, "Return flags=0x%x\n", dwrq->flags);
@@ -2528,10 +2528,10 @@ int wlan_set_encode(struct net_device *dev,
 
 	ENTER();
 
-	if (dwrq->length > MAX_KEY_SIZE) {
+	if (dwrq->length > MAX_WEP_KEY_SIZE) {
 		pKey = (struct WLAN_802_11_KEY *)extra;
 
-		if (pKey->KeyLength <= MAX_KEY_SIZE) {
+		if (pKey->KeyLength <= MAX_WEP_KEY_SIZE) {
 			//dynamic WEP
 			dwrq->length = pKey->KeyLength;
 			dwrq->flags = pKey->KeyIndex + 1;

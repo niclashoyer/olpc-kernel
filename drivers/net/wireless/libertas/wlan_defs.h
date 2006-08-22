@@ -301,10 +301,9 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 /* A few details needed for WEP (Wireless Equivalent Privacy) */
 /* 104 bits */
-#define MAX_KEY_SIZE		13
+#define MAX_WEP_KEY_SIZE		13
 /*40 bits RC4 - WEP*/
-#define MIN_KEY_SIZE		5
-#define MAX_SIZE_ARRA		64
+#define MIN_WEP_KEY_SIZE		5
 
 #define RF_ANTENNA_1		0x1
 #define RF_ANTENNA_2		0x2

@@ -58,6 +58,7 @@ Change log:
 #include "wlan_dev.h"
 #include "wlan_fw.h"
 #include "wlan_wext.h"
+#include "wlan_debugfs.h"
 
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
@@ -861,15 +862,6 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_registerdev;
 	}
 
-	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
-	       "revision 0x%02X at IRQ %i\n", dev->name,
-	       priv->adapter->chip_rev, dev->irq);
-
-	libertas_proc_entry(priv, dev);
-#ifdef PROC_DEBUG
-	libertas_debug_entry(priv, dev);
-#endif
-
 	/* Get the CIS Table */
 	libertas_sbi_get_cis_info(priv);
 
@@ -883,6 +875,12 @@ static wlan_private *wlan_add_card(void *card)
 		printk(KERN_ERR "Cannot register network device!\n");
 		goto err_init_fw;
 	}
+
+	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
+	       "revision 0x%02X at IRQ %i\n", dev->name,
+	       priv->adapter->chip_rev, dev->irq);
+
+	libertas_debugfs_init_one(priv, dev);
 
 #ifdef ENABLE_PM
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
@@ -982,12 +980,9 @@ static int wlan_remove_card(void *card)
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 #endif				/* REASSOCIATION */
 
-#ifdef PROC_DEBUG
-	libertas_debug_remove(priv);
-#endif
-	libertas_proc_remove(priv);
+	libertas_debugfs_remove_one(priv);
 
-	PRINTM(INFO, "unregester dev\n");
+	PRINTM(INFO, "unregister dev\n");
 	libertas_sbi_unregister_dev(priv);
 
 	PRINTM(INFO, "Free Adapter\n");
@@ -1133,7 +1128,9 @@ static int wlan_init_module(void)
 		goto done;
 	}
 
-      done:
+	libertas_debugfs_init();
+
+done:
 	LEAVE();
 	return ret;
 }
@@ -1149,6 +1146,7 @@ static void wlan_cleanup_module(void)
 	ENTER();
 
 	libertas_sbi_unregister();
+	libertas_debugfs_remove();
 
 	LEAVE();
 }

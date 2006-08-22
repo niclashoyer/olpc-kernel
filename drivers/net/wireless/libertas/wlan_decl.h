@@ -73,10 +73,6 @@ void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen);
 int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb);
 
 /** The proc fs interface */
-void libertas_proc_entry(wlan_private * priv, struct net_device *dev);
-void libertas_proc_remove(wlan_private * priv);
-void libertas_debug_entry(wlan_private * priv, struct net_device *dev);
-void libertas_debug_remove(wlan_private * priv);
 int libertas_process_rx_command(wlan_private * priv);
 int libertas_process_tx(wlan_private * priv, struct sk_buff *skb);
 void libertas_cleanup_and_insert_cmd(wlan_private * priv,

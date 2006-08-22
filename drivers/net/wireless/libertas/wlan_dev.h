@@ -166,8 +166,6 @@ struct _wlan_private {
 	struct net_device_stats stats;
 
 	struct iw_statistics wstats;
-	struct proc_dir_entry *proc_entry;
-	struct proc_dir_entry *proc_dev;
 	struct dentry *debugfs_dir;
 	struct dentry *debugfs_devinfo;
 	struct dentry *debugfs_debug;

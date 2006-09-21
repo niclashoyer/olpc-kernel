@@ -19,6 +19,7 @@
 
 #include "geodefb.h"
 #include "video_gx.h"
+#include "display_gx.h"
 
 
 /*
@@ -289,6 +290,77 @@ static void gx_configure_display(struct fb_info *info)
 		gx_configure_tft(info);
 }
 
+/* This is a speedier way to power down the graphics engine -
+   it is intended to be called through the blanking infrastructure below
+   but also to be called by things like the DCON driver
+*/
+
+static int gxfb_powered_down;
+unsigned long gx_pm_regs[5];
+
+#define VC_VCFG  0
+#define VC_DCFG  1
+#define VC_FP_PM 2
+#define DC_GCFG  3
+#define DC_DCFG  4
+
+int gxfb_powerdown(struct fb_info *info) {
+
+	struct geodefb_par *par = info->par;
+
+	/* Bail if we have already saved our state and powered down */
+	if (gxfb_powered_down == 1)
+		return 0;
+
+	/* Disable the video hardware */
+	gx_pm_regs[VC_VCFG] = readl(par->vid_regs + GX_VCFG);
+	writel(gx_pm_regs[VC_VCFG] & ~0x01, par->vid_regs + GX_VCFG);
+
+	/* Black the dacs, turn off horiz / vert sync and turn off crt */
+	gx_pm_regs[VC_DCFG] = readl(par->vid_regs + GX_DCFG);
+	writel(gx_pm_regs[VC_DCFG] & ~0x0F, par->vid_regs + GX_DCFG);
+
+	/* Turn off the flat panel */
+	gx_pm_regs[VC_FP_PM] = readl(par->vid_regs + GX_FP_PM);
+	writel(gx_pm_regs[VC_FP_PM] & ~GX_FP_PM_P, par->vid_regs + GX_FP_PM);
+
+	/* Unlock the DC - this will remain unlocked until power up */
+	writel(0x4758, par->dc_regs + DC_UNLOCK);
+
+	/* Disable video, icon, cursor and the FIFO */
+	gx_pm_regs[DC_GCFG] = readl(par->dc_regs + DC_GENERAL_CFG);
+	writel(gx_pm_regs[DC_GCFG] & ~0x0F, par->dc_regs + DC_GENERAL_CFG);
+	
+	/* Disable video data enable, graphics data enable and the timing generator */
+	gx_pm_regs[DC_DCFG] = readl(par->dc_regs + DC_DISPLAY_CFG);
+	writel(gx_pm_regs[DC_DCFG] & ~0x19, par->dc_regs + DC_DISPLAY_CFG);
+
+	gxfb_powered_down = 1;
+
+	return 0;
+}
+ 
+int gxfb_powerup(struct fb_info *info) {
+
+	struct geodefb_par *par = info->par;
+
+	if (gxfb_powered_down == 0)
+		return 0;
+
+	writel(gx_pm_regs[VC_VCFG], par->vid_regs + GX_VCFG);
+	writel(gx_pm_regs[VC_DCFG], par->vid_regs + GX_DCFG);
+	writel(gx_pm_regs[VC_FP_PM], par->vid_regs + GX_FP_PM);	
+	writel(gx_pm_regs[DC_DCFG], par->dc_regs + DC_DISPLAY_CFG);
+
+	/* Do this one last because it will turn on the FIFO which will start the line count */
+	writel(gx_pm_regs[DC_GCFG], par->dc_regs + DC_GENERAL_CFG);
+
+	writel(0x0, par->dc_regs + DC_UNLOCK);
+
+	gxfb_powered_down  = 0;
+	return 0;
+}
+
 static int gx_blank_display(struct fb_info *info, int blank_mode)
 {
 	struct geodefb_par *par = info->par;
@@ -315,6 +387,7 @@ static int gx_blank_display(struct fb_info *info, int blank_mode)
 	default:
 		return -EINVAL;
 	}
+
 	dcfg = readl(par->vid_regs + GX_DCFG);
 	dcfg &= ~(GX_DCFG_DAC_BL_EN
 		  | GX_DCFG_HSYNC_EN | GX_DCFG_VSYNC_EN);
@@ -326,7 +399,7 @@ static int gx_blank_display(struct fb_info *info, int blank_mode)
 		dcfg |= GX_DCFG_VSYNC_EN;
 	writel(dcfg, par->vid_regs + GX_DCFG);
 
-	/* Power on/off flat panel. */
+	/* Power on/off flat panel */
 
 	if (par->enable_crt == 0) {
 		fp_pm = readl(par->vid_regs + GX_FP_PM);
@@ -345,3 +418,9 @@ struct geode_vid_ops gx_vid_ops = {
 	.configure_display = gx_configure_display,
 	.blank_display	   = gx_blank_display,
 };
+
+/* We define these as special hooks for the DCON driver to hook into */
+
+EXPORT_SYMBOL(gxfb_powerdown);
+EXPORT_SYMBOL(gxfb_powerup);
+

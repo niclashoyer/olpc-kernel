@@ -121,6 +121,9 @@ static const struct fb_videomode gx_dcon_modedb[] __initdata = {
 extern int olpc_dcon_present;
 #endif
 
+unsigned long gxfb_dc_regs;
+EXPORT_SYMBOL(gxfb_dc_regs);
+
 static int gxfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 {
 	if (var->xres > 1600 || var->yres > 1200)
@@ -246,6 +249,8 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	if (!par->dc_regs)
 		return -ENOMEM;
 
+	gxfb_dc_regs = par->dc_regs;
+
 	ret = pci_request_region(dev, 0, "gxfb (framebuffer)");
 	if (ret < 0)
 		return ret;
@@ -276,12 +281,26 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	return 0;
 }
 
+int (*gxfb_ioctl_func)(struct fb_info *info, unsigned int cmd, unsigned long arg);
+EXPORT_SYMBOL(gxfb_ioctl_func);
+
+gxfb_ioctl( struct fb_info *info, unsigned int cmd, unsigned long arg) {
+  
+	int ret = -ENOTTY;
+  
+	if (gxfb_ioctl_func != NULL)
+		ret = gxfb_ioctl_func(info, cmd, arg);
+
+	return ret;
+}
+
 static struct fb_ops gxfb_ops = {
 	.owner		= THIS_MODULE,
 	.fb_check_var	= gxfb_check_var,
 	.fb_set_par	= gxfb_set_par,
 	.fb_setcolreg	= gxfb_setcolreg,
 	.fb_blank       = gxfb_blank,
+	.fb_ioctl       = gxfb_ioctl,
 	/* No HW acceleration for now. */
 	.fb_fillrect	= cfb_fillrect,
 	.fb_copyarea	= cfb_copyarea,
@@ -360,8 +379,9 @@ static int __init gxfb_probe(struct pci_dev *pdev, const struct pci_device_id *i
 	else
 		par->enable_crt = 1;
 
-	/* If the OLPC DCON is present, then we use a special
-	 * mode database (don't say we support modes that we don't).
+	/* We need to determine a display mode right now, so we will
+	 * check to see if the DCON was previously detected by the BIOS
+	 * and use that to make our mode database decision.
 	 */
 
 	modedb_ptr = (struct fb_videomode *) gx_modedb;
@@ -369,7 +389,6 @@ static int __init gxfb_probe(struct pci_dev *pdev, const struct pci_device_id *i
 
 #ifdef CONFIG_OLPC
 	if (olpc_dcon_present) {
-		printk(KERN_INFO "gxfb:  DCON detected.\n");
 		modedb_ptr = (struct fb_videomode *) gx_dcon_modedb;
 		modedb_size = ARRAY_SIZE(gx_dcon_modedb);
 	}

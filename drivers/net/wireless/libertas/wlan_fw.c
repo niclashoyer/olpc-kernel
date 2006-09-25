@@ -68,9 +68,9 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	if ((ret = request_firmware(&priv->firmware, libertas_fw_name,
 				    priv->hotplug_device)) < 0) {
-		PRINTM(MSG, "request_firmware() failed, error code = %#x\n",
+		PRINTM(FATAL, "request_firmware() failed, error code = %#x\n",
 		       ret);
-		PRINTM(MSG, "%s not found in /lib/firmware\n", libertas_fw_name);
+		PRINTM(FATAL, "%s not found in /lib/firmware\n", libertas_fw_name);
 		goto done;
 	}
 

@@ -37,12 +37,9 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 	const size_t len = big_buffer_len;
 	char *buf = big_buffer;
 	ssize_t res;
-	char fmt[64];
 
-	libertas_get_version(priv->adapter, fmt, sizeof(fmt) - 1);
 	down(&big_buffer_sem);
 
-	pos += snprintf(buf+pos, len-pos, "libertas_driver_version = %s\n", fmt);
 	pos += snprintf(buf+pos, len-pos, "state=%s\n",
 				szStates[priv->adapter->MediaConnectStatus]);
 	pos += snprintf(buf+pos, len-pos, "region_code = %02x\n",

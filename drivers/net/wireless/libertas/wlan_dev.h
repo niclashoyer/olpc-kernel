@@ -35,10 +35,13 @@ Change log:
 
 #include <linux/netdevice.h>
 #include <linux/wireless.h>
+#include <linux/ethtool.h>
 
 #include "wlan_defs.h"
 #include "wlan_scan.h"
 #include "wlan_thread.h"
+
+extern struct ethtool_ops libertas_ethtool_ops;
 
 #define	MAX_BSSID_PER_CHANNEL		16
 

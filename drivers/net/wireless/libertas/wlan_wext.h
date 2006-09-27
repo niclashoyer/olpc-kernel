@@ -210,16 +210,6 @@ typedef struct _wlan_ioctl_regrdwr {
 	u32 Value;
 } wlan_ioctl_regrdwr;
 
-/** wlan_ioctl_cfregrdwr */
-typedef struct _wlan_ioctl_cfregrdwr {
-	/** Read or Write */
-	u8 Action;
-	/** register address */
-	u16 Offset;
-	/** register value */
-	u16 Value;
-} wlan_ioctl_cfregrdwr;
-
 /** wlan_ioctl_rdeeprom */
 typedef struct _wlan_ioctl_rdeeprom {
 	u16 WhichReg;

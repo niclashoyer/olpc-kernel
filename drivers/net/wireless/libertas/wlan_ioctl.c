@@ -713,38 +713,6 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 }
 
 /**
- *  @brief Get Driver Version
- *
- *  @param priv                 A pointer to wlan_private structure
- *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_version_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	int len;
-	char buf[128];
-	struct iwreq *wrq = (struct iwreq *)req;
-
-	ENTER();
-
-	libertas_get_version(priv->adapter, buf, sizeof(buf) - 1);
-
-	len = strlen(buf);
-	if (wrq->u.data.pointer) {
-		if (copy_to_user(wrq->u.data.pointer, buf, len)) {
-			PRINTM(INFO, "CopyToUser failed\n");
-			return -EFAULT;
-		}
-		wrq->u.data.length = len;
-	}
-
-	PRINTM(INFO, "wlan version: %s\n", buf);
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/**
  *  @brief Read/Write adapter registers
  *
  *  @param priv                 A pointer to wlan_private structure
@@ -2231,13 +2199,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}
 		break;
 
-	case WLAN_SETNONE_GETWORDCHAR:
-		switch (wrq->u.data.flags) {
-		case WLANVERSION:	/* Get driver version */
-			ret = wlan_version_ioctl(priv, req);
-			break;
-		}
-		break;
 	case WLANSETWPAIE:
 		ret = wlan_setwpaie_ioctl(priv, req);
 		break;

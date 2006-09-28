@@ -68,7 +68,7 @@ void libertas_interrupt(struct net_device *);
 int libertas_set_radio_control(wlan_private * priv);
 u32 libertas_index_to_data_rate(u8 index);
 u8 libertas_data_rate_to_index(u32 rate);
-void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen);
+void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen);
 
 int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb);
 

@@ -1949,11 +1949,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | 128,
 	 ""},
 	{
-	 WLANVERSION,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_CHAR | 128,
-	 "version"},
-	{
 	 WLANSETWPAIE,
 	 IW_PRIV_TYPE_CHAR | IW_PRIV_SIZE_FIXED | 24,
 	 IW_PRIV_TYPE_NONE,
@@ -2657,7 +2652,7 @@ int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
  *  @param maxlen		max length of version buffer
  *  @return 	   		NA
  */
-void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen)
+void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 {
 	union {
 		u32 l;
@@ -2672,7 +2667,7 @@ void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen)
 		sprintf(fwver, "%u.%u.%u.p%u",
 			ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
 
-	snprintf(version, maxlen, libertas_driver_version, fwver);
+	snprintf(fwversion, maxlen, fwversion);
 }
 
 

@@ -40,7 +40,7 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	pos += snprintf(buf+pos, len-pos, "state=%s\n",
+	pos += snprintf(buf+pos, len-pos, "state = %s\n",
 				szStates[priv->adapter->MediaConnectStatus]);
 	pos += snprintf(buf+pos, len-pos, "region_code = %02x\n",
 				(u32) priv->adapter->RegionCode);
@@ -61,11 +61,9 @@ static struct file_operations libertas_devinfo_fops = {
 
 void libertas_debugfs_init(void)
 {
-	if (!libertas_dir) {
+	if (!libertas_dir)
 		libertas_dir = debugfs_create_dir("libertas_wireless", NULL);
-		if (!libertas_dir || IS_ERR(libertas_dir))
-			libertas_dir = NULL;
-	}
+
 	return;
 }
 
@@ -82,20 +80,17 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 		goto exit;
 
 	priv->debugfs_dir = debugfs_create_dir(dev->name, libertas_dir);
-	if (!priv->debugfs_dir || IS_ERR(priv->debugfs_dir)) {
-		priv->debugfs_dir = NULL;
+	if (!priv->debugfs_dir)
 		goto exit;
-	}
 
 	priv->debugfs_devinfo = debugfs_create_file("info", 0444,
 						    priv->debugfs_dir,
 						    priv,
 						    &libertas_devinfo_fops);
 
-	if (!priv->debugfs_devinfo || IS_ERR(priv->debugfs_devinfo)) {
-		priv->debugfs_devinfo = NULL;
+	if (!priv->debugfs_devinfo)
 		goto exit;
-	}
+
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
 #endif

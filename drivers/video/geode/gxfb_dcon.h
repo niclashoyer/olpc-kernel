@@ -68,4 +68,12 @@
 /* Interrupt */
 #define DCON_IRQ                6
 
+/* Functions available to the world */
+
+/* Set the backlight */
+void gxfb_dcon_setbl(int);
+
+/* Get the backlight value */
+int gxfb_dcon_getbl(void);
+
 #endif

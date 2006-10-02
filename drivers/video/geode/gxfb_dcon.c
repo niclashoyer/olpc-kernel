@@ -14,6 +14,7 @@
 #include <linux/fb.h>
 #include "geodefb.h"
 #include <linux/i2c.h>
+#include <linux/platform_device.h>
 #include <linux/i2c-id.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
@@ -45,6 +46,9 @@ module_param(noinit, int, 0444);
 static struct i2c_driver dcon_driver;
 static struct i2c_client *dcon_client;
 
+/* Platform devices */
+static struct platform_device *dcon_bl_dev;
+
 /* Base address of the GPIO registers */
 static unsigned long gpio_base;
 
@@ -66,10 +70,58 @@ extern unsigned long gxfb_dc_regs;
 extern int gxfb_powerdown(struct fb_info *info);
 extern int gxfb_powerup(struct fb_info *info);
 
+
+#define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
+#define dcon_read(reg) i2c_smbus_read_word_data(dcon_client,reg)
+
+/* ===== API functions - these are called by a variety of users ==== */
+
+static int gxfb_bl_val = -1;
+
+/* To cut down on SMBUS, we assume that getbl and setbl are the only entities that change the BL,
+   so we shadow the variable
+*/
+
+int gxfb_dcon_getbl(void) {
+
+  if (dcon_client == NULL)
+    return 0;
+
+  if (gxfb_bl_val == -1)
+	  gxfb_bl_val = dcon_read(DCON_REG_BRIGHT) & 0x0F;
+
+  return (dcon_disp_mode & MODE_BL_ENABLE) ? gxfb_bl_val : 0;
+}
+
+void gxfb_dcon_setbl(int level) {
+
+  if (dcon_client == NULL)
+    return;
+
+  if (level == 0) {
+	  if ((dcon_disp_mode & MODE_BL_ENABLE)) {
+		  dcon_disp_mode &= ~MODE_BL_ENABLE;
+		  dcon_write(DCON_REG_MODE, dcon_disp_mode);
+	  }
+
+	  return;
+  }
+
+  if (!(dcon_disp_mode & MODE_BL_ENABLE)) {
+	  dcon_disp_mode |= MODE_BL_ENABLE;
+	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
+  }
+
+  gxfb_bl_val = level & 0x0F;
+  dcon_write(DCON_REG_BRIGHT, gxfb_bl_val);
+}
+
+EXPORT_SYMBOL(gxfb_dcon_getbl);
+EXPORT_SYMBOL(gxfb_dcon_setbl);
+
 static int dcon_set_source(struct fb_info *info, int arg)
 {
 	struct geodefb_par *par = info->par;
-	unsigned long val;
 
 	if (dcon_source == arg)
 		return 0;
@@ -77,25 +129,24 @@ static int dcon_set_source(struct fb_info *info, int arg)
 	dcon_source = arg;
 
 	if (arg == DCON_SOURCE_CPU) {
-		struct geodefb_par *par = info->par;
 		unsigned long timeo = jiffies + (10 * HZ);
 		unsigned long scanline1, scanline2;
 
 		/* Power up the graphics engine */
 		gxfb_powerup(info);
 
-		/* Wait for up to a second for our output to coincide with 
+		/* Wait for up to a second for our output to coincide with
 		   DCON's */
-		
+
 		while (time_before(jiffies, timeo)) {
-			unsigned long dconblnk = 
+			unsigned long dconblnk =
 				(inl(gpio_base + GPIOx_READ_BACK) >> 12) & 1;
-			scanline1 = 
+			scanline1 =
 				readl((void __iomem *)(gxfb_dc_regs + 0x6c));
 			scanline1 >>= 16;
 			scanline1 &= 0x7ff;
 
-			if (!dconblnk && scanline1 >= resumeline && 
+			if (!dconblnk && scanline1 >= resumeline &&
 			    scanline1 <= (resumeline+2))
 				goto ready;
 
@@ -242,12 +293,11 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 		karg = 0;
 		break;
 
-	case DCONIOC_SETBL:
+	case DCONIOC_SETBL:	  
 		if (get_user(karg, (int __user *)arg))
 			return -EFAULT;
 
-		i2c_smbus_write_word_data(dcon_client, DCON_REG_BRIGHT, 
-			karg & 0x0F);
+		gxfb_dcon_setbl(karg);
 		karg = 0;
 		break;
 
@@ -255,8 +305,7 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 		if (get_user(karg, (int __user *)arg))
 			return -EFAULT;
 
-		val = i2c_smbus_read_word_data(dcon_client, DCON_REG_BRIGHT);
-		karg = val & 0x0F;
+		karg = gxfb_dcon_getbl();
 		break;
 
 	default:
@@ -344,6 +393,21 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		i2c_smbus_write_word_data(client, 0x43, 0x0101);
 	}
 
+	/* Now create a backlight device on the platform bus - note that failures here are non fatal */
+
+	dcon_bl_dev = platform_device_alloc("dcon-bl", -1);
+
+	if (dcon_bl_dev == NULL) {
+		printk(KERN_INFO "gxfb-dcon: Couldn't allocate the BL device.\n");
+		return 0;
+	}
+
+	if (platform_device_add(dcon_bl_dev)) {
+		printk(KERN_INFO "gxfb-dcon: Couldn't attach the BL device.\n");
+		platform_device_put(dcon_bl_dev);
+		dcon_bl_dev = NULL;
+	}
+
 	return 0;
 }
 
@@ -367,6 +431,9 @@ static int dcon_detach(struct i2c_client *client)
 
 	if ((rc = i2c_detach_client(client)) == 0)
 		kfree(i2c_get_clientdata(client));
+
+	if (dcon_bl_dev != NULL)
+		platform_device_unregister(dcon_bl_dev);
 
 	return rc;
 }

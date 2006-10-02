@@ -40,7 +40,7 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	pos += snprintf(buf+pos, len-pos, "state=%s\n",
+	pos += snprintf(buf+pos, len-pos, "state = %s\n",
 				szStates[priv->adapter->MediaConnectStatus]);
 	pos += snprintf(buf+pos, len-pos, "region_code = %02x\n",
 				(u32) priv->adapter->RegionCode);

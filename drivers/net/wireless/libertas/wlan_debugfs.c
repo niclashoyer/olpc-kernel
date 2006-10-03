@@ -19,7 +19,7 @@ void libertas_debug_init(wlan_private * priv, struct net_device *dev);
 
 static int open_file_generic(struct inode *inode, struct file *file)
 {
-	file->private_data = inode->u.generic_ip;
+	file->private_data = inode->i_private;
 	return 0;
 }
 

@@ -2108,7 +2108,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	PRINTM(INFO, "Signal Level = %#x\n", priv->wstats.qual.level);
 	PRINTM(INFO, "Noise = %#x\n", priv->wstats.qual.noise);
 
-	rssi = priv->wstats.qual.level - MRVDRV_NF_DEFAULT_SCAN_VALUE;
+	rssi = priv->wstats.qual.level - priv->wstats.qual.noise;
 	if (rssi < 15)
 		rssi_qual = rssi * POOR / 10;
 	else if (rssi < 20)
@@ -2152,7 +2152,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	/* Calculate quality */
 	priv->wstats.qual.qual = max(quality, (u32)100);
-	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED;
+	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED | IW_QUAL_DBM;
 	stats_valid = 1;
 
 out:

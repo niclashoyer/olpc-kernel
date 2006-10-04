@@ -35,10 +35,13 @@ Change log:
 
 #include <linux/netdevice.h>
 #include <linux/wireless.h>
+#include <linux/ethtool.h>
 
 #include "wlan_defs.h"
 #include "wlan_scan.h"
 #include "wlan_thread.h"
+
+extern struct ethtool_ops libertas_ethtool_ops;
 
 #define	MAX_BSSID_PER_CHANNEL		16
 
@@ -166,8 +169,9 @@ struct _wlan_private {
 	struct net_device_stats stats;
 
 	struct iw_statistics wstats;
-	struct proc_dir_entry *proc_entry;
-	struct proc_dir_entry *proc_dev;
+	struct dentry *debugfs_dir;
+	struct dentry *debugfs_devinfo;
+	struct dentry *debugfs_debug;
 	const struct firmware *firmware;
 	struct device *hotplug_device;
 

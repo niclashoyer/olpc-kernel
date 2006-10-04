@@ -58,6 +58,11 @@ Change log:
 #include "wlan_dev.h"
 #include "wlan_fw.h"
 #include "wlan_wext.h"
+#include "wlan_debugfs.h"
+
+#ifdef REASSOCIATION
+#include "wlan_join.h"
+#endif
 
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
@@ -826,6 +831,7 @@ static wlan_private *wlan_add_card(void *card)
 	dev->tx_timeout = wlan_tx_timeout;
 	dev->get_stats = wlan_get_stats;
 	dev->watchdog_timeo = WLAN_WATCHDOG_TIMEOUT;
+	dev->ethtool_ops = &libertas_ethtool_ops;
 
 #ifdef	WIRELESS_EXT
 	dev->wireless_handlers = (struct iw_handler_def *)&libertas_handler_def;
@@ -836,11 +842,6 @@ static wlan_private *wlan_add_card(void *card)
 	dev->set_multicast_list = wlan_set_multicast_list;
 
 	init_waitqueue_head(&priv->adapter->ds_awake_q);
-
-#ifdef ENABLE_PM
-	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
-		PRINTM(MSG, "Failed to register PM callback\n");
-#endif
 
 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
@@ -861,20 +862,10 @@ static wlan_private *wlan_add_card(void *card)
 	 * relevant information from the card and request for the required
 	 * IRQ. 
 	 */
-
 	if (libertas_sbi_register_dev(priv) < 0) {
 		PRINTM(FATAL, "Failed to register wlan device!\n");
 		goto err_registerdev;
 	}
-
-	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
-	       "revision 0x%02X at IRQ %i\n", dev->name,
-	       priv->adapter->chip_rev, dev->irq);
-
-	libertas_proc_entry(priv, dev);
-#ifdef PROC_DEBUG
-	libertas_debug_entry(priv, dev);
-#endif
 
 	/* Get the CIS Table */
 	libertas_sbi_get_cis_info(priv);
@@ -882,7 +873,7 @@ static wlan_private *wlan_add_card(void *card)
 	/* init FW and HW */
 	if (libertas_init_fw(priv)) {
 		PRINTM(INFO, "Firmware Init Failed\n");
-		goto err_init_fw;
+		goto err_registerdev;
 	}
 
 	if (register_netdev(dev)) {
@@ -890,24 +881,33 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_init_fw;
 	}
 
+	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
+	       "revision 0x%02X at IRQ %i\n", dev->name,
+	       priv->adapter->chip_rev, dev->irq);
+
+	libertas_debugfs_init_one(priv, dev);
+
+#ifdef ENABLE_PM
+	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
+		PRINTM(MSG, "Failed to register PM callback\n");
+#endif
+
 	LEAVE();
 	return priv;
 
-      err_init_fw:
+err_init_fw:
 	libertas_sbi_unregister_dev(priv);
-
-      err_registerdev:
+err_registerdev:
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
 	wlan_terminate_thread(&priv->MainThread);
-
 #ifdef REASSOCIATION
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 	wlan_terminate_thread(&priv->ReassocThread);
 #endif				/* REASSOCIATION */
-      err_kmalloc:
-	unregister_netdev(dev);
 	kfree(priv->adapter);
+err_kmalloc:
+	free_netdev(dev);
 	wlanpriv = NULL;
 
 	LEAVE();
@@ -985,12 +985,9 @@ static int wlan_remove_card(void *card)
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 #endif				/* REASSOCIATION */
 
-#ifdef PROC_DEBUG
-	libertas_debug_remove(priv);
-#endif
-	libertas_proc_remove(priv);
+	libertas_debugfs_remove_one(priv);
 
-	PRINTM(INFO, "unregester dev\n");
+	PRINTM(INFO, "unregister dev\n");
 	libertas_sbi_unregister_dev(priv);
 
 	PRINTM(INFO, "Free Adapter\n");
@@ -1136,7 +1133,9 @@ static int wlan_init_module(void)
 		goto done;
 	}
 
-      done:
+	libertas_debugfs_init();
+
+done:
 	LEAVE();
 	return ret;
 }
@@ -1152,6 +1151,7 @@ static void wlan_cleanup_module(void)
 	ENTER();
 
 	libertas_sbi_unregister();
+	libertas_debugfs_remove();
 
 	LEAVE();
 }

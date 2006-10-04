@@ -105,7 +105,6 @@ Change log:
 
 #define WLAN_SETNONE_GETWORDCHAR	(WLANIOCTL + 21)
 #define WLANGETADHOCAES				1
-#define WLANVERSION				2
 
 #define WLAN_SETONEINT_GETONEINT	(WLANIOCTL + 23)
 #define WLAN_BEACON_INTERVAL			1
@@ -210,16 +209,6 @@ typedef struct _wlan_ioctl_regrdwr {
 	u16 NOB;
 	u32 Value;
 } wlan_ioctl_regrdwr;
-
-/** wlan_ioctl_cfregrdwr */
-typedef struct _wlan_ioctl_cfregrdwr {
-	/** Read or Write */
-	u8 Action;
-	/** register address */
-	u16 Offset;
-	/** register value */
-	u16 Value;
-} wlan_ioctl_cfregrdwr;
 
 /** wlan_ioctl_rdeeprom */
 typedef struct _wlan_ioctl_rdeeprom {

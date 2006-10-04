@@ -51,53 +51,6 @@ Change log:
 #include "wlan_version.h"
 #include "wlan_wext.h"
 
-static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
-			 struct iw_param *vwrq, char *extra);
-static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
-			 struct iw_param *vwrq, char *extra);
-
-static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
-			  struct iw_point *dwrq, char *extra);
-
-static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
-			 struct iw_freq *fwrq, char *extra);
-static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
-			 struct iw_freq *fwrq, char *extra);
-
-static int wlan_set_mode(struct net_device *dev, struct iw_request_info *info,
-			 u32 * uwrq, char *extra);
-static int wlan_get_mode(struct net_device *dev, struct iw_request_info *info,
-			 u32 * uwrq, char *extra);
-
-static int wlan_get_encode(struct net_device *dev, struct iw_request_info *info,
-			   struct iw_point *dwrq, u8 * extra);
-
-static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
-			  struct iw_param *vwrq, char *extra);
-static int wlan_get_txpow(struct net_device *dev, struct iw_request_info *info,
-			  struct iw_param *vwrq, char *extra);
-
-static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev);
-
-/** 
- *  @brief Find a character in a string.
- *   
- *  @param s	   A pointer to string
- *  @param c	   Character to be located 
- *  @param dlen    the length of string
- *  @return 	   A pointer to the first occurrence of c in string, or NULL if c is not found.
- */
-static void *wlan_memchr(void *s, int c, int n)
-{
-	const u8 *p = s;
-
-	while (n-- != 0) {
-		if ((u8) c == *p++) {
-			return (void *)(p - 1);
-		}
-	}
-	return NULL;
-}
 
 /** 
  *  @brief Convert mw value to dbm value
@@ -452,7 +405,7 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 		 * Check the size of the key 
 		 */
 
-		if (dwrq->length > MAX_KEY_SIZE) {
+		if (dwrq->length > MAX_WEP_KEY_SIZE) {
 			return -EINVAL;
 		}
 
@@ -476,11 +429,11 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 			memcpy(pWep->KeyMaterial, extra, dwrq->length);
 
 			/* Set the length */
-			if (dwrq->length > MIN_KEY_SIZE) {
-				pWep->KeyLength = MAX_KEY_SIZE;
+			if (dwrq->length > MIN_WEP_KEY_SIZE) {
+				pWep->KeyLength = MAX_WEP_KEY_SIZE;
 			} else {
 				if (dwrq->length > 0) {
-					pWep->KeyLength = MIN_KEY_SIZE;
+					pWep->KeyLength = MIN_WEP_KEY_SIZE;
 				} else {
 					/* Disable the key */
 					pWep->KeyLength = 0;
@@ -641,46 +594,6 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 	LEAVE();
 	return ret;
 }
-
-#ifdef REASSOCIATION
-/** 
- *  @brief Set Auto Reassociation On
- *   
- *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail 
- */
-static int reassociation_on(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	Adapter->Reassoc_on = 1;
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
- *  @brief Set Auto Reassociation Off
- *   
- *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail 
- */
-static int reassociation_off(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	del_timer(&Adapter->reassoc_timer);
-
-	Adapter->Reassoc_on = 0;
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-#endif				/* REASSOCIATION */
 
 /** 
  *  @brief Copy Rates
@@ -1216,7 +1129,7 @@ static int wlan_get_encode(struct net_device *dev,
 
 	if (adapter->EncryptionStatus == Wlan802_11Encryption2Enabled
 	    && !dwrq->length) {
-		dwrq->length = MAX_KEY_SIZE;
+		dwrq->length = MAX_WEP_KEY_SIZE;
 	}
 
 	PRINTM(INFO, "Return flags=0x%x\n", dwrq->flags);
@@ -1686,63 +1599,6 @@ static int wlan_get_sens(struct net_device *dev,
 }
 
 /*
- * iwconfig settable callbacks 
- */
-static const iw_handler wlan_handler[] = {
-	(iw_handler) wlan_config_commit,	/* SIOCSIWCOMMIT */
-	(iw_handler) wlan_get_name,	/* SIOCGIWNAME */
-	(iw_handler) NULL,	/* SIOCSIWNWID */
-	(iw_handler) NULL,	/* SIOCGIWNWID */
-	(iw_handler) wlan_set_freq,	/* SIOCSIWFREQ */
-	(iw_handler) wlan_get_freq,	/* SIOCGIWFREQ */
-	(iw_handler) wlan_set_mode,	/* SIOCSIWMODE */
-	(iw_handler) wlan_get_mode,	/* SIOCGIWMODE */
-	(iw_handler) wlan_set_sens,	/* SIOCSIWSENS */
-	(iw_handler) wlan_get_sens,	/* SIOCGIWSENS */
-	(iw_handler) NULL,	/* SIOCSIWRANGE */
-	(iw_handler) wlan_get_range,	/* SIOCGIWRANGE */
-	(iw_handler) NULL,	/* SIOCSIWPRIV */
-	(iw_handler) NULL,	/* SIOCGIWPRIV */
-	(iw_handler) NULL,	/* SIOCSIWSTATS */
-	(iw_handler) NULL,	/* SIOCGIWSTATS */
-	iw_handler_set_spy,	/* SIOCSIWSPY */
-	iw_handler_get_spy,	/* SIOCGIWSPY */
-	iw_handler_set_thrspy,	/* SIOCSIWTHRSPY */
-	iw_handler_get_thrspy,	/* SIOCGIWTHRSPY */
-	(iw_handler) libertas_set_wap,	/* SIOCSIWAP */
-	(iw_handler) wlan_get_wap,	/* SIOCGIWAP */
-	(iw_handler) NULL,	/* -- hole -- */
-	//(iw_handler) wlan_get_aplist,         /* SIOCGIWAPLIST */
-	NULL,			/* SIOCGIWAPLIST */
-	(iw_handler) libertas_set_scan,	/* SIOCSIWSCAN */
-	(iw_handler) libertas_get_scan,	/* SIOCGIWSCAN */
-	(iw_handler) libertas_set_essid,	/* SIOCSIWESSID */
-	(iw_handler) wlan_get_essid,	/* SIOCGIWESSID */
-	(iw_handler) wlan_set_nick,	/* SIOCSIWNICKN */
-	(iw_handler) wlan_get_nick,	/* SIOCGIWNICKN */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) wlan_set_rate,	/* SIOCSIWRATE */
-	(iw_handler) wlan_get_rate,	/* SIOCGIWRATE */
-	(iw_handler) wlan_set_rts,	/* SIOCSIWRTS */
-	(iw_handler) wlan_get_rts,	/* SIOCGIWRTS */
-	(iw_handler) wlan_set_frag,	/* SIOCSIWFRAG */
-	(iw_handler) wlan_get_frag,	/* SIOCGIWFRAG */
-	(iw_handler) wlan_set_txpow,	/* SIOCSIWTXPOW */
-	(iw_handler) wlan_get_txpow,	/* SIOCGIWTXPOW */
-	(iw_handler) wlan_set_retry,	/* SIOCSIWRETRY */
-	(iw_handler) wlan_get_retry,	/* SIOCGIWRETRY */
-	(iw_handler) wlan_set_encode,	/* SIOCSIWENCODE */
-	(iw_handler) wlan_get_encode,	/* SIOCGIWENCODE */
-	(iw_handler) wlan_set_power,	/* SIOCSIWPOWER */
-	(iw_handler) wlan_get_power,	/* SIOCGIWPOWER */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-};
-
-/*
  * iwpriv settable callbacks 
  */
 
@@ -2093,11 +1949,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | 128,
 	 ""},
 	{
-	 WLANVERSION,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_CHAR | 128,
-	 "version"},
-	{
 	 WLANSETWPAIE,
 	 IW_PRIV_TYPE_CHAR | IW_PRIV_SIZE_FIXED | 24,
 	 IW_PRIV_TYPE_NONE,
@@ -2202,17 +2053,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 "getscantable"},
 };
 
-struct iw_handler_def libertas_handler_def = {
-	.num_standard	= sizeof(wlan_handler) / sizeof(iw_handler),
-	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
-	.num_private_args = sizeof(wlan_private_args) /
-		sizeof(struct iw_priv_args),
-	.standard	= (iw_handler *) wlan_handler,
-	.private	= (iw_handler *) wlan_private_handler,
-	.private_args	= (struct iw_priv_args *)wlan_private_args,
-	.get_wireless_stats = wlan_get_wireless_stats,
-};
-
 /** 
  *  @brief Get wireless statistics
  *
@@ -2268,7 +2108,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	PRINTM(INFO, "Signal Level = %#x\n", priv->wstats.qual.level);
 	PRINTM(INFO, "Noise = %#x\n", priv->wstats.qual.noise);
 
-	rssi = priv->wstats.qual.level - MRVDRV_NF_DEFAULT_SCAN_VALUE;
+	rssi = priv->wstats.qual.level - priv->wstats.qual.noise;
 	if (rssi < 15)
 		rssi_qual = rssi * POOR / 10;
 	else if (rssi < 20)
@@ -2312,7 +2152,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	/* Calculate quality */
 	priv->wstats.qual.qual = max(quality, (u32)100);
-	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED;
+	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED | IW_QUAL_DBM;
 	stats_valid = 1;
 
 out:
@@ -2448,8 +2288,8 @@ u8 libertas_data_rate_to_index(u32 rate)
 	u8 *ptr;
 
 	if (rate)
-		if ((ptr = wlan_memchr(libertas_wlan_data_rates, (u8) rate,
-				       sizeof(libertas_wlan_data_rates))))
+		if ((ptr = memchr(libertas_wlan_data_rates, (u8) rate,
+				  sizeof(libertas_wlan_data_rates))))
 			return (ptr - libertas_wlan_data_rates);
 
 	return 0;
@@ -2683,10 +2523,10 @@ int wlan_set_encode(struct net_device *dev,
 
 	ENTER();
 
-	if (dwrq->length > MAX_KEY_SIZE) {
+	if (dwrq->length > MAX_WEP_KEY_SIZE) {
 		pKey = (struct WLAN_802_11_KEY *)extra;
 
-		if (pKey->KeyLength <= MAX_KEY_SIZE) {
+		if (pKey->KeyLength <= MAX_WEP_KEY_SIZE) {
 			//dynamic WEP
 			dwrq->length = pKey->KeyLength;
 			dwrq->flags = pKey->KeyIndex + 1;
@@ -2812,7 +2652,7 @@ int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
  *  @param maxlen		max length of version buffer
  *  @return 	   		NA
  */
-void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen)
+void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 {
 	union {
 		u32 l;
@@ -2827,7 +2667,74 @@ void libertas_get_version(wlan_adapter * adapter, char *version, int maxlen)
 		sprintf(fwver, "%u.%u.%u.p%u",
 			ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
 
-	snprintf(version, maxlen, libertas_driver_version, fwver);
+	snprintf(fwversion, maxlen, fwversion);
 }
 
 
+/*
+ * iwconfig settable callbacks 
+ */
+static const iw_handler wlan_handler[] = {
+	(iw_handler) wlan_config_commit,	/* SIOCSIWCOMMIT */
+	(iw_handler) wlan_get_name,	/* SIOCGIWNAME */
+	(iw_handler) NULL,	/* SIOCSIWNWID */
+	(iw_handler) NULL,	/* SIOCGIWNWID */
+	(iw_handler) wlan_set_freq,	/* SIOCSIWFREQ */
+	(iw_handler) wlan_get_freq,	/* SIOCGIWFREQ */
+	(iw_handler) wlan_set_mode,	/* SIOCSIWMODE */
+	(iw_handler) wlan_get_mode,	/* SIOCGIWMODE */
+	(iw_handler) wlan_set_sens,	/* SIOCSIWSENS */
+	(iw_handler) wlan_get_sens,	/* SIOCGIWSENS */
+	(iw_handler) NULL,	/* SIOCSIWRANGE */
+	(iw_handler) wlan_get_range,	/* SIOCGIWRANGE */
+	(iw_handler) NULL,	/* SIOCSIWPRIV */
+	(iw_handler) NULL,	/* SIOCGIWPRIV */
+	(iw_handler) NULL,	/* SIOCSIWSTATS */
+	(iw_handler) NULL,	/* SIOCGIWSTATS */
+	iw_handler_set_spy,	/* SIOCSIWSPY */
+	iw_handler_get_spy,	/* SIOCGIWSPY */
+	iw_handler_set_thrspy,	/* SIOCSIWTHRSPY */
+	iw_handler_get_thrspy,	/* SIOCGIWTHRSPY */
+	(iw_handler) libertas_set_wap,	/* SIOCSIWAP */
+	(iw_handler) wlan_get_wap,	/* SIOCGIWAP */
+	(iw_handler) NULL,	/* -- hole -- */
+	//(iw_handler) wlan_get_aplist,         /* SIOCGIWAPLIST */
+	NULL,			/* SIOCGIWAPLIST */
+	(iw_handler) libertas_set_scan,	/* SIOCSIWSCAN */
+	(iw_handler) libertas_get_scan,	/* SIOCGIWSCAN */
+	(iw_handler) libertas_set_essid,	/* SIOCSIWESSID */
+	(iw_handler) wlan_get_essid,	/* SIOCGIWESSID */
+	(iw_handler) wlan_set_nick,	/* SIOCSIWNICKN */
+	(iw_handler) wlan_get_nick,	/* SIOCGIWNICKN */
+	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) wlan_set_rate,	/* SIOCSIWRATE */
+	(iw_handler) wlan_get_rate,	/* SIOCGIWRATE */
+	(iw_handler) wlan_set_rts,	/* SIOCSIWRTS */
+	(iw_handler) wlan_get_rts,	/* SIOCGIWRTS */
+	(iw_handler) wlan_set_frag,	/* SIOCSIWFRAG */
+	(iw_handler) wlan_get_frag,	/* SIOCGIWFRAG */
+	(iw_handler) wlan_set_txpow,	/* SIOCSIWTXPOW */
+	(iw_handler) wlan_get_txpow,	/* SIOCGIWTXPOW */
+	(iw_handler) wlan_set_retry,	/* SIOCSIWRETRY */
+	(iw_handler) wlan_get_retry,	/* SIOCGIWRETRY */
+	(iw_handler) wlan_set_encode,	/* SIOCSIWENCODE */
+	(iw_handler) wlan_get_encode,	/* SIOCGIWENCODE */
+	(iw_handler) wlan_set_power,	/* SIOCSIWPOWER */
+	(iw_handler) wlan_get_power,	/* SIOCGIWPOWER */
+	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) NULL,	/* -- hole -- */
+};
+
+struct iw_handler_def libertas_handler_def = {
+	.num_standard	= sizeof(wlan_handler) / sizeof(iw_handler),
+	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
+	.num_private_args = sizeof(wlan_private_args) /
+		sizeof(struct iw_priv_args),
+	.standard	= (iw_handler *) wlan_handler,
+	.private	= (iw_handler *) wlan_private_handler,
+	.private_args	= (struct iw_priv_args *)wlan_private_args,
+	.get_wireless_stats = wlan_get_wireless_stats,
+};

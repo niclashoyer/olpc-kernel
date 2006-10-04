@@ -848,17 +848,6 @@ int libertas_sbi_register_dev(wlan_private * priv)
 	cardp->priv = priv;
 	cardp->eth_dev = priv->wlan_dev.netdev;
 	priv->hotplug_device = &(cardp->udev->dev);
-	/* 
-	 * Receive hander is initialised for command
-	 * or data receive
-	 */
-	PRINTM(INFO, "cardp = %p  priv = %p\n", cardp, priv);
-	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
-		PRINTM(INFO, "URB submission is failed\n");
-		libertas_sbi_unregister();
-		LEAVE();
-		return WLAN_STATUS_FAILURE;
-	}
 
 	SET_NETDEV_DEV(cardp->eth_dev, &(cardp->udev->dev));
 
@@ -960,6 +949,13 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 	int i = 0;
 
 	ENTER();
+
+	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
+		PRINTM(INFO, "URB submission is failed\n");
+		libertas_sbi_unregister();
+		LEAVE();
+		return WLAN_STATUS_FAILURE;
+	}
 
 restart:
 	priv->adapter->fw_ready = 0;

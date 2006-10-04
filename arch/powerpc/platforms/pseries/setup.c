@@ -342,7 +342,7 @@ static int __init pSeries_init_panel(void)
 {
 	/* Manually leave the kernel version on the panel. */
 	ppc_md.progress("Linux ppc64\n", 0);
-	ppc_md.progress(system_utsname.release, 0);
+	ppc_md.progress(init_utsname()->version, 0);
 
 	return 0;
 }
@@ -411,6 +411,12 @@ static int pSeries_check_legacy_ioport(unsigned int baseport)
 		break;
 	case FDC_BASE:
 		np = of_find_node_by_type(NULL, "fdc");
+		if (np == NULL)
+			return -ENODEV;
+		of_node_put(np);
+		break;
+	case PARALLEL_BASE:
+		np = of_find_node_by_type(NULL, "parallel");
 		if (np == NULL)
 			return -ENODEV;
 		of_node_put(np);

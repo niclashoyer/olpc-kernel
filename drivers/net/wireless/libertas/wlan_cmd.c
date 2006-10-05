@@ -440,7 +440,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 	memset(&pKeyMaterial->KeyParamSet, 0,
 	       sizeof(struct MrvlIEtype_KeyParamSet));
 
-	if (pKey->KeyLength == WPA_AES_KEY_LEN) {
+	if (pKey->KeyLength == KEY_LEN_WPA_AES) {
 		PRINTM(INFO, "WPA_AES\n");
 		pKeyMaterial->KeyParamSet.KeyTypeId =
 		    wlan_cpu_to_le16(KEY_TYPE_ID_AES);
@@ -458,7 +458,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 		else		//AES group key: multicast
 			pKeyMaterial->KeyParamSet.KeyInfo |=
 			    wlan_cpu_to_le16(KEY_INFO_AES_MCAST);
-	} else if (pKey->KeyLength == WPA_TKIP_KEY_LEN) {
+	} else if (pKey->KeyLength == KEY_LEN_WPA_TKIP) {
 		PRINTM(INFO, "WPA_TKIP\n");
 		pKeyMaterial->KeyParamSet.KeyTypeId =
 		    wlan_cpu_to_le16(KEY_TYPE_ID_TKIP);

@@ -66,3 +66,10 @@ config BACKLIGHT_HP680
 	  If you have a HP Jornada 680, say y to enable the
 	  backlight driver.
 
+config BACKLIGHT_DCON
+	tristate "OLPC DCON Backlight Driver"
+	depends on BACKLIGHT_DEVICE && FB_GEODE_GX_DCON
+	default y
+	help
+	  Enable the backlight driver for the OLPC Display CONtroller
+

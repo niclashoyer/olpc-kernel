@@ -506,7 +506,9 @@ int fb_find_mode(struct fb_var_screeninfo *var,
 	dbsize = ARRAY_SIZE(modedb);
     }
     if (!default_mode)
-	default_mode = &modedb[DEFAULT_MODEDB_INDEX];
+	    default_mode = (db == modedb) ?
+		    &modedb[DEFAULT_MODEDB_INDEX] : &db[0];
+
     if (!default_bpp)
 	default_bpp = 8;
 

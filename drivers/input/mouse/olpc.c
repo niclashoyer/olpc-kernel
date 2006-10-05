@@ -282,8 +282,8 @@ int olpc_init(struct psmouse *psmouse)
 	dev->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
 
 	dev->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
-	input_set_abs_params(dev, ABS_X, 0, 1023, 0, 0);
-	input_set_abs_params(dev, ABS_Y, 0, 1023, 0, 0);
+	input_set_abs_params(dev, ABS_X, 42, 980, 0, 0);
+	input_set_abs_params(dev, ABS_Y, 32, 1023, 0, 0);
 
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
@@ -300,8 +300,8 @@ int olpc_init(struct psmouse *psmouse)
 	dev2->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
 
 	dev2->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
-	input_set_abs_params(dev2, ABS_X, 0, 2047, 0, 0);
-	input_set_abs_params(dev2, ABS_Y, 0, 1023, 0, 0);
+	input_set_abs_params(dev2, ABS_X, 350, 512, 0, 0);
+	input_set_abs_params(dev2, ABS_Y, 70, 325, 0, 0);
 	input_set_abs_params(dev2, ABS_PRESSURE, 0, 63, 0, 0);
 
 	if (input_register_device(dev2))

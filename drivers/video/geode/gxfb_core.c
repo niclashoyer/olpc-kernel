@@ -121,8 +121,6 @@ static const struct fb_videomode gx_dcon_modedb[] __initdata = {
 extern int olpc_dcon_present;
 #endif
 
-unsigned long gxfb_dc_regs;
-EXPORT_SYMBOL(gxfb_dc_regs);
 
 static int gxfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 {
@@ -249,8 +247,6 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	if (!par->dc_regs)
 		return -ENOMEM;
 
-	gxfb_dc_regs = par->dc_regs;
-
 	ret = pci_request_region(dev, 0, "gxfb (framebuffer)");
 	if (ret < 0)
 		return ret;
@@ -281,13 +277,14 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	return 0;
 }
 
-int (*gxfb_ioctl_func)(struct fb_info *info, unsigned int cmd, unsigned long arg);
+int (*gxfb_ioctl_func)(struct fb_info *, unsigned int, unsigned long);
 EXPORT_SYMBOL(gxfb_ioctl_func);
 
-gxfb_ioctl( struct fb_info *info, unsigned int cmd, unsigned long arg) {
-  
+static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
+		       unsigned long arg)
+{
 	int ret = -ENOTTY;
-  
+
 	if (gxfb_ioctl_func != NULL)
 		ret = gxfb_ioctl_func(info, cmd, arg);
 
@@ -346,7 +343,8 @@ static struct fb_info * __init gxfb_init_fbinfo(struct device *dev)
 	return info;
 }
 
-static int __init gxfb_probe(struct pci_dev *pdev, const struct pci_device_id *id)
+static int __init gxfb_probe(struct pci_dev *pdev,
+			     const struct pci_device_id *id)
 {
 	struct geodefb_par *par;
 	struct fb_info *info;
@@ -359,6 +357,7 @@ static int __init gxfb_probe(struct pci_dev *pdev, const struct pci_device_id *i
 	info = gxfb_init_fbinfo(&pdev->dev);
 	if (!info)
 		return -ENOMEM;
+
 	par = info->par;
 
 	/* GX display controller and GX video device. */

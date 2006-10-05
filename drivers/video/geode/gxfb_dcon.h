@@ -65,15 +65,15 @@
 #define DCON_OUTPUT_COLOR       0
 #define DCON_OUTPUT_MONO        1
 
+/* Sleep values */
+#define DCON_ACTIVE             0
+#define DCON_SLEEPING           1
+
 /* Interrupt */
 #define DCON_IRQ                6
 
-/* Functions available to the world */
 
-/* Set the backlight */
-void gxfb_dcon_setbl(int);
-
-/* Get the backlight value */
-int gxfb_dcon_getbl(void);
+void dcon_set_backlight(int);
+int dcon_get_backlight(void);
 
 #endif

@@ -27,12 +27,12 @@ static int dconbl_set(struct backlight_device *dev) {
 	if (power != FB_BLANK_UNBLANK)
 	  level = 0;
 
-	gxfb_dcon_setbl(level);
+	dcon_set_backlight(level);
 	return 0;
 }
 
 static int dconbl_get(struct backlight_device *dev) {
-	return gxfb_dcon_getbl();
+	return dcon_get_backlight();
 }
 
 static struct backlight_properties dcon_data = {
@@ -49,7 +49,7 @@ static int dconbl_probe(struct platform_device *dev)
 	if (IS_ERR(dconbl_dev))
 		return PTR_ERR(dconbl_dev);
 	
-	dcon_data.brightness = gxfb_dcon_getbl();
+	dcon_data.brightness = dcon_get_backlight();
 	return 0;
 }
 

@@ -24,12 +24,9 @@ Change log:
 	
 ********************************************************/
 
-#define KERVER	"26"
-#define DRIVER_RELEASE_VERSION		KERVER"318.p4"
+#define DRIVER_RELEASE_VERSION		"318.p4"
 
-#define FPNUM "14"
-
-const char libertas_driver_version[] = "COMM-USB8388-%s-" DRIVER_RELEASE_VERSION
+const char libertas_driver_version[] = "COMM-USB8388-" DRIVER_RELEASE_VERSION
 #ifdef	DEBUG_LEVEL2
     "-dbg"
 #endif

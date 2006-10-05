@@ -64,6 +64,8 @@ void libertas_debugfs_init(void)
 	if (!libertas_dir)
 		libertas_dir = debugfs_create_dir("libertas_wireless", NULL);
 
+	printk(KERN_ERR "%s: libertas_dir=%x\n", __FUNCTION__, libertas_dir);
+
 	return;
 }
 
@@ -76,12 +78,19 @@ void libertas_debugfs_remove(void)
 
 void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 {
+	printk(KERN_ERR "%s: -1 libertas_dir=%x\n", __FUNCTION__,
+			libertas_dir);
+
 	if (!libertas_dir)
 		goto exit;
+
+	printk(KERN_ERR "%s: 0\n", __FUNCTION__);
 
 	priv->debugfs_dir = debugfs_create_dir(dev->name, libertas_dir);
 	if (!priv->debugfs_dir)
 		goto exit;
+
+	printk(KERN_ERR "%s: 1\n", __FUNCTION__);
 
 	priv->debugfs_devinfo = debugfs_create_file("info", 0444,
 						    priv->debugfs_dir,
@@ -90,6 +99,8 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 
 	if (!priv->debugfs_devinfo)
 		goto exit;
+
+	printk(KERN_ERR "%s: 2\n", __FUNCTION__);
 
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
@@ -233,6 +244,7 @@ static int wlan_debugfs_write(struct file *f, const char __user *buf,
 
 	if (copy_from_user(pdata, buf, cnt)) {
 		PRINTM(INFO, "Copy from user failed\n");
+		kfree(pdata);
 		return 0;
 	}
 

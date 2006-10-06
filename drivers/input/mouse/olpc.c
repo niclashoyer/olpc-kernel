@@ -65,15 +65,13 @@ static const struct olpc_model_info olpc_model_data[] = {
  * pen/finger and is thus sending data this packet.
  */
 
-static void olpc_process_packet(struct psmouse *psmouse, struct pt_regs *regs)
+static void olpc_process_packet(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
 	unsigned char *packet = psmouse->packet;
 	struct input_dev *dev = psmouse->dev;
 	struct input_dev *dev2 = priv->dev2;
 	int px, py, gx, gy, gz, gs_down, pt_down, left, right;
-
-	input_regs(dev, regs);
 
 	left = packet[6] & 1;
 	right = packet[6] & 2;
@@ -111,7 +109,7 @@ static void olpc_process_packet(struct psmouse *psmouse, struct pt_regs *regs)
 	input_sync(dev2);
 }
 
-static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse, struct pt_regs *regs)
+static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
 	psmouse_ret_t ret = PSMOUSE_BAD_DATA;
@@ -132,7 +130,7 @@ static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse, struct pt_regs *
 		goto out;
 
 	if (psmouse->pktcnt == 9) {
-		olpc_process_packet(psmouse, regs);
+		olpc_process_packet(psmouse);
 
 		ret = PSMOUSE_FULL_PACKET;
 		goto out;

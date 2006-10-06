@@ -1,4 +1,4 @@
-/* Support for the OLPC Childrens Machine
+/* Support for the OLPC DCON
  * Copyright (C) 2006, Advanced Micro Devices, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
@@ -25,7 +25,7 @@ static int __init olpc_init(void) {
 
   unsigned char val;
 
-  /* Read the DCON present bit and set the flag accordingly */
+  /* Read the DCON present bit in the CMOS and set the flag accordingly */
 
   val = CMOS_READ(OLPC_CMOS_DCON_OFFSET);
   olpc_dcon_present = (val & OLPC_CMOS_DCON_MASK);

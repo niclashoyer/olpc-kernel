@@ -233,6 +233,7 @@ static int wlan_debugfs_write(struct file *f, const char __user *buf,
 
 	if (copy_from_user(pdata, buf, cnt)) {
 		PRINTM(INFO, "Copy from user failed\n");
+		kfree(pdata);
 		return 0;
 	}
 

@@ -293,17 +293,12 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** WPA Key LENGTH*/
 /* Support 4 keys per key set */
 #define MRVL_NUM_WPA_KEY_PER_SET        4
-#define MRVL_MAX_WPA_KEY_LENGTH 	32
 #define MRVL_MAX_KEY_WPA_KEY_LENGTH     32
 
-#define WPA_AES_KEY_LEN 		16
-#define WPA_TKIP_KEY_LEN 		32
-
-/* A few details needed for WEP (Wireless Equivalent Privacy) */
-/* 104 bits */
-#define MAX_WEP_KEY_SIZE		13
-/*40 bits RC4 - WEP*/
-#define MIN_WEP_KEY_SIZE		5
+#define KEY_LEN_WPA_AES			16
+#define KEY_LEN_WPA_TKIP		32
+#define KEY_LEN_WEP_104			13
+#define KEY_LEN_WEP_40			5
 
 #define RF_ANTENNA_1		0x1
 #define RF_ANTENNA_2		0x2

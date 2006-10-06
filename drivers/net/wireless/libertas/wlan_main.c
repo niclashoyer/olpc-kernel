@@ -1128,12 +1128,13 @@ static int wlan_init_module(void)
 		libertas_fw_name = default_fw_name;
 	}
 
+	libertas_debugfs_init();
+
 	if (libertas_sbi_register(wlan_add_card, wlan_remove_card, NULL) == NULL) {
 		ret = WLAN_STATUS_FAILURE;
+		libertas_debugfs_remove();
 		goto done;
 	}
-
-	libertas_debugfs_init();
 
 done:
 	LEAVE();

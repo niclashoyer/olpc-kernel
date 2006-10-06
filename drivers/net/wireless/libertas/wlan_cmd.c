@@ -243,9 +243,6 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 	return WLAN_STATUS_SUCCESS;
 }
 
-#define WEP_40_BIT_LEN	5
-#define WEP_104_BIT_LEN	13
-
 /** 
  *  @brief This function prepares command of set_wep.
  *  
@@ -277,12 +274,12 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 		PRINTM(INFO, "Tx Key Index: %u\n", wep->KeyIndex);
 
 		switch (Adapter->WepKey[0].KeyLength) {
-		case WEP_40_BIT_LEN:
+		case KEY_LEN_WEP_40:
 			wep->WEPTypeForKey1 = HostCmd_TYPE_WEP_40_BIT;
 			memmove(wep->WEP1, Adapter->WepKey[0].KeyMaterial,
 				Adapter->WepKey[0].KeyLength);
 			break;
-		case WEP_104_BIT_LEN:
+		case KEY_LEN_WEP_104:
 			wep->WEPTypeForKey1 = HostCmd_TYPE_WEP_104_BIT;
 			memmove(wep->WEP1, Adapter->WepKey[0].KeyMaterial,
 				Adapter->WepKey[0].KeyLength);
@@ -297,12 +294,12 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 		}
 
 		switch (Adapter->WepKey[1].KeyLength) {
-		case WEP_40_BIT_LEN:
+		case KEY_LEN_WEP_40:
 			wep->WEPTypeForKey2 = HostCmd_TYPE_WEP_40_BIT;
 			memmove(wep->WEP2, Adapter->WepKey[1].KeyMaterial,
 				Adapter->WepKey[1].KeyLength);
 			break;
-		case WEP_104_BIT_LEN:
+		case KEY_LEN_WEP_104:
 			wep->WEPTypeForKey2 = HostCmd_TYPE_WEP_104_BIT;
 			memmove(wep->WEP2, Adapter->WepKey[1].KeyMaterial,
 				Adapter->WepKey[1].KeyLength);
@@ -317,12 +314,12 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 		}
 
 		switch (Adapter->WepKey[2].KeyLength) {
-		case WEP_40_BIT_LEN:
+		case KEY_LEN_WEP_40:
 			wep->WEPTypeForKey3 = HostCmd_TYPE_WEP_40_BIT;
 			memmove(wep->WEP3, Adapter->WepKey[2].KeyMaterial,
 				Adapter->WepKey[2].KeyLength);
 			break;
-		case WEP_104_BIT_LEN:
+		case KEY_LEN_WEP_104:
 			wep->WEPTypeForKey3 = HostCmd_TYPE_WEP_104_BIT;
 			memmove(wep->WEP3, Adapter->WepKey[2].KeyMaterial,
 				Adapter->WepKey[2].KeyLength);
@@ -337,12 +334,12 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 		}
 
 		switch (Adapter->WepKey[3].KeyLength) {
-		case WEP_40_BIT_LEN:
+		case KEY_LEN_WEP_40:
 			wep->WEPTypeForKey4 = HostCmd_TYPE_WEP_40_BIT;
 			memmove(wep->WEP4, Adapter->WepKey[3].KeyMaterial,
 				Adapter->WepKey[3].KeyLength);
 			break;
-		case WEP_104_BIT_LEN:
+		case KEY_LEN_WEP_104:
 			wep->WEPTypeForKey4 = HostCmd_TYPE_WEP_104_BIT;
 			memmove(wep->WEP4, Adapter->WepKey[3].KeyMaterial,
 				Adapter->WepKey[3].KeyLength);
@@ -440,7 +437,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 	memset(&pKeyMaterial->KeyParamSet, 0,
 	       sizeof(struct MrvlIEtype_KeyParamSet));
 
-	if (pKey->KeyLength == WPA_AES_KEY_LEN) {
+	if (pKey->KeyLength == KEY_LEN_WPA_AES) {
 		PRINTM(INFO, "WPA_AES\n");
 		pKeyMaterial->KeyParamSet.KeyTypeId =
 		    wlan_cpu_to_le16(KEY_TYPE_ID_AES);
@@ -458,7 +455,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 		else		//AES group key: multicast
 			pKeyMaterial->KeyParamSet.KeyInfo |=
 			    wlan_cpu_to_le16(KEY_INFO_AES_MCAST);
-	} else if (pKey->KeyLength == WPA_TKIP_KEY_LEN) {
+	} else if (pKey->KeyLength == KEY_LEN_WPA_TKIP) {
 		PRINTM(INFO, "WPA_TKIP\n");
 		pKeyMaterial->KeyParamSet.KeyTypeId =
 		    wlan_cpu_to_le16(KEY_TYPE_ID_TKIP);

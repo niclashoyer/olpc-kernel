@@ -331,7 +331,7 @@ static int wlan_set_encode_wpa(struct net_device *dev,
 	HEXDUMP("KeyMaterial: ", (u8 *) pKey->KeyMaterial, pKey->KeyLength);
 
 	// current driver only supports key length of up to 32 bytes
-	if (pKey->KeyLength > MRVL_MAX_WPA_KEY_LENGTH) {
+	if (pKey->KeyLength > MRVL_MAX_KEY_WPA_KEY_LENGTH) {
 		PRINTM(INFO, " Error in key length \n");
 		return WLAN_STATUS_FAILURE;
 	}
@@ -405,7 +405,7 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 		 * Check the size of the key 
 		 */
 
-		if (dwrq->length > MAX_WEP_KEY_SIZE) {
+		if (dwrq->length > KEY_LEN_WEP_104) {
 			return -EINVAL;
 		}
 
@@ -429,11 +429,11 @@ static int wlan_set_encode_nonwpa(struct net_device *dev,
 			memcpy(pWep->KeyMaterial, extra, dwrq->length);
 
 			/* Set the length */
-			if (dwrq->length > MIN_WEP_KEY_SIZE) {
-				pWep->KeyLength = MAX_WEP_KEY_SIZE;
+			if (dwrq->length > KEY_LEN_WEP_40) {
+				pWep->KeyLength = KEY_LEN_WEP_104;
 			} else {
 				if (dwrq->length > 0) {
-					pWep->KeyLength = MIN_WEP_KEY_SIZE;
+					pWep->KeyLength = KEY_LEN_WEP_40;
 				} else {
 					/* Disable the key */
 					pWep->KeyLength = 0;
@@ -1129,7 +1129,7 @@ static int wlan_get_encode(struct net_device *dev,
 
 	if (adapter->EncryptionStatus == Wlan802_11Encryption2Enabled
 	    && !dwrq->length) {
-		dwrq->length = MAX_WEP_KEY_SIZE;
+		dwrq->length = KEY_LEN_WEP_104;
 	}
 
 	PRINTM(INFO, "Return flags=0x%x\n", dwrq->flags);
@@ -2518,15 +2518,14 @@ int wlan_set_encode(struct net_device *dev,
 		    struct iw_request_info *info,
 		    struct iw_point *dwrq, char *extra)
 {
-
 	struct WLAN_802_11_KEY *pKey = NULL;
 
 	ENTER();
 
-	if (dwrq->length > MAX_WEP_KEY_SIZE) {
+	if (dwrq->length > KEY_LEN_WEP_104) {
 		pKey = (struct WLAN_802_11_KEY *)extra;
 
-		if (pKey->KeyLength <= MAX_WEP_KEY_SIZE) {
+		if (pKey->KeyLength <= KEY_LEN_WEP_104) {
 			//dynamic WEP
 			dwrq->length = pKey->KeyLength;
 			dwrq->flags = pKey->KeyIndex + 1;
@@ -2667,7 +2666,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 		sprintf(fwver, "%u.%u.%u.p%u",
 			ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
 
-	snprintf(fwversion, maxlen, fwversion);
+	snprintf(fwversion, maxlen, fwver);
 }
 
 

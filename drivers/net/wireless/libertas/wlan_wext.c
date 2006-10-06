@@ -2666,7 +2666,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 		sprintf(fwver, "%u.%u.%u.p%u",
 			ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
 
-	snprintf(fwversion, maxlen, fwversion);
+	snprintf(fwversion, maxlen, fwver);
 }
 
 

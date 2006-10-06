@@ -72,6 +72,8 @@ typedef long		s32;
 #define __ATTRIB_PACK__  __attribute__((packed))
 #endif
 
+#define min(a,b) (((a) < (b)) ? (a) : (b))
+
 /*
  *  ctype from older glib installations defines BIG_ENDIAN.  Check it 
  *   and undef it if necessary to correctly process the wlan header
@@ -704,53 +706,54 @@ static int process_host_cmd(int argc, char *argv[])
 				int len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
 				printf("\nEvent\t\tValue\tFreq\tsubscribed\n\n");
 				while (len < hostcmd->Size) {
-					MrvlIEtypesHeader_t *header = (MrvlIEtypesHeader_t *)(buf + len);
+					struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(buf + len);
 					switch (header->Type) {
 					case TLV_TYPE_RSSI_LOW:
 					{
-						MrvlIEtypes_RssiParamSet_t *LowRssi = (MrvlIEtypes_RssiParamSet_t *)(buf + len);
+						struct MrvlIEtypes_RssiThreshold *LowRssi = (struct MrvlIEtypes_RssiThreshold *)(buf + len);
+
 						printf("Low RSSI\t%d\t%d\t%s\n",LowRssi->RSSIValue,LowRssi->RSSIFreq,(se->Events & 0x0001)?"yes":"no");
-						len += sizeof(MrvlIEtypes_RssiParamSet_t);
+						len += sizeof(struct MrvlIEtypes_RssiThreshold);
 						break;
 					}
 					case TLV_TYPE_SNR_LOW:
 					{
-						MrvlIEtypes_SnrThreshold_t *LowSnr = (MrvlIEtypes_SnrThreshold_t *)(buf + len);
+						struct MrvlIEtypes_SnrThreshold *LowSnr = (struct MrvlIEtypes_SnrThreshold *)(buf + len);
 						printf("Low SNR\t\t%d\t%d\t%s\n",LowSnr->SNRValue,LowSnr->SNRFreq,(se->Events & 0x0002)?"yes":"no");
-						len += sizeof(MrvlIEtypes_SnrThreshold_t);
+						len += sizeof(struct MrvlIEtypes_SnrThreshold);
 						break;
 					}
 					case TLV_TYPE_FAILCOUNT:
 					{
-						MrvlIEtypes_FailureCount_t *FailureCount = (MrvlIEtypes_FailureCount_t *)(buf + len);
+						struct MrvlIEtypes_FailureCount *FailureCount = (struct MrvlIEtypes_FailureCount *)(buf + len);
 						printf("Failure Count\t%d\t%d\t%s\n",FailureCount->FailValue,FailureCount->FailFreq,(se->Events & 0x0004)?"yes":"no");
-						len += sizeof(MrvlIEtypes_FailureCount_t);
+						len += sizeof(struct MrvlIEtypes_FailureCount);
 						break;
 					}
 					case TLV_TYPE_BCNMISS:
 					{
-						MrvlIEtypes_BeaconsMissed_t *BcnMissed = (MrvlIEtypes_BeaconsMissed_t *)(buf + len);
+						struct MrvlIEtypes_BeaconsMissed *BcnMissed = (struct MrvlIEtypes_BeaconsMissed *)(buf + len);
 						printf("Beacon Missed\t%d\tN/A\t%s\n",BcnMissed->BeaconMissed,(se->Events & 0x0008)?"yes":"no");
-						len += sizeof(MrvlIEtypes_BeaconsMissed_t);
+						len += sizeof(struct MrvlIEtypes_BeaconsMissed);
 						break;
 					}
 					case TLV_TYPE_RSSI_HIGH:
 					{
-						MrvlIEtypes_RssiParamSet_t *HighRssi = (MrvlIEtypes_RssiParamSet_t *)(buf + len);
+						struct MrvlIEtypes_RssiThreshold *HighRssi = (struct MrvlIEtypes_RssiThreshold *)(buf + len);
 						printf("High RSSI\t%d\t%d\t%s\n",HighRssi->RSSIValue,HighRssi->RSSIFreq,(se->Events & 0x0010)?"yes":"no");
-						len += sizeof(MrvlIEtypes_RssiParamSet_t);
+						len += sizeof(struct MrvlIEtypes_RssiThreshold);
 						break;
 					}
 					case TLV_TYPE_SNR_HIGH:
 					{
-						MrvlIEtypes_SnrThreshold_t *HighSnr = (MrvlIEtypes_SnrThreshold_t *)(buf + len);
+						struct MrvlIEtypes_SnrThreshold *HighSnr = (struct MrvlIEtypes_SnrThreshold *)(buf + len);
 						printf("High SNR\t%d\t%d\t%s\n",HighSnr->SNRValue,HighSnr->SNRFreq,(se->Events & 0x0020)?"yes":"no");
-						len += sizeof(MrvlIEtypes_SnrThreshold_t);
+						len += sizeof(struct MrvlIEtypes_SnrThreshold);
 						break;
 					}
 					default:
 						printf("unknown subscribed event TLV Type=%#x, Len=%d\n", header->Type, header->Len);
-						len += sizeof(MrvlIEtypesHeader_t) + header->Len;
+						len += sizeof(struct MrvlIEtypesHeader) + header->Len;
 						break;
 					}
 				}
@@ -1083,21 +1086,21 @@ static int process_getscantable(int argc, char *argv[])
 
     u8* pCurrent;
     u8* pNext;
-    IEEEtypes_ElementId_e* pElementId;
+    enum IEEEtypes_ElementId* pElementId;
     u8* pElementLen;
     int bssInfoLen;
     int ssidIdx;
     u16 tmpCap;
     u8* pByte;
 
-    IEEEtypes_CapInfo_t capInfo;
+    struct IEEEtypes_CapInfo capInfo;
     u8 tsf[8];
     u16 beaconInterval;
 
-    wlan_ioctl_get_scan_table_info* pRspInfo;
-    wlan_ioctl_get_scan_table_entry* pRspEntry;
+    struct wlan_ioctl_get_scan_table_info* pRspInfo;
+    struct wlan_ioctl_get_scan_table_entry* pRspEntry;
 
-    pRspInfo = (wlan_ioctl_get_scan_table_info*)scanRspBuffer;
+    pRspInfo = (struct wlan_ioctl_get_scan_table_info*)scanRspBuffer;
     
     if (get_priv_ioctl("getscantable", 
                        &ioctl_val, &subioctl_val) == WLAN_STATUS_FAILURE) {
@@ -1139,7 +1142,7 @@ static int process_getscantable(int argc, char *argv[])
              */
             pCurrent = pNext;  
 
-            pRspEntry = (wlan_ioctl_get_scan_table_entry*)pCurrent;
+            pRspEntry = (struct wlan_ioctl_get_scan_table_entry*)pCurrent;
             
             printf("%02u| %03d | %03d | %02x:%02x:%02x:%02x:%02x:%02x |",
                    scanStart + idx,
@@ -1194,7 +1197,7 @@ static int process_getscantable(int argc, char *argv[])
             }
 
             while (bssInfoLen >= 2) {
-                pElementId  = (IEEEtypes_ElementId_e*)pCurrent;
+                pElementId  = (enum IEEEtypes_ElementId*)pCurrent;
                 pElementLen = pCurrent + 1;
                 pCurrent   += 2;
                 
@@ -1275,7 +1278,7 @@ static int process_getscantable(int argc, char *argv[])
  */
 static int process_setuserscan(int argc, char *argv[]) 
 {
-    wlan_ioctl_user_scan_cfg scanReq;
+    struct wlan_ioctl_user_scan_cfg scanReq;
     int ioctl_val, subioctl_val;
 	struct iwreq iwr;
     char* pArgTok;
@@ -2019,7 +2022,7 @@ static int process_write_register(s32 cmd, s8 *stroffset, s8 *strvalue)
 static int process_read_cfreg(s8 *stroffset)
 {
 	struct ifreq    	userdata;
-	wlan_ioctl_cfregrdwr 	reg;
+	struct wlan_ioctl_cfregrdwr 	reg;
 	
 	reg.Action = 0; //Read register
 
@@ -2056,7 +2059,7 @@ static int process_read_cfreg(s8 *stroffset)
 static int process_write_cfreg(s8 *stroffset, s8 *strvalue)
 {
 	struct ifreq    	userdata;
-	wlan_ioctl_cfregrdwr 	reg;
+	struct wlan_ioctl_cfregrdwr 	reg;
 
 	reg.Action = 1; //Write register
 

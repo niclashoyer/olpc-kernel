@@ -38,7 +38,7 @@ enum {
 };
 
 /* Chip types */
-#define NUM_CC_TYPES	9
+#define NUM_CC_TYPES	10
 enum {
 	CC_UNKNOWN,
 	CC_OV76BE,
@@ -49,6 +49,7 @@ enum {
 	CC_OV6630,
 	CC_OV6630AE,
 	CC_OV6630AF,
+	CC_OV7670
 };
 
 /* --------------------------------- */

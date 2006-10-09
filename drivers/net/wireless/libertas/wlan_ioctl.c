@@ -735,57 +735,6 @@ static int wlan_regrdwr_ioctl(wlan_private * priv, struct ifreq *req)
 		return -EFAULT;
 	}
 
-	if (regrdwr.WhichReg == REG_EEPROM) {
-		PRINTM(MSG, "Inside RDEEPROM\n");
-		Adapter->pRdeeprom =
-		    (char *)kmalloc((regrdwr.NOB + sizeof(regrdwr)),
-				    GFP_KERNEL);
-		if (!Adapter->pRdeeprom)
-			return -ENOMEM;
-		memcpy(Adapter->pRdeeprom, &regrdwr, sizeof(regrdwr));
-		/* +14 is for Action, Offset, and NOB in
-		 * response */
-		PRINTM(INFO, "Action:%d Offset: %x NOB: %02x\n",
-		       regrdwr.Action, regrdwr.Offset, regrdwr.NOB);
-
-		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_EEPROM_ACCESS,
-					    regrdwr.Action,
-					    HostCmd_OPTION_WAITFORRSP, 0,
-					    &regrdwr);
-
-		if (ret) {
-			if (Adapter->pRdeeprom)
-				kfree(Adapter->pRdeeprom);
-			LEAVE();
-			return ret;
-		}
-
-		mdelay(10);
-
-		/*
-		 * Return the result back to the user
-		 */
-
-		if (regrdwr.Action == HostCmd_ACT_GEN_READ) {
-			if (copy_to_user
-			    (req->ifr_data, Adapter->pRdeeprom,
-			     sizeof(regrdwr) + regrdwr.NOB)) {
-				if (Adapter->pRdeeprom)
-					kfree(Adapter->pRdeeprom);
-				PRINTM(INFO,
-				       "copy of regrdwr for wlan_regrdwr_ioctl to user failed \n");
-				LEAVE();
-				return -EFAULT;
-			}
-		}
-
-		if (Adapter->pRdeeprom)
-			kfree(Adapter->pRdeeprom);
-
-		return WLAN_STATUS_SUCCESS;
-	}
-
 	offval.offset = regrdwr.Offset;
 	offval.value = (regrdwr.Action) ? regrdwr.Value : 0x00;
 

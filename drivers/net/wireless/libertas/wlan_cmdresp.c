@@ -832,9 +832,9 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (!(RespCmd & 0x8000)) {
 		PRINTM(INFO, "Invalid response to command!");
+		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
@@ -891,8 +891,8 @@ int libertas_process_rx_command(wlan_private * priv)
 			       psmode->Action);
 		}
 
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
@@ -923,8 +923,8 @@ int libertas_process_rx_command(wlan_private * priv)
 
 		}
 
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
@@ -1100,8 +1100,8 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (Adapter->CurCmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 	}

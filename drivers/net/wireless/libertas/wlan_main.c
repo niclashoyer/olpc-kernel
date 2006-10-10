@@ -701,32 +701,36 @@ static int wlan_service_main_thread(void *data)
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
+		spin_lock_irqsave(&libertas_driver_lock, flags);
 		/* Command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			PRINTM(INFO, "main-thread: Cmd response ready.\n");
 
-			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 			libertas_process_rx_command(priv);
-		}
+		} else
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+
+		spin_lock_irqsave(&libertas_driver_lock, flags);
 
 		/* Any Card Event */
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
 			PRINTM(INFO, "main-thread: Card Event Activity.\n");
 
-			spin_lock_irqsave(&libertas_driver_lock, flags);
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
 			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 			if (libertas_sbi_read_event_cause(priv)) {
 				PRINTM(MSG,
 				       "main-thread: libertas_sbi_read_event_cause failed.\n");
+				
 				continue;
 			}
 			libertas_process_event(priv);
-		}
+		} else 
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 
 		/* Check if we need to confirm Sleep Request received previously */
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {

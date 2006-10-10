@@ -550,6 +550,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	wlan_private *priv = rinfo->priv;
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
+	unsigned long flags;
 
 	int RecvLength = urb->actual_length;
 	u8 *RecvBuff = NULL;
@@ -618,7 +619,9 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		 * data to clear the interrupt */
 		if (!priv->adapter->CurCmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
+			spin_lock_irqsave(&libertas_driver_lock, flags);
 			priv->adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
+			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 		} else {
 			cmdBuf = priv->adapter->CurCmd->BufVirtualAddr;
 		}

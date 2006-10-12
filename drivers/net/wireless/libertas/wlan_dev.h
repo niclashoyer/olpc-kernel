@@ -290,7 +290,6 @@ struct _wlan_adapter {
 	u16 gen_null_pkg;
 
 	/** NIC Operation characteristics */
-	u32 LinkSpeed;
 	u16 CurrentPacketFilter;
 	u32 MediaConnectStatus;
 	u16 RegionCode;

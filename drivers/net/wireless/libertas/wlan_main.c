@@ -885,9 +885,7 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_init_fw;
 	}
 
-	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter "
-	       "revision 0x%02X at IRQ %i\n", dev->name,
-	       priv->adapter->chip_rev, dev->irq);
+	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter ", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
 

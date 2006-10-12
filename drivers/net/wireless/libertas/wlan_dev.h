@@ -192,7 +192,6 @@ struct _wlan_adapter {
 	u32 fwCapInfo;
 
 	u8 TmpTxBuf[WLAN_UPLD_SIZE];
-	u8 chip_rev;
 
 	/** Command-related variables */
 	u16 SeqNum;
@@ -206,9 +205,6 @@ struct _wlan_adapter {
 	struct list_head CmdFreeQ;
 	/** Pending command buffers */
 	struct list_head CmdPendingQ;
-
-	/** Variables brought in from private structure */
-	int irq;
 
 	/** Async and Sync Event variables */
 	u32 IntCounter;

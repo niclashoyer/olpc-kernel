@@ -208,7 +208,6 @@ struct _wlan_adapter {
 
 	/** Async and Sync Event variables */
 	u32 IntCounter;
-	u32 IntCounterSaved;	/* save int for DS/PS */
 	u32 EventCause;
 	u8 nodeName[16];	/* nickname */
 

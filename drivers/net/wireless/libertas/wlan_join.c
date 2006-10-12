@@ -1410,7 +1410,6 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 		memset(&Adapter->CurBssParams.BSSDescriptor,
 		       0x00, sizeof(Adapter->CurBssParams.BSSDescriptor));
 
-		Adapter->AdHocFailed = 1;
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}

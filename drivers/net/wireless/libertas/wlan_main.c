@@ -845,8 +845,6 @@ static wlan_private *wlan_add_card(void *card)
 	dev->flags |= IFF_BROADCAST | IFF_MULTICAST;
 	dev->set_multicast_list = wlan_set_multicast_list;
 
-	init_waitqueue_head(&priv->adapter->ds_awake_q);
-
 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
@@ -944,8 +942,6 @@ static int wlan_remove_card(void *card)
 	}
 
 	dev = priv->wlan_dev.netdev;
-
-	wake_up_interruptible(&Adapter->ds_awake_q);
 
 	if (Adapter->CurCmd) {
 		PRINTM(INFO, "Wake up current cmdwait_q\n");

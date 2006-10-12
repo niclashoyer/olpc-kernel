@@ -227,9 +227,6 @@ struct _wlan_adapter {
 	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
 	unsigned int tx_queue_idx;
 
-	/** Event Queues */
-	wait_queue_head_t ds_awake_q;
-
 	u8 HisRegCpy;
 
 	/** current ssid/bssid related parameters*/

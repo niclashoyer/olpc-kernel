@@ -280,8 +280,6 @@ struct _wlan_adapter {
 	u32 DataRate;
 	u8 Is_DataRate_Auto;
 
-	/** number of association attempts for the current SSID cmd */
-	u32 m_NumAssociationAttemp;
 	u16 ListenInterval;
 	u16 Prescan;
 	u8 TxRetryCount;

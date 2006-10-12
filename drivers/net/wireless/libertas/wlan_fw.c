@@ -187,7 +187,6 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	/* ATIM params */
 	Adapter->AtimWindow = 0;
-	Adapter->ATIMEnabled = 0;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
 	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;

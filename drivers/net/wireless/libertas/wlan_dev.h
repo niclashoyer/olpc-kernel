@@ -257,8 +257,6 @@ struct _wlan_adapter {
 	struct semaphore ReassocSem;
 #endif				/* REASSOCIATION */
 
-	u8 ATIMEnabled;
-
 	/** MAC address information */
 	u8 CurrentAddr[ETH_ALEN];
 	u8 MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE][ETH_ALEN];

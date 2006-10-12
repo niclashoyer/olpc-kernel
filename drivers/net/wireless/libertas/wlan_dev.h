@@ -265,9 +265,6 @@ struct _wlan_adapter {
 	/** 802.11 statistics */
 //	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
-	u8 AdHocCreated;
-	u8 AdHocFailed;
-
 	u16 EnableHwAuto;
 	u16 RateBitmap;
 	/** control G Rates */

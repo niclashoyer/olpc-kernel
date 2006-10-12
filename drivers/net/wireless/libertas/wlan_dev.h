@@ -236,7 +236,6 @@ struct _wlan_adapter {
 
 	struct bss_descriptor *pAttemptedBSSDesc;
 
-	struct WLAN_802_11_SSID AttemptedSSIDBeforeScan;
 	struct WLAN_802_11_SSID PreviousSSID;
 	u8 PreviousBSSID[ETH_ALEN];
 

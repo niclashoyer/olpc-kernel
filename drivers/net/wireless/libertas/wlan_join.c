@@ -542,12 +542,6 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 
 	Adapter->AdhocCreate = 0;
 
-	// store the SSID info temporarily
-	memset(&Adapter->AttemptedSSIDBeforeScan, 0,
-	       sizeof(struct WLAN_802_11_SSID));
-	memcpy(&Adapter->AttemptedSSIDBeforeScan, &pBSSDesc->Ssid,
-	       sizeof(struct WLAN_802_11_SSID));
-
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
 				    0, HostCmd_OPTION_WAITFORRSP,
 				    OID_802_11_SSID, pBSSDesc);

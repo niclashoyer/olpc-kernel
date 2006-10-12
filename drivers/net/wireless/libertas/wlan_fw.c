@@ -189,7 +189,6 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->AtimWindow = 0;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;
 	memset(Adapter->CurrentAddr, 0xff, ETH_ALEN);
 
 	/* Status variables */

@@ -1301,7 +1301,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	/* Send a Media Connected event, according to the Spec */
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	/* Set the attempted BSSID Index to current */
 	pBSSDesc = Adapter->pAttemptedBSSDesc;
@@ -1422,7 +1421,6 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 
 	/* Send a Media Connected event, according to the Spec */
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	if (Command == HostCmd_RET_802_11_AD_HOC_START) {
 		/* Update the created network descriptor with the new BSSID */

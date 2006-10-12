@@ -112,7 +112,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;
 
 	/* 
 	 * memorize the previous SSID and BSSID

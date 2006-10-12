@@ -105,8 +105,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	       Adapter->PreviousSSID.Ssid, Adapter->PreviousSSID.SsidLength);
 
 	/* reset internal flags */
-	Adapter->AdHocCreated = 0;
-
 	Adapter->SecInfo.WPAEnabled = 0;
 	Adapter->SecInfo.WPA2Enabled = 0;
 	Adapter->Wpa_ie_len = 0;
@@ -426,12 +424,15 @@ static int wlan_ret_802_11_reset(wlan_private * priv,
 static int wlan_ret_802_11_stat(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
+/*	currently Adapter->wlan802_11Stat is unused
+
 	struct HostCmd_DS_802_11_GET_STAT *p11Stat = &resp->params.gstat;
 	wlan_adapter *Adapter = priv->adapter;
 
-	/* TODO Convert it to Big endian befor copy */
+	// TODO Convert it to Big endian befor copy 
 	memcpy(&Adapter->wlan802_11Stat,
 	       p11Stat, sizeof(struct HostCmd_DS_802_11_GET_STAT));
+*/
 	return WLAN_STATUS_SUCCESS;
 }
 

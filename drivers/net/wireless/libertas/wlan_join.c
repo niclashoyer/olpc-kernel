@@ -1426,8 +1426,6 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	if (Command == HostCmd_RET_802_11_AD_HOC_START) {
-		Adapter->AdHocCreated = 1;
-
 		/* Update the created network descriptor with the new BSSID */
 		memcpy(pBSSDesc->MacAddress,
 		       pAdHocResult->BSSID, ETH_ALEN);

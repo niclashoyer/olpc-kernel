@@ -305,7 +305,7 @@ struct MrvlIEtypes_FailureCount {
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_BeaconsMissed */
-struct _rvlIEtypes_BeaconsMissed {
+struct MrvlIEtypes_BeaconsMissed {
 	struct MrvlIEtypesHeader Header;
 	u8 BeaconMissed;
 	u8 Reserved;

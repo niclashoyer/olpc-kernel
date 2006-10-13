@@ -615,13 +615,12 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 			break;
 		}
 
+		spin_lock_irqsave(&adapter->driver_lock, flags);
 		/* take care of CurCmd = NULL case by reading the 
 		 * data to clear the interrupt */
 		if (!priv->adapter->CurCmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
-			spin_lock_irqsave(&libertas_driver_lock, flags);
 			priv->adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
 		} else {
 			cmdBuf = priv->adapter->CurCmd->BufVirtualAddr;
 		}
@@ -630,6 +629,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 		kfree_skb(skb);
 
@@ -714,7 +714,7 @@ int libertas_sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
 	return WLAN_STATUS_SUCCESS;
 }
 
-/* called with libertas_driver_lock held */
+/* called with adapter->driver_lock held */
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
 	ENTER();

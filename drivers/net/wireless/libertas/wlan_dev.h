@@ -218,7 +218,7 @@ struct _wlan_adapter {
 	u8 nodeName[16];	/* nickname */
 
 	/** spin locks */
-	spinlock_t QueueSpinLock;
+	spinlock_t driver_lock;
 
 	/** Timers */
 	struct timer_list command_timer;

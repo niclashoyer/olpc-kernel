@@ -150,7 +150,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	Adapter->ScanTable = pTempScanTable;
 	memset(Adapter->ScanTable, 0, ulBufSize);
 
-	spin_lock_init(&Adapter->QueueSpinLock);
+	spin_lock_init(&Adapter->driver_lock);
 
 	/* Allocate the command buffers */
 	libertas_allocate_cmd_buffer(priv);
@@ -392,9 +392,9 @@ static void command_timer_fn(unsigned long data)
 		return;
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	Adapter->CurCmd = NULL;
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(Adapter, pTempNode, 0);

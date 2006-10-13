@@ -1215,7 +1215,7 @@ void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 
 		}
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 	if (addtail)
 		list_add_tail((struct list_head *)CmdNode,
@@ -1223,7 +1223,7 @@ void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 
 	else
 		list_add((struct list_head *)CmdNode, &Adapter->CmdPendingQ);
 
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	PRINTM(INFO, "QUEUE_CMD: Inserted node=0x%x, cmd=0x%x in CmdPendingQ\n",
 	       (u32) CmdNode,
@@ -1265,9 +1265,9 @@ static int DownloadCommandToStation(wlan_private * priv,
 		PRINTM(INFO, "DNLD_CMD: Adapter = %#x, CmdNode = %#x\n",
 		       (int)Adapter, (int)CmdNode);
 		if (CmdNode) {
-			spin_lock_irqsave(&Adapter->QueueSpinLock, flags);	
+			spin_lock_irqsave(&Adapter->driver_lock, flags);	
 			__libertas_cleanup_and_insert_cmd(priv, CmdNode);
-			spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		}
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -1276,19 +1276,19 @@ static int DownloadCommandToStation(wlan_private * priv,
 	CmdPtr = (struct HostCmd_DS_COMMAND *)CmdNode->BufVirtualAddr;
 
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (!CmdPtr || !CmdPtr->Size) {
 		PRINTM(INFO, "DNLD_CMD: CmdPtr is Null or Cmd Size is Zero, "
 		       "Not sending\n");
 		__libertas_cleanup_and_insert_cmd(priv, CmdNode);
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
 
 	Adapter->CurCmd = CmdNode;
 	Adapter->CurCmdRetCode = 0;
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 	PRINTM(INFO, "DNLD_CMD:: Before download, Size of Cmd = %d\n",
 	       CmdPtr->Size);
 
@@ -1303,10 +1303,10 @@ static int DownloadCommandToStation(wlan_private * priv,
 
 	if (ret != 0) {
 		PRINTM(INFO, "DNLD_CMD: Host to Card Failed\n");
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -1357,7 +1357,7 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 
 /** 
  *  @brief This function inserts command node to CmdFreeQ
- *  after cleans it. Requires Adapter->QueueSpinLock held.
+ *  after cleans it. Requires Adapter->driver_lock held.
  *  
  *  @param priv		A pointer to wlan_private structure
  *  @param pTempCmd	A pointer to CmdCtrlNode structure
@@ -1383,9 +1383,9 @@ void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pT
 {
 	unsigned long flags;
 
-	spin_lock_irqsave(&priv->adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
 	__libertas_cleanup_and_insert_cmd(priv, pTempCmd);
-	spin_unlock_irqrestore(&priv->adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
 }
 
 /** 
@@ -1759,14 +1759,14 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 					 CmdNode->CmdWaitQWoken);
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->CurCmdRetCode) {
 		PRINTM(INFO, "PREP_CMD: Command failed with return code=%d\n",
 		       Adapter->CurCmdRetCode);
 		Adapter->CurCmdRetCode = 0;
 		ret = WLAN_STATUS_FAILURE;
 	}
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	LEAVE();
 	return ret;
@@ -1898,7 +1898,7 @@ struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 	if (!Adapter)
 		return NULL;
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 	if (!list_empty(&Adapter->CmdFreeQ)) {
 		TempNode = (struct CmdCtrlNode *)Adapter->CmdFreeQ.next;
@@ -1908,7 +1908,7 @@ struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 		TempNode = NULL;
 	}
 
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	if (TempNode) {
 		PRINTM(INFO, "GET_CMD_NODE: CmdCtrlNode available\n");
@@ -1997,11 +1997,11 @@ int libertas_execute_next_command(wlan_private * priv)
 		goto done;
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 	if (Adapter->CurCmd) {
 		PRINTM(MSG, "EXEC_NEXT_CMD: there is command in processing!\n");
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -2011,7 +2011,7 @@ int libertas_execute_next_command(wlan_private * priv)
 		    Adapter->CmdPendingQ.next;
 	}
 
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	if (CmdNode) {
 		PRINTM(INFO,
@@ -2197,14 +2197,14 @@ static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 		PRINTM(MSG,
 		       "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
 	} else {
-		spin_lock_irqsave(&libertas_driver_lock, flags);
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		if (!Adapter->IntCounter) {
 			Adapter->PSState = PS_STATE_SLEEP;
 		} else {
 			PRINTM(INFO, "SEND_SLEEPC_CMD: After sent,IntC=%d\n",
 			       Adapter->IntCounter);
 		}
-		spin_unlock_irqrestore(&libertas_driver_lock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		PRINTM(INFO, "SEND_SLEEPC_CMD: Sent Confirm Sleep command\n");
 		PRINTM(INFO, "+");
@@ -2284,12 +2284,12 @@ void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode)
 		PRINTM(INFO, "D");
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->CurCmd) {
 		allowed = 0;
 		PRINTM(INFO, "C");
 	}
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	if (Adapter->IntCounter > 0) {
 		allowed = 0;

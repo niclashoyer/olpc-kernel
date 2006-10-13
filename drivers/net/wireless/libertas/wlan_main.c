@@ -68,8 +68,6 @@ Change log:
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif
 
-DEFINE_SPINLOCK(libertas_driver_lock);
-
 #define WLAN_TX_PWR_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_US_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_JP_DEFAULT		16	/*50mW */
@@ -681,19 +679,19 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->IntCounter) {
 			u8 int_status;
 
-			spin_lock_irqsave(&libertas_driver_lock, flags);
+			spin_lock_irqsave(&Adapter->driver_lock, flags);
 			Adapter->IntCounter = 0;
 			int_status = libertas_sbi_get_int_status(priv, &ireg);
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 			if (int_status) {
 				PRINTM(INFO,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				continue;
 			}
-			spin_lock_irqsave(&libertas_driver_lock, flags);
+			spin_lock_irqsave(&Adapter->driver_lock, flags);
 			Adapter->HisRegCpy |= ireg;
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		}
 
 		PRINTM(INFO, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
@@ -701,26 +699,26 @@ static int wlan_service_main_thread(void *data)
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
-		spin_lock_irqsave(&libertas_driver_lock, flags);
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		/* Command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			PRINTM(INFO, "main-thread: Cmd response ready.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 			libertas_process_rx_command(priv);
 		} else
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-		spin_lock_irqsave(&libertas_driver_lock, flags);
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 		/* Any Card Event */
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
 			PRINTM(INFO, "main-thread: Card Event Activity.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 			if (libertas_sbi_read_event_cause(priv)) {
 				PRINTM(MSG,
@@ -730,7 +728,7 @@ static int wlan_service_main_thread(void *data)
 			}
 			libertas_process_event(priv);
 		} else 
-			spin_unlock_irqrestore(&libertas_driver_lock, flags);
+			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		/* Check if we need to confirm Sleep Request received previously */
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {

@@ -522,8 +522,8 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	if (pKey->Action == HostCmd_ACT_SET)
 		Adapter->IsGTK_SET = 1;
 
-	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
-	       sizeof(pKey->KeyParamSet.Key));
+//	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
+//	       sizeof(pKey->KeyParamSet.Key));
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;

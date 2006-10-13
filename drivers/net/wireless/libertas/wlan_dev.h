@@ -323,9 +323,8 @@ struct _wlan_adapter {
 	u8 Wpa_ie[256];
 	u8 Wpa_ie_len;
 
-	struct MRVL_WPA_KEY WpaPwkKey, WpaGrpKey;
-
-	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey;
+	/* struct MRVL_WPA_KEY WpaPwkKey, WpaGrpKey;
+	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey; */
 
 	/* Advanced Encryption Standard */
 

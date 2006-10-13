@@ -1175,7 +1175,7 @@ int libertas_process_event(wlan_private * priv)
 			       "EVENT: In FULL POWER mode - ignore PS AWAKE\n");
 			break;
 		}
-
+#if 0
 		Adapter->TxLockFlag = 0;
 		if (libertas_check_last_packet_indication(priv)) {
 			if (Adapter->gen_null_pkg) {
@@ -1186,6 +1186,7 @@ int libertas_process_event(wlan_private * priv)
 				Adapter->TxLockFlag = 1;
 			}
 		}
+#endif
 
 		Adapter->PSState = PS_STATE_AWAKE;
 

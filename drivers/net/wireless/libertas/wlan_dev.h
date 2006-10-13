@@ -187,16 +187,20 @@ struct _wlan_private {
 /** Wlan Adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	enum WLAN_HARDWARE_STATUS HardwareStatus;
-	u32 FWReleaseNumber;
+	enum WLAN_HARDWARE_STATUS HardwareStatus; /* unused */
+	u32 FWReleaseNumber; 
 	u32 fwCapInfo;
+	/* protected with big lock */
 
 	struct mutex lock;
 
 	u8 TmpTxBuf[WLAN_UPLD_SIZE];
+	/* protected by hard_start_xmit serialization */
 
 	/** Command-related variables */
 	u16 SeqNum;
+	/* protected by big lock */
+
 	struct CmdCtrlNode *CmdArray;
 	/** Current Command */
 	struct CmdCtrlNode *CurCmd;

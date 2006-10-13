@@ -1229,7 +1229,7 @@ void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 
 	       (u32) CmdNode,
 	       ((struct HostCmd_DS_GEN *)CmdNode->BufVirtualAddr)->Command);
 
-      done:
+done:
 	LEAVE();
 	return;
 }
@@ -1266,7 +1266,7 @@ static int DownloadCommandToStation(wlan_private * priv,
 		       (int)Adapter, (int)CmdNode);
 		if (CmdNode) {
 			spin_lock_irqsave(&Adapter->QueueSpinLock, flags);	
-			libertas_cleanup_and_insert_cmd(priv, CmdNode);
+			__libertas_cleanup_and_insert_cmd(priv, CmdNode);
 			spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 		}
 		ret = WLAN_STATUS_FAILURE;
@@ -1280,7 +1280,7 @@ static int DownloadCommandToStation(wlan_private * priv,
 	if (!CmdPtr || !CmdPtr->Size) {
 		PRINTM(INFO, "DNLD_CMD: CmdPtr is Null or Cmd Size is Zero, "
 		       "Not sending\n");
-		libertas_cleanup_and_insert_cmd(priv, CmdNode);
+		__libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -1304,7 +1304,7 @@ static int DownloadCommandToStation(wlan_private * priv,
 	if (ret != 0) {
 		PRINTM(INFO, "DNLD_CMD: Host to Card Failed\n");
 		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 		ret = WLAN_STATUS_FAILURE;
@@ -1363,7 +1363,7 @@ static int wlan_cmd_mac_control(wlan_private * priv,
  *  @param pTempCmd	A pointer to CmdCtrlNode structure
  *  @return 		n/a
  */
-void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd)
+void __libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd)
 {
 	wlan_adapter *Adapter = priv->adapter;
 
@@ -1377,6 +1377,15 @@ void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pT
 
 done:
 	LEAVE();
+}
+
+void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->adapter->QueueSpinLock, flags);
+	__libertas_cleanup_and_insert_cmd(priv, pTempCmd);
+	spin_unlock_irqrestore(&priv->adapter->QueueSpinLock, flags);
 }
 
 /** 
@@ -1450,16 +1459,18 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	ENTER();
 
+	mutex_lock(&Adapter->lock);
+
 	if (!Adapter) {
 		PRINTM(INFO, "PREP_CMD: Adapter is Null\n");
 		ret = WLAN_STATUS_FAILURE;
-		goto done;
+		goto done_unlock;
 	}
 
 	if (Adapter->SurpriseRemoved) {
 		PRINTM(INFO, "PREP_CMD: Card is Removed\n");
 		ret = WLAN_STATUS_FAILURE;
-		goto done;
+		goto done_unlock;
 	}
 
 	CmdNode = libertas_get_free_cmd_ctrl_node(priv);
@@ -1470,7 +1481,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		/* Wake up main thread to execute next command */
 		wake_up_interruptible(&priv->MainThread.waitQ);
 		ret = WLAN_STATUS_FAILURE;
-		goto done;
+		goto done_unlock;
 	}
 
 	libertas_set_cmd_ctrl_node(priv, CmdNode, cmd_oid, wait_option, pdata_buf);
@@ -1484,7 +1495,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		PRINTM(MSG, "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
-		goto done;
+		goto done_unlock;
 	}
 
 	/* Set sequence number, command and INT option */
@@ -1635,7 +1646,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			pdata_buf, sizeof(struct HostCmd_DS_802_11_AFC));
 
 		ret = WLAN_STATUS_SUCCESS;
-		goto done;
+		goto done_unlock;
 
 	case HostCmd_CMD_802_11D_DOMAIN_INFO:
 		ret = libertas_cmd_802_11d_domain_info(priv, CmdPtr,
@@ -1730,7 +1741,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		PRINTM(INFO, "PREP_CMD: Command preparation failed\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
-		goto done;
+		goto done_unlock;
 	}
 
 	CmdNode->CmdWaitQWoken = 0;
@@ -1739,6 +1750,8 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	libertas_sbi_reenable_host_interrupt(priv, 0x00);
+
+	mutex_unlock(&Adapter->lock);
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
 		PRINTM(INFO, "PREP_CMD: Wait for CMD response\n");
@@ -1755,7 +1768,11 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	}
 	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 
-      done:
+	LEAVE();
+	return ret;
+
+done_unlock:
+	mutex_unlock(&Adapter->lock);
 	LEAVE();
 	return ret;
 }

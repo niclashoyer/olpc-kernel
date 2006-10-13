@@ -813,6 +813,8 @@ int libertas_process_rx_command(wlan_private * priv)
 	/* Now we got response from FW, cancel the command timer */
 	del_timer(&Adapter->command_timer);
 
+	mutex_lock(&Adapter->lock);
+
 	if (!Adapter->CurCmd) {
 		PRINTM(INFO, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
 		ret = WLAN_STATUS_FAILURE;
@@ -1106,7 +1108,8 @@ int libertas_process_rx_command(wlan_private * priv)
 		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 	}
 
-      done:
+done:
+	mutex_unlock(&Adapter->lock);
 	LEAVE();
 	return ret;
 }

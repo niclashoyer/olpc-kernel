@@ -77,6 +77,8 @@ int libertas_process_rx_command(wlan_private * priv);
 int libertas_process_tx(wlan_private * priv, struct sk_buff *skb);
 void libertas_cleanup_and_insert_cmd(wlan_private * priv,
 					struct CmdCtrlNode *pTempCmd);
+void __libertas_cleanup_and_insert_cmd(wlan_private * priv,
+					struct CmdCtrlNode *pTempCmd);
 
 #ifdef REASSOCIATION
 void libertas_reassoc_timer_fn(unsigned long data);

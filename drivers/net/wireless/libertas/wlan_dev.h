@@ -191,6 +191,8 @@ struct _wlan_adapter {
 	u32 FWReleaseNumber;
 	u32 fwCapInfo;
 
+	struct mutex lock;
+
 	u8 TmpTxBuf[WLAN_UPLD_SIZE];
 
 	/** Command-related variables */

@@ -2658,8 +2658,11 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 		u8 c[4];
 	} ver;
 	char fwver[32];
-
+	
+	mutex_lock(&adapter->lock);
 	ver.l = adapter->FWReleaseNumber;
+	mutex_unlock(&adapter->lock);
+
 	if (ver.c[3] == 0)
 		sprintf(fwver, "%u.%u.%u", ver.c[2], ver.c[1], ver.c[0]);
 	else

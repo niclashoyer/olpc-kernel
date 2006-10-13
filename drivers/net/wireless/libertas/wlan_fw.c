@@ -216,6 +216,7 @@ static void wlan_init_adapter(wlan_private * priv)
 #ifdef REASSOCIATION
 	init_MUTEX(&Adapter->ReassocSem);
 #endif
+	mutex_init(&Adapter->lock);
 
 	Adapter->Prescan = CMD_ENABLED;
 

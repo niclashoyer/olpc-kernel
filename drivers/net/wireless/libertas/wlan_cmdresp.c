@@ -1006,9 +1006,11 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	case HostCmd_RET_802_11_SET_AFC:
 	case HostCmd_RET_802_11_GET_AFC:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.afc,
 			sizeof(struct HostCmd_DS_802_11_AFC));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		break;
 	case HostCmd_RET_802_11_RF_ANTENNA:
@@ -1063,38 +1065,51 @@ int libertas_process_rx_command(wlan_private * priv)
 		ret = wlan_ret_802_11_sleep_params(priv, resp);
 		break;
 	case HostCmd_RET_802_11_INACTIVITY_TIMEOUT:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		*((u16 *) Adapter->CurCmd->pdata_buf) =
 		    wlan_le16_to_cpu(resp->params.inactivity_timeout.Timeout);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 
 	case HostCmd_RET_802_11_SLEEP_PERIOD:
 		ret = wlan_ret_802_11_sleep_period(priv, resp);
 		break;
 	case HostCmd_RET_802_11_TPC_CFG:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.tpccfg,
 			sizeof(struct HostCmd_DS_802_11_TPC_CFG));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_LED_GPIO_CTRL:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.ledgpio,
 			sizeof(struct HostCmd_DS_802_11_LED_CTRL));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_PWR_CFG:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.pwrcfg,
 			sizeof(struct HostCmd_DS_802_11_PWR_CFG));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		break;
 
 	case HostCmd_RET_GET_TSF:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memcpy(priv->adapter->CurCmd->pdata_buf,
 		       &resp->params.gettsf.TsfValue, sizeof(u64));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_DFT_ACCESS:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		if (Adapter->CurCmd->pdata_buf)
 			memcpy(Adapter->CurCmd->pdata_buf,
 			       &resp->params.dft.addr1, 2 * ETH_ALEN);
+
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RTE_802_11_TX_RATE_QUERY:
 		priv->adapter->TxRate = resp->params.txrate.TxRate;

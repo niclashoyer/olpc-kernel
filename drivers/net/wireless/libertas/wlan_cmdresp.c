@@ -814,10 +814,12 @@ int libertas_process_rx_command(wlan_private * priv)
 	del_timer(&Adapter->command_timer);
 
 	mutex_lock(&Adapter->lock);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 	if (!Adapter->CurCmd) {
 		PRINTM(INFO, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
 		ret = WLAN_STATUS_FAILURE;
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		goto done;
 	}
 	resp = (struct HostCmd_DS_COMMAND *)(Adapter->CurCmd->BufVirtualAddr);
@@ -834,12 +836,10 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (!(RespCmd & 0x8000)) {
 		PRINTM(INFO, "Invalid response to command!");
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
-
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -882,7 +882,12 @@ int libertas_process_rx_command(wlan_private * priv)
 				 */
 				PRINTM(INFO,
 				       "Disconnected, Going to invoke libertas_ps_wakeup\n");
+
+				mutex_unlock(&Adapter->lock);
+				spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 				libertas_ps_wakeup(priv, 0);
+				mutex_lock(&Adapter->lock);
+				spin_lock_irqsave(&Adapter->driver_lock, flags);
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Exit_PS) {
 			Adapter->NeedToWakeup = 0;
@@ -893,7 +898,6 @@ int libertas_process_rx_command(wlan_private * priv)
 			       psmode->Action);
 		}
 
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
@@ -925,13 +929,14 @@ int libertas_process_rx_command(wlan_private * priv)
 
 		}
 
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		return WLAN_STATUS_FAILURE;
 	}
+
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	switch (RespCmd) {
 	case HostCmd_RET_MAC_REG_ACCESS:
@@ -1100,13 +1105,14 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 	}
 
+
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->CurCmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 	}
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 done:
 	mutex_unlock(&Adapter->lock);

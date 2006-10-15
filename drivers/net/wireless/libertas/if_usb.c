@@ -614,8 +614,9 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 			break;
 		}
-
-		spin_lock_irqsave(&adapter->driver_lock, flags);
+		if (!in_interrupt())
+			BUG();
+		spin_lock(&priv->adapter->driver_lock);
 		/* take care of CurCmd = NULL case by reading the 
 		 * data to clear the interrupt */
 		if (!priv->adapter->CurCmd) {
@@ -629,7 +630,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
-		spin_unlock_irqrestore(&adapter->driver_lock, flags);
+		spin_unlock(&priv->adapter->driver_lock);
 
 		kfree_skb(skb);
 

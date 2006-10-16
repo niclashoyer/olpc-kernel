@@ -1145,12 +1145,17 @@ int libertas_process_event(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 	wlan_adapter *Adapter = priv->adapter;
+	u32 EventCause;
+
+	spin_lock_irq(&Adapter->driver_lock);
+	EventCause = Adapter->EventCause;
+	spin_unlock_irq(&Adapter->driver_lock);
 
 	ENTER();
 
-	PRINTM(INFO, "EVENT Cause %x\n", Adapter->EventCause);
+	PRINTM(INFO, "EVENT Cause %x\n", EventCause);
 
-	switch (Adapter->EventCause >> SBI_EVENT_CAUSE_SHIFT) {
+	switch (EventCause >> SBI_EVENT_CAUSE_SHIFT) {
 	case MACREG_INT_CODE_LINK_SENSED:
 		PRINTM(INFO, "EVENT: MACREG_INT_CODE_LINK_SENSED\n");
 		break;
@@ -1258,11 +1263,13 @@ int libertas_process_event(wlan_private * priv)
 
 	default:
 		PRINTM(INFO, "EVENT: unknown event id: %#x\n",
-		       Adapter->EventCause >> SBI_EVENT_CAUSE_SHIFT);
+		       EventCause >> SBI_EVENT_CAUSE_SHIFT);
 		break;
 	}
 
+	spin_lock_irq(&Adapter->driver_lock);
 	Adapter->EventCause = 0;
+	spin_unlock_irq(&Adapter->driver_lock);
 	LEAVE();
 	return ret;
 }

@@ -2190,11 +2190,11 @@ static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 	ret = libertas_sbi_host_to_card(priv, MVMS_CMD, CmdPtr, size);
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 
-	spin_lock_irqsave(&Adapter->driver_lock);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->IntCounter || Adapter->CurrentTxSkb)
 		PRINTM(INFO, "SEND_SLEEPC_CMD: IntCounter=%d CurrentTxSkb=%p\n",
 		       Adapter->IntCounter, Adapter->CurrentTxSkb);
-	spin_unlock_irqrestore(&Adapter->driver_lock);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	if (ret) {
 		PRINTM(MSG,

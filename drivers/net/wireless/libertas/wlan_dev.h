@@ -205,12 +205,12 @@ struct _wlan_adapter {
 	/** Current Command */
 	struct CmdCtrlNode *CurCmd;
 	int CurCmdRetCode;
-
 	/** Command Queues */
 	/** Free command buffers */
 	struct list_head CmdFreeQ;
 	/** Pending command buffers */
 	struct list_head CmdPendingQ;
+	/* command related variables protected by adapter->driver_lock */
 
 	/** Async and Sync Event variables */
 	u32 IntCounter;

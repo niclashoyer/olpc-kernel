@@ -550,7 +550,6 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	wlan_private *priv = rinfo->priv;
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
-	unsigned long flags;
 
 	int RecvLength = urb->actual_length;
 	u8 *RecvBuff = NULL;

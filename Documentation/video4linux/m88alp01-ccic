@@ -9,10 +9,6 @@ to go along with it...
    found in the draft spec.  If we want to change its name (and Marvell
    could well change theirs) now is probably the right time to do so.
 
- - Once patched into the kernel, it should build and load just fine.
-   There's a number of tweakable parameters, but there should be no need to
-   mess with them.
-
  - It is rock-solid with mplayer.  The command I use is:
 
      mplayer tv:// -tv driver=v4l2:width=640:height=480 -nosound
@@ -22,18 +18,35 @@ to go along with it...
    contrast, '3' and '4' for brightness); no other controls are hooked up
    yet. 
 
+ - Also supported are the RGB565 and RGB444 formats.  RGB565 can be
+   displayed directly with a command like:
+
+     mplayer tv:// -tv driver=v4l2:width=640:height=480:outfmt=bgr16 -nosound
+
+   No application currently knows how to do RGB444, so the driver currently
+   implements a fake RGB32 mode generated from RGB444. V4L2 drivers are not
+   supposed to do video format transformations, so this options will
+   probably come out eventually, but it is useful for testing now; use
+   outfmt=rgb32 with mplayer to get this mode.
+
  - It does not behave at all well with gqcam - which appears to be trying
    to use the read() method.  There is some residual weirdness with read()
-   that I've not yet had a chance to track down.
+   that I've not yet had a chance to track down.  Xawtv also does strange
+   stuff. 
 
- - Only VGA YUV video is supported so far.  Other formats will come soon.
+ - This driver uses the "ovcamchip" layer because it was convenient, but it
+   is at most a marriage of convenience.  This layer has traditionally been
+   used to configure OmniVision sensors for a specific back-end processor;
+   here, instead, we want to see the sensor's output data directly.  So the
+   supplied OV7670 driver will not work with the older ovcamchip users, and
+   the other OmniVision sensor drivers are not useful for the m88alp01
+   camera controller.  
 
- - I'm mostly unashamed to show the code, but there are some remaining
-   issues.  The biggest has to do with the use of the "ovcamchip" layer,
-   which was really meant for a very different sort of device.  Much of
-   stuff which should really be dealt with at the lower layer (so that the
-   Cafe could work with sensors other than the OV7670) is currently "known"
-   at the Cafe level instead.  It is my intent to fix that.
+   I have made a beginning attempt to shove some V4L2 functionality down
+   into the ovcamchip layer as a way of making it a bit more general, but
+   (1) this work is rough as yet, and (2) I have not been able to talk with
+   the ovcamchip maintainer about how he would like things done.  So
+   changes may be required in this interface.
 
 Please do look it over, try it out, and get back to me with any questions
 or comments.

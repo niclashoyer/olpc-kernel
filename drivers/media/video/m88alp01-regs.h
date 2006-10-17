@@ -44,17 +44,19 @@
 
 #define REG_CTRL0	0x3c	/* Control 0 */
 #define   C0_ENABLE	  0x00000001	/* Makes the whole thing go */
-#define	  C0_RGBE_5RGGB	  0x00000000	/* RGB565 rrrrrggg gggbbbbb */
-#define   C0_RGBE_5GRBG	  0x00000004	/* RGB565 gggrrrrr bbbbbggg */
-#define   C0_RGBE_5GBRG	  0x00000008	/* RGB565 gggbbbbb rrrrrggg */
-#define   C0_RGBE_5BGGR	  0x0000000c	/* RGB565 bbbbbggg gggrrrrr */
-#define   C0_RGBE_4RGBX	  0x00000000	/* RGB444 rrrrgggg bbbb.... */
-#define   C0_RGBE_4XRGB	  0x00000004	/* RGB444 ....rrrr ggggbbbb */
-#define   C0_RGBE_4BGRX	  0x00000008	/* RGB444 bbbbgggg rrrrxxxx */
-#define   C0_RGBE_4XBGR	  0x0000000c	/* RGB444 ....bbbb ggggrrrr */
 
 /* Mask for all the format bits */
 #define   C0_DF_MASK	  0x00fffffc    /* Bits 2-23 */
+
+/* RGB ordering */
+#define   C0_RGB4_RGBX	  0x00000000
+#define	  C0_RGB4_XRGB	  0x00000004
+#define	  C0_RGB4_BGRX	  0x00000008
+#define   C0_RGB4_XBGR	  0x0000000c
+#define   C0_RGB5_RGGB	  0x00000000
+#define	  C0_RGB5_GRBG	  0x00000004
+#define	  C0_RGB5_GBRG	  0x00000008
+#define   C0_RGB5_BGGR	  0x0000000c
 
 /* Spec has two fields for DIN and DOUT, but they must match, so
    combine them here. */

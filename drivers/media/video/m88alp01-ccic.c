@@ -70,7 +70,7 @@ MODULE_PARM_DESC(alloc_bufs_at_load,
 		"those buffers, but at the cost of nailing down the memory from "
 		"the outset.");
 
-static int n_dma_bufs = 3; 
+static int n_dma_bufs = 2; 
 module_param(n_dma_bufs, uint, 0644);
 MODULE_PARM_DESC(n_dma_bufs,
 		"The number of DMA buffers to allocate.  Can be either two "
@@ -619,8 +619,31 @@ static void m88_ctlr_image(struct m88_camera *cam)
 			    C0_DF_MASK);
 	    break;
 
+    	/*
+	 * For "fake rgb32" get the image pitch right.
+	 */
+	case V4L2_PIX_FMT_RGB32:
+	    m88_reg_write_mask(cam, REG_IMGPITCH, fmt->bytesperline/2,
+			    IMGP_YP_MASK);
+	    imgsz = ((fmt->height << IMGSZ_V_SHIFT) & IMGSZ_V_MASK) |
+		    ((fmt->bytesperline/2) & IMGSZ_H_MASK);
+	    m88_reg_write(cam, REG_IMGSIZE, imgsz);
+    	    /* fall into ... */
+	case V4L2_PIX_FMT_RGB444:
+	    m88_reg_write_mask(cam, REG_CTRL0,
+			    C0_DF_RGB|C0_RGBF_444|C0_RGB4_XRGB,
+			    C0_DF_MASK);
+    		/* Alpha value? */
+	    break;
+
+	case V4L2_PIX_FMT_RGB565:
+	    m88_reg_write_mask(cam, REG_CTRL0,
+			    C0_DF_RGB|C0_RGBF_565|C0_RGB5_BGGR,
+			    C0_DF_MASK);
+	    break;
+
 	default:
-	    cam_err(cam, "Unknown format %x", cam->pix_format.pixelformat);
+	    cam_err(cam, "Unknown format %x\n", cam->pix_format.pixelformat);
 	    break;
 	}
 	/*
@@ -838,6 +861,7 @@ static int m88_cam_init(struct m88_camera *cam)
  */
 static int m88_cam_configure(struct m88_camera *cam)
 {
+#if 0
 	int ret;
 	struct ovcamchip_window win;
 
@@ -848,6 +872,13 @@ static int m88_cam_configure(struct m88_camera *cam)
 	win.height = cam->pix_format.height;
 	ret = __m88_cam_cmd(cam, OVCAMCHIP_CMD_S_MODE, &win);
 	return ret;
+#endif
+	struct v4l2_format fmt;
+	
+	if (cam->state != S_IDLE)
+		return -EINVAL;
+	fmt.fmt.pix = cam->pix_format;
+	return __m88_cam_cmd(cam, VIDIOC_S_FMT, &fmt);
 }
 
 /* -------------------------------------------------------------------- */
@@ -866,8 +897,11 @@ static int m88_alloc_dma_bufs(struct m88_camera *cam, int loadtime)
 	m88_set_config_needed(cam, 1);
 	if (loadtime) 
 		cam->dma_buf_size = dma_buf_size;
-	else
+	else {
 		cam->dma_buf_size = cam->pix_format.sizeimage;
+		if (cam->pix_format.pixelformat == V4L2_PIX_FMT_RGB32)
+			cam->dma_buf_size /= 2;
+	}
 	if (n_dma_bufs > 3)
 		n_dma_bufs = 3;
 
@@ -972,6 +1006,7 @@ static int m88_read_setup(struct m88_camera *cam, enum m88_state state)
 			return -ENOMEM;
 
 	if (m88_needs_config(cam)) {
+		m88_cam_configure(cam);
 		ret = m88_ctlr_configure(cam);
 		if (ret)
 			return ret;
@@ -1270,7 +1305,11 @@ static int m88_vidioc_qbuf(struct file *filp, void *priv,
 	if (buf->index < 0 || buf->index >= cam->n_sbufs)
 		goto out;
 	sbuf = cam->sb_bufs + buf->index;
-	if (sbuf->v4lbuf.flags & (V4L2_BUF_FLAG_QUEUED|V4L2_BUF_FLAG_DONE)) {
+	if (sbuf->v4lbuf.flags & V4L2_BUF_FLAG_QUEUED) {
+		ret = 0; /* Already queued?? */
+		goto out;
+	}
+	if (sbuf->v4lbuf.flags & V4L2_BUF_FLAG_DONE) {
 		/* Spec doesn't say anything, seems appropriate tho */
 		ret = -EBUSY;
 		goto out;
@@ -1309,7 +1348,7 @@ static int m88_vidioc_dqbuf(struct file *filp, void *priv,
 		if (wait_event_interruptible(cam->iowait,
 						!list_empty(&cam->sb_full))) {
 			ret = -ERESTARTSYS;
-			goto out_unlock;
+			goto out;
 		}
 		mutex_lock(&cam->s_mutex);
 	}
@@ -1330,6 +1369,7 @@ static int m88_vidioc_dqbuf(struct file *filp, void *priv,
 
   out_unlock:
 	mutex_unlock(&cam->s_mutex);
+  out:
 	return ret;
 }
 
@@ -1588,36 +1628,6 @@ static int m88_vidioc_querycap(struct file *file, void *priv,
 	return 0;
 }
 
-/*
- * What formats do we support?  More to be added here later,
- * but this will also have to move into the ovcamchip layer.
- */
-
-static struct m88_format
-{
-	__u8 *desc;
-	__u32 pixelformat;
-	int bytes_per_pixel;
-} m88_format_list [] = {
-	{
-		.desc		= "YUYV 4:2:2",
-		.pixelformat	= V4L2_PIX_FMT_YUYV,
-		.bytes_per_pixel = 2
-	},
-};
-
-#define M88_N_FORMATS 1
-		
-		
-/*
- * Image sizes.  For now, stick to the canned sizes offered
- * by the ov7670.  The sensor is more flexible than this, though.
- *
- * This, too, needs to be pushed down into the camera layer.
- */
-static int m88_width_options[] = { 176, 320, 352, 640 };
-static int m88_height_options[] = { 144, 240, 288, 480 };
-#define N_WINDOW_SIZES 4
 
 /*
  * The default format we use until somebody says otherwise.
@@ -1634,18 +1644,16 @@ static struct v4l2_pix_format m88_def_pix_format = {
 static int m88_vidioc_enum_fmt_cap(struct file *filp,
 		void *priv, struct v4l2_fmtdesc *fmt)
 {
-	struct m88_format *mfmt;
-	
-	if (fmt->index >= M88_N_FORMATS)
-		return -EINVAL;
+	struct m88_user *user = priv;
+	struct m88_camera *cam = user->cam;
+	int ret;
+
 	if (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
-
-	mfmt = m88_format_list + fmt->index;
-	fmt->flags = 0;
-	strcpy(fmt->description, mfmt->desc);
-	fmt->pixelformat = mfmt->pixelformat;
-	return 0;
+	mutex_lock(&cam->s_mutex);
+	ret = __m88_cam_cmd(cam, VIDIOC_ENUM_FMT, fmt);
+	mutex_unlock(&cam->s_mutex);
+	return ret;
 }
 
 
@@ -1654,6 +1662,8 @@ static int m88_vidioc_try_fmt_cap (struct file *filp, void *priv,
 {
 	struct m88_user *user = priv;
 	struct m88_camera *cam = user->cam;
+
+#if 0
 	int index, sizeindex;
 	struct v4l2_pix_format *pix = &fmt->fmt.pix;
 
@@ -1690,6 +1700,13 @@ static int m88_vidioc_try_fmt_cap (struct file *filp, void *priv,
 	pix->bytesperline = pix->width*m88_format_list[index].bytes_per_pixel;
 	pix->sizeimage = pix->height*pix->bytesperline;
 	return 0;
+#endif
+	int ret;
+
+	mutex_lock(&cam->s_mutex);
+	ret = __m88_cam_cmd(cam, VIDIOC_TRY_FMT, fmt);
+	mutex_unlock(&cam->s_mutex);
+	return ret;
 }
 
 static int m88_vidioc_s_fmt_cap(struct file *filp, void *priv,
@@ -1868,6 +1885,39 @@ static struct video_device m88_v4l_template = {
  * Interrupt handler stuff
  */
 
+/*
+ * Create RGB32 from RGB444 so it can be displayed before the applications
+ * know about the latter format.
+ */
+static void m88_fake_rgb32(struct m88_camera *cam, char *dest, char *src)
+{
+	int i;
+	u16 *ssrc = (u16 *) src;
+
+	/* RGB444 version */
+	for (i = 0; i < cam->pix_format.sizeimage; i += 4) {
+	//		dest[0] = (*ssrc & 0xf000) >> 8;
+		dest[0] = (*ssrc & 0x000f) << 4;
+		dest[1] = (*ssrc & 0x00f0);
+		dest[2] = (*ssrc & 0x0f00) >> 4;
+		dest[3] = (*ssrc & 0xf000);   /* Alpha */
+		dest += 4;
+		ssrc++;
+	}
+#if 0
+	/* RGB565 version */
+	for (i = 0; i < cam->pix_format.sizeimage; i += 4) {
+		dest[0] = (*ssrc & 0xf800) >> 8;
+		dest[1] = (*ssrc & 0x07e0) >> 3;
+		dest[2] = (*ssrc & 0x001f) << 3;
+		dest[3] = 0;
+		dest += 4;
+		ssrc++;
+	}
+#endif
+}
+
+
 static void m88_frame_tasklet(unsigned long data)
 {
 	struct m88_camera *cam = (struct m88_camera *) data;
@@ -1895,8 +1945,12 @@ static void m88_frame_tasklet(unsigned long data)
 		 */
 		sbuf = list_entry(cam->sb_avail.next,
 				struct m88_sio_buffer, list);
-		memcpy(sbuf->buffer, cam->dma_bufs[bufno],
-				cam->pix_format.sizeimage);
+		if (cam->pix_format.pixelformat == V4L2_PIX_FMT_RGB32)
+			m88_fake_rgb32(cam, sbuf->buffer, cam->dma_bufs[bufno]);
+		else
+			memcpy(sbuf->buffer, cam->dma_bufs[bufno],
+					cam->pix_format.sizeimage);
+		sbuf->v4lbuf.bytesused = cam->pix_format.sizeimage;
 		sbuf->v4lbuf.sequence = cam->buf_seq[bufno];
 		sbuf->v4lbuf.flags &= ~V4L2_BUF_FLAG_QUEUED;
 		sbuf->v4lbuf.flags |= V4L2_BUF_FLAG_DONE;
@@ -1984,7 +2038,7 @@ static void m88_frame_irq(struct m88_camera *cam, unsigned int irqs)
 
 
 
-static irqreturn_t m88_irq(int irq, void *data, struct pt_regs *regs)
+static irqreturn_t m88_irq(int irq, void *data)
 {
 	struct m88_camera *cam = data;
 	unsigned int irqs;
@@ -2195,6 +2249,7 @@ static int m88_pci_probe(struct pci_dev *pdev,
 	mutex_lock(&cam->s_mutex);
 	cam->v4ldev = m88_v4l_template;
 	cam->v4ldev.debug = 0;
+//	cam->v4ldev.debug = V4L2_DEBUG_IOCTL_ARG;
 	ret = video_register_device(&cam->v4ldev, VFL_TYPE_GRABBER, -1);
 	if (ret)
 		goto out_smbus;
@@ -2271,6 +2326,7 @@ static void m88_pci_remove(struct pci_dev *pdev)
 static struct pci_device_id m88_ids[] = {
 	{ PCI_DEVICE(0x1148, 0x4340) }, /* Temporary ID on devel board */
 	{ PCI_DEVICE(0x11ab, 0x4100) }, /* Eventual real ID */
+	{ PCI_DEVICE(0x11ab, 0x4102) }, /* Really eventual real ID */
 	{ 0, }
 };
 

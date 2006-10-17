@@ -16,6 +16,7 @@
 #define DEBUG
 
 #include <linux/slab.h>
+#include <linux/videodev2.h>
 #include "ovcamchip_priv.h"
 
 /* Registers */
@@ -99,6 +100,7 @@
 #define   COM12_HREF	  0x80	  /* HREF always */
 #define REG_COM13	0x3d	/* Control 13 */
 #define   COM13_GAMMA	  0x80	  /* Gamma enable */
+#define	  COM13_UVSAT	  0x40	  /* UV saturation auto adjustment */
 #define   COM13_UVSWAP	  0x01	  /* V before U - w/TSLB */
 #define REG_COM14	0x3e	/* Control 14 */
 #define   COM14_DCWEN	  0x10	  /* DCW/PCLK-scale enable */
@@ -107,8 +109,8 @@
 #define   COM15_R10F0	  0x00	  /* Data range 10 to F0 */
 #define	  COM15_R01FE	  0x80	  /*            01 to FE */
 #define   COM15_R00FF	  0xc0	  /*            00 to FF */
-#define   COM15_RBG565	  0x08	  /* RGB565 output */
-#define   COM15_RGB555	  0x18	  /* RGB555 output */
+#define   COM15_RGB565	  0x10	  /* RGB565 output */
+#define   COM15_RGB555	  0x30	  /* RGB555 output */
 #define REG_COM16	0x41	/* Control 16 */
 #define   COM16_AWBGAIN   0x08	  /* AWB gain enable */
 #define REG_COM17	0x42	/* Control 17 */
@@ -127,14 +129,12 @@
 #define REG_HAECC1	0x9f	/* Hist AEC/AGC control 1 */
 #define REG_HAECC2	0xa0	/* Hist AEC/AGC control 2 */
 
+#define REG_BD50MAX	0xa5	/* 50hz banding step limit */
 #define REG_HAECC3	0xa6	/* Hist AEC/AGC control 3 */
 #define REG_HAECC4	0xa7	/* Hist AEC/AGC control 4 */
 #define REG_HAECC5	0xa8	/* Hist AEC/AGC control 5 */
 #define REG_HAECC6	0xa9	/* Hist AEC/AGC control 6 */
 #define REG_HAECC7	0xaa	/* Hist AEC/AGC control 7 */
-
-#define REG_BD50MAX	0xa5	/* 50hz banding step limit */
-
 #define REG_BD60MAX	0xab	/* 60hz banding step limit */
 
 
@@ -171,13 +171,15 @@ struct ov7670 {
 
 
 /*
- * Register settings.  This seems awfully short, compared to the others,
- * there must be a dozen weird tweaks needed.
+ * The default register settings, as obtained from OmniVision.  There
+ * is really no making sense of most of these - lots of "reserved" values
+ * and such.
  *
- * "OV" indicates settings from Omnivision.
+ * These settings give VGA YUYV.
  */
 static struct ovcamchip_regvals regvals_init_7670[] = {
 	{ REG_COM7, COM7_RESET },
+//	{ 0xff, 0xff },	/* REMOVE ME DAMMIT */
 /*
  * Clock scale: 3 = 15fps
  *              2 = 20fps
@@ -201,14 +203,11 @@ static struct ovcamchip_regvals regvals_init_7670[] = {
 	{ 0x70, 0x3a },
 	{ 0x71, 0x35 },
 	{ 0x72, 0x11 },
-	{ 0x72, 0xf0 },  /* "reserved" */
-	{ 0xa2, 0x01 },
+	{ 0x73, 0xf0 },  /* "reserved" */
+	{ 0xa2, 0x02 },
 
 /* EXPERIMENT */
 	{ REG_COM10, 0x0 },
-//	{ REG_COM10, 0x40 },
-//	{ 0x30, 0x20 },
-//	{ 0x31, 0x20 },
 	
 	/* Gamma curve values */
 	{ 0x7a, 0x20 },
@@ -371,14 +370,64 @@ static struct ovcamchip_regvals regvals_init_7670[] = {
 	{ 0x0f, 0x1f },
 
 
-//	{ REG_COM10, 0 }, /* HREF, don't reverse anything */
-				    /* 7620 sets href negative */
-//	{ REG_PSHFT, 0 },  	/* No pixel delay after href */
 //	{ REG_COM11, COM11_HZAUTO }, /* Auto freq detect */
 //	{ REG_COM13, COM13_GAMMA },
 
 	{ 0xff, 0xff },	/* END MARKER */
 };
+
+/*
+ * Here we'll try to encapsulate the changes for just the output
+ * video format.
+ *
+ * RGB656 and YUV422 come from OV; RGB444 is homebrewed.
+ */
+
+static struct ovcamchip_regvals reg_fmt_rgb565[] = {
+	{ REG_COM7, COM7_RGB },	/* Selects RGB mode */
+	{ REG_RGB444, 0 },	/* No RGB444 please */
+	{ REG_COM1, 0x0 },
+	{ REG_COM15, COM15_RGB565 },
+	{ REG_COM9, 0x38 }, 	/* 16x gain ceiling; 0x8 is reserved bit */
+	{ 0x4f, 0xb3 }, 	/* "matrix coefficient 1" */
+	{ 0x50, 0xb3 }, 	/* "matrix coefficient 2" */
+	{ 0x52, 0x3d }, 	/* "matrix coefficient 4" */
+	{ 0x53, 0xa7 }, 	/* "matrix coefficient 5" */
+	{ 0x54, 0xe4 }, 	/* "matrix coefficient 6" */
+	{ REG_COM13, COM13_GAMMA|COM13_UVSAT },
+	{ 0xff, 0xff },
+};
+
+static struct ovcamchip_regvals reg_fmt_yuv422[] = {
+	{ REG_COM7, 0x0 },  /* Selects YUV mode */
+	{ REG_RGB444, 0 },	/* No RGB444 please */
+	{ REG_COM1, 0 },
+	{ REG_COM15, COM15_R00FF },
+	{ REG_COM9, 0x18 }, /* 4x gain ceiling; 0x8 is reserved bit */
+	{ 0x4f, 0x80 }, 	/* "matrix coefficient 1" */
+	{ 0x50, 0x80 }, 	/* "matrix coefficient 2" */
+	{ 0x52, 0x22 }, 	/* "matrix coefficient 4" */
+	{ 0x53, 0x5e }, 	/* "matrix coefficient 5" */
+	{ 0x54, 0x80 }, 	/* "matrix coefficient 6" */
+	{ REG_COM13, COM13_GAMMA|COM13_UVSAT },
+	{ 0xff, 0xff },
+};
+
+static struct ovcamchip_regvals reg_fmt_rgb444[] = {
+	{ REG_COM7, COM7_RGB },	/* Selects RGB mode */
+	{ REG_RGB444, R444_ENABLE },	/* Enable xxxxrrrr ggggbbbb */
+	{ REG_COM1, 0x40 },	/* Magic reserved bit */
+	{ REG_COM15, COM15_R01FE|COM15_RGB565 }, /* Data range needed? */
+	{ REG_COM9, 0x38 }, 	/* 16x gain ceiling; 0x8 is reserved bit */
+	{ 0x4f, 0xb3 }, 	/* "matrix coefficient 1" */
+	{ 0x50, 0xb3 }, 	/* "matrix coefficient 2" */
+	{ 0x52, 0x3d }, 	/* "matrix coefficient 4" */
+	{ 0x53, 0xa7 }, 	/* "matrix coefficient 5" */
+	{ 0x54, 0xe4 }, 	/* "matrix coefficient 6" */
+	{ REG_COM13, COM13_GAMMA|COM13_UVSAT|0x2 },  /* Magic rsvd bit */
+	{ 0xff, 0xff },
+};
+
 
 
 /* This initializes the OV7670 camera chip and relevant variables. */
@@ -577,6 +626,142 @@ static int ov7670_set_window(struct i2c_client *c, struct ovcamchip_window *win)
 	return 0;
 }
 
+/*
+ * The beginnings of V4L2 awareness.
+ */
+
+static struct ov7670_format_struct {
+	__u8 *desc;
+	__u32 pixelformat;
+	struct ovcamchip_regvals *regs;
+} ov7670_formats[] = {
+	{
+		.desc		= "YUYV 4:2:2",
+		.pixelformat	= V4L2_PIX_FMT_YUYV,
+		.regs 		= reg_fmt_yuv422,
+	},
+	{
+		.desc		= "RGB 444",
+		.pixelformat	= V4L2_PIX_FMT_RGB444,
+		.regs		= reg_fmt_rgb444,
+	},
+	{
+		.desc		= "RGB 565",
+		.pixelformat	= V4L2_PIX_FMT_RGB565,
+		.regs		= reg_fmt_rgb565,
+	},
+	/*
+	 * Pretend we do RGB32.  This is here on the assumption that the
+	 * upper layer will reformat RGB444 appropriately.  It's a test
+	 * function (no easy way to display RGB444 otherwise) and can
+	 * eventually come out.
+	 */
+	{
+		.desc		= "RGB32 (faked)",
+		.pixelformat	= V4L2_PIX_FMT_RGB32,
+		.regs		= reg_fmt_rgb444,
+	},
+};
+#define N_OV7670_FMTS (sizeof(ov7670_formats)/sizeof(ov7670_formats[0]))
+
+/*
+ * All formats we support are 2 bytes/pixel.
+ */
+#define BYTES_PER_PIXEL 2
+
+
+static int ov7670_enum_fmt(struct i2c_client *c, struct v4l2_fmtdesc *fmt)
+{
+	struct ov7670_format_struct *ofmt;
+	
+	if (fmt->index >= N_OV7670_FMTS)
+		return -EINVAL;
+
+	ofmt = ov7670_formats + fmt->index;
+	fmt->flags = 0;
+	strcpy(fmt->description, ofmt->desc);
+	fmt->pixelformat = ofmt->pixelformat;
+	return 0;
+}
+
+
+static int ov7670_try_fmt(struct i2c_client *c, struct v4l2_format *fmt)
+{
+	int index;
+	struct v4l2_pix_format *pix = &fmt->fmt.pix;
+
+	for (index = 0; index < N_OV7670_FMTS; index++)
+		if (ov7670_formats[index].pixelformat == pix->pixelformat)
+			break;
+	if (index >= N_OV7670_FMTS) {
+		printk(KERN_ERR "OV try fmt fail, fmt = %x\n", pix->pixelformat);
+		return -EINVAL;
+	}
+	/*
+	 * Fields: the OV devices claim to be progressive.
+	 */
+	if (pix->field == V4L2_FIELD_ANY)
+		pix->field = V4L2_FIELD_NONE;
+	else if (pix->field != V4L2_FIELD_NONE)
+		return -EINVAL;
+	/*
+	 * Round requested image size down to the nearest
+	 * we support, but not below the smallest.
+	 */
+#if 0
+	if (pix->height < m88_height_options[0] ||
+			pix->width < m88_width_options[0])
+		sizeindex = 0;
+	else {
+		for (sizeindex = N_WINDOW_SIZES-1; sizeindex > 0; sizeindex--)
+			if (pix->height >= m88_height_options[sizeindex] &&
+			    pix->width >= m88_width_options[sizeindex])
+				break;
+	}
+	pix->width = m88_width_options[sizeindex];
+	pix->height = m88_height_options[sizeindex];
+#endif
+	/*
+	 * Wire VGA for now; we'll add flexibility later
+	 */
+	pix->width = 640;
+	pix->height = 480;
+	pix->bytesperline = pix->width*BYTES_PER_PIXEL;
+	if (pix->pixelformat == V4L2_PIX_FMT_RGB32)
+		pix->bytesperline *= 2;
+	pix->sizeimage = pix->height*pix->bytesperline;
+	return 0;
+
+}
+
+/*
+ * Set a format.
+ */
+static int ov7670_s_fmt(struct i2c_client *c, struct v4l2_format *fmt)
+{
+	int ret, i;
+	struct v4l2_pix_format *pix = &fmt->fmt.pix;
+
+	ret = ov7670_try_fmt(c, fmt);
+	if (ret)
+		return ret;
+	/*
+	 * Resolution wired to VGA for the moment.
+	 */
+	ov_write_mask(c, REG_COM7, COM7_FMT_VGA, COM7_FMT_MASK);
+	/*
+	 * Find our format again.  Kind of silly that we have to
+	 * search twice.  We know it exists, though, or try_fmt()
+	 * would have barfed.
+	 */
+	for (i = 0; i < N_OV7670_FMTS; i++)
+		if (ov7670_formats[i].pixelformat == pix->pixelformat)
+			break;
+	ov_write_regvals(c, ov7670_formats[i].regs);
+	return 0;
+}
+
+
 static int ov7670_command(struct i2c_client *c, unsigned int cmd, void *arg)
 {
 	switch (cmd) {
@@ -586,6 +771,16 @@ static int ov7670_command(struct i2c_client *c, unsigned int cmd, void *arg)
 		return ov7670_get_v4l1_control(c, arg);
 	case OVCAMCHIP_CMD_S_MODE:
 		return ov7670_set_window(c, arg);
+	/*
+	 * Accept a few V4L2 ioctls directly.
+	 */
+	case VIDIOC_ENUM_FMT:
+		return ov7670_enum_fmt(c, (struct v4l2_fmtdesc *) arg);
+	case VIDIOC_TRY_FMT:
+		return ov7670_try_fmt(c, (struct v4l2_format *) arg);
+	case VIDIOC_S_FMT:
+		return ov7670_s_fmt(c, (struct v4l2_format *) arg);
+		
 	default:
 		DDEBUG(2, &c->dev, "command not supported: %d", cmd);
 		return -ENOIOCTLCMD;

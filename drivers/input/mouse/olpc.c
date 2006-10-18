@@ -39,6 +39,7 @@
 
 static const struct olpc_model_info olpc_model_data[] = {
 	{ { 0x67, 0x00, 0x0a }, 0xeb, 0xff, 0 }, /* OLPC in PT+GS mode. */
+	{ { 0x67, 0x00, 0x14 }, 0xeb, 0xff, 0 }, /* Newer OLPC in PT+GS mode. */
 };
 
 /*

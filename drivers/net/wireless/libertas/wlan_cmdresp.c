@@ -105,8 +105,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	       Adapter->PreviousSSID.Ssid, Adapter->PreviousSSID.SsidLength);
 
 	/* reset internal flags */
-	Adapter->AdHocCreated = 0;
-
 	Adapter->SecInfo.WPAEnabled = 0;
 	Adapter->SecInfo.WPA2Enabled = 0;
 	Adapter->Wpa_ie_len = 0;
@@ -114,7 +112,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;
 
 	/* 
 	 * memorize the previous SSID and BSSID
@@ -426,12 +423,15 @@ static int wlan_ret_802_11_reset(wlan_private * priv,
 static int wlan_ret_802_11_stat(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
+/*	currently Adapter->wlan802_11Stat is unused
+
 	struct HostCmd_DS_802_11_GET_STAT *p11Stat = &resp->params.gstat;
 	wlan_adapter *Adapter = priv->adapter;
 
-	/* TODO Convert it to Big endian befor copy */
+	// TODO Convert it to Big endian befor copy 
 	memcpy(&Adapter->wlan802_11Stat,
 	       p11Stat, sizeof(struct HostCmd_DS_802_11_GET_STAT));
+*/
 	return WLAN_STATUS_SUCCESS;
 }
 
@@ -522,8 +522,8 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	if (pKey->Action == HostCmd_ACT_SET)
 		Adapter->IsGTK_SET = 1;
 
-	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
-	       sizeof(pKey->KeyParamSet.Key));
+//	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
+//	       sizeof(pKey->KeyParamSet.Key));
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -813,9 +813,13 @@ int libertas_process_rx_command(wlan_private * priv)
 	/* Now we got response from FW, cancel the command timer */
 	del_timer(&Adapter->command_timer);
 
+	mutex_lock(&Adapter->lock);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
+
 	if (!Adapter->CurCmd) {
 		PRINTM(INFO, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
 		ret = WLAN_STATUS_FAILURE;
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		goto done;
 	}
 	resp = (struct HostCmd_DS_COMMAND *)(Adapter->CurCmd->BufVirtualAddr);
@@ -834,10 +838,8 @@ int libertas_process_rx_command(wlan_private * priv)
 		PRINTM(INFO, "Invalid response to command!");
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
-
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -880,7 +882,12 @@ int libertas_process_rx_command(wlan_private * priv)
 				 */
 				PRINTM(INFO,
 				       "Disconnected, Going to invoke libertas_ps_wakeup\n");
+
+				mutex_unlock(&Adapter->lock);
+				spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 				libertas_ps_wakeup(priv, 0);
+				mutex_lock(&Adapter->lock);
+				spin_lock_irqsave(&Adapter->driver_lock, flags);
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Exit_PS) {
 			Adapter->NeedToWakeup = 0;
@@ -892,9 +899,8 @@ int libertas_process_rx_command(wlan_private * priv)
 		}
 
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
@@ -924,12 +930,13 @@ int libertas_process_rx_command(wlan_private * priv)
 		}
 
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		return WLAN_STATUS_FAILURE;
 	}
+
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	switch (RespCmd) {
 	case HostCmd_RET_MAC_REG_ACCESS:
@@ -999,9 +1006,11 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	case HostCmd_RET_802_11_SET_AFC:
 	case HostCmd_RET_802_11_GET_AFC:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.afc,
 			sizeof(struct HostCmd_DS_802_11_AFC));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		break;
 	case HostCmd_RET_802_11_RF_ANTENNA:
@@ -1056,38 +1065,51 @@ int libertas_process_rx_command(wlan_private * priv)
 		ret = wlan_ret_802_11_sleep_params(priv, resp);
 		break;
 	case HostCmd_RET_802_11_INACTIVITY_TIMEOUT:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		*((u16 *) Adapter->CurCmd->pdata_buf) =
 		    wlan_le16_to_cpu(resp->params.inactivity_timeout.Timeout);
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 
 	case HostCmd_RET_802_11_SLEEP_PERIOD:
 		ret = wlan_ret_802_11_sleep_period(priv, resp);
 		break;
 	case HostCmd_RET_802_11_TPC_CFG:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.tpccfg,
 			sizeof(struct HostCmd_DS_802_11_TPC_CFG));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_LED_GPIO_CTRL:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.ledgpio,
 			sizeof(struct HostCmd_DS_802_11_LED_CTRL));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_PWR_CFG:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,
 			&resp->params.pwrcfg,
 			sizeof(struct HostCmd_DS_802_11_PWR_CFG));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		break;
 
 	case HostCmd_RET_GET_TSF:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memcpy(priv->adapter->CurCmd->pdata_buf,
 		       &resp->params.gettsf.TsfValue, sizeof(u64));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_DFT_ACCESS:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		if (Adapter->CurCmd->pdata_buf)
 			memcpy(Adapter->CurCmd->pdata_buf,
 			       &resp->params.dft.addr1, 2 * ETH_ALEN);
+
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RTE_802_11_TX_RATE_QUERY:
 		priv->adapter->TxRate = resp->params.txrate.TxRate;
@@ -1098,15 +1120,17 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 	}
 
+
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->CurCmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
 		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
-		spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
 		Adapter->CurCmd = NULL;
-		spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
 	}
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-      done:
+done:
+	mutex_unlock(&Adapter->lock);
 	LEAVE();
 	return ret;
 }
@@ -1172,7 +1196,7 @@ int libertas_process_event(wlan_private * priv)
 			       "EVENT: In FULL POWER mode - ignore PS AWAKE\n");
 			break;
 		}
-
+#if 0
 		Adapter->TxLockFlag = 0;
 		if (libertas_check_last_packet_indication(priv)) {
 			if (Adapter->gen_null_pkg) {
@@ -1183,6 +1207,7 @@ int libertas_process_event(wlan_private * priv)
 				Adapter->TxLockFlag = 1;
 			}
 		}
+#endif
 
 		Adapter->PSState = PS_STATE_AWAKE;
 

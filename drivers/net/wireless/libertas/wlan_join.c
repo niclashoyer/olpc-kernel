@@ -542,12 +542,6 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 
 	Adapter->AdhocCreate = 0;
 
-	// store the SSID info temporarily
-	memset(&Adapter->AttemptedSSIDBeforeScan, 0,
-	       sizeof(struct WLAN_802_11_SSID));
-	memcpy(&Adapter->AttemptedSSIDBeforeScan, &pBSSDesc->Ssid,
-	       sizeof(struct WLAN_802_11_SSID));
-
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
 				    0, HostCmd_OPTION_WAITFORRSP,
 				    OID_802_11_SSID, pBSSDesc);
@@ -1307,7 +1301,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	/* Send a Media Connected event, according to the Spec */
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	/* Set the attempted BSSID Index to current */
 	pBSSDesc = Adapter->pAttemptedBSSDesc;
@@ -1416,7 +1409,6 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 		memset(&Adapter->CurBssParams.BSSDescriptor,
 		       0x00, sizeof(Adapter->CurBssParams.BSSDescriptor));
 
-		Adapter->AdHocFailed = 1;
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
@@ -1429,11 +1421,8 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 
 	/* Send a Media Connected event, according to the Spec */
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_11mbps;
 
 	if (Command == HostCmd_RET_802_11_AD_HOC_START) {
-		Adapter->AdHocCreated = 1;
-
 		/* Update the created network descriptor with the new BSSID */
 		memcpy(pBSSDesc->MacAddress,
 		       pAdHocResult->BSSID, ETH_ALEN);

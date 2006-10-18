@@ -150,7 +150,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	Adapter->ScanTable = pTempScanTable;
 	memset(Adapter->ScanTable, 0, ulBufSize);
 
-	spin_lock_init(&Adapter->QueueSpinLock);
+	spin_lock_init(&Adapter->driver_lock);
 
 	/* Allocate the command buffers */
 	libertas_allocate_cmd_buffer(priv);
@@ -187,10 +187,8 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	/* ATIM params */
 	Adapter->AtimWindow = 0;
-	Adapter->ATIMEnabled = 0;
 
 	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
-	Adapter->LinkSpeed = MRVDRV_LINK_SPEED_1mbps;
 	memset(Adapter->CurrentAddr, 0xff, ETH_ALEN);
 
 	/* Status variables */
@@ -218,6 +216,7 @@ static void wlan_init_adapter(wlan_private * priv)
 #ifdef REASSOCIATION
 	init_MUTEX(&Adapter->ReassocSem);
 #endif
+	mutex_init(&Adapter->lock);
 
 	Adapter->Prescan = CMD_ENABLED;
 
@@ -259,7 +258,7 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	Adapter->adhoc_grate_enabled = 0;
 
-	Adapter->IntCounter = Adapter->IntCounterSaved = 0;
+	Adapter->IntCounter = 0;
 
 	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 
@@ -393,9 +392,9 @@ static void command_timer_fn(unsigned long data)
 		return;
 	}
 
-	spin_lock_irqsave(&Adapter->QueueSpinLock, flags);
+	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	Adapter->CurCmd = NULL;
-	spin_unlock_irqrestore(&Adapter->QueueSpinLock, flags);
+	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(Adapter, pTempNode, 0);

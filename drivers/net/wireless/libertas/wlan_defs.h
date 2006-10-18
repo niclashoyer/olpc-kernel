@@ -367,8 +367,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** Global Varibale Declaration */
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;
-
-extern spinlock_t libertas_driver_lock;
 extern const char libertas_driver_version[];
 extern u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE];
 

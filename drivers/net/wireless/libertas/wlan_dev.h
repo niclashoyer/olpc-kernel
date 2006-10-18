@@ -187,15 +187,20 @@ struct _wlan_private {
 /** Wlan Adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	enum WLAN_HARDWARE_STATUS HardwareStatus;
-	u32 FWReleaseNumber;
+	enum WLAN_HARDWARE_STATUS HardwareStatus; /* unused */
+	u32 FWReleaseNumber; 
 	u32 fwCapInfo;
+	/* protected with big lock */
+
+	struct mutex lock;
 
 	u8 TmpTxBuf[WLAN_UPLD_SIZE];
-	u8 chip_rev;
+	/* protected by hard_start_xmit serialization */
 
 	/** Command-related variables */
 	u16 SeqNum;
+	/* protected by big lock */
+
 	struct CmdCtrlNode *CmdArray;
 	/** Current Command */
 	struct CmdCtrlNode *CurCmd;
@@ -207,17 +212,13 @@ struct _wlan_adapter {
 	/** Pending command buffers */
 	struct list_head CmdPendingQ;
 
-	/** Variables brought in from private structure */
-	int irq;
-
 	/** Async and Sync Event variables */
 	u32 IntCounter;
-	u32 IntCounterSaved;	/* save int for DS/PS */
 	u32 EventCause;
 	u8 nodeName[16];	/* nickname */
 
 	/** spin locks */
-	spinlock_t QueueSpinLock;
+	spinlock_t driver_lock;
 
 	/** Timers */
 	struct timer_list command_timer;
@@ -232,9 +233,6 @@ struct _wlan_adapter {
 	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
 	unsigned int tx_queue_idx;
 
-	/** Event Queues */
-	wait_queue_head_t ds_awake_q;
-
 	u8 HisRegCpy;
 
 	/** current ssid/bssid related parameters*/
@@ -244,7 +242,6 @@ struct _wlan_adapter {
 
 	struct bss_descriptor *pAttemptedBSSDesc;
 
-	struct WLAN_802_11_SSID AttemptedSSIDBeforeScan;
 	struct WLAN_802_11_SSID PreviousSSID;
 	u8 PreviousBSSID[ETH_ALEN];
 
@@ -266,18 +263,13 @@ struct _wlan_adapter {
 	struct semaphore ReassocSem;
 #endif				/* REASSOCIATION */
 
-	u8 ATIMEnabled;
-
 	/** MAC address information */
 	u8 CurrentAddr[ETH_ALEN];
 	u8 MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE][ETH_ALEN];
 	u32 NumOfMulticastMACAddr;
 
 	/** 802.11 statistics */
-	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
-
-	u8 AdHocCreated;
-	u8 AdHocFailed;
+//	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
 	u16 EnableHwAuto;
 	u16 RateBitmap;
@@ -294,8 +286,6 @@ struct _wlan_adapter {
 	u32 DataRate;
 	u8 Is_DataRate_Auto;
 
-	/** number of association attempts for the current SSID cmd */
-	u32 m_NumAssociationAttemp;
 	u16 ListenInterval;
 	u16 Prescan;
 	u8 TxRetryCount;
@@ -306,7 +296,6 @@ struct _wlan_adapter {
 	u16 gen_null_pkg;
 
 	/** NIC Operation characteristics */
-	u32 LinkSpeed;
 	u16 CurrentPacketFilter;
 	u32 MediaConnectStatus;
 	u16 RegionCode;
@@ -340,9 +329,8 @@ struct _wlan_adapter {
 	u8 Wpa_ie[256];
 	u8 Wpa_ie_len;
 
-	struct MRVL_WPA_KEY WpaPwkKey, WpaGrpKey;
-
-	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey;
+	/* struct MRVL_WPA_KEY WpaPwkKey, WpaGrpKey;
+	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey; */
 
 	/* Advanced Encryption Standard */
 
@@ -359,7 +347,6 @@ struct _wlan_adapter {
 	u8 rawNF[DEFAULT_DATA_AVG_FACTOR];
 	u16 nextSNRNF;
 	u16 numSNRNF;
-	u32 RxPDSNRAge;
 	u16 RxPDRate;
 
 	u8 RadioOn;

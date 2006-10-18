@@ -109,7 +109,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	memset(pLocalTxPD, 0, sizeof(struct TxPD));
 
 	pLocalTxPD->TxPacketLength = skb->len;
-
+#if 0
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		if (libertas_check_last_packet_indication(priv)) {
 			Adapter->TxLockFlag = 1;
@@ -117,6 +117,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 			    MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
 		}
 	}
+#endif
 	/* offset of actual data */
 	pLocalTxPD->TxPacketLocation = sizeof(struct TxPD);
 
@@ -263,6 +264,7 @@ done:
 	return ret;
 }
 
+#if 0
 /** 
  *  @brief This function tells firmware to send a NULL data packet.
  *  
@@ -305,10 +307,11 @@ int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
 		goto done;
 	}
 
-      done:
+done:
 	LEAVE();
 	return ret;
 }
+#endif
 
 /** 
  *  @brief This function check if we need send last packet indication.
@@ -323,7 +326,7 @@ u8 libertas_check_last_packet_indication(wlan_private * priv)
 	u8 ret = 0;
 	if (Adapter->sleep_period.period == 0)
 		goto done;
-      done:
+done:
 	return ret;
 }
 

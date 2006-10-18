@@ -550,6 +550,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	wlan_private *priv = rinfo->priv;
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
+	unsigned long flags;
 
 	int RecvLength = urb->actual_length;
 	u8 *RecvBuff = NULL;
@@ -613,7 +614,9 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 
 			break;
 		}
-
+		if (!in_interrupt())
+			BUG();
+		spin_lock(&priv->adapter->driver_lock);
 		/* take care of CurCmd = NULL case by reading the 
 		 * data to clear the interrupt */
 		if (!priv->adapter->CurCmd) {
@@ -627,6 +630,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
+		spin_unlock(&priv->adapter->driver_lock);
 
 		kfree_skb(skb);
 
@@ -711,7 +715,7 @@ int libertas_sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
 	return WLAN_STATUS_SUCCESS;
 }
 
-/* called with libertas_driver_lock held */
+/* called with adapter->driver_lock held */
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
 	ENTER();

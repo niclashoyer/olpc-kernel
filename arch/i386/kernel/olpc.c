@@ -7,7 +7,7 @@
  * (at your option) any later version.
  */
 
-#include <linux/config.h>
+#include <linux/autoconf.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/mc146818rtc.h>

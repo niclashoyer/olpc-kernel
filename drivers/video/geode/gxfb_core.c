@@ -30,10 +30,14 @@
 #include <linux/fb.h>
 #include <linux/init.h>
 #include <linux/pci.h>
+#include <asm/uaccess.h>
 
 #include "geodefb.h"
 #include "display_gx.h"
 #include "video_gx.h"
+
+#define FBIOSGAMMA		_IOW('F', 0x20, void *)
+#define FBIOGGAMMA		_IOW('F', 0x21, void *)
 
 static char *mode_option;
 
@@ -283,10 +287,48 @@ EXPORT_SYMBOL(gxfb_ioctl_func);
 static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
 		       unsigned long arg)
 {
+	unsigned int gamma[GXFB_GAMMA_DWORDS];
 	int ret = -ENOTTY;
+	struct geodefb_par *par = info->par;
+	int i;
 
-	if (gxfb_ioctl_func != NULL)
-		ret = gxfb_ioctl_func(info, cmd, arg);
+	switch(cmd) {
+	case FBIOSGAMMA:
+		/* Read the gamma information from the user - 256 dwords */
+
+		if (copy_from_user(gamma, (void * __user) arg, GXFB_GAMMA_SIZE))
+			return -EFAULT;
+
+		writel(0, par->vid_regs + GX_GAR);
+
+		/* Sequential writes to the data register will increment the
+		   address automatically  */
+
+		for(i = 0; i < GXFB_GAMMA_DWORDS; i++)
+			writel(gamma[i] & 0xFFFFFF, par->vid_regs + GX_GDR);
+
+		ret = 0;
+		break;
+
+	case FBIOGGAMMA:
+		memset(gamma, 0, GXFB_GAMMA_SIZE);
+		writel(0, par->vid_regs + GX_GAR);
+
+		for(i = 0; i < GXFB_GAMMA_DWORDS;i++)
+			gamma[i] = readl(par->vid_regs + GX_GDR);
+
+		if (copy_to_user((void * __user) arg, gamma, GXFB_GAMMA_SIZE))
+			ret = -EFAULT;
+		else
+			ret = 0;
+
+		break;
+
+	default:
+		if (gxfb_ioctl_func != NULL)
+			ret = gxfb_ioctl_func(info, cmd, arg);
+		break;
+	}
 
 	return ret;
 }

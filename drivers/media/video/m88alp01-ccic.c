@@ -28,6 +28,7 @@
 #include <linux/delay.h>
 #include <linux/debugfs.h>
 #include <linux/jiffies.h>
+#include <linux/vmalloc.h>
 #include <media/ovcamchip.h>
 
 #include <asm/uaccess.h>

@@ -618,7 +618,6 @@ static void wlan_set_multicast_list(struct net_device *dev)
  */
 static int wlan_service_main_thread(void *data)
 {
-	unsigned long flags;
 	struct wlan_thread *thread = data;
 	wlan_private *priv = thread->priv;
 	wlan_adapter *Adapter = priv->adapter;
@@ -639,20 +638,20 @@ static int wlan_service_main_thread(void *data)
 
 		add_wait_queue(&thread->waitQ, &wait);
 		set_current_state(TASK_INTERRUPTIBLE);
-
+		spin_lock_irq(&Adapter->driver_lock);
 		if ((Adapter->PSState == PS_STATE_SLEEP) ||
 		    (!Adapter->IntCounter
 		     && (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
-			 list_empty(&Adapter->CmdPendingQ))
-		    )
-		    ) {
+			 list_empty(&Adapter->CmdPendingQ)))) {
 			PRINTM(INFO,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
 			       Adapter->MediaConnectStatus, Adapter->IntCounter,
 			       Adapter->PSMode, Adapter->PSState);
-
+			spin_unlock_irq(&Adapter->driver_lock);
 			schedule();
-		}
+		} else
+			spin_unlock_irq(&Adapter->driver_lock);
+
 
 		PRINTM(INFO,
 		       "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
@@ -676,59 +675,53 @@ static int wlan_service_main_thread(void *data)
 			break;
 		}
 
+
+		spin_lock_irq(&Adapter->driver_lock);
 		if (Adapter->IntCounter) {
 			u8 int_status;
-
-			spin_lock_irqsave(&Adapter->driver_lock, flags);
 			Adapter->IntCounter = 0;
 			int_status = libertas_sbi_get_int_status(priv, &ireg);
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 			if (int_status) {
 				PRINTM(INFO,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
+				spin_unlock_irq(&Adapter->driver_lock);
 				continue;
 			}
-			spin_lock_irqsave(&Adapter->driver_lock, flags);
 			Adapter->HisRegCpy |= ireg;
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
-		}
+		} 
 
 		PRINTM(INFO, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
 		       "dnld_sent=%d\n",
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		/* Command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			PRINTM(INFO, "main-thread: Cmd response ready.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
-
+			spin_unlock_irq(&Adapter->driver_lock);
 			libertas_process_rx_command(priv);
-		} else
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
-
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
+			spin_lock_irq(&Adapter->driver_lock);
+		}
 
 		/* Any Card Event */
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
 			PRINTM(INFO, "main-thread: Card Event Activity.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 			if (libertas_sbi_read_event_cause(priv)) {
 				PRINTM(MSG,
 				       "main-thread: libertas_sbi_read_event_cause failed.\n");
-				
+				spin_unlock_irq(&Adapter->driver_lock);
 				continue;
 			}
+			spin_unlock_irq(&Adapter->driver_lock);
 			libertas_process_event(priv);
-		} else 
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		} else
+			spin_unlock_irq(&Adapter->driver_lock);
 
 		/* Check if we need to confirm Sleep Request received previously */
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {
@@ -746,9 +739,11 @@ static int wlan_service_main_thread(void *data)
 					libertas_ps_confirm_sleep(priv,
 						       (u16) Adapter->PSMode);
 				} else {
-					/* workaround for firmware sending deauth/linkloss event
-					   immediately after sleep request, remove this after
-					   firmware fixes it */
+					/* workaround for firmware sending 
+					 * deauth/linkloss event immediately 
+					 * after sleep request, remove this
+					 * after firmware fixes it
+	`				 */
 					Adapter->PSState = PS_STATE_AWAKE;
 					PRINTM(MSG,
 					       "main-thread: ignore PS_SleepConfirm in non-connected state\n");
@@ -756,20 +751,18 @@ static int wlan_service_main_thread(void *data)
 			}
 		}
 
-		/* The PS state is changed during processing of Sleep Request event above */
-		if ((priv->adapter->PSState == PS_STATE_SLEEP)
-		    || (priv->adapter->PSState == PS_STATE_PRE_SLEEP)
-		    ) {
+		/* The PS state is changed during processing of Sleep Request
+		 * event above
+		 */
+		if ((priv->adapter->PSState == PS_STATE_SLEEP) ||
+		    (priv->adapter->PSState == PS_STATE_PRE_SLEEP))
 			continue;
-		}
 
 		/* Execute the next command */
-		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
+		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd)
 			libertas_execute_next_command(priv);
-		}
 
 		libertas_tx_runqueue(priv);
-
 	}
 
 	wlan_deactivate_thread(thread);

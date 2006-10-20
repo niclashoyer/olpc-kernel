@@ -801,8 +801,10 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 		return -E2BIG;
 	}
 
+	mutex_lock(&Adapter->lock);
 	memset(Adapter->nodeName, 0, sizeof(Adapter->nodeName));
 	memcpy(Adapter->nodeName, extra, dwrq->length);
+	mutex_unlock(&Adapter->lock);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -829,7 +831,9 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	 * Get the Nick Name saved 
 	 */
 
+	mutex_lock(&Adapter->lock);
 	strncpy(extra, Adapter->nodeName, 16);
+	mutex_unlock(&Adapter->lock);
 
 	extra[16] = '\0';
 

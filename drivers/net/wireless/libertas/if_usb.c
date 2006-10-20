@@ -550,7 +550,6 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	wlan_private *priv = rinfo->priv;
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
-	unsigned long flags;
 
 	int RecvLength = urb->actual_length;
 	u8 *RecvBuff = NULL;
@@ -579,9 +578,11 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 	} else if (urb->status) {
 		if (!cardp->rx_urb_recall) {
 			PRINTM(INFO, "Card Is Removed\n");
+			spin_lock(&priv->adapter->driver_lock);
 			priv->adapter->SurpriseRemoved = 1;
 			// Wake up main thread to handle card removal.
 			if_usb_interrupt(priv, 0, 0);
+			spin_unlock(&priv->adapter->driver_lock);
 		}
 		goto rx_exit;
 	}
@@ -630,16 +631,17 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
-		spin_unlock(&priv->adapter->driver_lock);
 
 		kfree_skb(skb);
+		if_usb_interrupt(priv, HIS_CmdUpLdRdy, RX_SUCCESS);
+		spin_unlock(&priv->adapter->driver_lock);
 
 		PRINTM(INFO, "Wake up main thread to handle cmd response\n");
-		if_usb_interrupt(priv, HIS_CmdUpLdRdy, RX_SUCCESS);
 		break;
 
 	case CMD_TYPE_INDICATION:
 		/* Event cause handling */
+		spin_lock(&priv->adapter->driver_lock);
 		cardp->usb_event_cause = *(u32 *) (RecvBuff + MESSAGE_HEADER_LEN);
 
 		PRINTM(INFO, "**EVENT** 0x%X\n", cardp->usb_event_cause);
@@ -651,6 +653,7 @@ static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
 		usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
 		if_usb_interrupt(priv, HIS_CardEvent, RX_SUCCESS);
+		spin_unlock(&priv->adapter->driver_lock);
 		goto rx_exit;
 
 	default:

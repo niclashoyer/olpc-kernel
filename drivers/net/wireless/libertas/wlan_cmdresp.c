@@ -837,7 +837,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	if (!(RespCmd & 0x8000)) {
 		PRINTM(INFO, "Invalid response to command!");
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = WLAN_STATUS_FAILURE;
@@ -898,7 +898,7 @@ int libertas_process_rx_command(wlan_private * priv)
 			       psmode->Action);
 		}
 
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
@@ -929,7 +929,7 @@ int libertas_process_rx_command(wlan_private * priv)
 
 		}
 
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
@@ -1124,7 +1124,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
 	if (Adapter->CurCmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
-		libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
 	}
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
@@ -1145,12 +1145,17 @@ int libertas_process_event(wlan_private * priv)
 {
 	int ret = WLAN_STATUS_SUCCESS;
 	wlan_adapter *Adapter = priv->adapter;
+	u32 EventCause;
+
+	spin_lock_irq(&Adapter->driver_lock);
+	EventCause = Adapter->EventCause;
+	spin_unlock_irq(&Adapter->driver_lock);
 
 	ENTER();
 
-	PRINTM(INFO, "EVENT Cause %x\n", Adapter->EventCause);
+	PRINTM(INFO, "EVENT Cause %x\n", EventCause);
 
-	switch (Adapter->EventCause >> SBI_EVENT_CAUSE_SHIFT) {
+	switch (EventCause >> SBI_EVENT_CAUSE_SHIFT) {
 	case MACREG_INT_CODE_LINK_SENSED:
 		PRINTM(INFO, "EVENT: MACREG_INT_CODE_LINK_SENSED\n");
 		break;
@@ -1258,11 +1263,13 @@ int libertas_process_event(wlan_private * priv)
 
 	default:
 		PRINTM(INFO, "EVENT: unknown event id: %#x\n",
-		       Adapter->EventCause >> SBI_EVENT_CAUSE_SHIFT);
+		       EventCause >> SBI_EVENT_CAUSE_SHIFT);
 		break;
 	}
 
+	spin_lock_irq(&Adapter->driver_lock);
 	Adapter->EventCause = 0;
+	spin_unlock_irq(&Adapter->driver_lock);
 	LEAVE();
 	return ret;
 }

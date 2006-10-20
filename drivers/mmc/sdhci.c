@@ -162,6 +162,12 @@ static void sdhci_init(struct sdhci_host *host)
 
 	sdhci_reset(host, SDHCI_RESET_ALL);
 
+	/* write bits to some magic register to turn on the device;
+	 * FIXME: this should only be done for CAFE chip!  -dilinger */
+	writeb(0x06, host->ioaddr + 0x3038);
+	writel(0x60006, host->ioaddr + 0x315C);
+	/* XXX: any delays necessary? */
+
 	intmask = SDHCI_INT_BUS_POWER | SDHCI_INT_DATA_END_BIT |
 		SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_INDEX |
 		SDHCI_INT_END_BIT | SDHCI_INT_CRC | SDHCI_INT_TIMEOUT |

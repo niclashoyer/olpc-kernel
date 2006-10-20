@@ -708,6 +708,11 @@ static void m88_ctlr_init(struct m88_camera *cam)
 
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	/*
+	 * Added magic to bring up the hardware on the B-Test board
+	 */
+	m88_reg_write(cam, 0x3038, 0x8);
+	m88_reg_write(cam, 0x315c, 0x80008);
+	/*
 	 * Go through the dance needed to wake the device up.
 	 * Note that these registers are global and shared
 	 * with the NAND and SD devices.  Interaction between the
@@ -783,10 +788,10 @@ static void m88_ctlr_power_up(struct m88_camera *cam)
 	 * wiring).  Control 0 is reset - set to 1 to operate.
 	 * Control 1 is power down, set to 0 to operate.
 	 */
-	m88_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN);
-	mdelay(500); /* FIXME */
+	m88_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN|GPR_C1);
+	mdelay(1); /* Marvell says 1ms will do it */
 	m88_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN|GPR_C0);
-	mdelay(10); /* Enough? */
+	mdelay(1); /* Enough? */
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
 }
 

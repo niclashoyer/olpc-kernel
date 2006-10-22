@@ -253,8 +253,8 @@ static struct ovcamchip_regvals regvals_init_7670[] = {
 	{ REG_COM5, 0x61 },
 	{ REG_COM6, 0x4b },
 	{ 0x16, 0x02 },
-//	{ REG_MVFP, 0x07 },
-	{ REG_MVFP, 0x07 | MVFP_FLIP }, // Flip needed on dev system
+	{ REG_MVFP, 0x07 },
+//	{ REG_MVFP, 0x07 | MVFP_FLIP }, // Flip needed on dev system
 	{ 0x21, 0x02 },
 	{ 0x22, 0x91 },
 	{ 0x29, 0x07 },

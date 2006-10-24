@@ -22,8 +22,8 @@ struct class_device;
 /*
  * Battery Core
  */
-#define PWRDEV_TYPE_BATTERY	1
-#define PWRDEV_TYPE_AC		2
+#define PWRDEV_TYPE_BATTERY	0
+#define PWRDEV_TYPE_AC		1
 
 #define BAT_STAT_PRESENT	(1<<0)
 #define BAT_STAT_LOW		(1<<1)
@@ -37,6 +37,9 @@ struct class_device;
 
 /* Thou shalt not export any attributes in sysfs except these, and
    with these units: */
+#define BAT_INFO_STATUS		"status"		/* For AC: "on-line" or "off-line" */
+							/* For battery: ... */
+
 #define BAT_INFO_TEMP1		"temp1"			/* °C/1000 */
 #define BAT_INFO_TEMP1_NAME	"temp1_name"		/* string */
 

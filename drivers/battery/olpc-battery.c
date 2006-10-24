@@ -39,33 +39,33 @@ static int lock_ec(void)
 	unsigned long timeo = jiffies + HZ/20;
 
 	while (1) {
-                unsigned char lock = inb(0x6c) & 0x80;
-                if (!lock)
-                        return 0;
+		unsigned char lock = inb(0x6c) & 0x80;
+		if (!lock)
+			return 0;
 		if (time_after(jiffies, timeo))
 			return 1;
-                yield();
-        }
+		yield();
+	}
 }
 
 static void unlock_ec(void)
 {
-        outb(0xff, 0x6c);
+	outb(0xff, 0x6c);
 }
 
 unsigned char read_ec_byte(unsigned short adr)
 {
-        outb(adr >> 8, 0x381);
-        outb(adr, 0x382);
-        return inb(0x383);
+	outb(adr >> 8, 0x381);
+	outb(adr, 0x382);
+	return inb(0x383);
 }
 
 unsigned short read_ec_word(unsigned short adr)
 {
-        return (read_ec_byte(adr) << 8) | read_ec_byte(adr+1);
+	return (read_ec_byte(adr) << 8) | read_ec_byte(adr+1);
 }
 
-unsigned long olpc_bat_status(struct battery_classdev *cdev, unsigned long mask)
+unsigned long olpc_bat_status(struct battery_dev *dev, unsigned long mask)
 {
 	unsigned long result = 0;
 	unsigned short tmp;
@@ -81,7 +81,7 @@ unsigned long olpc_bat_status(struct battery_classdev *cdev, unsigned long mask)
 	}
 	if (mask & (BAT_STAT_PRESENT|BAT_STAT_FULL|BAT_STAT_FIRE|BAT_STAT_LOW|BAT_STAT_DISCHARGING)) {
 		tmp = read_ec_byte(sMBAT_STATUS);
-		
+
 		if (tmp & sBAT_PRESENT)
 			result |= BAT_STAT_PRESENT;
 		if (tmp & sBAT_FULL)
@@ -104,7 +104,7 @@ unsigned long olpc_bat_status(struct battery_classdev *cdev, unsigned long mask)
 	return result;
 }
 
-int olpc_bat_query_long(struct battery_classdev *dev, int attr, long *result)
+int olpc_bat_query_long(struct battery_dev *dev, int attr, long *result)
 {
 	int ret = 0;
 
@@ -123,14 +123,14 @@ int olpc_bat_query_long(struct battery_classdev *dev, int attr, long *result)
 		*result = read_ec_word(wAMB_TEMP) * 1000 / 256;
 	} else if (attr == BAT_INFO_CHARGE_PCT) {
 		*result = read_ec_byte(SOC);
-	} else 
+	} else
 		ret = -EINVAL;
 
 	unlock_ec();
 	return ret;
 }
 
-int olpc_bat_query_str(struct battery_classdev *dev, int attr, char *str, int len)
+int olpc_bat_query_str(struct battery_dev *dev, int attr, char *str, int len)
 {
 	int ret = 0;
 
@@ -160,7 +160,7 @@ int olpc_bat_query_str(struct battery_classdev *dev, int attr, char *str, int le
 	return ret;
 }
 
-static struct battery_classdev olpc_bat = {
+static struct battery_dev olpc_bat = {
 	.name = "OLPC",
 	.capabilities = (1<<BAT_INFO_VOLTAGE) |
 			(1<<BAT_INFO_CURRENT) |
@@ -171,7 +171,7 @@ static struct battery_classdev olpc_bat = {
 			(1<<BAT_INFO_TECHNOLOGY) |
 			(1<<BAT_INFO_TEMP1_NAME) |
 			(1<<BAT_INFO_TEMP2_NAME),
-	.status_cap = BAT_STAT_AC | BAT_STAT_PRESENT | BAT_STAT_LOW | 
+	.status_cap = BAT_STAT_AC | BAT_STAT_PRESENT | BAT_STAT_LOW |
 		      BAT_STAT_FULL | BAT_STAT_CHARGING| BAT_STAT_DISCHARGING |
 		      BAT_STAT_OVERTEMP | BAT_STAT_FIRE,
 	.status = olpc_bat_status,
@@ -181,12 +181,12 @@ static struct battery_classdev olpc_bat = {
 
 void __exit olpc_bat_exit(void)
 {
-	battery_classdev_unregister(&olpc_bat);
+	battery_dev_unregister(&olpc_bat);
 }
 
 int __init olpc_bat_init(void)
 {
-	battery_classdev_register(NULL, &olpc_bat);
+	battery_dev_register(NULL, &olpc_bat);
 	return 0;
 }
 

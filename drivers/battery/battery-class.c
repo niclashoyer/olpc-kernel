@@ -26,58 +26,66 @@ static struct class *battery_class;
    'class_attribute' as an argument -- we have to have 20-odd copies
    of almost identical routines */
 
-static ssize_t battery_attribute_show_int(struct class_device *dev, char *buf, int attr)
+static ssize_t battery_attribute_show_int(struct device *dev,
+					  struct device_attribute *dev_attr,
+					  char *buf, int attr)
 {
-        struct battery_classdev *battery_cdev = class_get_devdata(dev);
-        ssize_t ret = 0;
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+	ssize_t ret = 0;
 	long value;
 
-	ret =  battery_cdev->query_long(battery_cdev, attr, &value);
+	ret =  battery_dev->query_long(battery_dev, attr, &value);
 	if (ret)
 		return ret;
 
 	sprintf(buf, "%ld\n", value);
-        ret = strlen(buf) + 1;
+	ret = strlen(buf) + 1;
 
-        return ret;
-}  
+	return ret;
+}
 
-static ssize_t battery_attribute_show_milli(struct class_device *dev, char *buf, int attr)
+static ssize_t battery_attribute_show_milli(struct device *dev,
+					    struct device_attribute *dev_attr,
+					    char *buf, int attr)
 {
-        struct battery_classdev *battery_cdev = class_get_devdata(dev);
-        ssize_t ret = 0;
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+	ssize_t ret = 0;
 	long value;
 
-	ret = battery_cdev->query_long(battery_cdev, attr, &value);
+	ret = battery_dev->query_long(battery_dev, attr, &value);
 	if (ret)
 		return ret;
 
 	sprintf(buf, "%ld.%03ld\n", value/1000, value % 1000);
-        ret = strlen(buf) + 1;
-        return ret;
-}  
+	ret = strlen(buf) + 1;
+	return ret;
+}
 
-static ssize_t battery_attribute_show_string(struct class_device *dev, char *buf, int attr)
+static ssize_t battery_attribute_show_string(struct device *dev,
+					     struct device_attribute *dev_attr,
+					     char *buf, int attr)
 {
-        struct battery_classdev *battery_cdev = class_get_devdata(dev);
-        ssize_t ret = 0;
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+	ssize_t ret = 0;
 
-	ret = battery_cdev->query_str(battery_cdev, attr, buf, PAGE_SIZE-1);
+	ret = battery_dev->query_str(battery_dev, attr, buf, PAGE_SIZE-1);
 	if (ret)
 		return ret;
 
 	strcat(buf, "\n");
-        ret = strlen(buf) + 1;
-        return ret;
-}  
+	ret = strlen(buf) + 1;
+	return ret;
+}
 
-static ssize_t battery_attribute_show_status(struct class_device *dev, char *buf)
+static ssize_t battery_attribute_show_status(struct device *dev,
+					     struct device_attribute *dev_attr,
+					     char *buf)
 {
-        struct battery_classdev *battery_cdev = class_get_devdata(dev);
-        ssize_t ret = 0;
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+	ssize_t ret = 0;
 	unsigned long status;
 
-	status = battery_cdev->status(battery_cdev, ~BAT_STAT_AC);
+	status = battery_dev->status(battery_dev, ~BAT_STAT_AC);
 	if (status & BAT_STAT_ERROR)
 		return -EIO;
 
@@ -108,17 +116,19 @@ static ssize_t battery_attribute_show_status(struct class_device *dev, char *buf
 		strcat(buf, ",charge-done");
 
 	strcat(buf, "\n");
-        ret = strlen(buf) + 1;
-        return ret;
+	ret = strlen(buf) + 1;
+	return ret;
 }
 
-static ssize_t battery_attribute_show_ac_status(struct class_device *dev, char *buf)
+static ssize_t battery_attribute_show_ac_status(struct device *dev,
+						struct device_attribute *dev_attr,
+						char *buf)
 {
-        struct battery_classdev *battery_cdev = class_get_devdata(dev);
-        ssize_t ret = 0;
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+	ssize_t ret = 0;
 	unsigned long status;
 
-	status = battery_cdev->status(battery_cdev, BAT_STAT_AC);
+	status = battery_dev->status(battery_dev, BAT_STAT_AC);
 	if (status & BAT_STAT_ERROR)
 		return -EIO;
 
@@ -128,22 +138,22 @@ static ssize_t battery_attribute_show_ac_status(struct class_device *dev, char *
 		sprintf(buf, "off-line");
 
 	strcat(buf, "\n");
-        ret = strlen(buf) + 1;
-        return ret;
-}  
+	ret = strlen(buf) + 1;
+	return ret;
+}
 
-/* Ew. We can't even use CLASS_DEVICE_ATTR() if we want one named 'current' */
+/* Ew. We can't even use DEVICE_ATTR() if we want one named 'current' */
 #define BATTERY_DEVICE_ATTR(_name, _attr, _type) \
-static ssize_t battery_attr_show_##_attr(struct class_device *dev, char *buf)	\
+static ssize_t battery_attr_show_##_attr(struct device *dev, struct device_attribute *attr, char *buf)	\
 {										\
-	return battery_attribute_show_##_type(dev, buf, BAT_INFO_##_attr);	\
+	return battery_attribute_show_##_type(dev, attr, buf, BAT_INFO_##_attr);	\
 }										\
-static struct class_device_attribute class_device_attr_##_attr  = {		\
+static struct device_attribute dev_attr_##_attr  = {		\
         .attr = { .name = _name, .mode = 0444, .owner = THIS_MODULE },		\
 	.show = battery_attr_show_##_attr };
 
-static CLASS_DEVICE_ATTR(status,0444,battery_attribute_show_status, NULL);
-static CLASS_DEVICE_ATTR(ac,0444,battery_attribute_show_ac_status, NULL);
+static DEVICE_ATTR(status,0444,battery_attribute_show_status, NULL);
+static DEVICE_ATTR(ac,0444,battery_attribute_show_ac_status, NULL);
 BATTERY_DEVICE_ATTR("temp1",TEMP1,milli);
 BATTERY_DEVICE_ATTR("temp1_name",TEMP1_NAME,string);
 BATTERY_DEVICE_ATTR("temp2",TEMP2,milli);
@@ -166,35 +176,33 @@ BATTERY_DEVICE_ATTR("serial",SERIAL,string);
 BATTERY_DEVICE_ATTR("type",TYPE,string);
 BATTERY_DEVICE_ATTR("oem_info",OEM_INFO,string);
 
-#define REGISTER_ATTR(_attr)							\
-	if (battery_cdev->capabilities & (1<<BAT_INFO_##_attr))			\
-		class_device_create_file(battery_cdev->class_dev,		\
-					 &class_device_attr_##_attr);
-#define UNREGISTER_ATTR(_attr)							\
-	if (battery_cdev->capabilities & (1<<BAT_INFO_##_attr))			\
-		class_device_remove_file(battery_cdev->class_dev,		\
-					 &class_device_attr_##_attr);
+#define REGISTER_ATTR(_attr)						\
+	if (battery_dev->capabilities & (1<<BAT_INFO_##_attr))		\
+		device_create_file(battery_dev->dev, &dev_attr_##_attr);
+#define UNREGISTER_ATTR(_attr)						\
+	if (battery_dev->capabilities & (1<<BAT_INFO_##_attr))		\
+		device_remove_file(battery_dev->dev, &dev_attr_##_attr);
 /**
- * battery_classdev_register - register a new object of battery_classdev class.
- * @dev: The device to register.
- * @battery_cdev: the battery_classdev structure for this device.
+ * battery_dev_register - register a new object of battery_dev class.
+ * @dev: The parent of the device to register.
+ * @battery_dev: the battery_dev structure for this device.
  */
-int battery_classdev_register(struct device *parent, struct battery_classdev *battery_cdev)
+int battery_dev_register(struct device *parent,
+			 struct battery_dev *battery_dev)
 {
-        battery_cdev->class_dev = class_device_create(battery_class, NULL, 0,
-						      parent, "%s", battery_cdev->name);
+	battery_dev->dev = device_create(battery_class, parent, 0,
+					 "%s", battery_dev->name);
 
-        if (unlikely(IS_ERR(battery_cdev->class_dev)))
-                return PTR_ERR(battery_cdev->class_dev);
+	if (unlikely(IS_ERR(battery_dev->dev)))
+		return PTR_ERR(battery_dev->dev);
 
-        class_set_devdata(battery_cdev->class_dev, battery_cdev);
+	dev_set_drvdata(battery_dev->dev, battery_dev);
 
-        /* register the attributes */
-        class_device_create_file(battery_cdev->class_dev,
-                                &class_device_attr_status);
+	/* register the attributes */
+	device_create_file(battery_dev->dev, &dev_attr_status);
 
-        if (battery_cdev->status_cap & (1<<BAT_STAT_AC))
-		class_device_create_file(battery_cdev->class_dev, &class_device_attr_ac);
+	if (battery_dev->status_cap & (1<<BAT_STAT_AC))
+		device_create_file(battery_dev->dev, &dev_attr_ac);
 
 	REGISTER_ATTR(TEMP1);
 	REGISTER_ATTR(TEMP1_NAME);
@@ -218,26 +226,24 @@ int battery_classdev_register(struct device *parent, struct battery_classdev *ba
 	REGISTER_ATTR(TYPE);
 	REGISTER_ATTR(OEM_INFO);
 
-        printk(KERN_INFO "Registered battery device: %s\n",
-                        battery_cdev->class_dev->class_id);
+	dev_info(battery_dev->dev, "Registered battery device\n");
 
-        return 0;
+	return 0;
 }
-EXPORT_SYMBOL_GPL(battery_classdev_register);
+EXPORT_SYMBOL_GPL(battery_dev_register);
 
 /**
- * battery_classdev_unregister - unregisters a object of battery_properties class.
- * @battery_cdev: the battery device to unreigister
+ * battery_dev_unregister - unregisters a object of battery_properties class.
+ * @battery_dev: the battery device to unreigister
  *
- * Unregisters a previously registered via battery_classdev_register object.
+ * Unregisters a previously registered via battery_dev_register object.
  */
-void battery_classdev_unregister(struct battery_classdev *battery_cdev)
+void battery_dev_unregister(struct battery_dev *battery_dev)
 {
-        class_device_remove_file(battery_cdev->class_dev,
-				 &class_device_attr_status);
+	device_remove_file(battery_dev->dev, &dev_attr_status);
 
-        if (battery_cdev->status_cap & (1<<BAT_STAT_AC))
-		class_device_remove_file(battery_cdev->class_dev, &class_device_attr_ac);
+	if (battery_dev->status_cap & (1<<BAT_STAT_AC))
+		device_remove_file(battery_dev->dev, &dev_attr_ac);
 
 	UNREGISTER_ATTR(TEMP1);
 	UNREGISTER_ATTR(TEMP1_NAME);
@@ -261,21 +267,21 @@ void battery_classdev_unregister(struct battery_classdev *battery_cdev)
 	UNREGISTER_ATTR(TYPE);
 	UNREGISTER_ATTR(OEM_INFO);
 
-        class_device_unregister(battery_cdev->class_dev);
+	device_unregister(battery_dev->dev);
 }
-EXPORT_SYMBOL_GPL(battery_classdev_unregister);
+EXPORT_SYMBOL_GPL(battery_dev_unregister);
 
 static int __init battery_init(void)
 {
-        battery_class = class_create(THIS_MODULE, "battery");
-        if (IS_ERR(battery_class))
-                return PTR_ERR(battery_class);
-        return 0;
+	battery_class = class_create(THIS_MODULE, "battery");
+	if (IS_ERR(battery_class))
+		return PTR_ERR(battery_class);
+	return 0;
 }
 
 static void __exit battery_exit(void)
 {
-        class_destroy(battery_class);
+	class_destroy(battery_class);
 }
 
 subsys_initcall(battery_init);

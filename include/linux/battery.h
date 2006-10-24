@@ -63,22 +63,22 @@ struct class_device;
 #define BAT_INFO_TYPE		(20) /* string */
 #define BAT_INFO_OEM_INFO	(21) /* string */
 
-struct battery_classdev {
+struct battery_dev {
 	const char		*name;
 	/* Capabilities of this battery driver */
 	unsigned long		 capabilities, status_cap;
 
 	/* Query functions */
-	unsigned long		(*status)(struct battery_classdev *, unsigned long mask);
-	int			(*query_long)(struct battery_classdev *, int attr, long *result);
-	int			(*query_str)(struct battery_classdev *, int attr, char *str, ssize_t len);
+	unsigned long		(*status)(struct battery_dev *, unsigned long mask);
+	int			(*query_long)(struct battery_dev *, int attr, long *result);
+	int			(*query_str)(struct battery_dev *, int attr, char *str, ssize_t len);
 
-	struct class_device	*class_dev;
+	struct device		*dev;
 	struct list_head	 node;	/* Battery Device list */
 };
 
-extern int battery_classdev_register(struct device *parent,
-				     struct battery_classdev *battery_cdev);
-extern void battery_classdev_unregister(struct battery_classdev *battery_cdev);
+extern int battery_dev_register(struct device *parent,
+				struct battery_dev *battery_dev);
+extern void battery_dev_unregister(struct battery_dev *battery_dev);
 
 #endif /* __LINUX_BATTERY_H__ */

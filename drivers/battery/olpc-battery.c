@@ -34,38 +34,60 @@
 #define sPOWER_FLAG		0xfa40
 #define		ADAPTER_IN		1
 
+struct olpc_bat_attr_int {
+	struct device_attribute dev_attr;
+	unsigned short adr1, adr2;
+	int mul, div;
+};
+
+#define ATTR_INT(_name, _adr1, _adr2, _mul, _div) {		\
+	.dev_attr.attr.name = _name,				\
+	.dev_attr.attr.mode = 0444,				\
+	.dev_attr.show = olpc_bat_attr_int_show,		\
+	.adr1 = _adr1,						\
+	.adr2 = _adr2,						\
+	.mul = _mul,						\
+	.div = _div,						\
+}
+
+#define ATTR_BYTE(_name, _adr, _mul, _div) \
+	ATTR_INT(_name, _adr, _adr+1, _mul, _div)
+#define ATTR_WORD(_name, _adr, _mul, _div) \
+	ATTR_INT(_name, _adr, _adr+1, _mul, _div)
+
+
 static int lock_ec(void)
 {
 	unsigned long timeo = jiffies + HZ/20;
 
 	while (1) {
-		unsigned char lock = inb(0x6c) & 0x80;
-		if (!lock)
-			return 0;
+                unsigned char lock = inb(0x6c) & 0x80;
+                if (!lock)
+                        return 0;
 		if (time_after(jiffies, timeo))
 			return 1;
-		yield();
-	}
+                yield();
+        }
 }
 
 static void unlock_ec(void)
 {
-	outb(0xff, 0x6c);
+        outb(0xff, 0x6c);
 }
 
 unsigned char read_ec_byte(unsigned short adr)
 {
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	return inb(0x383);
+        outb(adr >> 8, 0x381);
+        outb(adr, 0x382);
+        return inb(0x383);
 }
 
 unsigned short read_ec_word(unsigned short adr)
 {
-	return (read_ec_byte(adr) << 8) | read_ec_byte(adr+1);
+        return (read_ec_byte(adr) << 8) | read_ec_byte(adr+1);
 }
-
-unsigned long olpc_bat_status(struct battery_dev *dev, unsigned long mask)
+#if 0
+unsigned long olpc_bat_status(struct battery_dev *cdev, unsigned long mask)
 {
 	unsigned long result = 0;
 	unsigned short tmp;
@@ -81,7 +103,7 @@ unsigned long olpc_bat_status(struct battery_dev *dev, unsigned long mask)
 	}
 	if (mask & (BAT_STAT_PRESENT|BAT_STAT_FULL|BAT_STAT_FIRE|BAT_STAT_LOW|BAT_STAT_DISCHARGING)) {
 		tmp = read_ec_byte(sMBAT_STATUS);
-
+		
 		if (tmp & sBAT_PRESENT)
 			result |= BAT_STAT_PRESENT;
 		if (tmp & sBAT_FULL)
@@ -103,35 +125,42 @@ unsigned long olpc_bat_status(struct battery_dev *dev, unsigned long mask)
 	unlock_ec();
 	return result;
 }
-
-int olpc_bat_query_long(struct battery_dev *dev, int attr, long *result)
+#endif
+static int olpc_bat_attr_int_show(struct device *dev,
+				  struct device_attribute *attr,
+				  char *buf)
 {
-	int ret = 0;
+	struct olpc_bat_attr_int *battr = (void *)attr;
+	long value;
 
 	if (lock_ec())
 		return -EIO;
 
-	if (!(read_ec_byte(sMBAT_STATUS) & sBAT_PRESENT)) {
-		ret = -ENODEV;
-	} else if (attr == BAT_INFO_VOLTAGE) {
-		*result = read_ec_word(wBAT_VOLTAGE) * 9760 / 32000;
-	} else if (attr == BAT_INFO_CURRENT) {
-		*result = read_ec_word(wBAT_CURRENT) * 15625 / 120000;
-	} else if (attr == BAT_INFO_TEMP1) {
-		*result = read_ec_word(wBAT_TEMP) * 1000 / 256;
-	} else if (attr == BAT_INFO_TEMP2) {
-		*result = read_ec_word(wAMB_TEMP) * 1000 / 256;
-	} else if (attr == BAT_INFO_CHARGE_PCT) {
-		*result = read_ec_byte(SOC);
-	} else
-		ret = -EINVAL;
+	value = read_ec_byte(battr->adr1);
+	if (battr->adr2)
+		value |= read_ec_byte(battr->adr2) << 8;
 
 	unlock_ec();
-	return ret;
+
+	value *= battr->mul;
+	value /= battr->div;
+
+	return 1 + sprintf(buf, "%ld\n", value);
 }
 
-int olpc_bat_query_str(struct battery_dev *dev, int attr, char *str, int len)
+static struct olpc_bat_attr_int attrs_int[] = {
+	ATTR_WORD(BAT_INFO_VOLTAGE, wBAT_VOLTAGE, 9760,  32000),
+	ATTR_WORD(BAT_INFO_CURRENT, wBAT_CURRENT, 15625, 120000),
+	ATTR_WORD(BAT_INFO_TEMP1,   wBAT_TEMP,    1000,  256),
+	ATTR_WORD(BAT_INFO_TEMP2,   wAMB_TEMP,    1000,  256),
+	ATTR_BYTE(BAT_INFO_CHARGE_PCT, SOC,       1,     1)
+};
+#if 0
+static int olpc_bat_attr_str_show(struct battery_dev *dev,
+				  struct device_attribute *attr,
+				  char *buf)
 {
+	struct olpc_bat_attr_int *battr = (void *)attr;
 	int ret = 0;
 
 	if (attr == BAT_INFO_TYPE) {
@@ -159,36 +188,66 @@ int olpc_bat_query_str(struct battery_dev *dev, int attr, char *str, int len)
 
 	return ret;
 }
+#endif
 
 static struct battery_dev olpc_bat = {
-	.name = "OLPC",
-	.capabilities = (1<<BAT_INFO_VOLTAGE) |
-			(1<<BAT_INFO_CURRENT) |
-			(1<<BAT_INFO_TEMP1) |
-			(1<<BAT_INFO_TEMP2) |
-			(1<<BAT_INFO_CHARGE_PCT) |
-			(1<<BAT_INFO_TYPE) |
-			(1<<BAT_INFO_TECHNOLOGY) |
-			(1<<BAT_INFO_TEMP1_NAME) |
-			(1<<BAT_INFO_TEMP2_NAME),
-	.status_cap = BAT_STAT_AC | BAT_STAT_PRESENT | BAT_STAT_LOW |
-		      BAT_STAT_FULL | BAT_STAT_CHARGING| BAT_STAT_DISCHARGING |
-		      BAT_STAT_OVERTEMP | BAT_STAT_FIRE,
-	.status = olpc_bat_status,
-	.query_long = olpc_bat_query_long,
-	.query_str = olpc_bat_query_str,
+	.name = "OLPC battery",
+	.type = PWRDEV_TYPE_BATTERY,
 };
 
-void __exit olpc_bat_exit(void)
-{
-	battery_dev_unregister(&olpc_bat);
-}
+static struct battery_dev olpc_ac = {
+	.name = "OLPC AC",
+	.type = PWRDEV_TYPE_AC,
+};
 
 int __init olpc_bat_init(void)
 {
-	battery_dev_register(NULL, &olpc_bat);
-	return 0;
+	int ret = -ENODEV;
+	unsigned short tmp;
+	int i;
+
+	if (!request_region(0x380, 4, "battery"))
+		return -EIO;
+
+	if (lock_ec())
+		goto out_rel;
+
+	tmp = read_ec_word(0xfe92);
+	unlock_ec();
+
+	if (tmp != 0x380) {
+		/* Doesn't look like OLPC EC, but unlock anyway */
+		return -ENODEV;
+	}
+
+	ret = battery_device_register(NULL, &olpc_bat);
+	if (ret)
+		goto out_rel;
+
+	ret = battery_device_register(NULL, &olpc_ac);
+	if (ret) {
+		battery_device_unregister(&olpc_bat);
+	out_rel:
+		release_region(0x380, 4);
+		return ret;
+	}
+	for (i=0; i < ARRAY_SIZE(attrs_int); i++)
+		device_create_file(olpc_bat.dev, &attrs_int[i].dev_attr);
+	
+	return ret;
 }
+
+void __exit olpc_bat_exit(void)
+{
+	int i;
+
+	for (i=0; i < ARRAY_SIZE(attrs_int); i++)
+		device_remove_file(olpc_bat.dev, &attrs_int[i].dev_attr);
+	battery_device_unregister(&olpc_ac);
+	battery_device_unregister(&olpc_bat);
+	release_region(0x380, 4);
+}
+
 
 module_init(olpc_bat_init);
 module_exit(olpc_bat_exit);

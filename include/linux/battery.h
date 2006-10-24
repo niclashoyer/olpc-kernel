@@ -22,63 +22,69 @@ struct class_device;
 /*
  * Battery Core
  */
-#define BAT_STAT_AC		(1<<0)
-#define BAT_STAT_PRESENT	(1<<1)
-#define BAT_STAT_LOW		(1<<2)
-#define BAT_STAT_FULL		(1<<3)
-#define BAT_STAT_CHARGING	(1<<4)
-#define BAT_STAT_DISCHARGING	(1<<5)
-#define BAT_STAT_OVERTEMP	(1<<6)
+#define PWRDEV_TYPE_BATTERY	1
+#define PWRDEV_TYPE_AC		2
+
+#define BAT_STAT_PRESENT	(1<<0)
+#define BAT_STAT_LOW		(1<<1)
+#define BAT_STAT_FULL		(1<<2)
+#define BAT_STAT_CHARGING	(1<<3)
+#define BAT_STAT_DISCHARGING	(1<<4)
+#define BAT_STAT_OVERTEMP	(1<<5)
+#define BAT_STAT_CRITICAL	(1<<6)
 #define BAT_STAT_FIRE		(1<<7)
 #define BAT_STAT_CHARGE_DONE	(1<<8)
 
-#define BAT_STAT_ERROR		(1<<31)
+/* Thou shalt not export any attributes in sysfs except these, and
+   with these units: */
+#define BAT_INFO_TEMP1		"temp1"			/* °C/1000 */
+#define BAT_INFO_TEMP1_NAME	"temp1_name"		/* string */
 
-#define BAT_INFO_TEMP1		(0) /* °C/1000 */
-#define BAT_INFO_TEMP1_NAME	(1) /* string */
+#define BAT_INFO_TEMP2		"temp2"			/* °C/1000 */
+#define BAT_INFO_TEMP2_NAME	"temp2_name"		/* string */
 
-#define BAT_INFO_TEMP2		(2) /* °C/1000 */
-#define BAT_INFO_TEMP2_NAME	(3) /* string */
+#define BAT_INFO_VOLTAGE	"voltage"		/* mV */
+#define BAT_INFO_VOLTAGE_DESIGN	"design_voltage"	/* mV */
 
-#define BAT_INFO_VOLTAGE	(4) /* mV */
-#define BAT_INFO_VOLTAGE_DESIGN	(5) /* mV */
+#define BAT_INFO_CURRENT	"current"		/* mA */
+#define BAT_INFO_AVG_CURRENT	"current_avg"		/* mA */
 
-#define BAT_INFO_CURRENT	(6) /* mA */
+#define BAT_INFO_CHARGE_RATE	"charge_rate"		/* CHARGE_UNITS */
+#define BAT_INFO_CHARGE		"charge"		/* CHARGE_UNITS*h */
+#define BAT_INFO_CHARGE_MAX	"design_charge"		/* CHARGE_UNITS*h */
+#define BAT_INFO_CHARGE_LAST	"charge_last"		/* CHARGE_UNITS*h */
+#define BAT_INFO_CHARGE_LOW	"charge_low_thresh"	/* CHARGE_UNITS*h */
+#define BAT_INFO_CHARGE_WARN	"charge_warn_thresh"	/* CHARGE_UNITS*h */
+#define BAT_INFO_CHARGE_UNITS	"charge_units"		/* string */
 
-#define BAT_INFO_CHARGE_RATE	(7) /* BAT_INFO_CHARGE_UNITS */
-#define BAT_INFO_CHARGE		(8) /* BAT_INFO_CHARGE_UNITS */
-#define BAT_INFO_CHARGE_MAX	(9) /* BAT_INFO_CHARGE_UNITS  */
-#define BAT_INFO_CHARGE_LAST	(10) /* BAT_INFO_CHARGE_UNITS  */
-#define BAT_INFO_CHARGE_LOW	(11) /* BAT_INFO_CHARGE_UNITS  */
-#define BAT_INFO_CHARGE_WARN	(12) /* BAT_INFO_CHARGE_UNITS  */
-#define BAT_INFO_CHARGE_UNITS	(13) /* string */
-#define BAT_INFO_CHARGE_PCT	(14) /* % */
+#define BAT_INFO_CHARGE_PCT	"charge_percentage"	/* integer */
 
-#define BAT_INFO_TIME_REMAINING	(15) /* seconds */
+#define BAT_INFO_TIME_REMAINING	"time_remaining"	/* seconds */
 
-#define BAT_INFO_MANUFACTURER	(16) /* string */
-#define BAT_INFO_TECHNOLOGY	(17) /* string */
-#define BAT_INFO_MODEL		(18) /* string */
-#define BAT_INFO_SERIAL		(19) /* string */
-#define BAT_INFO_TYPE		(20) /* string */
-#define BAT_INFO_OEM_INFO	(21) /* string */
+#define BAT_INFO_MANUFACTURER	"manufacturer"		/* string */
+#define BAT_INFO_TECHNOLOGY	"technology"		/* string */
+#define BAT_INFO_MODEL		"model"			/* string */
+#define BAT_INFO_SERIAL		"serial"		/* string */
+#define BAT_INFO_OEM_INFO	"oem_info"		/* string */
+
+#define BAT_INFO_CHARGE_COUNT	"charge_count"		/* integer */
+#define BAT_INFO_MFR_DATE	"manufacture_date"	/* YYYY[-MM[-DD]] */
+#define BAT_INFO_FIRST_USE	"first_use"		/* YYYY[-MM[-DD]] */
 
 struct battery_dev {
-	const char		*name;
-	/* Capabilities of this battery driver */
-	unsigned long		 capabilities, status_cap;
 
-	/* Query functions */
-	unsigned long		(*status)(struct battery_dev *, unsigned long mask);
-	int			(*query_long)(struct battery_dev *, int attr, long *result);
-	int			(*query_str)(struct battery_dev *, int attr, char *str, ssize_t len);
+	int			id;
+	int			type;
+	const char		*name;
 
 	struct device		*dev;
-	struct list_head	 node;	/* Battery Device list */
 };
 
-extern int battery_dev_register(struct device *parent,
-				struct battery_dev *battery_dev);
-extern void battery_dev_unregister(struct battery_dev *battery_dev);
+int battery_device_register(struct device *parent,
+			    struct battery_dev *battery_cdev);
+void battery_device_unregister(struct battery_dev *battery_cdev);
 
+
+ssize_t battery_attribute_show_status(char *buf, unsigned long status);
+ssize_t battery_attribute_show_ac_status(char *buf, unsigned long status);
 #endif /* __LINUX_BATTERY_H__ */

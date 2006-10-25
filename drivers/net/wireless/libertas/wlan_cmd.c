@@ -252,7 +252,7 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 static int wlan_cmd_802_11_set_wep(wlan_private * priv,
-				   struct HostCmd_DS_COMMAND *cmd, u32 cmd_oid)
+				   struct HostCmd_DS_COMMAND *cmd, u32 cmd_act)
 {
 	struct HostCmd_DS_802_11_SET_WEP *wep = &cmd->params.wep;
 	wlan_adapter *Adapter = priv->adapter;
@@ -260,115 +260,60 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 
 	ENTER();
 
-	if (cmd_oid == OID_802_11_ADD_WEP) {
-		cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SET_WEP);
-		cmd->Size =
-		    wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SET_WEP))
-				     + S_DS_GEN);
+	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SET_WEP);
+	cmd->Size = wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SET_WEP))
+	                             + S_DS_GEN);
+
+	if (cmd_act == HostCmd_ACT_ADD) {
+		int i;
+
 		wep->Action = wlan_cpu_to_le16(HostCmd_ACT_ADD);
 
 		/* default tx key index */
-		wep->KeyIndex = wlan_cpu_to_le16(Adapter->CurrentWepKeyIndex &
-						 HostCmd_WEP_KEY_INDEX_MASK);
+		wep->KeyIndex = wlan_cpu_to_le16((u16)
+				                 (Adapter->wep_tx_keyidx &
+				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 
 		PRINTM(INFO, "Tx Key Index: %u\n", wep->KeyIndex);
 
-		switch (Adapter->WepKey[0].KeyLength) {
-		case KEY_LEN_WEP_40:
-			wep->WEPTypeForKey1 = HostCmd_TYPE_WEP_40_BIT;
-			memmove(wep->WEP1, Adapter->WepKey[0].KeyMaterial,
-				Adapter->WepKey[0].KeyLength);
-			break;
-		case KEY_LEN_WEP_104:
-			wep->WEPTypeForKey1 = HostCmd_TYPE_WEP_104_BIT;
-			memmove(wep->WEP1, Adapter->WepKey[0].KeyMaterial,
-				Adapter->WepKey[0].KeyLength);
-			break;
-		case 0:
-			break;
-		default:
-			PRINTM(INFO, "Key1 Length = %d is incorrect\n",
-			       Adapter->WepKey[0].KeyLength);
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
-		}
+		/* Copy key types and material to host command structure */
+		for (i = 0; i < 4; i++) {
+			struct WLAN_802_11_KEY * pKey = &Adapter->wep_keys[i];
 
-		switch (Adapter->WepKey[1].KeyLength) {
-		case KEY_LEN_WEP_40:
-			wep->WEPTypeForKey2 = HostCmd_TYPE_WEP_40_BIT;
-			memmove(wep->WEP2, Adapter->WepKey[1].KeyMaterial,
-				Adapter->WepKey[1].KeyLength);
-			break;
-		case KEY_LEN_WEP_104:
-			wep->WEPTypeForKey2 = HostCmd_TYPE_WEP_104_BIT;
-			memmove(wep->WEP2, Adapter->WepKey[1].KeyMaterial,
-				Adapter->WepKey[1].KeyLength);
-			break;
-		case 0:
-			break;
-		default:
-			PRINTM(INFO, "Key2 Length = %d is incorrect\n",
-			       Adapter->WepKey[1].KeyLength);
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
+			switch (pKey->len) {
+			case KEY_LEN_WEP_40:
+				wep->KeyType[i] = HostCmd_TYPE_WEP_40_BIT;
+				memmove(&wep->KeyMaterial[i], pKey->key,
+				        pKey->len);
+				break;
+			case KEY_LEN_WEP_104:
+				wep->KeyType[i] = HostCmd_TYPE_WEP_104_BIT;
+				memmove(&wep->KeyMaterial[i], pKey->key,
+				        pKey->len);
+				break;
+			case 0:
+				break;
+			default:
+				PRINTM(INFO, "Invalid WEP Key %d length of %d\n",
+				       i, pKey->len);
+				ret = WLAN_STATUS_FAILURE;
+				goto done;
+				break;
+			}
 		}
-
-		switch (Adapter->WepKey[2].KeyLength) {
-		case KEY_LEN_WEP_40:
-			wep->WEPTypeForKey3 = HostCmd_TYPE_WEP_40_BIT;
-			memmove(wep->WEP3, Adapter->WepKey[2].KeyMaterial,
-				Adapter->WepKey[2].KeyLength);
-			break;
-		case KEY_LEN_WEP_104:
-			wep->WEPTypeForKey3 = HostCmd_TYPE_WEP_104_BIT;
-			memmove(wep->WEP3, Adapter->WepKey[2].KeyMaterial,
-				Adapter->WepKey[2].KeyLength);
-			break;
-		case 0:
-			break;
-		default:
-			PRINTM(INFO, "Key3 Length = %d is incorrect\n",
-			       Adapter->WepKey[2].KeyLength);
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
-		}
-
-		switch (Adapter->WepKey[3].KeyLength) {
-		case KEY_LEN_WEP_40:
-			wep->WEPTypeForKey4 = HostCmd_TYPE_WEP_40_BIT;
-			memmove(wep->WEP4, Adapter->WepKey[3].KeyMaterial,
-				Adapter->WepKey[3].KeyLength);
-			break;
-		case KEY_LEN_WEP_104:
-			wep->WEPTypeForKey4 = HostCmd_TYPE_WEP_104_BIT;
-			memmove(wep->WEP4, Adapter->WepKey[3].KeyMaterial,
-				Adapter->WepKey[3].KeyLength);
-			break;
-		case 0:
-			break;
-		default:
-			PRINTM(INFO, "Key4 Length = %d is incorrect\n",
-			       Adapter->WepKey[3].KeyLength);
-			ret = WLAN_STATUS_FAILURE;
-			goto done;
-		}
-	} else if (cmd_oid == OID_802_11_REMOVE_WEP) {
-		cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SET_WEP);
-		cmd->Size =
-		    wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SET_WEP))
-				     + S_DS_GEN);
+	} else if (cmd_act == HostCmd_ACT_REMOVE) {
+		/* ACT_REMOVE clears _all_ WEP keys */
 		wep->Action = wlan_cpu_to_le16(HostCmd_ACT_REMOVE);
 
 		/* default tx key index */
-		wep->KeyIndex =
-		    wlan_cpu_to_le16((u16)
-				     (Adapter->
-				      CurrentWepKeyIndex & (u32)
-				      HostCmd_WEP_KEY_INDEX_MASK));
+		wep->KeyIndex = wlan_cpu_to_le16((u16)
+				                 (Adapter->wep_tx_keyidx &
+				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 	}
 
 	ret = WLAN_STATUS_SUCCESS;
-      done:
+
+done:
 	LEAVE();
 	return ret;
 }
@@ -402,6 +347,33 @@ static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 	return WLAN_STATUS_SUCCESS;
 }
 
+
+static void set_one_wpa_key(struct MrvlIEtype_KeyParamSet * pKeyParamSet,
+                            struct WLAN_802_11_KEY * pKey)
+{
+	pKeyParamSet->KeyTypeId = wlan_cpu_to_le16(pKey->type);
+
+	if (pKey->flags & KEY_INFO_WPA_ENABLED) {
+		pKeyParamSet->KeyInfo = wlan_cpu_to_le16(KEY_INFO_WPA_ENABLED);
+	} else {
+		pKeyParamSet->KeyInfo = wlan_cpu_to_le16(!KEY_INFO_WPA_ENABLED);
+	}
+
+	if (pKey->flags & KEY_INFO_WPA_UNICAST) {
+		pKeyParamSet->KeyInfo |= wlan_cpu_to_le16(KEY_INFO_WPA_UNICAST);
+	} else if (pKey->flags & KEY_INFO_WPA_MCAST) {
+		pKeyParamSet->KeyInfo |= wlan_cpu_to_le16(KEY_INFO_WPA_MCAST);
+	}
+
+	pKeyParamSet->Type = wlan_cpu_to_le16(TLV_TYPE_KEY_MATERIAL);
+	pKeyParamSet->KeyLen = wlan_cpu_to_le16(pKey->len);
+	memcpy(pKeyParamSet->Key, pKey->key, pKey->len);
+	pKeyParamSet->Length = wlan_cpu_to_le16(  sizeof(pKeyParamSet->KeyTypeId)
+	                                        + sizeof(pKeyParamSet->KeyInfo)
+	                                        + sizeof(pKeyParamSet->KeyLen)
+	                                        + sizeof(pKeyParamSet->Key));
+}
+
 /** 
  *  @brief This function prepares command of key_material.
  *  
@@ -417,11 +389,11 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 					u16 cmd_action,
 					u32 cmd_oid, void *pdata_buf)
 {
+	wlan_adapter *adapter = priv->adapter;
 	struct HostCmd_DS_802_11_KEY_MATERIAL *pKeyMaterial =
 	    &cmd->params.keymaterial;
-	struct WLAN_802_11_KEY *pKey = (struct WLAN_802_11_KEY *)pdata_buf;
-	u16 KeyParamSet_len;
 	int ret = WLAN_STATUS_SUCCESS;
+	int index = 0;
 
 	ENTER();
 
@@ -429,68 +401,33 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 	pKeyMaterial->Action = wlan_cpu_to_le16(cmd_action);
 
 	if (cmd_action == HostCmd_ACT_GET) {
-		cmd->Size = wlan_cpu_to_le16(2 + S_DS_GEN);
+		cmd->Size = wlan_cpu_to_le16(  S_DS_GEN
+		                             + sizeof (pKeyMaterial->Action));
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
 	}
 
-	memset(&pKeyMaterial->KeyParamSet, 0,
-	       sizeof(struct MrvlIEtype_KeyParamSet));
+	memset(&pKeyMaterial->KeyParamSet, 0, sizeof(pKeyMaterial->KeyParamSet));
 
-	if (pKey->KeyLength == KEY_LEN_WPA_AES) {
-		PRINTM(INFO, "WPA_AES\n");
-		pKeyMaterial->KeyParamSet.KeyTypeId =
-		    wlan_cpu_to_le16(KEY_TYPE_ID_AES);
-
-		if (cmd_oid == (u32) KEY_INFO_ENABLED)
-			pKeyMaterial->KeyParamSet.KeyInfo =
-			    wlan_cpu_to_le16(KEY_INFO_AES_ENABLED);
-		else
-			pKeyMaterial->KeyParamSet.KeyInfo =
-			    !(wlan_cpu_to_le16(KEY_INFO_AES_ENABLED));
-
-		if (pKey->KeyIndex & 0x40000000)	//AES pairwise key: unicast
-			pKeyMaterial->KeyParamSet.KeyInfo |=
-			    wlan_cpu_to_le16(KEY_INFO_AES_UNICAST);
-		else		//AES group key: multicast
-			pKeyMaterial->KeyParamSet.KeyInfo |=
-			    wlan_cpu_to_le16(KEY_INFO_AES_MCAST);
-	} else if (pKey->KeyLength == KEY_LEN_WPA_TKIP) {
-		PRINTM(INFO, "WPA_TKIP\n");
-		pKeyMaterial->KeyParamSet.KeyTypeId =
-		    wlan_cpu_to_le16(KEY_TYPE_ID_TKIP);
-		pKeyMaterial->KeyParamSet.KeyInfo =
-		    wlan_cpu_to_le16(KEY_INFO_TKIP_ENABLED);
-
-		if (pKey->KeyIndex & 0x40000000)	//TKIP pairwise key: unicast
-			pKeyMaterial->KeyParamSet.KeyInfo |=
-			    wlan_cpu_to_le16(KEY_INFO_TKIP_UNICAST);
-		else		//TKIP group key: multicast
-			pKeyMaterial->KeyParamSet.KeyInfo |=
-			    wlan_cpu_to_le16(KEY_INFO_TKIP_MCAST);
+	if (adapter->wpa_unicast_key.len) {
+		set_one_wpa_key(&pKeyMaterial->KeyParamSet[index],
+		                &adapter->wpa_unicast_key);
+		index++;
 	}
 
-	if (pKeyMaterial->KeyParamSet.KeyTypeId) {
-		pKeyMaterial->KeyParamSet.Type =
-		    wlan_cpu_to_le16(TLV_TYPE_KEY_MATERIAL);
-		pKeyMaterial->KeyParamSet.KeyLen =
-		    wlan_cpu_to_le16(pKey->KeyLength);
-		memcpy(pKeyMaterial->KeyParamSet.Key, pKey->KeyMaterial,
-		       pKey->KeyLength);
-		pKeyMaterial->KeyParamSet.Length =
-		    wlan_cpu_to_le16(pKey->KeyLength + 6);
-
-#define TYPE_LEN_FIELDS_LEN 4
-		KeyParamSet_len =
-		    pKeyMaterial->KeyParamSet.Length + TYPE_LEN_FIELDS_LEN;
-#define ACTION_FIELD_LEN 2
-		cmd->Size =
-		    wlan_cpu_to_le16(KeyParamSet_len + ACTION_FIELD_LEN +
-				     S_DS_GEN);
+	if (adapter->wpa_mcast_key.len) {
+		set_one_wpa_key(&pKeyMaterial->KeyParamSet[index],
+		                &adapter->wpa_mcast_key);
+		index++;
 	}
+
+	cmd->Size = wlan_cpu_to_le16(  S_DS_GEN
+	                             + sizeof (pKeyMaterial->Action)
+	                             + index * sizeof(struct MrvlIEtype_KeyParamSet));
 
 	ret = WLAN_STATUS_SUCCESS;
-      done:
+
+done:
 	LEAVE();
 	return ret;
 }
@@ -2111,7 +2048,9 @@ int libertas_execute_next_command(wlan_private * priv)
 		    (Adapter->MediaConnectStatus == WlanMediaStateConnected)) {
 			if (Adapter->SecInfo.WPAEnabled
 			    || Adapter->SecInfo.WPA2Enabled) {
-				if (Adapter->IsGTK_SET) {
+				/* check for valid WPA group keys */
+				if (Adapter->wpa_mcast_key.len
+				    || Adapter->wpa_unicast_key.len) {
 					PRINTM(INFO,
 					       "EXEC_NEXT_CMD: WPA enabled and GTK_SET"
 					       " go back to PS_SLEEP");

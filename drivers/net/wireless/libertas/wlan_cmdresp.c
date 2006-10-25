@@ -514,16 +514,53 @@ static int wlan_ret_802_11_radio_control(wlan_private * priv,
 static int wlan_ret_802_11_key_material(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp)
 {
-	struct HostCmd_DS_802_11_KEY_MATERIAL *pKey = &resp->params.keymaterial;
-	wlan_adapter *Adapter = priv->adapter;
+	struct HostCmd_DS_802_11_KEY_MATERIAL *pKeyMaterial = 
+	    &resp->params.keymaterial;
+	wlan_adapter *adapter = priv->adapter;
+	u16 action = wlan_le16_to_cpu(pKeyMaterial->Action);
 
 	ENTER();
 
-	if (pKey->Action == HostCmd_ACT_SET)
-		Adapter->IsGTK_SET = 1;
+	/* Copy the returned key to driver private data */
+	if (action == HostCmd_ACT_GET) {
+		u8 * buf_ptr = (u8 *) &pKeyMaterial->KeyParamSet;
+		u8 * resp_end = (u8 *) (resp + wlan_le16_to_cpu(resp->Size));
 
-//	memcpy(Adapter->aeskey.KeyParamSet.Key, pKey->KeyParamSet.Key,
-//	       sizeof(pKey->KeyParamSet.Key));
+		while (buf_ptr < resp_end) {
+			struct MrvlIEtype_KeyParamSet * pKeyParamSet = 
+			    (struct MrvlIEtype_KeyParamSet *) buf_ptr;
+			struct WLAN_802_11_KEY * pKey;
+			u16 key_info = wlan_le16_to_cpu(pKeyParamSet->KeyInfo);
+			u16 param_set_len = wlan_le16_to_cpu(pKeyParamSet->Length);
+			u8 * end;
+			u16 key_len = wlan_le16_to_cpu(pKeyParamSet->KeyLen);
+
+			end = (u8 *) pKeyParamSet + sizeof (pKeyParamSet->Type)
+			                          + sizeof (pKeyParamSet->Length)
+			                          + param_set_len;
+			/* Make sure we don't access past the end of the IEs */
+			if (end > resp_end)
+				break;
+
+			if (key_info & KEY_INFO_WPA_UNICAST)
+				pKey = &adapter->wpa_unicast_key;
+			else if (key_info & KEY_INFO_WPA_MCAST)
+				pKey = &adapter->wpa_mcast_key;
+			else
+				break;
+
+			/* Copy returned key into driver */
+			memset(pKey, 0, sizeof(struct WLAN_802_11_KEY));
+			if (key_len > sizeof(pKey->key))
+				break;
+			pKey->type = wlan_le16_to_cpu(pKeyParamSet->KeyTypeId);
+			pKey->flags = wlan_le16_to_cpu(pKeyParamSet->KeyInfo);
+			pKey->len = wlan_le16_to_cpu(pKeyParamSet->KeyLen);
+			memcpy(pKey->key, pKeyParamSet->Key, pKey->len);
+
+			buf_ptr = end + 1;
+		}
+	}
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;

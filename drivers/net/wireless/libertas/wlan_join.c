@@ -1324,9 +1324,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
 
-	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled)
-		Adapter->IsGTK_SET = 0;
-
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
 

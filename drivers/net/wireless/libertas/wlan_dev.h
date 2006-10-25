@@ -319,20 +319,18 @@ struct _wlan_adapter {
 	/** Encryption parameter */
 	struct wlan_802_11_security SecInfo;
 
-	struct MRVL_WEP_KEY WepKey[4];
-	u16 CurrentWepKeyIndex;
-	enum WLAN_802_11_WEP_STATUS EncryptionStatus;
+	/** WEP Keys */
+	struct WLAN_802_11_KEY wep_keys[4];
+	u16 wep_tx_keyidx;
 
-	u8 IsGTK_SET;
+	/** WPA Keys */
+	struct WLAN_802_11_KEY wpa_mcast_key;
+	struct WLAN_802_11_KEY wpa_unicast_key;
 
-	/** Encryption Key*/
-	u8 Wpa_ie[256];
+	/** WPA Information Elements*/
+#define MAX_WPA_IE_LEN 64
+	u8 Wpa_ie[MAX_WPA_IE_LEN];
 	u8 Wpa_ie_len;
-
-	/* struct MRVL_WPA_KEY WpaPwkKey, WpaGrpKey;
-	struct HostCmd_DS_802_11_KEY_MATERIAL aeskey; */
-
-	/* Advanced Encryption Standard */
 
 	u16 RxAntennaMode;
 	u16 TxAntennaMode;

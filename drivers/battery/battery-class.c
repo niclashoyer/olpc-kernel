@@ -36,25 +36,25 @@ ssize_t battery_attribute_show_status(char *buf, unsigned long status)
 		sprintf(buf, "absent");
 
 	if (status & BAT_STAT_LOW)
-		strcat(buf, ",low");
+		strcat(buf, " low");
 
 	if (status & BAT_STAT_FULL)
-		strcat(buf, ",full");
+		strcat(buf, " full");
 
 	if (status & BAT_STAT_CHARGING)
-		strcat(buf, ",charging");
+		strcat(buf, " charging");
 
 	if (status & BAT_STAT_DISCHARGING)
-		strcat(buf, ",discharging");
+		strcat(buf, " discharging");
 
 	if (status & BAT_STAT_OVERTEMP)
-		strcat(buf, ",overtemp");
+		strcat(buf, " overtemp");
 
 	if (status & BAT_STAT_CRITICAL)
-		strcat(buf, ",critical");
+		strcat(buf, " critical");
 
 	if (status & BAT_STAT_CHARGE_DONE)
-		strcat(buf, ",charge-done");
+		strcat(buf, " charge-done");
 
 	strcat(buf, "\n");
 	ret = strlen(buf) + 1;
@@ -76,7 +76,12 @@ static ssize_t battery_attribute_show_caps(struct device *dev,
 {
 	struct battery_dev *battery_dev = dev_get_drvdata(dev);
 
-	return battery_attribute_show_status(buf, battery_dev->status_cap);
+	if (battery_dev->type == PWRDEV_TYPE_AC)
+		return battery_attribute_show_ac_status(buf,
+						     battery_dev->status_cap);
+	else
+		return battery_attribute_show_status(buf,
+						     battery_dev->status_cap);
 }
 
 static ssize_t battery_attribute_show_name(struct device *dev,

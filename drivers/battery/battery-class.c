@@ -36,25 +36,25 @@ ssize_t battery_attribute_show_status(char *buf, unsigned long status)
 		sprintf(buf, "absent");
 
 	if (status & BAT_STAT_LOW)
-		strcat(buf, ",low");
+		strcat(buf, " low");
 
 	if (status & BAT_STAT_FULL)
-		strcat(buf, ",full");
+		strcat(buf, " full");
 
 	if (status & BAT_STAT_CHARGING)
-		strcat(buf, ",charging");
+		strcat(buf, " charging");
 
 	if (status & BAT_STAT_DISCHARGING)
-		strcat(buf, ",discharging");
+		strcat(buf, " discharging");
 
 	if (status & BAT_STAT_OVERTEMP)
-		strcat(buf, ",overtemp");
+		strcat(buf, " overtemp");
 
 	if (status & BAT_STAT_CRITICAL)
-		strcat(buf, ",critical");
+		strcat(buf, " critical");
 
 	if (status & BAT_STAT_CHARGE_DONE)
-		strcat(buf, ",charge-done");
+		strcat(buf, " charge-done");
 
 	strcat(buf, "\n");
 	ret = strlen(buf) + 1;

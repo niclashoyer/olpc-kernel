@@ -76,7 +76,12 @@ static ssize_t battery_attribute_show_caps(struct device *dev,
 {
 	struct battery_dev *battery_dev = dev_get_drvdata(dev);
 
-	return battery_attribute_show_status(buf, battery_dev->status_cap);
+	if (battery_dev->type == PWRDEV_TYPE_AC)
+		return battery_attribute_show_ac_status(buf,
+						     battery_dev->status_cap);
+	else
+		return battery_attribute_show_status(buf,
+						     battery_dev->status_cap);
 }
 
 static ssize_t battery_attribute_show_name(struct device *dev,

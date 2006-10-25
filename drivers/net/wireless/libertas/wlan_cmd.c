@@ -1396,18 +1396,16 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	ENTER();
 
-	mutex_lock(&Adapter->lock);
-
 	if (!Adapter) {
 		PRINTM(INFO, "PREP_CMD: Adapter is Null\n");
 		ret = WLAN_STATUS_FAILURE;
-		goto done_unlock;
+		goto done;
 	}
 
 	if (Adapter->SurpriseRemoved) {
 		PRINTM(INFO, "PREP_CMD: Card is Removed\n");
 		ret = WLAN_STATUS_FAILURE;
-		goto done_unlock;
+		goto done;
 	}
 
 	CmdNode = libertas_get_free_cmd_ctrl_node(priv);
@@ -1418,7 +1416,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		/* Wake up main thread to execute next command */
 		wake_up_interruptible(&priv->MainThread.waitQ);
 		ret = WLAN_STATUS_FAILURE;
-		goto done_unlock;
+		goto done;
 	}
 
 	libertas_set_cmd_ctrl_node(priv, CmdNode, cmd_oid, wait_option, pdata_buf);
@@ -1432,7 +1430,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		PRINTM(MSG, "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
-		goto done_unlock;
+		goto done;
 	}
 
 	/* Set sequence number, command and INT option */
@@ -1583,7 +1581,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			pdata_buf, sizeof(struct HostCmd_DS_802_11_AFC));
 
 		ret = WLAN_STATUS_SUCCESS;
-		goto done_unlock;
+		goto done;
 
 	case HostCmd_CMD_802_11D_DOMAIN_INFO:
 		ret = libertas_cmd_802_11d_domain_info(priv, CmdPtr,
@@ -1678,7 +1676,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		PRINTM(INFO, "PREP_CMD: Command preparation failed\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
-		goto done_unlock;
+		goto done;
 	}
 
 	CmdNode->CmdWaitQWoken = 0;
@@ -1687,8 +1685,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	libertas_sbi_reenable_host_interrupt(priv, 0x00);
-
-	mutex_unlock(&Adapter->lock);
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
 		PRINTM(INFO, "PREP_CMD: Wait for CMD response\n");
@@ -1708,8 +1704,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	LEAVE();
 	return ret;
 
-done_unlock:
-	mutex_unlock(&Adapter->lock);
+done:
 	LEAVE();
 	return ret;
 }

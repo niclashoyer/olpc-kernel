@@ -249,11 +249,15 @@ static struct olpc_bat_attr_str attrs_str[] = {
 static struct battery_dev olpc_bat = {
 	.name = "OLPC battery",
 	.type = PWRDEV_TYPE_BATTERY,
+	.status_cap = BAT_STAT_PRESENT|BAT_STAT_FULL|BAT_STAT_CRITICAL|
+		      BAT_STAT_LOW|BAT_STAT_CHARGING|BAT_STAT_DISCHARGING|
+		      BAT_STAT_OVERTEMP;
 };
 
 static struct battery_dev olpc_ac = {
 	.name = "OLPC AC",
 	.type = PWRDEV_TYPE_AC,
+	.status_cap = BAT_STAT_PRESENT
 };
 static struct platform_device *bat_plat_dev;
 

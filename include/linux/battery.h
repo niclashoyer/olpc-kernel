@@ -75,7 +75,7 @@ struct class_device;
 #define BAT_INFO_FIRST_USE	"first_use"		/* YYYY[-MM[-DD]] */
 
 struct battery_dev {
-
+	int			status_cap;
 	int			id;
 	int			type;
 	const char		*name;

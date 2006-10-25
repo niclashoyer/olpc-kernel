@@ -70,6 +70,15 @@ ssize_t battery_attribute_show_ac_status(char *buf, unsigned long status)
 
 EXPORT_SYMBOL_GPL(battery_attribute_show_ac_status);
 
+static ssize_t battery_attribute_show_caps(struct device *dev,
+					   struct device_attribute *attr,
+					   char *buf)
+{
+	struct battery_dev *battery_dev = dev_get_drvdata(dev);
+
+	return battery_attribute_show_status(buf, battery_dev->status_cap);
+}
+
 static ssize_t battery_attribute_show_name(struct device *dev,
 					   struct device_attribute *attr,
 					   char *buf)
@@ -89,6 +98,7 @@ static ssize_t battery_attribute_show_type(struct device *dev,
 	return 1 + sprintf(buf, "%s\n", dev_types[battery_dev->type]);
 }
 
+static DEVICE_ATTR(status_cap, 0444, battery_attribute_show_caps, NULL);
 static DEVICE_ATTR(name, 0444, battery_attribute_show_name, NULL);
 static DEVICE_ATTR(type, 0444, battery_attribute_show_type, NULL);
 
@@ -131,6 +141,7 @@ int battery_device_register(struct device *parent,
 	dev_set_drvdata(battery_dev->dev, battery_dev);
 
 	/* register the attributes */
+	device_create_file(battery_dev->dev, &dev_attr_status_cap);
 	device_create_file(battery_dev->dev, &dev_attr_type);
 	device_create_file(battery_dev->dev, &dev_attr_name);
 
@@ -149,6 +160,7 @@ EXPORT_SYMBOL_GPL(battery_device_register);
  */
 void battery_device_unregister(struct battery_dev *battery_dev)
 {
+	device_remove_file(battery_dev->dev, &dev_attr_status_cap);
 	device_remove_file(battery_dev->dev, &dev_attr_type);
 	device_remove_file(battery_dev->dev, &dev_attr_name);
 

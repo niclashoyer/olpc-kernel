@@ -306,268 +306,6 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 }
 
 /** 
- *  @brief Set WPA key
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_set_encode_wpa(struct net_device *dev,
-			       struct iw_request_info *info,
-			       struct iw_point *dwrq, char *extra)
-{
-	int ret = WLAN_STATUS_SUCCESS;
-	wlan_private *priv = dev->priv;
-	struct WLAN_802_11_KEY *pKey;
-
-	ENTER();
-
-	pKey = (struct WLAN_802_11_KEY *)extra;
-
-	HEXDUMP("Key buffer: ", extra, dwrq->length);
-
-	HEXDUMP("KeyMaterial: ", (u8 *) pKey->KeyMaterial, pKey->KeyLength);
-
-	// current driver only supports key length of up to 32 bytes
-	if (pKey->KeyLength > MRVL_MAX_KEY_WPA_KEY_LENGTH) {
-		PRINTM(INFO, " Error in key length \n");
-		return WLAN_STATUS_FAILURE;
-	}
-
-	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_KEY_MATERIAL,
-				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP,
-				    KEY_INFO_ENABLED, pKey);
-	if (ret) {
-		LEAVE();
-		return ret;
-	}
-
-	LEAVE();
-	return ret;
-}
-
-/*
- *  iwconfig ethX key on:	WEPEnabled;
- *  iwconfig ethX key off:	WEPDisabled;
- *  iwconfig ethX key [x]:	CurrentWepKeyIndex = x; WEPEnabled;
- *  iwconfig ethX key [x] kstr:	WepKey[x] = kstr;
- *  iwconfig ethX key kstr:	WepKey[CurrentWepKeyIndex] = kstr;
- *
- *  all:			Send command SET_WEP;
- 				libertas_set_mac_packet_filter;
- */
-
-/** 
- *  @brief Set WEP key
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_set_encode_nonwpa(struct net_device *dev,
-				  struct iw_request_info *info,
-				  struct iw_point *dwrq, char *extra)
-{
-	int ret = WLAN_STATUS_SUCCESS;
-	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
-	struct MRVL_WEP_KEY *pWep;
-	struct WLAN_802_11_SSID ssid;
-	int index, PrevAuthMode;
-
-	ENTER();
-
-	pWep = &Adapter->WepKey[Adapter->CurrentWepKeyIndex];
-	PrevAuthMode = Adapter->SecInfo.AuthenticationMode;
-
-	index = (dwrq->flags & IW_ENCODE_INDEX) - 1;
-
-	if (index >= 4) {
-		PRINTM(INFO, "Key index #%d out of range.\n", index + 1);
-		return -EINVAL;
-	}
-
-	PRINTM(INFO, "Flags=0x%x, Length=%d Index=%d CurrentWepKeyIndex=%d\n",
-	       dwrq->flags, dwrq->length, index, Adapter->CurrentWepKeyIndex);
-
-	if (dwrq->length > 0) {
-		/* iwconfig ethX key [n] xxxxxxxxxxx 
-		 * Key has been provided by the user 
-		 */
-
-		/*
-		 * Check the size of the key 
-		 */
-
-		if (dwrq->length > KEY_LEN_WEP_104) {
-			return -EINVAL;
-		}
-
-		/*
-		 * Check the index (none -> use current) 
-		 */
-
-		if (index < 0 || index > 3)	//invalid index or no index
-			index = Adapter->CurrentWepKeyIndex;
-		else		//index is given & valid
-			pWep = &Adapter->WepKey[index];
-
-		/*
-		 * Check if the key is not marked as invalid 
-		 */
-		if (!(dwrq->flags & IW_ENCODE_NOKEY)) {
-			/* Cleanup */
-			memset(pWep, 0, sizeof(struct MRVL_WEP_KEY));
-
-			/* Copy the key in the driver */
-			memcpy(pWep->KeyMaterial, extra, dwrq->length);
-
-			/* Set the length */
-			if (dwrq->length > KEY_LEN_WEP_40) {
-				pWep->KeyLength = KEY_LEN_WEP_104;
-			} else {
-				if (dwrq->length > 0) {
-					pWep->KeyLength = KEY_LEN_WEP_40;
-				} else {
-					/* Disable the key */
-					pWep->KeyLength = 0;
-				}
-			}
-			pWep->KeyIndex = index;
-
-			if (Adapter->SecInfo.WEPStatus != Wlan802_11WEPEnabled) {
-				/*
-				 * The status is set as Key Absent 
-				 * so as to make sure we display the 
-				 * keys when iwlist ethX key is 
-				 * used - MPS 
-				 */
-
-				Adapter->SecInfo.WEPStatus =
-				    Wlan802_11WEPKeyAbsent;
-			}
-
-			PRINTM(INFO, "KeyIndex=%u KeyLength=%u\n",
-			       pWep->KeyIndex, pWep->KeyLength);
-			HEXDUMP("WepKey", (u8 *) pWep->KeyMaterial,
-				pWep->KeyLength);
-		}
-	} else {
-		/*
-		 * No key provided so it is either enable key, 
-		 * on or off */
-		if (dwrq->flags & IW_ENCODE_DISABLED) {
-			PRINTM(INFO,
-			       "******** iwconfig ethX key off **********\n");
-
-			Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
-			if (Adapter->SecInfo.AuthenticationMode ==
-			    Wlan802_11AuthModeShared)
-				Adapter->SecInfo.AuthenticationMode =
-				    Wlan802_11AuthModeOpen;
-		} else {
-			/* iwconfig ethX key [n]
-			 * iwconfig ethX key on 
-			 * Do we want to just set the transmit key index ? 
-			 */
-
-			if (index < 0 || index > 3) {
-				PRINTM(INFO,
-				       "******** iwconfig ethX key on **********\n");
-				index = Adapter->CurrentWepKeyIndex;
-			} else {
-				PRINTM(INFO,
-				       "******** iwconfig ethX key [x=%d] **********\n",
-				       index);
-				Adapter->CurrentWepKeyIndex = index;
-			}
-
-			/* Copy the required key as the current key */
-			pWep = &Adapter->WepKey[index];
-
-			if (!pWep->KeyLength) {
-				PRINTM(INFO,
-				       "Key not set,so cannot enable it\n");
-				return -EPERM;
-			}
-
-			Adapter->SecInfo.WEPStatus = Wlan802_11WEPEnabled;
-
-			HEXDUMP("KeyMaterial", (u8 *) pWep->KeyMaterial,
-				pWep->KeyLength);
-		}
-	}
-
-	if (pWep->KeyLength) {
-		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_SET_WEP,
-					    0, HostCmd_OPTION_WAITFORRSP,
-					    OID_802_11_ADD_WEP, NULL);
-
-		if (ret) {
-			LEAVE();
-			return ret;
-		}
-	}
-
-	if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled) {
-		Adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
-	} else {
-		Adapter->CurrentPacketFilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
-	}
-
-	libertas_set_mac_packet_filter(priv);
-
-	if (dwrq->flags & IW_ENCODE_RESTRICTED) {
-		/* iwconfig ethX restricted key [1] */
-		Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeShared;
-		PRINTM(INFO, "Authentication mode restricted!\n");
-	} else if (dwrq->flags & IW_ENCODE_OPEN) {
-		/* iwconfig ethX key [2] open */
-		Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
-		PRINTM(INFO, "Authentication mode open!\n");
-	}
-
-	/*
-	 * If authentication mode changed - de-authenticate, set authentication
-	 * method and re-associate if we were previously associated.
-	 */
-	if (Adapter->SecInfo.AuthenticationMode != PrevAuthMode) {
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected &&
-		    Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
-
-			/* keep a copy of the ssid associated with */
-			memcpy(&ssid, &Adapter->CurBssParams.ssid,
-			       sizeof(ssid));
-
-			/*
-			 * De-authenticate from AP 
-			 */
-
-			ret = libertas_send_deauthentication(priv);
-
-			if (ret) {
-				LEAVE();
-				return ret;
-			}
-
-		} else {
-			/* reset ssid */
-			memset(&ssid, 0, sizeof(ssid));
-		}
-	}
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief Set Radio On/OFF
  *   
  *  @param priv                 A pointer to wlan_private structure
@@ -1030,119 +768,6 @@ static int wlan_get_mode(struct net_device *dev,
 }
 
 /** 
- *  @brief Get Encryption key
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_get_encode(struct net_device *dev,
-			   struct iw_request_info *info,
-			   struct iw_point *dwrq, u8 * extra)
-{
-
-	wlan_private *priv = dev->priv;
-	wlan_adapter *adapter = priv->adapter;
-	int index = (dwrq->flags & IW_ENCODE_INDEX);
-
-	ENTER();
-
-	PRINTM(INFO, "flags=0x%x index=%d length=%d CurrentWepKeyIndex=%d\n",
-	       dwrq->flags, index, dwrq->length, adapter->CurrentWepKeyIndex);
-
-	dwrq->flags = 0;
-
-	/*
-	 * Check encryption mode 
-	 */
-
-	switch (adapter->SecInfo.AuthenticationMode) {
-	case Wlan802_11AuthModeOpen:
-		dwrq->flags = IW_ENCODE_OPEN;
-		break;
-
-	case Wlan802_11AuthModeShared:
-	case Wlan802_11AuthModeNetworkEAP:
-		dwrq->flags = IW_ENCODE_RESTRICTED;
-		break;
-	default:
-		dwrq->flags = IW_ENCODE_DISABLED | IW_ENCODE_OPEN;
-		break;
-	}
-
-	if ((adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)
-	    || (adapter->SecInfo.WEPStatus == Wlan802_11WEPKeyAbsent)
-	    || adapter->SecInfo.WPAEnabled || adapter->SecInfo.WPA2Enabled) {
-		dwrq->flags &= ~IW_ENCODE_DISABLED;
-	} else {
-		dwrq->flags |= IW_ENCODE_DISABLED;
-	}
-
-	memset(extra, 0, 16);
-
-	if (!index) {
-		/* Handle current key request   */
-		if ((adapter->WepKey[adapter->CurrentWepKeyIndex].KeyLength) &&
-		    (adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)) {
-			index =
-			    adapter->WepKey[adapter->CurrentWepKeyIndex].
-			    KeyIndex;
-			memcpy(extra, adapter->WepKey[index].KeyMaterial,
-			       adapter->WepKey[index].KeyLength);
-			dwrq->length = adapter->WepKey[index].KeyLength;
-			/* return current key */
-			dwrq->flags |= (index + 1);
-			/* return WEP enabled */
-			dwrq->flags &= ~IW_ENCODE_DISABLED;
-		} else if ((adapter->SecInfo.WPAEnabled)
-			   || (adapter->SecInfo.WPA2Enabled)
-		    ) {
-			/* return WPA enabled */
-			dwrq->flags &= ~IW_ENCODE_DISABLED;
-		} else {
-			dwrq->flags |= IW_ENCODE_DISABLED;
-		}
-	} else {
-		/* Handle specific key requests */
-		index--;
-		if (adapter->WepKey[index].KeyLength) {
-			memcpy(extra, adapter->WepKey[index].KeyMaterial,
-			       adapter->WepKey[index].KeyLength);
-			dwrq->length = adapter->WepKey[index].KeyLength;
-			/* return current key */
-			dwrq->flags |= (index + 1);
-			/* return WEP enabled */
-			dwrq->flags &= ~IW_ENCODE_DISABLED;
-		} else if ((adapter->SecInfo.WPAEnabled)
-			   || (adapter->SecInfo.WPA2Enabled)
-		    ) {
-			/* return WPA enabled */
-			dwrq->flags &= ~IW_ENCODE_DISABLED;
-		} else {
-			dwrq->flags |= IW_ENCODE_DISABLED;
-		}
-	}
-
-	dwrq->flags |= IW_ENCODE_NOKEY;
-
-	PRINTM(INFO, "Key:%02x:%02x:%02x:%02x:%02x:%02x KeyLen=%d\n",
-	       extra[0], extra[1], extra[2],
-	       extra[3], extra[4], extra[5], dwrq->length);
-
-	if (adapter->EncryptionStatus == Wlan802_11Encryption2Enabled
-	    && !dwrq->length) {
-		dwrq->length = KEY_LEN_WEP_104;
-	}
-
-	PRINTM(INFO, "Return flags=0x%x\n", dwrq->flags);
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief Get TX Power
  *   
  *  @param dev                  A pointer to net_device structure
@@ -1477,6 +1102,13 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	range->num_txpower = 8;
 	range->txpower_capa = IW_TXPOW_DBM;
 	range->txpower_capa |= IW_TXPOW_RANGE;
+
+	if (Adapter->fwCapInfo & FW_CAPINFO_WPA) {
+		range->enc_capa =   IW_ENC_CAPA_WPA
+		                  | IW_ENC_CAPA_WPA2
+		                  | IW_ENC_CAPA_CIPHER_TKIP
+		                  | IW_ENC_CAPA_CIPHER_CCMP;
+	}
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -2242,9 +1874,9 @@ int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 					PRINTM(INFO, "set_freq: WEP Enabled\n");
 					ret = libertas_prepare_and_send_command(priv,
 								    HostCmd_CMD_802_11_SET_WEP,
-								    0,
+								    HostCmd_ACT_ADD,
 								    HostCmd_OPTION_WAITFORRSP,
-								    OID_802_11_ADD_WEP,
+								    0,
 								    NULL);
 
 					if (ret) {
@@ -2477,8 +2109,9 @@ int wlan_set_mode(struct net_device *dev,
 		 */
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_SET_WEP,
-					    0, HostCmd_OPTION_WAITFORRSP,
-					    OID_802_11_REMOVE_WEP, NULL);
+					    HostCmd_ACT_REMOVE,
+					    HostCmd_OPTION_WAITFORRSP,
+					    0, NULL);
 
 		if (ret) {
 			LEAVE();
@@ -2510,6 +2143,247 @@ int wlan_set_mode(struct net_device *dev,
 }
 
 /** 
+ *  @brief Get Encryption key
+ *   
+ *  @param dev                  A pointer to net_device structure
+ *  @param info			A pointer to iw_request_info structure
+ *  @param vwrq 		A pointer to iw_param structure
+ *  @param extra		A pointer to extra data buf
+ *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_get_encode(struct net_device *dev,
+			   struct iw_request_info *info,
+			   struct iw_point *dwrq, u8 * extra)
+{
+
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+	int index = (dwrq->flags & IW_ENCODE_INDEX) - 1;
+
+	ENTER();
+
+	PRINTM(INFO, "flags=0x%x index=%d length=%d wep_tx_keyidx=%d\n",
+	       dwrq->flags, index, dwrq->length, adapter->wep_tx_keyidx);
+
+	dwrq->flags = 0;
+
+	/* Authentication method */
+	switch (adapter->SecInfo.AuthenticationMode) {
+	case Wlan802_11AuthModeOpen:
+		dwrq->flags = IW_ENCODE_OPEN;
+		break;
+
+	case Wlan802_11AuthModeShared:
+	case Wlan802_11AuthModeNetworkEAP:
+		dwrq->flags = IW_ENCODE_RESTRICTED;
+		break;
+	default:
+		dwrq->flags = IW_ENCODE_DISABLED | IW_ENCODE_OPEN;
+		break;
+	}
+
+	if ((adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)
+	    || adapter->SecInfo.WPAEnabled || adapter->SecInfo.WPA2Enabled) {
+		dwrq->flags &= ~IW_ENCODE_DISABLED;
+	} else {
+		dwrq->flags |= IW_ENCODE_DISABLED;
+	}
+
+	memset(extra, 0, 16);
+
+	/* Default to returning current transmit key */
+	if (index < 0)
+		index = adapter->wep_tx_keyidx;
+
+	if ((adapter->wep_keys[index].len) &&
+	    (adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)) {
+		memcpy(extra, adapter->wep_keys[index].key,
+		       adapter->wep_keys[index].len);
+		dwrq->length = adapter->wep_keys[index].len;
+
+		dwrq->flags |= (index + 1);
+		/* Return WEP enabled */
+		dwrq->flags &= ~IW_ENCODE_DISABLED;
+	} else if ((adapter->SecInfo.WPAEnabled)
+		   || (adapter->SecInfo.WPA2Enabled)) {
+		/* return WPA enabled */
+		dwrq->flags &= ~IW_ENCODE_DISABLED;
+	} else {
+		dwrq->flags |= IW_ENCODE_DISABLED;
+	}
+
+	dwrq->flags |= IW_ENCODE_NOKEY;
+
+	PRINTM(INFO, "Key:%02x:%02x:%02x:%02x:%02x:%02x KeyLen=%d\n",
+	       extra[0], extra[1], extra[2],
+	       extra[3], extra[4], extra[5], dwrq->length);
+
+	PRINTM(INFO, "Return flags=0x%x\n", dwrq->flags);
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief Send all encryption settings to the firmware
+ *
+ *  @param priv			A pointer to private card structure
+ *  @return 	   		0 on success, otherwise failure code
+ */
+static int wlan_set_security (wlan_private *priv)
+{
+	wlan_adapter *adapter = priv->adapter;
+	int ret;
+
+	ENTER();
+
+	/* Set or remove WEP keys */
+	if (   adapter->wep_keys[0].len
+	    || adapter->wep_keys[1].len
+	    || adapter->wep_keys[2].len
+	    || adapter->wep_keys[3].len) {
+		ret = libertas_prepare_and_send_command(priv,
+					    HostCmd_CMD_802_11_SET_WEP,
+					    HostCmd_ACT_ADD,
+					    HostCmd_OPTION_WAITFORRSP,
+					    0, NULL);
+	} else {
+		ret = libertas_prepare_and_send_command(priv,
+					    HostCmd_CMD_802_11_SET_WEP,
+					    HostCmd_ACT_REMOVE,
+					    HostCmd_OPTION_WAITFORRSP,
+					    0, NULL);
+	}
+
+	if (ret)
+		goto out;
+
+	/* Enable/disable the MAC's WEP packet filter */
+	if (adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)
+		adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
+	else
+		adapter->CurrentPacketFilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
+	ret = libertas_set_mac_packet_filter(priv);
+	if (ret)
+		goto out;
+
+	/* Enable/Disable RSN */
+	ret = libertas_prepare_and_send_command(priv,
+				    HostCmd_CMD_802_11_ENABLE_RSN,
+				    HostCmd_ACT_SET,
+				    HostCmd_OPTION_WAITFORRSP,
+				    0, NULL);
+	if (ret)
+		goto out;
+
+	ret = libertas_prepare_and_send_command(priv,
+				    HostCmd_CMD_802_11_KEY_MATERIAL,
+				    HostCmd_ACT_SET,
+				    HostCmd_OPTION_WAITFORRSP,
+				    0, NULL);
+	if (ret)
+		goto out;
+
+	ret = 0;
+
+out:
+	LEAVE();
+	return ret;
+}
+
+
+/** 
+ *  @brief Set Encryption key (internal)
+ *   
+ *  @param priv			A pointer to private card structure
+ *  @param key_material		A pointer to key material
+ *  @param key_length		Length of key material
+ *  @param index		Key index to set
+ *  @param set_tx_key		Force set TX key (1 = yes, 0 = no)
+ *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_set_wep_key(wlan_private *priv,
+			    const char *key_material,
+			    u16 key_length,
+			    u16 index,
+			    int set_tx_key)
+{
+	wlan_adapter *adapter = priv->adapter;
+	struct WLAN_802_11_KEY *pKey;
+
+	ENTER();
+
+	/* Paranoid validation of key index */
+	if (index > 3) {
+		LEAVE();
+		return -EINVAL;
+	}
+
+	/* Validate max key length */
+	if (key_length > KEY_LEN_WEP_104) {
+		LEAVE();
+		return -EINVAL;
+	}
+
+	pKey = &adapter->wep_keys[index];
+	memset(pKey, 0, sizeof(struct WLAN_802_11_KEY));
+	pKey->type = KEY_TYPE_ID_WEP;
+	
+	if (key_length > 0) {
+		/* Standardize the key length */
+		pKey->len = (key_length > KEY_LEN_WEP_40) ?
+		                KEY_LEN_WEP_104 : KEY_LEN_WEP_40;
+		memcpy(pKey->key, key_material, key_length);
+	}
+
+	if (set_tx_key) {
+		/* Ensure the chosen key is valid */
+		if (!pKey->len) {
+			PRINTM(INFO, "Key not set, so cannot enable it\n");
+			LEAVE();
+			return -EINVAL;
+		}
+		adapter->wep_tx_keyidx = index;
+	}
+
+	adapter->SecInfo.WEPStatus = Wlan802_11WEPEnabled;
+
+	LEAVE();
+	return 0;
+}
+
+static int validate_key_index(u16 def_index, u16 raw_index,
+			      u16 *out_index, u16 *is_default)
+{
+	if (!out_index || !is_default)
+		return -EINVAL;
+
+	/* Verify index if present, otherwise use default TX key index */
+	if (raw_index > 0) {
+		if (raw_index > 4)
+			return -EINVAL;
+		*out_index = raw_index - 1;
+	} else {
+		*out_index = def_index;
+		*is_default = 1;
+	}
+	return 0;
+}
+
+static void disable_wep(wlan_adapter *adapter)
+{
+	int i;
+
+	/* Set Open System auth mode */
+	adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
+
+	/* Clear WEP keys and mark WEP as disabled */
+	adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
+	for (i = 0; i < 4; i++)
+		adapter->wep_keys[i].len = 0;
+}
+
+/** 
  *  @brief Set Encryption key
  *   
  *  @param dev                  A pointer to net_device structure
@@ -2522,31 +2396,481 @@ int wlan_set_encode(struct net_device *dev,
 		    struct iw_request_info *info,
 		    struct iw_point *dwrq, char *extra)
 {
-	struct WLAN_802_11_KEY *pKey = NULL;
+	int ret = 0;
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+	int prev_auth_mode;
 
 	ENTER();
 
-	if (dwrq->length > KEY_LEN_WEP_104) {
-		pKey = (struct WLAN_802_11_KEY *)extra;
+	prev_auth_mode = adapter->SecInfo.AuthenticationMode;
 
-		if (pKey->KeyLength <= KEY_LEN_WEP_104) {
-			//dynamic WEP
-			dwrq->length = pKey->KeyLength;
-			dwrq->flags = pKey->KeyIndex + 1;
-			return wlan_set_encode_nonwpa(dev, info, dwrq,
-						      pKey->KeyMaterial);
-		} else {
-			//WPA
-			return wlan_set_encode_wpa(dev, info, dwrq, extra);
-		}
+	if (dwrq->flags & IW_ENCODE_DISABLED) {
+		disable_wep (adapter);
 	} else {
-		//static WEP
-		PRINTM(INFO, "Setting WEP\n");
-		return wlan_set_encode_nonwpa(dev, info, dwrq, extra);
+		u16 is_default = 0, index, set_tx_key = 0;
+		
+		ret = validate_key_index(adapter->wep_tx_keyidx,
+		                         (dwrq->flags & IW_ENCODE_INDEX),
+		                         &index, &is_default);
+		if (ret) {
+			LEAVE();
+			return -EINVAL;
+		}
+ 
+		/* If WEP isn't enabled, or if there is no key data but a valid
+		 * index, set the TX key.
+		 */
+		if ((adapter->SecInfo.WEPStatus != Wlan802_11WEPEnabled)
+		    || (dwrq->length == 0 && !is_default))
+			set_tx_key = 1;
+
+		/* Send the key to the firmware */
+		ret = wlan_set_wep_key (priv, extra, dwrq->length, index,
+					set_tx_key);
+		if (ret) {
+			LEAVE();
+			return ret;
+		}
+
+		if (dwrq->flags & IW_ENCODE_RESTRICTED) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeShared;
+		} else if (dwrq->flags & IW_ENCODE_OPEN) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeOpen;
+		}
 	}
 
-	return -EINVAL;
+#if 0
+	/*
+	 * If authentication mode changed - de-authenticate, set authentication
+	 * method and re-associate if we were previously associated.
+	 */
+	if (   adapter->SecInfo.AuthenticationMode != prev_auth_mode
+	    && adapter->MediaConnectStatus == WlanMediaStateConnected
+	    && adapter->InfrastructureMode == Wlan802_11Infrastructure) {
+		/* De-authenticate from AP */
+		ret = libertas_send_deauthentication(priv);
+		if (ret)
+			return ret;
+	}
+#endif
+
+	/* Push keys and security info to firmware */
+	if (ret == 0)
+		ret = wlan_set_security(priv);
+
+	LEAVE();
+	return ret;
 }
+
+/** 
+ *  @brief Get Extended Encryption key (WPA/802.1x and WEP)
+ *   
+ *  @param dev                  A pointer to net_device structure
+ *  @param info			A pointer to iw_request_info structure
+ *  @param vwrq 		A pointer to iw_param structure
+ *  @param extra		A pointer to extra data buf
+ *  @return 	   		0 on success, otherwise failure
+ */
+static int wlan_get_encodeext(struct net_device *dev,
+			      struct iw_request_info *info,
+			      struct iw_point *dwrq,
+			      char *extra)
+{
+	int ret = -EINVAL;
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+	struct iw_encode_ext *ext = (struct iw_encode_ext *)extra;
+	int index, max_key_len;
+
+	ENTER();
+
+	max_key_len = dwrq->length - sizeof(*ext);
+	if (max_key_len < 0)
+		goto out;
+
+	index = dwrq->flags & IW_ENCODE_INDEX;
+	if (index) {
+		if (index < 1 || index > 4)
+			goto out;
+		index--;
+	} else {
+		index = adapter->wep_tx_keyidx;
+	}
+
+	if (!ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY &&
+	    ext->alg != IW_ENCODE_ALG_WEP) {
+		if (index != 0 || adapter->InfrastructureMode != Wlan802_11Infrastructure)
+			goto out;
+	}
+
+	dwrq->flags = index + 1;
+	memset(ext, 0, sizeof(*ext));
+
+	if ((adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled)
+	    && !adapter->SecInfo.WPAEnabled && !adapter->SecInfo.WPA2Enabled) {
+		ext->alg = IW_ENCODE_ALG_NONE;
+		ext->key_len = 0;
+		dwrq->flags |= IW_ENCODE_DISABLED;
+	} else {
+		u8 *key = NULL;
+
+		if ((adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled)
+		    && !adapter->SecInfo.WPAEnabled
+		    && !adapter->SecInfo.WPA2Enabled) {
+			ext->alg = IW_ENCODE_ALG_WEP;
+			ext->key_len = adapter->wep_keys[index].len;
+			key = &adapter->wep_keys[index].key[0];
+		} else if ((adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled) &&
+		           (adapter->SecInfo.WPAEnabled ||
+		            adapter->SecInfo.WPA2Enabled)) {
+			/* WPA */
+			ext->alg = IW_ENCODE_ALG_TKIP;
+			ext->key_len = 0;
+		} else {
+			goto out;
+		}
+
+		if (ext->key_len > max_key_len) {
+			ret = -E2BIG;
+			goto out;
+		}
+
+		if (ext->key_len)
+			memcpy(ext->key, key, ext->key_len);
+		else
+			dwrq->flags |= IW_ENCODE_NOKEY;
+		dwrq->flags |= IW_ENCODE_ENABLED;
+	}
+	ret = 0;
+
+out:
+	LEAVE();
+	return ret;
+}
+
+/** 
+ *  @brief Set Encryption key Extended (WPA/802.1x and WEP)
+ *   
+ *  @param dev                  A pointer to net_device structure
+ *  @param info			A pointer to iw_request_info structure
+ *  @param vwrq 		A pointer to iw_param structure
+ *  @param extra		A pointer to extra data buf
+ *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_set_encodeext(struct net_device *dev,
+			      struct iw_request_info *info,
+			      struct iw_point *dwrq,
+			      char *extra)
+{
+	int ret = 0;
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+	struct iw_encode_ext *ext = (struct iw_encode_ext *)extra;
+	int alg = ext->alg;
+
+	ENTER();
+
+	if ((alg == IW_ENCODE_ALG_NONE) || (dwrq->flags & IW_ENCODE_DISABLED)) {
+		disable_wep (adapter);
+	} else if (alg == IW_ENCODE_ALG_WEP) {
+		u16 is_default = 0, index, set_tx_key = 0;
+
+		ret = validate_key_index(adapter->wep_tx_keyidx,
+		                         (dwrq->flags & IW_ENCODE_INDEX),
+		                         &index, &is_default);
+		if (ret) {
+			LEAVE();
+			return -EINVAL;
+		}
+
+		/* If WEP isn't enabled, or if there is no key data but a valid
+		 * index, or if the set-TX-key flag was passed, set the TX key.
+		 */
+		if ((adapter->SecInfo.WEPStatus != Wlan802_11WEPEnabled)
+		    || (dwrq->length == 0 && !is_default)
+		    || (ext->ext_flags & IW_ENCODE_EXT_SET_TX_KEY))
+			set_tx_key = 1;
+
+		/* Copy key to driver */
+		ret = wlan_set_wep_key (priv, ext->key, ext->key_len, index,
+					set_tx_key);
+		if (ret) {
+			LEAVE();
+			return ret;
+		}
+
+		if (dwrq->flags & IW_ENCODE_RESTRICTED) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeShared;
+		} else if (dwrq->flags & IW_ENCODE_OPEN) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeOpen;
+		}
+	} else if ((alg == IW_ENCODE_ALG_TKIP) || (alg == IW_ENCODE_ALG_CCMP)) {
+		struct WLAN_802_11_KEY * pKey;
+
+		/* Validate key length */
+		if (((alg == IW_ENCODE_ALG_TKIP)
+			&& (ext->key_len != KEY_LEN_WPA_TKIP))
+		    || ((alg == IW_ENCODE_ALG_CCMP)
+		        && (ext->key_len != KEY_LEN_WPA_AES))) {
+				PRINTM(INFO, "Invalid size %d for key of alg"
+				       "type %d.\n",
+				       ext->key_len,
+				       alg);
+				LEAVE();
+				return -EINVAL;
+		}
+
+		if (ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY)
+			pKey = &adapter->wpa_mcast_key;
+		else
+			pKey = &adapter->wpa_unicast_key;
+
+		memset(pKey, 0, sizeof (struct WLAN_802_11_KEY));
+		memcpy(pKey->key, ext->key, ext->key_len);
+		pKey->len = ext->key_len;
+		pKey->flags = KEY_INFO_WPA_ENABLED;
+
+		if (ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY)
+			pKey->flags |= KEY_INFO_WPA_MCAST;
+		else
+			pKey->flags |= KEY_INFO_WPA_UNICAST;
+
+		if (alg == IW_ENCODE_ALG_TKIP)
+			pKey->type = KEY_TYPE_ID_TKIP;
+		else if (alg == IW_ENCODE_ALG_CCMP)
+			pKey->type = KEY_TYPE_ID_AES;
+
+		/* If WPA isn't enabled yet, do that now */
+		if (   adapter->SecInfo.WPAEnabled == 0
+		    && adapter->SecInfo.WPA2Enabled == 0) {
+			adapter->SecInfo.WPAEnabled = 1;
+			adapter->SecInfo.WPA2Enabled = 1;
+		}
+
+		disable_wep (adapter);
+ 	}
+
+	/* Push keys and security info to firmware */
+	if (ret == 0)
+		ret = wlan_set_security(priv);
+
+	LEAVE();
+	return ret;
+}
+
+
+static int wlan_set_genie(struct net_device *dev,
+			  struct iw_request_info *info,
+			  struct iw_point *dwrq,
+			  char *extra)
+{
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+
+	if (!adapter->SecInfo.WPAEnabled && !adapter->SecInfo.WPA2Enabled) {
+		LEAVE();
+		return -EOPNOTSUPP;
+	}
+
+	if (dwrq->length > MAX_WPA_IE_LEN ||
+	    (dwrq->length && extra == NULL)) {
+		LEAVE();
+		return -EINVAL;
+	}
+
+	if (dwrq->length) {
+		memcpy(&adapter->Wpa_ie[0], extra, dwrq->length);
+		adapter->Wpa_ie_len = dwrq->length;
+	} else {
+		memset(&adapter->Wpa_ie[0], 0, sizeof(adapter->Wpa_ie));
+		adapter->Wpa_ie_len = 0;
+	}
+
+	LEAVE();
+	return 0;
+}
+
+static int wlan_get_genie(struct net_device *dev,
+			  struct iw_request_info *info,
+			  struct iw_point *dwrq,
+			  char *extra)
+{
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+
+	ENTER();
+
+	if (adapter->Wpa_ie_len == 0) {
+		dwrq->length = 0;
+		LEAVE();
+		return 0;
+	}
+
+	if (dwrq->length < adapter->Wpa_ie_len) {
+		LEAVE();
+		return -E2BIG;
+	}
+
+	dwrq->length = adapter->Wpa_ie_len;
+	memcpy(extra, &adapter->Wpa_ie[0], adapter->Wpa_ie_len);
+
+	LEAVE();
+	return 0;
+}
+
+
+static int wlan_set_auth(struct net_device *dev,
+			 struct iw_request_info *info,
+			 struct iw_param *dwrq,
+			 char *extra)
+{
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+
+	ENTER();
+
+	switch (dwrq->flags & IW_AUTH_INDEX) {
+	case IW_AUTH_TKIP_COUNTERMEASURES:
+	case IW_AUTH_CIPHER_PAIRWISE:
+	case IW_AUTH_CIPHER_GROUP:
+	case IW_AUTH_KEY_MGMT:
+		/*
+		 * libertas does not use these parameters
+		 */
+		break;
+
+	case IW_AUTH_WPA_VERSION:
+		if (dwrq->value & IW_AUTH_WPA_VERSION_DISABLED) {
+			adapter->SecInfo.WPAEnabled = 0;
+			adapter->SecInfo.WPA2Enabled = 0;
+		}
+		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA) {
+			adapter->SecInfo.WPAEnabled = 1;
+			adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeOpen;
+		}
+		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA2) {
+			adapter->SecInfo.WPA2Enabled = 1;
+			adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeOpen;
+		}
+		break;
+
+	case IW_AUTH_DROP_UNENCRYPTED:
+		if (dwrq->value) {
+			adapter->CurrentPacketFilter |=
+			    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
+		} else {
+			adapter->CurrentPacketFilter &=
+			    ~HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
+		}
+		break;
+
+	case IW_AUTH_80211_AUTH_ALG:
+		if (dwrq->value & IW_AUTH_ALG_SHARED_KEY) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeShared;
+		} else if (dwrq->value & IW_AUTH_ALG_OPEN_SYSTEM) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeOpen;
+		} else if (dwrq->value & IW_AUTH_ALG_LEAP) {
+			adapter->SecInfo.AuthenticationMode =
+			    Wlan802_11AuthModeNetworkEAP;
+		} else {
+			return -EINVAL;
+		}
+		break;
+
+	case IW_AUTH_WPA_ENABLED:
+		if (dwrq->value) {
+			if (!adapter->SecInfo.WPAEnabled &&
+			    !adapter->SecInfo.WPA2Enabled) {
+				adapter->SecInfo.WPAEnabled = 1;
+				adapter->SecInfo.WPA2Enabled = 1;
+				adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
+				adapter->SecInfo.AuthenticationMode =
+				    Wlan802_11AuthModeOpen;
+			}
+		} else {
+			adapter->SecInfo.WPAEnabled = 0;
+			adapter->SecInfo.WPA2Enabled = 0;
+		}		
+		break;
+
+	default:
+		LEAVE();
+		return -EOPNOTSUPP;
+	}
+
+	LEAVE();
+	return 0;
+}
+
+static int wlan_get_auth(struct net_device *dev,
+			 struct iw_request_info *info,
+			 struct iw_param *dwrq,
+			 char *extra)
+{
+	wlan_private *priv = dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+
+	ENTER();
+
+	switch (dwrq->flags & IW_AUTH_INDEX) {
+	case IW_AUTH_WPA_VERSION:
+		dwrq->value = 0;
+		if (adapter->SecInfo.WPAEnabled)
+			dwrq->value |= IW_AUTH_WPA_VERSION_WPA;
+		if (adapter->SecInfo.WPA2Enabled)
+			dwrq->value |= IW_AUTH_WPA_VERSION_WPA2;
+		if (!dwrq->value)
+			dwrq->value |= IW_AUTH_WPA_VERSION_DISABLED;
+		break;
+
+	case IW_AUTH_DROP_UNENCRYPTED:
+		dwrq->value = 0;
+		if (adapter->CurrentPacketFilter &
+		    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE)
+			dwrq->value = 1;
+		break;
+
+	case IW_AUTH_80211_AUTH_ALG:
+		switch (adapter->SecInfo.AuthenticationMode) {
+		case Wlan802_11AuthModeShared:
+			dwrq->value = IW_AUTH_ALG_SHARED_KEY;
+			break;
+		case Wlan802_11AuthModeOpen:
+			dwrq->value = IW_AUTH_ALG_OPEN_SYSTEM;
+			break;
+		case Wlan802_11AuthModeNetworkEAP:
+			dwrq->value = IW_AUTH_ALG_LEAP;
+			break;
+		default:
+			break;
+		}
+		break;
+
+	case IW_AUTH_WPA_ENABLED:
+		if (adapter->SecInfo.WPAEnabled && adapter->SecInfo.WPA2Enabled)
+			dwrq->value = 1;
+		break;
+
+	default:
+		LEAVE();
+		return -EOPNOTSUPP;
+	}
+
+	LEAVE();
+	return 0;
+}
+
 
 /** 
  *  @brief set tx power 
@@ -2703,9 +3027,8 @@ static const iw_handler wlan_handler[] = {
 	iw_handler_get_thrspy,	/* SIOCGIWTHRSPY */
 	(iw_handler) libertas_set_wap,	/* SIOCSIWAP */
 	(iw_handler) wlan_get_wap,	/* SIOCGIWAP */
-	(iw_handler) NULL,	/* -- hole -- */
-	//(iw_handler) wlan_get_aplist,         /* SIOCGIWAPLIST */
-	NULL,			/* SIOCGIWAPLIST */
+	(iw_handler) NULL,	/* SIOCSIWMLME */
+	(iw_handler) NULL,	/* SIOCGIWAPLIST - deprecated */
 	(iw_handler) libertas_set_scan,	/* SIOCSIWSCAN */
 	(iw_handler) libertas_get_scan,	/* SIOCGIWSCAN */
 	(iw_handler) libertas_set_essid,	/* SIOCSIWESSID */
@@ -2730,8 +3053,13 @@ static const iw_handler wlan_handler[] = {
 	(iw_handler) wlan_get_power,	/* SIOCGIWPOWER */
 	(iw_handler) NULL,	/* -- hole -- */
 	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
-	(iw_handler) NULL,	/* -- hole -- */
+	(iw_handler) wlan_set_genie,	/* SIOCSIWGENIE */
+	(iw_handler) wlan_get_genie,	/* SIOCGIWGENIE */
+	(iw_handler) wlan_set_auth,	/* SIOCSIWAUTH */
+	(iw_handler) wlan_get_auth,	/* SIOCGIWAUTH */
+	(iw_handler) wlan_set_encodeext,/* SIOCSIWENCODEEXT */
+	(iw_handler) wlan_get_encodeext,/* SIOCGIWENCODEEXT */
+	(iw_handler) NULL,		/* SIOCSIWPMKSA */
 };
 
 struct iw_handler_def libertas_handler_def = {

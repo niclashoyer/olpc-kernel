@@ -202,10 +202,11 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	/* 802.11 specific */
 	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
-	for (i = 0; i < sizeof(Adapter->WepKey) / sizeof(Adapter->WepKey[0]);
+	for (i = 0; i < sizeof(Adapter->wep_keys) / sizeof(Adapter->wep_keys[0]);
 	     i++)
-		memset(&Adapter->WepKey[i], 0, sizeof(struct MRVL_WEP_KEY));
-	Adapter->CurrentWepKeyIndex = 0;
+		memset(&Adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
+	Adapter->wep_tx_keyidx = 0;
+	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
 	Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
@@ -259,8 +260,6 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->adhoc_grate_enabled = 0;
 
 	Adapter->IntCounter = 0;
-
-	Adapter->EncryptionStatus = Wlan802_11WEPDisabled;
 
 	Adapter->CurrentTxSkb = NULL;
 	Adapter->PktTxCtrl = 0;

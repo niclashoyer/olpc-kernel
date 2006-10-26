@@ -431,6 +431,7 @@ int libertas_set_wap(struct net_device *dev, struct iw_request_info *info,
  */
 static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
+	wlan_adapter *Adapter = priv->adapter;
 	int ret;
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AUTHENTICATE,
@@ -441,6 +442,14 @@ static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 		LEAVE();
 		return ret;
 	}
+
+	/* set preamble to firmware */
+	if (Adapter->capInfo.ShortPreamble && pBSSDesc->Cap.ShortPreamble) {
+		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
+	} else {
+		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
+	}
+	libertas_set_radio_control(priv);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_ASSOCIATE,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, pBSSDesc);
@@ -811,15 +820,6 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	memcpy(pAsso->PeerStaAddr,
 	       pBSSDesc->MacAddress, sizeof(pAsso->PeerStaAddr));
 	pos += sizeof(pAsso->PeerStaAddr);
-
-	/* set preamble to firmware */
-	if (Adapter->capInfo.ShortPreamble && pBSSDesc->Cap.ShortPreamble) {
-		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
-	} else {
-		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
-	}
-
-	libertas_set_radio_control(priv);
 
 	/* set the listen interval */
 	pAsso->ListenInterval = Adapter->ListenInterval;
@@ -1323,9 +1323,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	       Adapter->CurrentPacketFilter);
 
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-
-	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled)
-		Adapter->IsGTK_SET = 0;
 
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;

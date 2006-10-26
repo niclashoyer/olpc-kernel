@@ -124,30 +124,38 @@ struct CmdCtrlNode {
 #endif
 
 /* MRVL_WEP_KEY */
+#if 0
+// unused at the moment
 struct MRVL_WEP_KEY {
 	u32 Length;
 	u32 KeyIndex;
 	u32 KeyLength;
 	u8 KeyMaterial[MRVL_KEY_BUFFER_SIZE_IN_BYTE];
 };
+#endif
 
-/* WLAN_802_11_KEY */
+/* WLAN_802_11_KEY
+ *
+ * Generic structure to hold all key types.  Key type (WEP40, WEP104, TKIP, AES)
+ * is determined from the KeyLength field.
+ */
 struct WLAN_802_11_KEY {
-	u32 Length;
-	u32 KeyIndex;
-	u32 KeyLength;
-	u8 BSSID[ETH_ALEN];
-	unsigned long long KeyRSC;
-	u8 KeyMaterial[MRVL_MAX_KEY_WPA_KEY_LENGTH];
-} __attribute__ ((packed));
+	u16 type; /* KEY_TYPE_* from wlan_defs.h */
+	u32 len;
+	u8 key[MRVL_MAX_KEY_WPA_KEY_LENGTH];
+	u32 flags;  /* KEY_INFO_* from wlan_defs.h */
+};
 
 /* MRVL_WPA_KEY */
+#if 0
+// unused at the moment
 struct MRVL_WPA_KEY {
 	u32 KeyIndex;
 	u32 KeyLength;
 	u32 KeyRSC;
 	u8 KeyMaterial[MRVL_MAX_KEY_WPA_KEY_LENGTH];
 };
+#endif
 
 /* MRVL_WLAN_WPA_KEY */
 #if 0
@@ -415,15 +423,8 @@ struct HostCmd_DS_802_11_SET_WEP {
 	u16 KeyIndex;
 
 	/* 40, 128bit or TXWEP */
-	u8 WEPTypeForKey1;
-
-	u8 WEPTypeForKey2;
-	u8 WEPTypeForKey3;
-	u8 WEPTypeForKey4;
-	u8 WEP1[16];
-	u8 WEP2[16];
-	u8 WEP3[16];
-	u8 WEP4[16];
+	u8 KeyType[4];
+	u8 KeyMaterial[4][16];
 };
 
 /* HostCmd_CMD_802_3_GET_STAT */
@@ -820,7 +821,7 @@ struct MrvlIEtype_KeyParamSet {
 /* HostCmd_DS_802_11_KEY_MATERIAL */
 struct HostCmd_DS_802_11_KEY_MATERIAL {
 	u16 Action;
-	struct MrvlIEtype_KeyParamSet KeyParamSet;
+	struct MrvlIEtype_KeyParamSet KeyParamSet[2];
 } __attribute__ ((packed));
 
 /* HostCmd_DS_802_11_EEPROM_ACCESS */

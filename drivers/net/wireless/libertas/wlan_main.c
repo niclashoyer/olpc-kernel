@@ -839,6 +839,19 @@ static wlan_private *wlan_add_card(void *card)
 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
+	spin_lock_init(&priv->adapter->driver_lock);
+
+	PRINTM(INFO, "Starting kthread...\n");
+	priv->MainThread.priv = priv;
+	wlan_create_thread(wlan_service_main_thread,
+			   &priv->MainThread, "wlan_main_service");
+
+#ifdef REASSOCIATION
+	priv->ReassocThread.priv = priv;
+	wlan_create_thread(libertas_reassociation_thread,
+			   &priv->ReassocThread, "wlan_reassoc_service");
+#endif				/* REASSOCIATION */
+
 	/*
 	 * Register the device. Fillup the private data structure with
 	 * relevant information from the card and request for the required
@@ -866,17 +879,6 @@ static wlan_private *wlan_add_card(void *card)
 	PRINTM(WARN, "%s: Marvell Wlan 802.11 Adapter ", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
-
-	PRINTM(INFO, "Starting kthread...\n");
-	priv->MainThread.priv = priv;
-	wlan_create_thread(wlan_service_main_thread,
-			   &priv->MainThread, "wlan_main_service");
-
-#ifdef REASSOCIATION
-	priv->ReassocThread.priv = priv;
-	wlan_create_thread(libertas_reassociation_thread,
-			   &priv->ReassocThread, "wlan_reassoc_service");
-#endif				/* REASSOCIATION */
 
 #ifdef ENABLE_PM
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))

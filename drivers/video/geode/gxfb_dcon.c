@@ -456,8 +456,9 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	if (!noinit) {
 		/* Initialize the DCON registers */
 
-		/* Switch to OLPC mode */
-		i2c_smbus_write_word_data(client, 0x0b, 0x002);
+		/* Start with work-arounds for DCON ASIC */
+		i2c_smbus_write_word_data(client, 0x4b, 0x008c);
+		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
 
 		/* Colour swizzle, AA, no passthrough, backlight */
 

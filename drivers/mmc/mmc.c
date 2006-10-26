@@ -1028,7 +1028,6 @@ static void mmc_process_ext_csds(struct mmc_host *host)
 			       "any high-speed modes.\n",
 				mmc_hostname(card->host));
 			mmc_card_set_bad(card);
-			/* printk a warning */
 			continue;
 		}
 

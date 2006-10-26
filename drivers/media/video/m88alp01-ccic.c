@@ -741,7 +741,7 @@ static void m88_ctlr_init(struct m88_camera *cam)
 	 * Clock the sensor appropriately.  Controller clock should
 	 * be 48MHz, sensor "typical" value is half that.
 	 */
-	m88_reg_write_mask(cam, REG_CLKCTRL, 1, CLK_DIV_MASK);
+	m88_reg_write_mask(cam, REG_CLKCTRL, 2, CLK_DIV_MASK);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
 }
 

@@ -839,6 +839,8 @@ static wlan_private *wlan_add_card(void *card)
 	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
+	spin_lock_init(&priv->adapter->driver_lock);
+
 	PRINTM(INFO, "Starting kthread...\n");
 	priv->MainThread.priv = priv;
 	wlan_create_thread(wlan_service_main_thread,

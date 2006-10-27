@@ -150,8 +150,6 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	Adapter->ScanTable = pTempScanTable;
 	memset(Adapter->ScanTable, 0, ulBufSize);
 
-	spin_lock_init(&Adapter->driver_lock);
-
 	/* Allocate the command buffers */
 	libertas_allocate_cmd_buffer(priv);
 

@@ -37,9 +37,8 @@ struct class_device;
 
 /* Thou shalt not export any attributes in sysfs except these, and
    with these units: */
-#define BAT_INFO_STATUS		"status"		/* For AC: "on-line" or "off-line" */
-							/* For battery: ... */
-
+#define BAT_INFO_STATUS		"status"		/* Not free-form. Use
+							   provided function */
 #define BAT_INFO_TEMP1		"temp1"			/* °C/1000 */
 #define BAT_INFO_TEMP1_NAME	"temp1_name"		/* string */
 
@@ -47,22 +46,31 @@ struct class_device;
 #define BAT_INFO_TEMP2_NAME	"temp2_name"		/* string */
 
 #define BAT_INFO_VOLTAGE	"voltage"		/* mV */
-#define BAT_INFO_VOLTAGE_DESIGN	"design_voltage"	/* mV */
+#define BAT_INFO_VOLTAGE_DESIGN	"voltage_design"	/* mV */
 
 #define BAT_INFO_CURRENT	"current"		/* mA */
-#define BAT_INFO_AVG_CURRENT	"current_avg"		/* mA */
+#define BAT_INFO_CURRENT_NOW	"current_now"		/* mA */
 
-#define BAT_INFO_CHARGE_RATE	"charge_rate"		/* CHARGE_UNITS */
-#define BAT_INFO_CHARGE		"charge"		/* CHARGE_UNITS*h */
-#define BAT_INFO_CHARGE_MAX	"design_charge"		/* CHARGE_UNITS*h */
-#define BAT_INFO_CHARGE_LAST	"charge_last"		/* CHARGE_UNITS*h */
-#define BAT_INFO_CHARGE_LOW	"charge_low_thresh"	/* CHARGE_UNITS*h */
-#define BAT_INFO_CHARGE_WARN	"charge_warn_thresh"	/* CHARGE_UNITS*h */
-#define BAT_INFO_CHARGE_UNITS	"charge_units"		/* string */
+#define BAT_INFO_POWER		"power"			/* mW */
+#define BAT_INFO_POWER_NOW	"power_now"		/* mW */
 
-#define BAT_INFO_CHARGE_PCT	"charge_percentage"	/* integer */
+/* The following capacity/charge properties are represented in either
+   mA or mW. The CAP_UNITS property MUST be provided if any of these are. */
+#define BAT_INFO_RATE		"rate"			/* CAP_UNITS */
+#define BAT_INFO_CAP_LEFT	"capacity_left"		/* CAP_UNITS*h */
+#define BAT_INFO_CAP_DESIGN	"capacity_design"	/* CAP_UNITS*h */
+#define BAT_INFO_CAP_LAST_FULL	"capacity_last_full"	/* CAP_UNITS*h */
+#define BAT_INFO_CAP_LOW	"capacity_low_thresh"	/* CAP_UNITS*h */
+#define BAT_INFO_CAP_WARN	"capacity_warn_thresh"	/* CAP_UNITS*h */
+#define BAT_INFO_CAP_UNITS	"capacity_units"	/* string: must be
+							   either mA or mW */
+	
+#define BAT_INFO_CAP_PCT	"capacity_percentage"	/* integer */
 
-#define BAT_INFO_TIME_REMAINING	"time_remaining"	/* seconds */
+#define BAT_INFO_TIME_EMPTY	"time_to_empty"		/* seconds */
+#define BAT_INFO_TIME_EMPTY_NOW	"time_to_empty_now"	/* seconds */
+#define BAT_INFO_TIME_FULL	"time_to_full"		/* seconds */
+#define BAT_INFO_TIME_FULL_NOW	"time_to_full_now"	/* seconds */
 
 #define BAT_INFO_MANUFACTURER	"manufacturer"		/* string */
 #define BAT_INFO_TECHNOLOGY	"technology"		/* string */
@@ -70,9 +78,9 @@ struct class_device;
 #define BAT_INFO_SERIAL		"serial"		/* string */
 #define BAT_INFO_OEM_INFO	"oem_info"		/* string */
 
-#define BAT_INFO_CHARGE_COUNT	"charge_count"		/* integer */
-#define BAT_INFO_MFR_DATE	"manufacture_date"	/* YYYY[-MM[-DD]] */
-#define BAT_INFO_FIRST_USE	"first_use"		/* YYYY[-MM[-DD]] */
+#define BAT_INFO_CYCLE_COUNT	"cycle_count"		/* integer */
+#define BAT_INFO_DATE_MFR	"date_manufactured"	/* YYYY[-MM[-DD]] */
+#define BAT_INFO_DATE_FIRST_USE	"date_first_use"	/* YYYY[-MM[-DD]] */
 
 struct battery_dev {
 	int			status_cap;

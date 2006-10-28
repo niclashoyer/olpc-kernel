@@ -183,7 +183,7 @@ static struct olpc_bat_attr_int attrs_int[] = {
 	ATTR_INT(BAT_INFO_CURRENT, wBAT_CURRENT, 15625, 120000),
 	ATTR_INT(BAT_INFO_TEMP1, wBAT_TEMP, 1000, 256),
 	ATTR_INT(BAT_INFO_TEMP2, wAMB_TEMP, 1000, 256),
-	ATTR_INT(BAT_INFO_CHARGE_PCT, SOC, 1, 1)
+	ATTR_INT(BAT_INFO_CAP_PCT, SOC, 1, 1)
 };
 
 /*********************************************************************

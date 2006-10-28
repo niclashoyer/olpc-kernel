@@ -21,6 +21,7 @@
 #include <linux/interrupt.h>
 #include <linux/spinlock.h>
 #include <linux/videodev2.h>
+#include <media/v4l2-common.h>
 #include <linux/device.h>
 #include <linux/wait.h>
 #include <linux/list.h>
@@ -29,7 +30,6 @@
 #include <linux/debugfs.h>
 #include <linux/jiffies.h>
 #include <linux/vmalloc.h>
-#include <media/ovcamchip.h>
 
 #include <asm/uaccess.h>
 #include <asm/io.h>
@@ -63,7 +63,7 @@ MODULE_SUPPORTED_DEVICE("Video");
  */
 
 #define MAX_DMA_BUFS 3
-static int alloc_bufs_at_load = 1;
+static int alloc_bufs_at_load = 0;
 module_param(alloc_bufs_at_load, bool, 0444);
 MODULE_PARM_DESC(alloc_bufs_at_load,
 		"Non-zero value causes DMA buffers to be allocated at module "
@@ -77,7 +77,7 @@ MODULE_PARM_DESC(n_dma_bufs,
 		"The number of DMA buffers to allocate.  Can be either two "
 		"(saves memory, makes timing tighter) or three.");
 
-static int dma_buf_size = 640 * 480 * 2;  /* Worst case */
+static int dma_buf_size = VGA_WIDTH * VGA_HEIGHT * 2;  /* Worst case */
 module_param(dma_buf_size, uint, 0444);
 MODULE_PARM_DESC(dma_buf_size,
 		"The size of the allocated DMA buffers.  If actual operating "
@@ -96,6 +96,12 @@ MODULE_PARM_DESC(max_buffers,
 		"The maximum number of streaming I/O buffers an application "
 		"will be allowed to allocate.  These buffers are big and live "
 		"in vmalloc space.");
+
+static int flip = 0;
+module_param(flip, bool, 0444);
+MODULE_PARM_DESC(flip,
+		"If set, the sensor will be instructed to flip the image "
+		"vertically.");
 
 
 enum m88_state {
@@ -129,7 +135,7 @@ struct m88_camera
 	enum m88_state state;  
 	unsigned long flags;   		/* Buffer status, mainly (dev_lock) */
 	int users;			/* How many open FDs */
-	struct m88_user *owner; 	/* Who has data access (v4l2) */
+	struct file *owner;	 	/* Who has data access (v4l2) */
 
 	/*
 	 * Subsystem structures.
@@ -160,7 +166,7 @@ struct m88_camera
 	struct tasklet_struct s_tasklet; 
 
 	/* Current operating parameters */
-	int sensor_type;		/* Currently ov7670 only */
+	enum v4l2_chip_ident sensor_type;		/* Currently ov7670 only */
 	struct v4l2_pix_format pix_format;
 	
 	/* Locks */
@@ -213,15 +219,6 @@ static void m88_set_config_needed(struct m88_camera *cam, int needed)
 		clear_bit(CF_CONFIG_NEEDED, &cam->flags);
 }
 
-/*
- * V4L2 requires us to keep track of each file handle - at least, to
- * the point of knowing which one is the "owner" which is allowed to
- * actually map buffers and such.
- */
-struct m88_user {
-	struct m88_camera *cam;
-/* mapped buffers ... */
-};
 
 
 
@@ -360,11 +357,6 @@ static int m88_smbus_write_data(struct m88_camera *cam,
 	unsigned int rval;
 	unsigned long flags;
 
-	/*
-	 * For reasons unknown, ovcamchip.h defines the sensor slave IDs
-	 * shifted by one bit.  Shift them back here.
-	 */
-	addr <<= 1;
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	rval = TWSIC0_EN | ((addr << TWSIC0_SID_SHIFT) & TWSIC0_SID);
 	rval |= TWSIC0_OVMAGIC;  /* Make OV sensors work */
@@ -377,7 +369,7 @@ static int m88_smbus_write_data(struct m88_camera *cam,
 	rval = value | ((command << TWSIC1_ADDR_SHIFT) & TWSIC1_ADDR);
 	m88_reg_write(cam, REG_TWSIC1, rval);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
-	mdelay(2); /* Required or things flake */
+	msleep(2); /* Required or things flake */
 
 	wait_event_timeout(cam->smbus_wait, m88_smbus_write_done(cam),
 			M88_SMBUS_TIMEOUT);
@@ -425,11 +417,6 @@ static int m88_smbus_read_data(struct m88_camera *cam,
 	unsigned int rval;
 	unsigned long flags;
 
-	/*
-	 * For reasons unknown, ovcamchip.h defines the sensor slave IDs
-	 * shifted by one bit.  Shift them back here.
-	 */
-	addr <<= 1;
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	rval = TWSIC0_EN | ((addr << TWSIC0_SID_SHIFT) & TWSIC0_SID);
 	rval |= TWSIC0_OVMAGIC; /* Make OV sensors work */
@@ -477,7 +464,13 @@ static int m88_smbus_xfer(struct i2c_adapter *adapter, u16 addr,
 	 * Refuse to talk to anything but OV cam chips.  We should
 	 * never even see an attempt to do so, but one never knows.
 	 */
-	if (addr != OV7xx0_SID) {
+#if 0  /* client needs to talk during attach process */
+	if (! cam->sensor) {
+		cam_err(cam, "SMBUS xfer with no client\n");
+		return -EINVAL;
+	}
+#endif
+	if (cam->sensor && addr != cam->sensor->addr) {
 		cam_err(cam, "funky smbus addr %d\n", addr);
 		return -EINVAL;
 	}
@@ -528,7 +521,8 @@ static int m88_smbus_attach(struct i2c_client *client)
 	/*
 	 * Don't talk to chips we don't recognize.
 	 */
-	if (client->driver->id == I2C_DRIVERID_OVCAMCHIP) {
+	cam_err(cam, "smbus_attach id = %d\n", client->driver->id);
+	if (client->driver->id == I2C_DRIVERID_OV7670) {
 		cam->sensor = client;
 		return m88_cam_init(cam);
 	}
@@ -826,7 +820,7 @@ static int __m88_cam_cmd(struct m88_camera *cam, int cmd, void *arg)
 static int __m88_cam_reset(struct m88_camera *cam)
 {
 	int zero = 0;
-	return __m88_cam_cmd(cam, OVCAMCHIP_CMD_INITIALIZE, &zero);
+	return __m88_cam_cmd(cam, VIDIOC_INT_RESET, &zero);
 }
 
 /*
@@ -844,16 +838,16 @@ static int m88_cam_init(struct m88_camera *cam)
 	ret = __m88_cam_reset(cam);
 	if (ret)
 		goto out;
-	ret = __m88_cam_cmd(cam, OVCAMCHIP_CMD_Q_SUBTYPE, &cam->sensor_type);
+	ret = __m88_cam_cmd(cam, VIDIOC_INT_G_CHIP_IDENT, &cam->sensor_type);
 	if (ret)
 		goto out;
-	if (cam->sensor->addr != OV7xx0_SID) {
-		cam_err(cam, "Unsupported sensor addr %d", cam->sensor->addr);
+//	if (cam->sensor->addr != OV7xx0_SID) {
+	if (cam->sensor_type != V4L2_IDENT_OV7670) {
+		cam_err(cam, "Unsupported sensor type %d", cam->sensor->addr);
 		ret = -EINVAL;
 		goto out;
 	}
 /* Get/set parameters? */
-
 	ret = 0;
 	cam->state = S_IDLE;
   out:
@@ -865,26 +859,33 @@ static int m88_cam_init(struct m88_camera *cam)
  * Configure the sensor to match the parameters we have.  Caller should
  * hold s_mutex
  */
+static int m88_cam_set_flip(struct m88_camera *cam)
+{
+	struct v4l2_control ctrl;
+
+	memset(&ctrl, 0, sizeof(ctrl));
+	ctrl.id = V4L2_CID_VFLIP;
+	ctrl.value = flip;
+	return __m88_cam_cmd(cam, VIDIOC_S_CTRL, &ctrl);
+}
+
+
 static int m88_cam_configure(struct m88_camera *cam)
 {
-#if 0
-	int ret;
-	struct ovcamchip_window win;
-
-	if (cam->state != S_IDLE)
-		return -EINVAL;
-	win.x = win.y = 0;
-	win.width = cam->pix_format.width;
-	win.height = cam->pix_format.height;
-	ret = __m88_cam_cmd(cam, OVCAMCHIP_CMD_S_MODE, &win);
-	return ret;
-#endif
 	struct v4l2_format fmt;
+	int ret, zero = 0;
 	
 	if (cam->state != S_IDLE)
 		return -EINVAL;
 	fmt.fmt.pix = cam->pix_format;
-	return __m88_cam_cmd(cam, VIDIOC_S_FMT, &fmt);
+	ret = __m88_cam_cmd(cam, VIDIOC_INT_INIT, &zero);
+	if (ret == 0) 
+		ret = __m88_cam_cmd(cam, VIDIOC_S_FMT, &fmt);
+	/*
+	 * OV7670 does weird things if flip is set *before* format...
+	 */
+	ret += m88_cam_set_flip(cam);
+	return ret;
 }
 
 /* -------------------------------------------------------------------- */
@@ -1034,8 +1035,7 @@ static int m88_read_setup(struct m88_camera *cam, enum m88_state state)
 static ssize_t m88_v4l_read(struct file *filp,
 		char __user *buffer, size_t len, loff_t *pos)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	int ret;
 	
 	/*
@@ -1061,11 +1061,11 @@ static ssize_t m88_v4l_read(struct file *filp,
 	 * v4l2: multiple processes can open the device, but only
 	 * one gets to grab data from it.
 	 */
-	if (cam->owner && cam->owner != user) {
+	if (cam->owner && cam->owner != filp) {
 		ret = -EBUSY;
 		goto out_unlock;
 	}
-	cam->owner = user;
+	cam->owner = filp;
 
 	/*
 	 * Do setup if need be.
@@ -1112,8 +1112,7 @@ static ssize_t m88_v4l_read(struct file *filp,
 static int m88_vidioc_streamon(struct file *filp, void *priv,
 		enum v4l2_buf_type type)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	int ret = -EINVAL;
 
 	if (type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
@@ -1135,8 +1134,7 @@ static int m88_vidioc_streamon(struct file *filp, void *priv,
 static int m88_vidioc_streamoff(struct file *filp, void *priv,
 		enum v4l2_buf_type type)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	int ret = -EINVAL;
 
 	if (type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
@@ -1197,8 +1195,9 @@ static int m88_free_sio_buffers(struct m88_camera *cam)
 	 */
 	for (i = 0; i < cam->n_sbufs; i++)
 		vfree(cam->sb_bufs[i].buffer);
-	kfree(cam->sb_bufs);
 	cam->n_sbufs = 0;
+	kfree(cam->sb_bufs);
+	cam->sb_bufs = NULL;
 	INIT_LIST_HEAD(&cam->sb_avail);
 	INIT_LIST_HEAD(&cam->sb_full);
 	return 0;
@@ -1209,8 +1208,7 @@ static int m88_free_sio_buffers(struct m88_camera *cam)
 static int m88_vidioc_reqbufs(struct file *filp, void *priv,
 		struct v4l2_requestbuffers *req)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	int ret;
 
 	/*
@@ -1237,11 +1235,11 @@ static int m88_vidioc_reqbufs(struct file *filp, void *priv,
 	 * right thing in S_SPECREAD by shutting things down, but it
 	 * probably doesn't matter.
 	 */
-	if (cam->state != S_IDLE || (cam->owner && cam->owner != user)) {
+	if (cam->state != S_IDLE || (cam->owner && cam->owner != filp)) {
 		ret = -EBUSY;
 		goto out;
 	}
-	cam->owner = user;
+	cam->owner = filp;
 
 	if (req->count < min_buffers)
 		req->count = min_buffers;
@@ -1280,8 +1278,7 @@ static int m88_vidioc_reqbufs(struct file *filp, void *priv,
 static int m88_vidioc_querybuf(struct file *filp, void *priv,
 		struct v4l2_buffer *buf)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	int ret = -EINVAL;
 
 	mutex_lock(&cam->s_mutex);
@@ -1299,8 +1296,7 @@ static int m88_vidioc_querybuf(struct file *filp, void *priv,
 static int m88_vidioc_qbuf(struct file *filp, void *priv,
 		struct v4l2_buffer *buf)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	struct m88_sio_buffer *sbuf;
 	int ret = -EINVAL;
 	unsigned long flags;
@@ -1333,8 +1329,7 @@ static int m88_vidioc_qbuf(struct file *filp, void *priv,
 static int m88_vidioc_dqbuf(struct file *filp, void *priv,
 		struct v4l2_buffer *buf)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	struct m88_sio_buffer *sbuf;
 	int ret = -EINVAL;
 	unsigned long flags;
@@ -1412,8 +1407,7 @@ static struct vm_operations_struct m88_v4l_vm_ops = {
 
 static int m88_v4l_mmap(struct file *filp, struct vm_area_struct *vma)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	unsigned long offset = vma->vm_pgoff << PAGE_SHIFT;
 	int ret = -EINVAL;
 	int i;
@@ -1452,16 +1446,11 @@ static int m88_v4l_mmap(struct file *filp, struct vm_area_struct *vma)
 static int m88_v4l_open(struct inode *inode, struct file *filp)
 {
 	struct m88_camera *cam;
-	struct m88_user *user;
 
 	cam = m88_find_dev(iminor(inode));
 	if (cam == NULL)
 		return -ENODEV;
-	user = kzalloc(sizeof(struct m88_user), GFP_KERNEL);
-	if (! user)
-		return -ENOMEM;
-	user->cam = cam;
-	filp->private_data = user;
+	filp->private_data = cam;
 
 	mutex_lock(&cam->s_mutex);
 	if (cam->users == 0) {
@@ -1478,12 +1467,11 @@ static int m88_v4l_open(struct inode *inode, struct file *filp)
 
 static int m88_v4l_release(struct inode *inode, struct file *filp)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 	
 	mutex_lock(&cam->s_mutex);
 	(cam->users)--;
-	if (user == cam->owner) {
+	if (filp == cam->owner) {
 		m88_ctlr_stop_dma(cam);
 		m88_free_sio_buffers(cam);
 		cam->owner = NULL;
@@ -1491,7 +1479,6 @@ static int m88_v4l_release(struct inode *inode, struct file *filp)
 	if (cam->users == 0)
 		m88_ctlr_power_down(cam);
 	mutex_unlock(&cam->s_mutex);
-	kfree(user);
 	return 0;
 }
 
@@ -1500,8 +1487,7 @@ static int m88_v4l_release(struct inode *inode, struct file *filp)
 static unsigned int m88_v4l_poll(struct file *filp,
 		struct poll_table_struct *pt)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = filp->private_data;
 
 	poll_wait(filp, &cam->iowait, pt);
 	if (cam->next_buf >= 0)
@@ -1510,90 +1496,28 @@ static unsigned int m88_v4l_poll(struct file *filp,
 }
 
 
-/*
- * Controls.
- */
-static struct m88_v4l_control {
-	__u32 	c_v4l_id;	/* V4L2 control ID */
-	int	c_ov_id;	/* ovcamchip ID */
-	struct v4l2_queryctrl qc;
-} m88_controls[] =
-{
-	{
-		.c_v4l_id = V4L2_CID_BRIGHTNESS,
-		.c_ov_id = OVCAMCHIP_CID_BRIGHT,
-		.qc = {
-			.id = V4L2_CID_BRIGHTNESS,
-			.type = V4L2_CTRL_TYPE_INTEGER,
-			.name = "Brightness",
-			.minimum = 0,
-			.maximum = 255,
-			.step = 1,
-			.default_value = 0x60,   /* XXX from ovcamchip */
-			.flags = V4L2_CTRL_FLAG_SLIDER
-		}
-	},
-	{
-		.c_v4l_id = V4L2_CID_CONTRAST,
-		.c_ov_id = OVCAMCHIP_CID_CONT,
-		.qc = {
-			.id = V4L2_CID_CONTRAST,
-			.type = V4L2_CTRL_TYPE_INTEGER,
-			.name = "Contrast",
-			.minimum = 0,
-			.maximum = 255,
-			.step = 1,
-			.default_value = 0x40,   /* XXX ov7670 spec */
-			.flags = V4L2_CTRL_FLAG_SLIDER
-		}
-	},
-	{
-		.c_v4l_id = 0,
-	}
-};
-	  
-
-static struct m88_v4l_control *m88_v4l_find_ctrl(__u32 id)
-{
-	int i;
-	
-	for (i = 0; m88_controls[i].c_v4l_id != 0; i++)
-		if (m88_controls[i].c_v4l_id == id)
-			return m88_controls + i;
-	return NULL;
-}
 
 static int m88_vidioc_queryctrl(struct file *filp, void *priv,
 		struct v4l2_queryctrl *qc)
 {
-	struct m88_v4l_control *ctrl = m88_v4l_find_ctrl(qc->id);
+	struct m88_camera *cam = filp->private_data;
+	int ret;
 	
-	if (ctrl == NULL)
-		return -EINVAL;
-	*qc = ctrl->qc;
-	return 0;
+	mutex_lock(&cam->s_mutex);
+	ret = __m88_cam_cmd(cam, VIDIOC_QUERYCTRL, qc);
+	mutex_unlock(&cam->s_mutex);
+	return ret;
 }
 
 
 static int m88_vidioc_g_ctrl(struct file *filp, void *priv,
 		struct v4l2_control *ctrl)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
-	struct m88_v4l_control *mctrl;
-	int ret = -EINVAL;
-	struct ovcamchip_control ovctrl;
-	
-	mctrl = m88_v4l_find_ctrl(ctrl->id);
-	if (mctrl == NULL)
-		return -EINVAL;
+	struct m88_camera *cam = filp->private_data;
+	int ret;
 	
 	mutex_lock(&cam->s_mutex);
-	/* FIXME for non-integer values */
-	ovctrl.id = mctrl->c_ov_id;
-	ret = __m88_cam_cmd(cam, OVCAMCHIP_CMD_G_CTRL, &ovctrl);
-	if (ret == 0) 
-		ctrl->value = (ovctrl.value >> 8) & 0xff;
+	ret = __m88_cam_cmd(cam, VIDIOC_G_CTRL, ctrl);
 	mutex_unlock(&cam->s_mutex);
 	return ret;
 }
@@ -1602,24 +1526,16 @@ static int m88_vidioc_g_ctrl(struct file *filp, void *priv,
 static int m88_vidioc_s_ctrl(struct file *filp, void *priv,
 		struct v4l2_control *ctrl)
 {
-	struct m88_user *user = filp->private_data;
-	struct m88_camera *cam = user->cam;
-	struct m88_v4l_control *mctrl;
-	int ret = -EINVAL;
-	struct ovcamchip_control ovctrl;
-	
-	mctrl = m88_v4l_find_ctrl(ctrl->id);
-	if (mctrl == NULL)
-		return -EINVAL;
+	struct m88_camera *cam = filp->private_data;
+	int ret;
 	
 	mutex_lock(&cam->s_mutex);
-	/* FIXME for non-integer values */
-	ovctrl.id = mctrl->c_ov_id;
-	ovctrl.value = ctrl->value << 8;
-	ret = __m88_cam_cmd(cam, OVCAMCHIP_CMD_S_CTRL, &ovctrl);
+	ret = __m88_cam_cmd(cam, VIDIOC_S_CTRL, ctrl);
 	mutex_unlock(&cam->s_mutex);
 	return ret;
 }
+
+
 
 
 
@@ -1639,19 +1555,18 @@ static int m88_vidioc_querycap(struct file *file, void *priv,
  * The default format we use until somebody says otherwise.
  */
 static struct v4l2_pix_format m88_def_pix_format = {
-	.width		= 640,
-	.height		= 480,
+	.width		= VGA_WIDTH,
+	.height		= VGA_HEIGHT,
 	.pixelformat	= V4L2_PIX_FMT_YUYV,
 	.field		= V4L2_FIELD_NONE,
-	.bytesperline	= 640*2,
-	.sizeimage	= 640*480*2,
+	.bytesperline	= VGA_WIDTH*2,
+	.sizeimage	= VGA_WIDTH*VGA_HEIGHT*2,
 };
 
 static int m88_vidioc_enum_fmt_cap(struct file *filp,
 		void *priv, struct v4l2_fmtdesc *fmt)
 {
-	struct m88_user *user = priv;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = priv;
 	int ret;
 
 	if (fmt->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
@@ -1666,47 +1581,7 @@ static int m88_vidioc_enum_fmt_cap(struct file *filp,
 static int m88_vidioc_try_fmt_cap (struct file *filp, void *priv,
 		struct v4l2_format *fmt)
 {
-	struct m88_user *user = priv;
-	struct m88_camera *cam = user->cam;
-
-#if 0
-	int index, sizeindex;
-	struct v4l2_pix_format *pix = &fmt->fmt.pix;
-
-	for (index = 0; index < M88_N_FORMATS; index++)
-		if (m88_format_list[index].pixelformat == pix->pixelformat)
-			break;
-	if (index >= M88_N_FORMATS)
-		return -EINVAL;
-	/*
-	 * Fields: the OV devices claim to be progressive.
-	 */
-	if (pix->field == V4L2_FIELD_ANY)
-		pix->field = V4L2_FIELD_NONE;
-	else if (pix->field != V4L2_FIELD_NONE) {
-		cam_warn(cam, "Unsupported field requested");
-		return -EINVAL;
-	}
-	/*
-	 * Round requested image size down to the nearest
-	 * we support, but not below the smallest.
-	 */
-	if (pix->height < m88_height_options[0] ||
-			pix->width < m88_width_options[0])
-		sizeindex = 0;
-	else {
-		for (sizeindex = N_WINDOW_SIZES-1; sizeindex > 0; sizeindex--)
-			if (pix->height >= m88_height_options[sizeindex] &&
-			    pix->width >= m88_width_options[sizeindex])
-				break;
-	}
-	pix->width = m88_width_options[sizeindex];
-	pix->height = m88_height_options[sizeindex];
-	/* Must be a multiple of 4 - will be with std widths */
-	pix->bytesperline = pix->width*m88_format_list[index].bytes_per_pixel;
-	pix->sizeimage = pix->height*pix->bytesperline;
-	return 0;
-#endif
+	struct m88_camera *cam = priv;
 	int ret;
 
 	mutex_lock(&cam->s_mutex);
@@ -1718,8 +1593,7 @@ static int m88_vidioc_try_fmt_cap (struct file *filp, void *priv,
 static int m88_vidioc_s_fmt_cap(struct file *filp, void *priv,
 		struct v4l2_format *fmt)
 {
-	struct m88_user *user = priv;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = priv;
 	int ret;
 
 	/*
@@ -1769,8 +1643,7 @@ static int m88_vidioc_s_fmt_cap(struct file *filp, void *priv,
 static int m88_vidioc_g_fmt_cap(struct file *filp, void *priv,
 		struct v4l2_format *f)
 {
-	struct m88_user *user = priv;
-	struct m88_camera *cam = user->cam;
+	struct m88_camera *cam = priv;
 	
 	f->fmt.pix = cam->pix_format;
 	return 0;
@@ -1971,6 +1844,11 @@ static void m88_frame_tasklet(unsigned long data)
 
 static void m88_frame_complete(struct m88_camera *cam, int frame)
 {
+	/*
+	 * Basic frame housekeeping.
+	 */
+	if (test_bit(frame, &cam->flags) && printk_ratelimit())
+		cam_err(cam, "Frame overrun on %d, frames lost\n", frame);		
 	set_bit(frame, &cam->flags);
 	clear_bit(CF_DMA_ACTIVE, &cam->flags);
 	if (cam->next_buf < 0)
@@ -2132,11 +2010,13 @@ static ssize_t m88_dfs_read_cam(struct file *file,
 	char *s = m88_debug_buf;
 	int offset;
 
+	if (! cam->sensor)
+		return -EINVAL;
 	for (offset = 0x0; offset < 0x8a; offset++)
 	{
 		u8 v;
 
-		m88_smbus_read_data(cam, OV7xx0_SID, offset, &v);
+		m88_smbus_read_data(cam, cam->sensor->addr, offset, &v);
 		s += sprintf(s, "%02x: %02x\n", offset, v);
 	}
 	return simple_read_from_buffer(buf, count, ppos, m88_debug_buf,
@@ -2304,8 +2184,6 @@ static void m88_shutdown(struct m88_camera *cam)
 	m88_free_dma_bufs(cam);
 	free_irq(cam->pdev->irq, cam);
 	pci_iounmap(cam->pdev, cam->regs);
-	release_mem_region(pci_resource_start(cam->pdev, 0),
-			pci_resource_len(cam->pdev, 0));
 	video_unregister_device(&cam->v4ldev);
 	/* kfree(cam); done in v4l_release () */
 }
@@ -2360,7 +2238,7 @@ static int __init m88_init(void)
 		printk(KERN_ERR "Unable to register m881000-ccic driver\n");
 		goto out;
 	}
-	request_module("ovcamchip");
+	request_module("ov7670");  /* FIXME want something more general */
 	ret = 0;
 
   out:

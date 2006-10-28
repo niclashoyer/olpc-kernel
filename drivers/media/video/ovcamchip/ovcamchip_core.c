@@ -46,8 +46,6 @@ MODULE_DESCRIPTION(DRIVER_DESC);
 MODULE_LICENSE("GPL");
 
 /* Registers common to all chips, that are needed for detection */
-#define GENERIC_REG_PID_HIGH	  0x0a	/* Product ID */
-#define GENERIC_REG_PID_LOW	  0x0b
 #define GENERIC_REG_ID_HIGH       0x1C	/* manufacturer ID MSB */
 #define GENERIC_REG_ID_LOW        0x1D	/* manufacturer ID LSB */
 #define GENERIC_REG_COM_I         0x29	/* misc ID bits */
@@ -57,7 +55,6 @@ extern struct ovcamchip_ops ov6x30_ops;
 extern struct ovcamchip_ops ov7x10_ops;
 extern struct ovcamchip_ops ov7x20_ops;
 extern struct ovcamchip_ops ov76be_ops;
-extern struct ovcamchip_ops ov7670_ops;
 
 static char *chip_names[NUM_CC_TYPES] = {
 	[CC_UNKNOWN]	= "Unknown chip",
@@ -69,7 +66,6 @@ static char *chip_names[NUM_CC_TYPES] = {
 	[CC_OV6630]	= "OV6630",
 	[CC_OV6630AE]	= "OV6630AE",
 	[CC_OV6630AF]	= "OV6630AF",
-	[CC_OV7670]	= "OV7670"
 };
 
 /* Forward declarations */
@@ -168,26 +164,9 @@ static int ov7xx0_detect(struct i2c_client *c)
 {
 	struct ovcamchip *ov = i2c_get_clientdata(c);
 	int rc;
-	unsigned char val, val2;
+	unsigned char val;
 
 	PDEBUG(4, "");
-
-	/*
-	 * Detect the 7670 via the product ID registers.  Not sure why
-	 * they aren't all done this way.
-	 */
-	rc = ov_read(c, GENERIC_REG_PID_HIGH, &val) +
-		ov_read(c, GENERIC_REG_PID_LOW, &val2);
-	if (rc < 0) {
-		PERROR("Error reading 0v7xx0 PID regs");
-		return -1;
-	}
-	if (val == 0x76 && val2 == 0x73) {
-		ov->subtype = CC_OV7670;
-		ov->sops = &ov7670_ops;	
-		PINFO("Camera chip is an OV7670");
-		return 0;
-	}
 
 	/* Detect chip (sub)type */
 	rc = ov_read(c, GENERIC_REG_COM_I, &val);
@@ -321,7 +300,6 @@ static int ovcamchip_attach(struct i2c_adapter *adap)
 	case I2C_HW_SMBUS_OV518:
 	case I2C_HW_SMBUS_OVFX2:
 	case I2C_HW_SMBUS_W9968CF:
-	case I2C_HW_SMBUS_M88ALP01:
 		PDEBUG(1, "Adapter ID 0x%06x accepted", adap->id);
 		break;
 	default:

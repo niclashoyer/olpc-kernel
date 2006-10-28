@@ -151,3 +151,10 @@
 #define   GIMSK_CCIC_EN          0x00000004    /* CCIC Interrupt enable */
 
 #define REG_LEN                REG_GL_IMASK + 4
+
+
+/*
+ * Useful stuff that probably belongs somewhere global.
+ */
+#define VGA_WIDTH	640
+#define VGA_HEIGHT	480

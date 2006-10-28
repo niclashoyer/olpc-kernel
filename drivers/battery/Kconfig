@@ -18,5 +18,11 @@ config OLPC_BATTERY
        help
          Say Y to enable support for the battery on the $100 laptop.
 
+config PMU_BATTERY
+       tristate "Apple PMU battery"
+       depends on ADB_PMU
+       help
+         This exposes battery information on Apple machines through
+         the generic battery class
 
 endmenu

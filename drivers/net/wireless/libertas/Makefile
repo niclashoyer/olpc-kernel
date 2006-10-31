@@ -11,7 +11,11 @@ ifeq ($(CONFIG_LIBERTAS_USB_DEBUG), y)
 EXTRA_CFLAGS = -DDEBUG_LEVEL4 -DPROC_DEBUG
 endif
 
-usb8xxx-objs += if_usb.o
+
+# This is needed to support the newer boot2 bootloader (v >= 3104)
+EXTRA_CFLAGS += -DSUPPORT_BOOT_COMMAND -DUPDATE_BOOT2_BY_MFG
+usb8xxx-objs += if_bootcmd.o
+usb8xxx-objs += if_usb.o 
 
 obj-$(CONFIG_LIBERTAS_USB) += usb8xxx.o
 

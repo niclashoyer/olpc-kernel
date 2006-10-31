@@ -459,6 +459,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		/* Start with work-arounds for DCON ASIC */
 		i2c_smbus_write_word_data(client, 0x4b, 0x008c);
 		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
+		i2c_smbus_write_word_data(client, 0x36, 0x025c);
+		i2c_smbus_write_word_data(client, 0x37, 0x025e);
 
 		/* Colour swizzle, AA, no passthrough, backlight */
 

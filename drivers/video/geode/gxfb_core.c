@@ -307,10 +307,16 @@ static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
 		for(i = 0; i < GXFB_GAMMA_DWORDS; i++)
 			writel(gamma[i] & 0xFFFFFF, par->vid_regs + GX_GDR);
 
+		writel(readl(par->vid_regs + GX_MISC) & ~GX_MISC_GAM_EN,
+		       par->vid_regs + GX_MISC);
+
 		ret = 0;
 		break;
 
 	case FBIOGGAMMA:
+		if (readl(par->vid_regs + GX_MISC) & GX_MISC_GAM_EN)
+			return -EINVAL;
+			
 		memset(gamma, 0, GXFB_GAMMA_SIZE);
 		writel(0, par->vid_regs + GX_GAR);
 

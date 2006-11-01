@@ -240,14 +240,15 @@ static void gx_configure_display(struct fb_info *info)
 	u32 dcfg, misc;
 
 	/* Set up the MISC register */
-
 	misc = readl(par->vid_regs + GX_MISC);
+
+	/* We leave gamma enabled if it was already enabled.
+	   Although the hardware enables it without setting
+	   up the gamma table, the BIOS or bootloader ought
+	   to have either disabled it or loaded a table by now */
 
 	/* Power up the DAC */
 	misc &= ~(GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
-
-	/* Disable gamma correction */
-	misc |= GX_MISC_GAM_EN;
 
 	writel(misc, par->vid_regs + GX_MISC);
 

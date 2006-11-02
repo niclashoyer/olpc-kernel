@@ -609,7 +609,7 @@ static int dcon_interrupt(int irq, void *id, struct pt_regs *regs)
    (out) GPIO11   -- DCONLOAD
 */
 
-#define IN_GPIOS ((1<<5) | (1<<6) | (1<<12))
+#define IN_GPIOS ((1<<5) | (1<<6) | (1<<7) | (1<<12))
 #define OUT_GPIOS (1<<11)
 
 int __init gxfb_dcon_init(void)
@@ -628,13 +628,12 @@ int __init gxfb_dcon_init(void)
 	/* Mask off the IO base address */
 	gpio_base = lo & 0x0000ff00;
 
-	/* Set the directions for the GPIO pins */
-
-	outl(OUT_GPIOS | (IN_GPIOS << 16), gpio_base + GPIOx_OUT_EN);
-	outl(IN_GPIOS | (OUT_GPIOS << 16), gpio_base + GPIOx_IN_EN);
-
 	/* Turn off the event enable for GPIO7 just to be safe */
 	outl(1 << (16 + 7), gpio_base + GPIOx_EVNT_EN);
+
+	/* Set the directions for the GPIO pins */
+	outl(OUT_GPIOS | (IN_GPIOS << 16), gpio_base + GPIOx_OUT_EN);
+	outl(IN_GPIOS | (OUT_GPIOS << 16), gpio_base + GPIOx_IN_EN);
 
 	/* Set up the interrupt mappings first, so we can collect the
 	 * first interrupt when it happens

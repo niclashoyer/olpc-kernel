@@ -359,17 +359,22 @@ static void if_usb_disconnect(struct usb_interface *intf)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
 	wlan_private *priv = (wlan_private *) cardp->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *Adapter = NULL;
 
 	ENTER();
 
 #ifdef SUPPORT_BOOT_COMMAND
 	if (UpdateStorage.u8DriverFunctionActive != DRIVER_NORMAL) {
 		us_usb_disconnect(intf);
-		LEAVE();
-		return ;
+		goto out;
 	}
 #endif
+
+	/* priv will only be allocated during normal operation,
+	 * but NOT doing a Boot2 firmware update.
+	 */
+	Adapter = priv->adapter;
+
 	/* 
 	 * Update Surprie removed to TRUE  
 	 *  Free all the URB's allocated 
@@ -388,6 +393,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	usb_set_intfdata(intf, NULL);
 	usb_put_dev(interface_to_usbdev(intf));
 
+out:
 	LEAVE();
 	return;
 }

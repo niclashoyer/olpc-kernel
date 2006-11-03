@@ -156,17 +156,28 @@ static void sdhci_reset(struct sdhci_host *host, u8 mask)
 	}
 }
 
+static int cafe_wp;
+module_param(cafe_wp, int, 0444);
+
 static void sdhci_init(struct sdhci_host *host)
 {
 	u32 intmask;
 
 	sdhci_reset(host, SDHCI_RESET_ALL);
 
-	/* write bits to some magic register to turn on the device;
-	 * FIXME: this should only be done for CAFE chip!  -dilinger */
-	writeb(0x06, host->ioaddr + 0x3038);
-	writel(0x60006, host->ioaddr + 0x315C);
-	/* XXX: any delays necessary? */
+	if (host->chip->pdev->vendor == 0x11ab &&
+	    host->chip->pdev->device == 0x4101) {
+		/* Marvell CAFÉ controller --
+		   Write bits to some magic register to turn on the device. */
+		if (cafe_wp) {
+			writeb(0x04, host->ioaddr + 0x3038);
+			writel(0x40004, host->ioaddr + 0x315C);
+		} else {
+			writeb(0x06, host->ioaddr + 0x3038);
+			writel(0x60006, host->ioaddr + 0x315C);
+		}
+		/* XXX: any delays necessary? */
+	}
 
 	intmask = SDHCI_INT_BUS_POWER | SDHCI_INT_DATA_END_BIT |
 		SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_INDEX |

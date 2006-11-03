@@ -1037,6 +1037,7 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 	}
 
 restart:
+	i = 0;
 	priv->adapter->fw_ready = 0;
 
 	cardp->TotalBytes = 0;

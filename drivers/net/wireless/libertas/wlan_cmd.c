@@ -1466,7 +1466,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_SET_WEP:
-		ret = wlan_cmd_802_11_set_wep(priv, CmdPtr, cmd_oid);
+		ret = wlan_cmd_802_11_set_wep(priv, CmdPtr, cmd_action);
 		break;
 
 	case HostCmd_CMD_802_11_AD_HOC_START:

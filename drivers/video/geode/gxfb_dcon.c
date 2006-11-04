@@ -23,6 +23,7 @@
 #include <linux/device.h>
 #include <asm/uaccess.h>
 #include <linux/ctype.h>
+#include <linux/reboot.h>
 #include <asm/tsc.h>
 
 #include "gxfb_dcon.h"
@@ -88,6 +89,7 @@ I2C_CLIENT_INSMOD;
 
 #define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
 #define dcon_read(reg) i2c_smbus_read_word_data(dcon_client,reg)
+
 
 /* ===== API functions - these are called by a variety of users ==== */
 
@@ -599,9 +601,23 @@ static int dcon_interrupt(int irq, void *id, struct pt_regs *regs)
 		dcon_switched = 1;
 		wake_up(&dcon_wait_queue);
 	}
-
 	return IRQ_HANDLED;
 }
+
+int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
+{
+	if (dcon_client == NULL)
+		return 0;
+
+	/* Turn off the DCON. Entirely. */
+	dcon_write(DCON_REG_MODE, 0x12);
+	return 0;
+}
+
+struct notifier_block dcon_nb = {
+	.notifier_call = dcon_reboot_notify,
+	.priority = -1,
+};
 
 /* List of GPIOs that we care about:
    (in)  GPIO12   -- DCONBLNK
@@ -708,11 +724,13 @@ int __init gxfb_dcon_init(void)
 	/* Attach the I2C driver */
 	i2c_add_driver(&dcon_driver);
 
+	register_reboot_notifier(&dcon_nb);
 	return 0;
 }
 
 void __exit gxfb_dcon_exit(void)
 {
+	unregister_reboot_notifier(&dcon_nb);
 	free_irq(DCON_IRQ, &dcon_driver);
 	i2c_del_driver(&dcon_driver);
 }

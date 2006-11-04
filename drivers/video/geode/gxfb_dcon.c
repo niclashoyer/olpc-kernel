@@ -460,11 +460,13 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		/* Initialize the DCON registers */
 
 		/* Start with work-arounds for DCON ASIC */
-		i2c_smbus_write_word_data(client, 0x4b, 0x008c);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
 		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
 		i2c_smbus_write_word_data(client, 0x36, 0x025c);
 		i2c_smbus_write_word_data(client, 0x37, 0x025e);
-
+		
 		/* Colour swizzle, AA, no passthrough, backlight */
 
 		dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE |
@@ -475,16 +477,9 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 
 		/* Initialise SDRAM */
 
-		i2c_smbus_write_word_data(client, 0x3a, 0xe040);
-		i2c_smbus_write_word_data(client, 0x3b, 0x0028);
-		i2c_smbus_write_word_data(client, 0x3c, 0x0000);
-		i2c_smbus_write_word_data(client, 0x3d, 0x0000);
-		i2c_smbus_write_word_data(client, 0x3e, 0x400f);
-		i2c_smbus_write_word_data(client, 0x3f, 0x04b0);
-		i2c_smbus_write_word_data(client, 0x40, 0x0384);
+		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
 		i2c_smbus_write_word_data(client, 0x41, 0x0101);
 		i2c_smbus_write_word_data(client, 0x42, 0x0101);
-		i2c_smbus_write_word_data(client, 0x43, 0x0101);
 	}
 
 	/* Set the scanline to interrupt on during resume */

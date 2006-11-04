@@ -341,7 +341,8 @@ int gxfb_powerdown(struct fb_info *info) {
 	return 0;
 }
  
-int gxfb_powerup(struct fb_info *info) {
+int gxfb_pre_powerup(struct fb_info *info)
+{
 
 	struct geodefb_par *par = info->par;
 
@@ -351,6 +352,15 @@ int gxfb_powerup(struct fb_info *info) {
 	writel(gx_pm_regs[VC_VCFG], par->vid_regs + GX_VCFG);
 	writel(gx_pm_regs[VC_DCFG], par->vid_regs + GX_DCFG);
 	writel(gx_pm_regs[VC_FP_PM], par->vid_regs + GX_FP_PM);	
+
+	msleep(50);
+	return 0;
+}
+
+int gxfb_powerup(struct fb_info *info)
+{
+	struct geodefb_par *par = info->par;
+
 	writel(gx_pm_regs[DC_DCFG], par->dc_regs + DC_DISPLAY_CFG);
 
 	/* Do this one last because it will turn on the FIFO which will start the line count */
@@ -423,5 +433,6 @@ struct geode_vid_ops gx_vid_ops = {
 /* We define these as special hooks for the DCON driver to hook into */
 
 EXPORT_SYMBOL(gxfb_powerdown);
+EXPORT_SYMBOL(gxfb_pre_powerup);
 EXPORT_SYMBOL(gxfb_powerup);
 

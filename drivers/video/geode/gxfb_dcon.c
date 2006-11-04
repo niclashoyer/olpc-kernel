@@ -78,6 +78,7 @@ static int dcon_switched;
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
 extern int gxfb_powerdown(struct fb_info *info);
+extern int gxfb_pre_powerup(struct fb_info *info);
 extern int gxfb_powerup(struct fb_info *info);
 
 extern int (*gxfb_ioctl_func)(struct fb_info *, unsigned int, unsigned long);
@@ -162,6 +163,8 @@ static int dcon_set_source(int arg)
 	if (arg == DCON_SOURCE_CPU) {
 
 		/* FIXME:  Set the task uninterruptable for this bit? */
+		/* Prepare to turn on the graphics engine */
+		gxfb_pre_powerup(fbinfo);
 
 		/* Enable the scanline interrupt bit */
 		dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT);
@@ -591,10 +594,12 @@ static int dcon_interrupt(int irq, void *id, struct pt_regs *regs)
 	outl(1 << 7, gpio_base + GPIOx_NEGEDGE_STS);
 
 	if (dconstat == 2 || dconstat == 1) {
+#if 0
 		if (dconstat == 2)
 			printk("IRQ - switch to DCON mode\n");
 		else
 			printk("IRQ - switch to CPU mode\n");
+#endif
 
 		dcon_switched = 1;
 		wake_up(&dcon_wait_queue);

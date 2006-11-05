@@ -7,8 +7,9 @@ usb8xxx-objs := wlan_main.o wlan_fw.o wlan_wext.o \
 		wlan_ioctl.o wlan_debugfs.o	  \
 		wlan_ethtool.o
 
+EXTRA_CFLAGS += -DDEBUG_LEVEL2
 ifeq ($(CONFIG_LIBERTAS_USB_DEBUG), y)
-EXTRA_CFLAGS = -DDEBUG_LEVEL4 -DPROC_DEBUG
+EXTRA_CFLAGS += -DDEBUG_LEVEL4 -DPROC_DEBUG
 endif
 
 

@@ -115,7 +115,7 @@ Change log:
 #endif
 
 #ifdef	DEBUG_LEVEL2
-#define	PRINTM_FATAL(msg...)	printk(KERN_DEBUG msg)
+#define	PRINTM_FATAL(msg...)	printk(KERN_INFO msg)
 #ifndef DEBUG_LEVEL1
 #define	DEBUG_LEVEL1
 #endif

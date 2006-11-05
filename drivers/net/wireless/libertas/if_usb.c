@@ -225,6 +225,21 @@ static int if_usb_probe(struct usb_interface *intf,
 		}
 	}
 
+	/* It can't just be '< 0x3104' because sometimes after you
+	   unload and reload the driver a few times it ends up saying
+	   0x3006 */
+	if (udev->descriptor.bcdDevice == 0x3102
+#ifdef SUPPORT_BOOT_COMMAND
+	    && UpdateStorage.u8DriverFunctionActive == DRIVER_NORMAL
+#endif
+	    ) {
+		printk("Boot2 firmware too old (%X).\n",
+		       udev->descriptor.bcdDevice);
+		LEAVE();
+		return -EINVAL;
+	}
+
+
 	if (!if_usb_table[i].idVendor) {
 		PRINTM(INFO, "Discard the Probe request\n");
 		PRINTM(INFO, "VID = 0x%X PID = 0x%X\n",

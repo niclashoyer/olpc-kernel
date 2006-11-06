@@ -3,7 +3,7 @@
  * @brief This file contains the function prototypes, data structure 
  * and defines for all the host/station commands
  *
- * (c) Copyright © 2003-2006, Marvell International Ltd. 
+ * (c) Copyright Â© 2003-2006, Marvell International Ltd. 
  * All Rights Reserved
  *
  * This software file (the "File") is distributed by Marvell International 

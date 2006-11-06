@@ -1,7 +1,7 @@
 /** @file wlan_types.h
   * @brief This header file contains definition for global types
   *
-  * (c) Copyright © 2003-2006, Marvell International Ltd. 
+  * (c) Copyright Â© 2003-2006, Marvell International Ltd. 
   * All Rights Reserved
   *
   * This software file (the "File") is distributed by Marvell International 

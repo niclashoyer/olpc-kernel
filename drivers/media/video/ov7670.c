@@ -1,7 +1,9 @@
 /*
- * A newly reworked OmniVision 7670 sensor driver.
+ * A V4L2 driver for OmniVision OV7670 cameras.
  *
- * Copyright 2006 One Laptop Per Child Association, Inc.
+ * Copyright 2006 One Laptop Per Child Association, Inc.  Written
+ * by Jonathan Corbet with substantial inspiration from Mark
+ * McClelland's ovcamchip code.
  *
  * This file may be distributed under the terms of the GNU General
  * Public License, version 2.
@@ -372,6 +374,8 @@ static int ov7670_write(struct i2c_client *c, unsigned char reg,
 	return i2c_smbus_write_byte_data(c, reg, value);
 }
 
+#if 0 /* Not currently used, but maybe should be  */
+
 static int ov7670_write_mask(struct i2c_client *c, unsigned char reg,
 		unsigned char value, unsigned char mask)
 {
@@ -392,6 +396,8 @@ static int ov7670_write_mask(struct i2c_client *c, unsigned char reg,
 	} while (ret < 0 && ++tries < 3);
 	return ret;
 }
+
+#endif
 
 /*
  * Write a list of register settings; ff/ff stops the process.
@@ -928,7 +934,7 @@ static int ov7670_attach(struct i2c_adapter *adapter)
 	/*
 	 * For now: only deal with adapters we recognize.
 	 */
-	if (adapter->id != I2C_HW_SMBUS_M88ALP01)
+	if (adapter->id != I2C_HW_SMBUS_CAFE)
 		return -ENODEV;
 
 	printk(KERN_ERR "ov7670 accepting\n");

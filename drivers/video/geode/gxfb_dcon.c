@@ -36,6 +36,10 @@ module_param(resumeline, int, 0444);
 static int noinit;
 module_param(noinit, int, 0444);
 
+/* Default off since it doesn't work on DCON ASIC in B-test OLPC board */
+static int useaa;
+module_param(useaa, int, 0444);
+
 /* ioctl() defines */
 
 #define DCONIOC_SOURCE		_IOW('d', 0, int)
@@ -139,7 +143,9 @@ static int dcon_set_output(int arg)
 	}
 	else {
 		dcon_disp_mode &= ~(MODE_MONO_LUMA);
-		dcon_disp_mode |= (MODE_CSWIZZLE | MODE_COL_AA);
+		dcon_disp_mode |= MODE_CSWIZZLE;
+		if (useaa)
+			dcon_disp_mode |= MODE_COL_AA;
 	}
 
 	dcon_write(DCON_REG_MODE, dcon_disp_mode);
@@ -472,7 +478,9 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		/* Colour swizzle, AA, no passthrough, backlight */
 
 		dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE |
-			MODE_CSWIZZLE | MODE_COL_AA;
+			MODE_CSWIZZLE;
+		if (useaa)
+			dcon_disp_mode |= MODE_COL_AA;
 
 		i2c_smbus_write_word_data(client, DCON_REG_MODE,
 					  dcon_disp_mode);

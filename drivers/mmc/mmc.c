@@ -969,7 +969,14 @@ static void mmc_process_ext_csds(struct mmc_host *host)
 	 * As the ext_csd is so large and mostly unused, we don't store the
 	 * raw block in mmc_card.
 	 */
-	u8 ext_csd[512];
+	u8 *ext_csd;
+	ext_csd = kmalloc(512, GFP_KERNEL);
+	if (!ext_csd) {
+		printk("%s: could not allocate a buffer to receive the ext_csd."
+		       "mmc v4 cards will be treated as v3.\n",
+			mmc_hostname(host));
+		return;
+	}
 
 	list_for_each_entry(card, &host->cards, node) {
 		if (card->state & (MMC_STATE_DEAD|MMC_STATE_PRESENT))
@@ -1006,7 +1013,7 @@ static void mmc_process_ext_csds(struct mmc_host *host)
 		mrq.cmd = &cmd;
 		mrq.data = &data;
 
-		sg_init_one(&sg, &ext_csd, 512);
+		sg_init_one(&sg, ext_csd, 512);
 
 		mmc_wait_for_req(host, &mrq);
 
@@ -1072,6 +1079,8 @@ static void mmc_process_ext_csds(struct mmc_host *host)
 
 		host->ios.bus_width = MMC_BUS_WIDTH_4;
 	}
+
+	kfree(ext_csd);
 
 	mmc_deselect_cards(host);
 }

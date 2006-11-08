@@ -360,7 +360,7 @@ int gxfb_pre_powerup(struct fb_info *info)
 	writel(gx_pm_regs[VC_DCFG], par->vid_regs + GX_DCFG);
 	writel(gx_pm_regs[VC_FP_PM], par->vid_regs + GX_FP_PM);	
 
-	msleep(50);
+	msleep(64);
 	return 0;
 }
 

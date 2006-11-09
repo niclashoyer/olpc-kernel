@@ -828,7 +828,7 @@ static int reset_device(wlan_private *priv)
 		outb(inb(0x383) | 0x40, 0x383); 
 		
 		printk(KERN_CRIT "Resetting OLPC wireless...\n");
-		msleep(500);
+		msleep(100);
 
 		/* Disable output */
 		outb(0xfc, 0x381);

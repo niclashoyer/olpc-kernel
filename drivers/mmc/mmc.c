@@ -1404,13 +1404,9 @@ static void mmc_setup(struct mmc_host *host)
 
 	if (host->mode == MMC_MODE_SD) {
 		mmc_read_scrs(host);
-<<<<<<< .merge_file_cRaQKt
-	else
-		mmc_process_ext_csds(host);
-=======
 		mmc_read_switch_caps(host);
-	}
->>>>>>> .merge_file_ahddil
+	} else
+		mmc_process_ext_csds(host);
 }
 
 

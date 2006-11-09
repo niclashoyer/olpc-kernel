@@ -69,7 +69,7 @@ MODULE_PARM_DESC(alloc_bufs_at_load,
 		"those buffers, but at the cost of nailing down the memory from "
 		"the outset.");
 
-static int n_dma_bufs = 3; 
+static int n_dma_bufs = 3;
 module_param(n_dma_bufs, uint, 0644);
 MODULE_PARM_DESC(n_dma_bufs,
 		"The number of DMA buffers to allocate.  Can be either two "
@@ -81,7 +81,7 @@ MODULE_PARM_DESC(dma_buf_size,
 		"The size of the allocated DMA buffers.  If actual operating "
 		"parameters require larger buffers, an attempt to reallocate "
 		"will be made.");
-		
+
 static int min_buffers = 1;
 module_param(min_buffers, uint, 0644);
 MODULE_PARM_DESC(min_buffers,
@@ -130,10 +130,10 @@ struct cafe_sio_buffer {
  */
 struct cafe_camera
 {
-	enum cafe_state state;  
+	enum cafe_state state;
 	unsigned long flags;   		/* Buffer status, mainly (dev_lock) */
 	int users;			/* How many open FDs */
-	struct file *owner;	 	/* Who has data access (v4l2) */
+	struct file *owner;		/* Who has data access (v4l2) */
 
 	/*
 	 * Subsystem structures.
@@ -161,12 +161,12 @@ struct cafe_camera
 	struct cafe_sio_buffer *sb_bufs; /* The array of housekeeping structs */
 	struct list_head sb_avail;	/* Available for data (we own) (dev_lock) */
 	struct list_head sb_full;	/* With data (user space owns) (dev_lock) */
-	struct tasklet_struct s_tasklet; 
+	struct tasklet_struct s_tasklet;
 
 	/* Current operating parameters */
 	enum v4l2_chip_ident sensor_type;		/* Currently ov7670 only */
 	struct v4l2_pix_format pix_format;
-	
+
 	/* Locks */
 	struct mutex s_mutex; /* Access to this structure */
 	spinlock_t dev_lock;  /* Access to device */
@@ -197,9 +197,9 @@ struct cafe_camera
 static void cafe_reset_buffers(struct cafe_camera *cam)
 {
 	int i;
-	
+
 	cam->next_buf = -1;
-	for (i = 0; i < cam->nbufs; i++) 
+	for (i = 0; i < cam->nbufs; i++)
 		clear_bit(i, &cam->flags);
 	cam->specframes = 0;
 }
@@ -255,7 +255,7 @@ static void cafe_remove_dev(struct cafe_camera *cam)
 static struct cafe_camera *cafe_find_dev(int minor)
 {
 	struct cafe_camera *cam;
-	
+
 	mutex_lock(&cafe_dev_list_lock);
 	list_for_each_entry(cam, &cafe_dev_list, dev_list) {
 		if (cam->v4ldev.minor == minor)
@@ -266,12 +266,12 @@ static struct cafe_camera *cafe_find_dev(int minor)
 	mutex_unlock(&cafe_dev_list_lock);
 	return cam;
 }
-	
+
 
 static struct cafe_camera *cafe_find_by_pdev(struct pci_dev *pdev)
 {
 	struct cafe_camera *cam;
-	
+
 	mutex_lock(&cafe_dev_list_lock);
 	list_for_each_entry(cam, &cafe_dev_list, dev_list) {
 		if (cam->pdev == pdev)
@@ -282,7 +282,7 @@ static struct cafe_camera *cafe_find_by_pdev(struct pci_dev *pdev)
 	mutex_unlock(&cafe_dev_list_lock);
 	return cam;
 }
-	
+
 
 /* ------------------------------------------------------------------------ */
 /*
@@ -374,7 +374,7 @@ static int cafe_smbus_write_data(struct cafe_camera *cam,
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	rval = cafe_reg_read(cam, REG_TWSIC1);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
-	
+
 	if (rval & TWSIC1_WSTAT) {
 		cam_err(cam, "SMBUS write (%02x/%02x/%02x) timed out\n", addr,
 				command, value);
@@ -433,7 +433,7 @@ static int cafe_smbus_read_data(struct cafe_camera *cam,
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	rval = cafe_reg_read(cam, REG_TWSIC1);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
-	
+
 	if (rval & TWSIC1_ERROR) {
 		cam_err(cam, "SMBUS read (%02x/%02x) error\n", addr, command);
 		return -EIO;
@@ -457,7 +457,7 @@ static int cafe_smbus_xfer(struct i2c_adapter *adapter, u16 addr,
 {
 	struct cafe_camera *cam = i2c_get_adapdata(adapter);
 	int ret = -EINVAL;
-	
+
 	/*
 	 * Refuse to talk to anything but OV cam chips.  We should
 	 * never even see an attempt to do so, but one never knows.
@@ -492,7 +492,7 @@ static int cafe_smbus_xfer(struct i2c_adapter *adapter, u16 addr,
 static void cafe_smbus_enable_irq(struct cafe_camera *cam)
 {
 	unsigned long flags;
-	
+
 	spin_lock_irqsave(&cam->dev_lock, flags);
 	cafe_reg_set_bit(cam, REG_IRQMASK, TWSIIRQS);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
@@ -511,6 +511,8 @@ static struct i2c_algorithm cafe_smbus_algo = {
 
 /* Somebody is on the bus */
 static int cafe_cam_init(struct cafe_camera *cam);
+static void cafe_ctlr_stop_dma(struct cafe_camera *cam);
+static void cafe_ctlr_power_down(struct cafe_camera *cam);
 
 static int cafe_smbus_attach(struct i2c_client *client)
 {
@@ -531,8 +533,13 @@ static int cafe_smbus_detach(struct i2c_client *client)
 {
 	struct cafe_camera *cam = i2c_get_adapdata(client->adapter);
 
-	if (cam->sensor == client)
+	if (cam->sensor == client) {
+		cafe_ctlr_stop_dma(cam);
+		cafe_ctlr_power_down(cam);
+		cam_err(cam, "lost the sensor!\n");
 		cam->sensor = NULL;  /* Bummer, no camera */
+		cam->state = S_NOTREADY;
+	}
 	return 0;
 }
 
@@ -589,7 +596,7 @@ static void cafe_ctlr_dma(struct cafe_camera *cam)
 		cafe_reg_set_bit(cam, REG_CTRL1, C1_TWOBUFS);
 	cafe_reg_write(cam, REG_UBAR, 0); /* 32 bits only for now */
 }
-			
+
 static void cafe_ctlr_image(struct cafe_camera *cam)
 {
 	int imgsz;
@@ -606,13 +613,13 @@ static void cafe_ctlr_image(struct cafe_camera *cam)
 	 * Tell the controller about the image format we are using.
 	 */
 	switch (cam->pix_format.pixelformat) {
-    	case V4L2_PIX_FMT_YUYV:
+	case V4L2_PIX_FMT_YUYV:
 	    cafe_reg_write_mask(cam, REG_CTRL0,
 			    C0_DF_YUV|C0_YUV_PACKED|C0_YUVE_YUYV,
 			    C0_DF_MASK);
 	    break;
 
-    	/*
+	/*
 	 * For "fake rgb32" get the image pitch right.
 	 */
 	case V4L2_PIX_FMT_RGB32:
@@ -621,12 +628,12 @@ static void cafe_ctlr_image(struct cafe_camera *cam)
 	    imgsz = ((fmt->height << IMGSZ_V_SHIFT) & IMGSZ_V_MASK) |
 		    ((fmt->bytesperline/2) & IMGSZ_H_MASK);
 	    cafe_reg_write(cam, REG_IMGSIZE, imgsz);
-    	    /* fall into ... */
+	    /* fall into ... */
 	case V4L2_PIX_FMT_RGB444:
 	    cafe_reg_write_mask(cam, REG_CTRL0,
 			    C0_DF_RGB|C0_RGBF_444|C0_RGB4_XRGB,
 			    C0_DF_MASK);
-    		/* Alpha value? */
+		/* Alpha value? */
 	    break;
 
 	case V4L2_PIX_FMT_RGB565:
@@ -717,7 +724,7 @@ static void cafe_ctlr_init(struct cafe_camera *cam)
 	cafe_reg_write(cam, REG_GL_CSR, GCSR_CCIC_EN|GCSR_SRC|GCSR_MRC);
 	cafe_reg_set_bit(cam, REG_GL_IMASK, GIMSK_CCIC_EN);
 	/*
-	 * Make sure it's not powered down. 
+	 * Make sure it's not powered down.
 	 */
 	cafe_reg_clear_bit(cam, REG_CTRL1, C1_PWRDWN);
 	/*
@@ -757,7 +764,7 @@ static void cafe_ctlr_stop_dma(struct cafe_camera *cam)
 	mdelay(1);
 	wait_event_timeout(cam->iowait,
 			!test_bit(CF_DMA_ACTIVE, &cam->flags), HZ);
-	if (test_bit(CF_DMA_ACTIVE, &cam->flags)) 
+	if (test_bit(CF_DMA_ACTIVE, &cam->flags))
 		cam_err(cam, "Timeout waiting for DMA to end\n");
 		/* This would be bad news - what now? */
 	spin_lock_irqsave(&cam->dev_lock, flags);
@@ -780,7 +787,7 @@ static void cafe_ctlr_power_up(struct cafe_camera *cam)
 	 * wiring).  Control 0 is reset - set to 1 to operate.
 	 * Control 1 is power down, set to 0 to operate.
 	 */
-	cafe_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN|GPR_C1);
+	cafe_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN); /* pwr up, reset */
 	mdelay(1); /* Marvell says 1ms will do it */
 	cafe_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN|GPR_C0);
 	mdelay(1); /* Enough? */
@@ -795,7 +802,7 @@ static void cafe_ctlr_power_down(struct cafe_camera *cam)
 	cafe_reg_write(cam, REG_GPR, GPR_C1EN|GPR_C0EN|GPR_C1);
 	cafe_reg_set_bit(cam, REG_CTRL1, C1_PWRDWN);
 	spin_unlock_irqrestore(&cam->dev_lock, flags);
-}	
+}
 
 /* -------------------------------------------------------------------- */
 /*
@@ -872,12 +879,12 @@ static int cafe_cam_configure(struct cafe_camera *cam)
 {
 	struct v4l2_format fmt;
 	int ret, zero = 0;
-	
+
 	if (cam->state != S_IDLE)
 		return -EINVAL;
 	fmt.fmt.pix = cam->pix_format;
 	ret = __cafe_cam_cmd(cam, VIDIOC_INT_INIT, &zero);
-	if (ret == 0) 
+	if (ret == 0)
 		ret = __cafe_cam_cmd(cam, VIDIOC_S_FMT, &fmt);
 	/*
 	 * OV7670 does weird things if flip is set *before* format...
@@ -900,7 +907,7 @@ static int cafe_alloc_dma_bufs(struct cafe_camera *cam, int loadtime)
 	int i;
 
 	cafe_set_config_needed(cam, 1);
-	if (loadtime) 
+	if (loadtime)
 		cam->dma_buf_size = dma_buf_size;
 	else {
 		cam->dma_buf_size = cam->pix_format.sizeimage;
@@ -940,7 +947,7 @@ static int cafe_alloc_dma_bufs(struct cafe_camera *cam, int loadtime)
 	}
 	return 0;
 }
-		
+
 static void cafe_free_dma_bufs(struct cafe_camera *cam)
 {
 	int i;
@@ -963,7 +970,7 @@ static void cafe_free_dma_bufs(struct cafe_camera *cam)
  */
 
 /*
- * Read an image from the device. 
+ * Read an image from the device.
  */
 static ssize_t cafe_deliver_buffer(struct cafe_camera *cam,
 		char __user *buffer, size_t len, loff_t *pos)
@@ -988,11 +995,11 @@ static ssize_t cafe_deliver_buffer(struct cafe_camera *cam,
 
 	if (len > cam->pix_format.sizeimage)
 		len = cam->pix_format.sizeimage;
-	if (copy_to_user(buffer, cam->dma_bufs[bufno], len)) 
+	if (copy_to_user(buffer, cam->dma_bufs[bufno], len))
 		return -EFAULT;
 	(*pos) += len;
 	return len;
-}	
+}
 
 /*
  * Get everything ready, and start grabbing frames.
@@ -1001,12 +1008,12 @@ static int cafe_read_setup(struct cafe_camera *cam, enum cafe_state state)
 {
 	int ret;
 	unsigned long flags;
-	
+
 	/*
 	 * Configuration.  If we still don't have DMA buffers,
 	 * make one last, desperate attempt.
 	 */
-	if (cam->nbufs == 0) 
+	if (cam->nbufs == 0)
 		if (cafe_alloc_dma_bufs(cam, 0))
 			return -ENOMEM;
 
@@ -1035,7 +1042,7 @@ static ssize_t cafe_v4l_read(struct file *filp,
 {
 	struct cafe_camera *cam = filp->private_data;
 	int ret;
-	
+
 	/*
 	 * Perhaps we're in speculative read mode and already
 	 * have data?
@@ -1155,7 +1162,7 @@ static int cafe_vidioc_streamoff(struct file *filp, void *priv,
 static int cafe_setup_siobuf(struct cafe_camera *cam, int index)
 {
 	struct cafe_sio_buffer *buf = cam->sb_bufs + index;
-	
+
 	INIT_LIST_HEAD(&buf->list);
 	buf->v4lbuf.length = PAGE_ALIGN(cam->pix_format.sizeimage);
 	buf->buffer = vmalloc_user(buf->v4lbuf.length);
@@ -1438,7 +1445,7 @@ static int cafe_v4l_mmap(struct file *filp, struct vm_area_struct *vma)
 	mutex_unlock(&cam->s_mutex);
 	return ret;
 }
-	
+
 
 
 static int cafe_v4l_open(struct inode *inode, struct file *filp)
@@ -1466,7 +1473,7 @@ static int cafe_v4l_open(struct inode *inode, struct file *filp)
 static int cafe_v4l_release(struct inode *inode, struct file *filp)
 {
 	struct cafe_camera *cam = filp->private_data;
-	
+
 	mutex_lock(&cam->s_mutex);
 	(cam->users)--;
 	if (filp == cam->owner) {
@@ -1500,7 +1507,7 @@ static int cafe_vidioc_queryctrl(struct file *filp, void *priv,
 {
 	struct cafe_camera *cam = filp->private_data;
 	int ret;
-	
+
 	mutex_lock(&cam->s_mutex);
 	ret = __cafe_cam_cmd(cam, VIDIOC_QUERYCTRL, qc);
 	mutex_unlock(&cam->s_mutex);
@@ -1513,7 +1520,7 @@ static int cafe_vidioc_g_ctrl(struct file *filp, void *priv,
 {
 	struct cafe_camera *cam = filp->private_data;
 	int ret;
-	
+
 	mutex_lock(&cam->s_mutex);
 	ret = __cafe_cam_cmd(cam, VIDIOC_G_CTRL, ctrl);
 	mutex_unlock(&cam->s_mutex);
@@ -1526,7 +1533,7 @@ static int cafe_vidioc_s_ctrl(struct file *filp, void *priv,
 {
 	struct cafe_camera *cam = filp->private_data;
 	int ret;
-	
+
 	mutex_lock(&cam->s_mutex);
 	ret = __cafe_cam_cmd(cam, VIDIOC_S_CTRL, ctrl);
 	mutex_unlock(&cam->s_mutex);
@@ -1642,7 +1649,7 @@ static int cafe_vidioc_g_fmt_cap(struct file *filp, void *priv,
 		struct v4l2_format *f)
 {
 	struct cafe_camera *cam = priv;
-	
+
 	f->fmt.pix = cam->pix_format;
 	return 0;
 }
@@ -1846,7 +1853,7 @@ static void cafe_frame_complete(struct cafe_camera *cam, int frame)
 	 * Basic frame housekeeping.
 	 */
 	if (test_bit(frame, &cam->flags) && printk_ratelimit())
-		cam_err(cam, "Frame overrun on %d, frames lost\n", frame);		
+		cam_err(cam, "Frame overrun on %d, frames lost\n", frame);
 	set_bit(frame, &cam->flags);
 	clear_bit(CF_DMA_ACTIVE, &cam->flags);
 	if (cam->next_buf < 0)
@@ -1862,7 +1869,7 @@ static void cafe_frame_complete(struct cafe_camera *cam, int frame)
 		cam->specframes = 0;
 		wake_up(&cam->iowait);
 		break;
-		
+
 	/*
 	 * If we are already doing speculative reads, and nobody is
 	 * reading them, just stop.
@@ -1994,7 +2001,7 @@ static ssize_t cafe_dfs_read_regs(struct file *file,
 	return simple_read_from_buffer(buf, count, ppos, cafe_debug_buf,
 			s - cafe_debug_buf);
 }
-		
+
 static struct file_operations cafe_dfs_reg_ops = {
 	.owner = THIS_MODULE,
 	.read = cafe_dfs_read_regs,
@@ -2185,7 +2192,7 @@ static void cafe_shutdown(struct cafe_camera *cam)
 	video_unregister_device(&cam->v4ldev);
 	/* kfree(cam); done in v4l_release () */
 }
-		
+
 
 static void cafe_pci_remove(struct pci_dev *pdev)
 {

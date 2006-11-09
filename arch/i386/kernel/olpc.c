@@ -25,6 +25,8 @@ static void olpc_power_off(void)
 }
 
 
+int machine_is_olpc;
+EXPORT_SYMBOL_GPL(machine_is_olpc);
 
 int olpc_dcon_present = -1;
 module_param(olpc_dcon_present, int, 0444);
@@ -42,20 +44,18 @@ static int __init olpc_init(void)
 	unsigned char *romsig;
 
 	romsig = ioremap(0xffffffc0, 16);
-	if (!romsig) {
-		printk(KERN_INFO "Failed to map BIOS. Assuming not OLPC\n");
+	if (!romsig)
 		return 0;
-	}
-	if (strncmp(romsig, "CL1   Q", 7)) {
-		printk("Board signature doesn't match. Assuming not OLPC\n");
-		goto unmap;
-	}
-	if (strncmp(romsig+6, romsig+13, 3)) {
-		printk("OLPC BIOS signature looks invalid. Assuming not OLPC\n");
-		goto unmap;
-	}
-	printk("OLPC board with OpenFirmware: %.16s\n", romsig);
 
+	if (strncmp(romsig, "CL1   Q", 7))
+		goto unmap;
+	if (strncmp(romsig+6, romsig+13, 3)) {
+		printk(KERN_INFO "OLPC BIOS signature looks invalid. Assuming not OLPC\n");
+		goto unmap;
+	}
+	printk(KERN_INFO "OLPC board with OpenFirmware: %.16s\n", romsig);
+
+	machine_is_olpc = 1;
 	pm_power_off = olpc_power_off;
 
 	/* Read the DCON present bit in the CMOS and set the flag accordingly */

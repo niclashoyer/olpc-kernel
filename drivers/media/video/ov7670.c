@@ -179,7 +179,7 @@ static struct regval_list ov7670_default_regs[] = {
  *              2 = 20fps
  *              1 = 30fps
  */
-	{ REG_CLKRC, 0x1 },	/* OV: clock scale (15 fps) */
+	{ REG_CLKRC, 0x1 },	/* OV: clock scale (30 fps) */
 	{ REG_TSLB,  0x04 },	/* OV */
 	{ REG_COM7, 0 },	/* VGA */
 	/*
@@ -195,7 +195,7 @@ static struct regval_list ov7670_default_regs[] = {
 	{ 0x70, 0x3a },		{ 0x71, 0x35 },
 	{ 0x72, 0x11 },		{ 0x73, 0xf0 },
 	{ 0xa2, 0x02 },		{ REG_COM10, 0x0 },
-	
+
 	/* Gamma curve values */
 	{ 0x7a, 0x20 },		{ 0x7b, 0x10 },
 	{ 0x7c, 0x1e },		{ 0x7d, 0x35 },
@@ -220,7 +220,7 @@ static struct regval_list ov7670_default_regs[] = {
 	{ REG_HAECC5, 0xf0 },	{ REG_HAECC6, 0x90 },
 	{ REG_HAECC7, 0x94 },
 	{ REG_COM8, COM8_FASTAEC|COM8_AECSTEP|COM8_BFILT|COM8_AGC|COM8_AEC },
-	
+
 	/* Almost all of these are magic "reserved" values.  */
 	{ REG_COM5, 0x61 },	{ REG_COM6, 0x4b },
 	{ 0x16, 0x02 },		{ REG_MVFP, 0x07|MVFP_MIRROR },
@@ -256,7 +256,7 @@ static struct regval_list ov7670_default_regs[] = {
 	{ 0x51, 0 },		{ 0x52, 0x22 },
 	{ 0x53, 0x5e },		{ 0x54, 0x80 },
 	{ 0x58, 0x9e },
-	
+
 	{ REG_COM16, COM16_AWBGAIN },	{ REG_EDGE, 0 },
 	{ 0x75, 0x05 },		{ 0x76, 0xe1 },
 	{ 0x4c, 0 },		{ 0x77, 0x01 },
@@ -285,10 +285,6 @@ static struct regval_list ov7670_default_regs[] = {
 	{ 0x79, 0x03 },		{ 0xc8, 0x40 },
 	{ 0x79, 0x05 },		{ 0xc8, 0x30 },
 	{ 0x79, 0x26 },
-
-	/* Not sure if these should be here */
-	{ 0xf1, 0x10 },		{ 0x0f, 0x1d },
-	{ 0x0f, 0x1f },
 
 	{ 0xff, 0xff },	/* END MARKER */
 };
@@ -489,6 +485,7 @@ static struct ov7670_format_struct {
 		.pixelformat	= V4L2_PIX_FMT_RGB565,
 		.regs		= ov7670_fmt_rgb565,
 	},
+#if 0
 	/*
 	 * Pretend we do RGB32.  This is here on the assumption that the
 	 * upper layer will reformat RGB444 appropriately.
@@ -501,6 +498,7 @@ static struct ov7670_format_struct {
 		.pixelformat	= V4L2_PIX_FMT_RGB32,
 		.regs		= ov7670_fmt_rgb444,
 	},
+#endif
 };
 #define N_OV7670_FMTS (sizeof(ov7670_formats)/sizeof(ov7670_formats[0]))
 
@@ -512,6 +510,33 @@ static struct ov7670_format_struct {
 /*
  * Then there is the issue of window sizes.  Try to capture the info here.
  */
+
+/*
+ * QCIF mode is done (by OV) in a very strange way - it actually looks like
+ * VGA with weird scaling options - they do *not* use the canned QCIF mode
+ * which is allegedly provided by the sensor.  So here's the weird register
+ * settings.
+ */
+static struct regval_list ov7670_qcif_regs[] = {
+	{ REG_COM3, COM3_SCALEEN|COM3_DCWEN },
+	{ REG_COM3, COM3_DCWEN },
+	{ REG_COM14, COM14_DCWEN | 0x01},
+	{ 0x73, 0xf1 },
+	{ 0xa2, 0x52 },
+	{ 0x7b, 0x1c },
+	{ 0x7c, 0x28 },
+	{ 0x7d, 0x3c },
+	{ 0x7f, 0x69 },
+	{ REG_COM9, 0x38 },
+	{ 0xa1, 0x0b },
+	{ 0x74, 0x19 },
+	{ 0x9a, 0x80 },
+	{ 0x43, 0x14 },
+	{ REG_RED, 0x60 },
+	{ REG_COM13, 0xc0 },
+	{ 0xff, 0xff },
+};
+
 static struct ov7670_win_size {
 	int	width;
 	int	height;
@@ -520,6 +545,7 @@ static struct ov7670_win_size {
 	int	hstop;		/* that they do not always make complete */
 	int	vstart;		/* sense to humans, but evidently the sensor */
 	int	vstop;		/* will do the right thing... */
+	struct regval_list *regs; /* Regs to tweak */
 /* h/vref stuff */
 } ov7670_win_sizes[] = {
 	/* VGA */
@@ -531,6 +557,7 @@ static struct ov7670_win_size {
 		.hstop		=  14,		/* Omnivision */
 		.vstart		=  10,
 		.vstop		= 490,
+		.regs 		= NULL,
 	},
 	/* CIF */
 	{
@@ -541,6 +568,7 @@ static struct ov7670_win_size {
 		.hstop		=  90,
 		.vstart		=  14,
 		.vstop		= 494,
+		.regs 		= NULL,
 	},
 	/* QVGA */
 	{
@@ -551,19 +579,19 @@ static struct ov7670_win_size {
 		.hstop		=  20,
 		.vstart		=  14,
 		.vstop		= 494,
+		.regs 		= NULL,
 	},
-#if 0 /* Does not work at all yet */
 	/* QCIF */
 	{
 		.width		= QCIF_WIDTH,
 		.height		= QCIF_HEIGHT,
-		.com7_bit	= COM7_FMT_QCIF,
-		.hstart		= 28,		/* Empirically determined */
+		.com7_bit	= COM7_FMT_VGA, /* see comment above */
+		.hstart		= 456,		/* Empirically determined */
 		.hstop		=  24,
 		.vstart		=  14,
 		.vstop		= 494,
+		.regs 		= ov7670_qcif_regs,
 	},
-#endif
 };
 
 #define N_WIN_SIZES (sizeof(ov7670_win_sizes)/sizeof(ov7670_win_sizes[0]))
@@ -604,7 +632,7 @@ static int ov7670_set_hw(struct i2c_client *client, int hstart, int hstop,
 static int ov7670_enum_fmt(struct i2c_client *c, struct v4l2_fmtdesc *fmt)
 {
 	struct ov7670_format_struct *ofmt;
-	
+
 	if (fmt->index >= N_OV7670_FMTS)
 		return -EINVAL;
 
@@ -643,10 +671,10 @@ static int ov7670_try_fmt(struct i2c_client *c, struct v4l2_format *fmt,
 	 * we support, but not below the smallest.
 	 */
 	for (wsize = ov7670_win_sizes; wsize < ov7670_win_sizes + N_WIN_SIZES;
-	     wsize++) 
+	     wsize++)
 		if (pix->width >= wsize->width && pix->height >= wsize->height)
 			break;
-	if (wsize > ov7670_win_sizes + N_WIN_SIZES)
+	if (wsize >= ov7670_win_sizes + N_WIN_SIZES)
 		wsize--;   /* Take the smallest one */
 	if (ret_wsize != NULL)
 		*ret_wsize = wsize;
@@ -660,7 +688,6 @@ static int ov7670_try_fmt(struct i2c_client *c, struct v4l2_format *fmt,
 		pix->bytesperline *= 2;
 	pix->sizeimage = pix->height*pix->bytesperline;
 	return 0;
-
 }
 
 /*
@@ -691,6 +718,9 @@ static int ov7670_s_fmt(struct i2c_client *c, struct v4l2_format *fmt)
 	ov7670_write_array(c, ovfmt->regs + 1);
 	ov7670_set_hw(c, wsize->hstart, wsize->hstop, wsize->vstart,
 			wsize->vstop);
+	ret = 0;
+	if (wsize->regs)
+		ret = ov7670_write_array(c, wsize->regs);
 	return 0;
 }
 
@@ -722,7 +752,7 @@ static int ov7670_t_brightness(struct i2c_client *client, unsigned char value)
 {
 	unsigned char com8;
 	int ret;
-	
+
 	ov7670_read(client, REG_COM8, &com8);
 	com8 &= ~COM8_AEC;
 	ov7670_write(client, REG_COM8, com8);
@@ -846,7 +876,7 @@ static struct ov7670_control {
 			.minimum = 0,
 			.maximum = 1,
 			.step = 1,
-			.default_value = 0, 
+			.default_value = 0,
 		},
 		.tweak = ov7670_t_vflip,
 		.query = ov7670_q_vflip,
@@ -859,7 +889,7 @@ static struct ov7670_control {
 			.minimum = 0,
 			.maximum = 1,
 			.step = 1,
-			.default_value = 0, 
+			.default_value = 0,
 		},
 		.tweak = ov7670_t_hflip,
 		.query = ov7670_q_hflip,
@@ -894,7 +924,7 @@ static int ov7670_g_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 	struct ov7670_control *octrl = ov7670_find_control(ctrl->id);
 	int ret;
 	unsigned char v;
-	
+
 	if (octrl == NULL)
 		return -EINVAL;
 	ret = octrl->query(client, &v);
@@ -908,7 +938,7 @@ static int ov7670_g_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 static int ov7670_s_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 {
 	struct ov7670_control *octrl = ov7670_find_control(ctrl->id);
-	
+
 	if (octrl == NULL)
 		return -EINVAL;
 	return octrl->tweak(client, ctrl->value);
@@ -929,7 +959,7 @@ static int ov7670_attach(struct i2c_adapter *adapter)
 {
 	int ret;
 	struct i2c_client *client;
-	
+
 	printk(KERN_ERR "ov7670 attach, id = %d\n", adapter->id);
 	/*
 	 * For now: only deal with adapters we recognize.
@@ -989,11 +1019,11 @@ static int ov7670_command(struct i2c_client *client, unsigned int cmd,
 	case VIDIOC_ENUM_FMT:
 		return ov7670_enum_fmt(client, (struct v4l2_fmtdesc *) arg);
 	case VIDIOC_TRY_FMT:
-	    	return ov7670_try_fmt(client, (struct v4l2_format *) arg, NULL, NULL);
+		return ov7670_try_fmt(client, (struct v4l2_format *) arg, NULL, NULL);
 	case VIDIOC_S_FMT:
 		return ov7670_s_fmt(client, (struct v4l2_format *) arg);
 	case VIDIOC_QUERYCTRL:
-	    	return ov7670_queryctrl(client, (struct v4l2_queryctrl *) arg);
+		return ov7670_queryctrl(client, (struct v4l2_queryctrl *) arg);
 	case VIDIOC_S_CTRL:
 		return ov7670_s_ctrl(client, (struct v4l2_control *) arg);
 	case VIDIOC_G_CTRL:

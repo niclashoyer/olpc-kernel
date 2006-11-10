@@ -70,11 +70,9 @@ static struct usb_device_id if_usb_table[] = {
 	{}	/* Terminating entry */
 };
 
-#ifdef SUPPORT_BOOT_COMMAND
 struct BootCMDStr       sBootCMD;
-extern struct StUpdateStorage UpdateStorage;
 int if_usb_issue_boot_command(wlan_private *priv, int iValue);
-#endif
+
 static int if_prog_firmware(wlan_private * priv);
 static void if_usb_receive(struct urb *urb, struct pt_regs *regs);
 static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs);
@@ -140,14 +138,7 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 	if (urb->status != 0) {
 		/* print the failure status number for debug */
 		PRINTM(FATAL, "URB in failure status\n");
-#ifdef SUPPORT_BOOT_COMMAND
-		if (cardp->BootCMDACK == 0) {
-			cardp->BootCMDACK = 1;
-			goto tx_exit;
-		}
-#endif
-
-		} else {
+	} else {
 		PRINTM(INFO, "URB status is successfull\n");
 		PRINTM(INFO, "Actual length transmitted %d\n",
 		       urb->actual_length);
@@ -156,13 +147,7 @@ static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
 			netif_wake_queue(dev);
 	}
 
-#ifdef SUPPORT_BOOT_COMMAND
-	if (cardp->BootCMDACK == 0) {
-		cardp->BootCMDACK = 1;
-		goto tx_exit;
-	}
-tx_exit:		
-#endif
+	cardp->BootCMDACK = 1;
 
 	LEAVE();
 	return;
@@ -311,13 +296,6 @@ static int if_usb_probe(struct usb_interface *intf,
 		}
 	}
 
-#ifdef SUPPORT_BOOT_COMMAND
-	if (UpdateStorage.u8DriverFunctionActive 
-			== DRIVER_ONLY_UPDATE_STORAGE) {
-		us_start(usb_cardp);
-		goto register_usb;
-	}
-#endif 
 
 	/* At this point wlan_add_card() will be called.  Don't worry
 	 * about keeping pwlanpriv around since it will be set on our
@@ -327,9 +305,6 @@ static int if_usb_probe(struct usb_interface *intf,
 		goto dealloc;
 	}
 
-#ifdef SUPPORT_BOOT_COMMAND
-register_usb:
-#endif
 	usb_get_dev(udev);
 	usb_set_intfdata(intf, usb_cardp);
 	LEAVE();
@@ -362,13 +337,6 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	wlan_adapter *Adapter = NULL;
 
 	ENTER();
-
-#ifdef SUPPORT_BOOT_COMMAND
-	if (UpdateStorage.u8DriverFunctionActive != DRIVER_NORMAL) {
-		us_usb_disconnect(intf);
-		goto out;
-	}
-#endif
 
 	/* priv will only be allocated during normal operation,
 	 * but NOT doing a Boot2 firmware update.
@@ -845,12 +813,6 @@ int *libertas_sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove rem
 {
 	ENTER();
 
-#ifdef SUPPORT_BOOT_COMMAND
-	if (us_prob() == WLAN_STATUS_FAILURE) {
-		return NULL;
-	}
-#endif
-
 	wlan_card_add_cb = (usb_notifier_fn_add) add;
 	wlan_card_remove_cb = (usb_notifier_fn_remove) remove;
 
@@ -874,22 +836,8 @@ void libertas_sbi_unregister(void)
 {
 	ENTER();
 
-#ifdef SUPPORT_BOOT_COMMAND
-	us_close();
-
-	if (UpdateStorage.u8DriverFunctionActive == DRIVER_ONLY_UPDATE_STORAGE) {
-		/* API unregisters thedriver from USB subsystem */
-		PRINTM(INFO, ">>> sbi_unregister:Driver Function = DRIVER_ONLY_UPDATE_STORAGE\n");
-		goto usb_deregister_entry;
-	}
-#endif
-
 	wlan_card_add_cb = NULL;
 	wlan_card_remove_cb = NULL;
-
-#ifdef SUPPORT_BOOT_COMMAND
-usb_deregister_entry:
-#endif
 
 	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);

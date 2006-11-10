@@ -1701,9 +1701,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	}
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-	LEAVE();
-	return ret;
-
 done:
 	LEAVE();
 	return ret;

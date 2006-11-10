@@ -34,6 +34,7 @@ Change log:
 #ifndef __HOSTCMD__H
 #define __HOSTCMD__H
 
+#include <linux/wireless.h>
 #include "wlan_11d.h"
 #include "wlan_types.h"
 
@@ -199,7 +200,7 @@ struct WLAN_802_11_SSID {
 	u32 SsidLength;
 
 	/* SSID information field */
-	u8 Ssid[WLAN_MAX_SSID_LENGTH];
+	u8 Ssid[IW_ESSID_MAX_SIZE];
 };
 
 struct WPA_SUPPLICANT {

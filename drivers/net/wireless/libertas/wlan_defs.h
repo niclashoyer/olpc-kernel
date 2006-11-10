@@ -341,7 +341,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define G_SUPPORTED_RATES		14
 
 #define	WLAN_SUPPORTED_RATES		14
-#define WLAN_MAX_SSID_LENGTH		32
 
 #define	MAX_LEDS			8
 

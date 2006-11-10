@@ -1021,6 +1021,7 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	int i = 0;
+	int reset_count = 10;
 
 	ENTER();
 
@@ -1060,7 +1061,8 @@ restart:
 
 	if (!cardp->FwDnldOver) {
 		PRINTM(FATAL, "Failed to load fw, resetting device!\n");
-		if (!usb_reset_device(cardp->udev)) {
+		reset_count--;
+		if (!usb_reset_device(cardp->udev) && reset_count >= 0) {
 			msleep(10);
 			reset_device(priv);
 			msleep(10);

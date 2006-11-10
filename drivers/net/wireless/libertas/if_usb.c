@@ -361,7 +361,6 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	usb_set_intfdata(intf, NULL);
 	usb_put_dev(interface_to_usbdev(intf));
 
-out:
 	LEAVE();
 	return;
 }

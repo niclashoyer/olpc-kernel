@@ -192,13 +192,13 @@ int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 
 #ifdef REASSOCIATION
 	// cancel re-association timer if there's one
-    del_timer(&Adapter->reassoc_timer);
+	del_timer(&Adapter->reassoc_timer);
 
 	if (down_interruptible(&Adapter->ReassocSem)) {
 		PRINTM(FATAL, "Acquire semaphore error, libertas_set_essid\n");
 		return -EBUSY;
 	}
-#endif				/* REASSOCIATION */
+#endif /* REASSOCIATION */
 
 	/*
 	 * WE-20 and earlier NULL pad the end of the SSID and increment
@@ -367,7 +367,7 @@ int libertas_set_wap(struct net_device *dev, struct iw_request_info *info,
 #ifdef REASSOCIATION
 	// cancel re-association timer if there's one
 	del_timer(&Adapter->reassoc_timer);
-#endif				/* REASSOCIATION */
+#endif /* REASSOCIATION */
 
 	if (!memcmp(bcast, awrq->sa_data, ETH_ALEN)) {
 		i = libertas_find_best_SSID_in_list(Adapter);
@@ -713,8 +713,8 @@ int libertas_idle_on(wlan_private * priv)
 
 	}
 #ifdef REASSOCIATION
-		del_timer(&Adapter->reassoc_timer);
-#endif				/* REASSOCIATION */
+	del_timer(&Adapter->reassoc_timer);
+#endif /* REASSOCIATION */
 
 	PRINTM(INFO, "\nwlanidle is on");
 

@@ -185,6 +185,7 @@ int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 	struct WLAN_802_11_SSID reqSSID;
+	int ssid_len = dwrq->length;
 	int i;
 
 	ENTER();
@@ -199,8 +200,16 @@ int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 	}
 #endif				/* REASSOCIATION */
 
+	/*
+	 * WE-20 and earlier NULL pad the end of the SSID and increment
+	 * SSID length so it can be used like a string.  WE-21 and later don't,
+	 * but some userspace tools aren't able to cope with the change.
+	 */
+	if ((ssid_len > 0) && (extra[ssid_len - 1] == '\0'))
+		ssid_len--;
+
 	/* Check the size of the string */
-	if (dwrq->length > IW_ESSID_MAX_SIZE + 1) {
+	if (ssid_len > IW_ESSID_MAX_SIZE) {
 		ret = -E2BIG;
 		goto setessid_ret;
 	}
@@ -218,8 +227,8 @@ int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
 		}
 	} else {
 		/* Set the SSID */
-		memcpy(reqSSID.Ssid, extra, dwrq->length);
-		reqSSID.SsidLength = dwrq->length - 1;
+		memcpy(reqSSID.Ssid, extra, ssid_len);
+		reqSSID.SsidLength = ssid_len;
 	}
 
 	PRINTM(INFO, "Requested new SSID = %s\n",

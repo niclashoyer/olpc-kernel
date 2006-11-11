@@ -95,6 +95,9 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 
 	ENTER();
 
+	if (priv->adapter->SurpriseRemoved)
+		return WLAN_STATUS_FAILURE;
+
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		HEXDUMP("TX packet: ", skb->data,
 			 min_t(unsigned int, skb->len, 100));

@@ -47,8 +47,6 @@ Change Log:
 #include "wlan_join.h"
 #include "wlan_dev.h"
 
-static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc);
-
 /**
  *  @brief This function finds out the common rates between rate1 and rate2.
  *
@@ -170,267 +168,6 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
 }
 
 /**
- *  @brief Set essid
- *
- *  @param dev          A pointer to net_device structure
- *  @param info         A pointer to iw_request_info structure
- *  @param dwrq         A pointer to iw_point structure
- *  @param extra        A pointer to extra data buf
- *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
- */
-int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
-		   struct iw_point *dwrq, char *extra)
-{
-	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
-	struct WLAN_802_11_SSID reqSSID;
-	int ssid_len = dwrq->length;
-	int i;
-
-	ENTER();
-
-#ifdef REASSOCIATION
-	// cancel re-association timer if there's one
-    del_timer(&Adapter->reassoc_timer);
-
-	if (down_interruptible(&Adapter->ReassocSem)) {
-		PRINTM(FATAL, "Acquire semaphore error, libertas_set_essid\n");
-		return -EBUSY;
-	}
-#endif				/* REASSOCIATION */
-
-	/*
-	 * WE-20 and earlier NULL pad the end of the SSID and increment
-	 * SSID length so it can be used like a string.  WE-21 and later don't,
-	 * but some userspace tools aren't able to cope with the change.
-	 */
-	if ((ssid_len > 0) && (extra[ssid_len - 1] == '\0'))
-		ssid_len--;
-
-	/* Check the size of the string */
-	if (ssid_len > IW_ESSID_MAX_SIZE) {
-		ret = -E2BIG;
-		goto setessid_ret;
-	}
-
-	memset(&reqSSID, 0, sizeof(struct WLAN_802_11_SSID));
-
-	/*
-	 * Check if we asked for `any' or 'particular'
-	 */
-	if (!dwrq->flags) {
-		if (libertas_find_best_network_SSID(priv, &reqSSID)) {
-			PRINTM(INFO, "Could not find best network\n");
-			ret = WLAN_STATUS_SUCCESS;
-			goto setessid_ret;
-		}
-	} else {
-		/* Set the SSID */
-		memcpy(reqSSID.Ssid, extra, ssid_len);
-		reqSSID.SsidLength = ssid_len;
-	}
-
-	PRINTM(INFO, "Requested new SSID = %s\n",
-	       (reqSSID.SsidLength > 0) ? (char *)reqSSID.Ssid : "NULL");
-
-	if (!reqSSID.SsidLength || reqSSID.Ssid[0] < 0x20) {
-		PRINTM(INFO, "Invalid SSID - aborting set_essid\n");
-		ret = -EINVAL;
-		goto setessid_ret;
-	}
-
-	/* If the requested SSID is not a NULL string, join */
-
-	if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
-		/* infrastructure mode */
-		PRINTM(INFO, "SSID requested = %s\n", reqSSID.Ssid);
-
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			PRINTM(INFO, "Already Connected ..\n");
-			ret = libertas_send_deauthentication(priv);
-
-			if (ret) {
-				goto setessid_ret;
-			}
-		}
-		if (Adapter->Prescan)
-			libertas_send_specific_SSID_scan(priv, &reqSSID, 1);
-		i = libertas_find_SSID_in_list(Adapter, &reqSSID, NULL,
-				   Wlan802_11Infrastructure);
-		if (i >= 0) {
-			PRINTM(INFO,
-			       "SSID found in scan list ... associating...\n");
-
-			ret = wlan_associate(priv, &Adapter->ScanTable[i]);
-
-			if (ret) {
-				goto setessid_ret;
-			}
-		} else {	/* i >= 0 */
-			ret = i;	/* return -ENETUNREACH, passed from libertas_find_SSID_in_list */
-			goto setessid_ret;
-		}
-	} else {
-		/* ad hoc mode */
-		/* If the requested SSID matches current SSID return */
-		if (!libertas_SSID_cmp(&Adapter->CurBssParams.ssid, &reqSSID)) {
-			ret = WLAN_STATUS_SUCCESS;
-			goto setessid_ret;
-		}
-
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			/*
-			 * Exit Adhoc mode
-			 */
-			PRINTM(INFO, "Sending Adhoc Stop\n");
-			ret = libertas_stop_adhoc_network(priv);
-
-			if (ret) {
-				goto setessid_ret;
-			}
-
-		}
-
-		/* Scan for the network, do not save previous results.  Stale
-		 *   scan data will cause us to join a non-existant adhoc network
-		 */
-		libertas_send_specific_SSID_scan(priv, &reqSSID, 0);
-
-		/* Search for the requested SSID in the scan table */
-		i = libertas_find_SSID_in_list(Adapter, &reqSSID, NULL, Wlan802_11IBSS);
-
-		if (i >= 0) {
-			PRINTM(INFO, "SSID found at %d in List, so join\n", i);
-			libertas_join_adhoc_network(priv, &Adapter->ScanTable[i]);
-		} else {
-			/* else send START command */
-			PRINTM(INFO, "SSID not found in list, "
-			       "so creating adhoc with ssid = %s\n",
-			       reqSSID.Ssid);
-
-			libertas_start_adhoc_network(priv, &reqSSID);
-		}		/* end of else (START command) */
-	}			/* end of else (Ad hoc mode) */
-
-	/*
-	 * The MediaConnectStatus change can be removed later when
-	 *   the ret code is being properly returned.
-	 */
-	/* Check to see if we successfully connected */
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-		ret = WLAN_STATUS_SUCCESS;
-	} else {
-		ret = -ENETDOWN;
-	}
-
-      setessid_ret:
-#ifdef REASSOCIATION
-	up(&Adapter->ReassocSem);
-#endif
-
-	LEAVE();
-	return ret;
-}
-
-/**
- *  @brief Connect to the AP or Ad-hoc Network with specific bssid
- *
- *  @param dev          A pointer to net_device structure
- *  @param info         A pointer to iw_request_info structure
- *  @param awrq         A pointer to iw_param structure
- *  @param extra        A pointer to extra data buf
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-int libertas_set_wap(struct net_device *dev, struct iw_request_info *info,
-		 struct sockaddr *awrq, char *extra)
-{
-	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
-	const u8 bcast[ETH_ALEN] = { 255, 255, 255, 255, 255, 255 };
-	u8 reqBSSID[ETH_ALEN];
-	int i;
-
-	ENTER();
-
-//Application should call scan before call this function.    
-
-	if (awrq->sa_family != ARPHRD_ETHER)
-		return -EINVAL;
-
-	PRINTM(INFO, "ASSOC: WAP: sa_data: %02x:%02x:%02x:%02x:%02x:%02x\n",
-	       (u8) awrq->sa_data[0], (u8) awrq->sa_data[1],
-	       (u8) awrq->sa_data[2], (u8) awrq->sa_data[3],
-	       (u8) awrq->sa_data[4], (u8) awrq->sa_data[5]);
-
-#ifdef REASSOCIATION
-	// cancel re-association timer if there's one
-	del_timer(&Adapter->reassoc_timer);
-#endif				/* REASSOCIATION */
-
-	if (!memcmp(bcast, awrq->sa_data, ETH_ALEN)) {
-		i = libertas_find_best_SSID_in_list(Adapter);
-	} else {
-		memcpy(reqBSSID, awrq->sa_data, ETH_ALEN);
-
-		PRINTM(INFO,
-		       "ASSOC: WAP: Bssid = %02x:%02x:%02x:%02x:%02x:%02x\n",
-		       reqBSSID[0], reqBSSID[1], reqBSSID[2], reqBSSID[3],
-		       reqBSSID[4], reqBSSID[5]);
-
-		/* Search for index position in list for requested MAC */
-		i = libertas_find_BSSID_in_list(Adapter, reqBSSID,
-				    Adapter->InfrastructureMode);
-	}
-
-	if (i < 0) {
-		PRINTM(INFO,
-		       "ASSOC: WAP: MAC address not found in BSSID List\n");
-		return -ENETUNREACH;
-	}
-
-	if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			ret = libertas_send_deauthentication(priv);
-
-			if (ret) {
-				LEAVE();
-				return ret;
-			}
-		}
-		ret = wlan_associate(priv, &Adapter->ScanTable[i]);
-
-		if (ret) {
-			LEAVE();
-			return ret;
-		}
-	} else {
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			/* Exit Adhoc mode */
-			ret = libertas_stop_adhoc_network(priv);
-
-			if (ret) {
-				LEAVE();
-				return ret;
-			}
-		}
-
-		libertas_join_adhoc_network(priv, &Adapter->ScanTable[i]);
-	}
-
-	/* Check to see if we successfully connected */
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-		ret = WLAN_STATUS_SUCCESS;
-	} else {
-		ret = -ENETDOWN;
-	}
-
-	LEAVE();
-	return ret;
-}
-
-/**
  *  @brief Associated to a specific BSS discovered in a scan
  *
  *  @param priv      A pointer to wlan_private structure
@@ -438,10 +175,12 @@ int libertas_set_wap(struct net_device *dev, struct iw_request_info *info,
  *
  *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
  */
-static int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
+int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret;
+
+	ENTER();
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AUTHENTICATE,
 				    0, HostCmd_OPTION_WAITFORRSP,
@@ -713,8 +452,8 @@ int libertas_idle_on(wlan_private * priv)
 
 	}
 #ifdef REASSOCIATION
-		del_timer(&Adapter->reassoc_timer);
-#endif				/* REASSOCIATION */
+	del_timer(&Adapter->reassoc_timer);
+#endif /* REASSOCIATION */
 
 	PRINTM(INFO, "\nwlanidle is on");
 
@@ -1293,9 +1032,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	if (pAssocRsp->StatusCode) {
 
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-			libertas_mac_event_disconnected(priv);
-		}
+		libertas_mac_event_disconnected(priv);
 
 		PRINTM(INFO,
 		       "ASSOC_RESP: Association Failed, status code = %d\n",
@@ -1536,9 +1273,9 @@ int libertas_reassociation_thread(void *data)
 		}
 
 		/* The semaphore is used to avoid reassociation thread and 
-		   libertas_set_scan/libertas_set_essid interrupting each other.
+		   libertas_set_scan/wlan_set_essid interrupting each other.
 		   Reassociation should be disabled completely by application if 
-		   libertas_set_user_scan_ioctl/libertas_set_wap is used.
+		   libertas_set_user_scan_ioctl/wlan_set_wap is used.
 		 */
 		if (down_interruptible(&Adapter->ReassocSem)) {
 			PRINTM(FATAL,

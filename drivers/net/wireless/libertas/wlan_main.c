@@ -59,6 +59,7 @@ Change log:
 #include "wlan_fw.h"
 #include "wlan_wext.h"
 #include "wlan_debugfs.h"
+#include "wlan_assoc.h"
 
 #ifdef REASSOCIATION
 #include "wlan_join.h"
@@ -845,6 +846,8 @@ static wlan_private *wlan_add_card(void *card)
 	priv->MainThread.priv = priv;
 	wlan_create_thread(wlan_service_main_thread,
 			   &priv->MainThread, "wlan_main_service");
+
+	INIT_WORK(&priv->assoc_work, wlan_association_worker, dev);
 
 #ifdef REASSOCIATION
 	priv->ReassocThread.priv = priv;

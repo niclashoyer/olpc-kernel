@@ -970,7 +970,8 @@ int libertas_process_rx_command(wlan_private * priv)
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-		return WLAN_STATUS_FAILURE;
+		ret = WLAN_STATUS_FAILURE;
+		goto done;
 	}
 
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);

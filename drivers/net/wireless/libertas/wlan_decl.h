@@ -84,10 +84,6 @@ void __libertas_cleanup_and_insert_cmd(wlan_private * priv,
 void libertas_reassoc_timer_fn(unsigned long data);
 #endif				/* REASSOCIATION */
 
-struct iw_point;
-struct iw_request_info;
-int libertas_set_essid(struct net_device *dev, struct iw_request_info *info,
-		   struct iw_point *dwrq, char *extra);
 int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band);
 
 int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *);

@@ -1419,9 +1419,9 @@ int libertas_find_SSID_in_list(wlan_adapter * Adapter,
  *
  *  @return         index in BSSID list
  */
-int libertas_find_best_SSID_in_list(wlan_adapter * Adapter)
+int libertas_find_best_SSID_in_list(wlan_adapter * Adapter,
+                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode)
 {
-	int mode = Adapter->InfrastructureMode;
 	int bestnet = -ENETUNREACH;
 	u8 bestrssi = 0;
 	int i;
@@ -1467,7 +1467,10 @@ int libertas_find_best_SSID_in_list(wlan_adapter * Adapter)
  *
  *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
  */
-int libertas_find_best_network_SSID(wlan_private * priv, struct WLAN_802_11_SSID *pSSID)
+int libertas_find_best_network_SSID(wlan_private * priv,
+                                    struct WLAN_802_11_SSID *pSSID,
+                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE preferred_mode,
+                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE *out_mode)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
@@ -1480,37 +1483,22 @@ int libertas_find_best_network_SSID(wlan_private * priv, struct WLAN_802_11_SSID
 
 	wlan_scan_networks(priv, NULL);
 
-	i = libertas_find_best_SSID_in_list(Adapter);
-
-	if (i >= 0) {
-
-		pReqBSSID = &Adapter->ScanTable[i];
-		memcpy(pSSID, &pReqBSSID->Ssid,
-		       sizeof(struct WLAN_802_11_SSID));
-
-		/* Make sure we are in the right mode */
-		if (Adapter->InfrastructureMode == Wlan802_11AutoUnknown) {
-			Adapter->InfrastructureMode =
-			    pReqBSSID->InfrastructureMode;
-
-			ret = libertas_prepare_and_send_command(priv,
-						    HostCmd_CMD_802_11_SNMP_MIB,
-						    HostCmd_ACT_SET,
-						    HostCmd_OPTION_WAITFORRSP,
-						    OID_802_11_INFRASTRUCTURE_MODE,
-						    NULL);
-
-			if (ret) {
-				LEAVE();
-				return ret;
-			}
-		}
+	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
+	if (i < 0) {
+		ret = WLAN_STATUS_FAILURE;
+		goto out;
 	}
+
+	pReqBSSID = &Adapter->ScanTable[i];
+	memcpy(pSSID, &pReqBSSID->Ssid,
+	       sizeof(struct WLAN_802_11_SSID));
+	*out_mode = pReqBSSID->InfrastructureMode;
 
 	if (!pSSID->SsidLength) {
 		ret = WLAN_STATUS_FAILURE;
 	}
 
+out:
 	LEAVE();
 	return ret;
 }

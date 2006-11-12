@@ -90,10 +90,6 @@ extern int libertas_send_deauth(wlan_private * priv);
 
 extern int libertas_do_adhocstop_ioctl(wlan_private * priv);
 
-#ifdef __KERNEL__
-struct iw_request_info;
-extern int libertas_set_wap(struct net_device *dev, struct iw_request_info *info,
-			struct sockaddr *awrq, char *extra);
-#endif
+int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc);
 
 #endif

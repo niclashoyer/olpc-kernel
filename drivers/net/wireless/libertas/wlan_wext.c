@@ -2969,12 +2969,6 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 	PRINTM(INFO, "Requested new SSID = %s\n",
 	       (ssid.SsidLength > 0) ? (char *)ssid.Ssid : "any");
 
-	if (!ssid.SsidLength) {
-		PRINTM(INFO, "Invalid SSID - aborting set_essid\n");
-		ret = -EINVAL;
-		goto out;
-	}
-
 out:
 	mutex_lock(&Adapter->lock);
 	if (ret == 0) {

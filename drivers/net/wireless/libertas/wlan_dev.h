@@ -178,10 +178,51 @@ struct _wlan_private {
 	/** thread to service interrupts */
 	struct wlan_thread MainThread;
 
+	struct work_struct assoc_work;
+
 #ifdef REASSOCIATION
 	/** thread to service mac events */
 	struct wlan_thread ReassocThread;
 #endif				/* REASSOCIATION */
+};
+
+/** Association request
+ *
+ * Encapsulates all the options that describe a specific assocation request
+ * or configuration of the wireless card's radio, mode, and security settings.
+ */
+struct assoc_request {
+#define ASSOC_FLAG_SSID			1
+#define ASSOC_FLAG_CHANNEL		2
+#define ASSOC_FLAG_MODE			3
+#define ASSOC_FLAG_BSSID		4
+#define ASSOC_FLAG_WEP_KEYS		5
+#define ASSOC_FLAG_WEP_TX_KEYIDX	6
+#define ASSOC_FLAG_WPA_MCAST_KEY	7
+#define ASSOC_FLAG_WPA_UCAST_KEY	8
+#define ASSOC_FLAG_SECINFO		9
+#define ASSOC_FLAG_WPA_IE		10
+	unsigned long flags;
+
+	struct WLAN_802_11_SSID ssid;
+	u8 channel;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode;
+	u8 bssid[ETH_ALEN];
+
+	/** WEP Keys */
+	struct WLAN_802_11_KEY wep_keys[4];
+	u16 wep_tx_keyidx;
+
+	/** WPA Keys */
+	struct WLAN_802_11_KEY wpa_mcast_key;
+	struct WLAN_802_11_KEY wpa_unicast_key;
+
+	struct wlan_802_11_security secinfo;
+
+	/** WPA Information Elements*/
+#define MAX_WPA_IE_LEN 64
+	u8 wpa_ie[MAX_WPA_IE_LEN];
+	u8 wpa_ie_len;
 };
 
 /** Wlan Adapter data structure*/
@@ -315,6 +356,8 @@ struct _wlan_adapter {
 	struct PS_CMD_ConfirmSleep libertas_ps_confirm_sleep;
 	u16 LocalListenInterval;
 	u16 NullPktInterval;
+
+	struct assoc_request * assoc_req;
 
 	/** Encryption parameter */
 	struct wlan_802_11_security SecInfo;

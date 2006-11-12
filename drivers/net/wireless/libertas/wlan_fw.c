@@ -210,6 +210,8 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
 	Adapter->InfrastructureMode = Wlan802_11Infrastructure;
 
+	Adapter->assoc_req = NULL;
+
 	Adapter->NumInScanTable = 0;
 	Adapter->pAttemptedBSSDesc = NULL;
 #ifdef REASSOCIATION

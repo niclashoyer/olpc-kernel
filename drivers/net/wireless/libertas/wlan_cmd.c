@@ -252,11 +252,14 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
 static int wlan_cmd_802_11_set_wep(wlan_private * priv,
-				   struct HostCmd_DS_COMMAND *cmd, u32 cmd_act)
+                                   struct HostCmd_DS_COMMAND *cmd,
+                                   u32 cmd_act,
+                                   void * pdata_buf)
 {
 	struct HostCmd_DS_802_11_SET_WEP *wep = &cmd->params.wep;
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
+	struct assoc_request * assoc_req = (struct assoc_request *) pdata_buf;
 
 	ENTER();
 
@@ -267,18 +270,24 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 	if (cmd_act == HostCmd_ACT_ADD) {
 		int i;
 
+		if (!assoc_req) {
+			PRINTM(INFO, "Invalid association request!");
+			ret = WLAN_STATUS_FAILURE;
+			goto done;
+		}
+
 		wep->Action = wlan_cpu_to_le16(HostCmd_ACT_ADD);
 
 		/* default tx key index */
 		wep->KeyIndex = wlan_cpu_to_le16((u16)
-				                 (Adapter->wep_tx_keyidx &
+				                 (assoc_req->wep_tx_keyidx &
 				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 
 		PRINTM(INFO, "Tx Key Index: %u\n", wep->KeyIndex);
 
 		/* Copy key types and material to host command structure */
 		for (i = 0; i < 4; i++) {
-			struct WLAN_802_11_KEY * pKey = &Adapter->wep_keys[i];
+			struct WLAN_802_11_KEY * pKey = &assoc_req->wep_keys[i];
 
 			switch (pKey->len) {
 			case KEY_LEN_WEP_40:
@@ -519,10 +528,13 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 
 	switch (cmd_oid) {
 	case OID_802_11_INFRASTRUCTURE_MODE:
+	{
+		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode = 
+			(enum WLAN_802_11_NETWORK_INFRASTRUCTURE) pdata_buf;
 		pSNMPMIB->QueryType = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
 		pSNMPMIB->OID = wlan_cpu_to_le16((u16) DesiredBssType_i);
 		pSNMPMIB->BufSize = sizeof(u8);
-		if (Adapter->InfrastructureMode == Wlan802_11Infrastructure)
+		if (mode == Wlan802_11Infrastructure)
 			ucTemp = SNMP_MIB_VALUE_INFRA;
 		else
 			ucTemp = SNMP_MIB_VALUE_ADHOC;
@@ -530,6 +542,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		memmove(pSNMPMIB->Value, &ucTemp, sizeof(u8));
 
 		break;
+	}
 
 	case OID_802_11D_ENABLE:
 		{
@@ -1466,7 +1479,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_SET_WEP:
-		ret = wlan_cmd_802_11_set_wep(priv, CmdPtr, cmd_action);
+		ret = wlan_cmd_802_11_set_wep(priv, CmdPtr, cmd_action, pdata_buf);
 		break;
 
 	case HostCmd_CMD_802_11_AD_HOC_START:

@@ -38,7 +38,7 @@ static int noinit;
 module_param(noinit, int, 0444);
 
 /* Default off since it doesn't work on DCON ASIC in B-test OLPC board */
-static int useaa;
+static int useaa = 1;
 module_param(useaa, int, 0444);
 
 /* ioctl() defines */

@@ -1132,7 +1132,15 @@ config OLPC
 	help
 	  Add support for detecting the unique features of the OLPC 
 	  Childrens Machine
-	  
+
+config OLPC_PM
+       tristate "OLPC power management support"
+       default y
+       depends on OLPC
+       help
+         Add support for the Geode power management facilities on the
+	 OLPC Childrens Machine
+
 source "drivers/pcmcia/Kconfig"
 
 source "drivers/pci/hotplug/Kconfig"

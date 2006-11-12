@@ -12,7 +12,6 @@
 
 #include <linux/kernel.h>
 #include <linux/fb.h>
-#include "geodefb.h"
 #include <linux/i2c.h>
 #include <linux/platform_device.h>
 #include <linux/i2c-id.h>
@@ -20,12 +19,14 @@
 #include <linux/pci_ids.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
+#include <linux/backlight.h>
 #include <linux/device.h>
 #include <asm/uaccess.h>
 #include <linux/ctype.h>
 #include <linux/reboot.h>
 #include <asm/tsc.h>
 
+#include "geodefb.h"
 #include "gxfb_dcon.h"
 
 /* Module definitions */
@@ -57,7 +58,9 @@ static struct i2c_client *dcon_client;
 
 /* Platform devices */
 static struct platform_device *dcon_device;
-static struct platform_device *dconbl_device;
+
+/* Backlight device */
+static struct backlight_device *dcon_bl_dev;
 
 /* Base address of the GPIO registers */
 static unsigned long gpio_base;
@@ -94,18 +97,17 @@ I2C_CLIENT_INSMOD;
 #define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
 #define dcon_read(reg) i2c_smbus_read_word_data(dcon_client,reg)
 
-
-/* ===== API functions - these are called by a variety of users ==== */
-
 /* The current backlight value - this saves us some smbus traffic */
 static int gxfb_bl_val = -1;
+
+/* ===== API functions - these are called by a variety of users ==== */
 
 /* Backlight notes - turning off the backlight enable bit in the DCON
  * doesn't save us any power over just pushing the BL to zero, so we
  * don't use that bit in this code.
  */
 
-int dcon_get_backlight(void)
+static int dcon_get_backlight(void)
 {
 	if (dcon_client == NULL)
 		return 0;
@@ -116,7 +118,7 @@ int dcon_get_backlight(void)
 	return gxfb_bl_val;
 }
 
-void dcon_set_backlight(int level)
+static void dcon_set_backlight(int level)
 {
 	if (dcon_client == NULL)
 		return;
@@ -152,19 +154,16 @@ static int dcon_set_output(int arg)
 	return 0;
 }
 
-EXPORT_SYMBOL(dcon_get_backlight);
-EXPORT_SYMBOL(dcon_set_backlight);
-
 /* Set the source of the display (CPU or DCON) */
 
 static int dcon_set_source(int arg)
 {
+	DECLARE_WAITQUEUE(wait, current);
+
 	if (dcon_source == arg)
 		return 0;
 
 	dcon_source = arg;
-
-	DECLARE_WAITQUEUE(wait, current);
 
 	dcon_switched = 0;
 
@@ -322,6 +321,22 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 	return ret;
 }
 
+static int dconbl_set(struct backlight_device *dev) {
+
+	int level = dev->props->brightness;
+	int power = dev->props->power;
+
+	if (power != FB_BLANK_UNBLANK)
+	  level = 0;
+
+	dcon_set_backlight(level);
+	return 0;
+}
+
+static int dconbl_get(struct backlight_device *dev) {
+	return dcon_get_backlight();
+}
+
 static ssize_t dcon_mode_show(struct device *dev,
 	struct device_attribute *attr, char *buf)
 {
@@ -421,6 +436,13 @@ static struct device_attribute dcon_device_files[] = {
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
 };
 
+static struct backlight_properties dcon_data = {
+	.owner = THIS_MODULE,
+	.get_brightness = dconbl_get,
+	.update_status = dconbl_set,
+	.max_brightness = 15
+};
+
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 {
 	struct i2c_client *client;
@@ -514,31 +536,25 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	for(i = 0; i < ARRAY_SIZE(dcon_device_files); i++)
 		device_create_file(&dcon_device->dev, &dcon_device_files[i]);
 
-	/* Add the DCON backlight device (for use by the backlight engine) */
-
-	dconbl_device = platform_device_alloc("dcon-bl", -1);
-
-	if (dconbl_device == NULL) {
-		printk(KERN_ERR "dcon:  Unable to create the DCON backlight device\n");
-		rc = -ENOMEM;
-		goto edev;
-	}
-
-	if ((rc = platform_device_add(dconbl_device))) {
-		printk(KERN_ERR "dcon:  Unable to add the DCON backlight device\n");
-		goto ebldev;
-	}
+	/* Add the backlight device for the DCON */
 
 	dcon_client = client;
 	gxfb_ioctl_func = gxfb_dcon_ioctl;
+
+	dcon_data.brightness = dcon_get_backlight();
+	dcon_bl_dev = backlight_device_register("dcon-bl", NULL, &dcon_data);
+
+	/* FIXME:  Should this be a fatal error? */
+
+	if (IS_ERR(dcon_bl_dev)) {
+		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
+		dcon_bl_dev = NULL;
+	}
 
 	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);
 
 	return 0;
 
- ebldev:
-	platform_device_unregister(dconbl_device);
-	dconbl_device = NULL;
  edev:
 	platform_device_unregister(dcon_device);
 	dcon_device = NULL;
@@ -571,8 +587,8 @@ static int dcon_detach(struct i2c_client *client)
 	if ((rc = i2c_detach_client(client)) == 0)
 		kfree(i2c_get_clientdata(client));
 
-	if (dconbl_device != NULL)
-		platform_device_unregister(dconbl_device);
+	if (dcon_bl_dev != NULL)
+		backlight_device_unregister(dcon_bl_dev);
 
 	if (dcon_device != NULL)
 		platform_device_unregister(dcon_device);
@@ -590,7 +606,7 @@ static struct i2c_driver dcon_driver = {
 };
 
 
-static int dcon_interrupt(int irq, void *id, struct pt_regs *regs)
+static irqreturn_t dcon_interrupt(int irq, void *id)
 {
 	unsigned long gin = inl(gpio_base + GPIOx_READ_BACK);
 	int dconstat = (gin >> 5) & 3;

@@ -72,8 +72,4 @@
 /* Interrupt */
 #define DCON_IRQ                6
 
-
-void dcon_set_backlight(int);
-int dcon_get_backlight(void);
-
 #endif

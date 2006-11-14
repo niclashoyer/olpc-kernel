@@ -264,11 +264,6 @@ struct _wlan_adapter {
 	/** Timers */
 	struct timer_list command_timer;
 
-#ifdef REASSOCIATION
-	/**Reassociation timer*/
-	struct timer_list reassoc_timer;
-#endif				/* REASSOCIATION */
-
 	/* TX queue used in PS mode */
 	spinlock_t txqueue_lock;
 	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
@@ -302,6 +297,8 @@ struct _wlan_adapter {
 	/** Reassociation on and off */
 	u8 Reassoc_on;
 	struct semaphore ReassocSem;
+	/**Reassociation timer*/
+	struct timer_list reassoc_timer;
 #endif				/* REASSOCIATION */
 
 	/** MAC address information */

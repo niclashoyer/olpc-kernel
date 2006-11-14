@@ -49,9 +49,9 @@
 #include "wlan_wext.h"
 
 #define MAX_SCAN_CELL_SIZE      (IW_EV_ADDR_LEN + \
-				MRVDRV_MAX_SSID_LENGTH + \
+				IW_ESSID_MAX_SIZE + \
 				IW_EV_UINT_LEN + IW_EV_FREQ_LEN + \
-				IW_EV_QUAL_LEN + MRVDRV_MAX_SSID_LENGTH + \
+				IW_EV_QUAL_LEN + IW_ESSID_MAX_SIZE + \
 				IW_EV_PARAM_LEN + 40)	/* 40 for WPAIE */
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)

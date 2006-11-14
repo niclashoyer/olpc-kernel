@@ -710,14 +710,14 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	 *   and operational rates.
 	 */
 
-	memset(adhs->SSID, 0, MRVDRV_MAX_SSID_LENGTH);
+	memset(adhs->SSID, 0, IW_ESSID_MAX_SIZE);
 
 	memcpy(adhs->SSID, ((struct WLAN_802_11_SSID *)pssid)->Ssid,
 	       ((struct WLAN_802_11_SSID *)pssid)->SsidLength);
 
 	PRINTM(INFO, "ADHOC_S_CMD: SSID = %s\n", adhs->SSID);
 
-	memset(pBSSDesc->Ssid.Ssid, 0, MRVDRV_MAX_SSID_LENGTH);
+	memset(pBSSDesc->Ssid.Ssid, 0, IW_ESSID_MAX_SIZE);
 	memcpy(pBSSDesc->Ssid.Ssid,
 	       ((struct WLAN_802_11_SSID *)pssid)->Ssid,
 	       ((struct WLAN_802_11_SSID *)pssid)->SsidLength);

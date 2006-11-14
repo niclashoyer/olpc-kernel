@@ -658,7 +658,7 @@ struct HostCmd_DS_802_11_RATE_ADAPT_RATESET {
 
 /* HostCmd_DS_802_11_AD_HOC_START*/
 struct HostCmd_DS_802_11_AD_HOC_START {
-	u8 SSID[MRVDRV_MAX_SSID_LENGTH];
+	u8 SSID[IW_ESSID_MAX_SIZE];
 	u8 BSSType;
 	u16 BeaconPeriod;
 	u8 DTIMPeriod;

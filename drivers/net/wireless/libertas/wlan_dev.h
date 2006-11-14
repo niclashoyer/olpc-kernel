@@ -426,8 +426,6 @@ struct _wlan_adapter {
 	u8 *pRdeeprom;
 	struct wlan_offset_value OffsetValue;
 
-	wait_queue_head_t cmd_get_log;
-
 	struct HostCmd_DS_802_11_GET_LOG LogMsg;
 	u16 ScanProbes;
 

@@ -20,7 +20,6 @@ int olpc_init(struct psmouse *psmouse);
 
 struct olpc_model_info {
 	unsigned char signature[3];
-	unsigned char byte0, mask0;
 	unsigned char flags;
 };
 

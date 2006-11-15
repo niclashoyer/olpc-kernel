@@ -74,8 +74,8 @@ struct BootCMDStr       sBootCMD;
 int if_usb_issue_boot_command(wlan_private *priv, int iValue);
 
 static int if_prog_firmware(wlan_private * priv);
-static void if_usb_receive(struct urb *urb, struct pt_regs *regs);
-static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs);
+static void if_usb_receive(struct urb *urb);
+static void if_usb_receive_fwload(struct urb *urb);
 static int if_usb_probe(struct usb_interface *intf,
 			const struct usb_device_id *id);
 static void if_usb_disconnect(struct usb_interface *intf);
@@ -89,7 +89,7 @@ static int if_usb_resume(struct usb_interface *intf);
 
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
-				  (struct urb *urb, struct pt_regs *regs));
+				  (struct urb *urb));
 
 /** if_usb_driver */
 static struct usb_driver if_usb_driver = {
@@ -124,7 +124,7 @@ static void if_usb_interrupt(wlan_private * priv, u8 flags, int context)
  *  @param urb 		pointer to urb structure
  *  @return 	   	N/A
  */
-static void if_usb_write_bulk_callback(struct urb *urb, struct pt_regs *regs)
+static void if_usb_write_bulk_callback(struct urb *urb)
 {
 	wlan_private *priv = (wlan_private *) (urb->context);
 	wlan_adapter *adapter = priv->adapter;
@@ -447,7 +447,7 @@ static inline int if_usb_submit_rx_urb(wlan_private * priv)
  */
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
-				  (struct urb *urb, struct pt_regs *regs))
+				  (struct urb *urb))
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct sk_buff *skb;
@@ -496,7 +496,7 @@ rx_ret:
 }
 
 
-static void if_usb_receive_fwload(struct urb *urb, struct pt_regs *regs)
+static void if_usb_receive_fwload(struct urb *urb)
 {
 	struct read_cb_info *rinfo = (struct read_cb_info *)urb->context;
 	wlan_private *priv = rinfo->priv;
@@ -558,7 +558,7 @@ exit:
  *  @param urb		pointer to struct urb
  *  @return 	   	N/A
  */
-static void if_usb_receive(struct urb *urb, struct pt_regs *regs)
+static void if_usb_receive(struct urb *urb)
 {
 	struct read_cb_info *rinfo = (struct read_cb_info *)urb->context;
 	wlan_private *priv = rinfo->priv;

@@ -1205,7 +1205,7 @@ static int process_getscantable(int argc, char *argv[])
                     
                 case SSID:
                     if (*pElementLen && 
-                        *pElementLen <= MRVDRV_MAX_SSID_LENGTH) {
+                        *pElementLen <= IW_ESSID_MAX_SIZE) {
                         for (ssidIdx = 0; ssidIdx < *pElementLen; ssidIdx++) {
                             if (isprint(*(pCurrent + ssidIdx))) {
                                 printf("%c", *(pCurrent + ssidIdx));

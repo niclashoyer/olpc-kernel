@@ -153,7 +153,7 @@ struct wlan_ioctl_user_scan_cfg {
     /**
      *  @brief SSID filter sent in the firmware command to limit the results
      */
-	char specificSSID[MRVDRV_MAX_SSID_LENGTH + 1];
+	char specificSSID[IW_ESSID_MAX_SIZE + 1];
 
     /**
      *  @brief Variable number (fixed maximum) of channels to scan up

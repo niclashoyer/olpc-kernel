@@ -50,11 +50,11 @@ Change Log:
 
 //! Approximate amount of data needed to pass a scan result back to iwlist
 #define MAX_SCAN_CELL_SIZE  (IW_EV_ADDR_LEN             \
-                             + MRVDRV_MAX_SSID_LENGTH   \
+                             + IW_ESSID_MAX_SIZE        \
                              + IW_EV_UINT_LEN           \
                              + IW_EV_FREQ_LEN           \
                              + IW_EV_QUAL_LEN           \
-                             + MRVDRV_MAX_SSID_LENGTH   \
+                             + IW_ESSID_MAX_SIZE        \
                              + IW_EV_PARAM_LEN          \
                              + 40)	/* 40 for WPAIE */
 

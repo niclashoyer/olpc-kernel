@@ -193,7 +193,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** Misc constants */
 /* This section defines 802.11 specific contants */
 
-#define MRVDRV_MAX_SSID_LENGTH			32
 #define MRVDRV_MAX_BSS_DESCRIPTS		16
 #define MRVDRV_MAX_REGION_CODE			6
 

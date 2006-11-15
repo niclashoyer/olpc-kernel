@@ -675,7 +675,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	u8 scanBand;
 	int doneEarly;
 	int tlvIdx;
-	int ret;
+	int ret = 0;
 
 	ENTER();
 
@@ -684,8 +684,6 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		       pScanCfgOut, pChanTlvOut, pScanChanList);
 		return WLAN_STATUS_FAILURE;
 	}
-
-	ret = WLAN_STATUS_SUCCESS;
 
 	pChanTlvOut->Header.Type = wlan_cpu_to_le16(TLV_TYPE_CHANLIST);
 
@@ -777,12 +775,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	}
 
 	LEAVE();
-
-	if (ret) {
-		return WLAN_STATUS_FAILURE;
-	}
-
-	return WLAN_STATUS_SUCCESS;
+	return ret;
 }
 
 /**

@@ -795,7 +795,7 @@ static int wlan_scan_networks(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct MrvlIEtypes_ChanListParamSet *pChanTlvOut;
-	struct ChanScanParamSet scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
+	struct ChanScanParamSet * scan_chan_list = NULL;
 	struct wlan_scan_cmd_config * scan_cfg = NULL;
 	u8 keepPreviousScan;
 	u8 filteredScan;
@@ -805,12 +805,17 @@ static int wlan_scan_networks(wlan_private * priv,
 
 	ENTER();
 
-	memset(scanChanList, 0x00, sizeof(scanChanList));
+	scan_chan_list = kzalloc(sizeof(struct ChanScanParamSet) * 
+				WLAN_IOCTL_USER_SCAN_CHAN_MAX, GFP_KERNEL);
+	if (scan_chan_list == NULL) {
+		ret = -ENOMEM;
+		goto out;
+	}
 
 	scan_cfg = wlan_scan_setup_scan_config(priv,
 					       pUserScanIn,
 					       &pChanTlvOut,
-					       scanChanList,
+					       scan_chan_list,
 					       &maxChanPerScan,
 					       &filteredScan,
 					       &scanCurrentChanOnly);
@@ -842,7 +847,7 @@ static int wlan_scan_networks(wlan_private * priv,
 				     filteredScan,
 				     scan_cfg,
 				     pChanTlvOut,
-				     scanChanList);
+				     scan_chan_list);
 
 	/*  Process the resulting scan table:
 	 *    - Remove any bad ssids
@@ -858,6 +863,9 @@ static int wlan_scan_networks(wlan_private * priv,
 out:
 	if (scan_cfg)
 		kfree(scan_cfg);
+
+	if (scan_chan_list)
+		kfree(scan_chan_list);
 
 	LEAVE();
 	return ret;

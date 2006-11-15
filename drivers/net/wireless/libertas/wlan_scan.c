@@ -97,14 +97,6 @@ Change Log:
 #endif
 
 /**
- * @brief Interally used to send a configured scan cmd between driver routines
- */
-union wlan_scan_cmd_config_tlv {
-	struct wlan_scan_cmd_config config; //!< Scan configuration (variable length)
-	u8 configAllocBuf[MAX_SCAN_CFG_ALLOC]; //!< Max allocated block
-};
-
-/**
  *  @brief Check if a scanned network compatible with the driver settings
  *
  *   WEP     WPA     WPA2    ad-hoc  encrypt                      Network
@@ -444,7 +436,6 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
  *
  *  @param priv             A pointer to wlan_private structure
  *  @param pUserScanIn      NULL or pointer to scan configuration parameters
- *  @param pScanCfgOut      Output parameter: Resulting scan configuration
  *  @param ppChanTlvOut     Output parameter: Pointer to the start of the
  *                          channel TLV portion of the output scan config
  *  @param pScanChanList    Output parameter: Pointer to the resulting channel
@@ -459,21 +450,22 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
  *  @param pScanCurrentOnly Output parameter: Flag indicating whether or not
  *                          we are only scanning our current active channel
  *
- *  @return                 void
+ *  @return                 resulting scan configuration
  */
-static
-void wlan_scan_setup_scan_config(wlan_private * priv,
-				 const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
-				 struct wlan_scan_cmd_config * pScanCfgOut,
-				 struct MrvlIEtypes_ChanListParamSet ** ppChanTlvOut,
-				 struct ChanScanParamSet * pScanChanList,
-				 int *pMaxChanPerScan,
-				 u8 * pFilteredScan, u8 * pScanCurrentOnly)
+static struct wlan_scan_cmd_config *
+wlan_scan_setup_scan_config(wlan_private * priv,
+			    const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
+			    struct MrvlIEtypes_ChanListParamSet ** ppChanTlvOut,
+			    struct ChanScanParamSet * pScanChanList,
+			    int *pMaxChanPerScan,
+			    u8 * pFilteredScan,
+			    u8 * pScanCurrentOnly)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	const u8 zeroMac[ETH_ALEN] = { 0, 0, 0, 0, 0, 0 };
 	struct MrvlIEtypes_NumProbes *pNumProbesTlv;
 	struct MrvlIEtypes_SsIdParamSet *pSsidTlv;
+	struct wlan_scan_cmd_config * pScanCfgOut = NULL;
 	u8 *pTlvPos;
 	u16 numProbes;
 	u16 ssidLen;
@@ -482,6 +474,10 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 	int scanDur;
 	int channel;
 	int radioType;
+
+	pScanCfgOut = kzalloc(MAX_SCAN_CFG_ALLOC, GFP_KERNEL);
+	if (pScanCfgOut == NULL)
+		goto out;
 
 	/* The tlvBufferLen is calculated for each scan command.  The TLVs added
 	 *   in this routine will be preserved since the routine that sends
@@ -639,6 +635,9 @@ void wlan_scan_setup_scan_config(wlan_private * priv,
 		wlan_scan_create_channel_list(priv, pScanChanList,
 					      *pFilteredScan);
 	}
+
+out:
+	return pScanCfgOut;
 }
 
 /**
@@ -675,7 +674,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	u8 scanBand;
 	int doneEarly;
 	int tlvIdx;
-	int ret;
+	int ret = 0;
 
 	ENTER();
 
@@ -684,8 +683,6 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		       pScanCfgOut, pChanTlvOut, pScanChanList);
 		return WLAN_STATUS_FAILURE;
 	}
-
-	ret = WLAN_STATUS_SUCCESS;
 
 	pChanTlvOut->Header.Type = wlan_cpu_to_le16(TLV_TYPE_CHANLIST);
 
@@ -777,12 +774,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	}
 
 	LEAVE();
-
-	if (ret) {
-		return WLAN_STATUS_FAILURE;
-	}
-
-	return WLAN_STATUS_SUCCESS;
+	return ret;
 }
 
 /**
@@ -803,9 +795,8 @@ static int wlan_scan_networks(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct MrvlIEtypes_ChanListParamSet *pChanTlvOut;
-
-	struct ChanScanParamSet scanChanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-	union wlan_scan_cmd_config_tlv scanCfgOut;
+	struct ChanScanParamSet * scan_chan_list = NULL;
+	struct wlan_scan_cmd_config * scan_cfg = NULL;
 	u8 keepPreviousScan;
 	u8 filteredScan;
 	u8 scanCurrentChanOnly;
@@ -814,18 +805,26 @@ static int wlan_scan_networks(wlan_private * priv,
 
 	ENTER();
 
-	memset(scanChanList, 0x00, sizeof(scanChanList));
-	memset(&scanCfgOut, 0x00, sizeof(scanCfgOut));
+	scan_chan_list = kzalloc(sizeof(struct ChanScanParamSet) * 
+				WLAN_IOCTL_USER_SCAN_CHAN_MAX, GFP_KERNEL);
+	if (scan_chan_list == NULL) {
+		ret = -ENOMEM;
+		goto out;
+	}
+
+	scan_cfg = wlan_scan_setup_scan_config(priv,
+					       pUserScanIn,
+					       &pChanTlvOut,
+					       scan_chan_list,
+					       &maxChanPerScan,
+					       &filteredScan,
+					       &scanCurrentChanOnly);
+	if (scan_cfg == NULL) {
+		ret = -ENOMEM;
+		goto out;
+ 	}
 
 	keepPreviousScan = 0;
-
-	wlan_scan_setup_scan_config(priv,
-				    pUserScanIn,
-				    &scanCfgOut.config,
-				    &pChanTlvOut,
-				    scanChanList,
-				    &maxChanPerScan,
-				    &filteredScan, &scanCurrentChanOnly);
 
 	if (pUserScanIn) {
 		keepPreviousScan = pUserScanIn->keepPreviousScan;
@@ -846,8 +845,9 @@ static int wlan_scan_networks(wlan_private * priv,
 	ret = wlan_scan_channel_list(priv,
 				     maxChanPerScan,
 				     filteredScan,
-				     &scanCfgOut.config,
-				     pChanTlvOut, scanChanList);
+				     scan_cfg,
+				     pChanTlvOut,
+				     scan_chan_list);
 
 	/*  Process the resulting scan table:
 	 *    - Remove any bad ssids
@@ -859,6 +859,13 @@ static int wlan_scan_networks(wlan_private * priv,
 		netif_carrier_on(priv->wlan_dev.netdev);
 		netif_wake_queue(priv->wlan_dev.netdev);
 	}
+
+out:
+	if (scan_cfg)
+		kfree(scan_cfg);
+
+	if (scan_chan_list)
+		kfree(scan_chan_list);
 
 	LEAVE();
 	return ret;

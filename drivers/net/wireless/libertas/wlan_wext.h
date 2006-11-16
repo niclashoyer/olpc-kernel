@@ -235,18 +235,6 @@ int wlan_set_encode(struct net_device *dev, struct iw_request_info *info,
 			   struct iw_point *dwrq, char *extra);
 #endif
 
-/** sleep_params */
-typedef struct _wlan_ioctl_sleep_params_config {
-	u16 Action;
-	u16 Error;
-	u16 Offset;
-	u16 StableTime;
-	u8 CalControl;
-	u8 ExtSleepClk;
-	u16 Reserved;
-} __attribute__ ((packed)) wlan_ioctl_sleep_params_config,
-    *pwlan_ioctl_sleep_params_config;
-
 /** BCA TIME SHARE */
 typedef struct _wlan_ioctl_bca_timeshare_config {
 	/** ACT_GET/ACT_SET */

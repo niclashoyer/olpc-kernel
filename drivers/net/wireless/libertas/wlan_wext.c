@@ -1530,6 +1530,7 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | 64,
 	 IW_PRIV_TYPE_CHAR | 64,
 	 ""},
+	/* XXX: converted to debugfs, remove */
 	{
 	 WLANSLEEPPARAMS,
 	 IW_PRIV_TYPE_CHAR | 64,

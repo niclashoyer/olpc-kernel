@@ -2713,10 +2713,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_SET_USER_SCAN:
 			ret = libertas_set_user_scan_ioctl(priv, wrq);
 			break;
-		case WLAN_GET_SCAN_TABLE:
-			ret = libertas_get_scan_table_ioctl(priv, wrq);
-			break;
-
 		default:
 			ret = -EOPNOTSUPP;
 		}

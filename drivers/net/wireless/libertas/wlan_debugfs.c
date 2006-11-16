@@ -52,11 +52,71 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 	return res;
 }
 
+
+static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	size_t pos = 0;
+	const size_t len = big_buffer_len;
+	char *buf = big_buffer;
+	int numScansDone = 0, res;
+
+	down(&big_buffer_sem);
+
+	pos += snprintf(buf+pos, len-pos,
+			"---------------------------------------");
+	pos += snprintf(buf+pos, len-pos,
+			"---------------------------------------\n");
+	pos += snprintf(buf+pos, len-pos,
+		"# | ch  | ss  |       bssid       |   cap    |    TSF   |   SSID\n");
+	pos += snprintf(buf+pos, len-pos,
+		"---------------------------------------");
+	pos += snprintf(buf+pos, len-pos,
+		"---------------------------------------\n");
+
+	while (numScansDone < priv->adapter->NumInScanTable) {
+		struct bss_descriptor *pbssinfo;
+		u16 cap;
+
+		pbssinfo = &priv->adapter->ScanTable[numScansDone];
+		memcpy(&cap, &pbssinfo->Cap, sizeof(cap));
+		pos += snprintf(buf+pos, len-pos, 
+			"%02u| %03d | %03ld | %02x:%02x:%02x:%02x:%02x:%02x |",
+			numScansDone, pbssinfo->Channel, pbssinfo->Rssi, 
+			pbssinfo->MacAddress[0], pbssinfo->MacAddress[1],
+			pbssinfo->MacAddress[2], pbssinfo->MacAddress[3],
+			pbssinfo->MacAddress[4], pbssinfo->MacAddress[5]);
+		pos += snprintf(buf+pos, len-pos, " %04x-", cap);
+		pos += snprintf(buf+pos, len-pos, "%c%c%c |",
+				pbssinfo->Cap.Ibss ? 'A' : 'I',
+				pbssinfo->Cap.Privacy ? 'P' : ' ',
+				pbssinfo->Cap.SpectrumMgmt ? 'S' : ' ');
+		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
+		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->Ssid.Ssid);
+		numScansDone++;
+	}
+
+	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+
+	up(&big_buffer_sem);
+
+	return res;
+}
+
+
 static struct file_operations libertas_devinfo_fops = { 
 	.owner = THIS_MODULE,
 	.open = open_file_generic,
 	.write = write_file_dummy,
 	.read = libertas_dev_info,
+};
+
+static struct file_operations libertas_getscantable_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = write_file_dummy,
+	.read = libertas_getscantable,
 };
 
 void libertas_debugfs_init(void)
@@ -90,6 +150,11 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 
 	if (!priv->debugfs_devinfo)
 		goto exit;
+
+	priv->debugfs_getscantable = debugfs_create_file("getscantable", 0444,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_getscantable_fops);
 
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);

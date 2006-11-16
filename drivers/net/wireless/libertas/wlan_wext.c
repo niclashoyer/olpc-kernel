@@ -1685,11 +1685,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_BYTE | 2000,
 	 IW_PRIV_TYPE_BYTE | 2000,
 	 "setuserscan"},
-	{
-	 WLAN_GET_SCAN_TABLE,
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 "getscantable"},
 };
 
 /** 

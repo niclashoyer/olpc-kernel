@@ -636,36 +636,36 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 	dprintk(1, "NoOfSubband=%x\n", NoOfSubband);
 
-	cmd->Command = wlan_cpu_to_le16(cmdno);
-	pDomainInfo->Action = wlan_cpu_to_le16(CmdOption);
+	cmd->Command = cpu_to_le16(cmdno);
+	pDomainInfo->Action = cpu_to_le16(CmdOption);
 	if (CmdOption == HostCmd_ACT_GET) {
 		cmd->Size =
-		    wlan_cpu_to_le16(sizeof(pDomainInfo->Action) + S_DS_GEN);
+		    cpu_to_le16(sizeof(pDomainInfo->Action) + S_DS_GEN);
 		HEXDUMP("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
 			(int)(cmd->Size));
 		LEAVE();
 		return WLAN_STATUS_SUCCESS;
 	}
 
-	domain->Header.Type = wlan_cpu_to_le16(TLV_TYPE_DOMAIN);
+	domain->Header.Type = cpu_to_le16(TLV_TYPE_DOMAIN);
 	memcpy(domain->CountryCode, Adapter->DomainReg.CountryCode,
 	       sizeof(domain->CountryCode));
 
 	domain->Header.Len =
-	    wlan_cpu_to_le16(NoOfSubband * sizeof(struct IEEEtypes_SubbandSet) +
+	    cpu_to_le16(NoOfSubband * sizeof(struct IEEEtypes_SubbandSet) +
 			     sizeof(domain->CountryCode));
 
 	if (NoOfSubband) {
 		memcpy(domain->Subband, Adapter->DomainReg.Subband,
 		       NoOfSubband * sizeof(struct IEEEtypes_SubbandSet));
 
-		cmd->Size = wlan_cpu_to_le16(sizeof(pDomainInfo->Action) +
+		cmd->Size = cpu_to_le16(sizeof(pDomainInfo->Action) +
 					     domain->Header.Len +
 					     sizeof(struct MrvlIEtypesHeader) +
 					     S_DS_GEN);
 	} else {
 		cmd->Size =
-		    wlan_cpu_to_le16(sizeof(pDomainInfo->Action) + S_DS_GEN);
+		    cpu_to_le16(sizeof(pDomainInfo->Action) + S_DS_GEN);
 	}
 
 	HEXDUMP("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->Size));
@@ -726,14 +726,14 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP
 	*domaininfo = &resp->params.domaininforesp;
 	struct MrvlIEtypes_DomainParamSet *domain = &domaininfo->Domain;
-	u16 Action = wlan_le16_to_cpu(domaininfo->Action);
+	u16 Action = le16_to_cpu(domaininfo->Action);
 	s16 ret = WLAN_STATUS_SUCCESS;
 	u8 NoOfSubband = 0;
 
 	ENTER();
 
 	HEXDUMP("11D DOMAIN Info Rsp Data:", (u8 *) resp,
-		(int)wlan_le16_to_cpu(resp->Size));
+		(int)le16_to_cpu(resp->Size));
 
 	NoOfSubband = (domain->Header.Len - 3) / sizeof(struct IEEEtypes_SubbandSet);
 	/* countrycode 3 bytes */

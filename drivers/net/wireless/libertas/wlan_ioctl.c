@@ -1231,7 +1231,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 	memset(&Adapter->sleep_period, 0, sizeof(struct sleep_period));
 
 	if (wrq->u.data.length == 0) {
-		sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+		sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_GET);
 	} else {
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
 			dprintk(1, "Copy from user failed\n");
@@ -1240,7 +1240,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 
 		/* sleep period is between 0 or 10 ... 60 */
 		if ((data <= 60 && data >= 10) || (data == 0)) {
-			sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+			sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
 			sleeppd.Period = data;
 		} else
 			return -EINVAL;
@@ -2455,7 +2455,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2467,7 +2467,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
 					cfg.Enable = data[0];
 					cfg.UseSNR = data[1];
@@ -2509,7 +2509,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					return WLAN_STATUS_FAILURE;
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2521,7 +2521,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
 					cfg.Enable = data[0];
 					cfg.PA_P0 = data[1];
@@ -2644,7 +2644,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					return -ENOTSUPP;
 				if (wrq->u.data.length == 0) {
 					ctrl.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2657,11 +2657,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					ctrl.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
-					ctrl.NumLed = wlan_cpu_to_le16(0);
+					ctrl.NumLed = cpu_to_le16(0);
 					gpio->Header.Type =
-					    wlan_cpu_to_le16(TLV_TYPE_LED_GPIO);
+					    cpu_to_le16(TLV_TYPE_LED_GPIO);
 					gpio->Header.Len = wrq->u.data.length;
 					for (i = 0; i < wrq->u.data.length;
 					     i += 2) {

@@ -156,14 +156,14 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	libertas_allocate_cmd_buffer(priv);
 
 	memset(&Adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->libertas_ps_confirm_sleep.SeqNum = wlan_cpu_to_le16(++Adapter->SeqNum);
+	Adapter->libertas_ps_confirm_sleep.SeqNum = cpu_to_le16(++Adapter->SeqNum);
 	Adapter->libertas_ps_confirm_sleep.Command =
-	    wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
+	    cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
 	Adapter->libertas_ps_confirm_sleep.Size =
-	    wlan_cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
+	    cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->libertas_ps_confirm_sleep.Result = 0;
 	Adapter->libertas_ps_confirm_sleep.Action =
-	    wlan_cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
+	    cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
 	return WLAN_STATUS_SUCCESS;
 }

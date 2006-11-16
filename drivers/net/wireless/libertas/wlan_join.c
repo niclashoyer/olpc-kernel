@@ -479,9 +479,9 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	    &cmd->params.auth;
 	u8 *bssid = (u8 *) pdata_buf;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AUTHENTICATE);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AUTHENTICATE);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AUTHENTICATE)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AUTHENTICATE)
 			     + S_DS_GEN);
 
 	pAuthenticate->AuthType = Adapter->SecInfo.AuthenticationMode;
@@ -508,9 +508,9 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_DEAUTHENTICATE);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_DEAUTHENTICATE);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_DEAUTHENTICATE) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_DEAUTHENTICATE) +
 			     S_DS_GEN);
 
 	/* set AP MAC address */
@@ -519,7 +519,7 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 
 	/* Reason code 3 = Station is leaving */
 #define REASON_CODE_STA_LEAVING 3
-	dauth->ReasonCode = wlan_cpu_to_le16(REASON_CODE_STA_LEAVING);
+	dauth->ReasonCode = cpu_to_le16(REASON_CODE_STA_LEAVING);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -560,7 +560,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 		goto done;
 	}
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_ASSOCIATE);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_ASSOCIATE);
 
 	/* Save so we know which BSS Desc to use in the response handler */
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
@@ -578,29 +578,29 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	pos += sizeof(pAsso->DtimPeriod);
 
 	ssid = (struct MrvlIEtypes_SsIdParamSet *) pos;
-	ssid->Header.Type = wlan_cpu_to_le16(TLV_TYPE_SSID);
+	ssid->Header.Type = cpu_to_le16(TLV_TYPE_SSID);
 	ssid->Header.Len = pBSSDesc->Ssid.SsidLength;
 	memcpy(ssid->SsId, pBSSDesc->Ssid.Ssid, ssid->Header.Len);
 	pos += sizeof(ssid->Header) + ssid->Header.Len;
-	ssid->Header.Len = wlan_cpu_to_le16(ssid->Header.Len);
+	ssid->Header.Len = cpu_to_le16(ssid->Header.Len);
 
 	phy = (struct MrvlIEtypes_PhyParamSet *) pos;
-	phy->Header.Type = wlan_cpu_to_le16(TLV_TYPE_PHY_DS);
+	phy->Header.Type = cpu_to_le16(TLV_TYPE_PHY_DS);
 	phy->Header.Len = sizeof(phy->fh_ds.DsParamSet);
 	memcpy(&phy->fh_ds.DsParamSet,
 	       &pBSSDesc->PhyParamSet.DsParamSet.CurrentChan,
 	       sizeof(phy->fh_ds.DsParamSet));
 	pos += sizeof(phy->Header) + phy->Header.Len;
-	phy->Header.Len = wlan_cpu_to_le16(phy->Header.Len);
+	phy->Header.Len = cpu_to_le16(phy->Header.Len);
 
 	ss = (struct MrvlIEtypes_SsParamSet *) pos;
-	ss->Header.Type = wlan_cpu_to_le16(TLV_TYPE_CF);
+	ss->Header.Type = cpu_to_le16(TLV_TYPE_CF);
 	ss->Header.Len = sizeof(ss->cf_ibss.CfParamSet);
 	pos += sizeof(ss->Header) + ss->Header.Len;
-	ss->Header.Len = wlan_cpu_to_le16(ss->Header.Len);
+	ss->Header.Len = cpu_to_le16(ss->Header.Len);
 
 	rates = (struct MrvlIEtypes_RatesParamSet *) pos;
-	rates->Header.Type = wlan_cpu_to_le16(TLV_TYPE_RATES);
+	rates->Header.Type = cpu_to_le16(TLV_TYPE_RATES);
 
 	memcpy(&rates->Rates, &pBSSDesc->libertas_supported_rates, WLAN_SUPPORTED_RATES);
 
@@ -617,18 +617,18 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	Adapter->CurBssParams.NumOfRates = rates->Header.Len;
 
 	pos += sizeof(rates->Header) + rates->Header.Len;
-	rates->Header.Len = wlan_cpu_to_le16(rates->Header.Len);
+	rates->Header.Len = cpu_to_le16(rates->Header.Len);
 
 	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled) {
 		rsn = (struct MrvlIEtypes_RsnParamSet *) pos;
 		rsn->Header.Type = (u16) Adapter->Wpa_ie[0];	/* WPA_IE or WPA2_IE */
-		rsn->Header.Type = wlan_cpu_to_le16(rsn->Header.Type);
+		rsn->Header.Type = cpu_to_le16(rsn->Header.Type);
 		rsn->Header.Len = (u16) Adapter->Wpa_ie[1];
 		memcpy(rsn->RsnIE, &Adapter->Wpa_ie[2], rsn->Header.Len);
 		HEXDUMP("ASSOC_CMD: RSN IE", (u8 *) rsn,
 			sizeof(rsn->Header) + rsn->Header.Len);
 		pos += sizeof(rsn->Header) + rsn->Header.Len;
-		rsn->Header.Len = wlan_cpu_to_le16(rsn->Header.Len);
+		rsn->Header.Len = cpu_to_le16(rsn->Header.Len);
 	}
 
 	/* update CurBssParams */
@@ -652,14 +652,14 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 		goto done;
 	}
 
-	cmd->Size = wlan_cpu_to_le16((u16) (pos - (u8 *) pAsso) + S_DS_GEN);
+	cmd->Size = cpu_to_le16((u16) (pos - (u8 *) pAsso) + S_DS_GEN);
 
 	/* set the Capability info at last */
 	memcpy(&TmpCap, &pBSSDesc->Cap, sizeof(pAsso->CapInfo));
 	TmpCap &= CAPINFO_MASK;
 	dprintk(1, "ASSOC_CMD: TmpCap=%4X CAPINFO_MASK=%4X\n",
 	       TmpCap, CAPINFO_MASK);
-	TmpCap = wlan_cpu_to_le16(TmpCap);
+	TmpCap = cpu_to_le16(TmpCap);
 	memcpy(&pAsso->CapInfo, &TmpCap, sizeof(pAsso->CapInfo));
 
       done:
@@ -693,7 +693,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 		goto done;
 	}
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_START);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_START);
 
 	pBSSDesc = &Adapter->CurBssParams.BSSDescriptor;
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
@@ -768,7 +768,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	pBSSDesc->Cap.Ibss = 1;
 
 	/* ProbeDelay */
-	adhs->ProbeDelay = wlan_cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
+	adhs->ProbeDelay = cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
 
 	/* set up privacy in Adapter->ScanTable[i] */
 	if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled) {
@@ -815,11 +815,11 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	}
 
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_START)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_START)
 			     + S_DS_GEN + cmdAppendSize);
 
 	memcpy(&TmpCap, &adhs->Cap, sizeof(u16));
-	TmpCap = wlan_cpu_to_le16(TmpCap);
+	TmpCap = cpu_to_le16(TmpCap);
 	memcpy(&adhs->Cap, &TmpCap, sizeof(u16));
 
 	ret = WLAN_STATUS_SUCCESS;
@@ -838,9 +838,9 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
 {
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_STOP)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_STOP)
 			     + S_DS_GEN);
 
 	return WLAN_STATUS_SUCCESS;
@@ -872,7 +872,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_JOIN);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_JOIN);
 
 	pAdHocJoin->BssDescriptor.BSSType = HostCmd_BSS_TYPE_IBSS;
 
@@ -914,11 +914,11 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	       (u32) pAdHocJoin->BssDescriptor.DataRates);
 
 	/* FailTimeOut */
-	pAdHocJoin->FailTimeOut = wlan_cpu_to_le16(MRVDRV_ASSOCIATION_TIME_OUT);
+	pAdHocJoin->FailTimeOut = cpu_to_le16(MRVDRV_ASSOCIATION_TIME_OUT);
 
 	/* ProbeDelay */
 	pAdHocJoin->ProbeDelay =
-	    wlan_cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
+	    cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
 
 	/* Copy Data Rates from the Rates recorded in scan response */
 	memset(pAdHocJoin->BssDescriptor.DataRates, 0,
@@ -954,7 +954,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	       Adapter->CurBssParams.NumOfRates);
 
 	pAdHocJoin->BssDescriptor.SsParamSet.IbssParamSet.AtimWindow =
-	    wlan_cpu_to_le16(pBSSDesc->ATIMWindow);
+	    cpu_to_le16(pBSSDesc->ATIMWindow);
 
 	if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled) {
 		pAdHocJoin->BssDescriptor.Cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
@@ -982,12 +982,12 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	}
 
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_JOIN)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_JOIN)
 			     + S_DS_GEN + cmdAppendSize);
 
 	memcpy(&TmpCap, &pAdHocJoin->BssDescriptor.Cap,
 	       sizeof(struct IEEEtypes_CapInfo));
-	TmpCap = wlan_cpu_to_le16(TmpCap);
+	TmpCap = cpu_to_le16(TmpCap);
 
 	memcpy(&pAdHocJoin->BssDescriptor.Cap,
 	       &TmpCap, sizeof(struct IEEEtypes_CapInfo));
@@ -1043,7 +1043,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	}
 
 	HEXDUMP("ASSOC_RESP:", (void *)&resp->params,
-		wlan_le16_to_cpu(resp->Size) - S_DS_GEN);
+		le16_to_cpu(resp->Size) - S_DS_GEN);
 
 	/* Send a Media Connected event, according to the Spec */
 	Adapter->MediaConnectStatus = WlanMediaStateConnected;
@@ -1124,8 +1124,8 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
-	u16 Command = wlan_le16_to_cpu(resp->Command);
-	u16 Result = wlan_le16_to_cpu(resp->Result);
+	u16 Command = le16_to_cpu(resp->Command);
+	u16 Result = le16_to_cpu(resp->Result);
 	struct HostCmd_DS_802_11_AD_HOC_RESULT *pAdHocResult;
 	union iwreq_data wrqu;
 	struct bss_descriptor *pBSSDesc;
@@ -1134,7 +1134,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 
 	pAdHocResult = &resp->params.result;
 
-	dprintk(1, "ADHOC_S_RESP: Size = %d\n", wlan_le16_to_cpu(resp->Size));
+	dprintk(1, "ADHOC_S_RESP: Size = %d\n", le16_to_cpu(resp->Size));
 	dprintk(1, "ADHOC_S_RESP: Command = %x\n", Command);
 	dprintk(1, "ADHOC_S_RESP: Result = %x\n", Result);
 

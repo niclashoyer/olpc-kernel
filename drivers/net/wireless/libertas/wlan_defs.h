@@ -328,13 +328,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /* SWAP: swap u8 */
 #define SWAP_U16(a,b)	{u16 t; t=a; a=b; b=t;}
 
-#define wlan_le16_to_cpu(x) x
-#define wlan_le32_to_cpu(x) x
-#define wlan_le64_to_cpu(x) x
-#define wlan_cpu_to_le16(x) x
-#define wlan_cpu_to_le32(x) x
-#define wlan_cpu_to_le64(x) x
-
 /** Global Varibale Declaration */
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;

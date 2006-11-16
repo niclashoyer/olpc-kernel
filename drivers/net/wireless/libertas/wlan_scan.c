@@ -392,13 +392,13 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 
 			if (scanType == HostCmd_SCAN_TYPE_PASSIVE) {
 				scanChanList[chanIdx].MaxScanTime =
-				    wlan_cpu_to_le16
+				    cpu_to_le16
 				    (MRVDRV_PASSIVE_SCAN_CHAN_TIME);
 				scanChanList[chanIdx].ChanScanMode.PassiveScan =
 				    1;
 			} else {
 				scanChanList[chanIdx].MaxScanTime =
-				    wlan_cpu_to_le16
+				    cpu_to_le16
 				    (MRVDRV_ACTIVE_SCAN_CHAN_TIME);
 				scanChanList[chanIdx].ChanScanMode.PassiveScan =
 				    0;
@@ -535,8 +535,8 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 			pSsidTlv =
 			    (struct MrvlIEtypes_SsIdParamSet *) pScanCfgOut->
 			    tlvBuffer;
-			pSsidTlv->Header.Type = wlan_cpu_to_le16(TLV_TYPE_SSID);
-			pSsidTlv->Header.Len = wlan_cpu_to_le16(ssidLen);
+			pSsidTlv->Header.Type = cpu_to_le16(TLV_TYPE_SSID);
+			pSsidTlv->Header.Len = cpu_to_le16(ssidLen);
 			memcpy(pSsidTlv->SsId, pUserScanIn->specificSSID,
 			       ssidLen);
 			pTlvPos += sizeof(pSsidTlv->Header) + ssidLen;
@@ -562,15 +562,15 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 	if (numProbes) {
 		pNumProbesTlv = (struct MrvlIEtypes_NumProbes *) pTlvPos;
 		pNumProbesTlv->Header.Type =
-		    wlan_cpu_to_le16(TLV_TYPE_NUMPROBES);
+		    cpu_to_le16(TLV_TYPE_NUMPROBES);
 		pNumProbesTlv->Header.Len = sizeof(pNumProbesTlv->NumProbes);
-		pNumProbesTlv->NumProbes = wlan_cpu_to_le16(numProbes);
+		pNumProbesTlv->NumProbes = cpu_to_le16(numProbes);
 
 		pTlvPos +=
 		    sizeof(pNumProbesTlv->Header) + pNumProbesTlv->Header.Len;
 
 		pNumProbesTlv->Header.Len =
-		    wlan_cpu_to_le16(pNumProbesTlv->Header.Len);
+		    cpu_to_le16(pNumProbesTlv->Header.Len);
 	}
 
 	/*
@@ -617,9 +617,9 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 			}
 
 			(pScanChanList + chanIdx)->MinScanTime =
-			    wlan_cpu_to_le16(scanDur);
+			    cpu_to_le16(scanDur);
 			(pScanChanList + chanIdx)->MaxScanTime =
-			    wlan_cpu_to_le16(scanDur);
+			    cpu_to_le16(scanDur);
 		}
 
 		/* Check if we are only scanning the current channel */
@@ -684,7 +684,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		return WLAN_STATUS_FAILURE;
 	}
 
-	pChanTlvOut->Header.Type = wlan_cpu_to_le16(TLV_TYPE_CHANLIST);
+	pChanTlvOut->Header.Type = cpu_to_le16(TLV_TYPE_CHANLIST);
 
 	/* Set the temp channel struct pointer to the start of the desired list */
 	pTmpChan = pScanChanList;
@@ -959,8 +959,8 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * pTlv,
 	HEXDUMP("SCAN_RESP: TLV Buf", (u8 *) pTlv, tlvBufSize);
 
 	while (tlvBufLeft >= sizeof(struct MrvlIEtypesHeader)) {
-		tlvType = wlan_le16_to_cpu(pCurrentTlv->Header.Type);
-		tlvLen = wlan_le16_to_cpu(pCurrentTlv->Header.Len);
+		tlvType = le16_to_cpu(pCurrentTlv->Header.Type);
+		tlvLen = le16_to_cpu(pCurrentTlv->Header.Len);
 
 		switch (tlvType) {
 		case TLV_TYPE_TSFTIMESTAMP:
@@ -1026,7 +1026,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	if (*bytesLeft >= sizeof(beaconSize)) {
 		/* Extract & convert beacon size from the command buffer */
 		memcpy(&beaconSize, *pBeaconInfo, sizeof(beaconSize));
-		beaconSize = wlan_le16_to_cpu(beaconSize);
+		beaconSize = le16_to_cpu(beaconSize);
 		*bytesLeft -= sizeof(beaconSize);
 		*pBeaconInfo += sizeof(beaconSize);
 	}
@@ -1071,7 +1071,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	 */
 
 	/* RSSI is 1 byte long */
-	pBSSEntry->Rssi = wlan_le32_to_cpu((long)(*pCurrentPtr));
+	pBSSEntry->Rssi = le32_to_cpu((long)(*pCurrentPtr));
 	dprintk(1, "InterpretIE: RSSI=%02X\n", *pCurrentPtr);
 	pCurrentPtr += 1;
 	bytesLeftForCurrentBeacon -= 1;
@@ -1084,7 +1084,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	/* beacon interval is 2 bytes long */
 	memcpy(&fixedIE.BeaconInterval, pCurrentPtr, 2);
-	pBSSEntry->BeaconPeriod = wlan_le16_to_cpu(fixedIE.BeaconInterval);
+	pBSSEntry->BeaconPeriod = le16_to_cpu(fixedIE.BeaconInterval);
 	pCurrentPtr += 2;
 	bytesLeftForCurrentBeacon -= 2;
 
@@ -1092,7 +1092,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	memcpy(&fixedIE.Capabilities, pCurrentPtr, 2);
 	dprintk(1, "InterpretIE: fixedIE.Capabilities=0x%X\n",
 	       fixedIE.Capabilities);
-	fixedIE.Capabilities = wlan_le16_to_cpu(fixedIE.Capabilities);
+	fixedIE.Capabilities = le16_to_cpu(fixedIE.Capabilities);
 	pCap = (struct IEEEtypes_CapInfo *) & fixedIE.Capabilities;
 	memcpy(&pBSSEntry->Cap, pCap, sizeof(struct IEEEtypes_CapInfo));
 	pCurrentPtr += 2;
@@ -1160,7 +1160,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 				sizeof(struct IEEEtypes_FhParamSet));
 			pBSSEntry->PhyParamSet.FhParamSet.DwellTime
 			    =
-			    wlan_le16_to_cpu(pBSSEntry->PhyParamSet.FhParamSet.
+			    le16_to_cpu(pBSSEntry->PhyParamSet.FhParamSet.
 					     DwellTime);
 			break;
 
@@ -1184,14 +1184,14 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case IBSS_PARAM_SET:
 			pIbss = (struct IEEEtypes_IbssParamSet *) pCurrentPtr;
 			pBSSEntry->ATIMWindow =
-			    wlan_le32_to_cpu(pIbss->AtimWindow);
+			    le32_to_cpu(pIbss->AtimWindow);
 
 			memmove(&pBSSEntry->SsParamSet.IbssParamSet, pIbss,
 				sizeof(struct IEEEtypes_IbssParamSet));
 
 			pBSSEntry->SsParamSet.IbssParamSet.AtimWindow
 			    =
-			    wlan_le16_to_cpu(pBSSEntry->SsParamSet.IbssParamSet.
+			    le16_to_cpu(pBSSEntry->SsParamSet.IbssParamSet.
 					     AtimWindow);
 			break;
 
@@ -2102,10 +2102,10 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 	memcpy(pScan->BSSID, pScanCfg->specificBSSID, sizeof(pScan->BSSID));
 	memcpy(pScan->TlvBuffer, pScanCfg->tlvBuffer, pScanCfg->tlvBufferLen);
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SCAN);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SCAN);
 
 	/* Size is equal to the sizeof(fixed portions) + the TLV len + header */
-	cmd->Size = wlan_cpu_to_le16(sizeof(pScan->BSSType)
+	cmd->Size = cpu_to_le16(sizeof(pScan->BSSType)
 				     + sizeof(pScan->BSSID)
 				     + pScanCfg->tlvBufferLen + S_DS_GEN);
 
@@ -2167,10 +2167,10 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 		return WLAN_STATUS_FAILURE;
 	}
 
-	bytesLeft = wlan_le16_to_cpu(pScan->BSSDescriptSize);
+	bytesLeft = le16_to_cpu(pScan->BSSDescriptSize);
 	dprintk(1, "SCAN_RESP: BSSDescriptSize %d\n", bytesLeft);
 
-	scanRespSize = wlan_le16_to_cpu(resp->Size);
+	scanRespSize = le16_to_cpu(resp->Size);
 	dprintk(1, "SCAN_RESP: returned %d AP before parsing\n",
 	       pScan->NumberOfSets);
 
@@ -2271,7 +2271,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 			if (pTsfTlv) {
 				memcpy(&tsfVal, &pTsfTlv->tsfTable[idx],
 				       sizeof(tsfVal));
-				tsfVal = wlan_le64_to_cpu(tsfVal);
+				tsfVal = le64_to_cpu(tsfVal);
 
 				memcpy(&newBssEntry.networkTSF,
 				       &tsfVal, sizeof(newBssEntry.networkTSF));

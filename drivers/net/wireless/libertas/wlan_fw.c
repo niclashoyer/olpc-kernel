@@ -45,8 +45,10 @@ Change log:
 #include "wlan_wext.h"
 
 char *libertas_fw_name = NULL;
-
 module_param_named(fw_name, libertas_fw_name, charp, 0644);
+
+unsigned int libertas_debug = 1;
+module_param(libertas_debug, int, 0);
 
 /** 
  *  @brief This function downloads firmware image, gets
@@ -67,9 +69,9 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	if ((ret = request_firmware(&priv->firmware, libertas_fw_name,
 				    priv->hotplug_device)) < 0) {
-		PRINTM(FATAL, "request_firmware() failed, error code = %#x\n",
+		printk(KERN_ERR "request_firmware() failed, error code = %#x\n",
 		       ret);
-		PRINTM(FATAL, "%s not found in /lib/firmware\n", libertas_fw_name);
+		printk(KERN_ERR "%s not found in /lib/firmware\n", libertas_fw_name);
 		goto done;
 	}
 
@@ -78,14 +80,14 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	release_firmware(priv->firmware);
 
 	if (ret) {
-		PRINTM(INFO, "Bootloader in invalid state!\n");
+		dprintk(1, "Bootloader in invalid state!\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
 
 	/* check if the fimware is downloaded successfully or not */
 	if (libertas_sbi_verify_fw_download(priv)) {
-		PRINTM(INFO, "Firmware failed to be active in time!\n");
+		dprintk(1, "Firmware failed to be active in time!\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -335,27 +337,27 @@ void libertas_free_adapter(wlan_private * priv)
 	ENTER();
 
 	if (!Adapter) {
-		PRINTM(INFO, "Why double free adapter?:)\n");
+		dprintk(1, "Why double free adapter?:)\n");
 		return;
 	}
 
-	PRINTM(INFO, "Free Command buffer\n");
+	dprintk(1, "Free Command buffer\n");
 	libertas_free_cmd_buffer(priv);
 
-	PRINTM(INFO, "Free CommandTimer\n");
+	dprintk(1, "Free CommandTimer\n");
 	del_timer(&Adapter->command_timer);
 #ifdef REASSOCIATION
-	PRINTM(INFO, "Free reassoc_timer\n");
+	dprintk(1, "Free reassoc_timer\n");
 	del_timer(&Adapter->reassoc_timer);
 #endif				/* REASSOCIATION */
 
-	PRINTM(INFO, "Free ScanTable\n");
+	dprintk(1, "Free ScanTable\n");
 	if (Adapter->ScanTable) {
 		kfree(Adapter->ScanTable);
 		Adapter->ScanTable = NULL;
 	}
 
-	PRINTM(INFO, "Free Adapter\n");
+	dprintk(1, "Free Adapter\n");
 
 	/* Free the adapter object itself */
 	kfree(Adapter);
@@ -379,7 +381,7 @@ static void command_timer_fn(unsigned long data)
 
 	ENTER();
 
-	PRINTM(FATAL, "command_timer_fn fired.\n");
+	printk(KERN_INFO "command_timer_fn fired.\n");
 
 	pTempNode = Adapter->CurCmd;
 
@@ -387,7 +389,7 @@ static void command_timer_fn(unsigned long data)
 		return;
 
 	if (pTempNode == NULL) {
-		PRINTM(INFO, "PTempnode Empty\n");
+		dprintk(1, "PTempnode Empty\n");
 		return;
 	}
 
@@ -395,7 +397,7 @@ static void command_timer_fn(unsigned long data)
 	Adapter->CurCmd = NULL;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-	PRINTM(INFO, "Re-sending same command as it timeout...!\n");
+	dprintk(1, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(Adapter, pTempNode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -419,17 +421,17 @@ void libertas_reassoc_timer_fn(unsigned long data)
 
 	ENTER();
 
-	PRINTM(INFO, "reassoc_timer fired.\n");
+	dprintk(1, "reassoc_timer fired.\n");
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		/* wait until Exit_PS command returns */
 		mod_timer(&Adapter->reassoc_timer, jiffies + 1*HZ);
-		PRINTM(INFO, "libertas_reassoc_timer_fn(PSState=%d) waiting"
+		dprintk(1, "libertas_reassoc_timer_fn(PSState=%d) waiting"
 		       "for Exit_PS done\n", Adapter->PSState);
 		LEAVE();
 		return;
 	}
 
-	PRINTM(INFO, "Waking Up the Event Thread\n");
+	dprintk(1, "Waking Up the Event Thread\n");
 
 	wake_up_interruptible(&priv->ReassocThread.waitQ);
 

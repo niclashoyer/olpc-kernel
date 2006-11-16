@@ -132,8 +132,8 @@ static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
 
 	ENTER();
 
-	PRINTM(INFO, "RxPD: SNR = %d, NF = %d\n", pRxPD->SNR, pRxPD->NF);
-	PRINTM(INFO, "Before computing SNR: SNR- avg = %d, NF-avg = %d\n",
+	dprintk(1, "RxPD: SNR = %d, NF = %d\n", pRxPD->SNR, pRxPD->NF);
+	dprintk(1, "Before computing SNR: SNR- avg = %d, NF-avg = %d\n",
 	       Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
 	       Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 
@@ -145,7 +145,7 @@ static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
 
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = wlan_getAvgSNR(priv) * AVG_SCALE;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = wlan_getAvgNF(priv) * AVG_SCALE;
-	PRINTM(INFO, "After computing SNR: SNR-avg = %d, NF-avg = %d\n",
+	dprintk(1, "After computing SNR: SNR-avg = %d, NF-avg = %d\n",
 	       Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
 	       Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 
@@ -166,7 +166,7 @@ static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
 
 int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
 {
-	PRINTM(INFO, "skb->data=%p\n", skb->data);
+	dprintk(1, "skb->data=%p\n", skb->data);
 
 	skb->dev = priv->wlan_dev.netdev;
 	skb->protocol = eth_type_trans(skb, priv->wlan_dev.netdev);
@@ -214,7 +214,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		 min_t(unsigned int, skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
-		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
+		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
@@ -224,14 +224,14 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	 * Check RxPD status and update 802.3 stat,
 	 */
 	if (!(pRxPD->Status & MRVDRV_RXPD_STATUS_OK)) {
-		PRINTM(INFO, "RX Error: frame received with bad status\n");
+		dprintk(1, "RX Error: frame received with bad status\n");
 		printk("<1> RxPD Not OK\n");
 		priv->stats.rx_errors++;
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
 	}
 
-	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
+	dprintk(1, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
 	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
 
 	HEXDUMP("RX Data: Dest", pRxPkt->eth803_hdr.dest_addr,
@@ -290,9 +290,9 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 
 	wlan_compute_rssi(priv, pRxPD);
 
-	PRINTM(INFO, "RX Data: Size of actual packet = %d\n", skb->len);
+	dprintk(1, "RX Data: Size of actual packet = %d\n", skb->len);
 	if (libertas_upload_rx_packet(priv, skb)) {
-		PRINTM(INFO, "RX Error: libertas_upload_rx_packet"
+		dprintk(1, "RX Error: libertas_upload_rx_packet"
 		       " returns failure\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -342,7 +342,7 @@ static u8 convert_mv_rate_to_radiotap(u8 rate)
 	case 11:		/*  54 Mbps */
 		return 108;
 	}
-	PRINTM(MSG, "Invalid Marvell WLAN rate (%i)\n", rate);
+	printk(KERN_ALERT "Invalid Marvell WLAN rate (%i)\n", rate);
 	return 0;
 }
 
@@ -372,7 +372,7 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	// HEXDUMP("RX Data: Before chop RxPD", skb->data, min(skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
-		PRINTM(INFO, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
+		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
@@ -382,11 +382,11 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	 * Check RxPD status and update 802.3 stat,
 	 */
 	if (!(pRxPD->Status & MRVDRV_RXPD_STATUS_OK)) {
-		//PRINTM(INFO, "RX Error: frame received with bad status\n");
+		//dprintk(1, "RX Error: frame received with bad status\n");
 		priv->stats.rx_errors++;
 	}
 
-	PRINTM(INFO, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
+	dprintk(1, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
 	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
 
 	/* create the exported radio header */
@@ -427,7 +427,7 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 		if ((skb_headroom(skb) < sizeof(struct RxRadiotapHdr)) &&
 		    pskb_expand_head(skb, sizeof(struct RxRadiotapHdr), 0,
 				     GFP_ATOMIC)) {
-			PRINTM(MSG, "%s: couldn't pskb_expand_head\n",
+			printk(KERN_ALERT "%s: couldn't pskb_expand_head\n",
 			       __func__);
 		}
 
@@ -442,7 +442,7 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 
 	default:
 		/* unknown header */
-		PRINTM(MSG, "Unknown radiomode (%i)\n",
+		printk(KERN_ALERT "Unknown radiomode (%i)\n",
 		       priv->adapter->radiomode);
 		/* don't export any header */
 		/* chop the RxPD */
@@ -459,10 +459,10 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 
 	wlan_compute_rssi(priv, pRxPD);
 
-	PRINTM(INFO, "RX Data: Size of actual packet = %d\n", skb->len);
+	dprintk(1, "RX Data: Size of actual packet = %d\n", skb->len);
 
 	if (libertas_upload_rx_packet(priv, skb)) {
-		PRINTM(INFO, "RX Error: libertas_upload_rx_packet "
+		dprintk(1, "RX Error: libertas_upload_rx_packet "
 			"returns failure\n");
 		ret = WLAN_STATUS_FAILURE;
 		goto done;

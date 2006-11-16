@@ -75,7 +75,7 @@ static int SetRxAntenna(wlan_private * priv, int Mode)
 
 	Adapter->RxAntennaMode = Mode;
 
-	PRINTM(INFO, "SET RX Antenna Mode to 0x%04x\n", Adapter->RxAntennaMode);
+	dprintk(1, "SET RX Antenna Mode to 0x%04x\n", Adapter->RxAntennaMode);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_SET_RX,
@@ -103,7 +103,7 @@ static int SetTxAntenna(wlan_private * priv, int Mode)
 
 	Adapter->TxAntennaMode = Mode;
 
-	PRINTM(INFO, "SET TX Antenna Mode to 0x%04x\n", Adapter->TxAntennaMode);
+	dprintk(1, "SET TX Antenna Mode to 0x%04x\n", Adapter->TxAntennaMode);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_SET_TX,
@@ -140,7 +140,7 @@ static int GetRxAntenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	PRINTM(INFO, "Get Rx Antenna Mode:0x%04x\n", Adapter->RxAntennaMode);
+	dprintk(1, "Get Rx Antenna Mode:0x%04x\n", Adapter->RxAntennaMode);
 
 	LEAVE();
 
@@ -174,7 +174,7 @@ static int GetTxAntenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	PRINTM(INFO, "Get Tx Antenna Mode:0x%04x\n", Adapter->TxAntennaMode);
+	dprintk(1, "Get Tx Antenna Mode:0x%04x\n", Adapter->TxAntennaMode);
 
 	LEAVE();
 
@@ -205,7 +205,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 
 	// if it's unidentified region code
 	if (i >= MRVDRV_MAX_REGION_CODE) {
-		PRINTM(INFO, "Region Code not identified\n");
+		dprintk(1, "Region Code not identified\n");
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
@@ -235,16 +235,16 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 	if ((int)wrq->u.data.length == 0) {
 		if (copy_to_user
 		    (wrq->u.data.pointer, &Adapter->PktTxCtrl, sizeof(u32))) {
-			PRINTM(MSG, "copy_to_user failed!\n");
+			printk(KERN_ALERT "copy_to_user failed!\n");
 			return -EFAULT;
 		}
 	} else {
 		if ((int)wrq->u.data.length > 1) {
-			PRINTM(MSG, "ioctl too many args!\n");
+			printk(KERN_ALERT "ioctl too many args!\n");
 			return -EFAULT;
 		}
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			printk(KERN_ALERT "Copy from user failed\n");
 			return -EFAULT;
 		}
 
@@ -274,16 +274,16 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 		data = Adapter->NullPktInterval;
 
 		if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
-			PRINTM(MSG, "copy_to_user failed!\n");
+			printk(KERN_ALERT "copy_to_user failed!\n");
 			return -EFAULT;
 		}
 	} else {
 		if ((int)wrq->u.data.length > 1) {
-			PRINTM(MSG, "ioctl too many args!\n");
+			printk(KERN_ALERT "ioctl too many args!\n");
 			return -EFAULT;
 		}
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 
@@ -320,12 +320,12 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req,
 	 * Get a free command control node
 	 */
 	if (!(pCmdNode = libertas_get_free_cmd_ctrl_node(priv))) {
-		PRINTM(INFO, "Failed libertas_get_free_cmd_ctrl_node\n");
+		dprintk(1, "Failed libertas_get_free_cmd_ctrl_node\n");
 		return -ENOMEM;
 	}
 
 	if (!(tempResponseBuffer = kmalloc(3000, GFP_KERNEL))) {
-		PRINTM(INFO, "ERROR: Failed to allocate response buffer!\n");
+		dprintk(1, "ERROR: Failed to allocate response buffer!\n");
 		return -ENOMEM;
 	}
 
@@ -343,7 +343,7 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req,
 	 * Copy the whole command into the command buffer
 	 */
 	if (copy_from_user(pCmdPtr, req->ifr_data, gencmd->Size)) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		kfree(tempResponseBuffer);
 		mutex_unlock(&Adapter->lock);
 		return -EFAULT;
@@ -355,11 +355,11 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req,
 	pCmdPtr->SeqNum = ++priv->adapter->SeqNum;
 	pCmdPtr->Result = 0;
 
-	PRINTM(INFO, "HOSTCMD Command: 0x%04x Size: %d SeqNum: %d\n",
+	dprintk(1, "HOSTCMD Command: 0x%04x Size: %d SeqNum: %d\n",
 	       pCmdPtr->Command, pCmdPtr->Size, pCmdPtr->SeqNum);
 	HEXDUMP("Command Data", (u8 *) (pCmdPtr),
 		min_t(u16, 32, pCmdPtr->Size));
-	PRINTM(INFO, "Copying data from : (user)0x%p -> 0x%p(driver)\n",
+	dprintk(1, "Copying data from : (user)0x%p -> 0x%p(driver)\n",
 	       req->ifr_data, pCmdPtr);
 
 	pCmdNode->CmdWaitQWoken = 0;
@@ -378,7 +378,7 @@ static int wlan_hostcmd_ioctl(struct net_device *dev, struct ifreq *req,
 	pCmdPtr = (struct HostCmd_DS_GEN *)tempResponseBuffer;
 
 	if (copy_to_user(req->ifr_data, tempResponseBuffer, pCmdPtr->Size))
-		PRINTM(INFO, "ERROR: copy_to_user failed!\n");
+		dprintk(1, "ERROR: copy_to_user failed!\n");
 
 	kfree(tempResponseBuffer);
 
@@ -401,7 +401,7 @@ static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 	data[0] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
 	data[1] = Adapter->RxPDRate;
 	if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
-		PRINTM(INFO, "Copy to user failed\n");
+		dprintk(1, "Copy to user failed\n");
 		return -EFAULT;
 	}
 	wrq->u.data.length = 2;
@@ -428,7 +428,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 		if (copy_from_user
 		    (data, wrq->u.data.pointer,
 		     min_t(size_t, wrq->u.data.length, 4) * sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 	}
@@ -453,35 +453,35 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 		data[2] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
 		data[3] = Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 4)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = 4;
 	} else if (data[0] == 0) {
 		data[0] = Adapter->SNR[TYPE_BEACON][TYPE_NOAVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = 1;
 	} else if (data[0] == 1) {
 		data[0] = Adapter->SNR[TYPE_BEACON][TYPE_AVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = 1;
 	} else if (data[0] == 2) {
 		data[0] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = 1;
 	} else if (data[0] == 3) {
 		data[0] = Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = 1;
@@ -509,11 +509,11 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 
 	if (wrq->u.data.length > 0) {
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 
-		PRINTM(INFO, "WLAN SET BEACON INTERVAL: %d\n", data);
+		dprintk(1, "WLAN SET BEACON INTERVAL: %d\n", data);
 		if ((data > MRVDRV_MAX_BEACON_INTERVAL)
 		    || (data < MRVDRV_MIN_BEACON_INTERVAL))
 			return -ENOTSUPP;
@@ -521,7 +521,7 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 	}
 	data = Adapter->BeaconPeriod;
 	if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
-		PRINTM(INFO, "Copy to user failed\n");
+		dprintk(1, "Copy to user failed\n");
 		return -EFAULT;
 	}
 
@@ -635,7 +635,7 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 
 	temp = CAL_NF(temp);
 
-	PRINTM(INFO, "***temp = %d\n", temp);
+	dprintk(1, "***temp = %d\n", temp);
 	val = (int *)wrq->u.name;
 	*val = temp;
 	LEAVE();
@@ -657,7 +657,7 @@ static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 	int ret = WLAN_STATUS_SUCCESS;
 	ENTER();
 	Adapter->TxRate = 0;
-	PRINTM(INFO, "wlan_get_txrate_ioctl\n");
+	dprintk(1, "wlan_get_txrate_ioctl\n");
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_TX_RATE_QUERY,
 				    HostCmd_ACT_GET, HostCmd_OPTION_WAITFORRSP,
 				    0, NULL);
@@ -704,7 +704,7 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 		break;
 	}
 
-	PRINTM(INFO, "Status = %s\n", status);
+	dprintk(1, "Status = %s\n", status);
 	wrq->u.data.length = strlen(status) + 1;
 
 	if (wrq->u.data.pointer) {
@@ -734,7 +734,7 @@ static int wlan_regrdwr_ioctl(wlan_private * priv, struct ifreq *req)
 	ENTER();
 
 	if (copy_from_user(&regrdwr, req->ifr_data, sizeof(regrdwr))) {
-		PRINTM(INFO,
+		dprintk(1,
 		       "copy of regrdwr for wlan_regrdwr_ioctl from user failed \n");
 		LEAVE();
 		return -EFAULT;
@@ -743,7 +743,7 @@ static int wlan_regrdwr_ioctl(wlan_private * priv, struct ifreq *req)
 	offval.offset = regrdwr.Offset;
 	offval.value = (regrdwr.Action) ? regrdwr.Value : 0x00;
 
-	PRINTM(INFO, "RegAccess: %02x Action:%d "
+	dprintk(1, "RegAccess: %02x Action:%d "
 	       "Offset: %04x Value: %04x\n",
 	       regrdwr.WhichReg, regrdwr.Action, offval.offset, offval.value);
 
@@ -771,7 +771,7 @@ static int wlan_regrdwr_ioctl(wlan_private * priv, struct ifreq *req)
 	regrdwr.Value = Adapter->OffsetValue.value;
 	if (regrdwr.Action == HostCmd_ACT_GEN_READ) {
 		if (copy_to_user(req->ifr_data, &regrdwr, sizeof(regrdwr))) {
-			PRINTM(INFO,
+			dprintk(1,
 			       "copy of regrdwr for wlan_regrdwr_ioctl to user failed \n");
 			LEAVE();
 			return -EFAULT;
@@ -798,16 +798,16 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 
 	if (wrq->u.data.length) {
 		if (wrq->u.data.length > sizeof(Adapter->Wpa_ie)) {
-			PRINTM(INFO, "failed to copy WPA IE, too big \n");
+			dprintk(1, "failed to copy WPA IE, too big \n");
 			return -EFAULT;
 		}
 		if (copy_from_user(Adapter->Wpa_ie, wrq->u.data.pointer,
 				   wrq->u.data.length)) {
-			PRINTM(INFO, "failed to copy WPA IE \n");
+			dprintk(1, "failed to copy WPA IE \n");
 			return -EFAULT;
 		}
 		Adapter->Wpa_ie_len = wrq->u.data.length;
-		PRINTM(INFO, "Set Wpa_ie_len=%d IE=%#x\n", Adapter->Wpa_ie_len,
+		dprintk(1, "Set Wpa_ie_len=%d IE=%#x\n", Adapter->Wpa_ie_len,
 		       Adapter->Wpa_ie[0]);
 		HEXDUMP("Wpa_ie", Adapter->Wpa_ie, Adapter->Wpa_ie_len);
 		if (Adapter->Wpa_ie[0] == WPA_IE)
@@ -821,7 +821,7 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 	} else {
 		memset(Adapter->Wpa_ie, 0, sizeof(Adapter->Wpa_ie));
 		Adapter->Wpa_ie_len = wrq->u.data.length;
-		PRINTM(INFO, "Reset Wpa_ie_len=%d IE=%#x\n",
+		dprintk(1, "Reset Wpa_ie_len=%d IE=%#x\n",
 		       Adapter->Wpa_ie_len, Adapter->Wpa_ie[0]);
 		Adapter->SecInfo.WPAEnabled = 0;
 		Adapter->SecInfo.WPA2Enabled = 0;
@@ -852,7 +852,7 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-	PRINTM(INFO, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
+	dprintk(1, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
 	switch (data) {
 	case CMD_ENABLED:
 		Adapter->Prescan = 1;
@@ -895,7 +895,7 @@ static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
 		ret = WLAN_STATUS_SUCCESS;
 	}
 	if (ret)
-		PRINTM(INFO, "Invalid parameter, MultipleDtim not changed.\n");
+		dprintk(1, "Invalid parameter, MultipleDtim not changed.\n");
 
 	LEAVE();
 	return ret;
@@ -921,12 +921,12 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&alg, wrq->u.data.pointer, sizeof(alg))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 	}
 
-	PRINTM(INFO, "auth alg is %#x\n", alg);
+	dprintk(1, "auth alg is %#x\n", alg);
 
 	switch (alg) {
 	case AUTH_ALG_SHARED_KEY:
@@ -965,11 +965,11 @@ static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&alg, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 	}
-	PRINTM(INFO, "802.1x auth alg is %#x\n", alg);
+	dprintk(1, "802.1x auth alg is %#x\n", alg);
 	priv->adapter->SecInfo.Auth1XAlg = alg;
 
 	LEAVE();
@@ -995,11 +995,11 @@ static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&mode, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 	}
-	PRINTM(INFO, "encryption mode is %#x\n", mode);
+	dprintk(1, "encryption mode is %#x\n", mode);
 	priv->adapter->SecInfo.EncryptionMode = mode;
 
 	LEAVE();
@@ -1043,12 +1043,12 @@ static int wlan_set_linkmode_ioctl(wlan_private * priv, struct ifreq *req)
 		priv->adapter->linkmode = mode;
 		break;
 	default:
-		PRINTM(FATAL, "usb8388-5: invalid link-layer mode (%#x)\n",
+		printk(KERN_INFO "usb8388-5: invalid link-layer mode (%#x)\n",
 		       mode);
 		return WLAN_STATUS_NOT_ACCEPTED;
 		break;
 	}
-	PRINTM(INFO, "usb8388-5: link-layer mode is %#x\n", mode);
+	dprintk(1, "usb8388-5: link-layer mode is %#x\n", mode);
 
 	adjust_mtu(priv);
 
@@ -1078,12 +1078,12 @@ static int wlan_set_radiomode_ioctl(wlan_private * priv, struct ifreq *req)
 		priv->adapter->radiomode = mode;
 		break;
 	default:
-		PRINTM(INFO, "usb8388-5: invalid radio header mode (%#x)\n",
+		dprintk(1, "usb8388-5: invalid radio header mode (%#x)\n",
 		       mode);
 		return WLAN_STATUS_NOT_ACCEPTED;
 		break;
 	}
-	PRINTM(INFO, "usb8388-5: radio-header mode is %#x\n", mode);
+	dprintk(1, "usb8388-5: radio-header mode is %#x\n", mode);
 
 	adjust_mtu(priv);
 
@@ -1121,13 +1121,13 @@ static int wlan_subcmd_getrxantenna_ioctl(wlan_private * priv,
 
 	ENTER();
 
-	PRINTM(INFO, "WLAN_SUBCMD_GETRXANTENNA\n");
+	dprintk(1, "WLAN_SUBCMD_GETRXANTENNA\n");
 	len = GetRxAntenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
 		if (copy_to_user(wrq->u.data.pointer, &buf, len)) {
-			PRINTM(INFO, "CopyToUser failed\n");
+			dprintk(1, "CopyToUser failed\n");
 			return -EFAULT;
 		}
 	}
@@ -1151,13 +1151,13 @@ static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
 
 	ENTER();
 
-	PRINTM(INFO, "WLAN_SUBCMD_GETTXANTENNA\n");
+	dprintk(1, "WLAN_SUBCMD_GETTXANTENNA\n");
 	len = GetTxAntenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
 		if (copy_to_user(wrq->u.data.pointer, &buf, len)) {
-			PRINTM(INFO, "CopyToUser failed\n");
+			dprintk(1, "CopyToUser failed\n");
 			return -EFAULT;
 		}
 	}
@@ -1186,10 +1186,10 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 				    HostCmd_CMD_GET_TSF,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, &tsfVal);
 
-	PRINTM(INFO, "IOCTL: Get TSF = 0x%016llx\n", tsfVal);
+	dprintk(1, "IOCTL: Get TSF = 0x%016llx\n", tsfVal);
 
 	if (ret != WLAN_STATUS_SUCCESS) {
-		PRINTM(INFO, "IOCTL: Get TSF; Command exec failed\n");
+		dprintk(1, "IOCTL: Get TSF; Command exec failed\n");
 		ret = -EFAULT;
 	} else {
 		if (copy_to_user(wrq->u.data.pointer,
@@ -1197,7 +1197,7 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 				 min_t(size_t, wrq->u.data.length,
 				     sizeof(tsfVal))) != 0) {
 
-			PRINTM(INFO, "IOCTL: Get TSF; Copy to user failed\n");
+			dprintk(1, "IOCTL: Get TSF; Copy to user failed\n");
 			ret = -EFAULT;
 		} else {
 			ret = 0;
@@ -1234,7 +1234,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 		sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
 	} else {
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 
@@ -1252,7 +1252,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 
 	data = (int)Adapter->sleep_period.period;
 	if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
-		PRINTM(INFO, "Copy to user failed\n");
+		dprintk(1, "Copy to user failed\n");
 		return -EFAULT;
 	}
 	wrq->u.data.length = 1;
@@ -1276,7 +1276,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 	memset(data, 0, sizeof(data));
 	if (!wrq->u.data.length) {
-		PRINTM(INFO, "Get ADAPT RATE SET\n");
+		dprintk(1, "Get ADAPT RATE SET\n");
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RATE_ADAPT_RATESET,
 					    HostCmd_ACT_GEN_GET,
@@ -1284,19 +1284,19 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 		data[0] = Adapter->EnableHwAuto;
 		data[1] = Adapter->RateBitmap;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 #define GET_TWO_INT	2
 		wrq->u.data.length = GET_TWO_INT;
 	} else {
-		PRINTM(INFO, "Set ADAPT RATE SET\n");
+		dprintk(1, "Set ADAPT RATE SET\n");
 		if (wrq->u.data.length > 2)
 			return -EINVAL;
 		if (copy_from_user
 		    (data, wrq->u.data.pointer,
 		     sizeof(int) * wrq->u.data.length)) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 
@@ -1337,13 +1337,13 @@ static int wlan_inactivity_timeout(wlan_private * priv, struct iwreq *wrq)
 					    &timeout);
 		data = timeout;
 		if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 	} else {
 		/* Set */
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			PRINTM(INFO, "Copy from user failed\n");
+			dprintk(1, "Copy from user failed\n");
 			return -EFAULT;
 		}
 
@@ -1375,7 +1375,7 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	ENTER();
 
-	PRINTM(INFO, " GET STATS\n");
+	dprintk(1, " GET STATS\n");
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_GET_LOG,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
@@ -1406,7 +1406,7 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 			Adapter->LogMsg.wepundecryptable);
 		wrq->u.data.length = strlen(buf) + 1;
 		if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 	}
@@ -1433,7 +1433,7 @@ static int wlan_sleep_params_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	if (copy_from_user(&sp, wrq->u.data.pointer,
 			   min_t(size_t, sizeof(sp), wrq->u.data.length))) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		return -EFAULT;
 	}
 
@@ -1446,7 +1446,7 @@ static int wlan_sleep_params_ioctl(wlan_private * priv, struct iwreq *wrq)
 	if (!ret && !sp.Action && wrq->u.data.pointer) {
 		memcpy(&sp.Error, &Adapter->sp, sizeof(struct sleep_params));
 		if (copy_to_user(wrq->u.data.pointer, &sp, sizeof(sp))) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = sizeof(sp);
@@ -1473,7 +1473,7 @@ static int wlan_do_getcis_ioctl(wlan_private * priv, struct ifreq *req)
 	if (wrq->u.data.pointer) {
 		if (copy_to_user(wrq->u.data.pointer, Adapter->CisInfoBuf,
 				 Adapter->CisInfoLen)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			return -EFAULT;
 		}
 		wrq->u.data.length = Adapter->CisInfoLen;
@@ -1501,7 +1501,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 
 	if (libertas_get_state_11d(priv) == ENABLE_11D) {
-		PRINTM(INFO, "11D: Cannot set scantype when 11D enabled\n");
+		dprintk(1, "11D: Cannot set scantype when 11D enabled\n");
 		return -EFAULT;
 	}
 
@@ -1509,11 +1509,11 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	if (copy_from_user(buf, wrq->u.data.pointer, min_t(size_t, sizeof(buf),
 							 wrq->u.data.length))) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		return -EFAULT;
 	}
 
-	PRINTM(INFO, "Scan Type Option = %s\n", buf);
+	dprintk(1, "Scan Type Option = %s\n", buf);
 
 	buf[sizeof(buf) - 1] = '\0';
 
@@ -1535,13 +1535,13 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 		if (copy_to_user(wrq->u.data.pointer,
 				 option[Adapter->ScanType],
 				 wrq->u.data.length)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			ret = -EFAULT;
 		}
 
 		break;
 	default:
-		PRINTM(INFO, "Invalid Scan Type Ioctl Option\n");
+		dprintk(1, "Invalid Scan Type Ioctl Option\n");
 		ret = -EINVAL;
 		break;
 	}
@@ -1571,11 +1571,11 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	if (copy_from_user(buf, wrq->u.data.pointer, min_t(size_t, sizeof(buf),
 							 wrq->u.data.length))) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		return -EFAULT;
 	}
 
-	PRINTM(INFO, "Scan Mode Option = %s\n", buf);
+	dprintk(1, "Scan Mode Option = %s\n", buf);
 
 	buf[sizeof(buf) - 1] = '\0';
 
@@ -1599,24 +1599,24 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 		wrq->u.data.length = strlen(option[Adapter->ScanMode - 1]) + 1;
 
-		PRINTM(INFO, "Get Scan Mode Option = %s\n",
+		dprintk(1, "Get Scan Mode Option = %s\n",
 		       option[Adapter->ScanMode - 1]);
 
-		PRINTM(INFO, "Scan Mode Length %d\n", wrq->u.data.length);
+		dprintk(1, "Scan Mode Length %d\n", wrq->u.data.length);
 
 		if (copy_to_user(wrq->u.data.pointer,
 				 option[Adapter->ScanMode - 1],
 				 wrq->u.data.length)) {
-			PRINTM(INFO, "Copy to user failed\n");
+			dprintk(1, "Copy to user failed\n");
 			ret = -EFAULT;
 		}
-		PRINTM(INFO, "GET Scan Type Option after copy = %s\n",
+		dprintk(1, "GET Scan Type Option after copy = %s\n",
 		       (char *)wrq->u.data.pointer);
 
 		break;
 
 	default:
-		PRINTM(INFO, "Invalid Scan Mode Ioctl Option\n");
+		dprintk(1, "Invalid Scan Mode Ioctl Option\n");
 		ret = -EINVAL;
 		break;
 	}
@@ -1739,21 +1739,21 @@ static int wlan_dft_add_ioctl(wlan_private * priv, struct ifreq *req)
 		return -EFAULT;
 
 	if ((pos = eth_str2addr(ethaddrs_str, ethaddr1)) == NULL) {
-		PRINTM(FATAL, "DFT_ADD: Invalid MAC address 1\n");
+		printk(KERN_INFO "DFT_ADD: Invalid MAC address 1\n");
 		return -EINVAL;
 	}
 
 	if (eth_str2addr(pos, ethaddr2) == NULL) {
-		PRINTM(FATAL, "DFT_ADD: Invalid MAC address 2\n");
+		printk(KERN_INFO "DFT_ADD: Invalid MAC address 2\n");
 		return -EINVAL;
 	}
 #ifdef DEBUG_LEVEL4
 	{
 		char ethaddr1_str[18], ethaddr2_str[18];
-		PRINTM(INFO, "DFT: adding %s\n", ethaddrs_str);
+		dprintk(1, "DFT: adding %s\n", ethaddrs_str);
 		eth_addr2str(ethaddr1, ethaddr1_str);
 		eth_addr2str(ethaddr2, ethaddr2_str);
-		PRINTM(INFO, "DFT: adding (%s,%s)\n", ethaddr1_str,
+		dprintk(1, "DFT: adding (%s,%s)\n", ethaddr1_str,
 		       ethaddr2_str);
 	}
 #endif
@@ -1783,11 +1783,11 @@ static int wlan_dft_del_ioctl(wlan_private * priv, struct ifreq *req)
 		return -EFAULT;
 
 	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
-		PRINTM(FATAL, "Invalid MAC address\n");
+		printk(KERN_INFO "Invalid MAC address\n");
 		return -EINVAL;
 	}
 
-	PRINTM(INFO, "DFT: deleting %s\n", ethaddrs_str);
+	dprintk(1, "DFT: deleting %s\n", ethaddrs_str);
 
 	LEAVE();
 	return (libertas_prepare_and_send_command(priv,
@@ -1805,7 +1805,7 @@ static int wlan_dft_reset_ioctl(wlan_private * priv)
 {
 	ENTER();
 
-	PRINTM(MSG, "DFT: resetting\n");
+	printk(KERN_ALERT "DFT: resetting\n");
 
 	LEAVE();
 	return (libertas_prepare_and_send_command(priv,
@@ -1837,7 +1837,7 @@ static int wlan_dft_list_ioctl(wlan_private * priv, struct ifreq *req)
 	ENTER();
 
 	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		return WLAN_STATUS_FAILURE;
 	}
 	param.id = simple_strtoul(outstr, NULL, 10);
@@ -1868,7 +1868,7 @@ static int wlan_dft_list_ioctl(wlan_private * priv, struct ifreq *req)
 	wrq->u.data.length = strlen(outstr);
 	if (copy_to_user(wrq->u.data.pointer, (char *)outstr,
 			 wrq->u.data.length)) {
-		PRINTM(INFO, "DFT_LIST: Copy to user failed!\n");
+		dprintk(1, "DFT_LIST: Copy to user failed!\n");
 		return -EFAULT;
 	}
 
@@ -1895,11 +1895,11 @@ static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 		return -EFAULT;
 
 	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
-		PRINTM(FATAL, "BT_ADD: Invalid MAC address\n");
+		printk(KERN_INFO "BT_ADD: Invalid MAC address\n");
 		return -EINVAL;
 	}
 
-	PRINTM(INFO, "BT: adding %s\n", ethaddrs_str);
+	dprintk(1, "BT: adding %s\n", ethaddrs_str);
 	LEAVE();
 	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_DFT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_ADD,
@@ -1925,11 +1925,11 @@ static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 		return -EFAULT;
 
 	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
-		PRINTM(FATAL, "Invalid MAC address\n");
+		printk(KERN_INFO "Invalid MAC address\n");
 		return -EINVAL;
 	}
 
-	PRINTM(INFO, "BT: deleting %s\n", ethaddrs_str);
+	dprintk(1, "BT: deleting %s\n", ethaddrs_str);
 
 	return (libertas_prepare_and_send_command(priv,
 				      HostCmd_CMD_DFT_ACCESS,
@@ -1948,7 +1948,7 @@ static int wlan_bt_reset_ioctl(wlan_private * priv)
 {
 	ENTER();
 
-	PRINTM(MSG, "BT: resetting\n");
+	printk(KERN_ALERT "BT: resetting\n");
 
 	return (libertas_prepare_and_send_command(priv,
 				      HostCmd_CMD_DFT_ACCESS,
@@ -1982,7 +1982,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	ENTER();
 
 	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		return WLAN_STATUS_FAILURE;
 	}
 	param.id = simple_strtoul(outstr, NULL, 10);
@@ -2009,7 +2009,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	wrq->u.data.length = strlen(outstr);
 	if (copy_to_user(wrq->u.data.pointer, (char *)outstr,
 			 wrq->u.data.length)) {
-		PRINTM(INFO, "BT_LIST: Copy to user failed!\n");
+		dprintk(1, "BT_LIST: Copy to user failed!\n");
 		return -EFAULT;
 	}
 
@@ -2077,7 +2077,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 	ENTER();
 
-	PRINTM(INFO, "libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
+	dprintk(1, "libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
 	case WLANEXTSCAN:
 		ret = libertas_extscan_ioctl(priv, req);
@@ -2091,7 +2091,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		break;
 
 	case WLANSCAN_TYPE:
-		PRINTM(INFO, "Scan Type Ioctl\n");
+		dprintk(1, "Scan Type Ioctl\n");
 		ret = wlan_scan_type_ioctl(priv, wrq);
 		break;
 
@@ -2109,12 +2109,12 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case WLAN_SETNONE_GETNONE:	/* set WPA mode on/off ioctl #20 */
 		switch (wrq->u.data.flags) {
 		case WLANDEAUTH:
-			PRINTM(INFO, "Deauth\n");
+			dprintk(1, "Deauth\n");
 			libertas_send_deauth(priv);
 			break;
 
 		case WLANADHOCSTOP:
-			PRINTM(INFO, "Adhoc stop\n");
+			dprintk(1, "Adhoc stop\n");
 			ret = libertas_do_adhocstop_ioctl(priv);
 			break;
 
@@ -2189,12 +2189,12 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_LISTENINTRVL:
 			if (!wrq->u.data.length) {
 				int data;
-				PRINTM(INFO, "Get LocalListenInterval Value\n");
+				dprintk(1, "Get LocalListenInterval Value\n");
 #define GET_ONE_INT	1
 				data = Adapter->LocalListenInterval;
 				if (copy_to_user(wrq->u.data.pointer,
 						 &data, sizeof(int))) {
-					PRINTM(INFO, "Copy to user failed\n");
+					dprintk(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 
@@ -2203,15 +2203,15 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				int data;
 				if (copy_from_user
 				    (&data, wrq->u.data.pointer, sizeof(int))) {
-					PRINTM(INFO, "Copy from user failed\n");
+					dprintk(1, "Copy from user failed\n");
 					return -EFAULT;
 				}
 
-				PRINTM(INFO, "Set LocalListenInterval = %d\n",
+				dprintk(1, "Set LocalListenInterval = %d\n",
 				       data);
 #define MAX_U16_VAL	65535
 				if (data > MAX_U16_VAL) {
-					PRINTM(INFO, "Exceeds U16 value\n");
+					dprintk(1, "Exceeds U16 value\n");
 					return -EINVAL;
 				}
 				Adapter->LocalListenInterval = data;
@@ -2348,7 +2348,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 
 		case WLANSCAN_MODE:
-			PRINTM(INFO, "Scan Mode Ioctl\n");
+			dprintk(1, "Scan Mode Ioctl\n");
 			ret = wlan_scan_mode_ioctl(priv, wrq);
 			break;
 
@@ -2377,7 +2377,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		break;
 
 	case WLAN_SETCONF_GETCONF:
-		PRINTM(INFO, "The WLAN_SETCONF_GETCONF=0x%x is %d\n",
+		dprintk(1, "The WLAN_SETCONF_GETCONF=0x%x is %d\n",
 		       WLAN_SETCONF_GETCONF, *(u8 *) req->ifr_data);
 		switch (*(u8 *) req->ifr_data) {
 
@@ -2461,7 +2461,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					if (copy_from_user
 					    (data, wrq->u.data.pointer,
 					     sizeof(int) * 5)) {
-						PRINTM(INFO,
+						dprintk(1,
 						       "Copy from user failed\n");
 						return -EFAULT;
 					}
@@ -2491,7 +2491,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (copy_to_user
 				    (wrq->u.data.pointer, data,
 				     sizeof(int) * 5)) {
-					PRINTM(INFO, "Copy to user failed\n");
+					dprintk(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 
@@ -2515,7 +2515,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					if (copy_from_user
 					    (data, wrq->u.data.pointer,
 					     sizeof(int) * 4)) {
-						PRINTM(INFO,
+						dprintk(1,
 						       "Copy from user failed\n");
 						return -EFAULT;
 					}
@@ -2541,7 +2541,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (copy_to_user
 				    (wrq->u.data.pointer, data,
 				     sizeof(int) * 4)) {
-					PRINTM(INFO, "Copy to user failed\n");
+					dprintk(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 
@@ -2558,7 +2558,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (copy_from_user
 				    (data, wrq->u.data.pointer,
 				     sizeof(int) * 3)) {
-					PRINTM(INFO, "Copy from user failed\n");
+					dprintk(1, "Copy from user failed\n");
 					return -EFAULT;
 				}
 				afc.afc_auto = data[0];
@@ -2595,7 +2595,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (copy_to_user
 				    (wrq->u.data.pointer, data,
 				     sizeof(int) * 3)) {
-					PRINTM(INFO, "Copy to user failed\n");
+					dprintk(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 
@@ -2609,7 +2609,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					if (copy_from_user
 					    (&data, wrq->u.data.pointer,
 					     sizeof(int))) {
-						PRINTM(INFO,
+						dprintk(1,
 						       "Copy from user failed\n");
 						return -EFAULT;
 					}
@@ -2620,7 +2620,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					if (copy_to_user
 					    (wrq->u.data.pointer, &data,
 					     sizeof(int))) {
-						PRINTM(INFO,
+						dprintk(1,
 						       "Copy to user failed\n");
 						return -EFAULT;
 					}
@@ -2651,7 +2651,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					    (data, wrq->u.data.pointer,
 					     sizeof(int) *
 					     wrq->u.data.length)) {
-						PRINTM(INFO,
+						dprintk(1,
 						       "Copy from user failed\n");
 						return -EFAULT;
 					}
@@ -2684,7 +2684,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (copy_to_user(wrq->u.data.pointer, data,
 						 sizeof(int) *
 						 gpio->Header.Len)) {
-					PRINTM(INFO, "Copy to user failed\n");
+					dprintk(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 

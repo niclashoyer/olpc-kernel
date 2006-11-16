@@ -61,7 +61,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 
 	/* +14 is for Action, Offset, and NOB in
 	 * response */
-	PRINTM(INFO, "Action:%d Offset: %x NOB: %02x\n",
+	dprintk(1, "Action:%d Offset: %x NOB: %02x\n",
 	       regctrl.Action, regctrl.Offset, regctrl.NOB);
 
 	ret = libertas_prepare_and_send_command(priv,

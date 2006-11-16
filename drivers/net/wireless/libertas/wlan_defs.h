@@ -95,51 +95,24 @@ Change log:
 #define B_BIT_6		0x40
 #define B_BIT_7		0x80
 
+extern unsigned int libertas_debug;
+
 /** Debug Macro definition*/
-#ifdef	DEBUG_LEVEL4
-#define	PRINTM_INFO(msg...)	printk(KERN_DEBUG msg)
-#ifndef DEBUG_LEVEL3
-#define	DEBUG_LEVEL3
-#endif
+#ifdef	DEBUG
+#define dprintk(level,format, args...)	if (libertas_debug >= level) printk(KERN_INFO format, ##args)
 #else
-#define	PRINTM_INFO(msg...)
+#define dprintk(format, args...)	do {} while (0)
 #endif
-
-#ifdef	DEBUG_LEVEL3
-#define	PRINTM_WARN(msg...)	printk(KERN_DEBUG msg)
-#ifndef DEBUG_LEVEL2
-#define	DEBUG_LEVEL2
-#endif
-#else
-#define	PRINTM_WARN(msg...)
-#endif
-
-#ifdef	DEBUG_LEVEL2
-#define	PRINTM_FATAL(msg...)	printk(KERN_INFO msg)
-#ifndef DEBUG_LEVEL1
-#define	DEBUG_LEVEL1
-#endif
-#else
-#define	PRINTM_FATAL(msg...)
-#endif
-
-#ifdef	DEBUG_LEVEL1
-#define	PRINTM_MSG(msg...)	printk(KERN_ALERT msg)
-#else
-#define	PRINTM_MSG(msg...)
-#endif
-
-#define	PRINTM(level,msg...)	PRINTM_##level(msg)
 
 #define ASSERT(cond)						\
 do {								\
 	if (!(cond))						\
-		PRINTM(INFO, "ASSERT: %s, %s:%i\n",		\
+		dprintk(1, "ASSERT: %s, %s:%i\n",		\
 		       __FUNCTION__, __FILE__, __LINE__);	\
 } while(0)
-#define	ENTER()			PRINTM(INFO, "Enter: %s, %s:%i\n", __FUNCTION__, \
+#define	ENTER()			dprintk(1, "Enter: %s, %s:%i\n", __FUNCTION__, \
 							__FILE__, __LINE__)
-#define	LEAVE()			PRINTM(INFO, "Leave: %s, %s:%i\n", __FUNCTION__, \
+#define	LEAVE()			dprintk(1, "Leave: %s, %s:%i\n", __FUNCTION__, \
 							__FILE__, __LINE__)
 
 #if defined(DEBUG_LEVEL4) && defined(__KERNEL__)

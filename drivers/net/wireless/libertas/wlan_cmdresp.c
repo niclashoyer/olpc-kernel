@@ -68,7 +68,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	if (Adapter->MediaConnectStatus != WlanMediaStateConnected)
 		return;
 
-	PRINTM(INFO, "Handles disconnect event.\n");
+	dprintk(1, "Handles disconnect event.\n");
 
 	memset(wrqu.ap_addr.sa_data, 0x00, ETH_ALEN);
 	wrqu.ap_addr.sa_family = ARPHRD_ETHER;
@@ -98,10 +98,10 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	Adapter->nextSNRNF = 0;
 	Adapter->numSNRNF = 0;
 	Adapter->RxPDRate = 0;
-	PRINTM(INFO, "Current SSID=%s, Ssid Length=%u\n",
+	dprintk(1, "Current SSID=%s, Ssid Length=%u\n",
 	       Adapter->CurBssParams.ssid.Ssid,
 	       Adapter->CurBssParams.ssid.SsidLength);
-	PRINTM(INFO, "Previous SSID=%s, Ssid Length=%u\n",
+	dprintk(1, "Previous SSID=%s, Ssid Length=%u\n",
 	       Adapter->PreviousSSID.Ssid, Adapter->PreviousSSID.SsidLength);
 
 	/* reset internal flags */
@@ -128,7 +128,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 
 	if (Adapter->PSState != PS_STATE_FULL_POWER) {
 		/* make firmware to exit PS mode */
-		PRINTM(INFO, "Disconnected, so exit PS mode.\n");
+		dprintk(1, "Disconnected, so exit PS mode.\n");
 		libertas_ps_wakeup(priv, 0);
 	}
 
@@ -152,7 +152,7 @@ static void HandleDisconnectEvent(wlan_private * priv)
 		libertas_mac_event_disconnected(priv);
 #ifdef REASSOCIATION
 		if (Adapter->Reassoc_on) {
-			PRINTM(INFO, "RE-ASSOC: trigger the timer\n");
+			dprintk(1, "RE-ASSOC: trigger the timer\n");
 			mod_timer(&Adapter->reassoc_timer, 0);
 		}
 #endif				/* REASSOCIATION */
@@ -271,13 +271,13 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 
 	Adapter->FWReleaseNumber = hwspec->FWReleaseNumber;
 
-	PRINTM(INFO, "GET_HW_SPEC: FWReleaseVersion- 0x%X\n",
+	dprintk(1, "GET_HW_SPEC: FWReleaseVersion- 0x%X\n",
 	       Adapter->FWReleaseNumber);
-	PRINTM(INFO, "GET_HW_SPEC: Permanent addr- %2x:%2x:%2x:%2x:%2x:%2x\n",
+	dprintk(1, "GET_HW_SPEC: Permanent addr- %2x:%2x:%2x:%2x:%2x:%2x\n",
 	       hwspec->PermanentAddr[0], hwspec->PermanentAddr[1],
 	       hwspec->PermanentAddr[2], hwspec->PermanentAddr[3],
 	       hwspec->PermanentAddr[4], hwspec->PermanentAddr[5]);
-	PRINTM(INFO, "GET_HW_SPEC: HWIfVersion=0x%X  Version=0x%X\n",
+	dprintk(1, "GET_HW_SPEC: HWIfVersion=0x%X  Version=0x%X\n",
 	       hwspec->HWIfVersion, hwspec->Version);
 
 	Adapter->RegionCode = wlan_le16_to_cpu(hwspec->RegionCode);
@@ -294,7 +294,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	if (i >= MRVDRV_MAX_REGION_CODE) {
 		Adapter->RegionCode = 0x10;
 		Adapter->RegionTableIndex = 0;
-		PRINTM(WARN,
+		printk(KERN_INFO
 		       "unidentified region code, use the default (USA)\n");
 	}
 
@@ -335,7 +335,7 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 
 	ENTER();
 
-	PRINTM(INFO, "error=%x offset=%x stabletime=%x calcontrol=%x\n"
+	dprintk(1, "error=%x offset=%x stabletime=%x calcontrol=%x\n"
 	       " extsleepclk=%x\n", sp->Error, sp->Offset,
 	       sp->StableTime, sp->CalControl, sp->ExternalSleepClk);
 	Adapter->sp.sp_error = wlan_le16_to_cpu(sp->Error);
@@ -408,7 +408,7 @@ static int wlan_ret_802_11_reset(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
 	ENTER();
-	PRINTM(INFO, "HWAC - Reset command successful\n");
+	dprintk(1, "HWAC - Reset command successful\n");
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -451,9 +451,9 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 
 	ENTER();
 
-	PRINTM(INFO, "SNMP_RESP: value of the OID = %x, QueryType=%x\n", OID,
+	dprintk(1, "SNMP_RESP: value of the OID = %x, QueryType=%x\n", OID,
 	       QueryType);
-	PRINTM(INFO, "SNMP_RESP: Buf size  = %x\n",
+	dprintk(1, "SNMP_RESP: Buf size  = %x\n",
 	       wlan_le16_to_cpu(smib->BufSize));
 
 	if (QueryType == HostCmd_ACT_GEN_GET) {
@@ -462,21 +462,21 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 			priv->adapter->FragThsd =
 			    wlan_le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
-			PRINTM(INFO, "SNMP_RESP: FragThsd =%u\n",
+			dprintk(1, "SNMP_RESP: FragThsd =%u\n",
 			       priv->adapter->FragThsd);
 			break;
 		case RtsThresh_i:
 			priv->adapter->RTSThsd =
 			    wlan_le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
-			PRINTM(INFO, "SNMP_RESP: RTSThsd =%u\n",
+			dprintk(1, "SNMP_RESP: RTSThsd =%u\n",
 			       priv->adapter->RTSThsd);
 			break;
 		case ShortRetryLim_i:
 			priv->adapter->TxRetryCount =
 			    wlan_le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
-			PRINTM(INFO, "SNMP_RESP: TxRetryCount =%u\n",
+			dprintk(1, "SNMP_RESP: TxRetryCount =%u\n",
 			       priv->adapter->RTSThsd);
 			break;
 		default:
@@ -604,7 +604,7 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 
 	Adapter->TxPowerLevel = wlan_le16_to_cpu(rtp->CurrentLevel);
 
-	PRINTM(INFO, "Current TxPower Level = %d\n", Adapter->TxPowerLevel);
+	dprintk(1, "Current TxPower Level = %d\n", Adapter->TxPowerLevel);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -632,7 +632,7 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 		Adapter->TxAntennaMode =
 		    wlan_le16_to_cpu(pAntenna->AntennaMode);
 
-	PRINTM(INFO, "RF_ANT_RESP: Action = 0x%x, Mode = 0x%04x\n",
+	dprintk(1, "RF_ANT_RESP: Action = 0x%x, Mode = 0x%04x\n",
 	       Action, wlan_le16_to_cpu(pAntenna->AntennaMode));
 
 	return WLAN_STATUS_SUCCESS;
@@ -727,7 +727,7 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 
 	if (Action == HostCmd_OPT_802_11_RF_CHANNEL_GET
 	    && Adapter->CurBssParams.channel != newChannel) {
-		PRINTM(INFO, "Channel Switch: %d to %d\n",
+		dprintk(1, "Channel Switch: %d to %d\n",
 		       Adapter->CurBssParams.channel, newChannel);
 
 		/* Update the channel again */
@@ -768,7 +768,7 @@ static int wlan_ret_802_11_rssi(wlan_private * priv,
 	    CAL_RSSI(Adapter->SNR[TYPE_BEACON][TYPE_AVG] / AVG_SCALE,
 		     Adapter->NF[TYPE_BEACON][TYPE_AVG] / AVG_SCALE);
 
-	PRINTM(INFO, "Beacon RSSI value = 0x%x\n",
+	dprintk(1, "Beacon RSSI value = 0x%x\n",
 	       Adapter->RSSI[TYPE_BEACON][TYPE_AVG]);
 
 	return WLAN_STATUS_SUCCESS;
@@ -786,11 +786,11 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 	wlan_ioctl_regrdwr *pBuf = (wlan_ioctl_regrdwr *) Adapter->pRdeeprom;
-	PRINTM(INFO, "eeprom read len=%x\n",
+	dprintk(1, "eeprom read len=%x\n",
 	       wlan_le16_to_cpu(resp->params.rdeeprom.ByteCount));
 	if (pBuf->NOB < wlan_le16_to_cpu(resp->params.rdeeprom.ByteCount)) {
 		pBuf->NOB = 0;
-		PRINTM(INFO, "eeprom read return length is too big\n");
+		dprintk(1, "eeprom read return length is too big\n");
 		return WLAN_STATUS_FAILURE;
 	}
 	pBuf->NOB = wlan_le16_to_cpu(resp->params.rdeeprom.ByteCount);
@@ -845,7 +845,7 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	ENTER();
 
-	PRINTM(INFO, "CMD_RESP: @ %lu\n", jiffies);
+	dprintk(1, "CMD_RESP: @ %lu\n", jiffies);
 
 	/* Now we got response from FW, cancel the command timer */
 	del_timer(&Adapter->command_timer);
@@ -854,7 +854,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
 	if (!Adapter->CurCmd) {
-		PRINTM(INFO, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
+		dprintk(1, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
 		ret = WLAN_STATUS_FAILURE;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		goto done;
@@ -868,11 +868,11 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	Result = wlan_le16_to_cpu(resp->Result);
 
-	PRINTM(INFO, "CMD_RESP: %x Result: %d Length: %d\n", RespCmd,
+	dprintk(1, "CMD_RESP: %x Result: %d Length: %d\n", RespCmd,
 	       Result, priv->wlan_dev.upld_len);
 
 	if (!(RespCmd & 0x8000)) {
-		PRINTM(INFO, "Invalid response to command!");
+		dprintk(1, "Invalid response to command!");
 		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
 		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->CurCmd = NULL;
@@ -888,13 +888,13 @@ int libertas_process_rx_command(wlan_private * priv)
 		struct HostCmd_DS_802_11_PS_MODE *psmode;
 
 		psmode = &resp->params.psmode;
-		PRINTM(INFO,
+		dprintk(1,
 		       "CMD_RESP: PS_MODE cmd reply result=%#x action=0x%X\n",
 		       resp->Result, psmode->Action);
 		psmode->Action = wlan_cpu_to_le16(psmode->Action);
 
 		if (Result) {
-			PRINTM(INFO, "CMD_RESP: PS command failed- %#x \n",
+			dprintk(1, "CMD_RESP: PS command failed- %#x \n",
 			       resp->Result);
 			if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
 				/* 
@@ -910,14 +910,14 @@ int libertas_process_rx_command(wlan_private * priv)
 			Adapter->NeedToWakeup = 0;
 			Adapter->PSState = PS_STATE_AWAKE;
 
-			PRINTM(INFO, "CMD_RESP: Enter_PS command response\n");
+			dprintk(1, "CMD_RESP: Enter_PS command response\n");
 			if (Adapter->MediaConnectStatus !=
 			    WlanMediaStateConnected) {
 				/*
 				 * When Deauth Event received before Enter_PS command
 				 * response, We need to wake up the firmware.
 				 */
-				PRINTM(INFO,
+				dprintk(1,
 				       "Disconnected, Going to invoke libertas_ps_wakeup\n");
 
 				mutex_unlock(&Adapter->lock);
@@ -929,9 +929,9 @@ int libertas_process_rx_command(wlan_private * priv)
 		} else if (psmode->Action == HostCmd_SubCmd_Exit_PS) {
 			Adapter->NeedToWakeup = 0;
 			Adapter->PSState = PS_STATE_FULL_POWER;
-			PRINTM(INFO, "CMD_RESP: Exit_PS command response\n");
+			dprintk(1, "CMD_RESP: Exit_PS command response\n");
 		} else {
-			PRINTM(INFO, "CMD_RESP: PS- Action=0x%X\n",
+			dprintk(1, "CMD_RESP: PS- Action=0x%X\n",
 			       psmode->Action);
 		}
 
@@ -952,7 +952,7 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	/* If the command is not successful, cleanup and return failure */
 	if ((Result != HostCmd_RESULT_OK || !(RespCmd & 0x8000))) {
-		PRINTM(INFO, "CMD_RESP: command reply %#x result=%#x\n",
+		dprintk(1, "CMD_RESP: command reply %#x result=%#x\n",
 		       resp->Command, resp->Result);
 		/*
 		 * Handling errors here
@@ -960,7 +960,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		switch (RespCmd) {
 		case HostCmd_RET_HW_SPEC_INFO:
 		case HostCmd_RET_802_11_RESET:
-			PRINTM(INFO, "CMD_RESP: Reset command Failed\n");
+			dprintk(1, "CMD_RESP: Reset command Failed\n");
 			Adapter->HardwareStatus = WlanHardwareStatusNotReady;
 			break;
 
@@ -1087,7 +1087,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	case HostCmd_RET_802_11_ENABLE_RSN:
 		break;
 	case HostCmd_RET_802_11_KEY_MATERIAL:
-		PRINTM(INFO, "CMD_RESP: KEY_MATERIAL command response\n");
+		dprintk(1, "CMD_RESP: KEY_MATERIAL command response\n");
 		ret = wlan_ret_802_11_key_material(priv, resp);
 		break;
 
@@ -1153,7 +1153,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		priv->adapter->TxRate = resp->params.txrate.TxRate;
 		break;
 	default:
-		PRINTM(INFO, "CMD_RESP: Unknown command response %#x\n",
+		dprintk(1, "CMD_RESP: Unknown command response %#x\n",
 		       resp->Command);
 		break;
 	}
@@ -1191,35 +1191,35 @@ int libertas_process_event(wlan_private * priv)
 
 	ENTER();
 
-	PRINTM(INFO, "EVENT Cause %x\n", EventCause);
+	dprintk(1, "EVENT Cause %x\n", EventCause);
 
 	switch (EventCause >> SBI_EVENT_CAUSE_SHIFT) {
 	case MACREG_INT_CODE_LINK_SENSED:
-		PRINTM(INFO, "EVENT: MACREG_INT_CODE_LINK_SENSED\n");
+		dprintk(1, "EVENT: MACREG_INT_CODE_LINK_SENSED\n");
 		break;
 
 	case MACREG_INT_CODE_DEAUTHENTICATED:
-		PRINTM(INFO, "EVENT: Deauthenticated\n");
+		dprintk(1, "EVENT: Deauthenticated\n");
 		HandleDisconnectEvent(priv);
 		break;
 
 	case MACREG_INT_CODE_DISASSOCIATED:
-		PRINTM(INFO, "EVENT: Disassociated\n");
+		dprintk(1, "EVENT: Disassociated\n");
 		HandleDisconnectEvent(priv);
 		break;
 
 	case MACREG_INT_CODE_LINK_LOSE_NO_SCAN:
-		PRINTM(INFO, "EVENT: Link lost\n");
+		dprintk(1, "EVENT: Link lost\n");
 		HandleDisconnectEvent(priv);
 		break;
 
 	case MACREG_INT_CODE_PS_SLEEP:
-		PRINTM(INFO, "EVENT: SLEEP\n");
-		PRINTM(INFO, "_");
+		dprintk(1, "EVENT: SLEEP\n");
+		dprintk(1, "_");
 
 		/* handle unexpected PS SLEEP event */
 		if (Adapter->PSState == PS_STATE_FULL_POWER) {
-			PRINTM(INFO,
+			dprintk(1,
 			       "EVENT: In FULL POWER mode - ignore PS SLEEP\n");
 			break;
 		}
@@ -1230,12 +1230,12 @@ int libertas_process_event(wlan_private * priv)
 		break;
 
 	case MACREG_INT_CODE_PS_AWAKE:
-		PRINTM(INFO, "EVENT: AWAKE \n");
-		PRINTM(INFO, "|");
+		dprintk(1, "EVENT: AWAKE \n");
+		dprintk(1, "|");
 
 		/* handle unexpected PS AWAKE event */
 		if (Adapter->PSState == PS_STATE_FULL_POWER) {
-			PRINTM(INFO,
+			dprintk(1,
 			       "EVENT: In FULL POWER mode - ignore PS AWAKE\n");
 			break;
 		}
@@ -1261,18 +1261,18 @@ int libertas_process_event(wlan_private * priv)
 			 * Adapter->NeedToWakeup will be set to FALSE 
 			 * in libertas_ps_wakeup()
 			 */
-			PRINTM(INFO, "Waking up...\n");
+			dprintk(1, "Waking up...\n");
 			libertas_ps_wakeup(priv, 0);
 		}
 		break;
 
 	case MACREG_INT_CODE_MIC_ERR_UNICAST:
-		PRINTM(INFO, "EVENT: UNICAST MIC ERROR\n");
+		dprintk(1, "EVENT: UNICAST MIC ERROR\n");
 		HandleMICFailureEvent(priv, MACREG_INT_CODE_MIC_ERR_UNICAST);
 		break;
 
 	case MACREG_INT_CODE_MIC_ERR_MULTICAST:
-		PRINTM(INFO, "EVENT: MULTICAST MIC ERROR\n");
+		dprintk(1, "EVENT: MULTICAST MIC ERROR\n");
 		HandleMICFailureEvent(priv, MACREG_INT_CODE_MIC_ERR_MULTICAST);
 		break;
 	case MACREG_INT_CODE_MIB_CHANGED:
@@ -1280,27 +1280,27 @@ int libertas_process_event(wlan_private * priv)
 		break;
 
 	case MACREG_INT_CODE_ADHOC_BCN_LOST:
-		PRINTM(INFO, "EVENT: HWAC - ADHOC BCN LOST\n");
+		dprintk(1, "EVENT: HWAC - ADHOC BCN LOST\n");
 		break;
 
 	case MACREG_INT_CODE_RSSI_LOW:
-		PRINTM(MSG, "EVENT: RSSI_LOW\n");
+		printk(KERN_ALERT "EVENT: RSSI_LOW\n");
 		break;
 	case MACREG_INT_CODE_SNR_LOW:
-		PRINTM(MSG, "EVENT: SNR_LOW\n");
+		printk(KERN_ALERT "EVENT: SNR_LOW\n");
 		break;
 	case MACREG_INT_CODE_MAX_FAIL:
-		PRINTM(MSG, "EVENT: MAX_FAIL\n");
+		printk(KERN_ALERT "EVENT: MAX_FAIL\n");
 		break;
 	case MACREG_INT_CODE_RSSI_HIGH:
-		PRINTM(MSG, "EVENT: RSSI_HIGH\n");
+		printk(KERN_ALERT "EVENT: RSSI_HIGH\n");
 		break;
 	case MACREG_INT_CODE_SNR_HIGH:
-		PRINTM(MSG, "EVENT: SNR_HIGH\n");
+		printk(KERN_ALERT "EVENT: SNR_HIGH\n");
 		break;
 
 	default:
-		PRINTM(INFO, "EVENT: unknown event id: %#x\n",
+		printk(KERN_ALERT "EVENT: unknown event id: %#x\n",
 		       EventCause >> SBI_EVENT_CAUSE_SHIFT);
 		break;
 	}

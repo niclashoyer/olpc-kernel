@@ -131,16 +131,14 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 	struct net_device *dev = priv->wlan_dev.netdev;
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 
-	ENTER();
-
 	/* handle the transmission complete validations */
 
 	if (urb->status != 0) {
 		/* print the failure status number for debug */
-		PRINTM(FATAL, "URB in failure status\n");
+		printk(KERN_INFO "URB in failure status\n");
 	} else {
-		PRINTM(INFO, "URB status is successfull\n");
-		PRINTM(INFO, "Actual length transmitted %d\n",
+		dprintk(2, "URB status is successfull\n");
+		dprintk(2, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
@@ -149,7 +147,6 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 
 	cardp->BootCMDACK = 1;
 
-	LEAVE();
 	return;
 }
 
@@ -203,7 +200,7 @@ static int if_usb_probe(struct usb_interface *intf,
 	for (i = 0; if_usb_table[i].idVendor; i++) {
 		if (udev->descriptor.idVendor == if_usb_table[i].idVendor &&
 		    udev->descriptor.idProduct == if_usb_table[i].idProduct) {
-			PRINTM(INFO, "VID/PID = %X/%X, Boot2 version = %X\n",
+			dprintk(1, "VID/PID = %X/%X, Boot2 version = %X\n",
 			udev->descriptor.idVendor, udev->descriptor.idProduct,
 			udev->descriptor.bcdDevice);
 			break;
@@ -211,8 +208,8 @@ static int if_usb_probe(struct usb_interface *intf,
 	}
 
 	if (!if_usb_table[i].idVendor) {
-		PRINTM(INFO, "Discard the Probe request\n");
-		PRINTM(INFO, "VID = 0x%X PID = 0x%X\n",
+		dprintk(1, "Discard the Probe request\n");
+		dprintk(1, "VID = 0x%X PID = 0x%X\n",
 		       udev->descriptor.idVendor, udev->descriptor.idProduct);
 		LEAVE();
 		return -ENODEV;
@@ -220,7 +217,7 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	usb_cardp = kzalloc(sizeof(struct usb_card_rec), GFP_KERNEL);
 	if (!usb_cardp) {
-		PRINTM(FATAL, "Out of memory allocating private data.\n");
+		printk(KERN_ERR "Out of memory allocating private data.\n");
 		goto error;
 	}
 
@@ -229,7 +226,7 @@ static int if_usb_probe(struct usb_interface *intf,
 	usb_cardp->udev = udev;
 	iface_desc = intf->cur_altsetting;
 
-	PRINTM(INFO, "bcdUSB = 0x%X bDeviceClass = 0x%X"
+	dprintk(1, "bcdUSB = 0x%X bDeviceClass = 0x%X"
 	       " bDeviceSubClass = 0x%X, bDeviceProtocol = 0x%X\n",
 	       udev->descriptor.bcdUSB,
 	       udev->descriptor.bDeviceClass,
@@ -242,12 +239,12 @@ static int if_usb_probe(struct usb_interface *intf,
 		    && ((endpoint->bmAttributes & BULK_ENDPOINT_MASK) ==
 			BULK_ENDPOINT_FOUND)) {
 			/* we found a bulk in endpoint */
-			PRINTM(INFO, "Bulk in size is %d\n",
+			dprintk(1, "Bulk in size is %d\n",
 			       endpoint->wMaxPacketSize);
 			if (!
 			    (usb_cardp->rx_urb =
 			     usb_alloc_urb(0, GFP_KERNEL))) {
-				PRINTM(INFO,
+				dprintk(1,
 				       "Rx URB allocation failed\n");
 				goto dealloc;
 			}
@@ -258,7 +255,7 @@ static int if_usb_probe(struct usb_interface *intf,
 			usb_cardp->bulk_in_endpointAddr =
 			    (endpoint->
 			     bEndpointAddress & ENDPOINT_NUMBER_MASK);
-			PRINTM(INFO, "in_endpoint = %d\n",
+			dprintk(1, "in_endpoint = %d\n",
 			       endpoint->bEndpointAddress);
 		}
 
@@ -271,25 +268,25 @@ static int if_usb_probe(struct usb_interface *intf,
 			if (!
 			    (usb_cardp->tx_urb =
 			     usb_alloc_urb(0, GFP_KERNEL))) {
-				PRINTM(INFO,
+				dprintk(1,
 				       "Tx URB allocation failed\n");
 				goto dealloc;
 			}
 
 			usb_cardp->bulk_out_size =
 			    endpoint->wMaxPacketSize;
-			PRINTM(INFO, "Bulk out size is %d\n",
+			dprintk(1, "Bulk out size is %d\n",
 			       endpoint->wMaxPacketSize);
 			usb_cardp->bulk_out_endpointAddr =
 			    endpoint->bEndpointAddress;
-			PRINTM(INFO, "out_endpoint = %d\n",
+			dprintk(1, "out_endpoint = %d\n",
 			       endpoint->bEndpointAddress);
 			usb_cardp->bulk_out_buffer =
 			    kmalloc(MRVDRV_ETH_TX_PACKET_BUFFER_SIZE,
 				    GFP_DMA);
 
 			if (!usb_cardp->bulk_out_buffer) {
-				PRINTM(INFO,
+				dprintk(1,
 				       "Could not allocate buffer\n");
 				goto dealloc;
 			}
@@ -355,7 +352,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	if_usb_free(cardp);
 
 	/* card is removed and we can call wlan_remove_card */
-	PRINTM(INFO, "call remove card\n");
+	dprintk(1, "call remove card\n");
 	cardp->remove(cardp);
 
 	usb_set_intfdata(intf, NULL);
@@ -378,11 +375,9 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	int ret = WLAN_STATUS_FAILURE;
 
-	ENTER();
-
 	/* check if device is removed */
 	if (priv->adapter->SurpriseRemoved) {
-		PRINTM(INFO, "Device removed\n");
+		dprintk(1, "Device removed\n");
 		goto tx_ret;
 	}
 
@@ -399,16 +394,15 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 
 	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
-		PRINTM(INFO, "usb_submit_urb Failed\n");
+		dprintk(1, "usb_submit_urb Failed\n");
 
 		ret = WLAN_STATUS_FAILURE;
 	} else {
-		PRINTM(INFO, "usb_submit_urb Success\n");
+		dprintk(2, "usb_submit_urb Success\n");
 		ret = WLAN_STATUS_SUCCESS;
 	}
 
 tx_ret:
-	LEAVE();
 	return ret;
 }
 
@@ -454,15 +448,13 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 	struct read_cb_info *rinfo;
 	int ret = WLAN_STATUS_FAILURE;
 
-	ENTER();
-
 	if (!(rinfo = kmalloc(sizeof(struct read_cb_info), GFP_ATOMIC))) {
-		PRINTM(FATAL, "No free read_callback_info\n");
+		printk(KERN_ERR "No free read_callback_info\n");
 		goto rx_ret;
 	}
 
 	if (!(skb = dev_alloc_skb(MRVDRV_ETH_RX_PACKET_BUFFER_SIZE))) {
-		PRINTM(FATAL, "No free skb\n");
+		printk(KERN_ERR "No free skb\n");
 		kfree(rinfo);
 		goto rx_ret;
 	}
@@ -480,18 +472,17 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 
 	cardp->rx_urb->transfer_flags |= URB_ZERO_PACKET;
 
-	PRINTM(INFO, "Pointer for rx_urb %p\n", cardp->rx_urb);
+	dprintk(2, "Pointer for rx_urb %p\n", cardp->rx_urb);
 	if ((ret = usb_submit_urb(cardp->rx_urb, GFP_ATOMIC))) {
 		/* handle failure conditions */
-		PRINTM(INFO, "Submit Rx URB failed\n");
+		dprintk(1, "Submit Rx URB failed\n");
 		ret = WLAN_STATUS_FAILURE;
 	} else {
-		PRINTM(INFO, "Submit Rx URB Success\n");
+		dprintk(2, "Submit Rx URB Success\n");
 		ret = WLAN_STATUS_SUCCESS;
 	}
 
 rx_ret:
-	LEAVE();
 	return ret;
 }
 
@@ -504,19 +495,17 @@ static void if_usb_receive_fwload(struct urb *urb)
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 	struct FWSyncHeader *SyncFWHeader;
 
-	ENTER();
-
 	kfree(rinfo);
 
 	if (urb->status) {
-		PRINTM(INFO, "URB Status is failed during fw load\n");
+		dprintk(1, "URB Status is failed during fw load\n");
 		kfree_skb(skb);
 		return;
 	}
 
 	SyncFWHeader = kmalloc(sizeof(struct FWSyncHeader), GFP_ATOMIC);
 	if (!SyncFWHeader) {
-		PRINTM(INFO, "Failure to allocate SyncFWHeader\n");
+		dprintk(1, "Failure to allocate SyncFWHeader\n");
 		kfree_skb(skb);
 		return;
 	}
@@ -525,12 +514,12 @@ static void if_usb_receive_fwload(struct urb *urb)
 			sizeof(struct FWSyncHeader));
 
 	if (!SyncFWHeader->Cmd) {
-		PRINTM(INFO, "FW received Blk with correct CRC\n");
-		PRINTM(INFO, "FW received Blk SeqNum = %d\n",
+		dprintk(2, "FW received Blk with correct CRC\n");
+		dprintk(2, "FW received Blk SeqNum = %d\n",
 		       SyncFWHeader->SeqNum);
 		cardp->CRC_OK = 1;
 	} else {
-		PRINTM(INFO, "FW received Blk with CRC error\n");
+		dprintk(1, "FW received Blk with CRC error\n");
 		cardp->CRC_OK = 0;
 	}
 
@@ -578,20 +567,20 @@ static void if_usb_receive(struct urb *urb)
 
 	if (RecvLength) {
 		if (urb->status) {
-			PRINTM(INFO, "URB Status is failed\n");
+			dprintk(1, "URB Status is failed\n");
 			kfree_skb(skb);
 			goto setup_for_next;
 		}
 
 		RecvBuff = skb->data + IPFIELD_ALIGN_OFFSET;
 		memcpy(&RecvType, RecvBuff, sizeof(u32));
-		PRINTM(INFO, "Recv length = 0x%x\n", RecvLength);
-		PRINTM(INFO, "Receive type = 0x%X\n", RecvType);
+		dprintk(1, "Recv length = 0x%x\n", RecvLength);
+		dprintk(1, "Receive type = 0x%X\n", RecvType);
 		RecvType = wlan_le32_to_cpu(RecvType);
-		PRINTM(INFO, "Receive type after = 0x%X\n", RecvType);
+		dprintk(1, "Receive type after = 0x%X\n", RecvType);
 	} else if (urb->status) {
 		if (!cardp->rx_urb_recall) {
-			PRINTM(INFO, "Card Is Removed\n");
+			dprintk(1, "Card Is Removed\n");
 			spin_lock(&priv->adapter->driver_lock);
 			priv->adapter->SurpriseRemoved = 1;
 			// Wake up main thread to handle card removal.
@@ -606,7 +595,7 @@ static void if_usb_receive(struct urb *urb)
 	case CMD_TYPE_DATA:
 		if (RecvLength > MRVDRV_ETH_RX_PACKET_BUFFER_SIZE +
 		    MESSAGE_HEADER_LEN || RecvLength < MRVDRV_MIN_PKT_LEN) {
-			PRINTM(INFO, "Packet length is Invalid\n");
+			dprintk(1, "Packet length is Invalid\n");
 
 			kfree_skb(skb);
 
@@ -624,7 +613,7 @@ static void if_usb_receive(struct urb *urb)
 
 	case CMD_TYPE_REQUEST:
 		if (RecvLength > MRVDRV_SIZE_OF_CMD_BUFFER) {
-			PRINTM(INFO, "The receive buffer is too large\n");
+			dprintk(1, "The receive buffer is too large\n");
 			kfree_skb(skb);
 
 			break;
@@ -650,7 +639,7 @@ static void if_usb_receive(struct urb *urb)
 		if_usb_interrupt(priv, HIS_CmdUpLdRdy, RX_SUCCESS);
 		spin_unlock(&priv->adapter->driver_lock);
 
-		PRINTM(INFO, "Wake up main thread to handle cmd response\n");
+		dprintk(1, "Wake up main thread to handle cmd response\n");
 		break;
 
 	case CMD_TYPE_INDICATION:
@@ -658,7 +647,7 @@ static void if_usb_receive(struct urb *urb)
 		spin_lock(&priv->adapter->driver_lock);
 		cardp->usb_event_cause = *(u32 *) (RecvBuff + MESSAGE_HEADER_LEN);
 
-		PRINTM(INFO, "**EVENT** 0x%X\n", cardp->usb_event_cause);
+		dprintk(1, "**EVENT** 0x%X\n", cardp->usb_event_cause);
 		if (cardp->usb_event_cause & 0xffff0000) {
 			libertas_send_tx_feedback(priv);
 			break;
@@ -698,8 +687,8 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 
 	ENTER();
 
-	PRINTM(INFO, "*** type = %u\n", type);
-	PRINTM(INFO, "Size after = %d\n", nb);
+	dprintk(1, "*** type = %u\n", type);
+	dprintk(1, "Size after = %d\n", nb);
 
 	if (type == MVMS_CMD) {
 		tmp = wlan_cpu_to_le32(CMD_TYPE_REQUEST);
@@ -740,7 +729,7 @@ int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 	*ireg = usb_int_cause;
 	usb_int_cause = 0;
 
-	PRINTM(INFO, "Int cause is 0x%X\n", *ireg);
+	dprintk(1, "Int cause is 0x%X\n", *ireg);
 
 	LEAVE();
 
@@ -872,7 +861,7 @@ int libertas_sbi_register_dev(wlan_private * priv)
 
 	SET_NETDEV_DEV(cardp->eth_dev, &(cardp->udev->dev));
 
-	PRINTM(INFO, "udev pointer is at %p\n", cardp->udev);
+	dprintk(1, "udev pointer is at %p\n", cardp->udev);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -900,8 +889,6 @@ static int if_prog_firmware(wlan_private * priv)
 	struct FWHeader *fwheader;
 	u8 *firmware = priv->firmware->data;
 
-	ENTER();
-
 	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
 
 	if (!fwdata)
@@ -914,7 +901,7 @@ static int if_prog_firmware(wlan_private * priv)
 		cardp->FWSeqNum = cardp->LastSeqNum - 1;
 	}
 
-	PRINTM(INFO, "TotalBytes = %d\n", cardp->TotalBytes);
+	dprintk(2, "TotalBytes = %d\n", cardp->TotalBytes);
 
 	memcpy(fwheader, &firmware[cardp->TotalBytes],
 	       sizeof(struct FWHeader));
@@ -922,11 +909,11 @@ static int if_prog_firmware(wlan_private * priv)
 	cardp->FwLastBlkSent = cardp->TotalBytes;
 	cardp->TotalBytes += sizeof(struct FWHeader);
 
-	PRINTM(INFO, "Copy Data\n");
+	dprintk(2, "Copy Data\n");
 	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
 	       fwdata->fwheader.DataLength);
 
-	PRINTM(INFO, "Data Length = %d\n", fwdata->fwheader.DataLength);
+	dprintk(2, "Data Length = %d\n", fwdata->fwheader.DataLength);
 
 	cardp->FWSeqNum = cardp->FWSeqNum + 1;
 
@@ -935,26 +922,24 @@ static int if_prog_firmware(wlan_private * priv)
 	cardp->TotalBytes += fwdata->fwheader.DataLength;
 
 	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
-		PRINTM(INFO, "There is data to follow\n");
-		PRINTM(INFO, "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
+		dprintk(2, "There is data to follow\n");
+		dprintk(2, "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
 		       cardp->TotalBytes);
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 
 	} else if (fwdata->fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
-		PRINTM(INFO, "Host has finished FW downloading\n");
-		PRINTM(INFO, "Donwloading FW JUMP BLOCK\n");
+		dprintk(2, "Host has finished FW downloading\n");
+		dprintk(2, "Donwloading FW JUMP BLOCK\n");
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 		cardp->FWFinalBlk = 1;
 	}
 
-	PRINTM(INFO, "The firmware download is done size is %d\n",
+	dprintk(2, "The firmware download is done size is %d\n",
 		cardp->TotalBytes);
 
 	kfree(fwdata);
-
-	LEAVE();
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -978,7 +963,7 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 #endif
 
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
-		PRINTM(INFO, "URB submission is failed\n");
+		dprintk(1, "URB submission is failed\n");
 		libertas_sbi_unregister();
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
@@ -999,7 +984,7 @@ restart:
 	if_prog_firmware(priv);
 
 	do {
-		PRINTM(INFO, "Wlan sched timeout\n");
+		dprintk(1, "Wlan sched timeout\n");
 		i++;
 		msleep_interruptible(100);
 		if (priv->adapter->SurpriseRemoved || i >= 20)
@@ -1007,7 +992,7 @@ restart:
 	} while (!cardp->FwDnldOver);
 
 	if (!cardp->FwDnldOver) {
-		PRINTM(FATAL, "Failed to load fw, resetting device!\n");
+		printk(KERN_INFO "Failed to load fw, resetting device!\n");
 		reset_count--;
 		if (!usb_reset_device(cardp->udev) && reset_count >= 0) {
 			msleep(10);
@@ -1015,7 +1000,7 @@ restart:
 			msleep(10);
 			goto restart;
 		}
-		PRINTM(FATAL, "FW download failure, time = %d ms\n", i * 100);
+		printk(KERN_INFO "FW download failure, time = %d ms\n", i * 100);
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}

@@ -1416,47 +1416,6 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 }
 
 /**
- *  @brief config sleep parameters
- *  @param priv                 A pointer to wlan_private structure
- *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_sleep_params_ioctl(wlan_private * priv, struct iwreq *wrq)
-{
-	int ret;
-	wlan_adapter *Adapter = priv->adapter;
-	wlan_ioctl_sleep_params_config sp;
-
-	ENTER();
-
-	memset(&sp, 0, sizeof(sp));
-
-	if (copy_from_user(&sp, wrq->u.data.pointer,
-			   min_t(size_t, sizeof(sp), wrq->u.data.length))) {
-		dprintk(1, "Copy from user failed\n");
-		return -EFAULT;
-	}
-
-	memcpy(&Adapter->sp, &sp.Error, sizeof(struct sleep_params));
-
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SLEEP_PARAMS,
-				    sp.Action, HostCmd_OPTION_WAITFORRSP,
-				    0, NULL);
-
-	if (!ret && !sp.Action && wrq->u.data.pointer) {
-		memcpy(&sp.Error, &Adapter->sp, sizeof(struct sleep_params));
-		if (copy_to_user(wrq->u.data.pointer, &sp, sizeof(sp))) {
-			dprintk(1, "Copy to user failed\n");
-			return -EFAULT;
-		}
-		wrq->u.data.length = sizeof(sp);
-	}
-
-	LEAVE();
-	return ret;
-}
-
-/**
  *  @brief Read the CIS Table
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
@@ -2734,10 +2693,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case WLAN_SET128CHAR_GET128CHAR:
 		switch ((int)wrq->u.data.flags) {
 
-		case WLANSLEEPPARAMS:
-			ret = wlan_sleep_params_ioctl(priv, wrq);
-			break;
-
 		case WLANSCAN_MODE:
 			dprintk(1, "Scan Mode Ioctl\n");
 			ret = wlan_scan_mode_ioctl(priv, wrq);
@@ -3125,10 +3080,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_SET_USER_SCAN:
 			ret = libertas_set_user_scan_ioctl(priv, wrq);
 			break;
-		case WLAN_GET_SCAN_TABLE:
-			ret = libertas_get_scan_table_ioctl(priv, wrq);
-			break;
-
 		default:
 			ret = -EOPNOTSUPP;
 		}

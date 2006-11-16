@@ -202,6 +202,13 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 #define MRVDRV_TX_CTRL_NODE_STATUS_IDLE      0x0000
 
+/** Tx mesh flag */
+/* Currently we are using normal WDS flag as mesh flag.
+ * TODO: change to proper mesh flag when MAC understands it.
+ */
+#define TxPD_CONTROL_WDS_FRAME (1<<17)
+#define TxPD_MESH_FRAME TxPD_CONTROL_WDS_FRAME
+
 /** RxPD Status */
 
 #define MRVDRV_RXPD_STATUS_OK                0x0001
@@ -210,6 +217,12 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** RxPD Status - Received packet types */
 
 #define	MRVDRV_RXPD_STATUS_MAXTYPES_RX		6
+/** Rx mesh flag */
+/* Currently we are using normal WDS flag as mesh flag.
+ * TODO: change to proper mesh flag when MAC understands it.
+ */
+#define RxPD_CONTROL_WDS_FRAME (0x40)
+#define RxPD_MESH_FRAME RxPD_CONTROL_WDS_FRAME
 
 /* Link spped */
 #define MRVDRV_LINK_SPEED_1mbps          10000	/* in unit of 100bps */
@@ -328,14 +341,11 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /* SWAP: swap u8 */
 #define SWAP_U16(a,b)	{u16 t; t=a; a=b; b=t;}
 
-#define wlan_le16_to_cpu(x) x
-#define wlan_le32_to_cpu(x) x
-#define wlan_le64_to_cpu(x) x
-#define wlan_cpu_to_le16(x) x
-#define wlan_cpu_to_le32(x) x
-#define wlan_cpu_to_le64(x) x
+#define IS_MESH_FRAME(x) (x->cb[6])
+#define SET_MESH_FRAME(x) (x->cb[6]=1)
+#define UNSET_MESH_FRAME(x) (x->cb[6]=0)
 
-/** Global Varibale Declaration */
+/** Global Variable Declaration */
 typedef struct _wlan_private wlan_private;
 typedef struct _wlan_adapter wlan_adapter;
 extern const char libertas_driver_version[];
@@ -524,5 +534,16 @@ enum SNMP_MIB_VALUE_e {
 	SNMP_MIB_VALUE_INFRA = 1,
 	SNMP_MIB_VALUE_ADHOC
 };
+
+/* Default values for fwt commands. */
+#define FWT_DEFAULT_METRIC 0
+#define FWT_DEFAULT_DIR 1
+#define FWT_DEFAULT_SSN 0
+#define FWT_DEFAULT_DSN 0
+#define FWT_DEFAULT_HOPCOUNT 0
+#define FWT_DEFAULT_TTL 0
+#define FWT_DEFAULT_EXPIRATION 0
+#define FWT_DEFAULT_SLEEPMODE 0
+#define FWT_DEFAULT_SNR 0
 
 #endif				/* _WLAN_DEFS_H_ */

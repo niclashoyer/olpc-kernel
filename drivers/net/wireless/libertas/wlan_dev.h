@@ -159,16 +159,31 @@ typedef struct _wlan_dev {
 	u8 dnld_sent;
 } wlan_dev_t, *pwlan_dev_t;
 
+/* Mesh statistics */
+struct wlan_mesh_stats {
+	u32	fwd_bcast_cnt;		/* Fwd: Broadcast counter */
+	u32	fwd_unicast_cnt;	/* Fwd: Unicast counter */
+	u32	fwd_drop_ttl;		/* Fwd: TTL zero */
+	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */ 
+	u32	fwd_drop_noroute; 	/* Fwd: No route to Destination */
+	u32	fwd_drop_nobuf;		/* Fwd: Run out of internal buffers */
+	u32	drop_blind;		/* Rx:  Dropped by blinding table */
+};
+
 /** Private structure for the MV device */
 struct _wlan_private {
 	int open;
+	int mesh_open;
+	int infra_open;
 
 	wlan_adapter *adapter;
 	wlan_dev_t wlan_dev;
 
 	struct net_device_stats stats;
+	struct net_device *mesh_dev ; /* Virtual device */
 
 	struct iw_statistics wstats;
+	struct wlan_mesh_stats mstats;
 	struct dentry *debugfs_dir;
 	struct dentry *debugfs_devinfo;
 	struct dentry *debugfs_debug;

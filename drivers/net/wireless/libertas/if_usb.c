@@ -141,6 +141,9 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		dprintk(2, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
+		/* Wake main thread if commands are pending */
+		if (!adapter->CurCmd)
+			wake_up_interruptible(&priv->MainThread.waitQ);
 		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
 			netif_wake_queue(dev);
 	}
@@ -576,7 +579,7 @@ static void if_usb_receive(struct urb *urb)
 		memcpy(&RecvType, RecvBuff, sizeof(u32));
 		dprintk(1, "Recv length = 0x%x\n", RecvLength);
 		dprintk(1, "Receive type = 0x%X\n", RecvType);
-		RecvType = wlan_le32_to_cpu(RecvType);
+		RecvType = le32_to_cpu(RecvType);
 		dprintk(1, "Receive type after = 0x%X\n", RecvType);
 	} else if (urb->status) {
 		if (!cardp->rx_urb_recall) {
@@ -652,7 +655,7 @@ static void if_usb_receive(struct urb *urb)
 			libertas_send_tx_feedback(priv);
 			break;
 		}
-		cardp->usb_event_cause = wlan_le32_to_cpu(cardp->usb_event_cause) << 3;
+		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
 		usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
 		if_usb_interrupt(priv, HIS_CardEvent, RX_SUCCESS);
@@ -691,13 +694,13 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 	dprintk(1, "Size after = %d\n", nb);
 
 	if (type == MVMS_CMD) {
-		tmp = wlan_cpu_to_le32(CMD_TYPE_REQUEST);
+		tmp = cpu_to_le32(CMD_TYPE_REQUEST);
 		priv->wlan_dev.dnld_sent = DNLD_CMD_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
 
 	} else {
-		tmp = wlan_cpu_to_le32(CMD_TYPE_DATA);
+		tmp = cpu_to_le32(CMD_TYPE_DATA);
 		priv->wlan_dev.dnld_sent = DNLD_DATA_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
@@ -1034,6 +1037,17 @@ int libertas_sbi_enable_host_int(wlan_private * priv)
 int libertas_sbi_disable_host_int(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief Given a usb_card_rec return its wlan_private
+ *  @param card		pointer to a usb_card_rec
+ *  @return 	   	pointer to wlan_private
+ */
+wlan_private *libertas_sbi_get_priv(void *card)
+{
+	struct usb_card_rec *cardp = (struct usb_card_rec *)card;
+	return (wlan_private *)cardp->priv;
 }
 
 #ifdef ENABLE_PM

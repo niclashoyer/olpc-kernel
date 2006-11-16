@@ -1404,6 +1404,11 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_NONE,
 	 "debugmode"},
 	{
+	 WLAN_SUBCMD_MESH_SET_TTL,
+	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
+	 IW_PRIV_TYPE_NONE,
+	 "mesh_set_ttl"},
+	{
 	 WLAN_SETNONE_GETONEINT,
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
@@ -1448,6 +1453,21 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
 	 "get_debugmode"},
+	{
+	 WLAN_SUBCMD_FWT_CLEANUP,
+	 IW_PRIV_TYPE_NONE,
+	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
+	 "fwt_cleanup"},
+	{
+	 WLAN_SUBCMD_FWT_TIME,
+	 IW_PRIV_TYPE_NONE,
+	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
+	 "fwt_time"},
+	{
+	 WLAN_SUBCMD_MESH_GET_TTL,
+	 IW_PRIV_TYPE_NONE,
+	 IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1,
+	 "mesh_get_ttl"},
 	{
 	 WLAN_SETNONE_GETTWELVE_CHAR,
 	 IW_PRIV_TYPE_NONE,
@@ -1516,66 +1536,81 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_NONE,
 	 "wlanidle-off"},
 	{
-	 WLAN_SUBCMD_DFT_RESET,
+	 WLAN_SUBCMD_FWT_RESET,
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_NONE,
-	 "dft_reset"},
+	 "fwt_reset"},
 	{
 	 WLAN_SUBCMD_BT_RESET,
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_NONE,
 	 "bt_reset"},
 	{
-	 WLAN_SET64CHAR_GET64CHAR,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 WLAN_SET128CHAR_GET128CHAR,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 ""},
 	{
 	 WLANSLEEPPARAMS,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "sleepparams"},
-	/* DFT Management */
-	{
-	 WLAN_SUBCMD_DFT_ADD,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 "dft_add"},
-	{
-	 WLAN_SUBCMD_DFT_DEL,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 "dft_del"},
-	{
-	 WLAN_SUBCMD_DFT_LIST,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 "dft_list"},
 	/* BT Management */
 	{
 	 WLAN_SUBCMD_BT_ADD,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "bt_add"},
 	{
 	 WLAN_SUBCMD_BT_DEL,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "bt_del"},
 	{
 	 WLAN_SUBCMD_BT_LIST,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "bt_list"},
+	/* FWT Management */
+	{
+	 WLAN_SUBCMD_FWT_ADD,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_add"},
+	{
+	 WLAN_SUBCMD_FWT_DEL,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_del"},
+	{
+	 WLAN_SUBCMD_FWT_LOOKUP,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_lookup"},
+	{
+	 WLAN_SUBCMD_FWT_LIST_NEIGHBOR,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_list_neigh"},
+	{
+	 WLAN_SUBCMD_FWT_LIST,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_list"},
+	{
+	 WLAN_SUBCMD_FWT_LIST_ROUTE,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 "fwt_list_route"},
 	{
 	 WLANSCAN_MODE,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "scanmode"},
 	{
 	 WLAN_GET_ADHOC_STATUS,
-	 IW_PRIV_TYPE_CHAR | 64,
-	 IW_PRIV_TYPE_CHAR | 64,
+	 IW_PRIV_TYPE_CHAR | 128,
+	 IW_PRIV_TYPE_CHAR | 128,
 	 "getadhocstatus"},
 	{
 	 WLAN_SETWORDCHAR_GETNONE,

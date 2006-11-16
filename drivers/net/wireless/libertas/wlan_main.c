@@ -225,43 +225,94 @@ static u8 *default_fw_name = "usb8388.bin";
 extern u8 *libertas_fw_name;
 
 /** 
- *  @brief This function opens the network device
+ *  @brief Check if the device can be open and wait if necessary.
  *  
  *  @param dev     A pointer to net_device structure
  *  @return 	   WLAN_STATUS_SUCCESS
+ *
+ * For USB adapter, on some systems the device open handler will be 
+ * called before FW ready. Use the following flag check and wait 
+ * function to work around the issue.
+ *
  */
-static int wlan_open(struct net_device *dev)
-{
+static int pre_open_check(struct net_device *dev) {
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *adapter = priv->adapter;
 	int i = 0;
 
-	ENTER();
-
-	/* For USB adapter, on some systems the device open handler will be 
-	 * called before FW ready. Use the following flag check and wait 
-	 * function to work around the issue.
-	 */
 	while (!adapter->fw_ready && i < 20) {
 		i++;
 		msleep_interruptible(100);
 	}
 	if (!adapter->fw_ready) {
 		printk(KERN_INFO
-		       "FW not ready, wlan_open() return failure\n");
+		       "FW not ready, pre_open_check() return failure\n");
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
+
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function opens the device
+ *  
+ *  @param dev     A pointer to net_device structure
+ *  @return 	   WLAN_STATUS_SUCCESS
+ */
+static int wlan_dev_open(struct net_device *dev)
+{
+	wlan_private *priv = (wlan_private *) dev->priv;
+	wlan_adapter *adapter = priv->adapter;
+
+	ENTER();
+
 
 	priv->open = 1;
 
 	if (adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		netif_carrier_on(priv->wlan_dev.netdev);
-		netif_wake_queue(priv->wlan_dev.netdev);
 	} else
 		netif_carrier_off(priv->wlan_dev.netdev);
 
 	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+/** 
+ *  @brief This function opens the mshX interface
+ *  
+ *  @param dev     A pointer to net_device structure
+ *  @return 	   WLAN_STATUS_SUCCESS
+ */
+static int mesh_open(struct net_device *dev)
+{
+	wlan_private *priv = (wlan_private *) dev->priv ;
+	
+	if(pre_open_check(dev) == WLAN_STATUS_FAILURE)
+		return WLAN_STATUS_FAILURE;
+	priv->mesh_open = 1 ;
+	netif_start_queue(priv->mesh_dev);
+	if (priv->infra_open == 0)
+		return wlan_dev_open(priv->wlan_dev.netdev) ;
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function opens the ethX interface
+ *  
+ *  @param dev     A pointer to net_device structure
+ *  @return 	   WLAN_STATUS_SUCCESS
+ */
+static int wlan_open(struct net_device *dev)
+{
+	wlan_private *priv = (wlan_private *) dev->priv ;
+	
+	if(pre_open_check(dev) == WLAN_STATUS_FAILURE)
+		return WLAN_STATUS_FAILURE;
+	priv->infra_open = 1 ;
+	netif_wake_queue(priv->wlan_dev.netdev);
+	if (priv->open == 0)
+		return wlan_dev_open(priv->wlan_dev.netdev) ;
 	return WLAN_STATUS_SUCCESS;
 }
 
@@ -271,20 +322,54 @@ static int wlan_open(struct net_device *dev)
  *  @param dev     A pointer to net_device structure
  *  @return 	   WLAN_STATUS_SUCCESS
  */
-static int wlan_close(struct net_device *dev)
+static int wlan_dev_close(struct net_device *dev)
 {
 	wlan_private *priv = dev->priv;
 
 	ENTER();
 
-	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
-
 	priv->open = 0;
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
 }
+
+/** 
+ *  @brief This function closes the mshX interface
+ *  
+ *  @param dev     A pointer to net_device structure
+ *  @return 	   WLAN_STATUS_SUCCESS
+ */
+static int mesh_close(struct net_device *dev)
+{
+	wlan_private *priv = (wlan_private *) (dev->priv);
+	
+	priv->mesh_open = 0;
+	netif_stop_queue(priv->mesh_dev);
+	if (priv->infra_open == 0)
+		return wlan_dev_close( ((wlan_private *) dev->priv)->wlan_dev.netdev) ;
+	else
+		return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function closes the ethX interface
+ *  
+ *  @param dev     A pointer to net_device structure
+ *  @return 	   WLAN_STATUS_SUCCESS
+ */
+static int wlan_close(struct net_device *dev) {
+	wlan_private *priv = (wlan_private *) dev->priv;
+	
+	netif_stop_queue(priv->wlan_dev.netdev);
+	priv->infra_open = 0;
+	if (priv->mesh_open == 0)
+		return wlan_dev_close( ((wlan_private *) dev->priv)->wlan_dev.netdev) ;
+	else
+		return WLAN_STATUS_SUCCESS;
+}
+
 
 #ifdef ENABLE_PM
 
@@ -425,6 +510,31 @@ done:
 	return ret;
 }
 
+/**
+ * @brief Mark mesh packets and handover them to wlan_hard_start_xmit
+ *
+ */
+static int mesh_pre_start_xmit(struct sk_buff *skb, struct net_device *dev)
+{
+	wlan_private *priv = dev->priv;
+	ENTER();
+	SET_MESH_FRAME(skb);
+	LEAVE();
+
+	return wlan_hard_start_xmit(skb, priv->wlan_dev.netdev);
+}
+
+/**
+ * @brief Mark non-mesh packets and handover them to wlan_hard_start_xmit
+ *
+ */
+static int wlan_pre_start_xmit(struct sk_buff *skb, struct net_device *dev) {
+	ENTER();
+	UNSET_MESH_FRAME(skb);
+	LEAVE();
+	return wlan_hard_start_xmit(skb, dev);
+}
+
 /** 
  *  @brief This function handles the timeout of packet
  *  transmission
@@ -506,6 +616,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 
 	HEXDUMP("Adapter->MacAddr:", Adapter->CurrentAddr, ETH_ALEN);
 	memcpy(dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
+	memcpy(((wlan_private *) dev->priv)->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
       done:
 	LEAVE();
@@ -766,6 +877,7 @@ static int wlan_service_main_thread(void *data)
 		libertas_tx_runqueue(priv);
 	}
 
+	del_timer(&Adapter->command_timer);
 	wlan_deactivate_thread(thread);
 
 	LEAVE();
@@ -782,6 +894,7 @@ static int wlan_service_main_thread(void *data)
 static wlan_private *wlan_add_card(void *card)
 {
 	struct net_device *dev = NULL;
+	struct net_device *mesh_dev = NULL;
 	wlan_private *priv = NULL;
 
 	ENTER();
@@ -806,21 +919,40 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_kmalloc;
 	}
 
+	/* Allocate a virtual mesh device */
+	if (!(mesh_dev = alloc_netdev(0, "msh%d", ether_setup))) {
+		dprintk(1, "Init ethernet device failed!\n");
+		return NULL;
+	}
+	
+	/* Both intervaces share the priv structure */
+	mesh_dev->priv = priv;
+		
 	/* init wlan_adapter */
 	memset(priv->adapter, 0, sizeof(wlan_adapter));
 
 	priv->wlan_dev.netdev = dev;
 	priv->wlan_dev.card = card;
+	priv->mesh_open = 0;
+	priv->infra_open = 0;
+	priv->mesh_dev = mesh_dev;
 	wlanpriv = priv;
 
 	SET_MODULE_OWNER(dev);
+	SET_MODULE_OWNER(mesh_dev);
 
 	/* Setup the OS Interface to our functions */
 	dev->open = wlan_open;
-	dev->hard_start_xmit = wlan_hard_start_xmit;
+	dev->hard_start_xmit = wlan_pre_start_xmit;
 	dev->stop = wlan_close;
 	dev->do_ioctl = libertas_do_ioctl;
 	dev->set_mac_address = wlan_set_mac_address;
+	mesh_dev->open = mesh_open;
+	mesh_dev->hard_start_xmit = mesh_pre_start_xmit;
+	mesh_dev->stop = mesh_close;
+	mesh_dev->do_ioctl = libertas_do_ioctl; 
+	memcpy(mesh_dev->dev_addr, wlanpriv->wlan_dev.netdev->dev_addr, 
+			sizeof(wlanpriv->wlan_dev.netdev->dev_addr));
 
 #define	WLAN_WATCHDOG_TIMEOUT	(5 * HZ)
 
@@ -828,9 +960,12 @@ static wlan_private *wlan_add_card(void *card)
 	dev->get_stats = wlan_get_stats;
 	dev->watchdog_timeo = WLAN_WATCHDOG_TIMEOUT;
 	dev->ethtool_ops = &libertas_ethtool_ops;
+	mesh_dev->get_stats = wlan_get_stats; 
+	mesh_dev->ethtool_ops = &libertas_ethtool_ops;
 
 #ifdef	WIRELESS_EXT
 	dev->wireless_handlers = (struct iw_handler_def *)&libertas_handler_def;
+	mesh_dev->wireless_handlers = (struct iw_handler_def *)&libertas_handler_def;
 #endif
 #define NETIF_F_DYNALLOC 16
 	dev->features |= NETIF_F_DYNALLOC;
@@ -879,6 +1014,12 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_init_fw;
 	}
 
+	/* Register virtual mesh interface */
+	if (register_netdev(mesh_dev)) {
+		printk(KERN_INFO "Cannot register mesh virtual interface!\n");
+		goto err_init_fw;
+	}
+
 	printk(KERN_INFO "%s: Marvell Wlan 802.11 Adapter ", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
@@ -904,6 +1045,7 @@ err_registerdev:
 	kfree(priv->adapter);
 err_kmalloc:
 	free_netdev(dev);
+	free_netdev(mesh_dev);
 	wlanpriv = NULL;
 
 	LEAVE();
@@ -918,9 +1060,10 @@ err_kmalloc:
  */
 static int wlan_remove_card(void *card)
 {
-	wlan_private *priv = wlanpriv;
+	wlan_private *priv = libertas_sbi_get_priv(card);
 	wlan_adapter *Adapter;
 	struct net_device *dev;
+	struct net_device *mesh_dev;
 	union iwreq_data wrqu;
 
 	ENTER();
@@ -938,6 +1081,7 @@ static int wlan_remove_card(void *card)
 	}
 
 	dev = priv->wlan_dev.netdev;
+	mesh_dev = priv->mesh_dev;
 
 	if (Adapter->CurCmd) {
 		dprintk(1, "Wake up current cmdwait_q\n");
@@ -995,11 +1139,13 @@ static int wlan_remove_card(void *card)
 	dprintk(1, "netdev_finish_unregister: %s%s.\n", dev->name,
 	       (dev->features & NETIF_F_DYNALLOC) ? "" : ", old style");
 
+	unregister_netdev(mesh_dev);
 	unregister_netdev(dev);
 
 	dprintk(1, "Unregister finish\n");
 
 	priv->wlan_dev.netdev = NULL;
+	free_netdev(mesh_dev);
 	free_netdev(dev);
 	wlanpriv = NULL;
 

@@ -168,7 +168,10 @@ int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
 {
 	dprintk(1, "skb->data=%p\n", skb->data);
 
-	skb->dev = priv->wlan_dev.netdev;
+	if(IS_MESH_FRAME(skb))
+		skb->dev = priv->mesh_dev;
+	else
+		skb->dev = priv->wlan_dev.netdev;
 	skb->protocol = eth_type_trans(skb, priv->wlan_dev.netdev);
 	skb->ip_summed = CHECKSUM_UNNECESSARY;
 
@@ -209,6 +212,10 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 
 	pRxPkt = (struct RxPacketHdr *) skb->data;
 	pRxPD = &pRxPkt->rx_pd;
+	if (pRxPD->RxControl & RxPD_MESH_FRAME) 
+		SET_MESH_FRAME(skb);
+	else
+		UNSET_MESH_FRAME(skb);
 
 	HEXDUMP("RX Data: Before chop RxPD", skb->data,
 		 min_t(unsigned int, skb->len, 100));

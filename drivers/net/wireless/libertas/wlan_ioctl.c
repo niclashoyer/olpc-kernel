@@ -1231,7 +1231,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 	memset(&Adapter->sleep_period, 0, sizeof(struct sleep_period));
 
 	if (wrq->u.data.length == 0) {
-		sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+		sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_GET);
 	} else {
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
 			dprintk(1, "Copy from user failed\n");
@@ -1240,7 +1240,7 @@ static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
 
 		/* sleep period is between 0 or 10 ... 60 */
 		if ((data <= 60 && data >= 10) || (data == 0)) {
-			sleeppd.Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+			sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
 			sleeppd.Period = data;
 		} else
 			return -EINVAL;
@@ -1719,164 +1719,6 @@ static int eth_addr2str(u8 * addr, char *ethstr)
 }
 
 /**
- *  @brief          Add an entry to the DFT table
- *  @param priv     A pointer to wlan_private structure
- *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_dft_add_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	struct iwreq *wrq = (struct iwreq *)req;
-	char ethaddrs_str[36];
-	char *pos;
-	u8 ethaddrs[2 * ETH_ALEN];
-#define ethaddr1 (ethaddrs+0)
-#define ethaddr2 (ethaddrs+6)
-
-	ENTER();
-	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
-			   sizeof(ethaddrs_str)))
-		return -EFAULT;
-
-	if ((pos = eth_str2addr(ethaddrs_str, ethaddr1)) == NULL) {
-		printk(KERN_INFO "DFT_ADD: Invalid MAC address 1\n");
-		return -EINVAL;
-	}
-
-	if (eth_str2addr(pos, ethaddr2) == NULL) {
-		printk(KERN_INFO "DFT_ADD: Invalid MAC address 2\n");
-		return -EINVAL;
-	}
-#ifdef DEBUG_LEVEL4
-	{
-		char ethaddr1_str[18], ethaddr2_str[18];
-		dprintk(1, "DFT: adding %s\n", ethaddrs_str);
-		eth_addr2str(ethaddr1, ethaddr1_str);
-		eth_addr2str(ethaddr2, ethaddr2_str);
-		dprintk(1, "DFT: adding (%s,%s)\n", ethaddr1_str,
-		       ethaddr2_str);
-	}
-#endif
-
-	LEAVE();
-	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_DFT_ACCESS,
-				      HostCmd_ACT_DFT_ACCESS_ADD,
-				      HostCmd_OPTION_WAITFORRSP, 0, ethaddrs));
-}
-
-/**
- *  @brief          Delete an entry from the DFT table
- *  @param priv     A pointer to wlan_private structure
- *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_dft_del_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	struct iwreq *wrq = (struct iwreq *)req;
-	char ethaddrs_str[18];
-	u8 ethaddr[ETH_ALEN];
-	char *pos;
-
-	ENTER();
-	if (copy_from_user(ethaddrs_str, wrq->u.data.pointer,
-			   sizeof(ethaddrs_str)))
-		return -EFAULT;
-
-	if ((pos = eth_str2addr(ethaddrs_str, ethaddr)) == NULL) {
-		printk(KERN_INFO "Invalid MAC address\n");
-		return -EINVAL;
-	}
-
-	dprintk(1, "DFT: deleting %s\n", ethaddrs_str);
-
-	LEAVE();
-	return (libertas_prepare_and_send_command(priv,
-				      HostCmd_CMD_DFT_ACCESS,
-				      HostCmd_ACT_DFT_ACCESS_DEL,
-				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
-}
-
-/**
- *  @brief          Reset all entries from the DFT table
- *  @param priv     A pointer to wlan_private structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_dft_reset_ioctl(wlan_private * priv)
-{
-	ENTER();
-
-	printk(KERN_ALERT "DFT: resetting\n");
-
-	LEAVE();
-	return (libertas_prepare_and_send_command(priv,
-				      HostCmd_CMD_DFT_ACCESS,
-				      HostCmd_ACT_DFT_ACCESS_RESET,
-				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
-}
-
-/**
- *  @brief          List an entry from the DFT table
- *  @param priv     A pointer to wlan_private structure
- *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_dft_list_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	int pos;
-	char *addr1, *addr2;
-	struct iwreq *wrq = (struct iwreq *)req;
-	/* used to pass id and store the dft entry returned by the FW */
-	union {
-		int id;
-		char addr1addr2[2 * ETH_ALEN];
-	} param;
-	static char outstr[64];
-	char *pbuf = outstr;
-	int ret;
-
-	ENTER();
-
-	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
-		dprintk(1, "Copy from user failed\n");
-		return WLAN_STATUS_FAILURE;
-	}
-	param.id = simple_strtoul(outstr, NULL, 10);
-	pos = sprintf(pbuf, "%d: ", param.id);
-	pbuf += pos;
-
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_DFT_ACCESS,
-				    HostCmd_ACT_DFT_ACCESS_LIST,
-				    HostCmd_OPTION_WAITFORRSP, 0,
-				    (char *)&param);
-
-	if (ret == WLAN_STATUS_SUCCESS) {
-		addr1 = param.addr1addr2;
-		addr2 = param.addr1addr2 + ETH_ALEN;
-
-		pos = sprintf(pbuf, "da ");
-		pbuf += pos;
-		pos = eth_addr2str(addr1, pbuf);
-		pbuf += pos;
-		pos = sprintf(pbuf, "    next hop ");
-		pbuf += pos;
-		pos = eth_addr2str(addr2, pbuf);
-		pbuf += pos;
-	} else {
-		sprintf(pbuf, "(null)");
-		pbuf += pos;
-	}
-	wrq->u.data.length = strlen(outstr);
-	if (copy_to_user(wrq->u.data.pointer, (char *)outstr,
-			 wrq->u.data.length)) {
-		dprintk(1, "DFT_LIST: Copy to user failed!\n");
-		return -EFAULT;
-	}
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/**
  *  @brief          Add an entry to the BT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
@@ -1901,7 +1743,7 @@ static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 
 	dprintk(1, "BT: adding %s\n", ethaddrs_str);
 	LEAVE();
-	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_DFT_ACCESS,
+	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_ADD,
 				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
 }
@@ -1932,7 +1774,7 @@ static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 	dprintk(1, "BT: deleting %s\n", ethaddrs_str);
 
 	return (libertas_prepare_and_send_command(priv,
-				      HostCmd_CMD_DFT_ACCESS,
+				      HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_DEL,
 				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
 	LEAVE();
@@ -1951,7 +1793,7 @@ static int wlan_bt_reset_ioctl(wlan_private * priv)
 	printk(KERN_ALERT "BT: resetting\n");
 
 	return (libertas_prepare_and_send_command(priv,
-				      HostCmd_CMD_DFT_ACCESS,
+				      HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_RESET,
 				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
 
@@ -1989,7 +1831,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	pos = sprintf(pbuf, "%d: ", param.id);
 	pbuf += pos;
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_DFT_ACCESS,
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_BT_ACCESS,
 				    HostCmd_ACT_BT_ACCESS_LIST,
 				    HostCmd_OPTION_WAITFORRSP, 0,
 				    (char *)&param);
@@ -2015,6 +1857,550 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Find the next parameter in an input string
+ *  @param ptr      A pointer to the input parameter string
+ *  @return         A pointer to the next parameter, or 0 if no parameters left.
+ */
+static char * next_param(char * ptr)
+{
+	if (!ptr) return 0;
+	while (*ptr == ' ' || *ptr == '\t') ++ptr;
+	return (*ptr == '\0') ? 0 : ptr;
+}
+
+/**
+ *  @brief          Add an entry to the FWT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[128];
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	char *ptr;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	if ((ptr = eth_str2addr(in_str, fwt_access.da)) == NULL) {
+		printk(KERN_ALERT "FWT_ADD: Invalid MAC address 1\n");
+		return -EINVAL;
+	}
+
+	if ((ptr = eth_str2addr(ptr, fwt_access.ra)) == NULL) {
+		printk(KERN_ALERT "FWT_ADD: Invalid MAC address 2\n");
+		return -EINVAL;
+	}
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.metric = 
+			cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+	else
+		fwt_access.metric = FWT_DEFAULT_METRIC;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.dir = (u8)simple_strtoul(ptr, &ptr, 10);
+	else
+		fwt_access.dir = FWT_DEFAULT_DIR;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.ssn =
+			cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+	else
+		fwt_access.ssn = FWT_DEFAULT_SSN;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.dsn =
+			cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+	else
+		fwt_access.dsn = FWT_DEFAULT_DSN;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.hopcount = simple_strtoul(ptr, &ptr, 10);
+	else
+		fwt_access.hopcount = FWT_DEFAULT_HOPCOUNT;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.ttl = simple_strtoul(ptr, &ptr, 10);
+	else
+		fwt_access.ttl = FWT_DEFAULT_TTL;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.expiration =
+			cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+	else
+		fwt_access.expiration = FWT_DEFAULT_EXPIRATION;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.sleepmode = (u8)simple_strtoul(ptr, &ptr, 10);
+	else
+		fwt_access.sleepmode = FWT_DEFAULT_SLEEPMODE;
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.snr =
+			cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+	else
+		fwt_access.snr = FWT_DEFAULT_SNR;
+
+#ifdef DEBUG
+	{
+		char ethaddr1_str[18], ethaddr2_str[18];
+		eth_addr2str(fwt_access.da, ethaddr1_str);
+		eth_addr2str(fwt_access.ra, ethaddr2_str);
+		dprintk(1, "FWT_ADD: adding (da:%s,%i,ra:%s)\n", ethaddr1_str,
+		       fwt_access.dir, ethaddr2_str);
+		dprintk(1, "FWT_ADD: ssn:%u dsn:%u met:%u hop:%u ttl:%u exp:%u slp:%u snr:%u\n",
+		       fwt_access.ssn, fwt_access.dsn, fwt_access.metric,
+		       fwt_access.hopcount, fwt_access.ttl, fwt_access.expiration,
+		       fwt_access.sleepmode, fwt_access.snr);
+	}
+#endif
+
+	LEAVE();
+	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+						  HostCmd_ACT_FWT_ACCESS_ADD,
+						  HostCmd_OPTION_WAITFORRSP, 0,
+						  (void *)&fwt_access));
+}
+
+/**
+ *  @brief          Delete an entry from the FWT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[64];
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	char *ptr;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	if ((ptr = eth_str2addr(in_str, fwt_access.da)) == NULL) {
+		printk(KERN_ALERT "FWT_DEL: Invalid MAC address 1\n");
+		return -EINVAL;
+	}
+
+	if ((ptr = eth_str2addr(ptr, fwt_access.ra)) == NULL) {
+		printk(KERN_ALERT "FWT_DEL: Invalid MAC address 2\n");
+		return -EINVAL;
+	}
+
+	if ((ptr = next_param(ptr)))
+		fwt_access.dir = (u8)simple_strtoul(ptr, &ptr, 10);
+	else
+		fwt_access.dir = FWT_DEFAULT_DIR;
+
+#ifdef DEBUG
+	{
+		char ethaddr1_str[18], ethaddr2_str[18];
+		dprintk(1, "FWT_DEL: line is %s\n", in_str);
+		eth_addr2str(fwt_access.da, ethaddr1_str);
+		eth_addr2str(fwt_access.ra, ethaddr2_str);
+		dprintk(1, "FWT_DEL: removing (da:%s,ra:%s,dir:%d)\n", ethaddr1_str, 
+		       ethaddr2_str, fwt_access.dir);
+	}
+#endif
+
+	LEAVE();
+	return (libertas_prepare_and_send_command(priv,
+						  HostCmd_CMD_FWT_ACCESS,
+						  HostCmd_ACT_FWT_ACCESS_DEL,
+						  HostCmd_OPTION_WAITFORRSP, 0,
+						  (void *)&fwt_access));
+}
+
+
+/**
+ *  @brief             Print route parameters
+ *  @param fwt_access  struct HostCmd_DS_FWT_ACCESS with route info
+ *  @param buf         destination buffer for route info
+ */
+static void print_route(struct HostCmd_DS_FWT_ACCESS fwt_access, char *buf)
+{
+	buf += sprintf(buf, " ");
+	buf += eth_addr2str(fwt_access.da, buf);
+	buf += sprintf(buf, " ");
+	buf += eth_addr2str(fwt_access.ra, buf);
+	buf += sprintf(buf, " %u", le32_to_cpu(fwt_access.metric));
+	buf += sprintf(buf, " %u", fwt_access.dir);
+	buf += sprintf(buf, " %u", le32_to_cpu(fwt_access.ssn));
+	buf += sprintf(buf, " %u", le32_to_cpu(fwt_access.dsn));
+	buf += sprintf(buf, " %u", fwt_access.hopcount);
+	buf += sprintf(buf, " %u", fwt_access.ttl);
+	buf += sprintf(buf, " %u", le32_to_cpu(fwt_access.expiration));
+	buf += sprintf(buf, " %u", fwt_access.sleepmode);
+	buf += sprintf(buf, " %u", le32_to_cpu(fwt_access.snr));
+}
+
+/**
+ *  @brief          Lookup an entry in the FWT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[64];
+	char *ptr;
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static char out_str[128];
+	int ret;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	if ((ptr = eth_str2addr(in_str, fwt_access.da)) == NULL) {
+		printk(KERN_ALERT "FWT_LOOKUP: Invalid MAC address\n");
+		return -EINVAL;
+	}
+
+#ifdef DEBUG
+	{
+		char ethaddr1_str[18];
+		dprintk(1, "FWT_LOOKUP: line is %s\n", in_str);
+		eth_addr2str(fwt_access.da, ethaddr1_str);
+		dprintk(1, "FWT_LOOKUP: looking for (da:%s)\n", ethaddr1_str);
+	}
+#endif
+
+	ret = libertas_prepare_and_send_command(priv,
+						HostCmd_CMD_FWT_ACCESS,
+						HostCmd_ACT_FWT_ACCESS_LOOKUP,
+						HostCmd_OPTION_WAITFORRSP, 0,
+						(void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS)
+		print_route(fwt_access, out_str);
+	else
+		sprintf(out_str, "(null)");
+
+	wrq->u.data.length = strlen(out_str);
+	if (copy_to_user(wrq->u.data.pointer, (char *)out_str,
+			 wrq->u.data.length)) {
+		dprintk(1, "FWT_LOOKUP: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Reset all entries from the FWT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_reset_ioctl(wlan_private * priv)
+{
+	ENTER();
+
+	dprintk(1, "FWT: resetting\n");
+
+	LEAVE();
+	return (libertas_prepare_and_send_command(priv,
+				      HostCmd_CMD_FWT_ACCESS,
+				      HostCmd_ACT_FWT_ACCESS_RESET,
+				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
+}
+
+/**
+ *  @brief          List an entry from the FWT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[8];
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	char *ptr = in_str;
+	static char out_str[128];
+	char *pbuf = out_str;
+	int ret;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	fwt_access.id = cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+
+#ifdef DEBUG
+	{
+		dprintk(1, "FWT_LIST: line is %s\n", in_str);
+		dprintk(1, "FWT_LIST: listing id:%i\n", le32_to_cpu(fwt_access.id));
+	}
+#endif
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+				    HostCmd_ACT_FWT_ACCESS_LIST,
+				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS)
+		print_route(fwt_access, pbuf);
+	else
+		pbuf += sprintf(pbuf, " (null)");
+
+	wrq->u.data.length = strlen(out_str);
+	if (copy_to_user(wrq->u.data.pointer, (char *)out_str,
+			 wrq->u.data.length)) {
+		dprintk(1, "FWT_LIST: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          List an entry from the FRT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[64];
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	char *ptr = in_str;
+	static char out_str[128];
+	char *pbuf = out_str;
+	int ret;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	fwt_access.id = cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+
+#ifdef DEBUG
+	{
+		dprintk(1, "FWT_LIST_ROUTE: line is %s\n", in_str);
+		dprintk(1, "FWT_LIST_ROUTE: listing id:%i\n", le32_to_cpu(fwt_access.id));
+	}
+#endif
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+				    HostCmd_ACT_FWT_ACCESS_LIST_ROUTE,
+				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS) {
+		pbuf += sprintf(pbuf, " ");
+		pbuf += eth_addr2str(fwt_access.da, pbuf);
+		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.metric));
+		pbuf += sprintf(pbuf, " %u", fwt_access.dir);
+		/* note that the firmware returns the nid in the id field */
+		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.id));
+		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.ssn));
+		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.dsn));
+		pbuf += sprintf(pbuf, "  hop %u", fwt_access.hopcount);
+		pbuf += sprintf(pbuf, "  ttl %u", fwt_access.ttl);
+		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.expiration));
+	} else
+		pbuf += sprintf(pbuf, " (null)");
+
+	wrq->u.data.length = strlen(out_str);
+	if (copy_to_user(wrq->u.data.pointer, (char *)out_str,
+			 wrq->u.data.length)) {
+		dprintk(1, "FWT_LIST_ROUTE: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          List an entry from the FNT table
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	char in_str[8];
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	char *ptr = in_str;
+	static char out_str[128];
+	char *pbuf = out_str;
+	int ret;
+
+	ENTER();
+	if (copy_from_user(in_str, wrq->u.data.pointer, sizeof(in_str)))
+		return -EFAULT;
+
+	memset(&fwt_access, 0, sizeof(fwt_access));
+	fwt_access.id = cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+
+#ifdef DEBUG
+	{
+		dprintk(1, "FWT_LIST_NEIGHBOR: line is %s\n", in_str);
+		dprintk(1, "FWT_LIST_NEIGHBOR: listing id:%i\n", le32_to_cpu(fwt_access.id));
+	}
+#endif
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+				    HostCmd_ACT_FWT_ACCESS_LIST_NEIGHBOR,
+				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    (void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS) {
+		pbuf += sprintf(pbuf, " ra ");
+		pbuf += eth_addr2str(fwt_access.ra, pbuf);
+		pbuf += sprintf(pbuf, "  slp %u", fwt_access.sleepmode);
+		pbuf += sprintf(pbuf, "  snr %u", le32_to_cpu(fwt_access.snr));
+		pbuf += sprintf(pbuf, "  ref %u", le32_to_cpu(fwt_access.references));
+	} else
+		pbuf += sprintf(pbuf, " (null)");
+
+	wrq->u.data.length = strlen(out_str);
+	if (copy_to_user(wrq->u.data.pointer, (char *)out_str,
+			 wrq->u.data.length)) {
+		dprintk(1, "FWT_LIST_NEIGHBOR: Copy to user failed!\n");
+		return -EFAULT;
+	}
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Cleans up the route (FRT) and neighbor (FNT) tables 
+ *                  (Garbage Collection)
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	int ret;
+
+	ENTER();
+
+	dprintk(1, "FWT: cleaning up\n");
+
+	memset(&fwt_access, 0, sizeof(fwt_access));
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+				    HostCmd_ACT_FWT_ACCESS_CLEANUP,
+				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    (void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS)
+		req->ifr_data = (char *)(le32_to_cpu(fwt_access.references));
+	else
+		return -EFAULT;
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Gets firmware internal time (debug purposes)
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	int ret;
+
+	ENTER();
+
+	dprintk(1, "FWT: getting time\n");
+
+	memset(&fwt_access, 0, sizeof(fwt_access));
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
+				    HostCmd_ACT_FWT_ACCESS_TIME,
+				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    (void *)&fwt_access);
+
+	if (ret == WLAN_STATUS_SUCCESS)
+		req->ifr_data = (char *)(le32_to_cpu(fwt_access.references));
+	else
+		return -EFAULT;
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Gets mesh ttl from firmware
+ *  @param priv     A pointer to wlan_private structure
+ *  @param req      A pointer to ifreq structure
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	int ret;
+
+	ENTER();
+
+	memset(&mesh_access, 0, sizeof(mesh_access));
+
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_MESH_ACCESS,
+				    HostCmd_ACT_MESH_GET_TTL,
+				    HostCmd_OPTION_WAITFORRSP, 0,
+				    (void *)&mesh_access);
+
+	if (ret == WLAN_STATUS_SUCCESS) {
+		req->ifr_data = (char *)(le32_to_cpu(mesh_access.data[0]));
+	}
+	else
+		return -EFAULT;
+
+	LEAVE();
+	return WLAN_STATUS_SUCCESS;
+}
+
+/**
+ *  @brief          Gets mesh ttl from firmware
+ *  @param priv     A pointer to wlan_private structure
+ *  @param ttl      New ttl value
+ *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ */
+static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
+{
+	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	int ret;
+
+	ENTER();
+
+	if( (ttl > 0xff) || (ttl < 0) )
+		return -EINVAL;
+	
+	memset(&mesh_access, 0, sizeof(mesh_access));
+	mesh_access.data[0] = ttl;
+	
+	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_MESH_ACCESS,
+						HostCmd_ACT_MESH_SET_TTL,
+						HostCmd_OPTION_WAITFORRSP, 0,
+						(void *)&mesh_access);
+	
+	if (ret != WLAN_STATUS_SUCCESS)
+		ret = -EFAULT;
+	
+	LEAVE();
+	return ret;
 }
 
 #ifdef REASSOCIATION
@@ -2139,11 +2525,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLANWLANIDLEOFF:
 			libertas_idle_off(priv);
 			break;
-		case WLAN_SUBCMD_DFT_RESET:	/* dft_reset */
-			wlan_dft_reset_ioctl(priv);
-			break;
 		case WLAN_SUBCMD_BT_RESET:	/* bt_reset */
 			wlan_bt_reset_ioctl(priv);
+			break;
+		case WLAN_SUBCMD_FWT_RESET:	/* fwt_reset */
+			wlan_fwt_reset_ioctl(priv);
 			break;
 		}		/* End of switch */
 		break;
@@ -2312,6 +2698,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = wlan_set_debugmode_ioctl(priv, req);
 			break;
 
+		case WLAN_SUBCMD_MESH_SET_TTL:
+			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			ret = wlan_mesh_set_ttl_ioctl(priv, idata);
+			break;
+
 		default:
 			ret = -EOPNOTSUPP;
 			break;
@@ -2340,7 +2731,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}
 		break;
 
-	case WLAN_SET64CHAR_GET64CHAR:
+	case WLAN_SET128CHAR_GET128CHAR:
 		switch ((int)wrq->u.data.flags) {
 
 		case WLANSLEEPPARAMS:
@@ -2355,15 +2746,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_GET_ADHOC_STATUS:
 			ret = wlan_get_adhoc_status_ioctl(priv, wrq);
 			break;
-		case WLAN_SUBCMD_DFT_ADD:
-			ret = wlan_dft_add_ioctl(priv, req);
-			break;
-		case WLAN_SUBCMD_DFT_DEL:
-			ret = wlan_dft_del_ioctl(priv, req);
-			break;
-		case WLAN_SUBCMD_DFT_LIST:
-			ret = wlan_dft_list_ioctl(priv, req);
-			break;
 		case WLAN_SUBCMD_BT_ADD:
 			ret = wlan_bt_add_ioctl(priv, req);
 			break;
@@ -2372,6 +2754,24 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case WLAN_SUBCMD_BT_LIST:
 			ret = wlan_bt_list_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_ADD:
+			ret = wlan_fwt_add_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_DEL:
+			ret = wlan_fwt_del_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_LOOKUP:
+			ret = wlan_fwt_lookup_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_LIST_NEIGHBOR:
+			ret = wlan_fwt_list_neighbor_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_LIST:
+			ret = wlan_fwt_list_ioctl(priv, req);
+			break;
+		case WLAN_SUBCMD_FWT_LIST_ROUTE:
+			ret = wlan_fwt_list_route_ioctl(priv, req);
 			break;
 		}
 		break;
@@ -2420,6 +2820,18 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_GET_TX_RATE:
 			ret = wlan_get_txrate_ioctl(priv, req);
 			break;
+		case WLAN_SUBCMD_FWT_CLEANUP:	/* fwt_cleanup */
+			ret = wlan_fwt_cleanup_ioctl(priv, req);
+			break;
+
+		case WLAN_SUBCMD_FWT_TIME:	/* fwt_time */
+			ret = wlan_fwt_time_ioctl(priv, req);
+			break;
+
+		case WLAN_SUBCMD_MESH_GET_TTL:
+			ret = wlan_mesh_get_ttl_ioctl(priv, req);
+			break;
+
 		default:
 			ret = -EOPNOTSUPP;
 
@@ -2455,7 +2867,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2467,7 +2879,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
 					cfg.Enable = data[0];
 					cfg.UseSNR = data[1];
@@ -2509,7 +2921,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					return WLAN_STATUS_FAILURE;
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2521,7 +2933,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					cfg.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
 					cfg.Enable = data[0];
 					cfg.PA_P0 = data[1];
@@ -2644,7 +3056,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					return -ENOTSUPP;
 				if (wrq->u.data.length == 0) {
 					ctrl.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_GET);
 				} else {
 					if (copy_from_user
@@ -2657,11 +3069,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					}
 
 					ctrl.Action =
-					    wlan_cpu_to_le16
+					    cpu_to_le16
 					    (HostCmd_ACT_GEN_SET);
-					ctrl.NumLed = wlan_cpu_to_le16(0);
+					ctrl.NumLed = cpu_to_le16(0);
 					gpio->Header.Type =
-					    wlan_cpu_to_le16(TLV_TYPE_LED_GPIO);
+					    cpu_to_le16(TLV_TYPE_LED_GPIO);
 					gpio->Header.Len = wrq->u.data.length;
 					for (i = 0; i < wrq->u.data.length;
 					     i += 2) {

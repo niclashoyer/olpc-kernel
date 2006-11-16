@@ -33,6 +33,7 @@ Change log:
     04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
     04/18/06: Remove old Subscrive Event and add new Subscribe Event
 	      implementation through generic hostcmd API
+    06/27/06: Remove dft features.  Use fwt instead.
 ********************************************************/
 
 #include <net/iw_handler.h>
@@ -66,7 +67,7 @@ static u8 Is_Command_Allowed_In_PS(u16 Command)
 	int i;
 
 	for (i = 0; i < count; i++) {
-		if (Command == wlan_cpu_to_le16(Commands_Allowed_In_PS[i]))
+		if (Command == cpu_to_le16(Commands_Allowed_In_PS[i]))
 			return 1;
 	}
 
@@ -86,9 +87,9 @@ static int wlan_cmd_hw_spec(wlan_private * priv, struct HostCmd_DS_COMMAND *cmd)
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_GET_HW_SPEC);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_GET_HW_SPEC);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_GET_HW_SPEC) + S_DS_GEN);
+	    cpu_to_le16(sizeof(struct HostCmd_DS_GET_HW_SPEC) + S_DS_GEN);
 	memcpy(hwspec->PermanentAddr, priv->adapter->CurrentAddr, ETH_ALEN);
 
 	LEAVE();
@@ -113,11 +114,11 @@ static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_PS_MODE) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_PS_MODE) +
 			     S_DS_GEN);
-	psm->Action = wlan_cpu_to_le16(cmd_action);
+	psm->Action = cpu_to_le16(cmd_action);
 	psm->MultipleDtim = 0;
 	switch (Action) {
 	case HostCmd_SubCmd_Enter_PS:
@@ -126,11 +127,11 @@ static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 		       Adapter->LocalListenInterval);
 
 		psm->LocalListenInterval =
-		    wlan_cpu_to_le16(Adapter->LocalListenInterval);
+		    cpu_to_le16(Adapter->LocalListenInterval);
 		psm->NullPktInterval =
-		    wlan_cpu_to_le16(Adapter->NullPktInterval);
+		    cpu_to_le16(Adapter->NullPktInterval);
 		psm->MultipleDtim =
-		    wlan_cpu_to_le16(priv->adapter->MultipleDtim);
+		    cpu_to_le16(priv->adapter->MultipleDtim);
 		break;
 
 	case HostCmd_SubCmd_Exit_PS:
@@ -164,16 +165,16 @@ static int wlan_cmd_802_11_inactivity_timeout(wlan_private * priv,
 {
 	u16 *timeout = (u16 *) pdata_buf;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_INACTIVITY_TIMEOUT);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_INACTIVITY_TIMEOUT);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT)
 			     + S_DS_GEN);
 
-	cmd->params.inactivity_timeout.Action = wlan_cpu_to_le16(cmd_action);
+	cmd->params.inactivity_timeout.Action = cpu_to_le16(cmd_action);
 
 	if (cmd_action)
 		cmd->params.inactivity_timeout.Timeout =
-		    wlan_cpu_to_le16(*timeout);
+		    cpu_to_le16(*timeout);
 	else
 		cmd->params.inactivity_timeout.Timeout = 0;
 
@@ -193,9 +194,9 @@ static int wlan_cmd_802_11_sleep_period(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *cmd,
 					u16 cmd_action, void *pdata_buf)
 {
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PERIOD);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PERIOD);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SLEEP_PERIOD) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SLEEP_PERIOD) +
 			     S_DS_GEN);
 	memmove(&cmd->params.ps_sleeppd, pdata_buf,
 		sizeof(struct HostCmd_DS_802_11_SLEEP_PERIOD));
@@ -221,22 +222,22 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 	ENTER();
 
 	cmd->Size =
-	    wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SLEEP_PARAMS)) +
+	    cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SLEEP_PARAMS)) +
 			     S_DS_GEN);
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PARAMS);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PARAMS);
 
 	if (cmd_action == HostCmd_ACT_GEN_GET) {
 		memset(&Adapter->sp, 0, sizeof(struct sleep_params));
 		memset(sp, 0, sizeof(struct HostCmd_DS_802_11_SLEEP_PARAMS));
-		sp->Action = wlan_cpu_to_le16(cmd_action);
+		sp->Action = cpu_to_le16(cmd_action);
 	} else if (cmd_action == HostCmd_ACT_GEN_SET) {
-		sp->Action = wlan_cpu_to_le16(cmd_action);
-		sp->Error = wlan_cpu_to_le16(Adapter->sp.sp_error);
-		sp->Offset = wlan_cpu_to_le16(Adapter->sp.sp_offset);
-		sp->StableTime = wlan_cpu_to_le16(Adapter->sp.sp_stabletime);
+		sp->Action = cpu_to_le16(cmd_action);
+		sp->Error = cpu_to_le16(Adapter->sp.sp_error);
+		sp->Offset = cpu_to_le16(Adapter->sp.sp_offset);
+		sp->StableTime = cpu_to_le16(Adapter->sp.sp_stabletime);
 		sp->CalControl = (u8) Adapter->sp.sp_calcontrol;
 		sp->ExternalSleepClk = (u8) Adapter->sp.sp_extsleepclk;
-		sp->Reserved = wlan_cpu_to_le16(Adapter->sp.sp_reserved);
+		sp->Reserved = cpu_to_le16(Adapter->sp.sp_reserved);
 	}
 
 	LEAVE();
@@ -263,8 +264,8 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SET_WEP);
-	cmd->Size = wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SET_WEP))
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SET_WEP);
+	cmd->Size = cpu_to_le16((sizeof(struct HostCmd_DS_802_11_SET_WEP))
 	                             + S_DS_GEN);
 
 	if (cmd_act == HostCmd_ACT_ADD) {
@@ -276,10 +277,10 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 			goto done;
 		}
 
-		wep->Action = wlan_cpu_to_le16(HostCmd_ACT_ADD);
+		wep->Action = cpu_to_le16(HostCmd_ACT_ADD);
 
 		/* default tx key index */
-		wep->KeyIndex = wlan_cpu_to_le16((u16)
+		wep->KeyIndex = cpu_to_le16((u16)
 				                 (assoc_req->wep_tx_keyidx &
 				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 
@@ -312,10 +313,10 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 		}
 	} else if (cmd_act == HostCmd_ACT_REMOVE) {
 		/* ACT_REMOVE clears _all_ WEP keys */
-		wep->Action = wlan_cpu_to_le16(HostCmd_ACT_REMOVE);
+		wep->Action = cpu_to_le16(HostCmd_ACT_REMOVE);
 
 		/* default tx key index */
-		wep->KeyIndex = wlan_cpu_to_le16((u16)
+		wep->KeyIndex = cpu_to_le16((u16)
 				                 (Adapter->wep_tx_keyidx &
 				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 	}
@@ -342,15 +343,15 @@ static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 	struct HostCmd_DS_802_11_ENABLE_RSN *pEnableRSN = &cmd->params.enbrsn;
 	wlan_adapter *Adapter = priv->adapter;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_ENABLE_RSN);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_ENABLE_RSN);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_ENABLE_RSN) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_ENABLE_RSN) +
 			     S_DS_GEN);
-	pEnableRSN->Action = wlan_cpu_to_le16(cmd_action);
+	pEnableRSN->Action = cpu_to_le16(cmd_action);
 	if (Adapter->SecInfo.WPAEnabled || Adapter->SecInfo.WPA2Enabled) {
-		pEnableRSN->Enable = wlan_cpu_to_le16(HostCmd_ENABLE_RSN);
+		pEnableRSN->Enable = cpu_to_le16(HostCmd_ENABLE_RSN);
 	} else {
-		pEnableRSN->Enable = wlan_cpu_to_le16(HostCmd_DISABLE_RSN);
+		pEnableRSN->Enable = cpu_to_le16(HostCmd_DISABLE_RSN);
 	}
 
 	return WLAN_STATUS_SUCCESS;
@@ -360,24 +361,24 @@ static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 static void set_one_wpa_key(struct MrvlIEtype_KeyParamSet * pKeyParamSet,
                             struct WLAN_802_11_KEY * pKey)
 {
-	pKeyParamSet->KeyTypeId = wlan_cpu_to_le16(pKey->type);
+	pKeyParamSet->KeyTypeId = cpu_to_le16(pKey->type);
 
 	if (pKey->flags & KEY_INFO_WPA_ENABLED) {
-		pKeyParamSet->KeyInfo = wlan_cpu_to_le16(KEY_INFO_WPA_ENABLED);
+		pKeyParamSet->KeyInfo = cpu_to_le16(KEY_INFO_WPA_ENABLED);
 	} else {
-		pKeyParamSet->KeyInfo = wlan_cpu_to_le16(!KEY_INFO_WPA_ENABLED);
+		pKeyParamSet->KeyInfo = cpu_to_le16(!KEY_INFO_WPA_ENABLED);
 	}
 
 	if (pKey->flags & KEY_INFO_WPA_UNICAST) {
-		pKeyParamSet->KeyInfo |= wlan_cpu_to_le16(KEY_INFO_WPA_UNICAST);
+		pKeyParamSet->KeyInfo |= cpu_to_le16(KEY_INFO_WPA_UNICAST);
 	} else if (pKey->flags & KEY_INFO_WPA_MCAST) {
-		pKeyParamSet->KeyInfo |= wlan_cpu_to_le16(KEY_INFO_WPA_MCAST);
+		pKeyParamSet->KeyInfo |= cpu_to_le16(KEY_INFO_WPA_MCAST);
 	}
 
-	pKeyParamSet->Type = wlan_cpu_to_le16(TLV_TYPE_KEY_MATERIAL);
-	pKeyParamSet->KeyLen = wlan_cpu_to_le16(pKey->len);
+	pKeyParamSet->Type = cpu_to_le16(TLV_TYPE_KEY_MATERIAL);
+	pKeyParamSet->KeyLen = cpu_to_le16(pKey->len);
 	memcpy(pKeyParamSet->Key, pKey->key, pKey->len);
-	pKeyParamSet->Length = wlan_cpu_to_le16(  sizeof(pKeyParamSet->KeyTypeId)
+	pKeyParamSet->Length = cpu_to_le16(  sizeof(pKeyParamSet->KeyTypeId)
 	                                        + sizeof(pKeyParamSet->KeyInfo)
 	                                        + sizeof(pKeyParamSet->KeyLen)
 	                                        + sizeof(pKeyParamSet->Key));
@@ -406,11 +407,11 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_KEY_MATERIAL);
-	pKeyMaterial->Action = wlan_cpu_to_le16(cmd_action);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_KEY_MATERIAL);
+	pKeyMaterial->Action = cpu_to_le16(cmd_action);
 
 	if (cmd_action == HostCmd_ACT_GET) {
-		cmd->Size = wlan_cpu_to_le16(  S_DS_GEN
+		cmd->Size = cpu_to_le16(  S_DS_GEN
 		                             + sizeof (pKeyMaterial->Action));
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
@@ -430,7 +431,7 @@ static int wlan_cmd_802_11_key_material(wlan_private * priv,
 		index++;
 	}
 
-	cmd->Size = wlan_cpu_to_le16(  S_DS_GEN
+	cmd->Size = cpu_to_le16(  S_DS_GEN
 	                             + sizeof (pKeyMaterial->Action)
 	                             + index * sizeof(struct MrvlIEtype_KeyParamSet));
 
@@ -454,10 +455,10 @@ static int wlan_cmd_802_11_reset(wlan_private * priv,
 {
 	struct HostCmd_DS_802_11_RESET *reset = &cmd->params.reset;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RESET);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RESET);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RESET) + S_DS_GEN);
-	reset->Action = wlan_cpu_to_le16(cmd_action);
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RESET) + S_DS_GEN);
+	reset->Action = cpu_to_le16(cmd_action);
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -472,9 +473,9 @@ static int wlan_cmd_802_11_reset(wlan_private * priv,
 static int wlan_cmd_802_11_get_log(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *cmd)
 {
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_GET_LOG);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_GET_LOG);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_GET_LOG) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_GET_LOG) +
 			     S_DS_GEN);
 
 	return WLAN_STATUS_SUCCESS;
@@ -490,9 +491,9 @@ static int wlan_cmd_802_11_get_log(wlan_private * priv,
 static int wlan_cmd_802_11_get_stat(wlan_private * priv,
 				    struct HostCmd_DS_COMMAND *cmd)
 {
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_GET_STAT);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_GET_STAT);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_GET_STAT) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_GET_STAT) +
 			     S_DS_GEN);
 
 	return WLAN_STATUS_SUCCESS;
@@ -521,9 +522,9 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 
 	dprintk(1, "SNMP_CMD: cmd_oid = 0x%x\n", cmd_oid);
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_SNMP_MIB);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SNMP_MIB);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SNMP_MIB) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SNMP_MIB) +
 			     S_DS_GEN);
 
 	switch (cmd_oid) {
@@ -531,8 +532,8 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 	{
 		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode = 
 			(enum WLAN_802_11_NETWORK_INFRASTRUCTURE) pdata_buf;
-		pSNMPMIB->QueryType = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
-		pSNMPMIB->OID = wlan_cpu_to_le16((u16) DesiredBssType_i);
+		pSNMPMIB->QueryType = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pSNMPMIB->OID = cpu_to_le16((u16) DesiredBssType_i);
 		pSNMPMIB->BufSize = sizeof(u8);
 		if (mode == Wlan802_11Infrastructure)
 			ucTemp = SNMP_MIB_VALUE_INFRA;
@@ -548,14 +549,14 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 			u32 ulTemp;
 
-			pSNMPMIB->OID = wlan_cpu_to_le16((u16) Dot11D_i);
+			pSNMPMIB->OID = cpu_to_le16((u16) Dot11D_i);
 
 			if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType = HostCmd_ACT_GEN_SET;
 				pSNMPMIB->BufSize = sizeof(u16);
 				ulTemp = *(u32 *) pdata_buf;
 				*((unsigned short *)(pSNMPMIB->Value)) =
-				    wlan_cpu_to_le16((u16) ulTemp);
+				    cpu_to_le16((u16) ulTemp);
 			}
 			break;
 		}
@@ -564,19 +565,19 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 			u32 ulTemp;
 
-			pSNMPMIB->OID = wlan_cpu_to_le16((u16) FragThresh_i);
+			pSNMPMIB->OID = cpu_to_le16((u16) FragThresh_i);
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
-				    wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+				    cpu_to_le16(HostCmd_ACT_GEN_GET);
 			} else if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType =
-				    wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+				    cpu_to_le16(HostCmd_ACT_GEN_SET);
 				pSNMPMIB->BufSize =
-				    wlan_cpu_to_le16(sizeof(u16));
+				    cpu_to_le16(sizeof(u16));
 				ulTemp = *((u32 *) pdata_buf);
 				*((unsigned short *)(pSNMPMIB->Value)) =
-				    wlan_cpu_to_le16((u16) ulTemp);
+				    cpu_to_le16((u16) ulTemp);
 
 			}
 
@@ -587,36 +588,36 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 
 			u32 ulTemp;
-			pSNMPMIB->OID = wlan_le16_to_cpu((u16) RtsThresh_i);
+			pSNMPMIB->OID = le16_to_cpu((u16) RtsThresh_i);
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
-				    wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+				    cpu_to_le16(HostCmd_ACT_GEN_GET);
 			} else if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType =
-				    wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+				    cpu_to_le16(HostCmd_ACT_GEN_SET);
 				pSNMPMIB->BufSize =
-				    wlan_cpu_to_le16(sizeof(u16));
+				    cpu_to_le16(sizeof(u16));
 				ulTemp = *((u32 *)
 					   pdata_buf);
 				*(unsigned short *)(pSNMPMIB->Value) =
-				    wlan_cpu_to_le16((u16) ulTemp);
+				    cpu_to_le16((u16) ulTemp);
 
 			}
 			break;
 		}
 	case OID_802_11_TX_RETRYCOUNT:
-		pSNMPMIB->OID = wlan_cpu_to_le16((u16) ShortRetryLim_i);
+		pSNMPMIB->OID = cpu_to_le16((u16) ShortRetryLim_i);
 
 		if (cmd_action == HostCmd_ACT_GET) {
 			pSNMPMIB->QueryType =
-			    wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+			    cpu_to_le16(HostCmd_ACT_GEN_GET);
 		} else if (cmd_action == HostCmd_ACT_SET) {
 			pSNMPMIB->QueryType =
-			    wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
-			pSNMPMIB->BufSize = wlan_cpu_to_le16(sizeof(u16));
+			    cpu_to_le16(HostCmd_ACT_GEN_SET);
+			pSNMPMIB->BufSize = cpu_to_le16(sizeof(u16));
 			*((unsigned short *)(pSNMPMIB->Value)) =
-			    wlan_cpu_to_le16((u16) Adapter->TxRetryCount);
+			    cpu_to_le16((u16) Adapter->TxRetryCount);
 		}
 
 		break;
@@ -656,31 +657,31 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 	ENTER();
 
 	cmd->Size =
-	    wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_RADIO_CONTROL)) +
+	    cpu_to_le16((sizeof(struct HostCmd_DS_802_11_RADIO_CONTROL)) +
 			     S_DS_GEN);
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RADIO_CONTROL);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RADIO_CONTROL);
 
-	pRadioControl->Action = wlan_cpu_to_le16(cmd_action);
+	pRadioControl->Action = cpu_to_le16(cmd_action);
 
 	switch (Adapter->Preamble) {
 	case HostCmd_TYPE_SHORT_PREAMBLE:
-		pRadioControl->Control = wlan_cpu_to_le16(SET_SHORT_PREAMBLE);
+		pRadioControl->Control = cpu_to_le16(SET_SHORT_PREAMBLE);
 		break;
 
 	case HostCmd_TYPE_LONG_PREAMBLE:
-		pRadioControl->Control = wlan_cpu_to_le16(SET_LONG_PREAMBLE);
+		pRadioControl->Control = cpu_to_le16(SET_LONG_PREAMBLE);
 		break;
 
 	case HostCmd_TYPE_AUTO_PREAMBLE:
 	default:
-		pRadioControl->Control = wlan_cpu_to_le16(SET_AUTO_PREAMBLE);
+		pRadioControl->Control = cpu_to_le16(SET_AUTO_PREAMBLE);
 		break;
 	}
 
 	if (Adapter->RadioOn)
-		pRadioControl->Control |= wlan_cpu_to_le16(TURN_ON_RF);
+		pRadioControl->Control |= cpu_to_le16(TURN_ON_RF);
 	else
-		pRadioControl->Control &= wlan_cpu_to_le16(~TURN_ON_RF);
+		pRadioControl->Control &= cpu_to_le16(~TURN_ON_RF);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -705,9 +706,9 @@ static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 	ENTER();
 
 	cmd->Size =
-	    wlan_cpu_to_le16((sizeof(struct HostCmd_DS_802_11_RF_TX_POWER)) +
+	    cpu_to_le16((sizeof(struct HostCmd_DS_802_11_RF_TX_POWER)) +
 			     S_DS_GEN);
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RF_TX_POWER);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RF_TX_POWER);
 	pRTP->Action = cmd_action;
 
 	dprintk(1, "RF_TX_POWER_CMD: Size:%d Cmd:0x%x Act:%d\n", cmd->Size,
@@ -715,25 +716,25 @@ static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 
 	switch (cmd_action) {
 	case HostCmd_ACT_TX_POWER_OPT_GET:
-		pRTP->Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_GET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_GET);
 		pRTP->CurrentLevel = 0;
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_HIGH:
-		pRTP->Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
 		pRTP->CurrentLevel =
-		    wlan_cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_HIGH);
+		    cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_HIGH);
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_MID:
-		pRTP->Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
 		pRTP->CurrentLevel =
-		    wlan_cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_MID);
+		    cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_MID);
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_LOW:
-		pRTP->Action = wlan_cpu_to_le16(HostCmd_ACT_GEN_SET);
-		pRTP->CurrentLevel = wlan_cpu_to_le16(*((u16 *) pdata_buf));
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->CurrentLevel = cpu_to_le16(*((u16 *) pdata_buf));
 		break;
 	}
 	LEAVE();
@@ -755,16 +756,16 @@ static int wlan_cmd_802_11_rf_antenna(wlan_private * priv,
 {
 	struct HostCmd_DS_802_11_RF_ANTENNA *rant = &cmd->params.rant;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RF_ANTENNA);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RF_ANTENNA);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RF_ANTENNA) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RF_ANTENNA) +
 			     S_DS_GEN);
 
-	rant->Action = wlan_cpu_to_le16(cmd_action);
+	rant->Action = cpu_to_le16(cmd_action);
 	if ((cmd_action == HostCmd_ACT_SET_RX) ||
 	    (cmd_action == HostCmd_ACT_SET_TX)) {
 		rant->AntennaMode =
-		    wlan_cpu_to_le16((u16) (*(u32 *) pdata_buf));
+		    cpu_to_le16((u16) (*(u32 *) pdata_buf));
 	}
 
 	return WLAN_STATUS_SUCCESS;
@@ -787,9 +788,9 @@ static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 	wlan_adapter *Adapter = priv->adapter;
 
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RATE_ADAPT_RATESET)
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RATE_ADAPT_RATESET)
 			     + S_DS_GEN);
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RATE_ADAPT_RATESET);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RATE_ADAPT_RATESET);
 
 	ENTER();
 
@@ -820,14 +821,14 @@ static int wlan_cmd_802_11_data_rate(wlan_private * priv,
 	ENTER();
 
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_DATA_RATE) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_DATA_RATE) +
 			     S_DS_GEN);
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_DATA_RATE);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_DATA_RATE);
 
 	memset(pDataRate, 0, sizeof(struct HostCmd_DS_802_11_DATA_RATE));
 
-	pDataRate->Action = wlan_cpu_to_le16(cmd_action);
+	pDataRate->Action = cpu_to_le16(cmd_action);
 
 	if (Action == HostCmd_ACT_SET_TX_FIX_RATE) {
 		pDataRate->DataRate[0] = libertas_data_rate_to_index(Adapter->DataRate);
@@ -857,13 +858,13 @@ static int wlan_cmd_mac_multicast_adr(wlan_private * priv,
 	wlan_adapter *Adapter = priv->adapter;
 
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_MAC_MULTICAST_ADR) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_MAC_MULTICAST_ADR) +
 			     S_DS_GEN);
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_MAC_MULTICAST_ADR);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_MAC_MULTICAST_ADR);
 
-	pMCastAdr->Action = wlan_cpu_to_le16(cmd_action);
+	pMCastAdr->Action = cpu_to_le16(cmd_action);
 	pMCastAdr->NumOfAdrs =
-	    wlan_cpu_to_le16((u16) Adapter->NumOfMulticastMACAddr);
+	    cpu_to_le16((u16) Adapter->NumOfMulticastMACAddr);
 	memcpy(pMCastAdr->MACList, Adapter->MulticastList,
 	       Adapter->NumOfMulticastMACAddr * ETH_ALEN);
 
@@ -885,15 +886,15 @@ static int wlan_cmd_802_11_rf_channel(wlan_private * priv,
 {
 	struct HostCmd_DS_802_11_RF_CHANNEL *rfchan = &cmd->params.rfchannel;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RF_CHANNEL);
-	cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RF_CHANNEL)
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RF_CHANNEL);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RF_CHANNEL)
 				     + S_DS_GEN);
 
 	if (option == HostCmd_OPT_802_11_RF_CHANNEL_SET) {
-		rfchan->CurrentChannel = wlan_cpu_to_le16(*((u16 *) pdata_buf));
+		rfchan->CurrentChannel = cpu_to_le16(*((u16 *) pdata_buf));
 	}
 
-	rfchan->Action = wlan_cpu_to_le16(option);
+	rfchan->Action = cpu_to_le16(option);
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -910,9 +911,9 @@ static int wlan_cmd_802_11_rssi(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_RSSI);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_RSSI);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RSSI) + S_DS_GEN);
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_RSSI) + S_DS_GEN);
 	cmd->params.rssi.N = priv->adapter->bcn_avg_factor;
 
 	/* reset Beacon SNR/NF/RSSI values */
@@ -951,16 +952,16 @@ static int wlan_cmd_reg_access(wlan_private * priv,
 			struct HostCmd_DS_MAC_REG_ACCESS *macreg;
 
 			CmdPtr->Size =
-			    wlan_cpu_to_le16(sizeof
+			    cpu_to_le16(sizeof
 					     (struct HostCmd_DS_MAC_REG_ACCESS)
 					     + S_DS_GEN);
 			macreg =
 			    (struct HostCmd_DS_MAC_REG_ACCESS *)&CmdPtr->params.
 			    macreg;
 
-			macreg->Action = wlan_cpu_to_le16(cmd_action);
-			macreg->Offset = wlan_cpu_to_le16((u16) offval->offset);
-			macreg->Value = wlan_cpu_to_le32(offval->value);
+			macreg->Action = cpu_to_le16(cmd_action);
+			macreg->Offset = cpu_to_le16((u16) offval->offset);
+			macreg->Value = cpu_to_le32(offval->value);
 
 			break;
 		}
@@ -970,15 +971,15 @@ static int wlan_cmd_reg_access(wlan_private * priv,
 			struct HostCmd_DS_BBP_REG_ACCESS *bbpreg;
 
 			CmdPtr->Size =
-			    wlan_cpu_to_le16(sizeof
+			    cpu_to_le16(sizeof
 					     (struct HostCmd_DS_BBP_REG_ACCESS)
 					     + S_DS_GEN);
 			bbpreg =
 			    (struct HostCmd_DS_BBP_REG_ACCESS *)&CmdPtr->params.
 			    bbpreg;
 
-			bbpreg->Action = wlan_cpu_to_le16(cmd_action);
-			bbpreg->Offset = wlan_cpu_to_le16((u16) offval->offset);
+			bbpreg->Action = cpu_to_le16(cmd_action);
+			bbpreg->Offset = cpu_to_le16((u16) offval->offset);
 			bbpreg->Value = (u8) offval->value;
 
 			break;
@@ -989,15 +990,15 @@ static int wlan_cmd_reg_access(wlan_private * priv,
 			struct HostCmd_DS_RF_REG_ACCESS *rfreg;
 
 			CmdPtr->Size =
-			    wlan_cpu_to_le16(sizeof
+			    cpu_to_le16(sizeof
 					     (struct HostCmd_DS_RF_REG_ACCESS) +
 					     S_DS_GEN);
 			rfreg =
 			    (struct HostCmd_DS_RF_REG_ACCESS *)&CmdPtr->params.
 			    rfreg;
 
-			rfreg->Action = wlan_cpu_to_le16(cmd_action);
-			rfreg->Offset = wlan_cpu_to_le16((u16) offval->offset);
+			rfreg->Action = cpu_to_le16(cmd_action);
+			rfreg->Offset = cpu_to_le16((u16) offval->offset);
 			rfreg->Value = (u8) offval->value;
 
 			break;
@@ -1025,13 +1026,13 @@ static int wlan_cmd_802_11_mac_address(wlan_private * priv,
 {
 	wlan_adapter *Adapter = priv->adapter;
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_MAC_ADDRESS);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_MAC_ADDRESS);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_MAC_ADDRESS) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_MAC_ADDRESS) +
 			     S_DS_GEN);
 	cmd->Result = 0;
 
-	cmd->params.macadd.Action = wlan_cpu_to_le16(cmd_action);
+	cmd->params.macadd.Action = cpu_to_le16(cmd_action);
 
 	if (cmd_action == HostCmd_ACT_SET) {
 		memcpy(cmd->params.macadd.MacAdd,
@@ -1059,22 +1060,22 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_EEPROM_ACCESS);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_EEPROM_ACCESS);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_EEPROM_ACCESS) +
+	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_EEPROM_ACCESS) +
 			     S_DS_GEN);
 	cmd->Result = 0;
 
-	cmd->params.rdeeprom.Action = wlan_cpu_to_le16(ea->Action);
-	cmd->params.rdeeprom.Offset = wlan_cpu_to_le16(ea->Offset);
-	cmd->params.rdeeprom.ByteCount = wlan_cpu_to_le16(ea->NOB);
+	cmd->params.rdeeprom.Action = cpu_to_le16(ea->Action);
+	cmd->params.rdeeprom.Offset = cpu_to_le16(ea->Offset);
+	cmd->params.rdeeprom.ByteCount = cpu_to_le16(ea->NOB);
 	cmd->params.rdeeprom.Value = 0;
 
 	return WLAN_STATUS_SUCCESS;
 }
 
-/** 
- *  @brief This function prepares command of DFT access.
+/**
+ *  @brief This function prepares command of BT access.
  *  
  *  @param priv		A pointer to wlan_private structure
  *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
@@ -1082,50 +1083,97 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
  *  @param pdata_buf	A pointer to data buffer
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int wlan_cmd_dft_access(wlan_private * priv,
+static int wlan_cmd_bt_access(wlan_private * priv,
 			       struct HostCmd_DS_COMMAND *cmd,
 			       u16 cmd_action, void *pdata_buf)
 {
-	struct HostCmd_DS_DFT_ACCESS *dft_access = &cmd->params.dft;
-	dprintk(1, "DFT CMD(%d)\n", cmd_action);
+	struct HostCmd_DS_BT_ACCESS *bt_access = &cmd->params.bt;
+	dprintk(1, "BT CMD(%d)\n", cmd_action);
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_DFT_ACCESS);
-	cmd->Size = wlan_cpu_to_le16(sizeof(struct HostCmd_DS_DFT_ACCESS)
+	cmd->Command = cpu_to_le16(HostCmd_CMD_BT_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_BT_ACCESS)
 				     + S_DS_GEN);
 	cmd->Result = 0;
-	dft_access->action = wlan_cpu_to_le16(cmd_action);
+	bt_access->action = cpu_to_le16(cmd_action);
 
 	switch (cmd_action) {
-	case HostCmd_ACT_DFT_ACCESS_ADD:
-		memcpy(dft_access->addr1, pdata_buf, 2 * ETH_ALEN);
-		HEXDUMP("DFT_ADD: index mac address-", dft_access->addr1, 6);
-		HEXDUMP("DFT_ADD: yield mac address-", dft_access->addr2, 6);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_DEL:
-		memcpy(dft_access->addr1, pdata_buf, 1 * ETH_ALEN);
-		HEXDUMP("DFT_DEL: index mac address-", dft_access->addr1, 6);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_LIST:
-		dft_access->id = wlan_cpu_to_le32(*(u32 *) pdata_buf);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_RESET:
-		break;
 	case HostCmd_ACT_BT_ACCESS_ADD:
-		memcpy(dft_access->addr1, pdata_buf, 2 * ETH_ALEN);
-		HEXDUMP("BT_ADD: blinded mac address-", dft_access->addr1, 6);
+		memcpy(bt_access->addr1, pdata_buf, 2 * ETH_ALEN);
+		HEXDUMP("BT_ADD: blinded mac address-", bt_access->addr1, 6);
 		break;
 	case HostCmd_ACT_BT_ACCESS_DEL:
-		memcpy(dft_access->addr1, pdata_buf, 1 * ETH_ALEN);
-		HEXDUMP("BT_DEL: blinded mac address-", dft_access->addr1, 6);
+		memcpy(bt_access->addr1, pdata_buf, 1 * ETH_ALEN);
+		HEXDUMP("BT_DEL: blinded mac address-", bt_access->addr1, 6);
 		break;
 	case HostCmd_ACT_BT_ACCESS_LIST:
-		dft_access->id = wlan_cpu_to_le32(*(u32 *) pdata_buf);
+		bt_access->id = cpu_to_le32(*(u32 *) pdata_buf);
 		break;
 	case HostCmd_ACT_BT_ACCESS_RESET:
 		break;
 	default:
 		break;
 	}
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function prepares command of FWT access.
+ *  
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
+ *  @param cmd_action   the action: ADD, DEL, LOOKUP, LIST, LIST_ROUTE, LIST_NEIGHBOR, or RESET
+ *  @param pdata_buf	A pointer to data buffer
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int wlan_cmd_fwt_access(wlan_private * priv,
+			       struct HostCmd_DS_COMMAND *cmd,
+			       u16 cmd_action, void *pdata_buf)
+{
+	struct HostCmd_DS_FWT_ACCESS *fwt_access = &cmd->params.fwt;
+	dprintk(1, "FWT CMD(%d)\n", cmd_action);
+
+	cmd->Command = cpu_to_le16(HostCmd_CMD_FWT_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_FWT_ACCESS)
+				     + S_DS_GEN);
+	cmd->Result = 0;
+
+	if (pdata_buf)
+		memcpy(fwt_access, pdata_buf, sizeof(*fwt_access));
+	else
+		memset(fwt_access, 0, sizeof(*fwt_access));
+
+	fwt_access->action = cpu_to_le16(cmd_action);
+
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function prepares command of MESH access.
+ *  
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
+ *  @param cmd_action   the action: TTL is the only currently supported command
+ *  @param pdata_buf	A pointer to data buffer
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int wlan_cmd_mesh_access(wlan_private * priv,
+				struct HostCmd_DS_COMMAND *cmd,
+				u16 cmd_action, void *pdata_buf)
+{
+	struct HostCmd_DS_MESH_ACCESS *mesh_access = &cmd->params.mesh;
+	dprintk(1, "FWT CMD(%d)\n", cmd_action);
+
+	cmd->Command = cpu_to_le16(HostCmd_CMD_MESH_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_MESH_ACCESS)
+				     + S_DS_GEN);
+	cmd->Result = 0;
+
+	if (pdata_buf)
+		memcpy(mesh_access, pdata_buf, sizeof(*mesh_access));
+	else
+		memset(mesh_access, 0, sizeof(*mesh_access));
+
+	mesh_access->action = cpu_to_le16(cmd_action);
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1244,10 +1292,10 @@ static int DownloadCommandToStation(wlan_private * priv,
 
 	CmdSize = CmdPtr->Size;
 
-	Command = wlan_cpu_to_le16(CmdPtr->Command);
+	Command = cpu_to_le16(CmdPtr->Command);
 
 	CmdNode->CmdWaitQWoken = 0;
-	CmdSize = wlan_cpu_to_le16(CmdSize);
+	CmdSize = cpu_to_le16(CmdSize);
 
 	ret = libertas_sbi_host_to_card(priv, MVMS_CMD, (u8 *) CmdPtr, CmdSize);
 
@@ -1293,10 +1341,10 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 
 	ENTER();
 
-	cmd->Command = wlan_cpu_to_le16(HostCmd_CMD_MAC_CONTROL);
+	cmd->Command = cpu_to_le16(HostCmd_CMD_MAC_CONTROL);
 	cmd->Size =
-	    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_MAC_CONTROL) + S_DS_GEN);
-	mac->Action = wlan_cpu_to_le16(priv->adapter->CurrentPacketFilter);
+	    cpu_to_le16(sizeof(struct HostCmd_DS_MAC_CONTROL) + S_DS_GEN);
+	mac->Action = cpu_to_le16(priv->adapter->CurrentPacketFilter);
 
 	dprintk(1, "wlan_cmd_mac_control(): Action=0x%X Size=%d\n",
 	       mac->Action, cmd->Size);
@@ -1424,7 +1472,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	CmdNode = libertas_get_free_cmd_ctrl_node(priv);
 
 	if (CmdNode == NULL) {
-		printk(KERN_ALERT "PREP_CMD: No free CmdNode\n");
+		dprintk(1, "PREP_CMD: No free CmdNode\n");
 
 		/* Wake up main thread to execute next command */
 		wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1440,7 +1488,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	       (u32) CmdPtr, cmd_no);
 
 	if (!CmdPtr) {
-		printk(KERN_ALERT "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
+		dprintk(1, "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -1448,7 +1496,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	/* Set sequence number, command and INT option */
 	Adapter->SeqNum++;
-	CmdPtr->SeqNum = wlan_cpu_to_le16(Adapter->SeqNum);
+	CmdPtr->SeqNum = cpu_to_le16(Adapter->SeqNum);
 
 	CmdPtr->Command = cmd_no;
 	CmdPtr->Result = 0;
@@ -1585,9 +1633,9 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	case HostCmd_CMD_802_11_SET_AFC:
 	case HostCmd_CMD_802_11_GET_AFC:
 
-		CmdPtr->Command = wlan_cpu_to_le16(cmd_no);
+		CmdPtr->Command = cpu_to_le16(cmd_no);
 		CmdPtr->Size =
-		    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AFC) +
+		    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AFC) +
 				     S_DS_GEN);
 
 		memmove(&CmdPtr->params.afc,
@@ -1611,9 +1659,9 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		break;
 
 	case HostCmd_CMD_802_11_TPC_CFG:
-		CmdPtr->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_TPC_CFG);
+		CmdPtr->Command = cpu_to_le16(HostCmd_CMD_802_11_TPC_CFG);
 		CmdPtr->Size =
-		    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_TPC_CFG) +
+		    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_TPC_CFG) +
 				     S_DS_GEN);
 
 		memmove(&CmdPtr->params.tpccfg,
@@ -1632,21 +1680,21 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 				sizeof(struct HostCmd_DS_802_11_LED_CTRL));
 
 			CmdPtr->Command =
-			    wlan_cpu_to_le16(HostCmd_CMD_802_11_LED_GPIO_CTRL);
+			    cpu_to_le16(HostCmd_CMD_802_11_LED_GPIO_CTRL);
 
 #define ACTION_NUMLED_TLVTYPE_LEN_FIELDS_LEN 8
 			CmdPtr->Size =
-			    wlan_cpu_to_le16(gpio->Header.Len + S_DS_GEN +
+			    cpu_to_le16(gpio->Header.Len + S_DS_GEN +
 					     ACTION_NUMLED_TLVTYPE_LEN_FIELDS_LEN);
-			gpio->Header.Len = wlan_cpu_to_le16(gpio->Header.Len);
+			gpio->Header.Len = cpu_to_le16(gpio->Header.Len);
 
 			ret = WLAN_STATUS_SUCCESS;
 			break;
 		}
 	case HostCmd_CMD_802_11_PWR_CFG:
-		CmdPtr->Command = wlan_cpu_to_le16(HostCmd_CMD_802_11_PWR_CFG);
+		CmdPtr->Command = cpu_to_le16(HostCmd_CMD_802_11_PWR_CFG);
 		CmdPtr->Size =
-		    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_802_11_PWR_CFG) +
+		    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_PWR_CFG) +
 				     S_DS_GEN);
 		memmove(&CmdPtr->params.pwrcfg, pdata_buf,
 			sizeof(struct HostCmd_DS_802_11_PWR_CFG));
@@ -1658,22 +1706,30 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 						   cmd_action, pdata_buf);
 		break;
 
-	case HostCmd_CMD_DFT_ACCESS:
-		ret = wlan_cmd_dft_access(priv, CmdPtr, cmd_action, pdata_buf);
+	case HostCmd_CMD_BT_ACCESS:
+		ret = wlan_cmd_bt_access(priv, CmdPtr, cmd_action, pdata_buf);
+		break;
+
+	case HostCmd_CMD_FWT_ACCESS:
+		ret = wlan_cmd_fwt_access(priv, CmdPtr, cmd_action, pdata_buf);
+		break;
+
+	case HostCmd_CMD_MESH_ACCESS:
+		ret = wlan_cmd_mesh_access(priv, CmdPtr, cmd_action, pdata_buf);
 		break;
 
 	case HostCmd_CMD_GET_TSF:
-		CmdPtr->Command = wlan_cpu_to_le16(HostCmd_CMD_GET_TSF);
+		CmdPtr->Command = cpu_to_le16(HostCmd_CMD_GET_TSF);
 		CmdPtr->Size =
-		    wlan_cpu_to_le16(sizeof(struct HostCmd_DS_GET_TSF)
+		    cpu_to_le16(sizeof(struct HostCmd_DS_GET_TSF)
 				     + S_DS_GEN);
 		ret = WLAN_STATUS_SUCCESS;
 		break;
 	case HostCmd_CMD_802_11_TX_RATE_QUERY:
 		CmdPtr->Command =
-		    wlan_cpu_to_le16(HostCmd_CMD_802_11_TX_RATE_QUERY);
+		    cpu_to_le16(HostCmd_CMD_802_11_TX_RATE_QUERY);
 		CmdPtr->Size =
-		    wlan_cpu_to_le16(sizeof(struct HostCmd_TX_RATE_QUERY) +
+		    cpu_to_le16(sizeof(struct HostCmd_TX_RATE_QUERY) +
 				     S_DS_GEN);
 		Adapter->TxRate = 0;
 		ret = WLAN_STATUS_SUCCESS;
@@ -1986,7 +2042,7 @@ int libertas_execute_next_command(wlan_private * priv)
 			 * immediately.
 			 */
 			if (CmdPtr->Command !=
-			    wlan_cpu_to_le16(HostCmd_CMD_802_11_PS_MODE)) {
+			    cpu_to_le16(HostCmd_CMD_802_11_PS_MODE)) {
 				/*  Prepare to send Exit PS,
 				 *  this non PS command will be sent later */
 				if ((Adapter->PSState == PS_STATE_SLEEP)
@@ -2012,7 +2068,7 @@ int libertas_execute_next_command(wlan_private * priv)
 				       "EXEC_NEXT_CMD: PS cmd- Action=0x%x\n",
 				       psm->Action);
 				if (psm->Action !=
-				    wlan_cpu_to_le16(HostCmd_SubCmd_Exit_PS)) {
+				    cpu_to_le16(HostCmd_SubCmd_Exit_PS)) {
 					dprintk(1,	
 					       "EXEC_NEXT_CMD: Ignore Enter PS cmd\n");
 					list_del((struct list_head *)CmdNode);

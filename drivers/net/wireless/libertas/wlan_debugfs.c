@@ -71,7 +71,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	pos += snprintf(buf+pos, len-pos,
 			"---------------------------------------\n");
 	pos += snprintf(buf+pos, len-pos,
-		"# | ch  | ss  |       bssid       |   cap    |    TSF   |   SSID\n");
+		"# | ch  | ss  |       bssid       |   cap    |    TSF   | Qual | SSID \n");
 	pos += snprintf(buf+pos, len-pos,
 		"---------------------------------------");
 	pos += snprintf(buf+pos, len-pos,
@@ -95,7 +95,11 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 				pbssinfo->Cap.Privacy ? 'P' : ' ',
 				pbssinfo->Cap.SpectrumMgmt ? 'S' : ' ');
 		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
+		pos += snprintf(buf+pos, len-pos, " %d |", 
+			SCAN_RSSI(priv->adapter->ScanTable[numScansDone].Rssi));
+
 		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->Ssid.Ssid);
+
 		numScansDone++;
 	}
 

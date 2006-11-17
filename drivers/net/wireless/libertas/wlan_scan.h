@@ -230,7 +230,6 @@ extern int libertas_ret_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp);
 
 struct ifreq;
-extern int libertas_extscan_ioctl(wlan_private * priv, struct ifreq *req);
 
 #ifdef __KERNEL__
 struct iw_point;

@@ -2424,9 +2424,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 	dprintk(1, "libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
-	case WLANEXTSCAN:
-		ret = libertas_extscan_ioctl(priv, req);
-		break;
 	case WLANHOSTCMD:
 		ret = wlan_hostcmd_ioctl(dev, req, cmd);
 		break;

@@ -1249,6 +1249,7 @@ static const struct iw_priv_args wlan_private_args[] = {
 	/*
 	 * { cmd, set_args, get_args, name } 
 	 */
+	/* XXX: converted to debugfs, remove */
 	{
 	 WLANEXTSCAN,
 	 IW_PRIV_TYPE_INT,

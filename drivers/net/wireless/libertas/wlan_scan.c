@@ -2102,33 +2102,3 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
 }
-
-/**
- *  @brief scan network with specific ssid
- *
- *  @param priv         A pointer to wlan_private structure
- *  @param req          A pointer to ifreq structure
- *
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-int libertas_extscan_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	struct WLAN_802_11_SSID Ext_Scan_SSID;
-	union iwreq_data wrqu;
-
-	ENTER();
-
-	if (copy_from_user(&Ext_Scan_SSID, req->ifr_data,
-			   sizeof(Ext_Scan_SSID))) {
-		dprintk(1, "copy of SSID for ext scan from user failed \n");
-		LEAVE();
-		return -EFAULT;
-	}
-	libertas_send_specific_SSID_scan(priv, &Ext_Scan_SSID, 1);
-
-	memset(&wrqu, 0, sizeof(union iwreq_data));
-	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}

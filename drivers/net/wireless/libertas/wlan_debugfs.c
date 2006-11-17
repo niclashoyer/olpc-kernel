@@ -2,6 +2,7 @@
 #include <linux/module.h>
 #include <linux/dcache.h>
 #include <linux/debugfs.h>
+#include <net/iw_handler.h>
 #include "wlan_dev.h"
 #include "wlan_decl.h"
 #include "host.h"
@@ -184,6 +185,36 @@ out_unlock:
 	return res;
 }
 
+static ssize_t libertas_extscan(struct file *file, const char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	struct WLAN_802_11_SSID extscan_ssid;
+	union iwreq_data wrqu;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	memcpy(&extscan_ssid.Ssid, buf, strlen(buf)-1);
+	extscan_ssid.SsidLength = strlen(buf)-1;
+
+	libertas_send_specific_SSID_scan(priv, &extscan_ssid, 1);
+
+	memset(&wrqu, 0, sizeof(union iwreq_data));
+	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
+
+out_unlock:
+	up(&big_buffer_sem);
+
+	return count;
+}
+
 
 static struct file_operations libertas_devinfo_fops = { 
 	.owner = THIS_MODULE,
@@ -204,6 +235,12 @@ static struct file_operations libertas_sleepparams_fops = {
 	.open = open_file_generic,
 	.write = libertas_sleepparams_write,
 	.read = libertas_sleepparams_read,
+};
+
+static struct file_operations libertas_extscan_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_extscan,
 };
 
 void libertas_debugfs_init(void)
@@ -247,6 +284,12 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 						    priv->debugfs_dir,
 						    priv,
 						    &libertas_sleepparams_fops);
+
+	priv->debugfs_extscan = debugfs_create_file("extscan", 0600,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_extscan_fops);
+
 
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);

@@ -123,7 +123,6 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 		goto out_unlock;
 	}
 	res = sscanf(buf, "%d %d %d %d %d %d", &p1, &p2, &p3, &p4, &p5, &p6);
-	printk(KERN_ERR "res=%d\n", res);
 	if (res != 6) {
 		res = -EFAULT;
 		goto out_unlock;

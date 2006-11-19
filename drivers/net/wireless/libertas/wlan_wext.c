@@ -1675,18 +1675,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_INT | 16,
 	 IW_PRIV_TYPE_INT | 16,
 	 "getrxinfo"},
-
-	{
-	 WLAN_SET_GET_2K,	/* IOCTL : 14 */
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 ""},
-
-	{
-	 WLAN_SET_USER_SCAN,
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 IW_PRIV_TYPE_BYTE | 2000,
-	 "setuserscan"},
 };
 
 /** 

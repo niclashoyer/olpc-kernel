@@ -74,9 +74,6 @@ Change log:
 
 #define WLANSCAN_TYPE			(WLANIOCTL + 11)
 
-#define WLAN_SET_GET_2K         (WLANIOCTL + 13)
-#define WLAN_SET_USER_SCAN              1
-
 #define WLAN_SETNONE_GETONEINT		(WLANIOCTL + 15)
 #define WLANGETREGION				1
 #define WLAN_GET_LISTEN_INTERVAL		2

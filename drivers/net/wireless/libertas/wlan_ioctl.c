@@ -2660,15 +2660,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}
 		break;
 
-	case WLAN_SET_GET_2K:
-		switch ((int)wrq->u.data.flags) {
-		case WLAN_SET_USER_SCAN:
-			ret = libertas_set_user_scan_ioctl(priv, wrq);
-			break;
-		default:
-			ret = -EOPNOTSUPP;
-		}
-		break;
 	default:
 		ret = -EINVAL;
 		break;

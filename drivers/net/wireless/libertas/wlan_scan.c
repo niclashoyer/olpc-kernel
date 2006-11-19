@@ -790,7 +790,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
  *
  *  @return              WLAN_STATUS_SUCCESS or < 0 if error
  */
-static int wlan_scan_networks(wlan_private * priv,
+int wlan_scan_networks(wlan_private * priv,
 			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn)
 {
 	wlan_adapter *Adapter = priv->adapter;

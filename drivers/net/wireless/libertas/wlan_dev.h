@@ -175,6 +175,7 @@ struct _wlan_private {
 	struct dentry *debugfs_getscantable;
 	struct dentry *debugfs_sleepparams;
 	struct dentry *debugfs_extscan;
+	struct dentry *debugfs_setuserscan;
 
 	const struct firmware *firmware;
 	struct device *hotplug_device;

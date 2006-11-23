@@ -578,17 +578,8 @@ static void if_usb_receive(struct urb *urb)
 		dprintk(1, "Receive type = 0x%X\n", RecvType);
 		RecvType = le32_to_cpu(RecvType);
 		dprintk(1, "Receive type after = 0x%X\n", RecvType);
-	} else if (urb->status) {
-		if (!cardp->rx_urb_recall) {
-			dprintk(1, "Card Is Removed\n");
-			spin_lock(&priv->adapter->driver_lock);
-			priv->adapter->SurpriseRemoved = 1;
-			// Wake up main thread to handle card removal.
-			if_usb_interrupt(priv, 0, 0);
-			spin_unlock(&priv->adapter->driver_lock);
-		}
+	} else if (urb->status)
 		goto rx_exit;
-	}
 
 
 	switch (RecvType) {
@@ -760,7 +751,7 @@ int libertas_sbi_get_cis_info(wlan_private * priv)
 	return WLAN_STATUS_SUCCESS;
 }
 
-static int reset_device(wlan_private *priv)
+int reset_device(wlan_private *priv)
 {
 	int ret;
 

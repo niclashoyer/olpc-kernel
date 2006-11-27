@@ -1068,8 +1068,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	dprintk(1, "ASSOC_RESP: CurrentPacketFilter is %x\n",
 	       Adapter->CurrentPacketFilter);
 
-	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
 

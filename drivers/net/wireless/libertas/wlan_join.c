@@ -1076,10 +1076,8 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	Adapter->nextSNRNF = 0;
 	Adapter->numSNRNF = 0;
 
-	{
-		netif_carrier_on(priv->wlan_dev.netdev);
-		netif_wake_queue(priv->wlan_dev.netdev);
-	}
+	netif_carrier_on(priv->wlan_dev.netdev);
+	netif_wake_queue(priv->wlan_dev.netdev);
 
 	dprintk(1, "ASSOC_RESP: Associated \n");
 

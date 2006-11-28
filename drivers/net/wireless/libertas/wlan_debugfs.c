@@ -2,8 +2,10 @@
 #include <linux/module.h>
 #include <linux/dcache.h>
 #include <linux/debugfs.h>
+#include <net/iw_handler.h>
 #include "wlan_dev.h"
 #include "wlan_decl.h"
+#include "host.h"
 
 static struct dentry *libertas_dir = NULL;
 static const int big_buffer_len = 4096;
@@ -52,11 +54,391 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 	return res;
 }
 
+
+static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	size_t pos = 0;
+	const size_t len = big_buffer_len;
+	char *buf = big_buffer;
+	int numScansDone = 0, res;
+
+	down(&big_buffer_sem);
+
+	pos += snprintf(buf+pos, len-pos,
+			"---------------------------------------");
+	pos += snprintf(buf+pos, len-pos,
+			"---------------------------------------\n");
+	pos += snprintf(buf+pos, len-pos,
+		"# | ch  | ss  |       bssid       |   cap    |    TSF   | Qual | SSID \n");
+	pos += snprintf(buf+pos, len-pos,
+		"---------------------------------------");
+	pos += snprintf(buf+pos, len-pos,
+		"---------------------------------------\n");
+
+	while (numScansDone < priv->adapter->NumInScanTable) {
+		struct bss_descriptor *pbssinfo;
+		u16 cap;
+
+		pbssinfo = &priv->adapter->ScanTable[numScansDone];
+		memcpy(&cap, &pbssinfo->Cap, sizeof(cap));
+		pos += snprintf(buf+pos, len-pos, 
+			"%02u| %03d | %03ld | %02x:%02x:%02x:%02x:%02x:%02x |",
+			numScansDone, pbssinfo->Channel, pbssinfo->Rssi, 
+			pbssinfo->MacAddress[0], pbssinfo->MacAddress[1],
+			pbssinfo->MacAddress[2], pbssinfo->MacAddress[3],
+			pbssinfo->MacAddress[4], pbssinfo->MacAddress[5]);
+		pos += snprintf(buf+pos, len-pos, " %04x-", cap);
+		pos += snprintf(buf+pos, len-pos, "%c%c%c |",
+				pbssinfo->Cap.Ibss ? 'A' : 'I',
+				pbssinfo->Cap.Privacy ? 'P' : ' ',
+				pbssinfo->Cap.SpectrumMgmt ? 'S' : ' ');
+		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
+		pos += snprintf(buf+pos, len-pos, " %d |", 
+			SCAN_RSSI(priv->adapter->ScanTable[numScansDone].Rssi));
+
+		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->Ssid.Ssid);
+
+		numScansDone++;
+	}
+
+	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+
+	up(&big_buffer_sem);
+
+	return res;
+}
+
+static ssize_t libertas_sleepparams_write(struct file *file,
+				const char __user *user_buf, size_t count,
+				loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t buf_size, res;
+	int p1, p2, p3, p4, p5, p6;
+	struct sleep_params sp;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, user_buf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	res = sscanf(buf, "%d %d %d %d %d %d", &p1, &p2, &p3, &p4, &p5, &p6);
+	if (res != 6) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	sp.sp_error = p1;
+	sp.sp_offset = p2;
+	sp.sp_stabletime = p3;
+	sp.sp_calcontrol = p4;
+	sp.sp_extsleepclk = p5;
+	sp.sp_reserved = p6;
+
+	memcpy(&priv->adapter->sp, &sp, sizeof(struct sleep_params));
+
+        res = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_802_11_SLEEP_PARAMS,
+				HostCmd_ACT_GEN_SET,
+				HostCmd_OPTION_WAITFORRSP, 0, NULL);
+
+	if (!res)
+		res = count;
+	else 
+		res = -EINVAL;
+
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	wlan_adapter *adapter = priv->adapter;
+	char *buf = big_buffer;
+	ssize_t res;
+	size_t pos = 0;
+	ssize_t len = big_buffer_len;
+
+	down(&big_buffer_sem);
+
+        res = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_802_11_SLEEP_PARAMS,
+				HostCmd_ACT_GEN_GET,
+				HostCmd_OPTION_WAITFORRSP, 0, NULL);
+	if (res) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	pos += snprintf(buf, len, "%d %d %d %d %d %d\n", adapter->sp.sp_error,
+			adapter->sp.sp_offset, adapter->sp.sp_stabletime,
+			adapter->sp.sp_calcontrol, adapter->sp.sp_extsleepclk,
+			adapter->sp.sp_reserved);
+
+	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_extscan(struct file *file, const char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	struct WLAN_802_11_SSID extscan_ssid;
+	union iwreq_data wrqu;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	memcpy(&extscan_ssid.Ssid, buf, strlen(buf)-1);
+	extscan_ssid.SsidLength = strlen(buf)-1;
+
+	libertas_send_specific_SSID_scan(priv, &extscan_ssid, 1);
+
+	memset(&wrqu, 0, sizeof(union iwreq_data));
+	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
+
+out_unlock:
+	up(&big_buffer_sem);
+
+	return count;
+}
+
+int libertas_parse_chan(char *buf, size_t count,
+			struct wlan_ioctl_user_scan_cfg *scan_cfg, int dur)
+{
+	char *start, *end, *hold, *str;
+	int i = 0;
+
+	start = strstr(buf, "chan=");
+	if (!start)
+		return -EINVAL;
+	start += 5;
+	end = strstr(start, " ");
+	if (!end)
+		end = buf + count;
+	hold = kzalloc((end - start)+1, GFP_KERNEL);
+	if (!hold)
+		return -ENOMEM;
+	strncpy(hold, start, end - start);
+	hold[(end-start)+1] = '\0';
+	while(hold && (str = strsep(&hold, ","))) {
+		int chan;
+		char band, passive = 0;
+		sscanf(str, "%d%c%c", &chan, &band, &passive);
+		scan_cfg->chanList[i].chanNumber = chan;
+		scan_cfg->chanList[i].scanType = passive ? 1 : 0;
+		if (band == 'b' || band == 'g')
+			scan_cfg->chanList[i].radioType = 0;
+		else if (band == 'a')
+			scan_cfg->chanList[i].radioType = 1;
+
+		scan_cfg->chanList[i].scanTime = dur;
+		i++;
+	}
+
+	kfree(hold);
+	return i;
+}
+
+static void libertas_parse_bssid(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold;
+	unsigned int mac[ETH_ALEN];
+	int i;
+	
+	hold = strstr(buf, "bssid=");
+	if (!hold)
+		return;
+	hold += 6;
+	sscanf(hold, "%2x:%2x:%2x:%2x:%2x:%2x", mac, mac+1, mac+2, mac+3, 
+			mac+4, mac+5);
+	for(i=0;i<ETH_ALEN;i++)
+		scan_cfg->specificBSSID[i] = mac[i];
+}
+
+static void libertas_parse_ssid(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold, *end;
+	ssize_t size;
+
+	hold = strstr(buf, "ssid=");
+	if (!hold)
+		return;
+	hold += 5;
+	end = strstr(hold, " ");
+	if (!end)
+		end = buf + count - 1;
+
+	size = min(IW_ESSID_MAX_SIZE, end - hold);
+	strncpy(scan_cfg->specificSSID, hold, size);
+
+	return;
+}	
+
+static void libertas_parse_keep(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold;
+	int val;
+
+	hold = strstr(buf, "keep=");
+	if (!hold)
+		return;
+	hold += 5;
+	sscanf(hold, "%d", &val);
+
+	if (val != 0)
+		val = 1;
+
+	scan_cfg->keepPreviousScan = val;
+	return;
+}
+
+static int libertas_parse_dur(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold;
+	int val;
+
+	hold = strstr(buf, "dur=");
+	if (!hold)
+		return 0;
+	hold += 4;
+	sscanf(hold, "%d", &val);
+
+	return val;
+}
+
+static void libertas_parse_probes(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold;
+	int val;
+
+	hold = strstr(buf, "probes=");
+	if (!hold)
+		return;
+	hold += 7;
+	sscanf(hold, "%d", &val);
+
+	scan_cfg->numProbes = val;
+
+	return;
+}
+
+static void libertas_parse_type(char *buf, size_t count,
+                        struct wlan_ioctl_user_scan_cfg *scan_cfg)
+{
+	char *hold;
+	int val;
+
+	hold = strstr(buf, "type=");
+	if (!hold)
+		return;
+	hold += 5;
+	sscanf(hold, "%d", &val);
+
+	/* type=1,2 or 3 */
+	if (val < 1 || val > 3)
+		return;
+
+	scan_cfg->bssType = val;
+	
+	return;
+}
+
+static ssize_t libertas_setuserscan(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	struct wlan_ioctl_user_scan_cfg *scan_cfg;
+	union iwreq_data wrqu;
+	int dur;
+
+	scan_cfg = kzalloc(sizeof(struct wlan_ioctl_user_scan_cfg), GFP_KERNEL);
+	if (!scan_cfg)
+		return -ENOMEM;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	scan_cfg->bssType = WLAN_SCAN_BSS_TYPE_ANY;
+
+	dur = libertas_parse_dur(buf, count, scan_cfg);
+	libertas_parse_chan(buf, count, scan_cfg, dur);
+	libertas_parse_bssid(buf, count, scan_cfg);
+	libertas_parse_ssid(buf, count, scan_cfg);
+	libertas_parse_keep(buf, count, scan_cfg);
+	libertas_parse_probes(buf, count, scan_cfg);
+	libertas_parse_type(buf, count, scan_cfg);
+
+	wlan_scan_networks(priv, scan_cfg);
+
+	memset(&wrqu, 0x00, sizeof(union iwreq_data));
+	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
+
+out_unlock:
+	up(&big_buffer_sem);
+	kfree(scan_cfg);
+	return count;
+}
+
+
 static struct file_operations libertas_devinfo_fops = { 
 	.owner = THIS_MODULE,
 	.open = open_file_generic,
 	.write = write_file_dummy,
 	.read = libertas_dev_info,
+};
+
+static struct file_operations libertas_getscantable_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = write_file_dummy,
+	.read = libertas_getscantable,
+};
+
+static struct file_operations libertas_sleepparams_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_sleepparams_write,
+	.read = libertas_sleepparams_read,
+};
+
+static struct file_operations libertas_extscan_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_extscan,
+};
+
+static struct file_operations libertas_setuserscan_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_setuserscan,
 };
 
 void libertas_debugfs_init(void)
@@ -91,10 +473,30 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 	if (!priv->debugfs_devinfo)
 		goto exit;
 
+	priv->debugfs_getscantable = debugfs_create_file("getscantable", 0444,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_getscantable_fops);
+
+	priv->debugfs_sleepparams = debugfs_create_file("sleepparams", 0644,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_sleepparams_fops);
+
+	priv->debugfs_extscan = debugfs_create_file("extscan", 0600,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_extscan_fops);
+
+	priv->debugfs_setuserscan = debugfs_create_file("setuserscan", 0600,
+						    priv->debugfs_dir,
+						    priv,
+						    &libertas_setuserscan_fops);
+
+
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
 #endif
-
 exit:
 	return;
 }
@@ -105,6 +507,10 @@ void libertas_debugfs_remove_one(wlan_private *priv)
 	debugfs_remove(priv->debugfs_debug);
 #endif
 	debugfs_remove(priv->debugfs_devinfo);
+	debugfs_remove(priv->debugfs_getscantable);
+	debugfs_remove(priv->debugfs_sleepparams);
+	debugfs_remove(priv->debugfs_extscan);
+	debugfs_remove(priv->debugfs_setuserscan);
 	debugfs_remove(priv->debugfs_dir);
 }
 
@@ -232,7 +638,7 @@ static int wlan_debugfs_write(struct file *f, const char __user *buf,
 		return 0;
 
 	if (copy_from_user(pdata, buf, cnt)) {
-		PRINTM(INFO, "Copy from user failed\n");
+		dprintk(1, "Copy from user failed\n");
 		kfree(pdata);
 		return 0;
 	}

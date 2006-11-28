@@ -57,7 +57,7 @@ static inline int wlan_terminate_thread(struct wlan_thread * thr)
 
 	/* Check if the thread is active or not */
 	if (!thr->pid) {
-		PRINTM(INFO, "Thread does not exist\n");
+		printk(KERN_ERR "Thread does not exist\n");
 		return -1;
 	}
 	kthread_stop(thr->task);

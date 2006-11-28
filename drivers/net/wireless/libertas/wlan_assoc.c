@@ -37,7 +37,7 @@ static int assoc_helper_essid(wlan_private *priv,
 
 	ENTER();
 
-	PRINTM(INFO, "New SSID requested: %s\n", assoc_req->ssid.Ssid);
+	dprintk(1, "New SSID requested: %s\n", assoc_req->ssid.Ssid);
 	if (assoc_req->mode == Wlan802_11Infrastructure) {
 		if (adapter->Prescan) {
 			libertas_send_specific_SSID_scan(priv, &assoc_req->ssid, 1);
@@ -46,7 +46,7 @@ static int assoc_helper_essid(wlan_private *priv,
 		i = libertas_find_SSID_in_list(adapter, &assoc_req->ssid,
 				NULL, Wlan802_11Infrastructure);
 		if (i >= 0) {
-			PRINTM(INFO,
+			dprintk(1,
 			       "SSID found in scan list ... associating...\n");
 
 			ret = wlan_associate(priv, &adapter->ScanTable[i]);
@@ -56,7 +56,7 @@ static int assoc_helper_essid(wlan_private *priv,
 				       ETH_ALEN);
 			}
 		} else {
-			PRINTM(INFO, "SSID '%s' not found; cannot associate\n",
+			dprintk(1, "SSID '%s' not found; cannot associate\n",
 				assoc_req->ssid.Ssid);
 		}
 	} else if (assoc_req->mode == Wlan802_11IBSS) {
@@ -69,11 +69,11 @@ static int assoc_helper_essid(wlan_private *priv,
 		i = libertas_find_SSID_in_list(adapter, &assoc_req->ssid, NULL,
 				Wlan802_11IBSS);
 		if (i >= 0) {
-			PRINTM(INFO, "SSID found at %d in List, so join\n", ret);
+			dprintk(1, "SSID found at %d in List, so join\n", ret);
 			libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
 		} else {
 			/* else send START command */
-			PRINTM(INFO, "SSID not found in list, so creating adhoc"
+			dprintk(1, "SSID not found in list, so creating adhoc"
 				" with SSID '%s'\n", assoc_req->ssid.Ssid);
 			libertas_start_adhoc_network(priv, &assoc_req->ssid);
 		}
@@ -93,21 +93,21 @@ static int assoc_helper_bssid(wlan_private *priv,
 
 	ENTER();
 
-	PRINTM(INFO, "ASSOC: WAP: BSSID = " MAC_FMT "\n",
+	dprintk(1, "ASSOC: WAP: BSSID = " MAC_FMT "\n",
 		MAC_ARG(assoc_req->bssid));
 
 	/* Search for index position in list for requested MAC */
 	i = libertas_find_BSSID_in_list(adapter, assoc_req->bssid,
 			    assoc_req->mode);
 	if (i < 0) {
-		PRINTM(INFO, "ASSOC: WAP: BSSID " MAC_FMT " not found, "
+		dprintk(1, "ASSOC: WAP: BSSID " MAC_FMT " not found, "
 			"cannot associate.\n", MAC_ARG(assoc_req->bssid));
 		goto out;
 	}
 
 	if (assoc_req->mode == Wlan802_11Infrastructure) {
 		ret = wlan_associate(priv, &adapter->ScanTable[i]);
-		PRINTM(INFO, "ASSOC: return from wlan_associate(bssd) was %d\n", ret);
+		dprintk(1, "ASSOC: return from wlan_associate(bssd) was %d\n", ret);
 	} else if (assoc_req->mode == Wlan802_11IBSS) {
 		libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
 	}
@@ -133,7 +133,7 @@ static int assoc_helper_associate(wlan_private *priv,
 			ret = assoc_helper_bssid(priv, assoc_req);
 			done = 1;
 			if (ret) {
-				PRINTM(INFO, "ASSOC: bssid: ret = %d\n", ret);
+				dprintk(1, "ASSOC: bssid: ret = %d\n", ret);
 			}
 		}
 	}
@@ -141,7 +141,7 @@ static int assoc_helper_associate(wlan_private *priv,
 	if (!done && test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
 		ret = assoc_helper_essid(priv, assoc_req);
 		if (ret) {
-			PRINTM(INFO, "ASSOC: bssid: ret = %d\n", ret);
+			dprintk(1, "ASSOC: bssid: ret = %d\n", ret);
 		}
 	}
 
@@ -309,7 +309,7 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 		return 0;
 
 	if (test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
-		PRINTM(INFO, "Deauthenticating due to new SSID in "
+		dprintk(1, "Deauthenticating due to new SSID in "
 			" configuration request.\n");
 		return 1;
 	}
@@ -317,14 +317,14 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 	if (test_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags)) {
 		if (adapter->SecInfo.AuthenticationMode != 
 		    assoc_req->secinfo.AuthenticationMode) {
-			PRINTM(INFO, "Deauthenticating due to updated security "
+			dprintk(1, "Deauthenticating due to updated security "
 				"info in configuration request.\n");
 			return 1;
 		}
 	}
 
 	if (test_bit(ASSOC_FLAG_BSSID, &assoc_req->flags)) {
-		PRINTM(INFO, "Deauthenticating due to new BSSID in "
+		dprintk(1, "Deauthenticating due to new BSSID in "
 			" configuration request.\n");
 		return 1;
 	}
@@ -382,7 +382,7 @@ void wlan_association_worker(void *user_data)
 		return;
 	}
 
-	PRINTM(INFO, "ASSOC: starting new association request: flags = 0x%lX\n",
+	dprintk(1, "ASSOC: starting new association request: flags = 0x%lX\n",
 		assoc_req->flags);
 
 	/* If 'any' SSID was specified, find an SSID to associate with */
@@ -403,7 +403,7 @@ void wlan_association_worker(void *user_data)
 		ret = libertas_find_best_network_SSID(priv, &assoc_req->ssid,
 				assoc_req->mode, &new_mode);
 		if (ret) {
-			PRINTM(INFO, "Could not find best network\n");
+			dprintk(1, "Could not find best network\n");
 			ret = -ENETUNREACH;
 			goto out;
 		}
@@ -423,7 +423,7 @@ void wlan_association_worker(void *user_data)
 		if (should_deauth_infrastructure(adapter, assoc_req)) {
 			ret = libertas_send_deauthentication(priv);
 			if (ret) {
-				PRINTM(INFO, "Deauthentication due to new "
+				dprintk(1, "Deauthentication due to new "
 					"configuration request failed: %d\n",
 					ret);
 			}
@@ -432,7 +432,7 @@ void wlan_association_worker(void *user_data)
 		if (should_stop_adhoc(adapter, assoc_req)) {
 			ret = libertas_stop_adhoc_network(priv);
 			if (ret) {
-				PRINTM(INFO, "Teardown of AdHoc network due to "
+				dprintk(1, "Teardown of AdHoc network due to "
 					"new configuration request failed: %d\n",
 					ret);
 			}
@@ -444,7 +444,7 @@ void wlan_association_worker(void *user_data)
 	if (test_bit(ASSOC_FLAG_MODE, &assoc_req->flags)) {
 		ret = assoc_helper_mode(priv, assoc_req);
 		if (ret) {
-PRINTM(INFO, "ASSOC(:%d) mode: ret = %d\n", __LINE__, ret);
+dprintk(1, "ASSOC(:%d) mode: ret = %d\n", __LINE__, ret);
 			goto out;
 		}
 	}
@@ -453,7 +453,7 @@ PRINTM(INFO, "ASSOC(:%d) mode: ret = %d\n", __LINE__, ret);
 	    || test_bit(ASSOC_FLAG_WEP_TX_KEYIDX, &assoc_req->flags)) {
 		ret = assoc_helper_wep_keys(priv, assoc_req);
 		if (ret) {
-PRINTM(INFO, "ASSOC(:%d) wep_keys: ret = %d\n", __LINE__, ret);
+dprintk(1, "ASSOC(:%d) wep_keys: ret = %d\n", __LINE__, ret);
 			goto out;
 		}
 	}
@@ -461,7 +461,7 @@ PRINTM(INFO, "ASSOC(:%d) wep_keys: ret = %d\n", __LINE__, ret);
 	if (test_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags)) {
 		ret = assoc_helper_secinfo(priv, assoc_req);
 		if (ret) {
-PRINTM(INFO, "ASSOC(:%d) secinfo: ret = %d\n", __LINE__, ret);
+dprintk(1, "ASSOC(:%d) secinfo: ret = %d\n", __LINE__, ret);
 			goto out;
 		}
 	}
@@ -469,7 +469,7 @@ PRINTM(INFO, "ASSOC(:%d) secinfo: ret = %d\n", __LINE__, ret);
 	if (test_bit(ASSOC_FLAG_WPA_IE, &assoc_req->flags)) {
 		ret = assoc_helper_wpa_ie(priv, assoc_req);
 		if (ret) {
-PRINTM(INFO, "ASSOC(:%d) wpa_ie: ret = %d\n", __LINE__, ret);
+dprintk(1, "ASSOC(:%d) wpa_ie: ret = %d\n", __LINE__, ret);
 			goto out;
 		}
 	}
@@ -478,7 +478,7 @@ PRINTM(INFO, "ASSOC(:%d) wpa_ie: ret = %d\n", __LINE__, ret);
 	    || test_bit(ASSOC_FLAG_WPA_UCAST_KEY, &assoc_req->flags)) {
 		ret = assoc_helper_wpa_keys(priv, assoc_req);
 		if (ret) {
-PRINTM(INFO, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
+dprintk(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 			goto out;
 		}
 	}
@@ -492,19 +492,19 @@ PRINTM(INFO, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 
 		ret = assoc_helper_associate(priv, assoc_req);
 		if (ret) {
-			PRINTM(INFO, "ASSOC: association attempt unsuccessful: %d\n",
+			dprintk(1, "ASSOC: association attempt unsuccessful: %d\n",
 				ret);
 			success = 0;
 		}
 
 		if (adapter->MediaConnectStatus != WlanMediaStateConnected) {
-			PRINTM(INFO, "ASSOC: assoication attempt unsuccessful, "
+			dprintk(1, "ASSOC: assoication attempt unsuccessful, "
 				"not connected.\n");
 			success = 0;
 		}
 
 		if (success) {
-			PRINTM(INFO, "ASSOC: association attempt successful. "
+			dprintk(1, "ASSOC: association attempt successful. "
 				"Associated to '%s' (" MAC_FMT ")\n",
 				assoc_req->ssid.Ssid, MAC_ARG(assoc_req->bssid));
 		} else {
@@ -515,7 +515,7 @@ PRINTM(INFO, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 
 out:
 	if (ret) {
-		PRINTM(INFO, "ASSOC: reconfiguration attempt unsuccessful: %d\n",
+		dprintk(1, "ASSOC: reconfiguration attempt unsuccessful: %d\n",
 			ret);
 	}
 	kfree(assoc_req);
@@ -533,7 +533,7 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 	if (!adapter->assoc_req) {
 		adapter->assoc_req = kzalloc(sizeof(struct assoc_request), GFP_KERNEL);
 		if (!adapter->assoc_req) {
-			PRINTM(FATAL, "Not enough memory to allocate association"
+			printk(KERN_INFO "Not enough memory to allocate association"
 				" request!\n");
 			return NULL;
 		}

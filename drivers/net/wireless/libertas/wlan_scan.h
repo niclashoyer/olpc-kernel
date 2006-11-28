@@ -153,87 +153,12 @@ struct wlan_ioctl_user_scan_cfg {
     /**
      *  @brief SSID filter sent in the firmware command to limit the results
      */
-	char specificSSID[MRVDRV_MAX_SSID_LENGTH + 1];
+	char specificSSID[IW_ESSID_MAX_SIZE + 1];
 
     /**
      *  @brief Variable number (fixed maximum) of channels to scan up
      */
 	struct wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-} __attribute__ ((packed));
-
-/**
- *  @brief Sub-structure passed in wlan_ioctl_get_scan_table_entry for each BSS
- *
- *  Fixed field information returned for the scan response in the IOCTL
- *    response.
- */
-struct wlan_ioctl_get_scan_table_fixed {
-	u8 bssid[6];		//!< BSSID of this network
-	u8 channel;		//!< Channel this beacon/probe response was detected
-	u8 rssi;		//!< RSSI for the received packet
-	u64 networkTSF;		//!< TSF value from the firmware at packet reception
-} __attribute__ ((packed));
-
-/**
- *  @brief Structure passed in the wlan_ioctl_get_scan_table_info for each
- *         BSS returned in the WLAN_GET_SCAN_RESP IOCTL
- *
- *  @sa libertas_get_scan_table_ioctl
- */
-struct wlan_ioctl_get_scan_table_entry {
-
-    /**
-     *  @brief Fixed field length included in the response.
-     *
-     *  Length value is included so future fixed fields can be added to the
-     *   response without breaking backwards compatibility.  Use the length
-     *   to find the offset for the bssInfoLength field, not a sizeof() calc.
-     */
-	u32 fixedFieldLength;
-
-    /**
-     *  @brief Always present, fixed length data fields for the BSS
-     */
-	struct wlan_ioctl_get_scan_table_fixed fixedFields;
-
-    /**
-     *  @brief Length of the BSS Information (probe resp or beacon) that
-     *         follows starting at bssInfoBuffer
-     */
-	u32 bssInfoLength;
-
-    /**
-     *  @brief Probe response or beacon scanned for the BSS.
-     *
-     *  Field layout:
-     *   - TSF              8 octets
-     *   - Beacon Interval  2 octets
-     *   - Capability Info  2 octets
-     *
-     *   - IEEE Infomation Elements; variable number & length per 802.11 spec
-     */
-	u8 bssInfoBuffer[1];
-} __attribute__ ((packed));
-
-/**
- *  @brief WLAN_GET_SCAN_RESP private IOCTL struct to retrieve the scan table
- *
- *  @sa libertas_get_scan_table_ioctl
- */
-struct wlan_ioctl_get_scan_table_info {
-
-    /**
-     *  - Zero based scan entry to start retrieval in command request
-     *  - Number of scans entires returned in command response
-     */
-	u32 scanNumber;
-
-     /**
-      * Buffer marker for multiple wlan_ioctl_get_scan_table_entry structures.
-      *   Each struct is padded to the nearest 32 bit boundary.
-      */
-	u8 scan_table_entry_buffer[1];
-
 } __attribute__ ((packed));
 
 /**
@@ -295,7 +220,6 @@ extern int libertas_send_specific_SSID_scan(wlan_private * priv,
 extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
-extern int libertas_get_scan_table_ioctl(wlan_private * priv, struct iwreq *wrq);
 extern int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
 
 extern int libertas_cmd_80211_scan(wlan_private * priv,
@@ -305,8 +229,10 @@ extern int libertas_cmd_80211_scan(wlan_private * priv,
 extern int libertas_ret_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp);
 
+int wlan_scan_networks(wlan_private * priv,
+                const struct wlan_ioctl_user_scan_cfg * pUserScanIn);
+
 struct ifreq;
-extern int libertas_extscan_ioctl(wlan_private * priv, struct ifreq *req);
 
 #ifdef __KERNEL__
 struct iw_point;

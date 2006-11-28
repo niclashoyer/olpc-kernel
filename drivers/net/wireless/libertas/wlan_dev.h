@@ -172,6 +172,11 @@ struct _wlan_private {
 	struct dentry *debugfs_dir;
 	struct dentry *debugfs_devinfo;
 	struct dentry *debugfs_debug;
+	struct dentry *debugfs_getscantable;
+	struct dentry *debugfs_sleepparams;
+	struct dentry *debugfs_extscan;
+	struct dentry *debugfs_setuserscan;
+
 	const struct firmware *firmware;
 	struct device *hotplug_device;
 
@@ -264,11 +269,6 @@ struct _wlan_adapter {
 	/** Timers */
 	struct timer_list command_timer;
 
-#ifdef REASSOCIATION
-	/**Reassociation timer*/
-	struct timer_list reassoc_timer;
-#endif				/* REASSOCIATION */
-
 	/* TX queue used in PS mode */
 	spinlock_t txqueue_lock;
 	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
@@ -302,6 +302,8 @@ struct _wlan_adapter {
 	/** Reassociation on and off */
 	u8 Reassoc_on;
 	struct semaphore ReassocSem;
+	/**Reassociation timer*/
+	struct timer_list reassoc_timer;
 #endif				/* REASSOCIATION */
 
 	/** MAC address information */
@@ -425,8 +427,6 @@ struct _wlan_adapter {
 	u16 CisInfoLen;
 	u8 *pRdeeprom;
 	struct wlan_offset_value OffsetValue;
-
-	wait_queue_head_t cmd_get_log;
 
 	struct HostCmd_DS_802_11_GET_LOG LogMsg;
 	u16 ScanProbes;

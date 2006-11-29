@@ -36,7 +36,7 @@
 
 #include "sysprof-module.h"
 
-#include "../config.h"
+#include "config.h"
 
 #include <linux/version.h>
 

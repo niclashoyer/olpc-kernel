@@ -1068,8 +1068,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	dprintk(1, "ASSOC_RESP: CurrentPacketFilter is %x\n",
 	       Adapter->CurrentPacketFilter);
 
-	Adapter->MediaConnectStatus = WlanMediaStateConnected;
-
 	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
 
@@ -1078,10 +1076,8 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	Adapter->nextSNRNF = 0;
 	Adapter->numSNRNF = 0;
 
-	{
-		netif_carrier_on(priv->wlan_dev.netdev);
-		netif_wake_queue(priv->wlan_dev.netdev);
-	}
+	netif_carrier_on(priv->wlan_dev.netdev);
+	netif_wake_queue(priv->wlan_dev.netdev);
 
 	dprintk(1, "ASSOC_RESP: Associated \n");
 

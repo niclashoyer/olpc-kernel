@@ -988,6 +988,7 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_DS_FWT_ACCESS fwt;
 		struct HostCmd_DS_MESH_ACCESS mesh;
 		struct HostCmd_DS_GET_TSF gettsf;
+		struct HostCmd_DS_802_11_SUBSCRIBE_EVENT subscribe_event;
 	} params;
 } __attribute__ ((packed));
 

@@ -190,6 +190,27 @@ struct _wlan_private {
 	struct dentry *debugfs_getscantable;
 	struct dentry *debugfs_sleepparams;
 	struct dentry *debugfs_extscan;
+	struct dentry *debugfs_setuserscan;
+
+	struct dentry *events_dir;
+	struct dentry *low_rssi;
+	struct dentry *low_snr;
+	struct dentry *failure_count;
+	struct dentry *beacon_missed;
+	struct dentry *high_rssi;
+	struct dentry *high_snr;
+
+	struct dentry *regs_dir;
+	struct dentry *rdmac;
+	struct dentry *wrmac;
+	struct dentry *rdbbp;
+	struct dentry *wrbbp;
+	struct dentry *rdrf;
+	struct dentry *wrrf;
+
+	u32 mac_offset;
+	u32 bbp_offset;
+	u32 rf_offset;
 
 	const struct firmware *firmware;
 	struct device *hotplug_device;

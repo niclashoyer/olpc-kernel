@@ -115,7 +115,7 @@ do {								\
 #define	LEAVE()			dprintk(1, "Leave: %s, %s:%i\n", __FUNCTION__, \
 							__FILE__, __LINE__)
 
-#if defined(DEBUG_LEVEL4) && defined(__KERNEL__)
+#if defined(DEBUG) && defined(__KERNEL__)
 static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 {
 	int i = 0;

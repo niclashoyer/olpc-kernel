@@ -215,6 +215,10 @@ u8 libertas_adhoc_rates_b[4] = { 0x82, 0x84, 0x8b, 0x96 };
  */
 static wlan_private *wlanpriv = NULL;
 
+#define MAX_DEVS 5
+static struct net_device *libertas_devs[MAX_DEVS];
+static int libertas_found = 0;
+
 /**
  * the table to keep region code
  */
@@ -1023,7 +1027,11 @@ static wlan_private *wlan_add_card(void *card)
 	printk(KERN_INFO "%s: Marvell Wlan 802.11 Adapter ", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
-
+	
+	if (libertas_found == MAX_DEVS)
+		goto err_init_fw;
+	libertas_devs[libertas_found] = dev;
+	libertas_found++;
 #ifdef ENABLE_PM
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
 		printk(KERN_ALERT "Failed to register PM callback\n");
@@ -1289,7 +1297,14 @@ done:
  */
 static void wlan_cleanup_module(void)
 {
+	int i;
+
 	ENTER();
+
+	for (i = 0; i<libertas_found; i++) {
+		wlan_private *priv = libertas_devs[i]->priv;
+		reset_device(priv);
+	}
 
 	libertas_sbi_unregister();
 	libertas_debugfs_remove();

@@ -38,9 +38,7 @@ Change log:
 
 #define WLANSETWPAIE			(WLANIOCTL + 0)
 #define WLANCISDUMP 			(WLANIOCTL + 1)
-#define	WLANREGRDWR			(WLANIOCTL + 3)
 #define MAX_EEPROM_DATA     			256
-#define	WLANHOSTCMD			(WLANIOCTL + 4)
 
 #define WLAN_SETINT_GETINT		(WLANIOCTL + 7)
 #define WLANNF					1
@@ -73,9 +71,6 @@ Change log:
 #define GETLOG_BUFSIZE  300
 
 #define WLANSCAN_TYPE			(WLANIOCTL + 11)
-
-#define WLAN_SET_GET_2K         (WLANIOCTL + 13)
-#define WLAN_SET_USER_SCAN              1
 
 #define WLAN_SETNONE_GETONEINT		(WLANIOCTL + 15)
 #define WLANGETREGION				1

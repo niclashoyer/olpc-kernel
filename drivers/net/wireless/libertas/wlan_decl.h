@@ -103,4 +103,6 @@ extern void libertas_mac_event_disconnected(wlan_private * priv);
 
 void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str);
 
+int reset_device(wlan_private *priv);
+
 #endif				/* _WLAN_DECL_H_ */

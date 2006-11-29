@@ -2,6 +2,7 @@
 #include <linux/module.h>
 #include <linux/dcache.h>
 #include <linux/debugfs.h>
+#include <linux/delay.h>
 #include <net/iw_handler.h>
 #include "wlan_dev.h"
 #include "wlan_decl.h"
@@ -1372,6 +1373,261 @@ out_unlock:
 	return res;
 }
 
+static ssize_t libertas_rdmac_read(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	wlan_adapter *adapter = priv->adapter;
+	struct wlan_offset_value offval;
+	char *buf = big_buffer;
+	ssize_t len = big_buffer_len;
+	ssize_t pos = 0;
+	int ret;
+
+	down(&big_buffer_sem);
+	offval.offset = priv->mac_offset;
+	offval.value = 0;
+
+	ret = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_MAC_REG_ACCESS, 0,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+	pos += snprintf(buf+pos, len-pos, "MAC[0x%x] = 0x%08x\n",
+				priv->mac_offset, adapter->OffsetValue.value);
+
+	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+	up(&big_buffer_sem);
+
+	return ret;
+}
+
+static ssize_t libertas_rdmac_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	priv->mac_offset = simple_strtoul((char *)buf, NULL, 16);
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_wrmac_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	u32 offset, value;
+	struct wlan_offset_value offval;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	res = sscanf(buf, "%x %x", &offset, &value);
+	if (res != 2) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	offval.offset = offset;
+	offval.value = value;
+	res = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_MAC_REG_ACCESS, 1,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_rdbbp_read(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	wlan_adapter *adapter = priv->adapter;
+	struct wlan_offset_value offval;
+	char *buf = big_buffer;
+	ssize_t len = big_buffer_len;
+	ssize_t pos = 0;
+	int ret;
+
+	down(&big_buffer_sem);
+	offval.offset = priv->bbp_offset;
+	offval.value = 0;
+
+	ret = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_BBP_REG_ACCESS, 0,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+	pos += snprintf(buf+pos, len-pos, "BBP[0x%x] = 0x%08x\n",
+				priv->bbp_offset, adapter->OffsetValue.value);
+
+	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+	up(&big_buffer_sem);
+
+	return ret;
+}
+
+static ssize_t libertas_rdbbp_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	priv->bbp_offset = simple_strtoul((char *)buf, NULL, 16);
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_wrbbp_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	u32 offset, value;
+	struct wlan_offset_value offval;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	res = sscanf(buf, "%x %x", &offset, &value);
+	if (res != 2) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	offval.offset = offset;
+	offval.value = value;
+	res = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_BBP_REG_ACCESS, 1,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_rdrf_read(struct file *file, char __user *userbuf,
+				  size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	wlan_adapter *adapter = priv->adapter;
+	struct wlan_offset_value offval;
+	char *buf = big_buffer;
+	ssize_t len = big_buffer_len;
+	ssize_t pos = 0;
+	int ret;
+
+	down(&big_buffer_sem);
+	offval.offset = priv->rf_offset;
+	offval.value = 0;
+
+	ret = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_RF_REG_ACCESS, 0,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+	pos += snprintf(buf+pos, len-pos, "RF[0x%x] = 0x%08x\n",
+				priv->rf_offset, adapter->OffsetValue.value);
+
+	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
+	up(&big_buffer_sem);
+
+	return ret;
+}
+
+static ssize_t libertas_rdrf_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	priv->rf_offset = simple_strtoul((char *)buf, NULL, 16);
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
+static ssize_t libertas_wrrf_write(struct file *file, 
+				    const char __user *userbuf,
+				    size_t count, loff_t *ppos)
+{
+
+	wlan_private *priv = file->private_data;
+	char *buf = big_buffer;
+	ssize_t res, buf_size;
+	u32 offset, value;
+	struct wlan_offset_value offval;
+
+	down(&big_buffer_sem);
+	buf_size = min(count, sizeof(big_buffer) - 1);
+	if (copy_from_user(buf, userbuf, buf_size)) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+	res = sscanf(buf, "%x %x", &offset, &value);
+	if (res != 2) {
+		res = -EFAULT;
+		goto out_unlock;
+	}
+
+	offval.offset = offset;
+	offval.value = value;
+	res = libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_RF_REG_ACCESS, 1,
+				HostCmd_OPTION_WAITFORRSP, 0, &offval);
+	mdelay(10);
+
+	res = count;
+out_unlock:
+	up(&big_buffer_sem);
+	return res;
+}
+
 static struct file_operations libertas_devinfo_fops = { 
 	.owner = THIS_MODULE,
 	.open = open_file_generic,
@@ -1446,6 +1702,48 @@ static struct file_operations libertas_highsnr_fops = {
 	.read = libertas_highsnr_read,
 	.write = libertas_highsnr_write,
 };
+
+static struct file_operations libertas_rdmac_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.read = libertas_rdmac_read,
+	.write = libertas_rdmac_write,
+};
+
+static struct file_operations libertas_wrmac_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_wrmac_write,
+};
+
+static struct file_operations libertas_rdbbp_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.read = libertas_rdbbp_read,
+	.write = libertas_rdbbp_write,
+};
+
+static struct file_operations libertas_wrbbp_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_wrbbp_write,
+};
+
+static struct file_operations libertas_rdrf_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.read = libertas_rdrf_read,
+	.write = libertas_rdrf_write,
+};
+
+static struct file_operations libertas_wrrf_fops = { 
+	.owner = THIS_MODULE,
+	.open = open_file_generic,
+	.write = libertas_wrrf_write,
+};
+
+
+
 
 void libertas_debugfs_init(void)
 {
@@ -1533,6 +1831,34 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 					    priv,
 					    &libertas_highsnr_fops);
 
+	priv->regs_dir = debugfs_create_dir("registers", priv->debugfs_dir);
+	if (!priv->regs_dir)
+		goto exit;
+	priv->rdmac = debugfs_create_file("rdmac", 0644,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_rdmac_fops);
+	priv->wrmac = debugfs_create_file("wrmac", 0600,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_wrmac_fops);
+
+	priv->rdbbp = debugfs_create_file("rdbbp", 0644,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_rdbbp_fops);
+	priv->wrbbp = debugfs_create_file("wrbbp", 0600,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_wrbbp_fops);
+	priv->rdrf = debugfs_create_file("rdrf", 0644,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_rdrf_fops);
+	priv->wrrf = debugfs_create_file("wrrf", 0600,
+					    priv->regs_dir,
+					    priv,
+					    &libertas_wrrf_fops);
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
 #endif
@@ -1542,6 +1868,13 @@ exit:
 
 void libertas_debugfs_remove_one(wlan_private *priv)
 {
+	debugfs_remove(priv->rdmac);
+	debugfs_remove(priv->wrmac);
+	debugfs_remove(priv->rdbbp);
+	debugfs_remove(priv->wrbbp);
+	debugfs_remove(priv->rdrf);
+	debugfs_remove(priv->wrrf);
+	debugfs_remove(priv->regs_dir);
 
 	debugfs_remove(priv->low_rssi);
 	debugfs_remove(priv->low_snr);

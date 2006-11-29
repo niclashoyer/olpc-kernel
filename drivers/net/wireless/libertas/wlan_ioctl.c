@@ -628,71 +628,6 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 }
 
 /**
- *  @brief Read/Write adapter registers
- *
- *  @param priv                 A pointer to wlan_private structure
- *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_regrdwr_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	wlan_ioctl_regrdwr regrdwr;
-	struct wlan_offset_value offval;
-	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
-
-	ENTER();
-
-	if (copy_from_user(&regrdwr, req->ifr_data, sizeof(regrdwr))) {
-		dprintk(1,
-		       "copy of regrdwr for wlan_regrdwr_ioctl from user failed \n");
-		LEAVE();
-		return -EFAULT;
-	}
-
-	offval.offset = regrdwr.Offset;
-	offval.value = (regrdwr.Action) ? regrdwr.Value : 0x00;
-
-	dprintk(1, "RegAccess: %02x Action:%d "
-	       "Offset: %04x Value: %04x\n",
-	       regrdwr.WhichReg, regrdwr.Action, offval.offset, offval.value);
-
-	/*
-	 * regrdwr.WhichReg should contain the command that
-	 * corresponds to which register access is to be
-	 * performed HostCmd_CMD_MAC_REG_ACCESS 0x0019
-	 * HostCmd_CMD_BBP_REG_ACCESS 0x001a
-	 * HostCmd_CMD_RF_REG_ACCESS 0x001b
-	 */
-	ret = libertas_prepare_and_send_command(priv, regrdwr.WhichReg,
-				    regrdwr.Action, HostCmd_OPTION_WAITFORRSP,
-				    0, &offval);
-
-	if (ret) {
-		LEAVE();
-		return ret;
-	}
-
-	mdelay(10);
-
-	/*
-	 * Return the result back to the user
-	 */
-	regrdwr.Value = Adapter->OffsetValue.value;
-	if (regrdwr.Action == HostCmd_ACT_GEN_READ) {
-		if (copy_to_user(req->ifr_data, &regrdwr, sizeof(regrdwr))) {
-			dprintk(1,
-			       "copy of regrdwr for wlan_regrdwr_ioctl to user failed \n");
-			LEAVE();
-			return -EFAULT;
-		}
-	}
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/**
  *  @brief Set/Get WPA IE
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
@@ -1955,10 +1890,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case WLANSCAN_TYPE:
 		dprintk(1, "Scan Type Ioctl\n");
 		ret = wlan_scan_type_ioctl(priv, wrq);
-		break;
-
-	case WLANREGRDWR:	/* Register read write command */
-		ret = wlan_regrdwr_ioctl(priv, req);
 		break;
 
 	/* FIXME: this really should be handled by wireless extensions

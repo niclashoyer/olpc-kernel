@@ -177,6 +177,14 @@ struct _wlan_private {
 	struct dentry *debugfs_extscan;
 	struct dentry *debugfs_setuserscan;
 
+	struct dentry *events_dir;
+	struct dentry *low_rssi;
+	struct dentry *low_snr;
+	struct dentry *failure_count;
+	struct dentry *beacon_missed;
+	struct dentry *high_rssi;
+	struct dentry *high_snr;
+
 	const struct firmware *firmware;
 	struct device *hotplug_device;
 

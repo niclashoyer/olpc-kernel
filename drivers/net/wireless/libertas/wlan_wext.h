@@ -40,7 +40,6 @@ Change log:
 #define WLANCISDUMP 			(WLANIOCTL + 1)
 #define	WLANREGRDWR			(WLANIOCTL + 3)
 #define MAX_EEPROM_DATA     			256
-#define	WLANHOSTCMD			(WLANIOCTL + 4)
 
 #define WLAN_SETINT_GETINT		(WLANIOCTL + 7)
 #define WLANNF					1

@@ -961,6 +961,7 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_TX_RATE_QUERY txrate;
 		struct HostCmd_DS_DFT_ACCESS dft;
 		struct HostCmd_DS_GET_TSF gettsf;
+		struct HostCmd_DS_802_11_SUBSCRIBE_EVENT subscribe_event;
 	} params;
 } __attribute__ ((packed));
 

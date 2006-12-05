@@ -43,8 +43,9 @@ static int tpdebug;
 module_param(tpdebug, int, 0644);
 
 static const struct olpc_model_info olpc_model_data[] = {
-	{ { 0x67, 0x00, 0x0a }, 0 }, /* OLPC in PT+GS mode. */
-	{ { 0x67, 0x00, 0x14 }, 0 }, /* Newer OLPC in PT+GS mode. */
+	{ { 0x67, 0x00, 0x0a }, 0 }, /* v1 in PT+GS mode. */
+	{ { 0x67, 0x00, 0x14 }, 0 }, /* v2 in PT+GS mode. */
+	{ { 0x67, 0x00, 0x28 }, 1 }, /* v3, single-mode. */
 };
 
 #define OLPC_PKT_SIM	0xeb
@@ -417,6 +418,10 @@ int olpc_init(struct psmouse *psmouse)
 	if (!(priv->i = olpc_get_model(psmouse)))
 		goto init_fail;
 
+	if (!tpmode && (priv->i->flags & 1)) {
+		/* Can't do dual-mode on newest device; use GS mode to start */
+		tpmode = 1;
+	}
 	if (olpc_absolute_mode(psmouse)) {
 		printk(KERN_ERR "olpc.c: Failed to enable absolute mode\n");
 		goto init_fail;

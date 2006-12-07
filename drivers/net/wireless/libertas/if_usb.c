@@ -238,9 +238,9 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	for (i = 0; i < iface_desc->desc.bNumEndpoints; ++i) {
 		endpoint = &iface_desc->endpoint[i].desc;
-		if ((endpoint->bEndpointAddress & BULK_ENDPOINT_PRESENT)
-		    && ((endpoint->bmAttributes & BULK_ENDPOINT_MASK) ==
-			BULK_ENDPOINT_FOUND)) {
+		if ((endpoint->bEndpointAddress & USB_ENDPOINT_DIR_MASK)
+		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
+			USB_ENDPOINT_XFER_BULK)) {
 			/* we found a bulk in endpoint */
 			dprintk(1, "Bulk in size is %d\n",
 			       endpoint->wMaxPacketSize);
@@ -257,16 +257,16 @@ static int if_usb_probe(struct usb_interface *intf,
 			    endpoint->wMaxPacketSize;
 			usb_cardp->bulk_in_endpointAddr =
 			    (endpoint->
-			     bEndpointAddress & ENDPOINT_NUMBER_MASK);
+			     bEndpointAddress & USB_ENDPOINT_NUMBER_MASK);
 			dprintk(1, "in_endpoint = %d\n",
 			       endpoint->bEndpointAddress);
 		}
 
 		if (((endpoint->
-		      bEndpointAddress & BULK_ENDPOINT_PRESENT) ==
-		     BULK_OUT_PRESENT)
-		    && ((endpoint->bmAttributes & BULK_ENDPOINT_MASK) ==
-			BULK_ENDPOINT_FOUND)) {
+		      bEndpointAddress & USB_ENDPOINT_DIR_MASK) ==
+		     USB_DIR_OUT)
+		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
+			USB_ENDPOINT_XFER_BULK)) {
 			/* We found bulk out endpoint */
 			if (!
 			    (usb_cardp->tx_urb =

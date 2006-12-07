@@ -234,7 +234,6 @@ int wlan_scan_networks(wlan_private * priv,
 
 struct ifreq;
 
-#ifdef __KERNEL__
 struct iw_point;
 struct iw_param;
 struct iw_request_info;
@@ -242,6 +241,5 @@ extern int libertas_get_scan(struct net_device *dev, struct iw_request_info *inf
 			 struct iw_point *dwrq, char *extra);
 extern int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra);
-#endif
 
 #endif				/* _WLAN_SCAN_H */

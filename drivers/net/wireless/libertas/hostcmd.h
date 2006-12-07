@@ -94,8 +94,6 @@ struct RxPD {
 	u8 Reserved[3];
 };
 
-#if defined(__KERNEL__)
-
 /* CmdCtrlNode */
 struct CmdCtrlNode {
 	/* CMD link list */
@@ -121,8 +119,6 @@ struct CmdCtrlNode {
 	u16 CmdWaitQWoken;
 	wait_queue_head_t cmdwait_q;
 };
-
-#endif
 
 /* MRVL_WEP_KEY */
 #if 0

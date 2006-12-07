@@ -1249,13 +1249,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	/*
 	 * { cmd, set_args, get_args, name } 
 	 */
-	/* XXX: converted to debugfs, remove */
-	{
-	 WLANEXTSCAN,
-	 IW_PRIV_TYPE_INT,
-	 IW_PRIV_TYPE_CHAR | 2,
-	 "extscan"},
-
 	{
 	 WLANCISDUMP,
 	 IW_PRIV_TYPE_NONE,
@@ -1551,12 +1544,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | 128,
 	 IW_PRIV_TYPE_CHAR | 128,
 	 ""},
-	/* XXX: converted to debugfs, remove */
-	{
-	 WLANSLEEPPARAMS,
-	 IW_PRIV_TYPE_CHAR | 128,
-	 IW_PRIV_TYPE_CHAR | 128,
-	 "sleepparams"},
 	/* BT Management */
 	{
 	 WLAN_SUBCMD_BT_ADD,

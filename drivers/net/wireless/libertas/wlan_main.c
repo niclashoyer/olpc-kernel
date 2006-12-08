@@ -878,6 +878,14 @@ static int wlan_service_main_thread(void *data)
 		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd)
 			libertas_execute_next_command(priv);
 
+		/* Wake-up command waiters which can't sleep in 
+		 * libertas_prepare_and_send_command
+		 */
+		if (!Adapter->CurCmd && list_empty(&Adapter->CmdPendingQ)) {
+			Adapter->is_cmd_pending = 0;
+			wake_up_all(&Adapter->cmd_pending);
+		}
+
 		libertas_tx_runqueue(priv);
 	}
 
@@ -980,6 +988,8 @@ static wlan_private *wlan_add_card(void *card)
 	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
 
 	spin_lock_init(&priv->adapter->driver_lock);
+	init_waitqueue_head(&priv->adapter->cmd_pending);
+	priv->adapter->is_cmd_pending = 0;
 
 	dprintk(1, "Starting kthread...\n");
 	priv->MainThread.priv = priv;

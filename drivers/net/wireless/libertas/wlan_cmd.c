@@ -1768,6 +1768,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		Adapter->CurCmdRetCode = 0;
 		ret = WLAN_STATUS_FAILURE;
 	}
+	Adapter->is_cmd_pending = 1;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 done:

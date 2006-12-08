@@ -769,8 +769,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 		/* Send the scan command to the firmware with the specified cfg */
 		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
-					    HostCmd_OPTION_WAITFORRSP, 0,
-					    pScanCfgOut);
+					    0, 0, pScanCfgOut);
 	}
 
 	LEAVE();
@@ -1432,6 +1431,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	memset(pSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
 	wlan_scan_networks(priv, NULL);
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
 	if (i < 0) {
@@ -1524,6 +1524,7 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
@@ -1556,6 +1557,8 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
+	wait_event_interruptible(priv->adapter->cmd_pending,
+		!priv->adapter->is_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1595,6 +1598,13 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	u8 *ptr;
 
 	ENTER();
+
+	/* 
+	 * if there's either commands in the queue or one being 
+	 * processed return -EAGAIN for iwlist to retry later. 
+	 */
+	if (Adapter->is_cmd_pending)
+		return -EAGAIN;
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)
 		dprintk(1, "Current Ssid: %32s\n",

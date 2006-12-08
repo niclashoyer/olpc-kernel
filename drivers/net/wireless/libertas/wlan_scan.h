@@ -220,8 +220,6 @@ extern int libertas_send_specific_SSID_scan(wlan_private * priv,
 extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
-extern int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
-
 extern int libertas_cmd_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,
 				void *pdata_buf);

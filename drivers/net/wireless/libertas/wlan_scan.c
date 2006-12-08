@@ -1837,39 +1837,6 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 }
 
 /**
- *  @brief Private IOCTL entry to perform an app configured immediate scan
- *
- *  @param priv         A pointer to wlan_private structure
- *  @param wrq          A pointer to iwreq structure containing the
- *                      wlan_ioctl_user_scan_cfg requesting this scan
- *
- *  @return             0 if successful; IOCTL error code otherwise
- */
-int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
-{
-	struct wlan_ioctl_user_scan_cfg scanReq;
-	int retcode;
-	union iwreq_data wrqu;
-
-	if (copy_from_user(&scanReq,
-			   wrq->u.data.pointer,
-			   min_t(size_t, wrq->u.data.length, sizeof(scanReq))) != 0) {
-		/* copy_from_user failed  */
-		dprintk(1, "SetUserScan: copy from user failed\n");
-		retcode = -EFAULT;
-
-	} else {
-		retcode = wlan_scan_networks(priv, &scanReq);
-
-		memset(&wrqu, 0x00, sizeof(union iwreq_data));
-		wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu,
-				    NULL);
-	}
-
-	return retcode;
-}
-
-/**
  *  @brief Prepare a scan command to be sent to the firmware
  *
  *  Use the wlan_scan_cmd_config sent to the command processing module in

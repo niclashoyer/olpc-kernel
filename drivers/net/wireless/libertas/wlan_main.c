@@ -996,6 +996,8 @@ static wlan_private *wlan_add_card(void *card)
 	wlan_create_thread(wlan_service_main_thread,
 			   &priv->MainThread, "wlan_main_service");
 
+	priv->assoc_thread =
+		create_singlethread_workqueue("libertas_assoc");
 	INIT_WORK(&priv->assoc_work, wlan_association_worker, dev);
 
 #ifdef REASSOCIATION
@@ -1100,6 +1102,8 @@ static int wlan_remove_card(void *card)
 
 	dev = priv->wlan_dev.netdev;
 	mesh_dev = priv->mesh_dev;
+
+	destroy_workqueue(priv->assoc_thread);
 
 	if (Adapter->CurCmd) {
 		dprintk(1, "Wake up current cmdwait_q\n");

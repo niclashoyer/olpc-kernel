@@ -28,7 +28,7 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter);
 static inline void wlan_postpone_association_work(wlan_private *priv)
 {
 	cancel_delayed_work(&priv->assoc_work);
-	schedule_delayed_work(&priv->assoc_work, ASSOC_DELAY);
+	queue_delayed_work(priv->assoc_thread, &priv->assoc_work, ASSOC_DELAY);
 }
 
 static inline void wlan_cancel_association_work(wlan_private *priv)

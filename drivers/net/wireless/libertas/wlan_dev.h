@@ -219,6 +219,7 @@ struct _wlan_private {
 	struct wlan_thread MainThread;
 
 	struct work_struct assoc_work;
+	struct workqueue_struct *assoc_thread;
 
 #ifdef REASSOCIATION
 	/** thread to service mac events */

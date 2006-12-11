@@ -698,16 +698,6 @@ int libertas_sbi_read_event_cause(wlan_private * priv)
 	return WLAN_STATUS_SUCCESS;
 }
 
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_get_cis_info(wlan_private * priv)
-{
-	return WLAN_STATUS_SUCCESS;
-}
-
 int reset_device(wlan_private *priv)
 {
 	int ret;
@@ -802,16 +792,6 @@ int libertas_sbi_register_dev(wlan_private * priv)
 	dprintk(1, "udev pointer is at %p\n", cardp->udev);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
- *  @brief  stub function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_verify_fw_download(wlan_private * priv)
-{
 	return WLAN_STATUS_SUCCESS;
 }
 
@@ -951,16 +931,6 @@ restart:
 	priv->adapter->fw_ready = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_enable_host_int(wlan_private * priv)
-{
 	return WLAN_STATUS_SUCCESS;
 }
 

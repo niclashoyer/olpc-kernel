@@ -134,17 +134,6 @@ static int wlan_setup_station_hw(wlan_private * priv)
 		goto done;
 	}
 
-	/* check if the fimware is downloaded successfully or not */
-	if (libertas_sbi_verify_fw_download(priv)) {
-		dprintk(1, "Firmware failed to be active in time!\n");
-		ret = WLAN_STATUS_FAILURE;
-		goto done;
-	}
-#define RF_REG_OFFSET 0x07
-#define RF_REG_VALUE  0xc8
-
-	libertas_sbi_enable_host_int(priv);
-
 	/*
 	 * Read MAC address from HW
 	 */

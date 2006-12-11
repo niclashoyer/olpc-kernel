@@ -1012,9 +1012,6 @@ static wlan_private *wlan_add_card(void *card)
 		goto err_registerdev;
 	}
 
-	/* Get the CIS Table */
-	libertas_sbi_get_cis_info(priv);
-
 	/* init FW and HW */
 	if (libertas_init_fw(priv)) {
 		dprintk(1, "Firmware Init Failed\n");

@@ -96,11 +96,9 @@ int libertas_sbi_get_int_status(wlan_private * priv, u8 *);
 int *libertas_sbi_register(wlan_notifier_fn_add, wlan_notifier_fn_remove, void *);
 void libertas_sbi_unregister(void);
 int libertas_sbi_prog_firmware(wlan_private *);
-int libertas_sbi_verify_fw_download(wlan_private *);
 
 int libertas_sbi_read_event_cause(wlan_private *);
 int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
-int libertas_sbi_enable_host_int(wlan_private *);
 wlan_private *libertas_sbi_get_priv(void *card);
 
 #ifdef ENABLE_PM

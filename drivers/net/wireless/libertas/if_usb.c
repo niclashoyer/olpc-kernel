@@ -1003,16 +1003,6 @@ int libertas_sbi_enable_host_int(wlan_private * priv)
 }
 
 /** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_disable_host_int(wlan_private * priv)
-{
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief Given a usb_card_rec return its wlan_private
  *  @param card		pointer to a usb_card_rec
  *  @return 	   	pointer to wlan_private

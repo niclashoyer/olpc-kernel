@@ -111,8 +111,6 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	ENTER();
 
-	libertas_sbi_disable_host_int(priv);
-
 	if ((ret = request_firmware(&priv->firmware, libertas_fw_name,
 				    priv->hotplug_device)) < 0) {
 		printk(KERN_ERR "request_firmware() failed, error code = %#x\n",

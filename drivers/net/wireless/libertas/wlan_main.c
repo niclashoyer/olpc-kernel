@@ -1074,6 +1074,20 @@ err_kmalloc:
 	return NULL;
 }
 
+void wake_pending_cmdnodes(wlan_private *priv)
+{
+	struct CmdCtrlNode *cmdnode;
+	unsigned long flags;
+
+	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+	list_for_each_entry(cmdnode, &priv->adapter->CmdPendingQ, list) {
+		cmdnode->CmdWaitQWoken = 1;
+		wake_up_interruptible(&cmdnode->cmdwait_q);
+	}
+	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
+}
+
+
 /** 
  *  @brief This function removes the card.
  *  
@@ -1108,18 +1122,13 @@ static int wlan_remove_card(void *card)
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
 
+	wake_pending_cmdnodes(priv);
+
 	unregister_netdev(mesh_dev);
 	unregister_netdev(dev);
 
 	cancel_delayed_work(&priv->assoc_work);
 	destroy_workqueue(priv->assoc_thread);
-
-	if (Adapter->CurCmd) {
-		dprintk(1, "Wake up current cmdwait_q\n");
-		wake_up_interruptible(&Adapter->CurCmd->cmdwait_q);
-	}
-
-	Adapter->CurCmd = NULL;
 
 	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
 		Adapter->PSMode = Wlan802_11PowerModeCAM;

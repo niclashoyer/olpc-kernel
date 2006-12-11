@@ -1431,6 +1431,8 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	memset(pSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
 	wlan_scan_networks(priv, NULL);
+	if (Adapter->SurpriseRemoved)
+		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
@@ -1524,10 +1526,9 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
-	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
-
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1557,6 +1558,8 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
+	if (priv->adapter->SurpriseRemoved)
+		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(priv->adapter->cmd_pending,
 		!priv->adapter->is_cmd_pending);
 

@@ -42,6 +42,8 @@ static inline void wlan_deactivate_thread(struct wlan_thread * thr)
 {
 	ENTER();
 
+	thr->pid = 0;
+
 	LEAVE();
 }
 

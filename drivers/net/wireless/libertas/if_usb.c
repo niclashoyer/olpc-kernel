@@ -351,12 +351,12 @@ static void if_usb_disconnect(struct usb_interface *intf)
 		Adapter->SurpriseRemoved = 1;
 	}
 
-	/* Unlink and free urb */
-	if_usb_free(cardp);
-
 	/* card is removed and we can call wlan_remove_card */
 	dprintk(1, "call remove card\n");
 	cardp->remove(cardp);
+
+	/* Unlink and free urb */
+	if_usb_free(cardp);
 
 	usb_set_intfdata(intf, NULL);
 	usb_put_dev(interface_to_usbdev(intf));

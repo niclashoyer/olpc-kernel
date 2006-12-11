@@ -33,6 +33,7 @@ Change log:
     04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
     04/18/06: Remove old Subscrive Event and add new Subscribe Event
 	      implementation through generic hostcmd API
+    06/27/06: Remove dft features.  Use fwt instead.
 ********************************************************/
 
 #include <net/iw_handler.h>
@@ -1073,8 +1074,8 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
 	return WLAN_STATUS_SUCCESS;
 }
 
-/** 
- *  @brief This function prepares command of DFT access.
+/**
+ *  @brief This function prepares command of BT access.
  *  
  *  @param priv		A pointer to wlan_private structure
  *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
@@ -1082,50 +1083,97 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
  *  @param pdata_buf	A pointer to data buffer
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int wlan_cmd_dft_access(wlan_private * priv,
+static int wlan_cmd_bt_access(wlan_private * priv,
 			       struct HostCmd_DS_COMMAND *cmd,
 			       u16 cmd_action, void *pdata_buf)
 {
-	struct HostCmd_DS_DFT_ACCESS *dft_access = &cmd->params.dft;
-	dprintk(1, "DFT CMD(%d)\n", cmd_action);
+	struct HostCmd_DS_BT_ACCESS *bt_access = &cmd->params.bt;
+	dprintk(1, "BT CMD(%d)\n", cmd_action);
 
-	cmd->Command = cpu_to_le16(HostCmd_CMD_DFT_ACCESS);
-	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_DFT_ACCESS)
+	cmd->Command = cpu_to_le16(HostCmd_CMD_BT_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_BT_ACCESS)
 				     + S_DS_GEN);
 	cmd->Result = 0;
-	dft_access->action = cpu_to_le16(cmd_action);
+	bt_access->action = cpu_to_le16(cmd_action);
 
 	switch (cmd_action) {
-	case HostCmd_ACT_DFT_ACCESS_ADD:
-		memcpy(dft_access->addr1, pdata_buf, 2 * ETH_ALEN);
-		HEXDUMP("DFT_ADD: index mac address-", dft_access->addr1, 6);
-		HEXDUMP("DFT_ADD: yield mac address-", dft_access->addr2, 6);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_DEL:
-		memcpy(dft_access->addr1, pdata_buf, 1 * ETH_ALEN);
-		HEXDUMP("DFT_DEL: index mac address-", dft_access->addr1, 6);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_LIST:
-		dft_access->id = cpu_to_le32(*(u32 *) pdata_buf);
-		break;
-	case HostCmd_ACT_DFT_ACCESS_RESET:
-		break;
 	case HostCmd_ACT_BT_ACCESS_ADD:
-		memcpy(dft_access->addr1, pdata_buf, 2 * ETH_ALEN);
-		HEXDUMP("BT_ADD: blinded mac address-", dft_access->addr1, 6);
+		memcpy(bt_access->addr1, pdata_buf, 2 * ETH_ALEN);
+		HEXDUMP("BT_ADD: blinded mac address-", bt_access->addr1, 6);
 		break;
 	case HostCmd_ACT_BT_ACCESS_DEL:
-		memcpy(dft_access->addr1, pdata_buf, 1 * ETH_ALEN);
-		HEXDUMP("BT_DEL: blinded mac address-", dft_access->addr1, 6);
+		memcpy(bt_access->addr1, pdata_buf, 1 * ETH_ALEN);
+		HEXDUMP("BT_DEL: blinded mac address-", bt_access->addr1, 6);
 		break;
 	case HostCmd_ACT_BT_ACCESS_LIST:
-		dft_access->id = cpu_to_le32(*(u32 *) pdata_buf);
+		bt_access->id = cpu_to_le32(*(u32 *) pdata_buf);
 		break;
 	case HostCmd_ACT_BT_ACCESS_RESET:
 		break;
 	default:
 		break;
 	}
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function prepares command of FWT access.
+ *  
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
+ *  @param cmd_action   the action: ADD, DEL, LOOKUP, LIST, LIST_ROUTE, LIST_NEIGHBOR, or RESET
+ *  @param pdata_buf	A pointer to data buffer
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int wlan_cmd_fwt_access(wlan_private * priv,
+			       struct HostCmd_DS_COMMAND *cmd,
+			       u16 cmd_action, void *pdata_buf)
+{
+	struct HostCmd_DS_FWT_ACCESS *fwt_access = &cmd->params.fwt;
+	dprintk(1, "FWT CMD(%d)\n", cmd_action);
+
+	cmd->Command = cpu_to_le16(HostCmd_CMD_FWT_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_FWT_ACCESS)
+				     + S_DS_GEN);
+	cmd->Result = 0;
+
+	if (pdata_buf)
+		memcpy(fwt_access, pdata_buf, sizeof(*fwt_access));
+	else
+		memset(fwt_access, 0, sizeof(*fwt_access));
+
+	fwt_access->action = cpu_to_le16(cmd_action);
+
+	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief This function prepares command of MESH access.
+ *  
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
+ *  @param cmd_action   the action: TTL is the only currently supported command
+ *  @param pdata_buf	A pointer to data buffer
+ *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int wlan_cmd_mesh_access(wlan_private * priv,
+				struct HostCmd_DS_COMMAND *cmd,
+				u16 cmd_action, void *pdata_buf)
+{
+	struct HostCmd_DS_MESH_ACCESS *mesh_access = &cmd->params.mesh;
+	dprintk(1, "FWT CMD(%d)\n", cmd_action);
+
+	cmd->Command = cpu_to_le16(HostCmd_CMD_MESH_ACCESS);
+	cmd->Size = cpu_to_le16(sizeof(struct HostCmd_DS_MESH_ACCESS)
+				     + S_DS_GEN);
+	cmd->Result = 0;
+
+	if (pdata_buf)
+		memcpy(mesh_access, pdata_buf, sizeof(*mesh_access));
+	else
+		memset(mesh_access, 0, sizeof(*mesh_access));
+
+	mesh_access->action = cpu_to_le16(cmd_action);
 
 	return WLAN_STATUS_SUCCESS;
 }
@@ -1424,7 +1472,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	CmdNode = libertas_get_free_cmd_ctrl_node(priv);
 
 	if (CmdNode == NULL) {
-		printk(KERN_ALERT "PREP_CMD: No free CmdNode\n");
+		dprintk(1, "PREP_CMD: No free CmdNode\n");
 
 		/* Wake up main thread to execute next command */
 		wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1440,7 +1488,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	       (u32) CmdPtr, cmd_no);
 
 	if (!CmdPtr) {
-		printk(KERN_ALERT "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
+		dprintk(1, "PREP_CMD: BufVirtualAddr of CmdNode is NULL\n");
 		libertas_cleanup_and_insert_cmd(priv, CmdNode);
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
@@ -1658,8 +1706,16 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 						   cmd_action, pdata_buf);
 		break;
 
-	case HostCmd_CMD_DFT_ACCESS:
-		ret = wlan_cmd_dft_access(priv, CmdPtr, cmd_action, pdata_buf);
+	case HostCmd_CMD_BT_ACCESS:
+		ret = wlan_cmd_bt_access(priv, CmdPtr, cmd_action, pdata_buf);
+		break;
+
+	case HostCmd_CMD_FWT_ACCESS:
+		ret = wlan_cmd_fwt_access(priv, CmdPtr, cmd_action, pdata_buf);
+		break;
+
+	case HostCmd_CMD_MESH_ACCESS:
+		ret = wlan_cmd_mesh_access(priv, CmdPtr, cmd_action, pdata_buf);
 		break;
 
 	case HostCmd_CMD_GET_TSF:
@@ -1712,6 +1768,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		Adapter->CurCmdRetCode = 0;
 		ret = WLAN_STATUS_FAILURE;
 	}
+	Adapter->is_cmd_pending = 1;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 done:

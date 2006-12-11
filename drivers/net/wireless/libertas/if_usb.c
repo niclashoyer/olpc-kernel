@@ -142,6 +142,9 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		dprintk(2, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
+		/* Wake main thread if commands are pending */
+		if (!adapter->CurCmd)
+			wake_up_interruptible(&priv->MainThread.waitQ);
 		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
 			netif_wake_queue(dev);
 	}
@@ -236,9 +239,9 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	for (i = 0; i < iface_desc->desc.bNumEndpoints; ++i) {
 		endpoint = &iface_desc->endpoint[i].desc;
-		if ((endpoint->bEndpointAddress & BULK_ENDPOINT_PRESENT)
-		    && ((endpoint->bmAttributes & BULK_ENDPOINT_MASK) ==
-			BULK_ENDPOINT_FOUND)) {
+		if ((endpoint->bEndpointAddress & USB_ENDPOINT_DIR_MASK)
+		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
+			USB_ENDPOINT_XFER_BULK)) {
 			/* we found a bulk in endpoint */
 			dprintk(1, "Bulk in size is %d\n",
 			       endpoint->wMaxPacketSize);
@@ -255,16 +258,16 @@ static int if_usb_probe(struct usb_interface *intf,
 			    endpoint->wMaxPacketSize;
 			usb_cardp->bulk_in_endpointAddr =
 			    (endpoint->
-			     bEndpointAddress & ENDPOINT_NUMBER_MASK);
+			     bEndpointAddress & USB_ENDPOINT_NUMBER_MASK);
 			dprintk(1, "in_endpoint = %d\n",
 			       endpoint->bEndpointAddress);
 		}
 
 		if (((endpoint->
-		      bEndpointAddress & BULK_ENDPOINT_PRESENT) ==
-		     BULK_OUT_PRESENT)
-		    && ((endpoint->bmAttributes & BULK_ENDPOINT_MASK) ==
-			BULK_ENDPOINT_FOUND)) {
+		      bEndpointAddress & USB_ENDPOINT_DIR_MASK) ==
+		     USB_DIR_OUT)
+		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
+			USB_ENDPOINT_XFER_BULK)) {
 			/* We found bulk out endpoint */
 			if (!
 			    (usb_cardp->tx_urb =
@@ -349,12 +352,12 @@ static void if_usb_disconnect(struct usb_interface *intf)
 		Adapter->SurpriseRemoved = 1;
 	}
 
-	/* Unlink and free urb */
-	if_usb_free(cardp);
-
 	/* card is removed and we can call wlan_remove_card */
 	dprintk(1, "call remove card\n");
 	cardp->remove(cardp);
+
+	/* Unlink and free urb */
+	if_usb_free(cardp);
 
 	usb_set_intfdata(intf, NULL);
 	usb_put_dev(interface_to_usbdev(intf));
@@ -1053,6 +1056,17 @@ int libertas_sbi_enable_host_int(wlan_private * priv)
 int libertas_sbi_disable_host_int(wlan_private * priv)
 {
 	return WLAN_STATUS_SUCCESS;
+}
+
+/** 
+ *  @brief Given a usb_card_rec return its wlan_private
+ *  @param card		pointer to a usb_card_rec
+ *  @return 	   	pointer to wlan_private
+ */
+wlan_private *libertas_sbi_get_priv(void *card)
+{
+	struct usb_card_rec *cardp = (struct usb_card_rec *)card;
+	return (wlan_private *)cardp->priv;
 }
 
 #ifdef ENABLE_PM

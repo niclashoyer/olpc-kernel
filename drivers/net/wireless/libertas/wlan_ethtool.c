@@ -10,6 +10,15 @@
 #include "wlan_dev.h"
 #include "wlan_join.h"
 #include "wlan_wext.h"
+static const char * mesh_stat_strings[]= {
+			"drop_duplicate_bcast",
+			"drop_ttl_zero",
+			"drop_no_fwd_route",
+			"drop_no_buffers",
+			"fwded_unicast_cnt",
+			"fwded_bcast_cnt",
+			"drop_blind_table"
+};
 
 static void libertas_ethtool_get_drvinfo(struct net_device *dev,
 					 struct ethtool_drvinfo *info)
@@ -96,10 +105,80 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
         return 0;
 }
 
+void libertas_ethtool_get_stats(struct net_device * dev, 
+				struct ethtool_stats * stats, u64 * data)
+{
+	wlan_private *priv = dev->priv;
+
+	ENTER();
+
+	stats->cmd = ETHTOOL_GSTATS;
+	BUG_ON(stats->n_stats != MESH_STATS_NUM);
+
+        data[0] = priv->mstats.fwd_drop_rbt;
+        data[1] = priv->mstats.fwd_drop_ttl;
+        data[2] = priv->mstats.fwd_drop_noroute;
+        data[3] = priv->mstats.fwd_drop_nobuf;
+        data[4] = priv->mstats.fwd_unicast_cnt;
+        data[5] = priv->mstats.fwd_bcast_cnt;
+        data[6] = priv->mstats.drop_blind;
+
+	LEAVE();
+}
+
+int libertas_ethtool_get_stats_count(struct net_device * dev) 
+{
+	int ret;
+	wlan_private *priv = dev->priv;
+	struct HostCmd_DS_MESH_ACCESS mesh_access;
+
+	ENTER();
+	/* Get Mesh Statistics */
+	ret = libertas_prepare_and_send_command(priv,
+			HostCmd_CMD_MESH_ACCESS, HostCmd_ACT_MESH_GET_STATS,
+			HostCmd_OPTION_WAITFORRSP, 0, &mesh_access);
+	
+	if (ret) {
+		LEAVE();
+		return 0;
+	}
+
+        priv->mstats.fwd_drop_rbt = mesh_access.data[0];           
+        priv->mstats.fwd_drop_ttl = mesh_access.data[1];           
+        priv->mstats.fwd_drop_noroute = mesh_access.data[2];       
+        priv->mstats.fwd_drop_nobuf = mesh_access.data[3];         
+        priv->mstats.fwd_unicast_cnt = mesh_access.data[4];        
+        priv->mstats.fwd_bcast_cnt = mesh_access.data[5];          
+        priv->mstats.drop_blind = mesh_access.data[6];             
+
+	LEAVE();
+	return MESH_STATS_NUM;	
+}
+
+void libertas_ethtool_get_strings (struct net_device * dev, u32 stringset, 
+				   u8 * s)
+{
+	int i;
+
+	ENTER();
+	switch (stringset) {
+        case ETH_SS_STATS:
+		for (i=0; i < MESH_STATS_NUM; i++) {
+			memcpy(s + i * ETH_GSTRING_LEN,
+					mesh_stat_strings[i],
+					ETH_GSTRING_LEN);
+		}
+		break;
+        }
+	LEAVE();
+}
 
 struct ethtool_ops libertas_ethtool_ops = {
 	.get_drvinfo = libertas_ethtool_get_drvinfo,
 	.get_eeprom =  libertas_ethtool_get_eeprom,
 	.get_eeprom_len = libertas_ethtool_get_eeprom_len,
+	.get_stats_count = libertas_ethtool_get_stats_count,
+	.get_ethtool_stats = libertas_ethtool_get_stats,
+	.get_strings = libertas_ethtool_get_strings,
 };
  

@@ -769,8 +769,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 		/* Send the scan command to the firmware with the specified cfg */
 		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
-					    HostCmd_OPTION_WAITFORRSP, 0,
-					    pScanCfgOut);
+					    0, 0, pScanCfgOut);
 	}
 
 	LEAVE();
@@ -1432,6 +1431,9 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	memset(pSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
 	wlan_scan_networks(priv, NULL);
+	if (Adapter->SurpriseRemoved)
+		return WLAN_STATUS_FAILURE;
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
 	if (i < 0) {
@@ -1524,9 +1526,9 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
-
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1556,6 +1558,10 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
 	wlan_scan_networks(priv, &scanCfg);
+	if (priv->adapter->SurpriseRemoved)
+		return WLAN_STATUS_FAILURE;
+	wait_event_interruptible(priv->adapter->cmd_pending,
+		!priv->adapter->is_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1595,6 +1601,13 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	u8 *ptr;
 
 	ENTER();
+
+	/* 
+	 * if there's either commands in the queue or one being 
+	 * processed return -EAGAIN for iwlist to retry later. 
+	 */
+	if (Adapter->is_cmd_pending)
+		return -EAGAIN;
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)
 		dprintk(1, "Current Ssid: %32s\n",
@@ -1834,39 +1847,6 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
-}
-
-/**
- *  @brief Private IOCTL entry to perform an app configured immediate scan
- *
- *  @param priv         A pointer to wlan_private structure
- *  @param wrq          A pointer to iwreq structure containing the
- *                      wlan_ioctl_user_scan_cfg requesting this scan
- *
- *  @return             0 if successful; IOCTL error code otherwise
- */
-int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq)
-{
-	struct wlan_ioctl_user_scan_cfg scanReq;
-	int retcode;
-	union iwreq_data wrqu;
-
-	if (copy_from_user(&scanReq,
-			   wrq->u.data.pointer,
-			   min_t(size_t, wrq->u.data.length, sizeof(scanReq))) != 0) {
-		/* copy_from_user failed  */
-		dprintk(1, "SetUserScan: copy from user failed\n");
-		retcode = -EFAULT;
-
-	} else {
-		retcode = wlan_scan_networks(priv, &scanReq);
-
-		memset(&wrqu, 0x00, sizeof(union iwreq_data));
-		wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu,
-				    NULL);
-	}
-
-	return retcode;
 }
 
 /**

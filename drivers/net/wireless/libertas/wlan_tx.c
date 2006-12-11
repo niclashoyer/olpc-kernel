@@ -154,6 +154,10 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		memcpy(pLocalTxPD->TxDestAddrHigh, p802x_hdr, ETH_ALEN);
 
 	HEXDUMP("TxPD", (u8 *) pLocalTxPD, sizeof(struct TxPD));
+	
+	if (IS_MESH_FRAME(skb)) {
+		pLocalTxPD->TxControl |= TxPD_MESH_FRAME;
+	}
 
 	memcpy(ptr, pLocalTxPD, sizeof(struct TxPD));
 

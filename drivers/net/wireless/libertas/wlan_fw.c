@@ -43,12 +43,58 @@ Change log:
 #include "wlan_dev.h"
 #include "wlan_fw.h"
 #include "wlan_wext.h"
+#include "if_usb.h"
 
 char *libertas_fw_name = NULL;
 module_param_named(fw_name, libertas_fw_name, charp, 0644);
 
 unsigned int libertas_debug = 1;
 module_param(libertas_debug, int, 0);
+
+/**
+ *  @brief This function checks the validity of Boot2/FW image.
+ *
+ *  @param data              pointer to image
+ *         len               image length
+ *  @return     WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ */
+static int check_fwfile_format(u8 *data, u32 totlen)
+{
+	u8  bincmd, exit;
+	u32 blksize, offset, len;
+	int ret;
+
+	ret = 1;
+	exit = len = 0;
+
+	do {
+		bincmd = *data;
+		blksize = *(u32*)(data + offsetof(struct FWHeader, DataLength));
+		switch (bincmd) {
+		case FW_HAS_DATA_TO_RECV:
+			offset = sizeof(struct FWHeader) + blksize;
+			data += offset;
+			len += offset;
+			if (len >= totlen)
+				exit = 1;
+			break;
+		case FW_HAS_LAST_BLOCK:
+			exit = 1;
+			ret = 0;
+			break;
+		default:
+			exit = 1;
+			break;
+		}
+	} while (!exit);
+
+	if (ret)
+		printk(KERN_ERR "bin file format check FAIL...\n");
+	else
+		dprintk(1, "bin file format check PASS...\n");
+
+	return ret;
+}
 
 /** 
  *  @brief This function downloads firmware image, gets
@@ -72,6 +118,11 @@ static int wlan_setup_station_hw(wlan_private * priv)
 		printk(KERN_ERR "request_firmware() failed, error code = %#x\n",
 		       ret);
 		printk(KERN_ERR "%s not found in /lib/firmware\n", libertas_fw_name);
+		goto done;
+	}
+
+	if(check_fwfile_format(priv->firmware->data, priv->firmware->size)) {
+		release_firmware(priv->firmware);
 		goto done;
 	}
 

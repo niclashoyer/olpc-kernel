@@ -159,16 +159,31 @@ typedef struct _wlan_dev {
 	u8 dnld_sent;
 } wlan_dev_t, *pwlan_dev_t;
 
+/* Mesh statistics */
+struct wlan_mesh_stats {
+	u32	fwd_bcast_cnt;		/* Fwd: Broadcast counter */
+	u32	fwd_unicast_cnt;	/* Fwd: Unicast counter */
+	u32	fwd_drop_ttl;		/* Fwd: TTL zero */
+	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */ 
+	u32	fwd_drop_noroute; 	/* Fwd: No route to Destination */
+	u32	fwd_drop_nobuf;		/* Fwd: Run out of internal buffers */
+	u32	drop_blind;		/* Rx:  Dropped by blinding table */
+};
+
 /** Private structure for the MV device */
 struct _wlan_private {
 	int open;
+	int mesh_open;
+	int infra_open;
 
 	wlan_adapter *adapter;
 	wlan_dev_t wlan_dev;
 
 	struct net_device_stats stats;
+	struct net_device *mesh_dev ; /* Virtual device */
 
 	struct iw_statistics wstats;
+	struct wlan_mesh_stats mstats;
 	struct dentry *debugfs_dir;
 	struct dentry *debugfs_devinfo;
 	struct dentry *debugfs_debug;
@@ -177,6 +192,26 @@ struct _wlan_private {
 	struct dentry *debugfs_extscan;
 	struct dentry *debugfs_setuserscan;
 
+	struct dentry *events_dir;
+	struct dentry *low_rssi;
+	struct dentry *low_snr;
+	struct dentry *failure_count;
+	struct dentry *beacon_missed;
+	struct dentry *high_rssi;
+	struct dentry *high_snr;
+
+	struct dentry *regs_dir;
+	struct dentry *rdmac;
+	struct dentry *wrmac;
+	struct dentry *rdbbp;
+	struct dentry *wrbbp;
+	struct dentry *rdrf;
+	struct dentry *wrrf;
+
+	u32 mac_offset;
+	u32 bbp_offset;
+	u32 rf_offset;
+
 	const struct firmware *firmware;
 	struct device *hotplug_device;
 
@@ -184,6 +219,7 @@ struct _wlan_private {
 	struct wlan_thread MainThread;
 
 	struct work_struct assoc_work;
+	struct workqueue_struct *assoc_thread;
 
 #ifdef REASSOCIATION
 	/** thread to service mac events */
@@ -256,6 +292,9 @@ struct _wlan_adapter {
 	struct list_head CmdFreeQ;
 	/** Pending command buffers */
 	struct list_head CmdPendingQ;
+
+	wait_queue_head_t cmd_pending;
+	u8 is_cmd_pending;
 	/* command related variables protected by adapter->driver_lock */
 
 	/** Async and Sync Event variables */

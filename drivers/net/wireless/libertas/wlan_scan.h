@@ -220,8 +220,6 @@ extern int libertas_send_specific_SSID_scan(wlan_private * priv,
 extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
-extern int libertas_set_user_scan_ioctl(wlan_private * priv, struct iwreq *wrq);
-
 extern int libertas_cmd_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,
 				void *pdata_buf);
@@ -234,7 +232,6 @@ int wlan_scan_networks(wlan_private * priv,
 
 struct ifreq;
 
-#ifdef __KERNEL__
 struct iw_point;
 struct iw_param;
 struct iw_request_info;
@@ -242,6 +239,5 @@ extern int libertas_get_scan(struct net_device *dev, struct iw_request_info *inf
 			 struct iw_point *dwrq, char *extra);
 extern int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra);
-#endif
 
 #endif				/* _WLAN_SCAN_H */

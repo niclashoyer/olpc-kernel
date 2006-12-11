@@ -171,8 +171,14 @@ Change log:
 
 #define HostCmd_CMD_GET_TSF                      0x0080
 
-#define HostCmd_CMD_DFT_ACCESS			0x0087
-#define HostCmd_RET_DFT_ACCESS			0x8087
+#define HostCmd_CMD_BT_ACCESS                 0x0087
+#define HostCmd_RET_BT_ACCESS                 0x8087
+
+#define HostCmd_CMD_FWT_ACCESS                0x0088
+#define HostCmd_RET_FWT_ACCESS                0x8088
+
+#define HostCmd_CMD_MESH_ACCESS               0x0090
+#define HostCmd_RET_MESH_ACCESS               0x8090
 
 /* For the IEEE Power Save */
 #define HostCmd_SubCmd_Enter_PS               0x0030
@@ -422,16 +428,36 @@ Change log:
 #define HostCmd_TYPE_MAX_PSP                    0x0001
 #define HostCmd_TYPE_FAST_PSP                   0x0002
 
-/* Define action or option for HostCmd_CMD_DFT_ACCESS */
-enum HostCmd_CMD_DFT_ACCESS_OPTS {
-	HostCmd_ACT_DFT_ACCESS_ADD = 1,
-	HostCmd_ACT_DFT_ACCESS_DEL,
-	HostCmd_ACT_DFT_ACCESS_LIST,
-	HostCmd_ACT_DFT_ACCESS_RESET,
-	HostCmd_ACT_BT_ACCESS_ADD,
+/* Define action or option for HostCmd_CMD_BT_ACCESS */
+enum HostCmd_CMD_BT_ACCESS_OPTS {
+	/* The bt commands start at 5 instead of 1 because the old dft commands
+	 * are mapped to 1-4.  These old commands are no longer maintained and
+	 * should not be called. 
+	 */
+	HostCmd_ACT_BT_ACCESS_ADD = 5,
 	HostCmd_ACT_BT_ACCESS_DEL,
 	HostCmd_ACT_BT_ACCESS_LIST,
 	HostCmd_ACT_BT_ACCESS_RESET
+};
+
+/* Define action or option for HostCmd_CMD_FWT_ACCESS */
+enum HostCmd_CMD_FWT_ACCESS_OPTS {
+	HostCmd_ACT_FWT_ACCESS_ADD = 1,
+	HostCmd_ACT_FWT_ACCESS_DEL,
+	HostCmd_ACT_FWT_ACCESS_LOOKUP,
+	HostCmd_ACT_FWT_ACCESS_LIST,
+	HostCmd_ACT_FWT_ACCESS_LIST_ROUTE,
+	HostCmd_ACT_FWT_ACCESS_LIST_NEIGHBOR,
+	HostCmd_ACT_FWT_ACCESS_RESET,
+	HostCmd_ACT_FWT_ACCESS_CLEANUP,
+	HostCmd_ACT_FWT_ACCESS_TIME,
+};
+
+/* Define action or option for HostCmd_CMD_MESH_ACCESS */
+enum HostCmd_CMD_MESH_ACCESS_OPTS {
+	HostCmd_ACT_MESH_GET_TTL = 1,
+	HostCmd_ACT_MESH_SET_TTL,
+	HostCmd_ACT_MESH_GET_STATS,
 };
 
 /** Card Event definition */

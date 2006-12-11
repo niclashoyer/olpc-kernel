@@ -34,6 +34,7 @@ Change log:
 	04/18/06: Remove old Subscrive Event and add new Subscribe Event
 		  implementation through generic hostcmd API
 	05/08/06: Remove Adapter->PermanentAddr memcpy
+	06/27/06: Remove dft features.  Replaced by fwt.
 ********************************************************/
 
 #include <linux/delay.h>
@@ -304,6 +305,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	}
 
 	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
+	memcpy(priv->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
 	if (libertas_set_regiontable(priv, Adapter->RegionCode, 0)) {
 		ret = WLAN_STATUS_FAILURE;
@@ -1141,13 +1143,26 @@ int libertas_process_rx_command(wlan_private * priv)
 		       &resp->params.gettsf.TsfValue, sizeof(u64));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
-	case HostCmd_RET_DFT_ACCESS:
+	case HostCmd_RET_BT_ACCESS:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		if (Adapter->CurCmd->pdata_buf)
 			memcpy(Adapter->CurCmd->pdata_buf,
-			       &resp->params.dft.addr1, 2 * ETH_ALEN);
-
+			       &resp->params.bt.addr1, 2 * ETH_ALEN);
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		break;
+	case HostCmd_RET_FWT_ACCESS:
+		spin_lock_irqsave(&Adapter->driver_lock, flags);
+		if (Adapter->CurCmd->pdata_buf)
+			memcpy(Adapter->CurCmd->pdata_buf,
+			       &resp->params.fwt, 
+				sizeof(resp->params.fwt));
+		spin_unlock_irqrestore(&Adapter->driver_lock, flags);		
+		break;
+	case HostCmd_RET_MESH_ACCESS:
+		if (Adapter->CurCmd->pdata_buf)
+			memcpy(Adapter->CurCmd->pdata_buf,
+			       &resp->params.mesh,
+			       sizeof(resp->params.mesh));
 		break;
 	case HostCmd_RTE_802_11_TX_RATE_QUERY:
 		priv->adapter->TxRate = resp->params.txrate.TxRate;

@@ -28,7 +28,7 @@ Change log:
 	04/10/06: Add hostcmd generic API and power_adapt_cfg_ext command
 	04/18/06: Remove old Subscrive Event and add new Subscribe Event
 		  implementation through generic hostcmd API
-	
+	06/27/06: Remove dft features.  Use fwt instead.
 ********************************************************/
 
 #ifndef __HOSTCMD__H
@@ -94,8 +94,6 @@ struct RxPD {
 	u8 Reserved[3];
 };
 
-#if defined(__KERNEL__)
-
 /* CmdCtrlNode */
 struct CmdCtrlNode {
 	/* CMD link list */
@@ -121,8 +119,6 @@ struct CmdCtrlNode {
 	u16 CmdWaitQWoken;
 	wait_queue_head_t cmdwait_q;
 };
-
-#endif
 
 /* MRVL_WEP_KEY */
 #if 0
@@ -890,12 +886,37 @@ struct HostCmd_DS_GET_TSF {
 	u64 TsfValue;
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_DFT_ACCESS */
-struct HostCmd_DS_DFT_ACCESS {
+/* HostCmd_CMD_BT_ACCESS */
+struct HostCmd_DS_BT_ACCESS {
 	u16 action;
 	u32 id;
 	u8 addr1[ETH_ALEN];
 	u8 addr2[ETH_ALEN];
+} __attribute__ ((packed));
+
+/* HostCmd_CMD_FWT_ACCESS */
+struct HostCmd_DS_FWT_ACCESS {
+	u16 action;
+	u32 id;
+	u8 da[ETH_ALEN];
+	u8 dir;
+	u8 ra[ETH_ALEN];
+	u32 ssn;
+	u32 dsn;
+	u32 metric;
+	u8 hopcount;
+	u8 ttl;
+	u32 expiration;
+	u8 sleepmode;
+	u32 snr;
+	u32 references;
+} __attribute__ ((packed));
+
+/* HostCmd_CMD_MESH_ACCESS */
+#define MESH_STATS_NUM 7
+struct HostCmd_DS_MESH_ACCESS {
+	u16 action;
+	u32 data[MESH_STATS_NUM + 1];	/* last position reserved */
 } __attribute__ ((packed));
 
 /* HostCmd_DS_COMMAND */
@@ -959,8 +980,11 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_DS_802_11_LED_CTRL ledgpio;
 
 		struct HostCmd_TX_RATE_QUERY txrate;
-		struct HostCmd_DS_DFT_ACCESS dft;
+		struct HostCmd_DS_BT_ACCESS bt;
+		struct HostCmd_DS_FWT_ACCESS fwt;
+		struct HostCmd_DS_MESH_ACCESS mesh;
 		struct HostCmd_DS_GET_TSF gettsf;
+		struct HostCmd_DS_802_11_SUBSCRIBE_EVENT subscribe_event;
 	} params;
 } __attribute__ ((packed));
 

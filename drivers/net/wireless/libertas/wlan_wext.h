@@ -38,9 +38,7 @@ Change log:
 
 #define WLANSETWPAIE			(WLANIOCTL + 0)
 #define WLANCISDUMP 			(WLANIOCTL + 1)
-#define	WLANREGRDWR			(WLANIOCTL + 3)
 #define MAX_EEPROM_DATA     			256
-#define	WLANHOSTCMD			(WLANIOCTL + 4)
 
 #define WLAN_SETINT_GETINT		(WLANIOCTL + 7)
 #define WLANNF					1
@@ -64,8 +62,8 @@ Change log:
 
 #define WLANWLANIDLEON				10
 #define WLANWLANIDLEOFF				11
-#define WLAN_SUBCMD_DFT_RESET			12
 #define WLAN_SUBCMD_BT_RESET			13
+#define WLAN_SUBCMD_FWT_RESET			14
 
 #define WLANGETLOG                  	(WLANIOCTL + 9)
 #define WLAN_SETCONF_GETCONF		(WLANIOCTL + 10)
@@ -84,6 +82,9 @@ Change log:
 #define WLAN_GET_LINKMODE			6
 #define WLAN_GET_RADIOMODE			7
 #define WLAN_GET_DEBUGMODE			8
+#define WLAN_SUBCMD_FWT_CLEANUP			15
+#define WLAN_SUBCMD_FWT_TIME			16
+#define WLAN_SUBCMD_MESH_GET_TTL		17
 
 #define WLAN_SETTENCHAR_GETNONE		(WLANIOCTL + 16)
 
@@ -125,21 +126,22 @@ Change log:
 #define WLAN_SET_LINKMODE			15
 #define WLAN_SET_RADIOMODE			16
 #define WLAN_SET_DEBUGMODE			17
+#define WLAN_SUBCMD_MESH_SET_TTL		18
 
-#define WLAN_SET64CHAR_GET64CHAR	(WLANIOCTL + 25)
-#define WLANSLEEPPARAMS 			2
+#define WLAN_SET128CHAR_GET128CHAR	(WLANIOCTL + 25)
 #define WLANSCAN_MODE				6
 
 #define WLAN_GET_ADHOC_STATUS			9
 
-#define WLAN_SUBCMD_DFT_ADD			15
-#define WLAN_SUBCMD_DFT_DEL   			16
-#define WLAN_SUBCMD_DFT_LIST			17
 #define WLAN_SUBCMD_BT_ADD			18
 #define WLAN_SUBCMD_BT_DEL   			19
 #define WLAN_SUBCMD_BT_LIST			20
-
-#define WLANEXTSCAN			(WLANIOCTL + 26)
+#define WLAN_SUBCMD_FWT_ADD				21
+#define WLAN_SUBCMD_FWT_DEL   		22
+#define WLAN_SUBCMD_FWT_LOOKUP		23
+#define WLAN_SUBCMD_FWT_LIST_NEIGHBOR			24
+#define WLAN_SUBCMD_FWT_LIST			25
+#define WLAN_SUBCMD_FWT_LIST_ROUTE			26
 
 #define WLAN_SET_GET_SIXTEEN_INT       (WLANIOCTL + 29)
 #define WLAN_TPCCFG                             1
@@ -223,14 +225,12 @@ typedef struct _wlan_ioctl_adhoc_key_info {
 	u8 tkiprxmickey[16];
 } wlan_ioctl_adhoc_key_info;
 
-#ifdef __KERNEL__
 extern struct iw_handler_def libertas_handler_def;
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 int wlan_radio_ioctl(wlan_private * priv, u8 option);
 /* this one should not be needed in do_ioctl */
 int wlan_set_encode(struct net_device *dev, struct iw_request_info *info,
 			   struct iw_point *dwrq, char *extra);
-#endif
 
 /** BCA TIME SHARE */
 typedef struct _wlan_ioctl_bca_timeshare_config {

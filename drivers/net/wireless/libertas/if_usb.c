@@ -821,16 +821,6 @@ void libertas_sbi_unregister(void)
 }
 
 /** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_probe_card(void *card_p)
-{
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief  This function register usb device and initialize parameter
  *  @param priv		pointer to wlan_private
  *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE

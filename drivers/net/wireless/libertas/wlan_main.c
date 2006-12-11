@@ -913,12 +913,6 @@ static wlan_private *wlan_add_card(void *card)
 
 	ENTER();
 
-	/* probe the card */
-	if (libertas_sbi_probe_card(card) < 0) {
-		printk(KERN_ALERT "NO card found!\n");
-		return NULL;
-	}
-
 	/* Allocate an Ethernet device and register it */
 	if (!(dev = alloc_etherdev(sizeof(wlan_private)))) {
 		printk(KERN_ALERT "Init ethernet device failed!\n");

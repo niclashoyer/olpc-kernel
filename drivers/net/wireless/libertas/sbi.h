@@ -90,7 +90,6 @@ typedef irqreturn_t(*isr_notifier_fn_t) (s32 irq, void *dev_id,
 typedef irqreturn_t(*handler_fn_t) (s32 irq, void *dev_id, struct pt_regs *);
 
 /* Probe and Check if the card is present*/
-int libertas_sbi_probe_card(void *card);
 int libertas_sbi_register_dev(wlan_private * priv);
 int libertas_sbi_unregister_dev(wlan_private *);
 int libertas_sbi_disable_host_int(wlan_private * priv);

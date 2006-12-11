@@ -47,11 +47,6 @@ Change log:
 #include "wlan_dev.h"
 #include "if_usb.h"
 
-/* Context definition for Interrupt simulation */
-#define TX_SUCCESS	1
-#define RX_SUCCESS	2
-#define TX_FAILURE	-1
-
 #define MESSAGE_HEADER_LEN	4
 
 static usb_notifier_fn_add wlan_card_add_cb = NULL;

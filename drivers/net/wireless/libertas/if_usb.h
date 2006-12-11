@@ -67,13 +67,8 @@ struct usb_card_rec {
 	struct net_device *eth_dev;
 	struct usb_device *udev;
 	struct urb *rx_urb, *tx_urb;
-	u16 irq;
-	u32 port;
-	u8 flag;
-	u16 host_int_mask;
 	void *(*add) (struct usb_card_rec * card);
 	int (*remove) (struct usb_card_rec * card);
-	void (*user_isr) (int, void *, struct pt_regs *);
 	void *priv;
 
 	int bulk_in_size;
@@ -84,7 +79,6 @@ struct usb_card_rec {
 	u8 bulk_out_endpointAddr;
 
 	u8 CRC_OK;
-	u8 SendNextBlk;
 	u32 FWSeqNum;
 	u32 LastSeqNum;
 	u32 TotalBytes;

@@ -200,25 +200,6 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	udev = interface_to_usbdev(intf);
 
-	/* Check probe is for our device */
-	for (i = 0; if_usb_table[i].idVendor; i++) {
-		if (udev->descriptor.idVendor == if_usb_table[i].idVendor &&
-		    udev->descriptor.idProduct == if_usb_table[i].idProduct) {
-			dprintk(1, "VID/PID = %X/%X, Boot2 version = %X\n",
-			udev->descriptor.idVendor, udev->descriptor.idProduct,
-			udev->descriptor.bcdDevice);
-			break;
-		}
-	}
-
-	if (!if_usb_table[i].idVendor) {
-		dprintk(1, "Discard the Probe request\n");
-		dprintk(1, "VID = 0x%X PID = 0x%X\n",
-		       udev->descriptor.idVendor, udev->descriptor.idProduct);
-		LEAVE();
-		return -ENODEV;
-	}
-
 	usb_cardp = kzalloc(sizeof(struct usb_card_rec), GFP_KERNEL);
 	if (!usb_cardp) {
 		printk(KERN_ERR "Out of memory allocating private data.\n");

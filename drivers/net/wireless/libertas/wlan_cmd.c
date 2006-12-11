@@ -1753,8 +1753,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	libertas_queue_cmd(Adapter, CmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
-	libertas_sbi_reenable_host_interrupt(priv, 0x00);
-
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
 		dprintk(1, "PREP_CMD: Wait for CMD response\n");
 		wait_event_interruptible(CmdNode->cmdwait_q,

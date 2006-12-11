@@ -595,7 +595,7 @@ static void if_usb_receive(struct urb *urb)
 		       priv->wlan_dev.upld_len);
 
 		kfree_skb(skb);
-		libertas_interrupt(priv);
+		libertas_interrupt(priv->wlan_dev.netdev);
 		spin_unlock(&priv->adapter->driver_lock);
 
 		dprintk(1, "Wake up main thread to handle cmd response\n");
@@ -614,7 +614,7 @@ static void if_usb_receive(struct urb *urb)
 		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
 		usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
-		libertas_interrupt(priv);
+		libertas_interrupt(priv->wlan_dev.netdev);
 		spin_unlock(&priv->adapter->driver_lock);
 		goto rx_exit;
 

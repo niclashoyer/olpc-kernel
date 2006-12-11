@@ -104,18 +104,6 @@ static struct usb_driver if_usb_driver = {
 MODULE_DEVICE_TABLE(usb, if_usb_table);
 
 /** 
- *  @brief  Interrupt handler
- *  @param priv         pointer to wlan_private
- *  @param flag   	flag
- *  @param context  	context parameter
- *  @return 	   	N/A
- */
-static void if_usb_interrupt(wlan_private * priv, u8 flags, int context)
-{
-	libertas_interrupt(priv->wlan_dev.netdev);
-}
-
-/** 
  *  @brief  call back function to handle the status of the URB
  *  @param urb 		pointer to urb structure
  *  @return 	   	N/A
@@ -607,7 +595,7 @@ static void if_usb_receive(struct urb *urb)
 		       priv->wlan_dev.upld_len);
 
 		kfree_skb(skb);
-		if_usb_interrupt(priv, HIS_CmdUpLdRdy, RX_SUCCESS);
+		libertas_interrupt(priv);
 		spin_unlock(&priv->adapter->driver_lock);
 
 		dprintk(1, "Wake up main thread to handle cmd response\n");
@@ -626,7 +614,7 @@ static void if_usb_receive(struct urb *urb)
 		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
 		usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
-		if_usb_interrupt(priv, HIS_CardEvent, RX_SUCCESS);
+		libertas_interrupt(priv);
 		spin_unlock(&priv->adapter->driver_lock);
 		goto rx_exit;
 

@@ -394,25 +394,6 @@ static int get_active_data_rates(wlan_adapter * Adapter,
 }
 
 /** 
- *  @brief Commit handler: called after a bunch of SET operations
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_config_commit(struct net_device *dev,
-			      struct iw_request_info *info,
-			      char *cwrq, char *extra)
-{
-	ENTER();
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief Get protocol name 
  *   
  *  @param dev                  A pointer to net_device structure
@@ -3091,7 +3072,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
  * iwconfig settable callbacks 
  */
 static const iw_handler wlan_handler[] = {
-	(iw_handler) wlan_config_commit,	/* SIOCSIWCOMMIT */
+	(iw_handler) NULL,	/* SIOCSIWCOMMIT */
 	(iw_handler) wlan_get_name,	/* SIOCGIWNAME */
 	(iw_handler) NULL,	/* SIOCSIWNWID */
 	(iw_handler) NULL,	/* SIOCGIWNWID */

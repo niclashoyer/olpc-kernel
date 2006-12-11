@@ -890,6 +890,8 @@ static int wlan_service_main_thread(void *data)
 	}
 
 	del_timer(&Adapter->command_timer);
+	Adapter->is_cmd_pending = 0;
+	wake_up_all(&Adapter->cmd_pending);
 	wlan_deactivate_thread(thread);
 
 	LEAVE();

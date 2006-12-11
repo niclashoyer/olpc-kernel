@@ -670,16 +670,6 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 	return ret;
 }
 
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
- */
-int libertas_sbi_reenable_host_interrupt(wlan_private * priv, u8 bits)
-{
-	return WLAN_STATUS_SUCCESS;
-}
-
 /* called with adapter->driver_lock held */
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {

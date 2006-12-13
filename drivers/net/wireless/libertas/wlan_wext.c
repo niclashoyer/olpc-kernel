@@ -1231,12 +1231,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 * { cmd, set_args, get_args, name } 
 	 */
 	{
-	 WLANCISDUMP,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_BYTE | 512,
-	 "getcis"},
-
-	{
 	 WLANSCAN_TYPE,
 	 IW_PRIV_TYPE_CHAR | 8,
 	 IW_PRIV_TYPE_CHAR | 8,

@@ -461,9 +461,6 @@ struct _wlan_adapter {
 	struct wlan_802_11d_state State11D;
 
 	/**	MISCELLANEOUS */
-	/* Card Information Structure */
-	u8 CisInfoBuf[512];
-	u16 CisInfoLen;
 	u8 *pRdeeprom;
 	struct wlan_offset_value OffsetValue;
 

@@ -37,7 +37,6 @@ Change log:
 #define	WLANIOCTL			SIOCIWFIRSTPRIV
 
 #define WLANSETWPAIE			(WLANIOCTL + 0)
-#define WLANCISDUMP 			(WLANIOCTL + 1)
 #define MAX_EEPROM_DATA     			256
 
 #define WLAN_SETINT_GETINT		(WLANIOCTL + 7)

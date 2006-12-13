@@ -1261,33 +1261,6 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 }
 
 /**
- *  @brief Read the CIS Table
- *  @param priv                 A pointer to wlan_private structure
- *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_do_getcis_ioctl(wlan_private * priv, struct ifreq *req)
-{
-	int ret = WLAN_STATUS_SUCCESS;
-	struct iwreq *wrq = (struct iwreq *)req;
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	if (wrq->u.data.pointer) {
-		if (copy_to_user(wrq->u.data.pointer, Adapter->CisInfoBuf,
-				 Adapter->CisInfoLen)) {
-			dprintk(1, "Copy to user failed\n");
-			return -EFAULT;
-		}
-		wrq->u.data.length = Adapter->CisInfoLen;
-	}
-
-	LEAVE();
-	return ret;
-}
-
-/**
  *  @brief Set scan type
  *
  *  @param priv		A pointer to wlan_private structure
@@ -2269,10 +2242,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 	dprintk(1, "libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
-	case WLANCISDUMP:	/* Read CIS Table  */
-		ret = wlan_do_getcis_ioctl(priv, req);
-		break;
-
 	case WLANSCAN_TYPE:
 		dprintk(1, "Scan Type Ioctl\n");
 		ret = wlan_scan_type_ioctl(priv, wrq);

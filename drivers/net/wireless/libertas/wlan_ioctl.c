@@ -2247,13 +2247,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		ret = wlan_scan_type_ioctl(priv, wrq);
 		break;
 
-	/* FIXME: this really should be handled by wireless extensions
-		  already, so it can probably be dropped here. */
-	case SIOCSIWENCODE:	/* set encoding token & mode for WPA */
-		ret = wlan_set_encode(dev, NULL, &(wrq->u.data),
-				      wrq->u.data.pointer);
-		break;
-
 	case WLAN_SETNONE_GETNONE:	/* set WPA mode on/off ioctl #20 */
 		switch (wrq->u.data.flags) {
 		case WLANDEAUTH:

@@ -2260,7 +2260,7 @@ static void disable_wep(struct assoc_request *assoc_req)
  *  @param extra		A pointer to extra data buf
  *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
  */
-int wlan_set_encode(struct net_device *dev,
+static int wlan_set_encode(struct net_device *dev,
 		    struct iw_request_info *info,
 		    struct iw_point *dwrq, char *extra)
 {

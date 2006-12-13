@@ -226,9 +226,6 @@ typedef struct _wlan_ioctl_adhoc_key_info {
 extern struct iw_handler_def libertas_handler_def;
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 int wlan_radio_ioctl(wlan_private * priv, u8 option);
-/* this one should not be needed in do_ioctl */
-int wlan_set_encode(struct net_device *dev, struct iw_request_info *info,
-			   struct iw_point *dwrq, char *extra);
 
 /** BCA TIME SHARE */
 typedef struct _wlan_ioctl_bca_timeshare_config {

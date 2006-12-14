@@ -51,18 +51,6 @@ extern struct ethtool_ops libertas_ethtool_ops;
 #define MAX_EXTENDED_SCAN_BSSID_LIST    MAX_BSSID_PER_CHANNEL * \
 						MRVDRV_MAX_CHANNEL_SIZE + 1
 
-#if 0
-typedef struct _PER_CHANNEL_BSSID_LIST_DATA {
-	u8 ucStart;
-	u8 ucNumEntry;
-} PER_CHANNEL_BSSID_LIST_DATA, *PPER_CHANNEL_BSSID_LIST_DATA;
-
-typedef struct _MRV_BSSID_IE_LIST {
-	struct WLAN_802_11_FIXED_IEs FixedIE;
-	u8 VariableIE[MRVDRV_SCAN_LIST_VAR_IE_SPACE];
-} MRV_BSSID_IE_LIST, *PMRV_BSSID_IE_LIST;
-#endif
-
 #define	MAX_REGION_CHANNEL_NUM	2
 
 /** Chan-Freq-TxPower mapping table*/

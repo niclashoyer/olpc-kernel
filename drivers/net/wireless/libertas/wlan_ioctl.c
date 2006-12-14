@@ -19,19 +19,6 @@
   *
   */
 
-/*
- * Editor's comment:
- *
- * This whole file is a total mess, the author needs some education
- * about ioctl handling.
- *
- * For now it probably needs to stay in order not to break existing
- * tools, but we need to come up with some proper replacement for
- * those calls that are actually needed.
- *
- * 	-arnd
- */
-
 #include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/if.h>

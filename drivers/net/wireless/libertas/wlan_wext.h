@@ -179,24 +179,8 @@ Change log:
 #define SKIP_TYPE_SIZE			(SKIP_TYPE + SKIP_SIZE)
 #define SKIP_TYPE_ACTION		(SKIP_TYPE + SKIP_ACTION)
 
-/** wlan_ioctl */
-typedef struct _wlan_ioctl {
-	/** Command ID */
-	u16 command;
-	/** data length */
-	u16 len;
-	/** data pointer */
-	u8 *data;
-} wlan_ioctl;
-
-/** wlan_ioctl_rfantenna */
-typedef struct _wlan_ioctl_rfantenna {
-	u16 Action;
-	u16 AntennaMode;
-} wlan_ioctl_rfantenna;
-
 /** wlan_ioctl_regrdwr */
-typedef struct _wlan_ioctl_regrdwr {
+struct wlan_ioctl_regrdwr {
 	/** Which register to access */
 	u16 WhichReg;
 	/** Read or Write */
@@ -204,46 +188,10 @@ typedef struct _wlan_ioctl_regrdwr {
 	u32 Offset;
 	u16 NOB;
 	u32 Value;
-} wlan_ioctl_regrdwr;
-
-/** wlan_ioctl_rdeeprom */
-typedef struct _wlan_ioctl_rdeeprom {
-	u16 WhichReg;
-	u16 Action;
-	u16 Offset;
-	u16 NOB;
-	u8 Value;
-} wlan_ioctl_rdeeprom;
-
-/** wlan_ioctl_adhoc_key_info */
-typedef struct _wlan_ioctl_adhoc_key_info {
-	u16 action;
-	u8 key[16];
-	u8 tkiptxmickey[16];
-	u8 tkiprxmickey[16];
-} wlan_ioctl_adhoc_key_info;
+};
 
 extern struct iw_handler_def libertas_handler_def;
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int i);
 int wlan_radio_ioctl(wlan_private * priv, u8 option);
-
-/** BCA TIME SHARE */
-typedef struct _wlan_ioctl_bca_timeshare_config {
-	/** ACT_GET/ACT_SET */
-	u16 Action;
-	/** Type: WLAN, BT */
-	u16 TrafficType;
-	/** Interval: 20msec - 60000msec */
-	u32 TimeShareInterval;
-	/** PTA arbiter time in msec */
-	u32 BTTime;
-} __attribute__ ((packed)) wlan_ioctl_bca_timeshare_config,
-    *pwlan_ioctl_bca_timeshare_config;
-
-typedef struct _wlan_ioctl_reassociation_info {
-	u8 CurrentBSSID[6];
-	u8 DesiredBSSID[6];
-	char DesiredSSID[IW_ESSID_MAX_SIZE + 1];
-} __attribute__ ((packed)) wlan_ioctl_reassociation_info;
 
 #endif				/* _WLAN_WEXT_H_ */

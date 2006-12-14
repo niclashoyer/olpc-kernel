@@ -910,7 +910,6 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
 		dprintk(1, "URB submission is failed\n");
-		libertas_sbi_unregister();
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}

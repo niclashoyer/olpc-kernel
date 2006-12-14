@@ -85,10 +85,6 @@ enum mv_sd_type {
 typedef wlan_private *(*wlan_notifier_fn_add) (void *dev_id);
 typedef int (*wlan_notifier_fn_remove) (void *dev_id);
 
-typedef irqreturn_t(*isr_notifier_fn_t) (s32 irq, void *dev_id,
-					 struct pt_regs * reg);
-typedef irqreturn_t(*handler_fn_t) (s32 irq, void *dev_id, struct pt_regs *);
-
 /* Probe and Check if the card is present*/
 int libertas_sbi_register_dev(wlan_private * priv);
 int libertas_sbi_unregister_dev(wlan_private *);
@@ -105,17 +101,5 @@ wlan_private *libertas_sbi_get_priv(void *card);
 int libertas_sbi_suspend(wlan_private *);
 int libertas_sbi_resume(wlan_private *);
 #endif
-
-int libertas_sbi_get_cis_info(wlan_private * priv);
-
-static inline u32 libertas_get_utimeofday(void)
-{
-	struct timeval t;
-	u32 ut;
-
-	do_gettimeofday(&t);
-	ut = (u32) t.tv_sec * 1000000 + ((u32) t.tv_usec);
-	return ut;
-}
 
 #endif				/* _SBI_H */

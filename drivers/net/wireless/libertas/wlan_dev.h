@@ -218,7 +218,7 @@ struct _wlan_private {
 	/** thread to service interrupts */
 	struct wlan_thread MainThread;
 
-	struct work_struct assoc_work;
+	struct delayed_work assoc_work;
 	struct workqueue_struct *assoc_thread;
 
 #ifdef REASSOCIATION

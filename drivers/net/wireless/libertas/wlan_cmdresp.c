@@ -787,7 +787,9 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 				  struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_ioctl_regrdwr *pBuf = (wlan_ioctl_regrdwr *) Adapter->pRdeeprom;
+	struct wlan_ioctl_regrdwr *pBuf;
+	pBuf = (struct wlan_ioctl_regrdwr *) Adapter->pRdeeprom;
+
 	dprintk(1, "eeprom read len=%x\n",
 	       le16_to_cpu(resp->params.rdeeprom.ByteCount));
 	if (pBuf->NOB < le16_to_cpu(resp->params.rdeeprom.ByteCount)) {

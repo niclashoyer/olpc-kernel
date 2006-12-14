@@ -49,7 +49,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 {
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
-	wlan_ioctl_regrdwr regctrl;
+	struct wlan_ioctl_regrdwr regctrl;
 	char *ptr;
 	int ret;
 
@@ -91,7 +91,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 	ptr = (char *)Adapter->pRdeeprom;
 
 	/* skip the command header, but include the "Value" u32 variable */
-	ptr = ptr + sizeof(wlan_ioctl_regrdwr) - 4;
+	ptr = ptr + sizeof(struct wlan_ioctl_regrdwr) - 4;
 
 	/*
 	 * Return the result back to the user

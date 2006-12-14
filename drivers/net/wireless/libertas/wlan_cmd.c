@@ -1056,7 +1056,7 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
 					 struct HostCmd_DS_COMMAND *cmd,
 					 int cmd_action, void *pdata_buf)
 {
-	wlan_ioctl_regrdwr *ea = pdata_buf;
+	struct wlan_ioctl_regrdwr *ea = pdata_buf;
 
 	ENTER();
 

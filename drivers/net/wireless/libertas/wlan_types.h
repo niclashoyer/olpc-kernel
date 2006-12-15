@@ -273,7 +273,7 @@ struct MrvlIEtypes_RsnParamSet {
 
 struct MrvlIEtypes_TsfTimestamp {
 	struct MrvlIEtypesHeader Header;
-	u64 tsfTable[1];
+	__le64 tsfTable[1];
 } __attribute__ ((packed));
 
 /**  Local Power Capability */

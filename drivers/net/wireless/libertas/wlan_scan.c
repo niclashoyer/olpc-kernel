@@ -1606,7 +1606,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	 * if there's either commands in the queue or one being 
 	 * processed return -EAGAIN for iwlist to retry later. 
 	 */
-	if (Adapter->is_cmd_pending)
+    if (!Adapter->CurCmd && list_empty(&Adapter->CmdPendingQ))
 		return -EAGAIN;
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)

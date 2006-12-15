@@ -159,7 +159,7 @@ struct wlan_ioctl_user_scan_cfg {
      *  @brief Variable number (fixed maximum) of channels to scan up
      */
 	struct wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
-} __attribute__ ((packed));
+};
 
 /**
  *  @brief Structure used to store information for each beacon/probe response
@@ -193,7 +193,7 @@ struct bss_descriptor {
 	struct IEEEtypes_CapInfo Cap;
 	u8 DataRates[WLAN_SUPPORTED_RATES];
 
-	u64 networkTSF;		//!< TSF timestamp from the current firmware TSF
+	__le64 networkTSF;		//!< TSF timestamp from the current firmware TSF
 
 	struct IEEEtypes_CountryInfoFullSet CountryInfo;
 

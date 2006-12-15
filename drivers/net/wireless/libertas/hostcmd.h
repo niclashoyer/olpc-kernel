@@ -770,7 +770,7 @@ struct HostCmd_TX_RATE_QUERY {
 } __attribute__ ((packed));
 
 struct HostCmd_DS_GET_TSF {
-	u64 TsfValue;
+	__le64 TsfValue;
 } __attribute__ ((packed));
 
 /* HostCmd_CMD_BT_ACCESS */

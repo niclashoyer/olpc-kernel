@@ -839,9 +839,7 @@ int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
 {
 	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
-	cmd->Size =
-	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_AD_HOC_STOP)
-			     + S_DS_GEN);
+	cmd->Size = cpu_to_le16(S_DS_GEN);
 
 	return WLAN_STATUS_SUCCESS;
 }

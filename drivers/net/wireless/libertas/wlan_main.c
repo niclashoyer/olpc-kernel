@@ -1093,6 +1093,7 @@ static int wlan_remove_card(void *card)
 	struct net_device *dev;
 	struct net_device *mesh_dev;
 	union iwreq_data wrqu;
+	int i;
 
 	ENTER();
 
@@ -1111,6 +1112,7 @@ static int wlan_remove_card(void *card)
 	dev = priv->wlan_dev.netdev;
 	mesh_dev = priv->mesh_dev;
 
+	netif_stop_queue(mesh_dev);
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
 
@@ -1148,10 +1150,19 @@ static int wlan_remove_card(void *card)
 
 	dprintk(1, "Free Adapter\n");
 	libertas_free_adapter(priv);
+	
+	for (i = 0; i<libertas_found; i++) {
+		if (libertas_devs[i]==priv->wlan_dev.netdev) {
+			libertas_devs[i] = libertas_devs[--libertas_found];
+			libertas_devs[libertas_found] = NULL ;
+			break ;
+		}
+	}
 
 	dprintk(1, "Unregister finish\n");
 
 	priv->wlan_dev.netdev = NULL;
+	priv->mesh_dev = NULL ;
 	free_netdev(mesh_dev);
 	free_netdev(dev);
 	wlanpriv = NULL;

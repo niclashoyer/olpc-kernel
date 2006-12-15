@@ -1751,6 +1751,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	CmdNode->CmdWaitQWoken = 0;
 
 	libertas_queue_cmd(Adapter, CmdNode, 1);
+	Adapter->is_cmd_pending = 1;
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
@@ -1766,7 +1767,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		Adapter->CurCmdRetCode = 0;
 		ret = WLAN_STATUS_FAILURE;
 	}
-	Adapter->is_cmd_pending = 1;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 done:

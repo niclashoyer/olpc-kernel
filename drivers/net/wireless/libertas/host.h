@@ -458,6 +458,8 @@ enum HostCmd_CMD_MESH_ACCESS_OPTS {
 	HostCmd_ACT_MESH_GET_TTL = 1,
 	HostCmd_ACT_MESH_SET_TTL,
 	HostCmd_ACT_MESH_GET_STATS,
+	HostCmd_ACT_MESH_GET_MPP,
+	HostCmd_ACT_MESH_SET_MPP,
 };
 
 /** Card Event definition */

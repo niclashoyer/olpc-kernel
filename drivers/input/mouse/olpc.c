@@ -344,10 +344,7 @@ static void olpc_switch_mode_0 (void *p)
 
 	ret = ps2_command(ps2dev, NULL, 0xF5);
 	if (ret) {
-		/* Wait 100ms, then continue. */
-		queue_delayed_work(kpsmoused_wq, &priv->modeswitch_work_1, msecs_to_jiffies(100));
-			return;
-		}
+		/* XXX: if this ever fails, we need to do a full reset! */
 		printk(KERN_WARNING __FILE__ ": Disable failed for switch to %d. (%d) [%lu]\n", pending_mode, ret, jiffies);
 	}
 }

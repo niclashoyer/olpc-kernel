@@ -346,7 +346,11 @@ static void olpc_switch_mode_0 (void *p)
 	if (ret) {
 		/* XXX: if this ever fails, we need to do a full reset! */
 		printk(KERN_WARNING __FILE__ ": Disable failed for switch to %d. (%d) [%lu]\n", pending_mode, ret, jiffies);
+		return;
 	}
+
+	/* Wait 20ms, then continue. */
+	queue_delayed_work(kpsmoused_wq, &priv->modeswitch_work_1, HZ/10);
 }
 
 static void olpc_switch_mode_1 (void *p)

@@ -166,8 +166,8 @@ static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 	    psmouse->packet[0] != OLPC_PKT_GS)
 		goto out;
 
-	/* Bytes 2 - 9 should have 0 in the highest bit */
-	if (psmouse->pktcnt >= 2 && psmouse->pktcnt <= 9 &&
+	/* Bytes 2 - 6 should have 0 in the highest bit */
+	if (psmouse->pktcnt >= 2 && psmouse->pktcnt <= 6 &&
 			(psmouse->packet[psmouse->pktcnt - 1] & 0x80))
 		goto out;
 

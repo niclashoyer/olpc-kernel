@@ -405,18 +405,6 @@ struct HostCmd_DS_802_11_GET_STAT {
 	u32 WEPUndecryptable;
 };
 
-/* HostCmd_DS_802_11_AD_HOC_STOP */
-/* wtf?  -- pjones */
-struct HostCmd_DS_802_11_AD_HOC_STOP {
-
-};
-
-/* HostCmd_DS_802_11_BEACON_STOP */
-/* wtf?  -- pjones */
-struct HostCmd_DS_802_11_BEACON_STOP {
-
-};
-
 /* HostCmd_CMD_802_11_SNMP_MIB */
 struct HostCmd_DS_802_11_SNMP_MIB {
 	u16 QueryType;
@@ -770,7 +758,7 @@ struct HostCmd_TX_RATE_QUERY {
 } __attribute__ ((packed));
 
 struct HostCmd_DS_GET_TSF {
-	u64 TsfValue;
+	__le64 TsfValue;
 } __attribute__ ((packed));
 
 /* HostCmd_CMD_BT_ACCESS */
@@ -845,14 +833,12 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_DS_802_11_RSSI rssi;
 		struct HostCmd_DS_802_11_RSSI_RSP rssirsp;
 		struct HostCmd_DS_802_11_DISASSOCIATE dassociate;
-		struct HostCmd_DS_802_11_AD_HOC_STOP adhoc_stop;
 		struct HostCmd_DS_802_11_MAC_ADDRESS macadd;
 		struct HostCmd_DS_802_11_ENABLE_RSN enbrsn;
 		struct HostCmd_DS_802_11_KEY_MATERIAL keymaterial;
 		struct HostCmd_DS_MAC_REG_ACCESS macreg;
 		struct HostCmd_DS_BBP_REG_ACCESS bbpreg;
 		struct HostCmd_DS_RF_REG_ACCESS rfreg;
-		struct HostCmd_DS_802_11_BEACON_STOP beacon_stop;
 		struct HostCmd_DS_802_11_EEPROM_ACCESS rdeeprom;
 
 		struct HostCmd_DS_802_11D_DOMAIN_INFO domaininfo;

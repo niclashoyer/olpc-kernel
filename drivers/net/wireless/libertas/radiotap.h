@@ -19,16 +19,6 @@
 
 #include <net/ieee80211_radiotap.h>
 
-/* XXX: move to net/ieee_80211_radiotap.h, this are from the new header file */
-/* For IEEE80211_RADIOTAP_RX_FLAGS */
-#define	IEEE80211_RADIOTAP_F_RX_BADFCS	0x0001	/* frame failed crc check */
-
-/* For IEEE80211_RADIOTAP_TX_FLAGS */
-#define	IEEE80211_RADIOTAP_F_TX_FAIL	0x0001	/* failed due to excessive 
-						 * retries */
-#define	IEEE80211_RADIOTAP_F_TX_CTS	0x0002	/* used cts 'protection' */
-#define	IEEE80211_RADIOTAP_F_TX_RTS	0x0004	/* used rts/cts handshake */
-
 struct IEEE80211_Hdr {
 	u16 FrameControl;
 	u16 DurationID;

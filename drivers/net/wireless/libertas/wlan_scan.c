@@ -1433,7 +1433,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	wlan_scan_networks(priv, NULL);
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
-	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
 
 	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
 	if (i < 0) {
@@ -1528,7 +1528,7 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	wlan_scan_networks(priv, &scanCfg);
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
-	wait_event_interruptible(Adapter->cmd_pending, !Adapter->is_cmd_pending);
+	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1561,7 +1561,7 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	if (priv->adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(priv->adapter->cmd_pending,
-		!priv->adapter->is_cmd_pending);
+		!priv->adapter->nr_cmd_pending);
 
 	LEAVE();
 	return WLAN_STATUS_SUCCESS;
@@ -1606,7 +1606,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	 * if there's either commands in the queue or one being 
 	 * processed return -EAGAIN for iwlist to retry later. 
 	 */
-    if (!Adapter->CurCmd && list_empty(&Adapter->CmdPendingQ))
+    if (Adapter->nr_cmd_pending)
 		return -EAGAIN;
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)

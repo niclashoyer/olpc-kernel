@@ -1751,7 +1751,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	CmdNode->CmdWaitQWoken = 0;
 
 	libertas_queue_cmd(Adapter, CmdNode, 1);
-	Adapter->is_cmd_pending = 1;
+	Adapter->nr_cmd_pending++;
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {

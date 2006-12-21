@@ -1094,6 +1094,7 @@ err_create_file:
 err_init_fw:
 	libertas_sbi_unregister_dev(priv);
 err_registerdev:
+	destroy_workqueue(priv->assoc_thread);
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
 	wlan_terminate_thread(&priv->MainThread);

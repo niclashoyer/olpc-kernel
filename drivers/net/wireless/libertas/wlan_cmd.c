@@ -1756,6 +1756,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	if (wait_option & HostCmd_OPTION_WAITFORRSP) {
 		dprintk(1, "PREP_CMD: Wait for CMD response\n");
+		might_sleep();
 		wait_event_interruptible(CmdNode->cmdwait_q,
 					 CmdNode->CmdWaitQWoken);
 	}

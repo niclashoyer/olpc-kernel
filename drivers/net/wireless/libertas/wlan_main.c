@@ -230,6 +230,50 @@ static u8 *default_fw_name = "usb8388.bin";
 extern u8 *libertas_fw_name;
 
 /** 
+ * Attributes exported through sysfs 
+ */
+#define to_net_dev(class) container_of(class, struct net_device, class_dev)
+
+/**
+ * @brief Get function for sysfs attribute libertas_mpp 
+ */
+ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
+	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+
+	memset(&mesh_access, 0, sizeof(mesh_access));
+	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
+			HostCmd_CMD_MESH_ACCESS, 
+			HostCmd_ACT_MESH_GET_MPP,
+			HostCmd_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
+
+	return snprintf(buf, 3, "%d\n", mesh_access.data[0]); 
+}
+
+/**
+ * @brief Set function for sysfs attribute libertas_mpp 
+ */
+ssize_t libertas_mpp_set(struct class_device * dev, const char * buf, 
+		size_t count) { 
+	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+
+
+	memset(&mesh_access, 0, sizeof(mesh_access));
+	sscanf(buf, "%d", &(mesh_access.data[0])); 
+	libertas_prepare_and_send_command((to_net_dev(dev))->priv, 
+			HostCmd_CMD_MESH_ACCESS,
+			HostCmd_ACT_MESH_SET_MPP,
+			HostCmd_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
+	return strlen(buf);
+}
+
+/** 
+ * libertas_mpp attribute to be exported per mshX interface
+ * through sysfs (/sys/class/net/mshX/libertas-mpp)
+ */
+static CLASS_DEVICE_ATTR(libertas_mpp, 0644, libertas_mpp_get, 
+		libertas_mpp_set );
+
+/** 
  *  @brief Check if the device can be open and wait if necessary.
  *  
  *  @param dev     A pointer to net_device structure
@@ -860,7 +904,7 @@ static int wlan_service_main_thread(void *data)
 					 * deauth/linkloss event immediately 
 					 * after sleep request, remove this
 					 * after firmware fixes it
-	`				 */
+					 */
 					Adapter->PSState = PS_STATE_AWAKE;
 					printk(KERN_ALERT
 					       "main-thread: ignore PS_SleepConfirm in non-connected state\n");
@@ -1040,10 +1084,14 @@ static wlan_private *wlan_add_card(void *card)
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
 		printk(KERN_ALERT "Failed to register PM callback\n");
 #endif
+	if (class_device_create_file(&(mesh_dev->class_dev), &class_device_attr_libertas_mpp))
+		goto err_create_file;
 
 	LEAVE();
 	return priv;
 
+err_create_file:
+	class_device_remove_file(&(mesh_dev->class_dev), &class_device_attr_libertas_mpp);
 err_init_fw:
 	libertas_sbi_unregister_dev(priv);
 err_registerdev:
@@ -1092,6 +1140,7 @@ static int wlan_remove_card(void *card)
 	struct net_device *dev;
 	struct net_device *mesh_dev;
 	union iwreq_data wrqu;
+	int i;
 
 	ENTER();
 
@@ -1110,11 +1159,13 @@ static int wlan_remove_card(void *card)
 	dev = priv->wlan_dev.netdev;
 	mesh_dev = priv->mesh_dev;
 
+	netif_stop_queue(mesh_dev);
 	netif_stop_queue(priv->wlan_dev.netdev);
 	netif_carrier_off(priv->wlan_dev.netdev);
 
 	wake_pending_cmdnodes(priv);
 
+	class_device_remove_file(&(mesh_dev->class_dev), &class_device_attr_libertas_mpp);
 	unregister_netdev(mesh_dev);
 	unregister_netdev(dev);
 
@@ -1147,10 +1198,19 @@ static int wlan_remove_card(void *card)
 
 	dprintk(1, "Free Adapter\n");
 	libertas_free_adapter(priv);
+	
+	for (i = 0; i<libertas_found; i++) {
+		if (libertas_devs[i]==priv->wlan_dev.netdev) {
+			libertas_devs[i] = libertas_devs[--libertas_found];
+			libertas_devs[libertas_found] = NULL ;
+			break ;
+		}
+	}
 
 	dprintk(1, "Unregister finish\n");
 
 	priv->wlan_dev.netdev = NULL;
+	priv->mesh_dev = NULL ;
 	free_netdev(mesh_dev);
 	free_netdev(dev);
 	wlanpriv = NULL;

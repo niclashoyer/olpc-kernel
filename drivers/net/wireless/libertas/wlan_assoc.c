@@ -507,6 +507,13 @@ dprintk(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 			dprintk(1, "ASSOC: association attempt successful. "
 				"Associated to '%s' (" MAC_FMT ")\n",
 				assoc_req->ssid.Ssid, MAC_ARG(assoc_req->bssid));
+			libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_802_11_RSSI,
+				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
+
+			libertas_prepare_and_send_command(priv,
+				HostCmd_CMD_802_11_GET_LOG,
+				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 		} else {
 			
 			ret = WLAN_STATUS_FAILURE;

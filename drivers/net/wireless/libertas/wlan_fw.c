@@ -48,7 +48,7 @@ Change log:
 char *libertas_fw_name = NULL;
 module_param_named(fw_name, libertas_fw_name, charp, 0644);
 
-unsigned int libertas_debug = 1;
+unsigned int libertas_debug = 0;
 module_param(libertas_debug, int, 0);
 
 /**

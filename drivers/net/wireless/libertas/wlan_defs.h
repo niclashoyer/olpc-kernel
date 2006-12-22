@@ -120,6 +120,9 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 {
 	int i = 0;
 
+	if (!libertas_debug)
+		return;
+
 	printk(KERN_DEBUG "%s: ", prompt);
 	for (i = 1; i <= len; i++) {
 		printk("%02x ", (u8) * buf);

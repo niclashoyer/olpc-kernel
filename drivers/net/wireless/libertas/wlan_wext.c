@@ -1692,12 +1692,12 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	};
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
 	u32 rssi_qual;
 	u32 tx_qual;
 	u32 quality = 0;
 	int stats_valid = 0;
 	u8 rssi;
+	u32 tx_retries;
 
 	ENTER();
 
@@ -1705,13 +1705,6 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	/* If we're not associated, all quality values are meaningless */
 	if (Adapter->MediaConnectStatus != WlanMediaStateConnected)
-		goto out;
-
-	/* send RSSI command to get beacon RSSI/NF, valid only if associated */
-	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_RSSI,
-				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
-	if (ret)
 		goto out;
 
 	/* Quality by RSSI */
@@ -1746,36 +1739,38 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	/* Quality by TX errors */
 	priv->wstats.discard.retries = priv->stats.tx_errors;
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_GET_LOG,
-				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
-	if (!ret) {
-		u32 tx_retries = Adapter->LogMsg.retry;
 
-		if (tx_retries > 75)
-			tx_qual = (90 - tx_retries) * POOR / 15;
-		else if (tx_retries > 70)
-			tx_qual = (75 - tx_retries) * (FAIR - POOR) / 5 + POOR;
-		else if (tx_retries > 65)
-			tx_qual = (70 - tx_retries) * (GOOD - FAIR) / 5 + FAIR;
-		else if (tx_retries > 50)
-			tx_qual = (65 - tx_retries) * (VERY_GOOD - GOOD) /
-			    15 + GOOD;
-		else
-			tx_qual = (50 - tx_retries) *
-			    (PERFECT - VERY_GOOD) / 50 + VERY_GOOD;
-		quality = min(quality, tx_qual);
+	tx_retries = Adapter->LogMsg.retry;
 
-		priv->wstats.discard.code = Adapter->LogMsg.wepundecryptable;
-		priv->wstats.discard.fragment = Adapter->LogMsg.fcserror;
-		priv->wstats.discard.retries = tx_retries;
-		priv->wstats.discard.misc = Adapter->LogMsg.ackfailure;
-	}
+	if (tx_retries > 75)
+		tx_qual = (90 - tx_retries) * POOR / 15;
+	else if (tx_retries > 70)
+		tx_qual = (75 - tx_retries) * (FAIR - POOR) / 5 + POOR;
+	else if (tx_retries > 65)
+		tx_qual = (70 - tx_retries) * (GOOD - FAIR) / 5 + FAIR;
+	else if (tx_retries > 50)
+		tx_qual = (65 - tx_retries) * (VERY_GOOD - GOOD) /
+		    15 + GOOD;
+	else
+		tx_qual = (50 - tx_retries) *
+		    (PERFECT - VERY_GOOD) / 50 + VERY_GOOD;
+	quality = min(quality, tx_qual);
+
+	priv->wstats.discard.code = Adapter->LogMsg.wepundecryptable;
+	priv->wstats.discard.fragment = Adapter->LogMsg.fcserror;
+	priv->wstats.discard.retries = tx_retries;
+	priv->wstats.discard.misc = Adapter->LogMsg.ackfailure;
 
 	/* Calculate quality */
 	priv->wstats.qual.qual = max(quality, (u32)100);
 	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED | IW_QUAL_DBM;
 	stats_valid = 1;
 
+	/* update stats asynchronously for future calls */
+	libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RSSI, 0, 
+					0, 0, NULL);
+	libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_GET_LOG, 0,
+					0, 0, NULL);
 out:
 	if (!stats_valid) {
 		priv->wstats.miss.beacon = 0;

@@ -112,7 +112,6 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 	wlan_private *priv = (wlan_private *) (urb->context);
 	wlan_adapter *adapter = priv->adapter;
 	struct net_device *dev = priv->wlan_dev.netdev;
-	struct usb_card_rec *cardp = priv->wlan_dev.card;
 
 	/* handle the transmission complete validations */
 
@@ -130,8 +129,6 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
 			netif_wake_queue(dev);
 	}
-
-	cardp->BootCMDACK = 1;
 
 	return;
 }
@@ -453,6 +450,7 @@ rx_ret:
 	return ret;
 }
 
+struct BootCMDRespStr bootcmdresp;
 
 static void if_usb_receive_fwload(struct urb *urb)
 {
@@ -467,6 +465,30 @@ static void if_usb_receive_fwload(struct urb *urb)
 	if (urb->status) {
 		dprintk(1, "URB Status is failed during fw load\n");
 		kfree_skb(skb);
+		return;
+	}
+
+	if (cardp->BootCMDResp == 0) {
+		memcpy (&bootcmdresp, skb->data + IPFIELD_ALIGN_OFFSET,
+			sizeof(bootcmdresp));
+		if (bootcmdresp.u32MagicNumber != BOOT_CMD_MAGIC_NUMBER) {
+			printk(KERN_INFO
+				"boot cmd response wrong magic number (0x%x)\n",
+				bootcmdresp.u32MagicNumber);
+		} else if (bootcmdresp.u8CMD_Tag != BOOT_CMD_FW_BY_USB) {
+			printk(KERN_INFO
+				"boot cmd response cmd_tag error (%d)\n",
+				bootcmdresp.u8CMD_Tag);
+		} else if (bootcmdresp.u8Result != BOOT_CMD_RESP_OK) {
+			printk(KERN_INFO
+				"boot cmd response result error (%d)\n",
+				bootcmdresp.u8Result);
+		} else {
+			cardp->BootCMDResp = 1;
+			dprintk(1, "Received valid boot command response\n");
+		}
+		kfree_skb(skb);
+		if_usb_submit_rx_urb_fwload(priv);
 		return;
 	}
 
@@ -875,16 +897,29 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 
 	ENTER();
 
-#ifdef SUPPORT_BOOT_COMMAND
-	/* Issue Boot command = 1, Boot from Download-FW */
-	if_usb_issue_boot_command(priv, BOOT_CMD_FW_BY_USB);
-#endif
-
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
 		dprintk(1, "URB submission is failed\n");
 		LEAVE();
 		return WLAN_STATUS_FAILURE;
 	}
+
+#ifdef SUPPORT_BOOT_COMMAND
+	cardp->BootCMDResp = 0;
+	do {
+		int j = 0;
+		i++;
+		/* Issue Boot command = 1, Boot from Download-FW */
+		if_usb_issue_boot_command(priv, BOOT_CMD_FW_BY_USB);
+		/* wait for command response */
+		do {
+			j++;
+			msleep_interruptible(100);
+		} while (cardp->BootCMDResp == 0 && j < 10);
+	} while (cardp->BootCMDResp == 0 && i < 5);
+
+	if (cardp->BootCMDResp == 0)
+		return WLAN_STATUS_FAILURE;
+#endif
 
 restart:
 	i = 0;

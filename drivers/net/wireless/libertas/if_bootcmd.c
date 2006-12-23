@@ -55,8 +55,8 @@ extern struct BootCMDStr	sBootCMD;
  */
 int if_usb_issue_boot_command(wlan_private *priv, int iValue)
 {
-	int i = 0;
 	struct usb_card_rec	*cardp = priv->wlan_dev.card;
+	int i;
 
 	/* Prepare Command */
 	sBootCMD.u32MagicNumber = BOOT_CMD_MAGIC_NUMBER;
@@ -66,17 +66,7 @@ int if_usb_issue_boot_command(wlan_private *priv, int iValue)
 	memcpy(cardp->bulk_out_buffer, &sBootCMD, sizeof(struct BootCMDStr));
 
 	/* Issue Command */
-	cardp->BootCMDACK = 0;
-	i = 0;
 	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct BootCMDStr));
-
-	/* Wait for the Reault */
-	do {
-		i ++;
-		msleep_interruptible(100);
-		if (priv->adapter->SurpriseRemoved || i>=20)
-			break;
-	} while (!cardp->BootCMDACK);
 
 	return WLAN_STATUS_SUCCESS;
 }

@@ -90,7 +90,7 @@ struct usb_card_rec {
 
 	u8 rx_urb_recall;
 
-	u8			BootCMDACK;
+	u8 BootCMDResp;
 };
 
 typedef void *(*usb_notifier_fn_add) (struct usb_card_rec *);

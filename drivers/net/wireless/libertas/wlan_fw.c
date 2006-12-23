@@ -415,13 +415,15 @@ static void command_timer_fn(unsigned long data)
 	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;
 	struct CmdCtrlNode *pTempNode;
-	ulong flags;
+	struct HostCmd_DS_COMMAND *cmd;
+	unsigned long flags;
 
 	ENTER();
 
-	printk(KERN_INFO "command_timer_fn fired.\n");
-
 	pTempNode = Adapter->CurCmd;
+	cmd = (struct HostCmd_DS_COMMAND *)pTempNode->BufVirtualAddr;
+
+	printk(KERN_INFO "command_timer_fn fired (%x)\n", cmd->Command);
 
 	if (!Adapter->fw_ready)
 		return;

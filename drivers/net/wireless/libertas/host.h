@@ -156,8 +156,6 @@ Change log:
 
 #define HostCmd_CMD_802_11_INACTIVITY_TIMEOUT    0x0067
 
-#define HostCmd_CMD_802_11_SLEEP_PERIOD          0x0068
-
 #define HostCmd_CMD_802_11_TPC_CFG               0x0072
 #define HostCmd_CMD_802_11_PWR_CFG               0x0073
 
@@ -254,8 +252,6 @@ Change log:
 #define HostCmd_RET_802_11_SLEEP_PARAMS          0x8066
 
 #define HostCmd_RET_802_11_INACTIVITY_TIMEOUT    0x8067
-
-#define HostCmd_RET_802_11_SLEEP_PERIOD          0x8068
 
 #define HostCmd_RET_802_11D_DOMAIN_INFO      (0x8000 |                  \
                                               HostCmd_CMD_802_11D_DOMAIN_INFO)

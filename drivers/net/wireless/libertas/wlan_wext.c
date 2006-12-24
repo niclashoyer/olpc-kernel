@@ -1642,16 +1642,10 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_INT | 16,
 	 "ledgpio"},
 	{
-	 WLAN_SLEEP_PERIOD,
-	 IW_PRIV_TYPE_INT | 16,
-	 IW_PRIV_TYPE_INT | 16,
-	 "sleeppd"},
-	{
 	 WLAN_ADAPT_RATESET,
 	 IW_PRIV_TYPE_INT | 16,
 	 IW_PRIV_TYPE_INT | 16,
 	 "rateadapt"},
-
 	{
 	 WLAN_INACTIVITY_TIMEOUT,
 	 IW_PRIV_TYPE_INT | 16,

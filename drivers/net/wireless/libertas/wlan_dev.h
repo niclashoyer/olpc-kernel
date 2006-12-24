@@ -116,12 +116,6 @@ struct sleep_params {
 	u16 sp_reserved;
 };
 
-/** sleep_period */
-struct sleep_period {
-	u16 period;
-	u16 reserved;
-};
-
 /** Data structure for the Marvell WLAN device */
 typedef struct _wlan_dev {
 	/** device name */
@@ -429,9 +423,6 @@ struct _wlan_adapter {
 
 	/** sleep_params */
 	struct sleep_params sp;
-
-	/** sleep_period (Enhanced Power Save) */
-	struct sleep_period sleep_period;
 
 	/** RF calibration data */
 

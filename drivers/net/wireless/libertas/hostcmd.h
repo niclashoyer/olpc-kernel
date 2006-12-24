@@ -487,15 +487,6 @@ struct HostCmd_DS_802_11_SLEEP_PARAMS {
 	u16 Reserved;
 };
 
-/* HostCmd_DS_802_11_SLEEP_PERIOD */
-struct HostCmd_DS_802_11_SLEEP_PERIOD {
-	/* ACT_GET/ACT_SET */
-	u16 Action;
-
-	/* Sleep Period in msec */
-	u16 Period;
-};
-
 /* HostCmd_DS_802_11_INACTIVITY_TIMEOUT */
 struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT {
 	/* ACT_GET/ACT_SET */
@@ -846,7 +837,6 @@ struct HostCmd_DS_COMMAND {
 
 		struct HostCmd_DS_802_11_SLEEP_PARAMS sleep_params;
 		struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT inactivity_timeout;
-		struct HostCmd_DS_802_11_SLEEP_PERIOD ps_sleeppd;
 		struct HostCmd_DS_802_11_TPC_CFG tpccfg;
 		struct HostCmd_DS_802_11_PWR_CFG pwrcfg;
 		struct HostCmd_DS_802_11_AFC afc;

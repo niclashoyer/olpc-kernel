@@ -149,7 +149,6 @@ Change log:
 #define WLAN_AUTO_FREQ_GET			4
 #define WLAN_LED_GPIO_CTRL			5
 #define WLAN_SCANPROBES 			6
-#define WLAN_SLEEP_PERIOD			7
 #define	WLAN_ADAPT_RATESET			8
 #define	WLAN_INACTIVITY_TIMEOUT			9
 #define WLANSNR					10

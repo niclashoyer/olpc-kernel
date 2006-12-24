@@ -1042,58 +1042,6 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 }
 
 /**
- *  @brief Get/Set sleep period
- *  @param priv                 A pointer to wlan_private structure
- *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
- */
-static int wlan_sleep_period(wlan_private * priv, struct iwreq *wrq)
-{
-	int ret;
-	int data;
-	wlan_adapter *Adapter = priv->adapter;
-	struct HostCmd_DS_802_11_SLEEP_PERIOD sleeppd;
-
-	ENTER();
-
-	if (wrq->u.data.length > 1)
-		return -ENOTSUPP;
-
-	memset(&sleeppd, 0, sizeof(sleeppd));
-	memset(&Adapter->sleep_period, 0, sizeof(struct sleep_period));
-
-	if (wrq->u.data.length == 0) {
-		sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_GET);
-	} else {
-		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int))) {
-			dprintk(1, "Copy from user failed\n");
-			return -EFAULT;
-		}
-
-		/* sleep period is between 0 or 10 ... 60 */
-		if ((data <= 60 && data >= 10) || (data == 0)) {
-			sleeppd.Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
-			sleeppd.Period = data;
-		} else
-			return -EINVAL;
-	}
-
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SLEEP_PERIOD,
-				    0, HostCmd_OPTION_WAITFORRSP,
-				    0, (void *)&sleeppd);
-
-	data = (int)Adapter->sleep_period.period;
-	if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
-		dprintk(1, "Copy to user failed\n");
-		return -EFAULT;
-	}
-	wrq->u.data.length = 1;
-
-	LEAVE();
-	return ret;
-}
-
-/**
  *  @brief Get/Set adapt rate
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
@@ -2840,9 +2788,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 				wrq->u.data.length = gpio->Header.Len;
 			}
-			break;
-		case WLAN_SLEEP_PERIOD:
-			ret = wlan_sleep_period(priv, wrq);
 			break;
 		case WLAN_ADAPT_RATESET:
 			ret = wlan_adapt_rateset(priv, wrq);

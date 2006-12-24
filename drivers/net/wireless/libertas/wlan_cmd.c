@@ -182,29 +182,6 @@ static int wlan_cmd_802_11_inactivity_timeout(wlan_private * priv,
 }
 
 /** 
- *  @brief This function prepares command of sleep_period.
- *  
- *  @param priv    		A pointer to wlan_private structure
- *  @param cmd	   		A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 		the action: GET or SET
- *  @param pdata_buf		A pointer to data buffer
- *  @return 	   		WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
- */
-static int wlan_cmd_802_11_sleep_period(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *cmd,
-					u16 cmd_action, void *pdata_buf)
-{
-	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PERIOD);
-	cmd->Size =
-	    cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SLEEP_PERIOD) +
-			     S_DS_GEN);
-	memmove(&cmd->params.ps_sleeppd, pdata_buf,
-		sizeof(struct HostCmd_DS_802_11_SLEEP_PERIOD));
-
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief This function prepares command of sleep_params.
  *  
  *  @param priv    		A pointer to wlan_private structure
@@ -1701,11 +1678,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 		ret = WLAN_STATUS_SUCCESS;
 		break;
-	case HostCmd_CMD_802_11_SLEEP_PERIOD:
-		ret = wlan_cmd_802_11_sleep_period(priv, CmdPtr,
-						   cmd_action, pdata_buf);
-		break;
-
 	case HostCmd_CMD_BT_ACCESS:
 		ret = wlan_cmd_bt_access(priv, CmdPtr, cmd_action, pdata_buf);
 		break;

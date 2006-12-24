@@ -352,28 +352,6 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 }
 
 /** 
- *  @brief This function handles the command response of sleep_params
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
- */
-static int wlan_ret_802_11_sleep_period(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *resp)
-{
-	struct HostCmd_DS_802_11_SLEEP_PERIOD *sp_period =
-	    &resp->params.ps_sleeppd;
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	Adapter->sleep_period.period = le16_to_cpu(sp_period->Period);
-
-	LEAVE();
-	return WLAN_STATUS_SUCCESS;
-}
-
-/** 
  *  @brief This function handles the command response of mac_control
  *  
  *  @param priv    A pointer to wlan_private structure
@@ -1116,9 +1094,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 
-	case HostCmd_RET_802_11_SLEEP_PERIOD:
-		ret = wlan_ret_802_11_sleep_period(priv, resp);
-		break;
 	case HostCmd_RET_802_11_TPC_CFG:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memmove(Adapter->CurCmd->pdata_buf,

@@ -112,15 +112,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	memset(pLocalTxPD, 0, sizeof(struct TxPD));
 
 	pLocalTxPD->TxPacketLength = skb->len;
-#if 0
-	if (Adapter->PSState != PS_STATE_FULL_POWER) {
-		if (libertas_check_last_packet_indication(priv)) {
-			Adapter->TxLockFlag = 1;
-			pLocalTxPD->PowerMgmt =
-			    MRVDRV_TxPD_POWER_MGMT_LAST_PACKET;
-		}
-	}
-#endif
+
 	/* offset of actual data */
 	pLocalTxPD->TxPacketLocation = sizeof(struct TxPD);
 
@@ -319,23 +311,6 @@ done:
 	return ret;
 }
 #endif
-
-/** 
- *  @brief This function check if we need send last packet indication.
- *  
- *  @param priv     A pointer to wlan_private structure
- *
- *  @return 	   TRUE or FALSE
- */
-u8 libertas_check_last_packet_indication(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-	u8 ret = 0;
-	if (Adapter->sleep_period.period == 0)
-		goto done;
-done:
-	return ret;
-}
 
 /** 
  *  @brief This function sends to the host the last transmitted packet,

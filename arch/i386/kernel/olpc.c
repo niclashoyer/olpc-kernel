@@ -1,4 +1,4 @@
-/* Support for the OLPC DCON
+/* Support for the OLPC DCON and OLPC EC access
  * Copyright (C) 2006, Advanced Micro Devices, Inc.
  *
  * This program is free software; you can redistribute it and/or modify
@@ -12,6 +12,105 @@
 #include <linux/init.h>
 #include <linux/mc146818rtc.h>
 
+/*********************************************************************
+ *		EC locking and access
+ *********************************************************************/
+
+int lock_ec(void)
+{
+	unsigned long timeo = jiffies + HZ / 20;
+
+	while (1) {
+		unsigned char lock = inb(0x6c) & 0x80;
+		if (!lock)
+			return 0;
+		if (time_after(jiffies, timeo)) {
+			printk(KERN_ERR "Failed to lock EC\n");
+			return 1;
+		}
+		yield();
+	}
+}
+EXPORT_SYMBOL_GPL(lock_ec);
+
+void unlock_ec(void)
+{
+	outb(0xff, 0x6c);
+}
+EXPORT_SYMBOL_GPL(unlock_ec);
+
+/* wait for either input or output buffer full, io is 1 for input, 
+0 for output */
+static int wait_bf(int io)
+{
+	unsigned long timeo = jiffies + HZ / 20;
+
+	while (1) {
+		unsigned char bf = inb(0x6c);
+		if ((io == 1) && (!(bf & 0x02))) /* EC consumed */
+			return 0;
+		else if ((io == 0) && (bf & 0x01)) /* EC responded */
+			return 0;
+
+		if (time_after(jiffies, timeo)) {
+			printk(KERN_ERR "Failed to lock EC\n");
+			return 1;
+		}
+		yield();
+	}
+}
+
+unsigned char read_ec_byte(unsigned short adr)
+{
+	outb(adr >> 8, 0x381);
+	outb(adr, 0x382);
+	return inb(0x383);
+}
+EXPORT_SYMBOL_GPL(read_ec_byte);
+
+unsigned short read_ec_word(unsigned short adr)
+{
+	return (read_ec_byte(adr) << 8) | read_ec_byte(adr + 1);
+}
+EXPORT_SYMBOL_GPL(read_ec_word);
+
+int write_ec_command(unsigned char command)
+{
+	unsigned char ec_resp;
+
+	if (lock_ec())
+		return -EIO;
+
+	outb(command, 0x6c);
+
+	/* wait for IBF */
+	if (wait_bf(1)) {
+		unlock_ec();
+		return -EIO;
+	}
+	
+	/* wait for OBF */
+	if (wait_bf(0)) {
+		unlock_ec();
+		return -EIO;
+	}
+	
+	ec_resp = inb(0x68);
+	if (ec_resp) {
+		printk(KERN_ERR "EC failure: %x\n", ec_resp);
+		unlock_ec();
+		return -EIO;
+	}
+
+	unlock_ec();
+
+	return 0;
+}
+EXPORT_SYMBOL_GPL(write_ec_command);
+
+/*********************************************************************
+ *		DCON stuff
+ *********************************************************************/
 
 static void olpc_power_off(void)
 {

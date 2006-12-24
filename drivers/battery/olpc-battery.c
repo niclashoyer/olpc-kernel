@@ -15,6 +15,7 @@
 #include <linux/spinlock.h>
 #include <linux/err.h>
 #include <linux/platform_device.h>
+#include <linux/olpc.h>
 #include <asm/io.h>
 
 #define wBAT_VOLTAGE		0xf900	/* *9.76/32,    mV */
@@ -34,43 +35,6 @@
 #define		sBAT_NiMH		8
 #define sPOWER_FLAG		0xfa40
 #define		ADAPTER_IN		1
-
-/*********************************************************************
- *		EC locking and access
- *********************************************************************/
-
-static int lock_ec(void)
-{
-	unsigned long timeo = jiffies + HZ / 20;
-
-	while (1) {
-		unsigned char lock = inb(0x6c) & 0x80;
-		if (!lock)
-			return 0;
-		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Failed to lock EC for battery access\n");
-			return 1;
-		}
-		yield();
-	}
-}
-
-static void unlock_ec(void)
-{
-	outb(0xff, 0x6c);
-}
-
-static unsigned char read_ec_byte(unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	return inb(0x383);
-}
-
-unsigned short read_ec_word(unsigned short adr)
-{
-	return (read_ec_byte(adr) << 8) | read_ec_byte(adr + 1);
-}
 
 /*********************************************************************
  *		Status flags

@@ -125,7 +125,7 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 
 	printk(KERN_DEBUG "%s: ", prompt);
 	for (i = 1; i <= len; i++) {
-		printk("%02x ", (u8) * buf);
+		printk(KERN_DEBUG "%02x ", (u8) * buf);
 		buf++;
 	}
 	printk("\n");

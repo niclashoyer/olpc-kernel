@@ -31,8 +31,7 @@ struct olpc_data {
 	int initial;
 	int pending_mode;
 	int current_mode;
-	struct work_struct modeswitch_work_0;
-	struct work_struct modeswitch_work_1;
+	struct work_struct mode_switch;
 };
 
 

@@ -342,10 +342,13 @@ static void olpc_mode_switch(void *p)
 		return;
 	}
 
-	/* give it 20ms for the device to be disabled */
-	msleep(20);
+	/*
+	 * ALPS tells us that it may take up to 20msec for the disable to
+	 * take effect; however, ps2_command() will wait up to 200msec for
+	 * the ACK to come back (and I'm assuming that by the time the
+	 * hardware sends back its ACK, it has stopped sending bytes).
+	 */
 	pending_mode = priv->pending_mode;
-
 	if (tpdebug)
 		printk(KERN_WARNING __FILE__ ": Switching to %d. [%lu]\n", pending_mode, jiffies);
 

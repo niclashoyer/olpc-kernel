@@ -383,7 +383,8 @@ static void olpc_mode_switch(void *p)
 	return;
 
 bad:
-	printk(KERN_WARNING __FILE__ ": Failure in switching to %d. (%d)  We need a full reset here!\n", pending_mode, ret);
+	printk(KERN_WARNING __FILE__ ": Failure to switch modes, resetting device...\n");
+	olpc_reconnect(psmouse);
 }
 
 int olpc_init(struct psmouse *psmouse)

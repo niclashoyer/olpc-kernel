@@ -99,7 +99,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 
 	if (tpdebug) {
 		printk(KERN_DEBUG "%s %02x %02x %02x %02x %02x %02x\n",
-		       __func__, psmouse->packet[0], psmouse->packet[1],
+		       __FUNCTION__, psmouse->packet[0], psmouse->packet[1],
 		       psmouse->packet[2], psmouse->packet[3], psmouse->packet[4],
 		       psmouse->packet[5]);
 		printk(KERN_DEBUG "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
@@ -181,7 +181,7 @@ static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 out:
 	if (ret != PSMOUSE_GOOD_DATA && ret != PSMOUSE_FULL_PACKET)
 		printk(KERN_DEBUG "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
-		       __func__, psmouse->pktcnt, psmouse->packet[0],
+		       __FUNCTION__, psmouse->pktcnt, psmouse->packet[0],
 			   psmouse->packet[1], psmouse->packet[2],
 			   psmouse->packet[3], psmouse->packet[4],
 		       psmouse->packet[5]);

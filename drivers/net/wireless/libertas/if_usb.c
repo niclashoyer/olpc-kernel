@@ -248,7 +248,7 @@ static int if_usb_probe(struct usb_interface *intf,
 			       endpoint->bEndpointAddress);
 			usb_cardp->bulk_out_buffer =
 			    kmalloc(MRVDRV_ETH_TX_PACKET_BUFFER_SIZE,
-				    GFP_DMA);
+				    GFP_KERNEL);
 
 			if (!usb_cardp->bulk_out_buffer) {
 				dprintk(1,

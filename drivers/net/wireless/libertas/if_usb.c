@@ -471,6 +471,13 @@ static void if_usb_receive_fwload(struct urb *urb)
 	if (cardp->BootCMDResp == 0) {
 		memcpy (&bootcmdresp, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(bootcmdresp));
+		if(cardp->udev->descriptor.bcdDevice < 0x3106) {
+			kfree_skb(skb);
+			if_usb_submit_rx_urb_fwload(priv);
+			cardp->BootCMDResp = 1;
+			dprintk(1, "Received valid boot command response\n");
+			return;
+		}
 		if (bootcmdresp.u32MagicNumber != BOOT_CMD_MAGIC_NUMBER) {
 			printk(KERN_INFO
 				"boot cmd response wrong magic number (0x%x)\n",

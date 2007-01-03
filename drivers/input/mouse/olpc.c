@@ -2,7 +2,7 @@
  * OLPC touchpad PS/2 mouse driver
  *
  * Copyright (c) 2006 One Laptop Per Child, inc.
- * Author Zephaniah E. Hull.
+ * Authors Zephaniah E. Hull and Andres Salomon <dilinger@laptop.org>
  *
  * This driver is partly based on the ALPS driver, which is:
  *

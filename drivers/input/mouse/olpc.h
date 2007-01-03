@@ -28,7 +28,6 @@ struct olpc_data {
 	char name[32];			/* Name */
 	char phys[32];			/* Phys */
 	struct olpc_model_info *i; /* Info */
-	int initial;
 	int pending_mode;
 	int current_mode;
 	struct work_struct mode_switch;

@@ -33,8 +33,6 @@
 
 #include "psmouse.h"
 #include "olpc.h"
-static int tpmode = 0;
-module_param(tpmode, int, 0644);
 
 static int tpdebug;
 module_param(tpdebug, int, 0644);
@@ -211,27 +209,19 @@ static struct olpc_model_info *olpc_get_model(struct psmouse *psmouse)
 	return NULL;
 }
 
-static int olpc_find_mode (struct psmouse *psmouse)
+static int olpc_find_mode(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
-	int mode;
+	int mode = priv->i->flags;
 
-	if (tpmode < -1 || tpmode > 4)
-		return -1;
+	if (mode & OLPC_GS)
+		mode = OLPC_GS;
+	else if (mode & OLPC_PT)
+		mode = OLPC_PT;
+	else
+		mode = -1;
 
-	if (tpmode)
-		priv->i->flags = tpmode;
-
-	mode = priv->i->flags;
-
-	if (mode & OLPC_GS) {
-		priv->initial = OLPC_GS;
-	} else if (mode & OLPC_PT) {
-		priv->initial = OLPC_PT;
-	} else
-		return -1;
-
-	return priv->initial;
+	return mode;
 }
 
 /*
@@ -281,10 +271,8 @@ static int olpc_new_mode(struct psmouse *psmouse, int mode)
 		printk(KERN_WARNING __FILE__ ": Switched to mode %d successful.\n", mode);
 
 failed:
-	if (ret) {
-		/* XXX: if this ever fails, we need to do a full reset! */
-		printk(KERN_WARNING __FILE__ ": Mode switch to %d failed. (%d) [%lu]\n", mode, ret, jiffies);
-	}
+	if (ret)
+		printk(KERN_WARNING __FILE__ ": Mode switch to %d failed! (%d) [%lu]\n", mode, ret, jiffies);
 	return ret;
 }
 
@@ -315,16 +303,18 @@ static int olpc_poll(struct psmouse *psmouse)
 static int olpc_reconnect(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
+	int mode;
 
 	psmouse_reset(psmouse);
 
 	if (!(priv->i = olpc_get_model(psmouse)))
 		return -1;
 
-	if (olpc_find_mode (psmouse) < 0)
+	mode = olpc_find_mode(psmouse);
+	if (mode < 0)
 		return -1;
 
-	if (olpc_absolute_mode(psmouse, priv->initial)) {
+	if (olpc_absolute_mode(psmouse, mode)) {
 		printk(KERN_ERR __FILE__ ": Failed to reenable absolute mode.\n");
 		return -1;
 	}
@@ -388,6 +378,7 @@ int olpc_init(struct psmouse *psmouse)
 	struct olpc_data *priv;
 	struct input_dev *dev = psmouse->dev;
 	struct input_dev *dev2;
+	int mode;
 
 	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
 	dev2 = input_allocate_device();
@@ -400,12 +391,13 @@ int olpc_init(struct psmouse *psmouse)
 	if (!(priv->i = olpc_get_model(psmouse)))
 		goto init_fail;
 
-	if (olpc_find_mode (psmouse) < 0) {
+	mode = olpc_find_mode(psmouse);
+	if (mode < 0) {
 		printk(KERN_ERR __FILE__ ": Failed to identify proper mode\n");
 		goto init_fail;
 	}
 
-	if (olpc_absolute_mode(psmouse, priv->initial)) {
+	if (olpc_absolute_mode(psmouse, mode)) {
 		printk(KERN_ERR __FILE__ ": Failed to enable absolute mode\n");
 		goto init_fail;
 	}

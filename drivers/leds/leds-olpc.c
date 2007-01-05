@@ -71,8 +71,6 @@ static int olpcled_resume(struct platform_device *dev)
 
 static int olpcled_probe(struct platform_device *pdev)
 {
-	int ret;
-
 /* XXX: something common should be requesting this region; as it stands, we
  * attempt to exclusively lock it while the olpc-battery does the same thing.
  * obviously, that doesn't work.  for now, we're going to assume the battery

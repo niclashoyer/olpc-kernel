@@ -16,6 +16,9 @@
 #include <linux/olpc.h>
 #include <linux/io.h>
 
+#define GPIO_WRITE 0xfc11
+#define GPIO_DATA 0xfc21
+
 /* XXX: Should we move write_ec_byte() to arch/i386/kernel/olpc.c? */
 static void write_ec_byte(unsigned char datum, unsigned short adr)
 {
@@ -24,45 +27,23 @@ static void write_ec_byte(unsigned char datum, unsigned short adr)
 	outb(datum, 0x383);
 }
 
-static ssize_t write_value(enum led_brightness value)
-{
-	unsigned char tmp, mic, mic1;
-
-	tmp = value;
-
-	mic = read_ec_byte(0xfc11);
-	mic1 = read_ec_byte(0xfc21);
-
-	switch (tmp) {
-		case 1:
-			mic |= 1;
-			mic1 |= 1;
-			break;
-
-		case 0:
-			mic |= 1;
-			mic1 &= ~1;
-			break;
-	}
-
-	write_ec_byte(mic, 0xfc11);
-	write_ec_byte(mic1, 0xfc21);
-
-	return 1;
-}
-
 static void olpcled_brightness_set(struct led_classdev *led_cdev,
-				enum led_brightness value)
+		enum led_brightness value)
 {
+	unsigned char wr, led;
+
 	/* device doesnt support more than on/off states
 	 * there is no brightness ramp
 	 */
 
-	if (value > 0) value = 1;
-	if (value < 0) value = 0;
-	
-	write_value(value);
+	wr = read_ec_byte(GPIO_WRITE);
+	led = read_ec_byte(GPIO_DATA);
 
+	wr |= 1;
+	led |= (value > 0 ? 1 : ~1);
+
+	write_ec_byte(wr, GPIO_WRITE);
+	write_ec_byte(led, GPIO_DATA);
 }
 
 static struct led_classdev olpc_kbd_led = {

@@ -64,18 +64,28 @@ static int olpcled_resume(struct platform_device *dev)
 	return 0;
 }
 #endif
-								
+
 static int olpcled_probe(struct platform_device *pdev)
 {
 	int ret;
 
-	ret = led_classdev_register(&pdev->dev, &olpc_kbd_led);
-	return ret;
+/* XXX: something common should be requesting this region; as it stands, we
+ * attempt to exclusively lock it while the olpc-battery does the same thing.
+ * obviously, that doesn't work.  for now, we're going to assume the battery
+ * driver has done the work for us already.
+	if (!request_region(0x380, 4, "olpckbdled")) {
+		printk("<1>olpckbdled: cannot reserve 0x380\n");
+		return -1;
+	}
+*/
+	return led_classdev_register(&pdev->dev, &olpc_kbd_led);
 }
 
 static int olpcled_remove(struct platform_device *pdev)
 {
+/* XXX: see above!
 	release_region(0x380, 4);
+*/
 	led_classdev_unregister(&olpc_kbd_led);
 	return 0;
 }
@@ -94,16 +104,11 @@ static struct platform_driver olpcled_driver = {
 
 static int __init olpcled_init(void)
 {
-	if (!request_region(0x380, 4, "olpckbdled")) {
-		printk("<1>olpckbdled: cannot reserve 0x380\n");
-		return -1;
-	}
 	return platform_driver_register(&olpcled_driver);
 }
 
 static void __exit olpcled_exit(void)
 {
-	release_region(0x380, 4);
 	platform_driver_unregister(&olpcled_driver);
 }
 

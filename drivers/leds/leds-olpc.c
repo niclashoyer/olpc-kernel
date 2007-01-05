@@ -13,15 +13,10 @@
 #include <linux/platform_device.h>
 #include <linux/device.h>
 #include <linux/leds.h>
+#include <linux/olpc.h>
 #include <linux/io.h>
 
-static unsigned char read_ec_byte(unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	return inb(0x383);
-}
-
+/* XXX: Should we move write_ec_byte() to arch/i386/kernel/olpc.c? */
 static void write_ec_byte(unsigned char datum, unsigned short adr)
 {
 	outb(adr >> 8, 0x381);

@@ -36,6 +36,9 @@ static void olpcled_brightness_set(struct led_classdev *led_cdev,
 	 * there is no brightness ramp
 	 */
 
+	if (lock_ec())
+		return;	/* XXX: is it possible to do something.. better? */
+
 	wr = read_ec_byte(GPIO_WRITE);
 	led = read_ec_byte(GPIO_DATA);
 
@@ -44,6 +47,7 @@ static void olpcled_brightness_set(struct led_classdev *led_cdev,
 
 	write_ec_byte(wr, GPIO_WRITE);
 	write_ec_byte(led, GPIO_DATA);
+	unlock_ec();
 }
 
 static struct led_classdev olpc_kbd_led = {

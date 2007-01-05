@@ -70,21 +70,21 @@ static void olpcled_brightness_set(struct led_classdev *led_cdev,
 
 }
 
-static struct led_classdev olpc_led = {
-	.name				= "olpc:keyboard",
+static struct led_classdev olpc_kbd_led = {
+	.name			= "olpc:keyboard",
 	.brightness_set		= olpcled_brightness_set,
 };
 
 #ifdef CONFIG_PM
 static int olpcled_suspend(struct platform_device *dev, pm_message_t state)
 {
-	led_classdev_suspend(&olpc_led);
+	led_classdev_suspend(&olpc_kbd_led);
 	return 0;
 }
 
 static int olpcled_resume(struct platform_device *dev)
 {
-	led_classdev_resume(&olpc_led);
+	led_classdev_resume(&olpc_kbd_led);
 	return 0;
 }
 #endif
@@ -93,27 +93,26 @@ static int olpcled_probe(struct platform_device *pdev)
 {
 	int ret;
 
-	ret = led_classdev_register(&pdev->dev, &olpc_led);
+	ret = led_classdev_register(&pdev->dev, &olpc_kbd_led);
 	return ret;
 }
-
 
 static int olpcled_remove(struct platform_device *pdev)
 {
 	release_region(0x380, 4);
-	led_classdev_unregister(&olpc_led);
+	led_classdev_unregister(&olpc_kbd_led);
 	return 0;
 }
 
 static struct platform_driver olpcled_driver = {
-	.probe      = olpcled_probe,
-	.remove     = olpcled_remove,
+	.probe		= olpcled_probe,
+	.remove		= olpcled_remove,
 #ifdef CONFIG_PM
-	.suspend    = olpcled_suspend,
-	.resume     = olpcled_resume,
+	.suspend	= olpcled_suspend,
+	.resume		= olpcled_resume,
 #endif
-	.driver     = {
-	.name       = "leds-olpc",
+	.driver		= {
+		.name		= "leds-olpc",
 	},
 };
 

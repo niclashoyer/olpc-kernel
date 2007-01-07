@@ -586,11 +586,16 @@ static int __devinit cafe_nand_probe(struct pci_dev *pdev,
 
 	cafe_writel(cafe, 0xffffffff, NAND_IRQ_MASK);
 
-	/* Timings from Marvell's test code (not verified or calculated by us) */
+	/* Timings from OF, and before that from Marvell's test code. 
+	   FIXME: quite possibly out of spec for the chip we're using */
 	if (!slowtiming) {
-		cafe_writel(cafe, 0x01010a0a, NAND_TIMING1);
-		cafe_writel(cafe, 0x24121212, NAND_TIMING2);
-		cafe_writel(cafe, 0x11000000, NAND_TIMING3);
+		/* talh (ALE Hold Time) 4 clocks (42ns)*/
+		cafe_writel(cafe, 0x400, NAND_TIMING1);
+		/* twp (WE# pulse width) 1 clock (10.5ns)
+		   trp (WE# pulse width low) 1 clock */
+		cafe_writel(cafe, 0x101, NAND_TIMING2);
+		/* tar (ALE to RE# delay) 1 clock */
+		cafe_writel(cafe, 0x10000000, NAND_TIMING3);
 	} else {
 		cafe_writel(cafe, 0xffffffff, NAND_TIMING1);
 		cafe_writel(cafe, 0xffffffff, NAND_TIMING2);

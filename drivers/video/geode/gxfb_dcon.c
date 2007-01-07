@@ -486,7 +486,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		goto ei2c;
 	}
 
-	if (!noinit) {
+	if (ver < 0xdc02 && !noinit) {
 		/* Initialize the DCON registers */
 
 		/* Start with work-arounds for DCON ASIC */
@@ -497,22 +497,20 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		i2c_smbus_write_word_data(client, 0x36, 0x025c);
 		i2c_smbus_write_word_data(client, 0x37, 0x025e);
 		
-		/* Colour swizzle, AA, no passthrough, backlight */
-
-		dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE |
-			MODE_CSWIZZLE;
-		if (useaa)
-			dcon_disp_mode |= MODE_COL_AA;
-
-		i2c_smbus_write_word_data(client, DCON_REG_MODE,
-					  dcon_disp_mode);
-
 		/* Initialise SDRAM */
 
 		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
 		i2c_smbus_write_word_data(client, 0x41, 0x0101);
 		i2c_smbus_write_word_data(client, 0x42, 0x0101);
 	}
+
+	/* Colour swizzle, AA, no passthrough, backlight */
+
+	dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE | MODE_CSWIZZLE;
+	if (useaa)
+		dcon_disp_mode |= MODE_COL_AA;
+	i2c_smbus_write_word_data(client, DCON_REG_MODE, dcon_disp_mode);
+
 
 	/* Set the scanline to interrupt on during resume */
 

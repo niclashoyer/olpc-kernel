@@ -388,6 +388,7 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->private = priv;
 	priv->dev2 = dev2;
 
+	psmouse_reset(psmouse);
 	if (!(priv->i = olpc_get_model(psmouse)))
 		goto init_fail;
 

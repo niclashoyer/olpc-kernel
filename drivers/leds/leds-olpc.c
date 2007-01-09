@@ -15,7 +15,9 @@
 #include <linux/leds.h>
 #include <linux/olpc.h>
 #include <linux/io.h>
+#include <linux/err.h>
 
+#define DRVNAME "leds-olpc"
 #define GPIO_WRITE 0xfc11
 #define GPIO_DATA 0xfc21
 
@@ -103,17 +105,32 @@ static struct platform_driver olpcled_driver = {
 	.resume		= olpcled_resume,
 #endif
 	.driver		= {
-		.name		= "leds-olpc",
+		.name		= DRVNAME,
+		.owner		= THIS_MODULE,
 	},
 };
 
+static struct platform_device *olpcled_device;
+
 static int __init olpcled_init(void)
 {
-	return platform_driver_register(&olpcled_driver);
+	int ret;
+
+	ret = platform_driver_register(&olpcled_driver);
+	if (!ret) {
+		olpcled_device = platform_device_register_simple(DRVNAME, -1, NULL, 0);
+		if (IS_ERR(olpcled_device)) {
+			ret = PTR_ERR(olpcled_device);
+			platform_driver_unregister(&olpcled_driver);
+		}
+	}
+
+	return ret;
 }
 
 static void __exit olpcled_exit(void)
 {
+	platform_device_unregister(olpcled_device);
 	platform_driver_unregister(&olpcled_driver);
 }
 

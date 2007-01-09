@@ -68,6 +68,14 @@ unsigned char read_ec_byte(unsigned short adr)
 }
 EXPORT_SYMBOL_GPL(read_ec_byte);
 
+void write_ec_byte(unsigned char datum, unsigned short adr)
+{
+	outb(adr >> 8, 0x381);
+	outb(adr, 0x382);
+	outb(datum, 0x383);
+}
+EXPORT_SYMBOL_GPL(write_ec_byte);
+
 unsigned short read_ec_word(unsigned short adr)
 {
 	return (read_ec_byte(adr) << 8) | read_ec_byte(adr + 1);

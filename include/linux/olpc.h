@@ -6,6 +6,9 @@ sound/pci/cs5535audio/cs5535audio_olpc.c
 */
 int lock_ec(void);
 void unlock_ec(void);
+
 unsigned char read_ec_byte(unsigned short adr);
+void write_ec_byte(unsigned char datum, unsigned short adr);
+
 unsigned short read_ec_word(unsigned short adr);
 int write_ec_command(unsigned char command);

@@ -14,20 +14,11 @@
 #include <linux/device.h>
 #include <linux/leds.h>
 #include <linux/olpc.h>
-#include <linux/io.h>
 #include <linux/err.h>
 
 #define DRVNAME "leds-olpc"
 #define GPIO_WRITE 0xfc11
 #define GPIO_DATA 0xfc21
-
-/* XXX: Should we move write_ec_byte() to arch/i386/kernel/olpc.c? */
-static void write_ec_byte(unsigned char datum, unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	outb(datum, 0x383);
-}
 
 static void olpcled_brightness_set(struct led_classdev *led_cdev,
 		enum led_brightness value)

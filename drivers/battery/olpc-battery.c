@@ -179,7 +179,7 @@ static int olpc_bat_attr_str_show(struct device *dev,
 	}
 
 	if (lock_ec())
-		ret = -EIO;
+		return -EIO;
 
 	if (!(read_ec_byte(sMBAT_STATUS) & sBAT_PRESENT))
 		ret = -ENODEV;

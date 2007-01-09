@@ -632,7 +632,8 @@ int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
 		return 0;
 
 	/* Turn off the DCON. Entirely. */
-	dcon_write(DCON_REG_MODE, 0x12);
+	dcon_write(DCON_REG_MODE, 0x39);
+	dcon_write(DCON_REG_MODE, 0x32);
 	return 0;
 }
 

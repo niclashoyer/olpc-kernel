@@ -43,7 +43,10 @@ static void olpcled_brightness_set(struct led_classdev *led_cdev,
 	led = read_ec_byte(GPIO_DATA);
 
 	wr |= 1;
-	led |= (value > 0 ? 1 : ~1);
+	if (value > 0)
+		led &= ~1;
+	else
+		led |= 1;
 
 	write_ec_byte(wr, GPIO_WRITE);
 	write_ec_byte(led, GPIO_DATA);

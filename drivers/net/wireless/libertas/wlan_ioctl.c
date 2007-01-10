@@ -2062,7 +2062,7 @@ static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
 {
-	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct HostCmd_DS_MESH_ACCESS mesh_access;
 	int ret;
 
 	ENTER();
@@ -2092,7 +2092,7 @@ static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 {
-	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct HostCmd_DS_MESH_ACCESS mesh_access;
 	int ret;
 
 	ENTER();

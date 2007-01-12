@@ -111,7 +111,7 @@ static const struct fb_videomode gx_modedb[] __initdata = {
 	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
 	/* 1200x900-75 - CRT timings for the OLPC mode */
 	{ NULL, 75, 1200, 900, 8049, 104, 240, 29, 54, 136, 3,
-	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
+	  0,
 	  FB_VMODE_NONINTERLACED, 0 }
 };
 

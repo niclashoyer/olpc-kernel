@@ -111,16 +111,14 @@ static const struct fb_videomode gx_modedb[] __initdata = {
 	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
 	/* 1200x900-75 - CRT timings for the OLPC mode */
 	{ NULL, 75, 1200, 900, 8049, 104, 240, 29, 54, 136, 3,
-	  0,
-	  FB_VMODE_NONINTERLACED, 0 }
+	  0, FB_VMODE_NONINTERLACED, 0 }
 };
 
 #ifdef CONFIG_OLPC
 static const struct fb_videomode gx_dcon_modedb[] __initdata = {
 	/* The only mode the DCON has is 1200x900 */
 	{ NULL, 50, 1200, 900, 17460, 24, 8, 4, 5, 8, 3,
-	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-	  FB_VMODE_NONINTERLACED, 0 }
+	  0, FB_VMODE_NONINTERLACED, 0 }
 };
 
 extern int olpc_dcon_present;

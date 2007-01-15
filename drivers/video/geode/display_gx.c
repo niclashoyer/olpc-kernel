@@ -98,6 +98,7 @@ static void gx_set_mode(struct fb_info *info)
 	rmwl(((info->var.xres * info->var.bits_per_pixel/8) >> 3) + 2,
 	     par->dc_regs + DC_LINE_SIZE);
 
+
 	/* Enable graphics and video data and unmask address lines. */
 	dcfg |= DC_DCFG_GDEN | DC_DCFG_VDEN | DC_DCFG_A20M | DC_DCFG_A18M;
 

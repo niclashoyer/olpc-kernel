@@ -43,7 +43,6 @@ static char *mode_option;
 static int noclear;
 
 /* Modes relevant to the GX (taken from modedb.c) */
-
 static const struct fb_videomode gx_modedb[] __initdata = {
 	/* 640x480-60 VESA */
 	{ NULL, 60, 640, 480, 39682,  48, 16, 33, 10, 96, 2,

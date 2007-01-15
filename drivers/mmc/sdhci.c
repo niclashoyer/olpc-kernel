@@ -809,7 +809,7 @@ static int sdhci_get_ro(struct mmc_host *mmc)
 	return !(present & SDHCI_WRITE_PROTECT);
 }
 
-static struct mmc_host_ops sdhci_ops = {
+static const struct mmc_host_ops sdhci_ops = {
 	.request	= sdhci_request,
 	.set_ios	= sdhci_set_ios,
 	.get_ro		= sdhci_get_ro,
@@ -1184,6 +1184,11 @@ static int __devinit sdhci_probe_slot(struct pci_dev *pdev, int slot)
 	if (!(pci_resource_flags(pdev, first_bar + slot) & IORESOURCE_MEM)) {
 		printk(KERN_ERR DRIVER_NAME ": BAR is not iomem. Aborting.\n");
 		return -ENODEV;
+	}
+
+	if (pci_resource_len(pdev, first_bar + slot) != 0x100) {
+		printk(KERN_ERR DRIVER_NAME ": Invalid iomem size. "
+			"You may experience problems.\n");
 	}
 
 	if ((pdev->class & 0x0000FF) == PCI_SDHCI_IFVENDOR) {

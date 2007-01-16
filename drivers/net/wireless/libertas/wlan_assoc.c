@@ -361,10 +361,9 @@ static int should_stop_adhoc(wlan_adapter *adapter,
 }
 
 
-void wlan_association_worker(void *user_data)
+void wlan_association_worker(struct work_struct *work)
 {
-	struct net_device *dev = (struct net_device *) user_data;
-	wlan_private *priv = dev->priv;
+	wlan_private *priv = container_of(work, wlan_private, assoc_work.work);
 	wlan_adapter *adapter = priv->adapter;
 	struct assoc_request * assoc_req = NULL;
 	int ret = 0;

@@ -1036,7 +1036,7 @@ static wlan_private *wlan_add_card(void *card)
 
 	priv->assoc_thread =
 		create_singlethread_workqueue("libertas_assoc");
-	INIT_WORK(&priv->assoc_work, wlan_association_worker, dev);
+	INIT_DELAYED_WORK(&priv->assoc_work, wlan_association_worker);
 
 #ifdef REASSOCIATION
 	priv->ReassocThread.priv = priv;

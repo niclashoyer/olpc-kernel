@@ -238,7 +238,7 @@ extern u8 *libertas_fw_name;
  * @brief Get function for sysfs attribute libertas_mpp 
  */
 ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
-	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct HostCmd_DS_MESH_ACCESS mesh_access;
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
 	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
@@ -254,7 +254,7 @@ ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
  */
 ssize_t libertas_mpp_set(struct class_device * dev, const char * buf, 
 		size_t count) { 
-	static struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct HostCmd_DS_MESH_ACCESS mesh_access;
 
 
 	memset(&mesh_access, 0, sizeof(mesh_access));

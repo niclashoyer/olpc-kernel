@@ -1,6 +1,5 @@
-/* @file hostcmd.h
- * 
- * @brief This file contains the function prototypes, data structure 
+/* 
+ * This file contains the function prototypes, data structure 
  * and defines for all the host/station commands
  *
  * (c) Copyright © 2003-2006, Marvell International Ltd. 

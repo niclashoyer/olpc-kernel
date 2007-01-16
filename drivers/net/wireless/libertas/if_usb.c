@@ -1,5 +1,5 @@
-/** @file if_usb.c
-  * @brief This file contains functions used in USB interface module.
+/** 
+  * This file contains functions used in USB interface module.
   *  
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

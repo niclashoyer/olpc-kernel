@@ -1,5 +1,5 @@
-/** @file wlan_types.h
-  * @brief This header file contains definition for global types
+/** 
+  * This header file contains definition for global types
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

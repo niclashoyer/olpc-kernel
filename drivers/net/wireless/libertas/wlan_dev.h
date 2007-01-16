@@ -1,7 +1,7 @@
-/** @file wlan_dev.h
-  * @brief This file contains definitions and data structures specific
-  *        to Marvell 802.11 NIC. It contains the Device Information
-  *        structure wlan_adapter.  
+/** 
+  * This file contains definitions and data structures specific
+  * to Marvell 802.11 NIC. It contains the Device Information
+  * structure wlan_adapter.
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

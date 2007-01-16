@@ -1,15 +1,11 @@
 /* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
-/** @file wlan_join.c
-  *
-  *  @brief Functions implementing wlan infrastructure and adhoc join routines
-  *
+/** 
+  *  Functions implementing wlan infrastructure and adhoc join routines,
   *  IOCTL handlers as well as command preperation and response routines
-  *   for sending adhoc start, adhoc join, and association commands
-  *   to the firmware.
-  *
-  *  @sa wlan_join.h
+  *  for sending adhoc start, adhoc join, and association commands
+  *  to the firmware.
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

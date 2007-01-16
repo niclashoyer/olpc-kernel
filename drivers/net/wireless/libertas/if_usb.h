@@ -1,6 +1,5 @@
-/** @file if_usb.h
-  * 
-  * @brief This file contains definition for USB interface.
+/** 
+  * This file contains definition for USB interface.
   *  
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

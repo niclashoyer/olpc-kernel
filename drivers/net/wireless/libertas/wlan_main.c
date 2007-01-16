@@ -1,20 +1,11 @@
-/** @file wlan_main.c
-  *  
-  * @brief This file contains the major functions in WLAN
+/** 
+  * This file contains the major functions in WLAN
   * driver. It includes init, exit, open, close and main
   * thread etc..
   * 
-  */
-/**
-  * @mainpage M-WLAN Linux Driver
-  *
-  * @section overview_sec Overview
-  *
   * The M-WLAN is a Linux reference driver for Marvell
   * 802.11 (a/b/g) WLAN chipset.
   * 
-  * @section copyright_sec Copyright
-  *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved
   *

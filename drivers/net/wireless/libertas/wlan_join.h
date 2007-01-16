@@ -1,15 +1,12 @@
 /* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
-/** @file wlan_join.h
-  *
-  * @brief Interface for the wlan infrastructure and adhoc join routines
+/** 
+  * Interface for the wlan infrastructure and adhoc join routines
   *
   * Driver interface functions and type declarations for the join module
   *   implemented in wlan_join.c.  Process all start/join requests for
   *   both adhoc and infrastructure networks
-  *
-  * @sa wlan_join.c
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

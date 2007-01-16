@@ -1,14 +1,11 @@
 /* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
-/** @file wlan_scan.c
-  *
-  * @brief Functions implementing wlan scan IOCTL and firmware command APIs
+/** 
+  * Functions implementing wlan scan IOCTL and firmware command APIs
   *
   * IOCTL handlers as well as command preperation and response routines
   *  for sending scan commands to the firmware.
-  *
-  * @sa wlan_scan.h
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

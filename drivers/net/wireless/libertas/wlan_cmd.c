@@ -1,8 +1,6 @@
-/** @file wlan_cmd.c
-  *  
-  * @brief This file contains the handling of command.
-  * it prepares command and sends it to firmware when
-  * it is ready.
+/** 
+  * This file contains the handling of command.
+  * It prepares command and sends it to firmware when it is ready.
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

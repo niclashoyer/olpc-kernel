@@ -1,5 +1,5 @@
-/** @file wlan_version.h
-  * @brief This file contains wlan driver version number.
+/** 
+  * This file contains wlan driver version number.
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

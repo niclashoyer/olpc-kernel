@@ -1,5 +1,5 @@
-/** @file wlan_decl.h
-  *  @brief This file contains declaration referring to
+/** 
+  *  This file contains declaration referring to
   *  functions defined in other source files
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 

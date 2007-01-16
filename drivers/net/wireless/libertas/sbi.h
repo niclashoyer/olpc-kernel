@@ -1,6 +1,5 @@
-/** @file sbi.h
-  * 
-  * @brief This file contains IF layer definitions.
+/** 
+  * This file contains IF layer definitions.
   *  
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

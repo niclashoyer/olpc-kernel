@@ -1,6 +1,5 @@
-/** @file host.h
-  *
-  * @brief This file contains definitions of WLAN commands.
+/** 
+  * This file contains definitions of WLAN commands.
   *  
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

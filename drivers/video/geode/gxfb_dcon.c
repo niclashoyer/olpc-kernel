@@ -540,7 +540,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	gxfb_ioctl_func = gxfb_dcon_ioctl;
 
 	dcon_data.brightness = dcon_get_backlight();
-	dcon_bl_dev = backlight_device_register("dcon-bl", NULL, &dcon_data);
+	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev, NULL, &dcon_data);
 
 	/* FIXME:  Should this be a fatal error? */
 

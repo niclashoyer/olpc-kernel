@@ -18,32 +18,8 @@
  this warranty disclaimer.
 ================================================================================
 	
-******************* This driver works in kernel 2.6.x only *********************
-
-===================
-1) FOR DRIVER BUILD
-===================
-
-	o. Untar the source into a directory
-
-		tar xvzf usb8388-xxxx.tgz
-
-	o. Change to the source directory
-		
-		cd usb8388-xxxx/src
-
-	o. Modify Makefile if needed to set correct directory of kernel source
-
-	o. Build the driver
-
-		make distclean
-		make build
-
-	This should create the files including usb8388.ko which is the driver as
-	 a loadable module.
-
 =====================
-2) FOR DRIVER LOADING
+DRIVER LOADING
 =====================
 	
 	o. Copy the firmware image (e.g. usb8388.bin) to /lib/firmware/
@@ -53,7 +29,7 @@
 		insmod usb8388.ko [fw_name=usb8388.bin]
 
 =====================
-3) FOR IWPRIV COMMAND
+IWPRIV COMMAND
 =====================
 
 NAME
@@ -866,7 +842,7 @@ mesh_set_ttl ttl
 	iwpriv ethX mesh_set_ttl <ttl>
 
 =========================
-4) ETHTOOL
+ETHTOOL
 =========================
 
 
@@ -895,7 +871,7 @@ Offset          Values
 0x0000          38 33 30 58 00 00 34 f4 00 00 10 00 00 c4 17 00
 
 ========================
-5) DEBUGFS COMMANDS
+DEBUGFS COMMANDS
 ========================
 
 those commands are used via debugfs interface

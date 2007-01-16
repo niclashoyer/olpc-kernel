@@ -331,10 +331,10 @@ static void olpc_disconnect(struct psmouse *psmouse)
 	kfree(priv);
 }
 
-static void olpc_mode_switch(void *p)
+static void olpc_mode_switch(struct work_struct *work)
 {
-	struct psmouse *psmouse = p;
-	struct olpc_data *priv = psmouse->private;
+	struct olpc_data *priv = container_of(work, struct olpc_data, mode_switch);
+	struct psmouse *psmouse = container_of((void *) priv, struct psmouse, private);
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	int pending_mode, ret;
 
@@ -454,7 +454,7 @@ int olpc_init(struct psmouse *psmouse)
 	/* Reset after a lot of bad bytes. */
 	psmouse->resetafter = 1024;
 
-	INIT_WORK(&priv->mode_switch, olpc_mode_switch, psmouse);
+	INIT_WORK(&priv->mode_switch, olpc_mode_switch);
 
 	return 0;
 

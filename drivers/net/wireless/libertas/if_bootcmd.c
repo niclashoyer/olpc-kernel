@@ -1,6 +1,6 @@
-/** @file if_bootcmd.c
-  * @brief This file contains functions used in USB Boot command 
-  *        and Boot2/FW update
+/** 
+  * This file contains functions used in USB Boot command 
+  * and Boot2/FW update
   *  
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

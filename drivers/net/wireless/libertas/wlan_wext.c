@@ -1,5 +1,5 @@
-/** @file  wlan_wext.c 
-  * @brief This file contains ioctl functions
+/** 
+  * This file contains ioctl functions
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

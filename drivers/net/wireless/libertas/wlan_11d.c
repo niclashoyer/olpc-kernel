@@ -1,5 +1,5 @@
-/** @file wlan_11d.c
-  * @brief This file contains functions for 802.11D.
+/** 
+  * This file contains functions for 802.11D.
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

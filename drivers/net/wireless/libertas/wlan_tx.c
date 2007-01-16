@@ -1,5 +1,5 @@
-/** @file wlan_tx.c
-  * @brief This file contains the handling of TX in wlan driver.
+/** 
+  * This file contains the handling of TX in wlan driver.
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

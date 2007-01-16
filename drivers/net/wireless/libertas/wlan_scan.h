@@ -1,14 +1,11 @@
 /* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
-/** @file wlan_scan.h
-  *
-  * @brief Interface for the wlan network scan routines
+/** 
+  * Interface for the wlan network scan routines
   *
   * Driver interface functions and type declarations for the scan module
   *   implemented in wlan_scan.c.
-  *
-  * @sa wlan_scan.c
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

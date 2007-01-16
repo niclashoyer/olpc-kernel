@@ -1,5 +1,5 @@
-/** @file wlan_rx.c
-  * @brief This file contains the handling of RX in wlan driver.
+/** 
+  * This file contains the handling of RX in wlan driver.
   * 
   * (c) Copyright © 2003-2006, Marvell International Ltd. 
   * All Rights Reserved

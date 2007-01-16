@@ -1,5 +1,5 @@
-/** @file wlan_defs.h
-  * @brief This header file contains global constant/enum definitions,
+/** 
+  * This header file contains global constant/enum definitions,
   * global variable declaration.
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 

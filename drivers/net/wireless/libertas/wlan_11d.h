@@ -1,5 +1,5 @@
-/** @file wlan_11d.h
-  * @brief This header file contains data structures and 
+/** 
+  * This header file contains data structures and 
   * function declarations of 802.11d   
   *
   * (c) Copyright © 2003-2006, Marvell International Ltd. 

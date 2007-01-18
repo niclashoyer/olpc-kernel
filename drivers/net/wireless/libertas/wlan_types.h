@@ -39,8 +39,7 @@ enum IEEEtypes_ElementId {
 	EXTRA_IE = 133,
 } __attribute__ ((packed));
 
-#define CAPINFO_MASK    (~( W_BIT_15 | W_BIT_14 |               \
-                            W_BIT_12 | W_BIT_11 | W_BIT_9) )
+#define CAPINFO_MASK	(~(0xda00))
 
 struct IEEEtypes_CapInfo {
 	u8 Ess:1;

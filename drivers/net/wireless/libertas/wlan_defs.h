@@ -16,68 +16,6 @@ Change log:
 
 #include <linux/spinlock.h>
 
-/** Double-Word(32Bit) Bit definition */
-#define DW_BIT_0	0x00000001
-#define DW_BIT_1	0x00000002
-#define DW_BIT_2	0x00000004
-#define DW_BIT_3	0x00000008
-#define DW_BIT_4	0x00000010
-#define DW_BIT_5	0x00000020
-#define DW_BIT_6	0x00000040
-#define DW_BIT_7	0x00000080
-#define DW_BIT_8	0x00000100
-#define DW_BIT_9	0x00000200
-#define DW_BIT_10	0x00000400
-#define DW_BIT_11       0x00000800
-#define DW_BIT_12       0x00001000
-#define DW_BIT_13       0x00002000
-#define DW_BIT_14       0x00004000
-#define DW_BIT_15       0x00008000
-#define DW_BIT_16       0x00010000
-#define DW_BIT_17       0x00020000
-#define DW_BIT_18       0x00040000
-#define DW_BIT_19       0x00080000
-#define DW_BIT_20       0x00100000
-#define DW_BIT_21       0x00200000
-#define DW_BIT_22       0x00400000
-#define DW_BIT_23       0x00800000
-#define DW_BIT_24       0x01000000
-#define DW_BIT_25       0x02000000
-#define DW_BIT_26       0x04000000
-#define DW_BIT_27       0x08000000
-#define DW_BIT_28       0x10000000
-#define DW_BIT_29       0x20000000
-#define DW_BIT_30	0x40000000
-#define DW_BIT_31	0x80000000
-
-/** Word (16bit) Bit Definition*/
-#define W_BIT_0		0x0001
-#define W_BIT_1		0x0002
-#define W_BIT_2		0x0004
-#define W_BIT_3		0x0008
-#define W_BIT_4		0x0010
-#define W_BIT_5		0x0020
-#define W_BIT_6		0x0040
-#define W_BIT_7		0x0080
-#define W_BIT_8		0x0100
-#define W_BIT_9		0x0200
-#define W_BIT_10	0x0400
-#define W_BIT_11	0x0800
-#define W_BIT_12	0x1000
-#define W_BIT_13	0x2000
-#define W_BIT_14	0x4000
-#define W_BIT_15	0x8000
-
-/** Byte (8Bit) Bit definition*/
-#define B_BIT_0		0x01
-#define B_BIT_1		0x02
-#define B_BIT_2		0x04
-#define B_BIT_3		0x08
-#define B_BIT_4		0x10
-#define B_BIT_5		0x20
-#define B_BIT_6		0x40
-#define B_BIT_7		0x80
-
 extern unsigned int libertas_debug;
 
 /** Debug Macro definition*/

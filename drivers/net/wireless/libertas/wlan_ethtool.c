@@ -31,13 +31,12 @@ static void libertas_ethtool_get_drvinfo(struct net_device *dev,
 	strcpy(info->driver, "libertas");
 	strcpy(info->version, libertas_driver_version);
 	strcpy(info->fw_version, fwver);
-
-//	FIXME: report correct EEPROM len
-//	info->eedump_len = 0;
 }
 
+/* All 8388 parts have 16KiB EEPROM size at the time of writing.
+ * In case that changes this needs fixing.
+ */
 #define LIBERTAS_EEPROM_LEN 16384
-
 
 static int libertas_ethtool_get_eeprom_len(struct net_device *dev)
 {

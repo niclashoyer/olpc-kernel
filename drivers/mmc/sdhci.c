@@ -156,9 +156,6 @@ static void sdhci_reset(struct sdhci_host *host, u8 mask)
 	}
 }
 
-static int cafe_wp;
-module_param(cafe_wp, int, 0444);
-
 static void sdhci_init(struct sdhci_host *host)
 {
 	u32 intmask;

@@ -272,13 +272,8 @@ geode_southbridge_init(void) {
 
 	for(i = 0; i < ARRAY_SIZE(lbars); i++) {
 		rdmsr(lbars[i].msr, lo, hi);
-		if (hi == 0x0000f001) {
+		if (hi & 0x01) 
 			lbars[i].base = lo & 0x0000ffff;
-			if (request_region(lbars[i].base,
-					   lbars[i].size,
-					   lbars[i].name))
-				lbars[i].base = 0;
-		}
 
 		if (lbars[i].base == 0)
 			printk(KERN_ERR "geode:  Couldn't initialize '%s'\n", lbars[i].name);

@@ -1,5 +1,6 @@
 /* olpc-pm.c
  * © 2006 Red Hat, Inc.
+ * Portions also copyright 2006 Advanced Micro Devices, Inc.
  * GPLv2
  */
 
@@ -8,73 +9,274 @@
 #include <linux/module.h>
 #include <linux/delay.h>
 #include <linux/input.h>
+#include <linux/suspend.h>
+#include <linux/bootmem.h>
 #include <asm/io.h>
 
 #include <asm/olpc.h>
 
+/* A few words about accessing the ACPI and PM registers.  Long story short,
+   byte and word accesses of the ACPI and PM registers is broken.  The only
+   way to do it really correctly is to use dword accesses, which we do
+   throughout this code.  For more details, please consult Eratta 17 and 18
+   here:
+
+   http://www.amd.com/files/connectivitysolutions/geode/geode_gx/34472D_CS5536_B1_specupdate.pdf
+*/
+
 #define PM_IRQ 3
 
+#define CS5536_PM_PWRBTN (1 << 8)
+#define CS5536_PM_RTC    (1 << 10)
 
-#define MSR_LBAR_ACPI		0x5140000E
-#define MSR_LBAR_PMS		0x5140000F
+/* Enable this when the EC firmare is updated to support SCIs */
+#undef ENABLE_EC_SCI
+
+unsigned long olpc_wakeup_address;
+extern char wakeup_start, wakeup_end;
+extern void do_olpc_suspend_lowlevel(void);
+extern unsigned long FASTCALL(olpc_copy_wakeup_routine(unsigned long));
 
 static unsigned long acpi_base;
 static unsigned long pms_base;
 static int sci;
+static int olpc_lid_flag;
 
 static struct input_dev *pm_inputdev;
+static struct pm_ops olpc_pm_ops;
 
-static int olpc_pm_interrupt(int irq, void *id)
+static int
+olpc_pm_interrupt(int irq, void *id)
 {
-	uint16_t sts = inw(acpi_base);
-	outw(sts, acpi_base);
+	uint32_t sts, gpe = 0;
 
-	/* It has to be 0x100 for now because we don't permit anything else */
-	if (sts & 0x100) {
+	sts = inl(acpi_base + PM1_STS);
+	outl(sts | 0xFFFF, acpi_base + PM1_STS);
+
+	if (olpc_get_rev() == OLPC_REV_B2) {
+		gpe = inl(acpi_base + PM_GPE0_STS);
+		outl(gpe | 0xFFFFFFFF, acpi_base + PM_GPE0_STS);
+	}
+
+	if (sts & CS5536_PM_PWRBTN) {
 		input_report_key(pm_inputdev, KEY_POWER, 1);
 		input_sync(pm_inputdev);
 		/* Do we need to delay this (and hence schedule_work)? */
 		input_report_key(pm_inputdev, KEY_POWER, 0);
 		input_sync(pm_inputdev);
-	} else {
-		printk(KERN_WARNING "Strange PM1_STS %x\n", sts);
+	}
+
+#ifdef ENABLE_EC_SCI
+	if (gpe & (1 << 31)) {
+		printk(KERN_WARNING "olpc-pm: Got a SCI event from the EC\n");
+	}
+#endif
+
+	if (gpe & ( 1 << 30)) {
+		int val;
+
+		/* Disable events */
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+
+		if (olpc_lid_flag)
+			val = geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		else
+			val = geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+
+		printk(KERN_WARNING "olpc-pm: Got a LID %s event (status = %d)\n",
+		       olpc_lid_flag ? "CLOSE" : "OPEN", val);
+
+		/* Swap the bits (README:  should I just re-read the status? */
+		olpc_lid_flag = !olpc_lid_flag;
+
+		if (olpc_lid_flag)
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+		else
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+
+		/* re-enable the event */
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
 
 	return IRQ_HANDLED;
+}
+
+static int olpc_pm_state_valid (suspend_state_t pm_state)
+{
+        if (olpc_wakeup_address && pm_state == PM_SUSPEND_MEM)
+                return 1;
+
+        return 0;
+}
+
+static int olpc_pm_enter (suspend_state_t pm_state)
+{
+        /* Only STR is supported */
+        if (olpc_wakeup_address && pm_state != PM_SUSPEND_MEM)
+                return -EINVAL;
+
+        /* Save CPU state */
+        do_olpc_suspend_lowlevel();
+	return 0;
+}
+
+/* Put the memory into self refresh and go to sleep */
+
+static inline void olpc_sleep_asm(void)
+{
+  __asm__ __volatile__( "add $0x08, %%bx\n\t"
+			"movw %%bx, %%dx\n\t"
+			"inl %%dx, %%eax\n\t"
+			"or $0x2000, %%ax\n\t"
+			"movw %%ax, %%di\n\t"
+			"wbinvd\n\t"
+			"movl $0x20000018, %%ecx\n\t"
+			"rdmsr\n\t"
+			"and $0xFF0000FF, %%eax\n\t"
+			"wrmsr\n\t"
+			"movw $0x2004, %%cx\n\t"
+			"xor %%edx, %%edx\n\t"
+			"xor %%eax, %%eax\n\t"
+			"movb $0x04, %%al\n\t"
+			"wrmsr\n\t"
+			"movw %%bx, %%dx\n\t"
+			"movzx %%di, %%eax\n\t"
+			"outl %%eax, %%dx\n\t"
+			: : "b" (acpi_base));
+}
+
+#define PM_SCLK_VAL  0x40000e00 /* [29:0] is the delay */
+#define PM_SED_VAL   0x40004601 /* [29:0] is the delay */
+#define PM_WKXD_VAL  0x040000a0 /* [19:0] is the delay */
+
+int asmlinkage
+olpc_enter_sleep_state(u8 sleep_state)
+{
+	/* Set up the PMC sleep clock */
+	outl(PM_SCLK_VAL, pms_base + PM_SCLK);
+
+	/* Set up the Sleep End Delay */
+	outl(PM_SED_VAL, pms_base + PM_SED);
+
+	/* Set up the WORK_AUX delay */
+	outl(PM_WKXD_VAL, pms_base + PM_WKXD);
+
+	/* Clear PM_SSC */
+	outl(0x2FFFF, pms_base + PM_SSC);
+
+	/* Save ourselves a read by setting the SCI events again here -
+	 * we have to write the register anyway */
+
+	/* FIXME:  Set any other SCI events that we might want here */
+
+	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
+
+	/* FIXME: Set any GPE events that we want here */
+	/* FIXME: Clear pending GPE events if we end up using any */
+
+	/* Actually go to sleep */
+	olpc_sleep_asm();
+
+	return 0;
+}
+
+/* This code will slowly disappear as we fixup the issues in the BIOS */
+
+static void __init olpc_fixup_bios(void)
+{
+	unsigned long hi, lo;
+
+	/* The VSA aggressively sets up the ACPI and PM register for
+	 * trapping - its not enough to force these values in the BIOS -
+	 * they seem to be changed during PCI init as well.
+	 */
+
+	/* Change the PM registers to decode to the DD */
+
+	hi = 0x80000001;
+	lo = 0x400fff80;
+	wrmsr(0x510100e2, lo, hi);
+
+	/* Change the ACPI registers to decode to the DD */
+
+	hi = 0x80000001;
+	lo = 0x840ffff0;
+	wrmsr(0x510100e3, lo, hi);
+
+	/* GPIO24 controls WORK_AUX */
+
+	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_ENABLE);
+	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_AUX1);
+
+	if (olpc_get_rev() == OLPC_REV_B2) {
+		/* GPIO10 is connected to the thermal alarm */
+		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_ENABLE);
+		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_AUX1);
+
+		/* Set up to get LID events */
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_INPUT_ENABLE);
+
+		/* Clear edge detection and event enable for now */
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+
+		geode_gpio_set_pme(OLPC_GPIO_LID, 6);
+	}
+
+#ifdef ENABLE_EC_SCI
+	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_INPUT_ENABLE);
+	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_EVENTS_ENABLE);
+
+	/* Enable the event to fire a PME event */
+	geode_gpio_set_pme(OLPC_GPIO_LID, 7);
+
+	val = inl(gpio_base + GPIO_MAP_W);
+	val |= (7 << 12) | (1 << 15);
+	outl(val, gpio_base + GPIO_MAP_W);
+#endif
+}
+
+void __init
+olpc_reserve_bootmem(void)
+{
+  olpc_wakeup_address = (unsigned long)alloc_bootmem_low(PAGE_SIZE);
+
+  if (!olpc_wakeup_address) {
+    printk(KERN_ERR "olpc-pm:  Could not allocate lowmem - suspend is disabled.\n");
+    return;
+  }
 }
 
 static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
 	int ret;
+	u32 val;
 
 	if (!machine_is_olpc())
 		return -ENODEV;
 
+	acpi_base = geode_acpi_base();
+	pms_base = geode_pms_base();
+
+	if (!acpi_base || !pms_base)
+	  return -ENODEV;
+
 	pm_inputdev = input_allocate_device();
+
 	if (!pm_inputdev)
 		return -ENOMEM;
 
-	rdmsr(MSR_LBAR_ACPI, lo, hi);
-	/* Check the mask and whether GPIO is enabled (sanity check) */
-	if (hi != 0x0000f001) {
-		printk(KERN_ERR "ACPI registers not enabled -- cannot use OLPC power management\n");
-		return -ENODEV;
-	}
-	acpi_base = lo & 0x0000ffff;
+	olpc_fixup_bios();
 
-	rdmsr(MSR_LBAR_PMS, lo, hi);
-	/* Check the mask and whether GPIO is enabled (sanity check) */
-	if (hi != 0x0000f001) {
-		printk(KERN_ERR "PM Support not enabled -- cannot use OLPC power management\n");
-		return -ENODEV;
-	}
-	pms_base = lo & 0x0000ffff;
+	lo = inl(pms_base + PM_FSD);
 
-	lo = inl(pms_base + 0x40);
-	printk("PM_FSD was %08x\n", lo);
 	/* Lock, enable failsafe, 4 seconds */
-	outl(0xc001f400, pms_base + 0x40);
+	outl(0xc001f400, pms_base + PM_FSD);
 
 	rdmsr(0x51400020, lo, hi);
 	sci = (lo >> 20) & 15;
@@ -102,15 +304,49 @@ static int __init olpc_pm_init(void)
 	}
 
 	ret = request_irq(sci, &olpc_pm_interrupt, 0, "SCI", &acpi_base);
+
 	if (ret) {
 		printk(KERN_ERR "Error registering SCI: %d\n", ret);
 		return ret;
 	}
 
-	/* Set only power button to generate SCI */
-	outw(0x100, acpi_base + 2);
+	/* Here we set up the SCI events we're interested in during
+	 * real-time.  We have no sleep button, and the RTC doesn't make
+	 * sense, so set up the power button
+	 */
+
+	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
+
+
+	/* Set up the GPE events */
+	val = inl(acpi_base + PM_GPE0_EN);
+
+	if (olpc_get_rev() == OLPC_REV_B2) {
+		val |= (1 << 30);
+
+		/* Get the current value of the GPIO, and set up the edges */
+		olpc_lid_flag = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
+
+		/* If its positive - then wait for a negative edge and vice versa */
+
+		if (olpc_lid_flag)
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+		else
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+
+		/* Enable the event */
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+	}
+
+#ifdef ENABLE_EC_SCI
+	val |= (1 << 31);
+#endif
+
+	outl(val, acpi_base + PM_GPE0_EN);
+
 
 	/* Select level triggered in PIC */
+
 	if (sci < 8) {
 		lo = inb(0x4d0);
 		lo |= 1 << sci;
@@ -121,20 +357,26 @@ static int __init olpc_pm_init(void)
 		outb(lo, 0x4d1);
 	}
 	/* Clear pending interrupt */
-	outw(inw(acpi_base), acpi_base);
+	outl(inl(acpi_base) | 0xFFFF, acpi_base);
+
+	pm_set_ops(&olpc_pm_ops);
 
 	return 0;
 }
 
-
 static void olpc_pm_exit(void)
 {
-	/* Disable all events */
-	outw(0, acpi_base+2);
+	/* Clear any pending events, and disable them */
+	outl(0xFFFF, acpi_base+2);
 
 	free_irq(sci, &acpi_base);
 	input_unregister_device(pm_inputdev);
 }
+
+static struct pm_ops olpc_pm_ops = {
+        .valid = olpc_pm_state_valid,
+        .enter = olpc_pm_enter,
+};
 
 module_init(olpc_pm_init);
 module_exit(olpc_pm_exit);

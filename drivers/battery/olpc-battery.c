@@ -15,7 +15,7 @@
 #include <linux/spinlock.h>
 #include <linux/err.h>
 #include <linux/platform_device.h>
-#include <linux/olpc.h>
+#include <asm/olpc.h>
 #include <asm/io.h>
 
 #define wBAT_VOLTAGE		0xf900	/* *9.76/32,    mV */

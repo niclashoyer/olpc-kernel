@@ -13,8 +13,9 @@
 #include <linux/platform_device.h>
 #include <linux/device.h>
 #include <linux/leds.h>
-#include <linux/olpc.h>
 #include <linux/err.h>
+
+#include <asm/olpc.h>
 
 #define DRVNAME "leds-olpc"
 #define GPIO_WRITE 0xfc11

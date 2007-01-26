@@ -39,6 +39,7 @@ Change log:
 #include <linux/netdevice.h>
 #include <linux/usb.h>
 #include <asm/io.h>
+#include <asm/olpc.h>
 
 #include "host.h"
 #include "sbi.h"
@@ -728,8 +729,6 @@ int libertas_sbi_read_event_cause(wlan_private * priv)
 	return WLAN_STATUS_SUCCESS;
 }
 
-extern int machine_is_olpc;
-
 int reset_device(wlan_private *priv)
 {
 	int ret;
@@ -737,7 +736,7 @@ int reset_device(wlan_private *priv)
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RESET,
 			   	    HostCmd_ACT_HALT, 0, 0, NULL);
 #ifdef CONFIG_OLPC
-	if (machine_is_olpc) {
+	if (machine_is_olpc()) {
 		/* Frob the GPIO ED pin on the EC to reset the poxy thing too */
 
 		/* Set DATA low */

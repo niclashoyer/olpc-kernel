@@ -10,7 +10,8 @@
 #include <linux/input.h>
 #include <asm/io.h>
 
-extern int machine_is_olpc;
+#include <asm/olpc.h>
+
 #define PM_IRQ 3
 
 
@@ -47,7 +48,7 @@ static int __init olpc_pm_init(void)
 	uint32_t lo, hi;
 	int ret;
 
-	if (!machine_is_olpc)
+	if (!machine_is_olpc())
 		return -ENODEV;
 
 	pm_inputdev = input_allocate_device();
@@ -92,7 +93,7 @@ static int __init olpc_pm_init(void)
 
 	pm_inputdev->evbit[0] = BIT(EV_KEY);
 	set_bit(KEY_POWER, pm_inputdev->keybit);
-	
+
 	ret = input_register_device(pm_inputdev);
 	if (ret < 0) {
 		printk(KERN_ERR "Unable to register OLPC PM input device: %d\n",

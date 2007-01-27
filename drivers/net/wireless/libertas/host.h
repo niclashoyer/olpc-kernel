@@ -42,7 +42,6 @@
 #define HostCmd_OPTION_WAITFORRSP             0x0002
 
 /** Host Command ID */
-#define HostCmd_CMD_NONE                      0x0000
 #define HostCmd_CMD_CODE_DNLD                 0x0002
 #define HostCmd_CMD_GET_HW_SPEC               0x0003
 #define HostCmd_CMD_EEPROM_UPDATE             0x0004
@@ -133,7 +132,6 @@
 #define HostCmd_SubCmd_Full_PowerUp           0x0036
 
 /* Command RET code, MSB is set to 1 */
-#define HostCmd_RET_NONE                      0x8000
 #define HostCmd_RET_HW_SPEC_INFO              0x8003
 #define HostCmd_RET_EEPROM_UPDATE             0x8004
 #define HostCmd_RET_802_11_RESET              0x8005

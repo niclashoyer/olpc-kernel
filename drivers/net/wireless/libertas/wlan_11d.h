@@ -2,11 +2,6 @@
   * This header file contains data structures and 
   * function declarations of 802.11d   
   */
-/*************************************************************
-Change log:
-	09/26/05: add Doxygen format comments 
- ************************************************************/
-
 #ifndef _WLAN_11D_
 #define _WLAN_11D_
 

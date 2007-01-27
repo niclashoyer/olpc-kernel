@@ -7,14 +7,6 @@
   *  for sending adhoc start, adhoc join, and association commands
   *  to the firmware.
   */
-/*************************************************************
-Change Log:
-    01/11/06: Initial revision. Match new scan code, relocate related functions
-    01/19/06: Fix failure to save adhoc ssid as current after adhoc start
-    03/16/06: Add a semaphore to protect reassociation thread
-
-************************************************************/
-
 #include <linux/netdevice.h>
 #include <linux/if_arp.h>
 #include <linux/wireless.h>

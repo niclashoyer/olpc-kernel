@@ -7,12 +7,6 @@
   * Driver interface functions and type declarations for the scan module
   *   implemented in wlan_scan.c.
   */
-/*************************************************************
-Change Log:
-    01/11/06: Initial revision. New scan code, relocate related functions
-
-************************************************************/
-
 #ifndef _WLAN_SCAN_H
 #define _WLAN_SCAN_H
 

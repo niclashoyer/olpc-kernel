@@ -2,15 +2,6 @@
   * This header file contains global constant/enum definitions,
   * global variable declaration.
   */
-/*************************************************************
-Change log:
-	10/11/05: add Doxygen format comments 
-	01/11/06: Change compile flag BULVERDE_SDIO to SD to support
-	          Monahans/Zylonite
-	01/11/06: Add NELEMENTS, BAND_XX defines
-	04/10/06: Add hostcmd generic API and power_adapt_cfg_ext command
-************************************************************/
-
 #ifndef _WLAN_DEFS_H_
 #define _WLAN_DEFS_H_
 

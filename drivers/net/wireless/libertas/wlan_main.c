@@ -2,22 +2,7 @@
   * This file contains the major functions in WLAN
   * driver. It includes init, exit, open, close and main
   * thread etc..
-  * 
-  * The M-WLAN is a Linux reference driver for Marvell
-  * 802.11 (a/b/g) WLAN chipset.
   */
-/********************************************************
-Change log:
-	09/30/05: Add Doxygen format comments
-	12/09/05: Add TX_QUEUE support	
-	01/05/06: Add kernel 2.6.x support	
-	01/11/06: Change compile flag BULVERDE_SDIO to SD to support
-	          Monahans/Zylonite
-	01/11/06: Conditionalize new scan/join functions.
-	01/12/06: Add TxLockFlag for UAPSD power save mode 
-	          and Proprietary Periodic sleep support
-	02/13/06: Add a patch for USB interoperability issue
-********************************************************/
 
 #include <linux/delay.h>
 #include <linux/freezer.h>

@@ -1,16 +1,6 @@
 /** 
   * This header file contains definition for global types
   */
-/*************************************************************
-Change log:
-	10/11/05: add Doxygen format comments 
-	01/11/06: Add IEEE Association response type.  Add TSF TLV information.
-	01/31/06: Add support to selectively enabe the FW Scan channel filter
-	04/10/06: Add power_adapt_cfg_ext command
-	04/18/06: Remove old Subscrive Event and add new Subscribe Event
-		  implementation through generic hostcmd API
-************************************************************/
-
 #ifndef _WLAN_TYPES_
 #define _WLAN_TYPES_
 

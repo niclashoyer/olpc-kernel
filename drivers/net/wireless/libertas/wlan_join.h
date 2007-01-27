@@ -8,12 +8,6 @@
   *   implemented in wlan_join.c.  Process all start/join requests for
   *   both adhoc and infrastructure networks
   */
-/*************************************************************
-Change Log:
-    01/11/06: Initial revision. Match new scan code, relocate related functions
-
-************************************************************/
-
 #ifndef _WLAN_JOIN_H
 #define _WLAN_JOIN_H
 

@@ -1,17 +1,6 @@
 /** 
   * This file contains definition for IOCTL call.
   */
-/********************************************************
-Change log:
-	10/11/05: Add Doxygen format comments
-	12/19/05: Correct a typo in structure _wlan_ioctl_wmm_tspec
-	01/11/06: Change compile flag BULVERDE_SDIO to SD to support Monahans/Zylonite
-	01/11/06: Conditionalize new scan/join ioctls
-	04/10/06: Add hostcmd generic API
-	04/18/06: Remove old Subscrive Event and add new Subscribe Event
-		  implementation through generic hostcmd API
-********************************************************/
-
 #ifndef	_WLAN_WEXT_H_
 #define	_WLAN_WEXT_H_
 

@@ -1,13 +1,6 @@
 /** 
   * This file contains the handling of RX in wlan driver.
   */
-/********************************************************
-Change log:
-	09/28/05: Add Doxygen format comments
-	12/09/05: ADD Sliding window SNR/NF Average Calculation support
-	
-********************************************************/
-
 #include <linux/etherdevice.h>
 #include <linux/types.h>
 

@@ -2,23 +2,8 @@
   * This file contains the handling of command.
   * It prepares command and sends it to firmware when it is ready.
   */
-/********************************************************
-Change log:
-    10/04/05: Add Doxygen format comments
-    01/05/06: Add kernel 2.6.x support  
-    01/11/06: Change compile flag BULVERDE_SDIO to SD to support
-              Monahans/Zylonite
-    01/11/06: Conditionalize new scan/join structures
-    01/31/06: Add support to selectively enabe the FW Scan channel filter
-    02/16/06: Clear scan in progress flag when scan command failed and dropped
-    04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
-    04/18/06: Remove old Subscrive Event and add new Subscribe Event
-	      implementation through generic hostcmd API
-    06/27/06: Remove dft features.  Use fwt instead.
-********************************************************/
 
 #include <net/iw_handler.h>
-
 #include "host.h"
 #include "hostcmd.h"
 #include "sbi.h"

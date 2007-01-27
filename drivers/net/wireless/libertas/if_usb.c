@@ -1,22 +1,6 @@
 /** 
   * This file contains functions used in USB interface module.
   */
-/********************************************************
-Change log:
-	09/29/05: Add Doxygen format comments
-	02/01/06: Correct the usage of compile flag HELPER_IMAGE
-	02/13/06: Add a FW ready flag for interoperability issue
-	02/22/06: Add support for new VID/PID
-	03/02/06: Add receive exception handling, fix some memory leak issues
-	03/03/06: Add FW download failure handling
-	03/10/06: Fix the rmmod/insmod issue
-	04/07/06: Add Linux kernel 2.6 support
-	04/21/06: Add hotplug firmware loading
-
-	06/28/06: Add Boot command and Boot2/FW update support
-	
-********************************************************/
-
 #include <linux/delay.h>
 #include <linux/firmware.h>
 #include <linux/netdevice.h>

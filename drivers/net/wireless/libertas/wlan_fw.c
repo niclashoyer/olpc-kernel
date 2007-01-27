@@ -1,17 +1,6 @@
 /** 
   * This file contains the initialization for FW and HW 
   */
-/********************************************************
-Change log:
-	09/28/05: Add Doxygen format comments
-	01/05/06: Add kernel 2.6.x support	
-	01/11/06: Conditionalize new scan/join functions.
-	          Cleanup association response handler initialization.
-	01/06/05: Add FW file read
-	05/08/06: Remove the 2nd GET_HW_SPEC command and TempAddr/PermanentAddr
-
-********************************************************/
-
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 

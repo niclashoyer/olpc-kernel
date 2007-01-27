@@ -1,22 +1,6 @@
 /** 
   * This file contains ioctl functions
   */
-/********************************************************
-Change log:
-	10/10/05: Add Doxygen format comments
-	12/23/05: Modify libertas_find_BSSID_in_list to search entire table for
-	          duplicate BSSIDs when earlier matches are not compatible
-	12/26/05: Remove errant memcpy in libertas_idle_off; overwriting stack space
-	01/05/06: Add kernel 2.6.x support	
-	01/11/06: Change compile flag BULVERDE_SDIO to SD to support Monahans/Zylonite
-	01/11/06: Conditionalize new scan/join functions.
-	          Update statics/externs.  Move forward decl. from wlan_decl.h
-	04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
-	04/10/06: Add hostcmd generic API
-	04/18/06: Remove old Subscrive Event and add new Subscribe Event
-		  implementation through generic hostcmd API
-********************************************************/
-
 #include <linux/ctype.h>
 #include <linux/delay.h>
 #include <linux/if.h>

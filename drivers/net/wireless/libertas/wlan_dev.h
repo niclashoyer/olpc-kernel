@@ -3,16 +3,6 @@
   * to Marvell 802.11 NIC. It contains the Device Information
   * structure wlan_adapter.
   */
-/*************************************************************
-Change log:
-	09/26/05: add Doxygen format comments 
-	01/11/06: Conditionalize new scan/join structures.
-	04/18/06: Remove old Subscrive Event and add new Subscribe Event
-		  implementation through generic hostcmd API
-	05/08/06: Remove PermanentAddr from Adapter
-
- ************************************************************/
-
 #ifndef _WLAN_DEV_H_
 #define _WLAN_DEV_H_
 

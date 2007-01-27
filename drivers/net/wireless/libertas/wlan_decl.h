@@ -2,15 +2,6 @@
   *  This file contains declaration referring to
   *  functions defined in other source files
   */
-/******************************************************
-Change log:
-	09/29/05: add Doxygen format comments
-	01/05/06: Add kernel 2.6.x support	
-	01/11/06: Change compile flag BULVERDE_SDIO to SD to support
-	          Monahans/Zylonite
-	01/11/06: Conditionalize new scan/join structures.
-	          Move wlan_wext statics to their source file.
-******************************************************/
 
 #ifndef _WLAN_DECL_H_
 #define _WLAN_DECL_H_

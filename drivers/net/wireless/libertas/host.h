@@ -1,15 +1,6 @@
 /** 
   * This file contains definitions of WLAN commands.
   */
-/********************************************************
-Change log:
-    10/11/05: Add Doxygen format comments
-    01/11/06: Remove assoc response codes; full IEEE assoc resp now returned
-    04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
-    04/10/06: Add power_adapt_cfg_ext command
-    04/18/06: Remove old Subscrive Event and add new Subscribe Event
-	      implementation through generic hostcmd API
-********************************************************/
 
 #ifndef _HOST_H_
 #define _HOST_H_

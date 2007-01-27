@@ -6,10 +6,10 @@
 #include "hostcmd.h"
 #include "radiotap.h"
 #include "sbi.h"
-#include "wlan_decl.h"
-#include "wlan_defs.h"
-#include "wlan_dev.h"
-#include "wlan_wext.h"
+#include "decl.h"
+#include "defs.h"
+#include "dev.h"
+#include "wext.h"
 
 /**
  *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE 

@@ -13,13 +13,13 @@
 
 #include "host.h"
 #include "radiotap.h"
-#include "wlan_decl.h"
-#include "wlan_defs.h"
-#include "wlan_dev.h"
-#include "wlan_join.h"
-#include "wlan_version.h"
-#include "wlan_wext.h"
-#include "wlan_assoc.h"
+#include "decl.h"
+#include "defs.h"
+#include "dev.h"
+#include "join.h"
+#include "version.h"
+#include "wext.h"
+#include "assoc.h"
 
 
 /** 

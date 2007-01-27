@@ -3,8 +3,8 @@
 #include <linux/debugfs.h>
 #include <linux/delay.h>
 #include <net/iw_handler.h>
-#include "wlan_dev.h"
-#include "wlan_decl.h"
+#include "dev.h"
+#include "decl.h"
 #include "host.h"
 
 static struct dentry *libertas_dir = NULL;

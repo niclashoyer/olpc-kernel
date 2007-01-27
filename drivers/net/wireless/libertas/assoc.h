@@ -3,7 +3,7 @@
 #ifndef _WLAN_ASSOC_H_
 #define _WLAN_ASSOC_H_
 
-#include "wlan_dev.h"
+#include "dev.h"
 
 void wlan_association_worker(struct work_struct *work);
 

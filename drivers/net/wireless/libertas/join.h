@@ -11,7 +11,7 @@
 #ifndef _WLAN_JOIN_H
 #define _WLAN_JOIN_H
 
-#include "wlan_defs.h"
+#include "defs.h"
 
 //! Size of buffer allocated to store the association response from firmware
 #define MRVDRV_ASSOC_RSP_BUF_SIZE 500

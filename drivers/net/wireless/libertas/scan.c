@@ -16,9 +16,9 @@
 #include <net/iw_handler.h>
 
 #include "host.h"
-#include "wlan_decl.h"
-#include "wlan_dev.h"
-#include "wlan_scan.h"
+#include "decl.h"
+#include "dev.h"
+#include "scan.h"
 
 //! Approximate amount of data needed to pass a scan result back to iwlist
 #define MAX_SCAN_CELL_SIZE  (IW_EV_ADDR_LEN             \

@@ -7,11 +7,11 @@
 #include "host.h"
 #include "hostcmd.h"
 #include "sbi.h"
-#include "wlan_decl.h"
-#include "wlan_defs.h"
-#include "wlan_dev.h"
-#include "wlan_join.h"
-#include "wlan_wext.h"
+#include "decl.h"
+#include "defs.h"
+#include "dev.h"
+#include "join.h"
+#include "wext.h"
 
 static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode);
 

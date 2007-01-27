@@ -14,9 +14,9 @@
 #include <net/iw_handler.h>
 
 #include "host.h"
-#include "wlan_decl.h"
-#include "wlan_join.h"
-#include "wlan_dev.h"
+#include "decl.h"
+#include "join.h"
+#include "dev.h"
 
 /**
  *  @brief This function finds out the common rates between rate1 and rate2.

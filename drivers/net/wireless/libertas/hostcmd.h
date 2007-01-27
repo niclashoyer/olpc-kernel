@@ -6,8 +6,8 @@
 #define __HOSTCMD__H
 
 #include <linux/wireless.h>
-#include "wlan_11d.h"
-#include "wlan_types.h"
+#include "11d.h"
+#include "types.h"
 
 /* 802.11-related definitions */
 

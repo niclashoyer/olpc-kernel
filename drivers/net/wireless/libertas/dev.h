@@ -10,9 +10,9 @@
 #include <linux/wireless.h>
 #include <linux/ethtool.h>
 
-#include "wlan_defs.h"
-#include "wlan_scan.h"
-#include "wlan_thread.h"
+#include "defs.h"
+#include "scan.h"
+#include "thread.h"
 
 extern struct ethtool_ops libertas_ethtool_ops;
 

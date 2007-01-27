@@ -15,8 +15,6 @@ Change log:
 #define _HOST_H_
 
 /** PUBLIC DEFINITIONS */
-#define DEFAULT_CHANNEL              1
-#define DEFAULT_CHANNEL_A           36
 #define DEFAULT_AD_HOC_CHANNEL       6
 #define DEFAULT_AD_HOC_CHANNEL_A    36
 

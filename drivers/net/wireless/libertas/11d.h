@@ -8,8 +8,6 @@
 #include "types.h"
 #include "defs.h"
 
-#define MAX_CHAN_NUM				255
-
 #define UNIVERSAL_REGION_CODE			0xff
 
 /** (Beaconsize(256)-5(IEId,len,contrystr(3))/3(FirstChan,NoOfChan,MaxPwr) 
@@ -98,18 +96,6 @@ struct region_code_mapping {
 	u8 code;
 };
 
-#if 0
-/* function prototypes*/
-int wlan_generate_domain_info_11d(struct parsed_region_chan_11d
-				  *parsed_region_chan,
-				  struct wlan_802_11d_domain_reg * domaininfo);
-
-int wlan_parse_domain_info_11d(struct IEEEtypes_CountryInfoFullSet* CountryInfo,
-			       u8 band,
-			       struct parsed_region_chan_11d 
-				*parsed_region_chan);
-#endif
-
 u8 libertas_get_scan_type_11d(u8 chan,
 			  struct parsed_region_chan_11d *parsed_region_chan);
 
@@ -125,7 +111,6 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
 				 u16 CmdOption);
 
-struct iwreq;
 int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 
 int libertas_ret_802_11d_domain_info(wlan_private * priv,

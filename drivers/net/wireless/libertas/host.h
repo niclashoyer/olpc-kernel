@@ -56,17 +56,6 @@ Change log:
 #define OID_MRVL_OEM_GET_STRING               0xff010203
 #define OID_MRVL_OEM_COMMAND                  0xff010204
 
-/** Command Processing States and Options */
-#define HostCmd_STATE_IDLE                    0x0000
-#define HostCmd_STATE_IN_USE_BY_HOST          0x0001
-#define HostCmd_STATE_IN_USE_BY_MINIPORT      0x0002
-#define HostCmd_STATE_FINISHED                0x000f
-
-#define HostCmd_Q_NONE                        0x0000
-#define HostCmd_Q_INIT                        0x0001
-#define HostCmd_Q_RESET                       0x0002
-#define HostCmd_Q_STAT                        0x0003
-
 #define HostCmd_OPTION_WAITFORRSP             0x0002
 
 /*  512 usec */

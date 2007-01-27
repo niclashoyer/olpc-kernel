@@ -211,12 +211,6 @@ struct HostCmd_DS_GET_HW_SPEC {
 	u32 fwCapInfo;
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_EEPROM_UPDATE */
-struct HostCmd_DS_EEPROM_UPDATE {
-	u16 Action;
-	u32 Value;
-} __attribute__ ((packed));
-
 /* HostCmd_CMD_802_11_RESET */
 struct HostCmd_DS_802_11_RESET {
 	u16 Action;

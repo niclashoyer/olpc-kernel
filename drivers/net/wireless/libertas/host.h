@@ -58,13 +58,6 @@ Change log:
 
 #define HostCmd_OPTION_WAITFORRSP             0x0002
 
-/*  512 usec */
-#define HostCmd_DELAY_NORMAL                  0x00000200
-/*  256 usec */
-#define HostCmd_DELAY_MIN                     0x00000100
-/* 1024 usec */
-#define HostCmd_DELAY_MAX                     0x00000400
-
 /** Host Command ID */
 #define HostCmd_CMD_NONE                      0x0000
 #define HostCmd_CMD_CODE_DNLD                 0x0002

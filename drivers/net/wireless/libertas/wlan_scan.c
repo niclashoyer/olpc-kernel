@@ -7,14 +7,6 @@
   * IOCTL handlers as well as command preperation and response routines
   *  for sending scan commands to the firmware.
   */
-/********************************************************
-Change Log:
-    01/11/06: Initial revision. New scan code, relocate related functions
-    01/19/06: Update specific scan routines to discard old results for adhoc
-    01/31/06: Add support for selectively enabling the FW Scan channel filter
-
-************************************************************/
-
 #include <linux/ctype.h>
 #include <linux/if.h>
 #include <linux/netdevice.h>

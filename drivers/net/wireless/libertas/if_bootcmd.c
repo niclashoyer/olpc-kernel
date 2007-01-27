@@ -2,14 +2,6 @@
   * This file contains functions used in USB Boot command 
   * and Boot2/FW update
   */
-/********************************************************
-Change log:
-	06/29/06: Init Version
-	08/04/06: <1> Use kernel interface to request firmware
-	          <2> Add Boot2 update by MFG FW support
-	          <3> Merge SUPPORT_BOOT_COMMAND and 
-	              SUPPORT_UPDATE_STORAGE flags to one
-********************************************************/
 
 #include <linux/delay.h>
 #include <linux/firmware.h>

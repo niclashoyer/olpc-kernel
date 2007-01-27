@@ -2,17 +2,6 @@
  * This file contains the function prototypes, data structure 
  * and defines for all the host/station commands
  */
-/********************************************************
-Change log:
-	10/11/05: Add Doxygen format comments
-	01/11/06: Update association struct to reflect IEEE passthrough response
-		  Conditionalize new scan/join structures
-	04/10/06: Add hostcmd generic API and power_adapt_cfg_ext command
-	04/18/06: Remove old Subscrive Event and add new Subscribe Event
-		  implementation through generic hostcmd API
-	06/27/06: Remove dft features.  Use fwt instead.
-********************************************************/
-
 #ifndef __HOSTCMD__H
 #define __HOSTCMD__H
 

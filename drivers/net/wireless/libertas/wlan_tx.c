@@ -1,14 +1,6 @@
 /** 
   * This file contains the handling of TX in wlan driver.
   */
-/********************************************************
-Change log:
-	09/28/05: Add Doxygen format comments
-	12/13/05: Add Proprietary periodic sleep support
-	01/05/06: Add kernel 2.6.x support	
-	04/06/06: Add TSPEC, queue metrics, and MSDU expiry support
-********************************************************/
-
 #include <linux/netdevice.h>
 
 #include "hostcmd.h"

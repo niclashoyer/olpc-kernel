@@ -1,12 +1,6 @@
 /** 
   * This file contains IF layer definitions.
   */
-/********************************************************
-Change log:
-	10/11/05: Add Doxygen format comments
-	01/05/06: Add kernel 2.6.x support	
-	
-********************************************************/
 
 #ifndef	_SBI_H_
 #define	_SBI_H_

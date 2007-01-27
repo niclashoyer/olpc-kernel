@@ -1,11 +1,6 @@
 /** 
   * This header file contains FW interface related definitions.
   */
-/*************************************************************
-Change log:
-	09/26/05: add Doxygen format comments 
- ************************************************************/
-
 #ifndef _WLAN_FW_H_
 #define _WLAN_FW_H_
 

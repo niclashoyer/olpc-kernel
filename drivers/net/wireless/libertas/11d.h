@@ -5,8 +5,8 @@
 #ifndef _WLAN_11D_
 #define _WLAN_11D_
 
-#include "wlan_types.h"
-#include "wlan_defs.h"
+#include "types.h"
+#include "defs.h"
 
 #define MAX_CHAN_NUM				255
 

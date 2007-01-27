@@ -8,8 +8,8 @@
 #include <linux/netdevice.h>
 #include <linux/usb.h>
 
-#include "wlan_defs.h"
-#include "wlan_dev.h"
+#include "defs.h"
+#include "dev.h"
 #include "if_usb.h"
 
 extern struct BootCMDStr	sBootCMD;

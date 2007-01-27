@@ -7,7 +7,7 @@
 
 #include <linux/interrupt.h>
 
-#include "wlan_defs.h"
+#include "defs.h"
 
 /**Bit Definition*/
 #define B_BIT_0		0x01

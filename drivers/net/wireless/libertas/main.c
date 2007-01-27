@@ -14,15 +14,15 @@
 
 #include "host.h"
 #include "sbi.h"
-#include "wlan_decl.h"
-#include "wlan_dev.h"
-#include "wlan_fw.h"
-#include "wlan_wext.h"
-#include "wlan_debugfs.h"
-#include "wlan_assoc.h"
+#include "decl.h"
+#include "dev.h"
+#include "fw.h"
+#include "wext.h"
+#include "debugfs.h"
+#include "assoc.h"
 
 #ifdef REASSOCIATION
-#include "wlan_join.h"
+#include "join.h"
 #endif
 
 #ifdef ENABLE_PM

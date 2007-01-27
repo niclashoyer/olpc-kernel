@@ -3,9 +3,9 @@
 #include <linux/bitops.h>
 #include <net/ieee80211.h>
 
-#include "wlan_assoc.h"
-#include "wlan_join.h"
-#include "wlan_decl.h"
+#include "assoc.h"
+#include "join.h"
+#include "decl.h"
 #include "hostcmd.h"
 #include "host.h"
 

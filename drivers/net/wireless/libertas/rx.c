@@ -6,9 +6,9 @@
 
 #include "hostcmd.h"
 #include "radiotap.h"
-#include "wlan_decl.h"
-#include "wlan_dev.h"
-#include "wlan_wext.h"
+#include "decl.h"
+#include "dev.h"
+#include "wext.h"
 
 struct Eth803Hdr {
 	u8 dest_addr[6];

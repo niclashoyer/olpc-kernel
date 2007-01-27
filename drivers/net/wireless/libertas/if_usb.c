@@ -10,9 +10,9 @@
 
 #include "host.h"
 #include "sbi.h"
-#include "wlan_decl.h"
-#include "wlan_defs.h"
-#include "wlan_dev.h"
+#include "decl.h"
+#include "defs.h"
+#include "dev.h"
 #include "if_usb.h"
 
 #define MESSAGE_HEADER_LEN	4

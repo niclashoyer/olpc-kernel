@@ -10,11 +10,11 @@
 
 #include "host.h"
 #include "sbi.h"
-#include "wlan_defs.h"
-#include "wlan_decl.h"
-#include "wlan_dev.h"
-#include "wlan_fw.h"
-#include "wlan_wext.h"
+#include "defs.h"
+#include "decl.h"
+#include "dev.h"
+#include "fw.h"
+#include "wext.h"
 #include "if_usb.h"
 
 char *libertas_fw_name = NULL;

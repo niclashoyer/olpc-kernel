@@ -6,7 +6,7 @@
 #ifndef _WLAN_DECL_H_
 #define _WLAN_DECL_H_
 
-#include "wlan_defs.h"
+#include "defs.h"
 
 /** Function Prototype Declaration */
 struct wlan_private;

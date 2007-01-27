@@ -1,11 +1,11 @@
 # EXTRA_CFLAGS += -Wpacked
 
-usb8xxx-objs := wlan_main.o wlan_fw.o wlan_wext.o \
-		wlan_rx.o wlan_tx.o wlan_cmd.o 	  \
-		wlan_cmdresp.o wlan_scan.o	  \
-		wlan_join.o wlan_11d.o 		  \
-		wlan_ioctl.o wlan_debugfs.o	  \
-		wlan_ethtool.o wlan_assoc.o
+usb8xxx-objs := main.o fw.o wext.o \
+		rx.o tx.o cmd.o 	  \
+		cmdresp.o scan.o	  \
+		join.o 11d.o 		  \
+		ioctl.o debugfs.o	  \
+		ethtool.o assoc.o
 
 ifeq ($(CONFIG_LIBERTAS_USB_DEBUG), y)
 EXTRA_CFLAGS += -DDEBUG -DPROC_DEBUG

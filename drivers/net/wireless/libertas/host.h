@@ -39,12 +39,6 @@
 #define OID_802_11_TX_RETRYCOUNT              0x0000801D
 #define OID_802_11D_ENABLE                    0x00008020
 
-/** Marvel specific OIDs */
-#define OID_MRVL_OEM_GET_ULONG                0xff010201
-#define OID_MRVL_OEM_SET_ULONG                0xff010202
-#define OID_MRVL_OEM_GET_STRING               0xff010203
-#define OID_MRVL_OEM_COMMAND                  0xff010204
-
 #define HostCmd_OPTION_WAITFORRSP             0x0002
 
 /** Host Command ID */

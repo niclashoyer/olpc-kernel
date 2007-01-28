@@ -279,7 +279,7 @@ static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 	int data[2];
 	ENTER();
 	data[0] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
-	data[1] = Adapter->RxPDRate;
+	data[1] = Adapter->rxpd_rate;
 	if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 		dprintk(1, "Copy to user failed\n");
 		return -EFAULT;
@@ -816,13 +816,13 @@ static void adjust_mtu(wlan_private * priv)
 	int mtu_increment = 0;
 
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
-		mtu_increment += sizeof(struct IEEE80211_Hdr);
+		mtu_increment += sizeof(struct libertas_ieee80211_hdr);
 
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)
-		mtu_increment += max(sizeof(struct TxRadiotapHdr),
-				     sizeof(struct RxRadiotapHdr));
+		mtu_increment += max(sizeof(struct tx_radiotap_hdr),
+				     sizeof(struct rx_radiotap_hdr));
 	priv->wlan_dev.netdev->mtu = ETH_FRAME_LEN
-	    - sizeof(struct EthII_Hdr)
+	    - sizeof(struct ethii_hdr)
 	    + mtu_increment;
 }
 

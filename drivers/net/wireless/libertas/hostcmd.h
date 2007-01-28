@@ -12,57 +12,57 @@
 /* 802.11-related definitions */
 
 /* TxPD descriptor */
-struct TxPD {
+struct txpd {
 	/* Current Tx packet status */
-	u32 TxStatus;
+	u32 tx_status;
 	/* Tx Control */
-	u32 TxControl;
-	u32 TxPacketLocation;
+	u32 tx_control;
+	u32 tx_packet_location;
 	/* Tx packet length */
-	u16 TxPacketLength;
+	u16 tx_packet_length;
 	/* First 2 byte of destination MAC address */
-	u8 TxDestAddrHigh[2];
+	u8 tx_dest_addr_high[2];
 	/* Last 4 byte of destination MAC address */
-	u8 TxDestAddrLow[4];
+	u8 tx_dest_addr_low[4];
 	/* Pkt Priority */
-	u8 Priority;
+	u8 priority;
 	/* Pkt Trasnit Power control */
-	u8 PowerMgmt;
+	u8 powermgmt;
 	/* Amount of time the packet has been queued in the driver (units = 2ms) */
-	u8 PktDelay_2ms;
+	u8 pktdelay_2ms;
 	/* Reserved */
-	u8 Reserved1;
+	u8 reserved1;
 };
 
 /* RxPD Descriptor */
-struct RxPD {
+struct rxpd {
 	/* Current Rx packet status */
-	u16 Status;
+	u16 status;
 
 	/* SNR */
-	u8 SNR;
+	u8 snr;
 
 	/* Tx Control */
-	u8 RxControl;
+	u8 rx_control;
 
 	/* Pkt Length */
-	u16 PktLen;
+	u16 pkt_len;
 
 	/* Noise Floor */
-	u8 NF;
+	u8 nf;
 
 	/* Rx Packet Rate */
-	u8 RxRate;
+	u8 rx_rate;
 
 	/* Pkt addr */
-	u32 PktPtr;
+	u32 pkt_ptr;
 
 	/* Next Rx RxPD addr */
-	u32 NextRxPDPtr;
+	u32 next_rxpd_ptr;
 
 	/* Pkt Priority */
-	u8 Priority;
-	u8 Reserved[3];
+	u8 priority;
+	u8 reserved[3];
 };
 
 /* CmdCtrlNode */

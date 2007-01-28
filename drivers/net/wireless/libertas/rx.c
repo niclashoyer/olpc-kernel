@@ -10,13 +10,13 @@
 #include "dev.h"
 #include "wext.h"
 
-struct Eth803Hdr {
+struct eth803hdr {
 	u8 dest_addr[6];
 	u8 src_addr[6];
 	u16 h803_len;
 } __attribute__ ((packed));
 
-struct Rfc1042Hdr {
+struct rfc1042hdr {
 	u8 llc_dsap;
 	u8 llc_ssap;
 	u8 llc_ctrl;
@@ -24,18 +24,18 @@ struct Rfc1042Hdr {
 	u16 snap_type;
 } __attribute__ ((packed));
 
-struct RxPacketHdr {
-	struct RxPD rx_pd;
-	struct Eth803Hdr eth803_hdr;
-	struct Rfc1042Hdr rfc1042_hdr;
+struct rxpackethdr {
+	struct rxpd rx_pd;
+	struct eth803hdr eth803_hdr;
+	struct rfc1042hdr rfc1042_hdr;
 } __attribute__ ((packed));
 
-struct Rx80211PacketHdr {
-	struct RxPD rx_pd;
+struct rx80211packethdr {
+	struct rxpd rx_pd;
 	void *eth80211_hdr;
 } __attribute__ ((packed));
 
-static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb);
+static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb);
 
 /** 
  *  @brief This function computes the AvgSNR .
@@ -43,16 +43,16 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb);
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   AvgSNR
  */
-static u8 wlan_getAvgSNR(wlan_private * priv)
+static u8 wlan_getavgsnr(wlan_private * priv)
 {
 	u8 i;
 	u16 temp = 0;
-	wlan_adapter *Adapter = priv->adapter;
-	if (Adapter->numSNRNF == 0)
+	wlan_adapter *adapter = priv->adapter;
+	if (adapter->numSNRNF == 0)
 		return 0;
-	for (i = 0; i < Adapter->numSNRNF; i++)
-		temp += Adapter->rawSNR[i];
-	return (u8) (temp / Adapter->numSNRNF);
+	for (i = 0; i < adapter->numSNRNF; i++)
+		temp += adapter->rawSNR[i];
+	return (u8) (temp / adapter->numSNRNF);
 
 }
 
@@ -62,16 +62,16 @@ static u8 wlan_getAvgSNR(wlan_private * priv)
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   AvgNF
  */
-static u8 wlan_getAvgNF(wlan_private * priv)
+static u8 wlan_getavgnf(wlan_private * priv)
 {
 	u8 i;
 	u16 temp = 0;
-	wlan_adapter *Adapter = priv->adapter;
-	if (Adapter->numSNRNF == 0)
+	wlan_adapter *adapter = priv->adapter;
+	if (adapter->numSNRNF == 0)
 		return 0;
-	for (i = 0; i < Adapter->numSNRNF; i++)
-		temp += Adapter->rawNF[i];
-	return (u8) (temp / Adapter->numSNRNF);
+	for (i = 0; i < adapter->numSNRNF; i++)
+		temp += adapter->rawNF[i];
+	return (u8) (temp / adapter->numSNRNF);
 
 }
 
@@ -79,19 +79,19 @@ static u8 wlan_getAvgNF(wlan_private * priv)
  *  @brief This function save the raw SNR/NF to our internel buffer
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @param pRxPD   A pointer to RxPD structure of received packet
+ *  @param prxpd   A pointer to rxpd structure of received packet
  *  @return 	   n/a
  */
-static void wlan_save_rawSNRNF(wlan_private * priv, struct RxPD *pRxPD)
+static void wlan_save_rawSNRNF(wlan_private * priv, struct rxpd *p_rx_pd)
 {
-	wlan_adapter *Adapter = priv->adapter;
-	if (Adapter->numSNRNF < Adapter->data_avg_factor)
-		Adapter->numSNRNF++;
-	Adapter->rawSNR[Adapter->nextSNRNF] = pRxPD->SNR;
-	Adapter->rawNF[Adapter->nextSNRNF] = pRxPD->NF;
-	Adapter->nextSNRNF++;
-	if (Adapter->nextSNRNF >= Adapter->data_avg_factor)
-		Adapter->nextSNRNF = 0;
+	wlan_adapter *adapter = priv->adapter;
+	if (adapter->numSNRNF < adapter->data_avg_factor)
+		adapter->numSNRNF++;
+	adapter->rawSNR[adapter->nextSNRNF] = p_rx_pd->snr;
+	adapter->rawNF[adapter->nextSNRNF] = p_rx_pd->nf;
+	adapter->nextSNRNF++;
+	if (adapter->nextSNRNF >= adapter->data_avg_factor)
+		adapter->nextSNRNF = 0;
 	return;
 }
 
@@ -99,39 +99,39 @@ static void wlan_save_rawSNRNF(wlan_private * priv, struct RxPD *pRxPD)
  *  @brief This function computes the RSSI in received packet.
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @param pRxPD   A pointer to RxPD structure of received packet
+ *  @param prxpd   A pointer to rxpd structure of received packet
  *  @return 	   n/a
  */
-static void wlan_compute_rssi(wlan_private * priv, struct RxPD *pRxPD)
+static void wlan_compute_rssi(wlan_private * priv, struct rxpd *p_rx_pd)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	dprintk(1, "RxPD: SNR = %d, NF = %d\n", pRxPD->SNR, pRxPD->NF);
+	dprintk(1, "rxpd: SNR = %d, NF = %d\n", p_rx_pd->snr, p_rx_pd->nf);
 	dprintk(1, "Before computing SNR: SNR- avg = %d, NF-avg = %d\n",
-	       Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
-	       Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
+	       adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
+	       adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 
-	Adapter->SNR[TYPE_RXPD][TYPE_NOAVG] = pRxPD->SNR;
-	Adapter->NF[TYPE_RXPD][TYPE_NOAVG] = pRxPD->NF;
-	wlan_save_rawSNRNF(priv, pRxPD);
+	adapter->SNR[TYPE_RXPD][TYPE_NOAVG] = p_rx_pd->snr;
+	adapter->NF[TYPE_RXPD][TYPE_NOAVG] = p_rx_pd->nf;
+	wlan_save_rawSNRNF(priv, p_rx_pd);
 
-	Adapter->RxPDRate = pRxPD->RxRate;
+	adapter->rxpd_rate = p_rx_pd->rx_rate;
 
-	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = wlan_getAvgSNR(priv) * AVG_SCALE;
-	Adapter->NF[TYPE_RXPD][TYPE_AVG] = wlan_getAvgNF(priv) * AVG_SCALE;
+	adapter->SNR[TYPE_RXPD][TYPE_AVG] = wlan_getavgsnr(priv) * AVG_SCALE;
+	adapter->NF[TYPE_RXPD][TYPE_AVG] = wlan_getavgnf(priv) * AVG_SCALE;
 	dprintk(1, "After computing SNR: SNR-avg = %d, NF-avg = %d\n",
-	       Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
-	       Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
+	       adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
+	       adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 
-	Adapter->RSSI[TYPE_RXPD][TYPE_NOAVG] =
-	    CAL_RSSI(Adapter->SNR[TYPE_RXPD][TYPE_NOAVG],
-		     Adapter->NF[TYPE_RXPD][TYPE_NOAVG]);
+	adapter->RSSI[TYPE_RXPD][TYPE_NOAVG] =
+	    CAL_RSSI(adapter->SNR[TYPE_RXPD][TYPE_NOAVG],
+		     adapter->NF[TYPE_RXPD][TYPE_NOAVG]);
 
-	Adapter->RSSI[TYPE_RXPD][TYPE_AVG] =
-	    CAL_RSSI(Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
-		     Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
+	adapter->RSSI[TYPE_RXPD][TYPE_AVG] =
+	    CAL_RSSI(adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
+		     adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 
 	LEAVE();
 }
@@ -166,14 +166,14 @@ int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
  */
 int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 
-	struct RxPacketHdr *pRxPkt;
-	struct RxPD *pRxPD;
+	struct rxpackethdr *p_rx_pkt;
+	struct rxpd *p_rx_pd;
 
-	int hdrChop;
-	struct EthII_Hdr *pEthHdr;
+	int hdrchop;
+	struct ethii_hdr *p_ethhdr;
 
 	const u8 rfc1042_eth_hdr[] = { 0xaa, 0xaa, 0x03, 0x00, 0x00, 0x00 };
 
@@ -184,19 +184,19 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 			 min_t(unsigned int, skb->len, 100));
 
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
-		return ProcessRxed_802_11_Packet(priv, skb);
+		return process_rxed_802_11_packet(priv, skb);
 
-	pRxPkt = (struct RxPacketHdr *) skb->data;
-	pRxPD = &pRxPkt->rx_pd;
-	if (pRxPD->RxControl & RxPD_MESH_FRAME) 
+	p_rx_pkt = (struct rxpackethdr *) skb->data;
+	p_rx_pd = &p_rx_pkt->rx_pd;
+	if (p_rx_pd->rx_control & RxPD_MESH_FRAME) 
 		SET_MESH_FRAME(skb);
 	else
 		UNSET_MESH_FRAME(skb);
 
-	HEXDUMP("RX Data: Before chop RxPD", skb->data,
+	HEXDUMP("RX Data: Before chop rxpd", skb->data,
 		 min_t(unsigned int, skb->len, 100));
 
-	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
+	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
 		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = WLAN_STATUS_SUCCESS;
@@ -204,25 +204,25 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	}
 
 	/* 
-	 * Check RxPD status and update 802.3 stat,
+	 * Check rxpd status and update 802.3 stat,
 	 */
-	if (!(pRxPD->Status & MRVDRV_RXPD_STATUS_OK)) {
+	if (!(p_rx_pd->status & MRVDRV_RXPD_STATUS_OK)) {
 		dprintk(1, "RX Error: frame received with bad status\n");
-		printk("<1> RxPD Not OK\n");
+		printk("<1> rxpd Not OK\n");
 		priv->stats.rx_errors++;
 		ret = WLAN_STATUS_SUCCESS;
 		goto done;
 	}
 
 	dprintk(1, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
+	       skb->len, sizeof(struct rxpd), skb->len - sizeof(struct rxpd));
 
-	HEXDUMP("RX Data: Dest", pRxPkt->eth803_hdr.dest_addr,
-		sizeof(pRxPkt->eth803_hdr.dest_addr));
-	HEXDUMP("RX Data: Src", pRxPkt->eth803_hdr.src_addr,
-		sizeof(pRxPkt->eth803_hdr.src_addr));
+	HEXDUMP("RX Data: Dest", p_rx_pkt->eth803_hdr.dest_addr,
+		sizeof(p_rx_pkt->eth803_hdr.dest_addr));
+	HEXDUMP("RX Data: Src", p_rx_pkt->eth803_hdr.src_addr,
+		sizeof(p_rx_pkt->eth803_hdr.src_addr));
 
-	if (memcmp(&pRxPkt->rfc1042_hdr,
+	if (memcmp(&p_rx_pkt->rfc1042_hdr,
 		   rfc1042_eth_hdr, sizeof(rfc1042_eth_hdr)) == 0) {
 		/* 
 		 *  Replace the 803 header and rfc1042 header (llc/snap) with an 
@@ -234,44 +234,43 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		 *  To create the Ethernet II, just move the src, dst address right
 		 *    before the snap_type.
 		 */
-		pEthHdr = (struct EthII_Hdr *)
-		    ((u8 *) & pRxPkt->eth803_hdr
-		     + sizeof(pRxPkt->eth803_hdr) + sizeof(pRxPkt->rfc1042_hdr)
-		     - sizeof(pRxPkt->eth803_hdr.dest_addr)
-		     - sizeof(pRxPkt->eth803_hdr.src_addr)
-		     - sizeof(pRxPkt->rfc1042_hdr.snap_type));
+		p_ethhdr = (struct ethii_hdr *)
+		    ((u8 *) & p_rx_pkt->eth803_hdr
+		     + sizeof(p_rx_pkt->eth803_hdr) + sizeof(p_rx_pkt->rfc1042_hdr)
+		     - sizeof(p_rx_pkt->eth803_hdr.dest_addr)
+		     - sizeof(p_rx_pkt->eth803_hdr.src_addr)
+		     - sizeof(p_rx_pkt->rfc1042_hdr.snap_type));
 
-		memcpy(pEthHdr->src_addr, pRxPkt->eth803_hdr.src_addr,
-		       sizeof(pEthHdr->src_addr));
-		memcpy(pEthHdr->dest_addr, pRxPkt->eth803_hdr.dest_addr,
-		       sizeof(pEthHdr->dest_addr));
+		memcpy(p_ethhdr->src_addr, p_rx_pkt->eth803_hdr.src_addr,
+		       sizeof(p_ethhdr->src_addr));
+		memcpy(p_ethhdr->dest_addr, p_rx_pkt->eth803_hdr.dest_addr,
+		       sizeof(p_ethhdr->dest_addr));
 
-		/* Chop off the RxPD + the excess memory from the 802.2/llc/snap header
+		/* Chop off the rxpd + the excess memory from the 802.2/llc/snap header
 		 *   that was removed 
 		 */
-		hdrChop = (u8 *) pEthHdr - (u8 *) pRxPkt;
+		hdrchop = (u8 *) p_ethhdr - (u8 *) p_rx_pkt;
 	} else {
 		HEXDUMP("RX Data: LLC/SNAP",
-			(u8 *) & pRxPkt->rfc1042_hdr,
-			sizeof(pRxPkt->rfc1042_hdr));
+			(u8 *) & p_rx_pkt->rfc1042_hdr,
+			sizeof(p_rx_pkt->rfc1042_hdr));
 
-		/* Chop off the RxPD */
-		hdrChop = (u8 *) & pRxPkt->eth803_hdr - (u8 *) pRxPkt;
+		/* Chop off the rxpd */
+		hdrchop = (u8 *) & p_rx_pkt->eth803_hdr - (u8 *) p_rx_pkt;
 	}
 
 	/* Chop off the leading header bytes so the skb points to the start of 
 	 *   either the reconstructed EthII frame or the 802.2/llc/snap frame
 	 */
-	skb_pull(skb, hdrChop);
+	skb_pull(skb, hdrchop);
 
-	/* Take the data rate from the RxPD structure 
+	/* Take the data rate from the rxpd structure 
 	 * only if the rate is auto
 	 */
-	if (Adapter->Is_DataRate_Auto) {
-		Adapter->DataRate = libertas_index_to_data_rate(pRxPD->RxRate);
-	}
+	if (adapter->Is_DataRate_Auto)
+		adapter->DataRate = libertas_index_to_data_rate(p_rx_pd->rx_rate);
 
-	wlan_compute_rssi(priv, pRxPD);
+	wlan_compute_rssi(priv, p_rx_pd);
 
 	dprintk(1, "RX Data: Size of actual packet = %d\n", skb->len);
 	if (libertas_upload_rx_packet(priv, skb)) {
@@ -337,24 +336,24 @@ static u8 convert_mv_rate_to_radiotap(u8 rate)
  *  @param skb     A pointer to skb which includes the received packet
  *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
  */
-static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
+static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = WLAN_STATUS_SUCCESS;
 
-	struct Rx80211PacketHdr *pRxPkt;
-	struct RxPD *pRxPD;
-	struct RxRadiotapHdr radiotap_hdr;
-	struct RxRadiotapHdr *pradiotap_hdr;
+	struct rx80211packethdr *p_rx_pkt;
+	struct rxpd *prxpd;
+	struct rx_radiotap_hdr radiotap_hdr;
+	struct rx_radiotap_hdr *pradiotap_hdr;
 
 	ENTER();
 
-	pRxPkt = (struct Rx80211PacketHdr *) skb->data;
-	pRxPD = &pRxPkt->rx_pd;
+	p_rx_pkt = (struct rx80211packethdr *) skb->data;
+	prxpd = &p_rx_pkt->rx_pd;
 
-	// HEXDUMP("RX Data: Before chop RxPD", skb->data, min(skb->len, 100));
+	// HEXDUMP("RX Data: Before chop rxpd", skb->data, min(skb->len, 100));
 
-	if (skb->len < (ETH_HLEN + 8 + sizeof(struct RxPD))) {
+	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
 		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = WLAN_STATUS_SUCCESS;
@@ -362,22 +361,22 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 	}
 
 	/* 
-	 * Check RxPD status and update 802.3 stat,
+	 * Check rxpd status and update 802.3 stat,
 	 */
-	if (!(pRxPD->Status & MRVDRV_RXPD_STATUS_OK)) {
+	if (!(prxpd->status & MRVDRV_RXPD_STATUS_OK)) {
 		//dprintk(1, "RX Error: frame received with bad status\n");
 		priv->stats.rx_errors++;
 	}
 
 	dprintk(1, "RX Data: skb->len - sizeof(RxPd) = %d - %d = %d\n",
-	       skb->len, sizeof(struct RxPD), skb->len - sizeof(struct RxPD));
+	       skb->len, sizeof(struct rxpd), skb->len - sizeof(struct rxpd));
 
 	/* create the exported radio header */
 	switch (priv->adapter->radiomode) {
 	case WLAN_RADIOMODE_NONE:
 		/* no radio header */
-		/* chop the RxPD */
-		skb_pull(skb, sizeof(struct RxPD));
+		/* chop the rxpd */
+		skb_pull(skb, sizeof(struct rxpd));
 		break;
 
 	case WLAN_RADIOMODE_RADIOTAP:
@@ -385,7 +384,7 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 		radiotap_hdr.hdr.it_version = 0;
 		/* XXX must check this value for pad */
 		radiotap_hdr.hdr.it_pad = 0;
-		radiotap_hdr.hdr.it_len = sizeof(struct RxRadiotapHdr);
+		radiotap_hdr.hdr.it_len = sizeof(struct rx_radiotap_hdr);
 		radiotap_hdr.hdr.it_present = RX_RADIOTAP_PRESENT;
 		/* unknown values */
 		radiotap_hdr.flags = 0;
@@ -393,33 +392,33 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 		radiotap_hdr.chan_flags = 0;
 		radiotap_hdr.antenna = 0;
 		/* known values */
-		radiotap_hdr.rate = convert_mv_rate_to_radiotap(pRxPD->RxRate);
+		radiotap_hdr.rate = convert_mv_rate_to_radiotap(prxpd->rx_rate);
 		/* XXX must check no carryout */
-		radiotap_hdr.antsignal = pRxPD->SNR + pRxPD->NF;
+		radiotap_hdr.antsignal = prxpd->snr + prxpd->nf;
 		radiotap_hdr.rx_flags = 0;
-		if (!(pRxPD->Status & MRVDRV_RXPD_STATUS_OK))
+		if (!(prxpd->status & MRVDRV_RXPD_STATUS_OK))
 			radiotap_hdr.rx_flags |= IEEE80211_RADIOTAP_F_RX_BADFCS;
 		//memset(radiotap_hdr.pad, 0x11, IEEE80211_RADIOTAP_HDRLEN - 18);
 
 		// HEXDUMP1("RX radiomode packet BEF: ", skb->data, min(skb->len, 100));
 
-		/* chop the RxPD */
-		skb_pull(skb, sizeof(struct RxPD));
+		/* chop the rxpd */
+		skb_pull(skb, sizeof(struct rxpd));
 
 		/* add space for the new radio header */
-		if ((skb_headroom(skb) < sizeof(struct RxRadiotapHdr)) &&
-		    pskb_expand_head(skb, sizeof(struct RxRadiotapHdr), 0,
+		if ((skb_headroom(skb) < sizeof(struct rx_radiotap_hdr)) &&
+		    pskb_expand_head(skb, sizeof(struct rx_radiotap_hdr), 0,
 				     GFP_ATOMIC)) {
 			printk(KERN_ALERT "%s: couldn't pskb_expand_head\n",
 			       __func__);
 		}
 
 		pradiotap_hdr =
-		    (struct RxRadiotapHdr *)skb_push(skb,
+		    (struct rx_radiotap_hdr *)skb_push(skb,
 						     sizeof(struct
-							    RxRadiotapHdr));
+							    rx_radiotap_hdr));
 		memcpy(pradiotap_hdr, &radiotap_hdr,
-		       sizeof(struct RxRadiotapHdr));
+		       sizeof(struct rx_radiotap_hdr));
 		//HEXDUMP1("RX radiomode packet AFT: ", skb->data, min(skb->len, 100));
 		break;
 
@@ -428,19 +427,19 @@ static int ProcessRxed_802_11_Packet(wlan_private * priv, struct sk_buff *skb)
 		printk(KERN_ALERT "Unknown radiomode (%i)\n",
 		       priv->adapter->radiomode);
 		/* don't export any header */
-		/* chop the RxPD */
-		skb_pull(skb, sizeof(struct RxPD));
+		/* chop the rxpd */
+		skb_pull(skb, sizeof(struct rxpd));
 		break;
 	}
 
-	/* Take the data rate from the RxPD structure 
+	/* Take the data rate from the rxpd structure 
 	 * only if the rate is auto
 	 */
-	if (Adapter->Is_DataRate_Auto) {
-		Adapter->DataRate = libertas_index_to_data_rate(pRxPD->RxRate);
+	if (adapter->Is_DataRate_Auto) {
+		adapter->DataRate = libertas_index_to_data_rate(prxpd->rx_rate);
 	}
 
-	wlan_compute_rssi(priv, pRxPD);
+	wlan_compute_rssi(priv, prxpd);
 
 	dprintk(1, "RX Data: Size of actual packet = %d\n", skb->len);
 

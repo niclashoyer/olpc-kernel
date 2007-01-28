@@ -19,57 +19,45 @@
 
 struct HostCmd_DS_COMMAND;
 
-enum state_11d {
-	DISABLE_11D,
-	ENABLE_11D,
-};
-
 /** Data structure for Country IE*/
-struct IEEEtypes_SubbandSet {
-	u8 FirstChan;
-	u8 NoOfChan;
-	u8 MaxTxPwr;
+struct ieeetypes_subbandset {
+	u8 firstchan;
+	u8 nrchan;
+	u8 maxtxpwr;
 } __attribute__ ((packed));
 
-struct IEEEtypes_CountryInfoSet {
-	u8 ElementId;
-	u8 Len;
-	u8 CountryCode[COUNTRY_CODE_LEN];
-	struct IEEEtypes_SubbandSet Subband[1];
+struct ieeetypes_countryinfoset {
+	u8 element_id;
+	u8 len;
+	u8 countrycode[COUNTRY_CODE_LEN];
+	struct ieeetypes_subbandset subband[1];
 };
 
-struct IEEEtypes_CountryInfoFullSet {
-	u8 ElementId;
-	u8 Len;
-	u8 CountryCode[COUNTRY_CODE_LEN];
-	struct IEEEtypes_SubbandSet Subband[MRVDRV_MAX_SUBBAND_802_11D];
+struct ieeetypes_countryinfofullset {
+	u8 element_id;
+	u8 len;
+	u8 countrycode[COUNTRY_CODE_LEN];
+	struct ieeetypes_subbandset subband[MRVDRV_MAX_SUBBAND_802_11D];
 } __attribute__ ((packed));
 
-struct MrvlIEtypes_DomainParamSet {
-	struct MrvlIEtypesHeader Header;
-	u8 CountryCode[COUNTRY_CODE_LEN];
-	struct IEEEtypes_SubbandSet Subband[1];
+struct mrvlietypes_domainparamset {
+	struct MrvlIEtypesHeader header;
+	u8 countrycode[COUNTRY_CODE_LEN];
+	struct ieeetypes_subbandset subband[1];
 } __attribute__ ((packed));
 
-/** Define data structure for HostCmd_CMD_802_11D_DOMAIN_INFO */
-struct HostCmd_DS_802_11D_DOMAIN_INFO {
-	u16 Action;
-	struct MrvlIEtypes_DomainParamSet Domain;
-} __attribute__ ((packed));
-
-/** Define data structure for HostCmd_RET_802_11D_DOMAIN_INFO */
-struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP {
-	u16 Action;
-	struct MrvlIEtypes_DomainParamSet Domain;
+struct hostcmd_ds_802_11d_domain_info {
+	u16 action;
+	struct mrvlietypes_domainparamset domain;
 } __attribute__ ((packed));
 
 /** domain regulatory information */
 struct wlan_802_11d_domain_reg {
 	/** country Code*/
-	u8 CountryCode[COUNTRY_CODE_LEN];
+	u8 countrycode[COUNTRY_CODE_LEN];
 	/** No. of subband*/
-	u8 NoOfSubband;
-	struct IEEEtypes_SubbandSet Subband[MRVDRV_MAX_SUBBAND_802_11D];
+	u8 nr_subband;
+	struct ieeetypes_subbandset subband[MRVDRV_MAX_SUBBAND_802_11D];
 };
 
 struct chan_power_11d {
@@ -80,16 +68,10 @@ struct chan_power_11d {
 struct parsed_region_chan_11d {
 	u8 band;
 	u8 region;
-	s8 CountryCode[COUNTRY_CODE_LEN];
-	struct chan_power_11d chanPwr[MAX_NO_OF_CHAN];
-	u8 NoOfChan;
+	s8 countrycode[COUNTRY_CODE_LEN];
+	struct chan_power_11d chanpwr[MAX_NO_OF_CHAN];
+	u8 nr_chan;
 } __attribute__ ((packed));
-
-/** Data for state machine */
-struct wlan_802_11d_state {
-	/** True for Enabling  11D*/
-	u8 Enable11D;
-};
 
 struct region_code_mapping {
 	s8 region[COUNTRY_CODE_LEN];

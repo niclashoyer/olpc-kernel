@@ -406,11 +406,11 @@ struct _wlan_adapter {
 	struct region_channel universal_channel[MAX_REGION_CHANNEL_NUM];
 
 	/** 11D and Domain Regulatory Data */
-	struct wlan_802_11d_domain_reg DomainReg;
+	struct wlan_802_11d_domain_reg domainreg;
 	struct parsed_region_chan_11d parsed_region_chan;
 
 	/** FSM variable for 11d support */
-	struct wlan_802_11d_state State11D;
+	u32 enable11d;
 
 	/**	MISCELLANEOUS */
 	u8 *pRdeeprom;

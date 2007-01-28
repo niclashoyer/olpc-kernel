@@ -668,18 +668,8 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 	dprintk(1, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
-	switch (data) {
-	case CMD_ENABLED:
-		Adapter->Prescan = 1;
-		break;
-	case CMD_DISABLED:
-		Adapter->Prescan = 0;
-		break;
-	default:
-		break;
-	}
+	Adapter->Prescan = data;
 
-	data = Adapter->Prescan;
 	val = (int *)wrq->u.name;
 	*val = data;
 	LEAVE();
@@ -1195,7 +1185,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	ENTER();
 
-	if (libertas_get_state_11d(priv) == ENABLE_11D) {
+	if (priv->adapter->enable11d) {
 		dprintk(1, "11D: Cannot set scantype when 11D enabled\n");
 		return -EFAULT;
 	}

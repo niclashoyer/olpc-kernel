@@ -231,7 +231,7 @@ static void wlan_init_adapter(wlan_private * priv)
 #endif
 	mutex_init(&Adapter->lock);
 
-	Adapter->Prescan = CMD_ENABLED;
+	Adapter->Prescan = 1;
 
 	memset(&Adapter->CurBssParams, 0, sizeof(Adapter->CurBssParams));
 

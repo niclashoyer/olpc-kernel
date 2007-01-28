@@ -816,7 +816,7 @@ static void adjust_mtu(wlan_private * priv)
 	int mtu_increment = 0;
 
 	if (priv->adapter->linkmode == WLAN_LINKMODE_802_11)
-		mtu_increment += sizeof(struct libertas_ieee80211_hdr);
+		mtu_increment += sizeof(struct ieee80211_hdr_4addr);
 
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)
 		mtu_increment += max(sizeof(struct tx_radiotap_hdr),

@@ -1,15 +1,5 @@
 #include <net/ieee80211_radiotap.h>
 
-struct libertas_ieee80211_hdr {
-	u16 frame_control;
-	u16 duration_id;
-	u8 address1[ETH_ALEN];
-	u8 address2[ETH_ALEN];
-	u8 address3[ETH_ALEN];
-	u16 seq_control;
-	u8 address4[ETH_ALEN];
-} __attribute__ ((packed));
-
 struct tx_radiotap_hdr {
 	struct ieee80211_radiotap_header hdr;
 	u8 rate;

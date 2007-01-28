@@ -140,16 +140,6 @@
 #define WLAN_RADIOMODE_NONE    			0
 #define WLAN_RADIOMODE_RADIOTAP			2
 
-#define	CMD_DISABLED				0
-#define	CMD_ENABLED				1
-#define	CMD_GET					2
-#define SKIP_CMDNUM				4
-#define SKIP_TYPE				1
-#define SKIP_SIZE				2
-#define SKIP_ACTION				2
-#define SKIP_TYPE_SIZE			(SKIP_TYPE + SKIP_SIZE)
-#define SKIP_TYPE_ACTION		(SKIP_TYPE + SKIP_ACTION)
-
 /** wlan_ioctl_regrdwr */
 struct wlan_ioctl_regrdwr {
 	/** Which register to access */

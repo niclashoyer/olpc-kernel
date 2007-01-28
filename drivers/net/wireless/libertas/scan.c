@@ -325,7 +325,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 	scanType = Adapter->ScanType;
 
 	for (rgnIdx = 0; rgnIdx < NELEMENTS(Adapter->region_channel); rgnIdx++) {
-		if (libertas_get_state_11d(priv) == ENABLE_11D &&
+		if (priv->adapter->enable11d &&
 		    Adapter->MediaConnectStatus != WlanMediaStateConnected) {
 			/* Scan all the supported chan for the first scan */
 			if (!Adapter->universal_channel[rgnIdx].Valid)
@@ -346,7 +346,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 
 			cfp = scanRegion->CFP + nextChan;
 
-			if (libertas_get_state_11d(priv) == ENABLE_11D) {
+			if (priv->adapter->enable11d) {
 				scanType =
 				    libertas_get_scan_type_11d(cfp->Channel,
 							   &Adapter->
@@ -929,7 +929,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	struct IE_WPA *pIe;
 	const u8 oui01[4] = { 0x00, 0x50, 0xf2, 0x01 };
 
-	struct IEEEtypes_CountryInfoSet *pcountryinfo;
+	struct ieeetypes_countryinfoset *pcountryinfo;
 
 	ENTER();
 
@@ -1112,24 +1112,24 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			/* Handle Country Info IE */
 		case COUNTRY_INFO:
 			pcountryinfo =
-			    (struct IEEEtypes_CountryInfoSet *) pCurrentPtr;
+			    (struct ieeetypes_countryinfoset *) pCurrentPtr;
 
-			if (pcountryinfo->Len <
-			    sizeof(pcountryinfo->CountryCode)
-			    || pcountryinfo->Len > 254) {
+			if (pcountryinfo->len <
+			    sizeof(pcountryinfo->countrycode)
+			    || pcountryinfo->len > 254) {
 				dprintk(1, "InterpretIE: 11D- Err "
 				       "CountryInfo len =%d min=%d max=254\n",
-				       pcountryinfo->Len,
-				       sizeof(pcountryinfo->CountryCode));
+				       pcountryinfo->len,
+				       sizeof(pcountryinfo->countrycode));
 				LEAVE();
 				return WLAN_STATUS_FAILURE;
 			}
 
-			memcpy(&pBSSEntry->CountryInfo,
-			       pcountryinfo, pcountryinfo->Len + 2);
+			memcpy(&pBSSEntry->countryinfo,
+			       pcountryinfo, pcountryinfo->len + 2);
 			HEXDUMP("InterpretIE: 11D- CountryInfo:",
 				(u8 *) pcountryinfo,
-				(u32) (pcountryinfo->Len + 2));
+				(u32) (pcountryinfo->len + 2));
 			break;
 
 		case EXTENDED_SUPPORTED_RATES:

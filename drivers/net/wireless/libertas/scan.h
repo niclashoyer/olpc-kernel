@@ -169,7 +169,7 @@ struct bss_descriptor {
 
 	__le64 networkTSF;		//!< TSF timestamp from the current firmware TSF
 
-	struct IEEEtypes_CountryInfoFullSet CountryInfo;
+	struct ieeetypes_countryinfofullset countryinfo;
 
 	struct WPA_SUPPLICANT wpa_supplicant;
 	struct WPA_SUPPLICANT wpa2_supplicant;

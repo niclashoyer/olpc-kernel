@@ -797,8 +797,8 @@ struct HostCmd_DS_COMMAND {
 		struct HostCmd_DS_RF_REG_ACCESS rfreg;
 		struct HostCmd_DS_802_11_EEPROM_ACCESS rdeeprom;
 
-		struct HostCmd_DS_802_11D_DOMAIN_INFO domaininfo;
-		struct HostCmd_DS_802_11D_DOMAIN_INFO_RSP domaininforesp;
+		struct hostcmd_ds_802_11d_domain_info domaininfo;
+		struct hostcmd_ds_802_11d_domain_info domaininforesp;
 
 		struct HostCmd_DS_802_11_SLEEP_PARAMS sleep_params;
 		struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT inactivity_timeout;

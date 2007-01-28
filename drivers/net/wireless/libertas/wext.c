@@ -88,9 +88,8 @@ struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * ada
 	for (j = 0; !cfp && (j < count); j++) {
 		rc = &adapter->region_channel[j];
 
-		if (adapter->State11D.Enable11D == ENABLE_11D) {
+		if (adapter->enable11d)
 			rc = &adapter->universal_channel[j];
-		}
 		if (!rc->Valid || !rc->CFP)
 			continue;
 		if (rc->Band != band)
@@ -130,10 +129,8 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 	for (j = 0; !cfp && (j < count); j++) {
 		rc = &adapter->region_channel[j];
 
-		if (adapter->State11D.Enable11D == ENABLE_11D) {
+		if (adapter->enable11d)
 			rc = &adapter->universal_channel[j];
-		}
-
 		if (!rc->Valid || !rc->CFP)
 			continue;
 		if (rc->Band != band)
@@ -922,7 +919,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	       range->num_bitrates);
 
 	range->num_frequency = 0;
-	if (libertas_get_state_11d(priv) == ENABLE_11D &&
+	if (priv->adapter->enable11d &&
 	    Adapter->MediaConnectStatus == WlanMediaStateConnected) {
 		u8 chan_no;
 		u8 band;
@@ -937,11 +934,11 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 		}
 		band = parsed_region_chan->band;
 		dprintk(1, "band=%d NoOfChan=%d\n", band,
-		       parsed_region_chan->NoOfChan);
+		       parsed_region_chan->nr_chan);
 
 		for (i = 0; (range->num_frequency < IW_MAX_FREQUENCIES)
-		     && (i < parsed_region_chan->NoOfChan); i++) {
-			chan_no = parsed_region_chan->chanPwr[i].chan;
+		     && (i < parsed_region_chan->nr_chan); i++) {
+			chan_no = parsed_region_chan->chanpwr[i].chan;
 			dprintk(1, "chan_no=%d\n", chan_no);
 			range->freq[range->num_frequency].i = (long)chan_no;
 			range->freq[range->num_frequency].m =

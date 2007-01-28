@@ -165,10 +165,10 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define EXTRA_LEN	36
 
 #define MRVDRV_ETH_TX_PACKET_BUFFER_SIZE \
-	(ETH_FRAME_LEN + sizeof(struct TxPD) + EXTRA_LEN)
+	(ETH_FRAME_LEN + sizeof(struct txpd) + EXTRA_LEN)
 
 #define MRVDRV_ETH_RX_PACKET_BUFFER_SIZE \
-	(ETH_FRAME_LEN + sizeof(struct RxPD) \
+	(ETH_FRAME_LEN + sizeof(struct rxpd) \
 	 + MRVDRV_SNAP_HEADER_LEN + EXTRA_LEN)
 
 #define	CMD_F_HOSTCMD		(1 << 0)

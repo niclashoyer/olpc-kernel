@@ -384,7 +384,7 @@ struct _wlan_adapter {
 	u8 rawNF[DEFAULT_DATA_AVG_FACTOR];
 	u16 nextSNRNF;
 	u16 numSNRNF;
-	u16 RxPDRate;
+	u16 rxpd_rate;
 
 	u8 RadioOn;
 	u32 Preamble;

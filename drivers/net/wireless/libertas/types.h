@@ -312,7 +312,7 @@ struct MrvlIEtypes_LedGpio {
 	struct Led_Pin LedPin[1];
 } __attribute__ ((packed));
 
-struct EthII_Hdr {
+struct ethii_hdr {
 	u8 dest_addr[ETH_ALEN];
 	u8 src_addr[ETH_ALEN];
 	u16 ethertype;

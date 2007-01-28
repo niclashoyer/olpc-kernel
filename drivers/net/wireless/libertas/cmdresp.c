@@ -63,7 +63,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	memset(Adapter->rawNF, 0x00, sizeof(Adapter->rawNF));
 	Adapter->nextSNRNF = 0;
 	Adapter->numSNRNF = 0;
-	Adapter->RxPDRate = 0;
+	Adapter->rxpd_rate = 0;
 	dprintk(1, "Current SSID=%s, Ssid Length=%u\n",
 	       Adapter->CurBssParams.ssid.Ssid,
 	       Adapter->CurBssParams.ssid.SsidLength);

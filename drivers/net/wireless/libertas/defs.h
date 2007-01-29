@@ -60,9 +60,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 *	BSSID(MAC address) of each APs or Ad hoc stations it has sensed.
 */
 
-#define MRVDRV_SIZE_OF_PPA		0x00000008
-#define MRVDRV_SIZE_OF_DPA		0x00000008
-#define MRVDRV_NUM_OF_TxPD		0x00000020
 #define MRVDRV_MAX_MULTICAST_LIST_SIZE	32
 #define MRVDRV_NUM_OF_CMD_BUFFER        10
 #define MRVDRV_SIZE_OF_CMD_BUFFER       (2 * 1024)
@@ -86,12 +83,9 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_DEFAULT_MULTIPLE_DTIM		1
 
 #define MRVDRV_DEFAULT_LISTEN_INTERVAL		10
-#define MRVDRV_DEFAULT_LOCAL_LISTEN_INTERVAL		0
 
 #define	MRVDRV_CHANNELS_PER_SCAN		4
 #define	MRVDRV_MAX_CHANNELS_PER_SCAN		14
-
-#define	MRVDRV_CHANNELS_PER_ACTIVE_SCAN		14
 
 #define MRVDRV_DEBUG_RX_PATH		0x00000001
 #define MRVDRV_DEBUG_TX_PATH		0x00000002
@@ -109,10 +103,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_TxPD_POWER_MGMT_NULL_PACKET 0x01
 #define MRVDRV_TxPD_POWER_MGMT_LAST_PACKET 0x08
 
-/** Tx control node status */
-
-#define MRVDRV_TX_CTRL_NODE_STATUS_IDLE      0x0000
-
 /** Tx mesh flag */
 /* Currently we are using normal WDS flag as mesh flag.
  * TODO: change to proper mesh flag when MAC understands it.
@@ -123,21 +113,14 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 /** RxPD Status */
 
 #define MRVDRV_RXPD_STATUS_OK                0x0001
-#define MRVDRV_RXPD_STATUS_MULTICAST_RX      0x0002
 
 /** RxPD Status - Received packet types */
-
-#define	MRVDRV_RXPD_STATUS_MAXTYPES_RX		6
 /** Rx mesh flag */
 /* Currently we are using normal WDS flag as mesh flag.
  * TODO: change to proper mesh flag when MAC understands it.
  */
 #define RxPD_CONTROL_WDS_FRAME (0x40)
 #define RxPD_MESH_FRAME RxPD_CONTROL_WDS_FRAME
-
-/* Link spped */
-#define MRVDRV_LINK_SPEED_1mbps          10000	/* in unit of 100bps */
-#define MRVDRV_LINK_SPEED_11mbps         110000
 
 /** RSSI-related defines */
 /*	RSSI constants are used to implement 802.11 RSSI threshold 
@@ -153,10 +136,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define MRVDRV_FRAG_MIN_VALUE		256
 #define MRVDRV_FRAG_MAX_VALUE		2346
 
-/* Fixed IE size is 8 bytes time stamp + 2 bytes beacon interval +
- * 2 bytes cap */
-#define MRVL_FIXED_IE_SIZE      12
-
 /* This is for firmware specific length */
 #define EXTRA_LEN	36
 
@@ -168,27 +147,9 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 	 + MRVDRV_SNAP_HEADER_LEN + EXTRA_LEN)
 
 #define	CMD_F_HOSTCMD		(1 << 0)
-
-/** WEP list macros & data structures */
-#define MRVL_KEY_BUFFER_SIZE_IN_BYTE  16
-
-/* to resolve CISCO AP extension */
-#define MRVDRV_SCAN_LIST_VAR_IE_SPACE  	256
-#define FW_IS_WPA_ENABLED(_adapter) \
-		(_adapter->fwCapInfo & FW_CAPINFO_WPA)
-
 #define FW_CAPINFO_WPA  	(1 << 0)
-#define WLAN_802_11_AI_REQFI_CAPABILITIES 	1
-#define WLAN_802_11_AI_REQFI_LISTENINTERVAL 	2
-#define WLAN_802_11_AI_REQFI_CURRENTAPADDRESS 	4
-
-#define WLAN_802_11_AI_RESFI_CAPABILITIES 	1
-#define WLAN_802_11_AI_RESFI_STATUSCODE 	2
-#define WLAN_802_11_AI_RESFI_ASSOCIATIONID 	4
 
 /** WPA Key LENGTH*/
-/* Support 4 keys per key set */
-#define MRVL_NUM_WPA_KEY_PER_SET        4
 #define MRVL_MAX_KEY_WPA_KEY_LENGTH     32
 
 #define KEY_LEN_WPA_AES			16
@@ -205,16 +166,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define	BAND_B			(0x01)
 #define	BAND_G			(0x02)
 #define ALL_802_11_BANDS	(BAND_B | BAND_G)
-
-#define KEY_INFO_ENABLED	0x01
-
-/* For Wireless Extensions */
-#define		OID_MRVL_MFG_COMMAND	1
-
-#define SNR_BEACON		0
-#define SNR_RXPD		1
-#define NF_BEACON		2
-#define NF_RXPD			3
 
 /** MACRO DEFINITIONS */
 #define CAL_NF(NF)			((s32)(-(s32)(NF)))
@@ -239,18 +190,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define	WLAN_SUPPORTED_RATES		14
 
 #define	MAX_LEDS			8
-
-/* S_SWAP : To swap 2 u8 */
-#define S_SWAP(a,b) 	do { \
-				u8  t = SArr[a]; \
-				SArr[a] = SArr[b]; SArr[b] = t; \
-			} while(0)
-
-/* SWAP: swap u8 */
-#define SWAP_U8(a,b)	{u8 t; t=a; a=b; b=t;}
-
-/* SWAP: swap u8 */
-#define SWAP_U16(a,b)	{u16 t; t=a; a=b; b=t;}
 
 #define IS_MESH_FRAME(x) (x->cb[6])
 #define SET_MESH_FRAME(x) (x->cb[6]=1)

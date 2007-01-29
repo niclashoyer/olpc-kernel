@@ -46,10 +46,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define HEXDUMP(x,y,z)
 #endif
 
-#ifndef NELEMENTS
-#define NELEMENTS(x) (sizeof(x)/sizeof(x[0]))
-#endif
-
 /** Buffer Constants */
 
 /*	The size of SQ memory PPA, DPA are 8 DWORDs, that keep the physical

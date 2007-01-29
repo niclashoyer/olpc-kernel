@@ -78,9 +78,9 @@ geode_gpio_isset(unsigned int gpio, unsigned int reg)
 		return 0;
 
 	if (gpio < 16)
-		return (inl(base + reg) & (1 << gpio));
+		return (inl(base + reg) & (1 << gpio)) ? 1 :0;
 	else
-		return (inl(base + 0x80 + reg) & (1 << (gpio - 16)));
+		return (inl(base + 0x80 + reg) & (1 << (gpio - 16))) ? 1 : 0;
 }
 
 EXPORT_SYMBOL_GPL(geode_gpio_isset);

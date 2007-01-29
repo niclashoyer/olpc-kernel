@@ -73,20 +73,25 @@ olpc_pm_interrupt(int irq, void *id)
 #endif
 
 	if (gpe & ( 1 << 30)) {
-		int val;
-
 		/* Disable events */
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-
+			
+		/* Clear the edge */
+			
 		if (olpc_lid_flag)
-			val = geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+			geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
 		else
-			val = geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+			geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 
-		printk(KERN_WARNING "olpc-pm: Got a LID %s event (status = %d)\n",
-		       olpc_lid_flag ? "CLOSE" : "OPEN", val);
+		/* The line is high when the LID is open, but SW_LID 
+		 * should be high when the LID is closed, so we pass the old
+		 * value of olpc_lid_flag
+		 */
 
-		/* Swap the bits (README:  should I just re-read the status? */
+		input_report_switch(pm_inputdev, SW_LID, olpc_lid_flag);
+		input_sync(pm_inputdev);
+
+		/* Swap the flag - should i be reading READ_BACK instead? */
 		olpc_lid_flag = !olpc_lid_flag;
 
 		if (olpc_lid_flag)
@@ -293,8 +298,11 @@ static int __init olpc_pm_init(void)
 	pm_inputdev->name = "Geode PM";
 	pm_inputdev->phys = "geode_pmc/input0";
 
-	pm_inputdev->evbit[0] = BIT(EV_KEY);
+	set_bit(EV_KEY, pm_inputdev->evbit);
+	set_bit(EV_SW, pm_inputdev->evbit);
+
 	set_bit(KEY_POWER, pm_inputdev->keybit);
+	set_bit(SW_LID, pm_inputdev->swbit);
 
 	ret = input_register_device(pm_inputdev);
 	if (ret < 0) {
@@ -327,7 +335,7 @@ static int __init olpc_pm_init(void)
 		/* Get the current value of the GPIO, and set up the edges */
 		olpc_lid_flag = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
 
-		/* If its positive - then wait for a negative edge and vice versa */
+		/* Watch for the opposite edge */
 
 		if (olpc_lid_flag)
 			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);

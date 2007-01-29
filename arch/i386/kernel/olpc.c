@@ -205,8 +205,6 @@ static int __init olpc_init(void)
 {
 	unsigned char val;
 	unsigned char *romsig;
-	unsigned int rev;
-	u64 pllval;
 
 	romsig = ioremap(0xffffffc0, 16);
 

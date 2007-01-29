@@ -324,7 +324,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 	 */
 	scanType = Adapter->ScanType;
 
-	for (rgnIdx = 0; rgnIdx < NELEMENTS(Adapter->region_channel); rgnIdx++) {
+	for (rgnIdx = 0; rgnIdx < ARRAY_SIZE(Adapter->region_channel); rgnIdx++) {
 		if (priv->adapter->enable11d &&
 		    Adapter->MediaConnectStatus != WlanMediaStateConnected) {
 			/* Scan all the supported chan for the first scan */

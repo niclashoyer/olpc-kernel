@@ -9,6 +9,7 @@
 #include <linux/wireless.h>
 
 #include <net/iw_handler.h>
+#include <net/ieee80211.h>
 
 #include "host.h"
 #include "radiotap.h"

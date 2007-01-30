@@ -30,6 +30,7 @@ struct olpc_data {
 	struct olpc_model_info *i; /* Info */
 	int pending_mode;
 	int current_mode;
+	s64 late;
 	struct work_struct mode_switch;
 };
 

@@ -224,7 +224,6 @@ struct assoc_request {
 /** Wlan Adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	enum WLAN_HARDWARE_STATUS HardwareStatus; /* unused */
 	u32 FWReleaseNumber; 
 	u32 fwCapInfo;
 	/* protected with big lock */

@@ -93,7 +93,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		/* Wake main thread if commands are pending */
 		if (!adapter->CurCmd)
 			wake_up_interruptible(&priv->MainThread.waitQ);
-		if ((adapter->MediaConnectStatus == WlanMediaStateConnected))
+		if ((adapter->MediaConnectStatus == libertas_connected))
 			netif_wake_queue(dev);
 	}
 

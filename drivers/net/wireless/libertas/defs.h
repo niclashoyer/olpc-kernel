@@ -251,12 +251,11 @@ enum WLAN_802_11_ENCRYPTION_MODE {
 
 /** WLAN_802_11_POWER_MODE */
 enum WLAN_802_11_POWER_MODE {
-	Wlan802_11PowerModeCAM,
-	Wlan802_11PowerModeMAX_PSP,
-	Wlan802_11PowerModeFast_PSP,
-
+	wlan802_11powermodecam,
+	wlan802_11powermodemax_psp,
+	wlan802_11Powermodefast_psp,
 	/*not a real mode, defined as an upper bound */
-	Wlan802_11PowerModeMax
+	wlan802_11powemodemax
 };
 
 /** PS_STATE */
@@ -276,14 +275,14 @@ enum DNLD_STATE {
 
 /** WLAN_MEDIA_STATE */
 enum WLAN_MEDIA_STATE {
-	WlanMediaStateConnected,
-	WlanMediaStateDisconnected
+	libertas_connected,
+	libertas_disconnected
 };
 
 /** WLAN_802_11_PRIVACY_FILTER */
 enum WLAN_802_11_PRIVACY_FILTER {
-	Wlan802_11PrivFilterAcceptAll,
-	Wlan802_11PrivFilter8021xWEP
+	wlan802_11privfilteracceptall,
+	wlan802_11privfilter8021xWEP
 };
 
 /** mv_ms_type */
@@ -294,70 +293,47 @@ enum mv_ms_type {
 	MVMS_EVENT
 };
 
-/* Hardware status codes (OID_GEN_HARDWARE_STATUS). */
-/** WLAN_HARDWARE_STATUS */
-enum WLAN_HARDWARE_STATUS {
-	WlanHardwareStatusReady,
-	WlanHardwareStatusInitializing,
-	WlanHardwareStatusReset,
-	WlanHardwareStatusClosing,
-	WlanHardwareStatusNotReady
-};
-
-/** WLAN_802_11_NETWORK_TYPE */
-enum WLAN_802_11_NETWORK_TYPE {
-	Wlan802_11FH,
-	Wlan802_11DS,
-	/*defined as upper bound */
-	Wlan802_11NetworkTypeMax
-};
-
 /** WLAN_802_11_NETWORK_INFRASTRUCTURE */
 enum WLAN_802_11_NETWORK_INFRASTRUCTURE {
-	Wlan802_11IBSS,
-	Wlan802_11Infrastructure,
-	Wlan802_11AutoUnknown,
+	wlan802_11ibss,
+	wlan802_11infrastructure,
+	wlan802_11autounknown,
 	/*defined as upper bound */
-	Wlan802_11InfrastructureMax
+	wlan802_11infrastructuremax
 };
 
 /** WLAN_802_11_AUTHENTICATION_MODE */
 enum WLAN_802_11_AUTHENTICATION_MODE {
-	Wlan802_11AuthModeOpen = 0x00,
-	Wlan802_11AuthModeShared = 0x01,
-	Wlan802_11AuthModeNetworkEAP = 0x80,
+	wlan802_11authmodeopen = 0x00,
+	wlan802_11authmodeshared = 0x01,
+	wlan802_11authmodenetworkEAP = 0x80,
 };
 
 /** WLAN_802_11_WEP_STATUS */
 enum WLAN_802_11_WEP_STATUS {
-	Wlan802_11WEPEnabled,
-	Wlan802_11WEPDisabled,
-	Wlan802_11WEPKeyAbsent,
-	Wlan802_11WEPNotSupported, Wlan802_11Encryption2Enabled,
-	Wlan802_11Encryption2KeyAbsent,
-	Wlan802_11Encryption3Enabled,
-	Wlan802_11Encryption3KeyAbsent
+	wlan802_11WEPenabled,
+	wlan802_11WEPdisabled,
 };
 
 /** SNMP_MIB_INDEX_e */
 enum SNMP_MIB_INDEX_e {
-	DesiredBssType_i = 0,
-	OpRateSet_i,
-	BcnPeriod_i,
-	DtimPeriod_i,
-	AssocRspTimeOut_i,
-	RtsThresh_i,
-	ShortRetryLim_i,
-	LongRetryLim_i,
-	FragThresh_i,
-	Dot11D_i,
-	Dot11H_i,
-	ManufId_i,
-	ProdId_i,
-	ManufOui_i,
-	ManufName_i,
-	ManufProdName_i,
-	ManufProdVer_i
+	desired_bsstype_i = 0,
+	op_rateset_i,
+	bcnperiod_i,
+	dtimperiod_i,
+	assocrsp_timeout_i,
+	rtsthresh_i,
+	short_retrylim_i,
+	long_retrylim_i,
+	fragthresh_i,
+	dot11d_i,	
+	dot11h_i,
+	manufid_i,
+	prodID_i,
+	manuf_oui_i,
+	manuf_name_i,
+	manuf_prodname_i,
+	manuf_prodver_i,
 };
 
 /** KEY_TYPE_ID */
@@ -365,11 +341,6 @@ enum KEY_TYPE_ID {
 	KEY_TYPE_ID_WEP = 0,
 	KEY_TYPE_ID_TKIP,
 	KEY_TYPE_ID_AES
-};
-
-/** KEY_INFO_WEP*/
-enum KEY_INFO_WEP {
-	KEY_INFO_WEP_DEFAULT_KEY = 0x01
 };
 
 /** KEY_INFO_WPA (applies to both TKIP and AES/CCMP) */

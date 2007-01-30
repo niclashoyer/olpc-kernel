@@ -314,7 +314,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 		}
 	}
 	if ((wrq->u.data.length == 0) || (data[0] == 0) || (data[0] == 1)) {
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+		if (Adapter->MediaConnectStatus == libertas_connected) {
 			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_RSSI,
 						    0,
@@ -567,8 +567,8 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 	memset(status, 0, sizeof(status));
 
 	switch (Adapter->InfrastructureMode) {
-	case Wlan802_11IBSS:
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	case wlan802_11ibss:
+		if (Adapter->MediaConnectStatus == libertas_connected) {
 			if (Adapter->AdhocCreate)
 				memcpy(&status, "AdhocStarted", sizeof(status));
 			else
@@ -577,7 +577,7 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 			memcpy(&status, "AdhocIdle", sizeof(status));
 		}
 		break;
-	case Wlan802_11Infrastructure:
+	case wlan802_11infrastructure:
 		memcpy(&status, "InfraMode", sizeof(status));
 		break;
 	default:
@@ -736,15 +736,15 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	switch (alg) {
 	case AUTH_ALG_SHARED_KEY:
-		Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeShared;
+		Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeshared;
 		break;
 	case AUTH_ALG_NETWORK_EAP:
 		Adapter->SecInfo.AuthenticationMode =
-		    Wlan802_11AuthModeNetworkEAP;
+		    wlan802_11authmodenetworkEAP;
 		break;
 	case AUTH_ALG_OPEN_SYSTEM:
 	default:
-		Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
+		Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeopen;
 		break;
 	}
 

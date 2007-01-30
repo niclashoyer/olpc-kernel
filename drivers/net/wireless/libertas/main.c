@@ -278,7 +278,7 @@ static int wlan_dev_open(struct net_device *dev)
 
 	priv->open = 1;
 
-	if (adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (adapter->MediaConnectStatus == libertas_connected) {
 		netif_carrier_on(priv->wlan_dev.netdev);
 	} else
 		netif_carrier_off(priv->wlan_dev.netdev);
@@ -404,7 +404,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 		dprintk(1, "WPRM_PM_CALLBACK: enter PM_SUSPEND.\n");
 
 		/* in associated mode */
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+		if (Adapter->MediaConnectStatus == libertas_connected) {
 			if ((Adapter->PSState != PS_STATE_SLEEP)
 			    ) {
 				dprintk(1,
@@ -447,7 +447,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 
 	case PM_RESUME:
 		/* in associated mode */
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+		if (Adapter->MediaConnectStatus == libertas_connected) {
 			{
 				/*
 				 * Bring the inteface up first
@@ -569,7 +569,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 			libertas_send_tx_feedback(priv);
 		} else
 			wake_up_interruptible(&priv->MainThread.waitQ);
-	} else if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
+	} else if (priv->adapter->MediaConnectStatus == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 
 	LEAVE();
@@ -847,7 +847,7 @@ static int wlan_service_main_thread(void *data)
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {
 			if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
 				if (Adapter->MediaConnectStatus ==
-				    WlanMediaStateConnected) {
+				    libertas_connected) {
 					dprintk(1,
 					       "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
 					       "dnld_sent=%d CurCmd=%p, confirm now\n",
@@ -1131,8 +1131,8 @@ static int wlan_remove_card(void *card)
 	cancel_delayed_work(&priv->assoc_work);
 	destroy_workqueue(priv->assoc_thread);
 
-	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
-		Adapter->PSMode = Wlan802_11PowerModeCAM;
+	if (Adapter->PSMode == wlan802_11powermodemax_psp) {
+		Adapter->PSMode = wlan802_11powermodecam;
 		libertas_ps_wakeup(priv, HostCmd_OPTION_WAITFORRSP);
 	}
 

@@ -260,7 +260,7 @@ int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
 		goto done;
 	}
 
-	if (priv->adapter->MediaConnectStatus == WlanMediaStateDisconnected) {
+	if (priv->adapter->MediaConnectStatus == libertas_disconnected) {
 		ret = WLAN_STATUS_FAILURE;
 		goto done;
 	}
@@ -329,6 +329,6 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	libertas_upload_rx_packet(priv, adapter->CurrentTxSkb);
 	adapter->CurrentTxSkb = NULL;
 	priv->adapter->TxLockFlag = 0;
-	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected)
+	if (priv->adapter->MediaConnectStatus == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 }

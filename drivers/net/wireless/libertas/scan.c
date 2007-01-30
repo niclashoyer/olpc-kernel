@@ -92,7 +92,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 	ENTER();
 
 	if (Adapter->ScanTable[index].InfrastructureMode == mode) {
-		if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled
+		if (Adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled
 		    && !Adapter->SecInfo.WPAEnabled
 		    && !Adapter->SecInfo.WPA2Enabled
 		    && Adapter->ScanTable[index].wpa_supplicant.Wpa_ie[0] !=
@@ -103,14 +103,14 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			/* no security */
 			LEAVE();
 			return index;
-		} else if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled
+		} else if (Adapter->SecInfo.WEPStatus == wlan802_11WEPenabled
 			   && !Adapter->SecInfo.WPAEnabled
 			   && !Adapter->SecInfo.WPA2Enabled
 			   && Adapter->ScanTable[index].Privacy) {
 			/* static WEP enabled */
 			LEAVE();
 			return index;
-		} else if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled
+		} else if (Adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled
 			   && Adapter->SecInfo.WPAEnabled
 			   && !Adapter->SecInfo.WPA2Enabled
 			   && (Adapter->ScanTable[index].wpa_supplicant.
@@ -129,14 +129,14 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			       Adapter->ScanTable[index].wpa2_supplicant.
 			       Wpa_ie[0],
 			       (Adapter->SecInfo.WEPStatus ==
-				Wlan802_11WEPEnabled) ? "e" : "d",
+				wlan802_11WEPenabled) ? "e" : "d",
 			       (Adapter->SecInfo.WPAEnabled) ? "e" : "d",
 			       (Adapter->SecInfo.WPA2Enabled) ? "e" : "d",
 			       Adapter->SecInfo.EncryptionMode,
 			       Adapter->ScanTable[index].Privacy);
 			LEAVE();
 			return index;
-		} else if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled
+		} else if (Adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled
 			   && !Adapter->SecInfo.WPAEnabled
 			   && Adapter->SecInfo.WPA2Enabled
 			   && (Adapter->ScanTable[index].wpa2_supplicant.
@@ -155,14 +155,14 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			       Adapter->ScanTable[index].wpa2_supplicant.
 			       Wpa_ie[0],
 			       (Adapter->SecInfo.WEPStatus ==
-				Wlan802_11WEPEnabled) ? "e" : "d",
+				wlan802_11WEPenabled) ? "e" : "d",
 			       (Adapter->SecInfo.WPAEnabled) ? "e" : "d",
 			       (Adapter->SecInfo.WPA2Enabled) ? "e" : "d",
 			       Adapter->SecInfo.EncryptionMode,
 			       Adapter->ScanTable[index].Privacy);
 			LEAVE();
 			return index;
-		} else if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPDisabled
+		} else if (Adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled
 			   && !Adapter->SecInfo.WPAEnabled
 			   && !Adapter->SecInfo.WPA2Enabled
 			   && (Adapter->ScanTable[index].wpa_supplicant.
@@ -195,7 +195,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 		       Adapter->ScanTable[index].wpa_supplicant.Wpa_ie[0],
 		       Adapter->ScanTable[index].wpa2_supplicant.Wpa_ie[0],
 		       (Adapter->SecInfo.WEPStatus ==
-			Wlan802_11WEPEnabled) ? "e" : "d",
+			wlan802_11WEPenabled) ? "e" : "d",
 		       (Adapter->SecInfo.WPAEnabled) ? "e" : "d",
 		       (Adapter->SecInfo.WPA2Enabled) ? "e" : "d",
 		       Adapter->SecInfo.EncryptionMode,
@@ -251,7 +251,7 @@ static void wlan_scan_process_results(wlan_private * priv)
 
 	foundCurrent = 0;
 
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (Adapter->MediaConnectStatus == libertas_connected) {
 		/* try to find the current BSSID in the new scan list */
 		for (i = 0; i < Adapter->NumInScanTable; i++) {
 			if (!libertas_SSID_cmp(&Adapter->ScanTable[i].Ssid,
@@ -326,7 +326,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 
 	for (rgnIdx = 0; rgnIdx < ARRAY_SIZE(Adapter->region_channel); rgnIdx++) {
 		if (priv->adapter->enable11d &&
-		    Adapter->MediaConnectStatus != WlanMediaStateConnected) {
+		    Adapter->MediaConnectStatus != libertas_connected) {
 			/* Scan all the supported chan for the first scan */
 			if (!Adapter->universal_channel[rgnIdx].Valid)
 				continue;
@@ -826,7 +826,7 @@ int wlan_scan_networks(wlan_private * priv,
 	 */
 	wlan_scan_process_results(priv);
 
-	if (priv->adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (priv->adapter->MediaConnectStatus == libertas_connected) {
 		netif_carrier_on(priv->wlan_dev.netdev);
 		netif_wake_queue(priv->wlan_dev.netdev);
 	}
@@ -1021,15 +1021,15 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	if (pCap->Privacy) {
 		dprintk(1, "InterpretIE: AP WEP enabled\n");
-		pBSSEntry->Privacy = Wlan802_11PrivFilter8021xWEP;
+		pBSSEntry->Privacy = wlan802_11privfilter8021xWEP;
 	} else {
-		pBSSEntry->Privacy = Wlan802_11PrivFilterAcceptAll;
+		pBSSEntry->Privacy = wlan802_11privfilteracceptall;
 	}
 
 	if (pCap->Ibss == 1) {
-		pBSSEntry->InfrastructureMode = Wlan802_11IBSS;
+		pBSSEntry->InfrastructureMode = wlan802_11ibss;
 	} else {
-		pBSSEntry->InfrastructureMode = Wlan802_11Infrastructure;
+		pBSSEntry->InfrastructureMode = wlan802_11infrastructure;
 	}
 
 	/* process variable IE */
@@ -1069,7 +1069,6 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 		case FH_PARAM_SET:
 			pFH = (struct IEEEtypes_FhParamSet *) pCurrentPtr;
-			pBSSEntry->NetworkTypeInUse = Wlan802_11FH;
 			memmove(&pBSSEntry->PhyParamSet.FhParamSet, pFH,
 				sizeof(struct IEEEtypes_FhParamSet));
 			pBSSEntry->PhyParamSet.FhParamSet.DwellTime
@@ -1081,7 +1080,6 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case DS_PARAM_SET:
 			pDS = (struct IEEEtypes_DsParamSet *) pCurrentPtr;
 
-			pBSSEntry->NetworkTypeInUse = Wlan802_11DS;
 			pBSSEntry->Channel = pDS->CurrentChan;
 
 			memcpy(&pBSSEntry->PhyParamSet.DsParamSet, pDS,
@@ -1249,8 +1247,8 @@ int libertas_find_BSSID_in_list(wlan_adapter * Adapter, u8 * bssid, int mode)
 	for (i = 0; ret < 0 && i < Adapter->NumInScanTable; i++) {
 		if (!memcmp(Adapter->ScanTable[i].MacAddress, bssid, ETH_ALEN)) {
 			switch (mode) {
-			case Wlan802_11Infrastructure:
-			case Wlan802_11IBSS:
+			case wlan802_11infrastructure:
+			case wlan802_11ibss:
 				ret = IsNetworkCompatible(Adapter, i, mode);
 				break;
 			default:
@@ -1289,8 +1287,8 @@ int libertas_find_SSID_in_list(wlan_adapter * Adapter,
 		     !memcmp(Adapter->ScanTable[i].
 			     MacAddress, bssid, ETH_ALEN))) {
 			switch (mode) {
-			case Wlan802_11Infrastructure:
-			case Wlan802_11IBSS:
+			case wlan802_11infrastructure:
+			case wlan802_11ibss:
 				j = IsNetworkCompatible(Adapter, i, mode);
 
 				if (j >= 0) {
@@ -1313,7 +1311,7 @@ int libertas_find_SSID_in_list(wlan_adapter * Adapter,
 					}
 				}
 				break;
-			case Wlan802_11AutoUnknown:
+			case wlan802_11autounknown:
 			default:
 				if (SCAN_RSSI(Adapter->ScanTable[i].Rssi)
 				    > bestrssi) {
@@ -1353,8 +1351,8 @@ int libertas_find_best_SSID_in_list(wlan_adapter * Adapter,
 
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
 		switch (mode) {
-		case Wlan802_11Infrastructure:
-		case Wlan802_11IBSS:
+		case wlan802_11infrastructure:
+		case wlan802_11ibss:
 			if (IsNetworkCompatible(Adapter, i, mode) >= 0) {
 				if (SCAN_RSSI(Adapter->ScanTable[i].Rssi) >
 				    bestrssi) {
@@ -1365,7 +1363,7 @@ int libertas_find_best_SSID_in_list(wlan_adapter * Adapter,
 				}
 			}
 			break;
-		case Wlan802_11AutoUnknown:
+		case wlan802_11autounknown:
 		default:
 			if (SCAN_RSSI(Adapter->ScanTable[i].Rssi) > bestrssi) {
 				bestrssi =
@@ -1581,7 +1579,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
     if (Adapter->nr_cmd_pending)
 		return -EAGAIN;
 
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)
+	if (Adapter->MediaConnectStatus == libertas_connected)
 		dprintk(1, "Current Ssid: %32s\n",
 		       Adapter->CurBssParams.ssid.Ssid);
 
@@ -1678,7 +1676,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			iwe.u.qual.noise =
 			    CAL_NF(Adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 		}
-		if ((Adapter->InfrastructureMode == Wlan802_11IBSS) &&
+		if ((Adapter->InfrastructureMode == wlan802_11ibss) &&
 		    !libertas_SSID_cmp(&Adapter->CurBssParams.ssid,
 			     &Adapter->ScanTable[i].Ssid)
 		    && Adapter->AdhocCreate) {
@@ -1743,7 +1741,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 						 end_buf, &iwe, iwe.len);
 
 		}
-		if ((Adapter->ScanTable[i].InfrastructureMode == Wlan802_11IBSS)
+		if ((Adapter->ScanTable[i].InfrastructureMode == wlan802_11ibss)
 		    && !libertas_SSID_cmp(&Adapter->CurBssParams.ssid,
 				&Adapter->ScanTable[i].Ssid)
 		    && Adapter->AdhocCreate) {

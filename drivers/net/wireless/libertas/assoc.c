@@ -23,13 +23,13 @@ static int assoc_helper_essid(wlan_private *priv,
 	ENTER();
 
 	dprintk(1, "New SSID requested: %s\n", assoc_req->ssid.Ssid);
-	if (assoc_req->mode == Wlan802_11Infrastructure) {
+	if (assoc_req->mode == wlan802_11infrastructure) {
 		if (adapter->Prescan) {
 			libertas_send_specific_SSID_scan(priv, &assoc_req->ssid, 1);
 		}
 
 		i = libertas_find_SSID_in_list(adapter, &assoc_req->ssid,
-				NULL, Wlan802_11Infrastructure);
+				NULL, wlan802_11infrastructure);
 		if (i >= 0) {
 			dprintk(1,
 			       "SSID found in scan list ... associating...\n");
@@ -44,7 +44,7 @@ static int assoc_helper_essid(wlan_private *priv,
 			dprintk(1, "SSID '%s' not found; cannot associate\n",
 				assoc_req->ssid.Ssid);
 		}
-	} else if (assoc_req->mode == Wlan802_11IBSS) {
+	} else if (assoc_req->mode == wlan802_11ibss) {
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
@@ -52,7 +52,7 @@ static int assoc_helper_essid(wlan_private *priv,
 
 		/* Search for the requested SSID in the scan table */
 		i = libertas_find_SSID_in_list(adapter, &assoc_req->ssid, NULL,
-				Wlan802_11IBSS);
+				wlan802_11ibss);
 		if (i >= 0) {
 			dprintk(1, "SSID found at %d in List, so join\n", ret);
 			libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
@@ -90,10 +90,10 @@ static int assoc_helper_bssid(wlan_private *priv,
 		goto out;
 	}
 
-	if (assoc_req->mode == Wlan802_11Infrastructure) {
+	if (assoc_req->mode == wlan802_11infrastructure) {
 		ret = wlan_associate(priv, &adapter->ScanTable[i]);
 		dprintk(1, "ASSOC: return from wlan_associate(bssd) was %d\n", ret);
-	} else if (assoc_req->mode == Wlan802_11IBSS) {
+	} else if (assoc_req->mode == wlan802_11ibss) {
 		libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
 	}
 	memcpy(&assoc_req->ssid, &adapter->ScanTable[i].Ssid,
@@ -147,10 +147,10 @@ static int assoc_helper_mode(wlan_private *priv,
 		return 0;
 	}
 
-	if (assoc_req->mode == Wlan802_11Infrastructure) {
+	if (assoc_req->mode == wlan802_11infrastructure) {
 		if (adapter->PSState != PS_STATE_FULL_POWER)
 			libertas_ps_wakeup(priv, HostCmd_OPTION_WAITFORRSP);
-		adapter->PSMode = Wlan802_11PowerModeCAM;
+		adapter->PSMode = wlan802_11powermodecam;
 	}
 
 	adapter->InfrastructureMode = assoc_req->mode;
@@ -196,7 +196,7 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 		goto out;
 
 	/* Enable/disable the MAC's WEP packet filter */
-	if (assoc_req->secinfo.WEPStatus == Wlan802_11WEPEnabled)
+	if (assoc_req->secinfo.WEPStatus == wlan802_11WEPenabled)
 		adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
 	else
 		adapter->CurrentPacketFilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
@@ -290,7 +290,7 @@ static int assoc_helper_wpa_ie(wlan_private *priv,
 static int should_deauth_infrastructure(wlan_adapter *adapter,
                                         struct assoc_request * assoc_req)
 {
-	if (adapter->MediaConnectStatus != WlanMediaStateConnected)
+	if (adapter->MediaConnectStatus != libertas_connected)
 		return 0;
 
 	if (test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
@@ -316,7 +316,7 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 
 	/* FIXME: deal with 'auto' mode somehow */
 	if (test_bit(ASSOC_FLAG_MODE, &assoc_req->flags)) {
-		if (assoc_req->mode != Wlan802_11Infrastructure)
+		if (assoc_req->mode != wlan802_11infrastructure)
 			return 1;
 	}
 
@@ -327,7 +327,7 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 static int should_stop_adhoc(wlan_adapter *adapter,
                              struct assoc_request * assoc_req)
 {
-	if (adapter->MediaConnectStatus != WlanMediaStateConnected)
+	if (adapter->MediaConnectStatus != libertas_connected)
 		return 0;
 
 	if (adapter->CurBssParams.ssid.SsidLength != assoc_req->ssid.SsidLength)
@@ -338,7 +338,7 @@ static int should_stop_adhoc(wlan_adapter *adapter,
 
 	/* FIXME: deal with 'auto' mode somehow */
 	if (test_bit(ASSOC_FLAG_MODE, &assoc_req->flags)) {
-		if (assoc_req->mode != Wlan802_11IBSS)
+		if (assoc_req->mode != wlan802_11ibss)
 			return 1;
 	}
 
@@ -393,7 +393,7 @@ void wlan_association_worker(struct work_struct *work)
 		}
 
 		/* Ensure we switch to the mode of the AP */
-		if (assoc_req->mode == Wlan802_11AutoUnknown) {
+		if (assoc_req->mode == wlan802_11autounknown) {
 			set_bit(ASSOC_FLAG_MODE, &assoc_req->flags);
 			assoc_req->mode = new_mode;
 		}
@@ -403,7 +403,7 @@ void wlan_association_worker(struct work_struct *work)
 	 * Check if the attributes being changing require deauthentication
 	 * from the currently associated infrastructure access point.
 	 */
-	if (adapter->InfrastructureMode == Wlan802_11Infrastructure) {
+	if (adapter->InfrastructureMode == wlan802_11infrastructure) {
 		if (should_deauth_infrastructure(adapter, assoc_req)) {
 			ret = libertas_send_deauthentication(priv);
 			if (ret) {
@@ -412,7 +412,7 @@ void wlan_association_worker(struct work_struct *work)
 					ret);
 			}
 		}
-	} else if (adapter->InfrastructureMode == Wlan802_11IBSS) {
+	} else if (adapter->InfrastructureMode == wlan802_11ibss) {
 		if (should_stop_adhoc(adapter, assoc_req)) {
 			ret = libertas_stop_adhoc_network(priv);
 			if (ret) {
@@ -481,7 +481,7 @@ dprintk(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 			success = 0;
 		}
 
-		if (adapter->MediaConnectStatus != WlanMediaStateConnected) {
+		if (adapter->MediaConnectStatus != libertas_connected) {
 			dprintk(1, "ASSOC: assoication attempt unsuccessful, "
 				"not connected.\n");
 			success = 0;

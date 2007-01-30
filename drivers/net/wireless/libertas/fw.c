@@ -198,11 +198,8 @@ static void wlan_init_adapter(wlan_private * priv)
 	/* ATIM params */
 	Adapter->AtimWindow = 0;
 
-	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
+	Adapter->MediaConnectStatus = libertas_disconnected;
 	memset(Adapter->CurrentAddr, 0xff, ETH_ALEN);
-
-	/* Status variables */
-	Adapter->HardwareStatus = WlanHardwareStatusInitializing;
 
 	/* scan type */
 	Adapter->ScanType = HostCmd_SCAN_TYPE_ACTIVE;
@@ -211,16 +208,16 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->ScanMode = HostCmd_BSS_TYPE_ANY;
 
 	/* 802.11 specific */
-	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
+	Adapter->SecInfo.WEPStatus = wlan802_11WEPdisabled;
 	for (i = 0; i < sizeof(Adapter->wep_keys) / sizeof(Adapter->wep_keys[0]);
 	     i++)
 		memset(&Adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
 	Adapter->wep_tx_keyidx = 0;
-	Adapter->SecInfo.WEPStatus = Wlan802_11WEPDisabled;
-	Adapter->SecInfo.AuthenticationMode = Wlan802_11AuthModeOpen;
+	Adapter->SecInfo.WEPStatus = wlan802_11WEPdisabled;
+	Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeopen;
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
-	Adapter->InfrastructureMode = Wlan802_11Infrastructure;
+	Adapter->InfrastructureMode = wlan802_11infrastructure;
 
 	Adapter->assoc_req = NULL;
 
@@ -258,7 +255,7 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	Adapter->AdhocChannel = DEFAULT_AD_HOC_CHANNEL;
 
-	Adapter->PSMode = Wlan802_11PowerModeCAM;
+	Adapter->PSMode = wlan802_11powermodecam;
 	Adapter->MultipleDtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
 
 	Adapter->ListenInterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;

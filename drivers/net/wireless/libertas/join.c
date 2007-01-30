@@ -96,8 +96,8 @@ int libertas_send_deauth(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->InfrastructureMode == Wlan802_11Infrastructure &&
-	    Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (Adapter->InfrastructureMode == wlan802_11infrastructure &&
+	    Adapter->MediaConnectStatus == libertas_connected) {
 
 		ret = libertas_send_deauthentication(priv);
 
@@ -123,8 +123,8 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->InfrastructureMode == Wlan802_11IBSS &&
-	    Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (Adapter->InfrastructureMode == wlan802_11ibss &&
+	    Adapter->MediaConnectStatus == libertas_connected) {
 
 		ret = libertas_stop_adhoc_network(priv);
 
@@ -243,7 +243,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 	if (Adapter->CurBssParams.ssid.SsidLength
 	    && !libertas_SSID_cmp(&pBSSDesc->Ssid, &Adapter->CurBssParams.ssid)
 	    && (Adapter->CurBssParams.BSSDescriptor.InfrastructureMode ==
-		Wlan802_11IBSS)) {
+		wlan802_11ibss)) {
 
         dprintk(1,
 		       "ADHOC_J_CMD: New ad-hoc SSID is the same as current, "
@@ -317,8 +317,8 @@ int libertas_idle_off(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == WlanMediaStateDisconnected) {
-		if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
+	if (Adapter->MediaConnectStatus == libertas_disconnected) {
+		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
 			if (memcmp(Adapter->PreviousBSSID, zeroMac,
 				   sizeof(zeroMac)) != 0) {
 
@@ -380,7 +380,7 @@ int libertas_idle_off(wlan_private * priv)
 							   ScanTable[i]);
 				}
 			}
-		} else if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
+		} else if (Adapter->InfrastructureMode == wlan802_11ibss) {
 			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_AD_HOC_START,
 						    0,
@@ -408,8 +408,8 @@ int libertas_idle_on(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
-		if (Adapter->InfrastructureMode == Wlan802_11Infrastructure) {
+	if (Adapter->MediaConnectStatus == libertas_connected) {
+		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
 			dprintk(1, "Previous SSID = %s\n",
 			       Adapter->PreviousSSID.Ssid);
 			memmove(&Adapter->PreviousSSID,
@@ -417,7 +417,7 @@ int libertas_idle_on(wlan_private * priv)
 				sizeof(struct WLAN_802_11_SSID));
 			libertas_send_deauth(priv);
 
-		} else if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
+		} else if (Adapter->InfrastructureMode == wlan802_11ibss) {
 			ret = libertas_stop_adhoc_network(priv);
 		}
 
@@ -613,7 +613,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	dprintk(1, "ASSOC_CMD: rates->Header.Len = %d\n", rates->Header.Len);
 
 	/* set IBSS field */
-	if (pBSSDesc->InfrastructureMode == Wlan802_11Infrastructure) {
+	if (pBSSDesc->InfrastructureMode == wlan802_11infrastructure) {
 #define CAPINFO_ESS_MODE 1
 		pAsso->CapInfo.Ess = CAPINFO_ESS_MODE;
 	}
@@ -698,7 +698,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	/* set the BSS type */
 	adhs->BSSType = HostCmd_BSS_TYPE_IBSS;
-	pBSSDesc->InfrastructureMode = Wlan802_11IBSS;
+	pBSSDesc->InfrastructureMode = wlan802_11ibss;
 	adhs->BeaconPeriod = Adapter->BeaconPeriod;
 
 	/* set Physical param set */
@@ -721,8 +721,6 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	memcpy(&pBSSDesc->PhyParamSet,
 	       &adhs->PhyParamSet, sizeof(union IEEEtypes_PhyParamSet));
 
-	pBSSDesc->NetworkTypeInUse = Wlan802_11DS;
-
 	/* set IBSS param set */
 #define IBSS_PARA_IE_ID   6
 #define IBSS_PARA_IE_LEN  2
@@ -742,16 +740,16 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	adhs->ProbeDelay = cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
 
 	/* set up privacy in Adapter->ScanTable[i] */
-	if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled) {
+	if (Adapter->SecInfo.WEPStatus == wlan802_11WEPenabled) {
 
 #define AD_HOC_CAP_PRIVACY_ON 1
 		dprintk(1, "ADHOC_S_CMD: WEPStatus set, Privacy to WEP\n");
-		pBSSDesc->Privacy = Wlan802_11PrivFilter8021xWEP;
+		pBSSDesc->Privacy = wlan802_11privfilter8021xWEP;
 		adhs->Cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
 	} else {
 		dprintk(1, "ADHOC_S_CMD: WEPStatus NOT set, Setting "
 		       "Privacy to ACCEPT ALL\n");
-		pBSSDesc->Privacy = Wlan802_11PrivFilterAcceptAll;
+		pBSSDesc->Privacy = wlan802_11privfilteracceptall;
 	}
 
 	memset(adhs->DataRate, 0, sizeof(adhs->DataRate));
@@ -925,15 +923,15 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	pAdHocJoin->BssDescriptor.SsParamSet.IbssParamSet.AtimWindow =
 	    cpu_to_le16(pBSSDesc->ATIMWindow);
 
-	if (Adapter->SecInfo.WEPStatus == Wlan802_11WEPEnabled) {
+	if (Adapter->SecInfo.WEPStatus == wlan802_11WEPenabled) {
 		pAdHocJoin->BssDescriptor.Cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
 	}
 
-	if (Adapter->PSMode == Wlan802_11PowerModeMAX_PSP) {
+	if (Adapter->PSMode == wlan802_11powermodemax_psp) {
 		/* wake up first */
 		enum WLAN_802_11_POWER_MODE LocalPSMode;
 
-		LocalPSMode = Wlan802_11PowerModeCAM;
+		LocalPSMode = wlan802_11powermodecam;
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_PS_MODE,
 					    HostCmd_ACT_GEN_SET,
@@ -1015,7 +1013,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 		le16_to_cpu(resp->Size) - S_DS_GEN);
 
 	/* Send a Media Connected event, according to the Spec */
-	Adapter->MediaConnectStatus = WlanMediaStateConnected;
+	Adapter->MediaConnectStatus = libertas_connected;
 
 	/* Set the attempted BSSID Index to current */
 	pBSSDesc = Adapter->pAttemptedBSSDesc;
@@ -1110,7 +1108,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	 */
 	if (Result) {
 		dprintk(1, "ADHOC_RESP Failed\n");
-		if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+		if (Adapter->MediaConnectStatus == libertas_connected) {
 			libertas_mac_event_disconnected(priv);
 		}
 
@@ -1128,7 +1126,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	dprintk(1, "ADHOC_J_RESP  %s\n", pBSSDesc->Ssid.Ssid);
 
 	/* Send a Media Connected event, according to the Spec */
-	Adapter->MediaConnectStatus = WlanMediaStateConnected;
+	Adapter->MediaConnectStatus = libertas_connected;
 
 	if (Command == HostCmd_RET_802_11_AD_HOC_START) {
 		/* Update the created network descriptor with the new BSSID */
@@ -1231,7 +1229,7 @@ int libertas_reassociation_thread(void *data)
 
 		dprintk(1, "Reassoc: Thread waking up...\n");
 
-		if (Adapter->InfrastructureMode != Wlan802_11Infrastructure) {
+		if (Adapter->InfrastructureMode != wlan802_11infrastructure) {
 			printk(KERN_ALERT
 			       "Reassoc: non infra mode is not supported\n");
 			continue;
@@ -1248,7 +1246,7 @@ int libertas_reassociation_thread(void *data)
 			goto settimer;
 		}
 
-		if (Adapter->MediaConnectStatus != WlanMediaStateDisconnected) {
+		if (Adapter->MediaConnectStatus != libertas_disconnected) {
 			up(&Adapter->ReassocSem);
             printk(KERN_ALERT
 			       "Reassoc: Adapter->MediaConnectStatus is wrong\n");
@@ -1283,7 +1281,7 @@ int libertas_reassociation_thread(void *data)
 		up(&Adapter->ReassocSem);
 
 	      settimer:
-		if (Adapter->MediaConnectStatus == WlanMediaStateDisconnected) {
+		if (Adapter->MediaConnectStatus == libertas_disconnected) {
 			dprintk(1, "Reassoc: No AP found or assoc failed."
 			       "Restarting re-assoc Timer @ %lu\n", jiffies);
 

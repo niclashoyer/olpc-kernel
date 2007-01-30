@@ -31,7 +31,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus != WlanMediaStateConnected)
+	if (Adapter->MediaConnectStatus != libertas_connected)
 		return;
 
 	dprintk(1, "Handles disconnect event.\n");
@@ -77,7 +77,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
 
-	Adapter->MediaConnectStatus = WlanMediaStateDisconnected;
+	Adapter->MediaConnectStatus = libertas_disconnected;
 
 	/* 
 	 * memorize the previous SSID and BSSID
@@ -114,7 +114,7 @@ static void HandleDisconnectEvent(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == WlanMediaStateConnected) {
+	if (Adapter->MediaConnectStatus == libertas_connected) {
 		libertas_mac_event_disconnected(priv);
 #ifdef REASSOCIATION
 		if (Adapter->Reassoc_on) {
@@ -232,7 +232,6 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 
 	ENTER();
 
-	Adapter->HardwareStatus = WlanHardwareStatusReady;
 	Adapter->fwCapInfo = le32_to_cpu(hwspec->fwCapInfo);
 
 	Adapter->FWReleaseNumber = hwspec->FWReleaseNumber;
@@ -403,21 +402,21 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 
 	if (QueryType == HostCmd_ACT_GEN_GET) {
 		switch (OID) {
-		case FragThresh_i:
+		case fragthresh_i:
 			priv->adapter->FragThsd =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
 			dprintk(1, "SNMP_RESP: FragThsd =%u\n",
 			       priv->adapter->FragThsd);
 			break;
-		case RtsThresh_i:
+		case rtsthresh_i:
 			priv->adapter->RTSThsd =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
 			dprintk(1, "SNMP_RESP: RTSThsd =%u\n",
 			       priv->adapter->RTSThsd);
 			break;
-		case ShortRetryLim_i:
+		case short_retrylim_i:
 			priv->adapter->TxRetryCount =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->Value)));
@@ -844,7 +843,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		if (Result) {
 			dprintk(1, "CMD_RESP: PS command failed- %#x \n",
 			       resp->Result);
-			if (Adapter->InfrastructureMode == Wlan802_11IBSS) {
+			if (Adapter->InfrastructureMode == wlan802_11ibss) {
 				/* 
 				 * We should not re-try enter-ps command in 
 				 * ad-hoc mode. It takes place in 
@@ -852,15 +851,14 @@ int libertas_process_rx_command(wlan_private * priv)
 				 */
 				if (psmode->Action == HostCmd_SubCmd_Enter_PS)
 					Adapter->PSMode =
-					    Wlan802_11PowerModeCAM;
+					    wlan802_11powermodecam;
 			}
 		} else if (psmode->Action == HostCmd_SubCmd_Enter_PS) {
 			Adapter->NeedToWakeup = 0;
 			Adapter->PSState = PS_STATE_AWAKE;
 
 			dprintk(1, "CMD_RESP: Enter_PS command response\n");
-			if (Adapter->MediaConnectStatus !=
-			    WlanMediaStateConnected) {
+			if (Adapter->MediaConnectStatus != libertas_connected) {
 				/*
 				 * When Deauth Event received before Enter_PS command
 				 * response, We need to wake up the firmware.
@@ -910,7 +908,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		case HostCmd_RET_HW_SPEC_INFO:
 		case HostCmd_RET_802_11_RESET:
 			dprintk(1, "CMD_RESP: Reset command Failed\n");
-			Adapter->HardwareStatus = WlanHardwareStatusNotReady;
 			break;
 
 		}

@@ -476,9 +476,9 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode = 
 			(enum WLAN_802_11_NETWORK_INFRASTRUCTURE) pdata_buf;
 		pSNMPMIB->QueryType = cpu_to_le16(HostCmd_ACT_GEN_SET);
-		pSNMPMIB->OID = cpu_to_le16((u16) DesiredBssType_i);
+		pSNMPMIB->OID = cpu_to_le16((u16) desired_bsstype_i);
 		pSNMPMIB->BufSize = sizeof(u8);
-		if (mode == Wlan802_11Infrastructure)
+		if (mode == wlan802_11infrastructure)
 			ucTemp = SNMP_MIB_VALUE_INFRA;
 		else
 			ucTemp = SNMP_MIB_VALUE_ADHOC;
@@ -492,7 +492,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 			u32 ulTemp;
 
-			pSNMPMIB->OID = cpu_to_le16((u16) Dot11D_i);
+			pSNMPMIB->OID = cpu_to_le16((u16) dot11d_i);
 
 			if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType = HostCmd_ACT_GEN_SET;
@@ -508,7 +508,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 			u32 ulTemp;
 
-			pSNMPMIB->OID = cpu_to_le16((u16) FragThresh_i);
+			pSNMPMIB->OID = cpu_to_le16((u16) fragthresh_i);
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
@@ -531,7 +531,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 		{
 
 			u32 ulTemp;
-			pSNMPMIB->OID = le16_to_cpu((u16) RtsThresh_i);
+			pSNMPMIB->OID = le16_to_cpu((u16) rtsthresh_i);
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
@@ -550,7 +550,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			break;
 		}
 	case OID_802_11_TX_RETRYCOUNT:
-		pSNMPMIB->OID = cpu_to_le16((u16) ShortRetryLim_i);
+		pSNMPMIB->OID = cpu_to_le16((u16) short_retrylim_i);
 
 		if (cmd_action == HostCmd_ACT_GET) {
 			pSNMPMIB->QueryType =
@@ -2042,9 +2042,9 @@ int libertas_execute_next_command(wlan_private * priv)
 		 * check if in power save mode, if yes, put the device back
 		 * to PS mode
 		 */
-		if ((Adapter->PSMode != Wlan802_11PowerModeCAM) &&
+		if ((Adapter->PSMode != wlan802_11powermodecam) &&
 		    (Adapter->PSState == PS_STATE_FULL_POWER) &&
-		    (Adapter->MediaConnectStatus == WlanMediaStateConnected)) {
+		    (Adapter->MediaConnectStatus == libertas_connected)) {
 			if (Adapter->SecInfo.WPAEnabled
 			    || Adapter->SecInfo.WPA2Enabled) {
 				/* check for valid WPA group keys */
@@ -2192,7 +2192,7 @@ void libertas_ps_wakeup(wlan_private * priv, int wait_option)
 
 	ENTER();
 
-	LocalPSMode = Wlan802_11PowerModeCAM;
+	LocalPSMode = wlan802_11powermodecam;
 
 	dprintk(1, "Exit_PS: LocalPSMode = %d\n", LocalPSMode);
 

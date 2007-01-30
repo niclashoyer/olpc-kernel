@@ -101,7 +101,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	 */
 	do_gettimeofday(&now_tv);
 	now_ns = timeval_to_ns (&now_tv);
-	if (now_ns >= priv->late);
+	if (now_ns >= priv->late) {
 		input_report_key(dev, BTN_TOUCH, 0);
 		input_report_key(dev, BTN_TOOL_PEN, 0);
 		input_report_key(dev2, BTN_TOUCH, 0);

@@ -284,18 +284,27 @@ static void gx_configure_display(struct fb_info *info)
 	   up the gamma table, the BIOS or bootloader ought
 	   to have either disabled it or loaded a table by now */
 
-	/* Power up the DAC */
-	if (misc & ( GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN)) {
-		misc &= ~(GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
-		writel(misc, par->vid_regs + GX_MISC);
-	}
+
 
 	if (par->enable_crt) {
+		/* Power up the CRT DACs */
+		if (misc & ( GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN)) {
+			misc &= ~(GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
+			writel(misc, par->vid_regs + GX_MISC);
+		}
+
 		if (!(info->var.sync & FB_SYNC_HOR_HIGH_ACT))
 			sync |= GX_DCFG_CRT_HSYNC_POL;
 
 		if (!(info->var.sync & FB_SYNC_VERT_HIGH_ACT))
 			sync |= GX_DCFG_CRT_VSYNC_POL;
+	}
+	else {
+		/* Turn off the CRT DACs in FP mode - we don't need them */
+		if ((misc & (GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN))) {
+			misc |= (GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
+			writel(misc, par->vid_regs + GX_MISC);
+		}
 	}
 
 	/* Write the display configuration */

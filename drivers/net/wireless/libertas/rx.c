@@ -173,7 +173,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	struct rxpd *p_rx_pd;
 
 	int hdrchop;
-	struct ethii_hdr *p_ethhdr;
+	struct ethhdr *p_ethhdr;
 
 	const u8 rfc1042_eth_hdr[] = { 0xaa, 0xaa, 0x03, 0x00, 0x00, 0x00 };
 
@@ -234,17 +234,17 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		 *  To create the Ethernet II, just move the src, dst address right
 		 *    before the snap_type.
 		 */
-		p_ethhdr = (struct ethii_hdr *)
+		p_ethhdr = (struct ethhdr *)
 		    ((u8 *) & p_rx_pkt->eth803_hdr
 		     + sizeof(p_rx_pkt->eth803_hdr) + sizeof(p_rx_pkt->rfc1042_hdr)
 		     - sizeof(p_rx_pkt->eth803_hdr.dest_addr)
 		     - sizeof(p_rx_pkt->eth803_hdr.src_addr)
 		     - sizeof(p_rx_pkt->rfc1042_hdr.snap_type));
 
-		memcpy(p_ethhdr->src_addr, p_rx_pkt->eth803_hdr.src_addr,
-		       sizeof(p_ethhdr->src_addr));
-		memcpy(p_ethhdr->dest_addr, p_rx_pkt->eth803_hdr.dest_addr,
-		       sizeof(p_ethhdr->dest_addr));
+		memcpy(p_ethhdr->h_source, p_rx_pkt->eth803_hdr.src_addr,
+		       sizeof(p_ethhdr->h_source));
+		memcpy(p_ethhdr->h_dest, p_rx_pkt->eth803_hdr.dest_addr,
+		       sizeof(p_ethhdr->h_dest));
 
 		/* Chop off the rxpd + the excess memory from the 802.2/llc/snap header
 		 *   that was removed 

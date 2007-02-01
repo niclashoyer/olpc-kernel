@@ -142,7 +142,7 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 
         res = libertas_prepare_and_send_command(priv,
 				HostCmd_CMD_802_11_SLEEP_PARAMS,
-				HostCmd_ACT_GEN_SET,
+				HostCmd_ACT_SET,
 				HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (!res)
@@ -169,7 +169,7 @@ static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf
 
         res = libertas_prepare_and_send_command(priv,
 				HostCmd_CMD_802_11_SLEEP_PARAMS,
-				HostCmd_ACT_GEN_GET,
+				HostCmd_ACT_GET,
 				HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	if (res) {
 		res = -EFAULT;

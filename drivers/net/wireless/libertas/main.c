@@ -715,7 +715,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				/* set multicast addresses to firmware */
 				libertas_prepare_and_send_command(priv,
 						      HostCmd_CMD_MAC_MULTICAST_ADR,
-						      HostCmd_ACT_GEN_SET, 0, 0,
+						      HostCmd_ACT_SET, 0, 0,
 						      NULL);
 			}
 		}

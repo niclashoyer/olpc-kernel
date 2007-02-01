@@ -214,46 +214,6 @@
 
 #define HostCmd_RET_GET_TSF             0x8080
 
-/** General Result Code*/
-/* OK */
-#define HostCmd_RESULT_OK                    0x0000
-/* Genenral error */
-#define HostCmd_RESULT_ERROR                 0x0001
-/* Command is not valid */
-#define HostCmd_RESULT_NOT_SUPPORT           0x0002
-/* Command is pending */
-#define HostCmd_RESULT_PENDING               0x0003
-/* System is busy (command ignored) */
-#define HostCmd_RESULT_BUSY                  0x0004
-/* Data buffer is not big enough */
-#define HostCmd_RESULT_PARTIAL_DATA          0x0005
-
-/* Definition of action or option for each command */
-
-/* Define general purpose action */
-#define HostCmd_ACT_GEN_READ                    0x0000
-#define HostCmd_ACT_GEN_WRITE                   0x0001
-#define HostCmd_ACT_GEN_GET                     0x0000
-#define HostCmd_ACT_GEN_SET                     0x0001
-#define HostCmd_ACT_GEN_REMOVE			0x0002
-#define HostCmd_ACT_GEN_OFF                     0x0000
-#define HostCmd_ACT_GEN_ON                      0x0001
-
-/* Define action or option for HostCmd_CMD_802_11_AUTHENTICATE */
-#define HostCmd_ACT_AUTHENTICATE                0x0001
-#define HostCmd_ACT_DEAUTHENTICATE              0x0002
-
-/* Define action or option for HostCmd_CMD_802_11_ASSOCIATE */
-#define HostCmd_ACT_ASSOCIATE                   0x0001
-#define HostCmd_ACT_DISASSOCIATE                0x0002
-#define HostCmd_ACT_REASSOCIATE                 0x0003
-
-#define HostCmd_CAPINFO_ESS                     0x0001
-#define HostCmd_CAPINFO_IBSS                    0x0002
-#define HostCmd_CAPINFO_CF_POLLABLE             0x0004
-#define HostCmd_CAPINFO_CF_REQUEST              0x0008
-#define HostCmd_CAPINFO_PRIVACY                 0x0010
-
 /* Define action or option for HostCmd_CMD_802_11_SET_WEP */
 #define HostCmd_ACT_ADD                         0x0002
 #define HostCmd_ACT_REMOVE                      0x0004

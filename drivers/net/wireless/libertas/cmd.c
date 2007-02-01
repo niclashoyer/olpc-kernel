@@ -169,11 +169,11 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 			     S_DS_GEN);
 	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_SLEEP_PARAMS);
 
-	if (cmd_action == HostCmd_ACT_GEN_GET) {
+	if (cmd_action == HostCmd_ACT_GET) {
 		memset(&Adapter->sp, 0, sizeof(struct sleep_params));
 		memset(sp, 0, sizeof(struct HostCmd_DS_802_11_SLEEP_PARAMS));
 		sp->Action = cpu_to_le16(cmd_action);
-	} else if (cmd_action == HostCmd_ACT_GEN_SET) {
+	} else if (cmd_action == HostCmd_ACT_SET) {
 		sp->Action = cpu_to_le16(cmd_action);
 		sp->Error = cpu_to_le16(Adapter->sp.sp_error);
 		sp->Offset = cpu_to_le16(Adapter->sp.sp_offset);
@@ -475,7 +475,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 	{
 		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode = 
 			(enum WLAN_802_11_NETWORK_INFRASTRUCTURE) pdata_buf;
-		pSNMPMIB->QueryType = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pSNMPMIB->QueryType = cpu_to_le16(HostCmd_ACT_SET);
 		pSNMPMIB->OID = cpu_to_le16((u16) desired_bsstype_i);
 		pSNMPMIB->BufSize = sizeof(u8);
 		if (mode == wlan802_11infrastructure)
@@ -495,7 +495,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			pSNMPMIB->OID = cpu_to_le16((u16) dot11d_i);
 
 			if (cmd_action == HostCmd_ACT_SET) {
-				pSNMPMIB->QueryType = HostCmd_ACT_GEN_SET;
+				pSNMPMIB->QueryType = HostCmd_ACT_SET;
 				pSNMPMIB->BufSize = sizeof(u16);
 				ulTemp = *(u32 *) pdata_buf;
 				*((unsigned short *)(pSNMPMIB->Value)) =
@@ -512,10 +512,10 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
-				    cpu_to_le16(HostCmd_ACT_GEN_GET);
+				    cpu_to_le16(HostCmd_ACT_GET);
 			} else if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType =
-				    cpu_to_le16(HostCmd_ACT_GEN_SET);
+				    cpu_to_le16(HostCmd_ACT_SET);
 				pSNMPMIB->BufSize =
 				    cpu_to_le16(sizeof(u16));
 				ulTemp = *((u32 *) pdata_buf);
@@ -535,10 +535,10 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 
 			if (cmd_action == HostCmd_ACT_GET) {
 				pSNMPMIB->QueryType =
-				    cpu_to_le16(HostCmd_ACT_GEN_GET);
+				    cpu_to_le16(HostCmd_ACT_GET);
 			} else if (cmd_action == HostCmd_ACT_SET) {
 				pSNMPMIB->QueryType =
-				    cpu_to_le16(HostCmd_ACT_GEN_SET);
+				    cpu_to_le16(HostCmd_ACT_SET);
 				pSNMPMIB->BufSize =
 				    cpu_to_le16(sizeof(u16));
 				ulTemp = *((u32 *)
@@ -554,10 +554,10 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 
 		if (cmd_action == HostCmd_ACT_GET) {
 			pSNMPMIB->QueryType =
-			    cpu_to_le16(HostCmd_ACT_GEN_GET);
+			    cpu_to_le16(HostCmd_ACT_GET);
 		} else if (cmd_action == HostCmd_ACT_SET) {
 			pSNMPMIB->QueryType =
-			    cpu_to_le16(HostCmd_ACT_GEN_SET);
+			    cpu_to_le16(HostCmd_ACT_SET);
 			pSNMPMIB->BufSize = cpu_to_le16(sizeof(u16));
 			*((unsigned short *)(pSNMPMIB->Value)) =
 			    cpu_to_le16((u16) Adapter->TxRetryCount);
@@ -659,24 +659,24 @@ static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 
 	switch (cmd_action) {
 	case HostCmd_ACT_TX_POWER_OPT_GET:
-		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_GET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_GET);
 		pRTP->CurrentLevel = 0;
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_HIGH:
-		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_SET);
 		pRTP->CurrentLevel =
 		    cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_HIGH);
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_MID:
-		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_SET);
 		pRTP->CurrentLevel =
 		    cpu_to_le16(HostCmd_ACT_TX_POWER_INDEX_MID);
 		break;
 
 	case HostCmd_ACT_TX_POWER_OPT_SET_LOW:
-		pRTP->Action = cpu_to_le16(HostCmd_ACT_GEN_SET);
+		pRTP->Action = cpu_to_le16(HostCmd_ACT_SET);
 		pRTP->CurrentLevel = cpu_to_le16(*((u16 *) pdata_buf));
 		break;
 	}
@@ -1340,7 +1340,7 @@ int libertas_set_radio_control(wlan_private * priv)
 
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_RADIO_CONTROL,
-				    HostCmd_ACT_GEN_SET,
+				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	dprintk(1, "RADIO_SET: on or off: 0x%X, Preamble = 0x%X\n",

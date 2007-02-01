@@ -292,7 +292,7 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RADIO_CONTROL,
-					    HostCmd_ACT_GEN_SET,
+					    HostCmd_ACT_SET,
 					    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	}
 

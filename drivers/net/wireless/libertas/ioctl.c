@@ -1033,7 +1033,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 		dprintk(1, "Get ADAPT RATE SET\n");
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RATE_ADAPT_RATESET,
-					    HostCmd_ACT_GEN_GET,
+					    HostCmd_ACT_GET,
 					    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 		data[0] = Adapter->EnableHwAuto;
 		data[1] = Adapter->RateBitmap;
@@ -1058,7 +1058,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 		Adapter->RateBitmap = data[1];
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RATE_ADAPT_RATESET,
-					    HostCmd_ACT_GEN_SET,
+					    HostCmd_ACT_SET,
 					    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	}
 
@@ -2169,11 +2169,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 
 		case WLANRADIOON:
-			wlan_radio_ioctl(priv, RADIO_ON);
+			wlan_radio_ioctl(priv, 1);
 			break;
 
 		case WLANRADIOOFF:
-			wlan_radio_ioctl(priv, RADIO_OFF);
+			wlan_radio_ioctl(priv, 0);
 			break;
 #ifdef REASSOCIATION
 		case WLANREASSOCIATIONAUTO:
@@ -2528,7 +2528,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_GET);
+					    (HostCmd_ACT_GET);
 				} else {
 					if (copy_from_user
 					    (data, wrq->u.data.pointer,
@@ -2540,7 +2540,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 					cfg.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_SET);
+					    (HostCmd_ACT_SET);
 					cfg.Enable = data[0];
 					cfg.UseSNR = data[1];
 					cfg.P0 = data[2];
@@ -2582,7 +2582,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_GET);
+					    (HostCmd_ACT_GET);
 				} else {
 					if (copy_from_user
 					    (data, wrq->u.data.pointer,
@@ -2594,7 +2594,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 					cfg.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_SET);
+					    (HostCmd_ACT_SET);
 					cfg.Enable = data[0];
 					cfg.PA_P0 = data[1];
 					cfg.PA_P1 = data[2];
@@ -2717,7 +2717,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if (wrq->u.data.length == 0) {
 					ctrl.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_GET);
+					    (HostCmd_ACT_GET);
 				} else {
 					if (copy_from_user
 					    (data, wrq->u.data.pointer,
@@ -2730,7 +2730,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 					ctrl.Action =
 					    cpu_to_le16
-					    (HostCmd_ACT_GEN_SET);
+					    (HostCmd_ACT_SET);
 					ctrl.NumLed = cpu_to_le16(0);
 					gpio->Header.Type =
 					    cpu_to_le16(TLV_TYPE_LED_GPIO);

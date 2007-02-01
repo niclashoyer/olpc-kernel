@@ -1131,7 +1131,7 @@ static int wlan_cmd_mesh_access(wlan_private * priv,
  */
 void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail)
 {
-	ulong flags;
+	unsigned long flags;
 	struct HostCmd_DS_COMMAND *CmdPtr;
 
 	ENTER();
@@ -1308,16 +1308,13 @@ void __libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *
 {
 	wlan_adapter *Adapter = priv->adapter;
 
-	ENTER();
-
 	if (!pTempCmd)
 		goto done;
 
 	CleanUpCmdCtrlNode(pTempCmd);
 	list_add_tail((struct list_head *)pTempCmd, &Adapter->CmdFreeQ);
-
 done:
-	LEAVE();
+	return;
 }
 
 void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd)
@@ -1827,9 +1824,7 @@ struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 {
 	struct CmdCtrlNode *TempNode;
 	wlan_adapter *Adapter = priv->adapter;
-	ulong flags;
-
-	ENTER();
+	unsigned long flags;
 
 	if (!Adapter)
 		return NULL;
@@ -1847,13 +1842,12 @@ struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	if (TempNode) {
-		dprintk(1, "GET_CMD_NODE: CmdCtrlNode available\n");
-		dprintk(1, "GET_CMD_NODE: CmdCtrlNode Address = %p\n",
+		dprintk(3, "GET_CMD_NODE: CmdCtrlNode available\n");
+		dprintk(3, "GET_CMD_NODE: CmdCtrlNode Address = %p\n",
 		       TempNode);
 		CleanUpCmdCtrlNode(TempNode);
 	}
 
-	LEAVE();
 	return TempNode;
 }
 
@@ -1865,8 +1859,6 @@ struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
  */
 static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode)
 {
-	ENTER();
-
 	if (!pTempNode)
 		return;
 	pTempNode->CmdWaitQWoken = 1;
@@ -1878,8 +1870,6 @@ static void CleanUpCmdCtrlNode(struct CmdCtrlNode *pTempNode)
 
 	if (pTempNode->BufVirtualAddr != NULL)
 		memset(pTempNode->BufVirtualAddr, 0, MRVDRV_SIZE_OF_CMD_BUFFER);
-
-	LEAVE();
 	return;
 }
 
@@ -1922,16 +1912,10 @@ int libertas_execute_next_command(wlan_private * priv)
 	wlan_adapter *Adapter = priv->adapter;
 	struct CmdCtrlNode *CmdNode = NULL;
 	struct HostCmd_DS_COMMAND *CmdPtr;
-	ulong flags;
+	unsigned long flags;
 	int ret = WLAN_STATUS_SUCCESS;
 
-	ENTER();
-
-	if (!Adapter) {
-		printk(KERN_ALERT "EXEC_NEXT_CMD: Adapter is NULL\n");
-		ret = WLAN_STATUS_FAILURE;
-		goto done;
-	}
+	dprintk(1, "libertas_execute_next_command\n");
 
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
@@ -2065,8 +2049,7 @@ int libertas_execute_next_command(wlan_private * priv)
 	}
 
 	ret = WLAN_STATUS_SUCCESS;
-      done:
-	LEAVE();
+done:
 	return ret;
 }
 

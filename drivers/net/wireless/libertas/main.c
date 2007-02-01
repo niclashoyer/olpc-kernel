@@ -879,7 +879,7 @@ static int wlan_service_main_thread(void *data)
 			continue;
 
 		/* Execute the next command */
-		if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd)
+		if (!priv->wlan_dev.dnld_sent && !priv->adapter->CurCmd)
 			libertas_execute_next_command(priv);
 
 		/* Wake-up command waiters which can't sleep in 

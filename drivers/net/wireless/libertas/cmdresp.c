@@ -400,7 +400,7 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 	dprintk(1, "SNMP_RESP: Buf size  = %x\n",
 	       le16_to_cpu(smib->BufSize));
 
-	if (QueryType == HostCmd_ACT_GEN_GET) {
+	if (QueryType == HostCmd_ACT_GET) {
 		switch (OID) {
 		case fragthresh_i:
 			priv->adapter->FragThsd =
@@ -898,7 +898,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	}
 
 	/* If the command is not successful, cleanup and return failure */
-	if ((Result != HostCmd_RESULT_OK || !(RespCmd & 0x8000))) {
+	if ((Result != 0 || !(RespCmd & 0x8000))) {
 		dprintk(1, "CMD_RESP: command reply %#x result=%#x\n",
 		       resp->Command, resp->Result);
 		/*

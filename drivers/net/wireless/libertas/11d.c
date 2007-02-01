@@ -535,7 +535,7 @@ static int set_domain_info_11d(wlan_private * priv)
 	}
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
-				    HostCmd_ACT_GEN_SET,
+				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	if (ret) {
 		dprintk(1, "11D: Fail to dnld domain Info\n");

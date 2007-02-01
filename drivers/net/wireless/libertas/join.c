@@ -934,7 +934,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 		LocalPSMode = wlan802_11powermodecam;
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_PS_MODE,
-					    HostCmd_ACT_GEN_SET,
+					    HostCmd_ACT_SET,
 					    0, 0, &LocalPSMode);
 
 		if (ret) {

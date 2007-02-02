@@ -12,8 +12,6 @@
 #include "dev.h"
 #include "if_usb.h"
 
-extern struct BootCMDStr	sBootCMD;
-
 /** 
  *  @brief This function issues Boot Command to the Boot2 code
  *  @param iValue   1:Boot from FW by USB-Download
@@ -23,6 +21,7 @@ extern struct BootCMDStr	sBootCMD;
 int if_usb_issue_boot_command(wlan_private *priv, int iValue)
 {
 	struct usb_card_rec	*cardp = priv->wlan_dev.card;
+	struct BootCMDStr	sBootCMD;
 	int i;
 
 	/* Prepare Command */

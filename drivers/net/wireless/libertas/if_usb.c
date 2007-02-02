@@ -34,7 +34,6 @@ static struct usb_device_id if_usb_table[] = {
 	{}	/* Terminating entry */
 };
 
-struct BootCMDStr       sBootCMD;
 int if_usb_issue_boot_command(wlan_private *priv, int iValue);
 
 static int if_prog_firmware(wlan_private * priv);

@@ -18,7 +18,7 @@ extern struct BootCMDStr	sBootCMD;
  *  @brief This function issues Boot Command to the Boot2 code
  *  @param iValue   1:Boot from FW by USB-Download
  *                  2:Boot from FW in EEPROM
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int if_usb_issue_boot_command(wlan_private *priv, int iValue)
 {
@@ -35,5 +35,5 @@ int if_usb_issue_boot_command(wlan_private *priv, int iValue)
 	/* Issue Command */
 	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct BootCMDStr));
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }

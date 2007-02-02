@@ -159,7 +159,7 @@ static void HandleMICFailureEvent(wlan_private * priv, u32 event)
  *  @param priv    A pointer to wlan_private structure
  *  @param type	   the type of reg access (MAC, BBP or RF)
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_reg_access(wlan_private * priv,
 			       u16 type, struct HostCmd_DS_COMMAND *resp)
@@ -208,11 +208,11 @@ static int wlan_ret_reg_access(wlan_private * priv,
 
 	default:
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -220,7 +220,7 @@ static int wlan_ret_reg_access(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_get_hw_spec(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
@@ -228,7 +228,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	u32 i;
 	struct HostCmd_DS_GET_HW_SPEC *hwspec = &resp->params.hwspec;
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -272,12 +272,12 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	memcpy(priv->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
 	if (libertas_set_regiontable(priv, Adapter->RegionCode, 0)) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
 	if (libertas_set_universaltable(priv, 0)) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -291,7 +291,7 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp)
@@ -312,7 +312,7 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 	Adapter->sp.sp_reserved = le16_to_cpu(sp->Reserved);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -320,12 +320,12 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_mac_control(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -333,12 +333,12 @@ static int wlan_ret_mac_control(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_set_wep(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *resp)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -346,7 +346,7 @@ static int wlan_ret_802_11_set_wep(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_reset(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
@@ -354,7 +354,7 @@ static int wlan_ret_802_11_reset(wlan_private * priv,
 	ENTER();
 	dprintk(1, "HWAC - Reset command successful\n");
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -362,7 +362,7 @@ static int wlan_ret_802_11_reset(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_stat(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
@@ -376,7 +376,7 @@ static int wlan_ret_802_11_stat(wlan_private * priv,
 	memcpy(&Adapter->wlan802_11Stat,
 	       p11Stat, sizeof(struct HostCmd_DS_802_11_GET_STAT));
 */
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -384,7 +384,7 @@ static int wlan_ret_802_11_stat(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 				    struct HostCmd_DS_COMMAND *resp)
@@ -429,7 +429,7 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -437,7 +437,7 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_radio_control(wlan_private * priv,
 					 struct HostCmd_DS_COMMAND *resp)
@@ -445,7 +445,7 @@ static int wlan_ret_802_11_radio_control(wlan_private * priv,
 	ENTER();
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -453,7 +453,7 @@ static int wlan_ret_802_11_radio_control(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_key_material(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp)
@@ -507,7 +507,7 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -515,7 +515,7 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_mac_address(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *resp)
@@ -528,7 +528,7 @@ static int wlan_ret_802_11_mac_address(wlan_private * priv,
 	memcpy(Adapter->CurrentAddr, MacAdd->MacAdd, ETH_ALEN);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -536,7 +536,7 @@ static int wlan_ret_802_11_mac_address(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *resp)
@@ -551,7 +551,7 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 	dprintk(1, "Current TxPower Level = %d\n", Adapter->TxPowerLevel);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -559,7 +559,7 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *resp)
@@ -579,7 +579,7 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	dprintk(1, "RF_ANT_RESP: Action = 0x%x, Mode = 0x%04x\n",
 	       Action, le16_to_cpu(pAntenna->AntennaMode));
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -587,12 +587,12 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_mac_multicast_adr(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *resp)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -600,7 +600,7 @@ static int wlan_ret_mac_multicast_adr(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 					      struct HostCmd_DS_COMMAND *resp)
@@ -618,7 +618,7 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 
 	LEAVE();
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -626,7 +626,7 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_data_rate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *resp)
@@ -648,7 +648,7 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 	Adapter->DataRate = libertas_index_to_data_rate(Dot11DataRate);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -656,7 +656,7 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *resp)
@@ -679,7 +679,7 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -687,7 +687,7 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_rssi(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
@@ -715,7 +715,7 @@ static int wlan_ret_802_11_rssi(wlan_private * priv,
 	dprintk(1, "Beacon RSSI value = 0x%x\n",
 	       Adapter->RSSI[TYPE_BEACON][TYPE_AVG]);
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -723,7 +723,7 @@ static int wlan_ret_802_11_rssi(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 				  struct HostCmd_DS_COMMAND *resp)
@@ -737,7 +737,7 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 	if (pBuf->NOB < le16_to_cpu(resp->params.rdeeprom.ByteCount)) {
 		pBuf->NOB = 0;
 		dprintk(1, "eeprom read return length is too big\n");
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 	pBuf->NOB = le16_to_cpu(resp->params.rdeeprom.ByteCount);
 	if (pBuf->NOB > 0) {
@@ -747,7 +747,7 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 		HEXDUMP("Adapter", (char *)&pBuf->Value,
 			le16_to_cpu(resp->params.rdeeprom.ByteCount));
 	}
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -755,7 +755,7 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_ret_get_log(wlan_private * priv,
 			    struct HostCmd_DS_COMMAND *resp)
@@ -771,21 +771,21 @@ static int wlan_ret_get_log(wlan_private * priv,
 	       sizeof(struct HostCmd_DS_802_11_GET_LOG));
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function handles the command response
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_process_rx_command(wlan_private * priv)
 {
 	u16 RespCmd;
 	struct HostCmd_DS_COMMAND *resp;
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	ulong flags;
 	u16 Result;
 
@@ -801,7 +801,7 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (!Adapter->CurCmd) {
 		dprintk(1, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		goto done;
 	}
@@ -819,12 +819,12 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (!(RespCmd & 0x8000)) {
 		dprintk(1, "Invalid response to command!");
-		Adapter->CurCmdRetCode = WLAN_STATUS_FAILURE;
+		Adapter->CurCmdRetCode = -1;
 		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->nr_cmd_pending--;
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -886,7 +886,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 		goto done;
 	}
 
@@ -917,7 +917,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		Adapter->CurCmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -1136,11 +1136,11 @@ done:
  *  @brief This function handles events generated by firmware
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_process_event(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 	u32 EventCause;
 

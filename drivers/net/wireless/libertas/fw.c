@@ -28,7 +28,7 @@ module_param(libertas_debug, int, 0);
  *
  *  @param data              pointer to image
  *         len               image length
- *  @return     WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return     0 or -1
  */
 static int check_fwfile_format(u8 *data, u32 totlen)
 {
@@ -74,11 +74,11 @@ static int check_fwfile_format(u8 *data, u32 totlen)
  *  firmware.
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_setup_station_hw(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
@@ -102,7 +102,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	if (ret) {
 		dprintk(1, "Bootloader in invalid state!\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -115,7 +115,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -127,11 +127,11 @@ static int wlan_setup_station_hw(wlan_private * priv)
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
 done:
 	LEAVE();
 
@@ -143,7 +143,7 @@ done:
  *  structure like command buffer and BSSID list.
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_allocate_adapter(wlan_private * priv)
 {
@@ -156,7 +156,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	ulBufSize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
 	if (!(pTempScanTable = kmalloc(ulBufSize, GFP_KERNEL))) {
 		libertas_free_adapter(priv);
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	Adapter->ScanTable = pTempScanTable;
@@ -175,7 +175,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	Adapter->libertas_ps_confirm_sleep.Action =
 	    cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -286,17 +286,17 @@ static void command_timer_fn(unsigned long data);
  *  @brief This function initializes firmware
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_init_fw(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
 
 	/* Allocate adapter structure */
-	if ((ret = wlan_allocate_adapter(priv)) != WLAN_STATUS_SUCCESS) {
+	if ((ret = wlan_allocate_adapter(priv)) != 0) {
 		goto done;
 	}
 
@@ -314,7 +314,7 @@ int libertas_init_fw(wlan_private * priv)
 #endif                          /* REASSOCIATION */
 
 	/* download fimrware etc. */
-	if ((ret = wlan_setup_station_hw(priv)) != WLAN_STATUS_SUCCESS) {
+	if ((ret = wlan_setup_station_hw(priv)) != 0) {
 		del_timer_sync(&Adapter->command_timer);
 #ifdef REASSOCIATION
 		del_timer_sync(&Adapter->reassoc_timer);
@@ -325,7 +325,7 @@ int libertas_init_fw(wlan_private * priv)
 	/* init 802.11d */
 	libertas_init_11d(priv);
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
 done:
 	LEAVE();
 	return ret;

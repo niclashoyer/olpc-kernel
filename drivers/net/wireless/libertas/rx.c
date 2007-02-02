@@ -162,12 +162,12 @@ int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
  *  
  *  @param priv    A pointer to wlan_private
  *  @param skb     A pointer to skb which includes the received packet
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 {
 	wlan_adapter *adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	struct rxpackethdr *p_rx_pkt;
 	struct rxpd *p_rx_pd;
@@ -199,7 +199,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
 		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 		goto done;
 	}
 
@@ -210,7 +210,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		dprintk(1, "RX Error: frame received with bad status\n");
 		printk("<1> rxpd Not OK\n");
 		priv->stats.rx_errors++;
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 		goto done;
 	}
 
@@ -276,13 +276,13 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	if (libertas_upload_rx_packet(priv, skb)) {
 		dprintk(1, "RX Error: libertas_upload_rx_packet"
 		       " returns failure\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 	priv->stats.rx_bytes += skb->len;
 	priv->stats.rx_packets++;
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
       done:
 	LEAVE();
 
@@ -334,12 +334,12 @@ static u8 convert_mv_rate_to_radiotap(u8 rate)
  *  
  *  @param priv    A pointer to wlan_private
  *  @param skb     A pointer to skb which includes the received packet
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 {
 	wlan_adapter *adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	struct rx80211packethdr *p_rx_pkt;
 	struct rxpd *prxpd;
@@ -356,7 +356,7 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
 		dprintk(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 		goto done;
 	}
 
@@ -446,14 +446,14 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	if (libertas_upload_rx_packet(priv, skb)) {
 		dprintk(1, "RX Error: libertas_upload_rx_packet "
 			"returns failure\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
 	priv->stats.rx_bytes += skb->len;
 	priv->stats.rx_packets++;
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
       done:
 	LEAVE();
 

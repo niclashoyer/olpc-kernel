@@ -632,7 +632,7 @@ out:
  *                         must be sent down in each firmware command.
  *  @param pScanChanList   List of channels to scan in maxChanPerScan segments
  *
- *  @return                WLAN_STATUS_SUCCESS or error return otherwise
+ *  @return                0 or error return otherwise
  */
 static int wlan_scan_channel_list(wlan_private * priv,
 				  int maxChanPerScan,
@@ -653,7 +653,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	if (pScanCfgOut == 0 || pChanTlvOut == 0 || pScanChanList == 0) {
 		dprintk(1, "Scan: Null detect: %p, %p, %p\n",
 		       pScanCfgOut, pChanTlvOut, pScanChanList);
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	pChanTlvOut->Header.Type = cpu_to_le16(TLV_TYPE_CHANLIST);
@@ -759,7 +759,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
  *  @param pUserScanIn   Pointer to the input configuration for the requested
  *                       scan.
  *
- *  @return              WLAN_STATUS_SUCCESS or < 0 if error
+ *  @return              0 or < 0 if error
  */
 int wlan_scan_networks(wlan_private * priv,
 			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn)
@@ -903,7 +903,7 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * pTlv,
  *
  *  @param pBSSIDEntry  Output parameter: Pointer to the BSS Entry
  *
- *  @return             WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return             0 or -1
  */
 static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 					 u8 ** pBeaconInfo, int *bytesLeft)
@@ -950,7 +950,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		*pBeaconInfo += *bytesLeft;
 		*bytesLeft = 0;
 
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	/* Initialize the current working beacon pointer for this BSS iteration */
@@ -976,7 +976,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	if (bytesLeftForCurrentBeacon < 12) {
 		dprintk(1, "InterpretIE: Not enough bytes left\n");
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	/*
@@ -1120,7 +1120,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 				       pcountryinfo->len,
 				       sizeof(pcountryinfo->countrycode));
 				LEAVE();
-				return WLAN_STATUS_FAILURE;
+				return -1;
 			}
 
 			memcpy(&pBSSEntry->countryinfo,
@@ -1196,7 +1196,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	}			/* while (bytesLeftForCurrentBeacon > 2) */
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1384,7 +1384,7 @@ int libertas_find_best_SSID_in_list(wlan_adapter * Adapter,
  *  @param priv         A pointer to wlan_private structure
  *  @param pSSID        A pointer to AP's ssid
  *
- *  @return             WLAN_STATUS_SUCCESS--success, otherwise--fail
+ *  @return             0--success, otherwise--fail
  */
 int libertas_find_best_network_SSID(wlan_private * priv,
                                     struct WLAN_802_11_SSID *pSSID,
@@ -1392,7 +1392,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
                                     enum WLAN_802_11_NETWORK_INFRASTRUCTURE *out_mode)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	struct bss_descriptor *pReqBSSID;
 	int i;
 
@@ -1402,12 +1402,12 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 
 	wlan_scan_networks(priv, NULL);
 	if (Adapter->SurpriseRemoved)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
 
 	i = libertas_find_best_SSID_in_list(Adapter, preferred_mode);
 	if (i < 0) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto out;
 	}
 
@@ -1417,7 +1417,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	*out_mode = pReqBSSID->InfrastructureMode;
 
 	if (!pSSID->SsidLength) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 	}
 
 out:
@@ -1433,7 +1433,7 @@ out:
  *  @param vwrq         A pointer to iw_param structure
  *  @param extra        A pointer to extra data buf
  *
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return             0 --success, otherwise fail
  */
 int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
@@ -1461,10 +1461,10 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 #endif
 
 	if (Adapter->SurpriseRemoved)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1474,7 +1474,7 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
  *  @param pRequestedSSID   A pointer to AP's ssid
  *  @param keepPreviousScan Flag used to save/clear scan table before scan
  *
- *  @return                WLAN_STATUS_SUCCESS-success, otherwise fail
+ *  @return                0-success, otherwise fail
  */
 int libertas_send_specific_SSID_scan(wlan_private * priv,
 			 struct WLAN_802_11_SSID *pRequestedSSID,
@@ -1486,7 +1486,7 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	ENTER();
 
 	if (pRequestedSSID == NULL) {
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	memset(&scanCfg, 0x00, sizeof(scanCfg));
@@ -1497,11 +1497,11 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 
 	wlan_scan_networks(priv, &scanCfg);
 	if (Adapter->SurpriseRemoved)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1511,7 +1511,7 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
  *  @param bssid            A pointer to AP's bssid
  *  @param keepPreviousScan Flag used to save/clear scan table before scan
  *
- *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
+ *  @return          0-success, otherwise fail
  */
 int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPreviousScan)
 {
@@ -1520,7 +1520,7 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	ENTER();
 
 	if (bssid == NULL) {
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	memset(&scanCfg, 0x00, sizeof(scanCfg));
@@ -1529,12 +1529,12 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 
 	wlan_scan_networks(priv, &scanCfg);
 	if (priv->adapter->SurpriseRemoved)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	wait_event_interruptible(priv->adapter->cmd_pending,
 		!priv->adapter->nr_cmd_pending);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1545,14 +1545,14 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
  *  @param dwrq         A pointer to iw_point structure
  *  @param extra        A pointer to extra data buf
  *
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return             0 --success, otherwise fail
  */
 int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	char *current_ev = extra;
 	char *end_buf = extra + IW_SCAN_MAX_DATA;
 	struct chan_freq_power *cfp;
@@ -1816,7 +1816,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	dwrq->flags = 0;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1835,7 +1835,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
  *  @param pdata_buf  Void pointer cast of a wlan_scan_cmd_config struct used
  *                    to set the fields/TLVs for the command sent to firmware
  *
- *  @return           WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return           0 or -1
  *
  *  @sa wlan_scan_create_channel_list
  */
@@ -1864,7 +1864,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 	dprintk(1, "SCAN_CMD: Command=%x, Size=%x, SeqNum=%x\n",
 	       cmd->Command, cmd->Size, cmd->SeqNum);
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1889,7 +1889,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
  *
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp)
 {
@@ -1916,7 +1916,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 		       "SCAN_RESP: Invalid number of AP returned (%d)!!\n",
 		       pScan->NumberOfSets);
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	bytesLeft = le16_to_cpu(pScan->BSSDescriptSize);
@@ -1957,7 +1957,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 		if ((InterpretBSSDescriptionWithIE(&newBssEntry,
 						   &pBssInfo,
 						   &bytesLeft) ==
-		     WLAN_STATUS_SUCCESS)
+		     0)
 		    && CHECK_SSID_IS_VALID(&newBssEntry.Ssid)) {
 
             dprintk(1,
@@ -2050,5 +2050,5 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 	Adapter->NumInScanTable = numInTable;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }

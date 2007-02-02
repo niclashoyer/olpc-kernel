@@ -161,8 +161,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 #define RF_ANTENNA_2		0x2
 #define RF_ANTENNA_AUTO		0xFFFF
 
-#define HOSTCMD_SUPPORTED_RATES G_SUPPORTED_RATES
-
 #define	BAND_B			(0x01)
 #define	BAND_G			(0x02)
 #define ALL_802_11_BANDS	(BAND_B | BAND_G)
@@ -179,10 +177,6 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
                         (((AVG) == 0) ? ((u16)(SNRNF) * AVG_SCALE) : \
                         ((((int)(AVG) * (N -1)) + ((u16)(SNRNF) * \
                         AVG_SCALE))  / N))
-
-#define WLAN_STATUS_SUCCESS			(0)
-#define WLAN_STATUS_FAILURE			(-1)
-#define WLAN_STATUS_NOT_ACCEPTED                (-2)
 
 #define B_SUPPORTED_RATES		8
 #define G_SUPPORTED_RATES		14

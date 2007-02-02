@@ -298,13 +298,13 @@ static void if_usb_disconnect(struct usb_interface *intf)
  *  @param priv 	pointer to wlan_private
  *  @param payload	pointer to payload data
  *  @param nb		data length
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 {
 	/* pointer to card structure */
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 
 	/* check if device is removed */
 	if (priv->adapter->SurpriseRemoved) {
@@ -327,10 +327,10 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 		/*  transfer failed */
 		dprintk(1, "usb_submit_urb Failed\n");
 
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 	} else {
 		dprintk(2, "usb_submit_urb Success\n");
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 	}
 
 tx_ret:
@@ -346,7 +346,7 @@ struct read_cb_info {
 /**  
  *  @brief This function submit the rx data to OS, used at firmware load time.
  *  @param priv		pointer to wlan_private structure
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
 {
@@ -356,7 +356,7 @@ static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
 /**  
  *  @brief This function submit the rx data to OS
  *  @param priv		pointer to wlan_private structure
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 static inline int if_usb_submit_rx_urb(wlan_private * priv)
 {
@@ -368,7 +368,7 @@ static inline int if_usb_submit_rx_urb(wlan_private * priv)
  *  @brief This function submit the rx data to OS
  *  @param priv		pointer to wlan_private structure
  *  @callbackfn		pointer to callback function to use
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
@@ -377,7 +377,7 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct sk_buff *skb;
 	struct read_cb_info *rinfo;
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 
 	if (!(rinfo = kmalloc(sizeof(struct read_cb_info), GFP_ATOMIC))) {
 		printk(KERN_ERR "No free read_callback_info\n");
@@ -407,10 +407,10 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 	if ((ret = usb_submit_urb(cardp->rx_urb, GFP_ATOMIC))) {
 		/* handle failure conditions */
 		dprintk(1, "Submit Rx URB failed\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 	} else {
 		dprintk(2, "Submit Rx URB Success\n");
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 	}
 
 rx_ret:
@@ -631,11 +631,11 @@ rx_exit:
  *  @param type		type of data
  *  @param buf		pointer to data buffer
  *  @param len		number of bytes
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb)
 {
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 	u32 tmp;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 
@@ -677,13 +677,13 @@ int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 
 	LEAVE();
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This is a dummy function
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int libertas_sbi_read_event_cause(wlan_private * priv)
 {
@@ -691,7 +691,7 @@ int libertas_sbi_read_event_cause(wlan_private * priv)
 	priv->adapter->EventCause = cardp->usb_event_cause;
 	/* Re-submit rx urb here to avoid event lost issue */
 	if_usb_submit_rx_urb(priv);
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 int reset_device(wlan_private *priv)
@@ -707,11 +707,11 @@ int reset_device(wlan_private *priv)
 
 /** 
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int libertas_sbi_unregister_dev(wlan_private * priv)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	/* Need to send a Reset command to device before USB resources freed
 	 * and wlan_remove_card() called, then device can handle FW download
@@ -771,7 +771,7 @@ void libertas_sbi_unregister(void)
 /** 
  *  @brief  This function register usb device and initialize parameter
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   	0 or -1
  */
 int libertas_sbi_register_dev(wlan_private * priv)
 {
@@ -788,13 +788,13 @@ int libertas_sbi_register_dev(wlan_private * priv)
 	dprintk(1, "udev pointer is at %p\n", cardp->udev);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief  This function download FW
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 static int if_prog_firmware(wlan_private * priv)
 {
@@ -806,7 +806,7 @@ static int if_prog_firmware(wlan_private * priv)
 	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
 
 	if (!fwdata)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 
 	fwheader = &fwdata->fwheader;
 
@@ -855,7 +855,7 @@ static int if_prog_firmware(wlan_private * priv)
 
 	kfree(fwdata);
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 static int libertas_do_reset(wlan_private *priv)
@@ -875,7 +875,7 @@ static int libertas_do_reset(wlan_private *priv)
 /** 
  *  @brief This function download fw
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int libertas_sbi_prog_firmware(wlan_private * priv)
 {
@@ -889,7 +889,7 @@ restart:
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
 		dprintk(1, "URB submission is failed\n");
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 #ifdef SUPPORT_BOOT_COMMAND
@@ -911,7 +911,7 @@ restart:
 			libertas_do_reset(priv);
 			goto restart;
 		}
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 #endif
 
@@ -945,7 +945,7 @@ restart:
 
 		printk(KERN_INFO "FW download failure, time = %d ms\n", i * 100);
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	if_usb_submit_rx_urb(priv);
@@ -956,7 +956,7 @@ restart:
 	priv->adapter->fw_ready = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -974,21 +974,21 @@ wlan_private *libertas_sbi_get_priv(void *card)
 /** 
  *  @brief This is a dummy function
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int libertas_sbi_suspend(wlan_private * priv)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This is a dummy function
  *  @param priv		pointer to wlan_private
- *  @return 	   	WLAN_STATUS_SUCCESS
+ *  @return 	   	0
  */
 int libertas_sbi_resume(wlan_private * priv)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 #endif
 

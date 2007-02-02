@@ -236,7 +236,7 @@ static CLASS_DEVICE_ATTR(libertas_mpp, 0644, libertas_mpp_get,
  *  @brief Check if the device can be open and wait if necessary.
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  *
  * For USB adapter, on some systems the device open handler will be 
  * called before FW ready. Use the following flag check and wait 
@@ -256,17 +256,17 @@ static int pre_open_check(struct net_device *dev) {
 		printk(KERN_INFO
 		       "FW not ready, pre_open_check() return failure\n");
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function opens the device
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_dev_open(struct net_device *dev)
 {
@@ -284,51 +284,51 @@ static int wlan_dev_open(struct net_device *dev)
 		netif_carrier_off(priv->wlan_dev.netdev);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 /** 
  *  @brief This function opens the mshX interface
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int mesh_open(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv ;
 	
-	if(pre_open_check(dev) == WLAN_STATUS_FAILURE)
-		return WLAN_STATUS_FAILURE;
+	if(pre_open_check(dev) == -1)
+		return -1;
 	priv->mesh_open = 1 ;
 	netif_start_queue(priv->mesh_dev);
 	if (priv->infra_open == 0)
 		return wlan_dev_open(priv->wlan_dev.netdev) ;
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function opens the ethX interface
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_open(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv ;
 	
-	if(pre_open_check(dev) == WLAN_STATUS_FAILURE)
-		return WLAN_STATUS_FAILURE;
+	if(pre_open_check(dev) == -1)
+		return -1;
 	priv->infra_open = 1 ;
 	netif_wake_queue(priv->wlan_dev.netdev);
 	if (priv->open == 0)
 		return wlan_dev_open(priv->wlan_dev.netdev) ;
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function closes the network device
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_dev_close(struct net_device *dev)
 {
@@ -340,14 +340,14 @@ static int wlan_dev_close(struct net_device *dev)
 	priv->open = 0;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function closes the mshX interface
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int mesh_close(struct net_device *dev)
 {
@@ -358,14 +358,14 @@ static int mesh_close(struct net_device *dev)
 	if (priv->infra_open == 0)
 		return wlan_dev_close( ((wlan_private *) dev->priv)->wlan_dev.netdev) ;
 	else
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 }
 
 /** 
  *  @brief This function closes the ethX interface
  *  
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_close(struct net_device *dev) {
 	wlan_private *priv = (wlan_private *) dev->priv;
@@ -375,7 +375,7 @@ static int wlan_close(struct net_device *dev) {
 	if (priv->mesh_open == 0)
 		return wlan_dev_close( ((wlan_private *) dev->priv)->wlan_dev.netdev) ;
 	else
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 }
 
 
@@ -388,7 +388,7 @@ static int wlan_close(struct net_device *dev) {
  *  @param pmdev   A pointer to pm_dev
  *  @param pmreq   pm_request_t
  *  @param pmdata  A pointer to pmdata
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 			    void *pmdata)
@@ -409,7 +409,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 			    ) {
 				dprintk(1,
 				       "wlan_pm_callback: can't enter sleep mode\n");
-				return WLAN_STATUS_FAILURE;
+				return -1;
 			} else {
 
 				/*
@@ -486,7 +486,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 		break;
 	}
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 #endif				/* ENABLE_PM */
 
@@ -495,7 +495,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
  *  
  *  @param skb     A pointer to sk_buff structure
  *  @param dev     A pointer to net_device structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
@@ -593,11 +593,11 @@ static struct net_device_stats *wlan_get_stats(struct net_device *dev)
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param pRxPD   A pointer to RxPD structure of received packet
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_set_mac_address(struct net_device *dev, void *addr)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	struct sockaddr *pHwAddr = (struct sockaddr *)addr;
@@ -618,7 +618,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 
 	if (ret) {
 		dprintk(1, "set mac address failed.\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -734,7 +734,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
  *  from firmware and tx data sent from kernel.
  *  
  *  @param data    A pointer to wlan_thread structure
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_service_main_thread(void *data)
 {
@@ -897,7 +897,7 @@ static int wlan_service_main_thread(void *data)
 	wlan_deactivate_thread(thread);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1090,7 +1090,7 @@ void wake_pending_cmdnodes(wlan_private *priv)
  *  @brief This function removes the card.
  *  
  *  @param priv    A pointer to card
- *  @return 	   WLAN_STATUS_SUCCESS
+ *  @return 	   0
  */
 static int wlan_remove_card(void *card)
 {
@@ -1105,14 +1105,14 @@ static int wlan_remove_card(void *card)
 
 	if (!priv) {
 		LEAVE();
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 	}
 
 	Adapter = priv->adapter;
 
 	if (!Adapter) {
 		LEAVE();
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 	}
 
 	dev = priv->wlan_dev.netdev;
@@ -1175,7 +1175,7 @@ static int wlan_remove_card(void *card)
 	wlanpriv = NULL;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -1215,7 +1215,7 @@ struct chan_freq_power *libertas_get_region_cfp_table(u8 region, u8 band, int *c
  *  @param priv    A pointer to wlan_private structure
  *  @param region  The region code
  *  @param band	   The band
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 {
@@ -1237,7 +1237,7 @@ int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 		} else {
 			dprintk(1, "wrong region code %#x in Band B-G\n",
 			       region);
-			return WLAN_STATUS_FAILURE;
+			return -1;
 		}
 		Adapter->region_channel[i].Valid = 1;
 		Adapter->region_channel[i].Region = region;
@@ -1245,7 +1245,7 @@ int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 		i++;
 	}
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -1281,11 +1281,11 @@ void libertas_interrupt(struct net_device *dev)
  *  @brief This function initializes module.
  *  
  *  @param	   n/a    A pointer to wlan_private structure
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int wlan_init_module(void)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -1296,7 +1296,7 @@ static int wlan_init_module(void)
 	libertas_debugfs_init();
 
 	if (libertas_sbi_register(wlan_add_card, wlan_remove_card, NULL) == NULL) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		libertas_debugfs_remove();
 		goto done;
 	}

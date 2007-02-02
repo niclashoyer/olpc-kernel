@@ -536,7 +536,7 @@ struct PS_CMD_ConfirmSleep {
 struct HostCmd_DS_802_11_DATA_RATE {
 	u16 Action;
 	u16 Reserverd;
-	u8 DataRate[HOSTCMD_SUPPORTED_RATES];
+	u8 DataRate[G_SUPPORTED_RATES];
 };
 
 /* HostCmd_DS_802_11_RATE_ADAPT_RATESET */
@@ -556,7 +556,7 @@ struct HostCmd_DS_802_11_AD_HOC_START {
 	union IEEEtypes_PhyParamSet PhyParamSet;
 	u16 ProbeDelay;
 	struct IEEEtypes_CapInfo Cap;
-	u8 DataRate[HOSTCMD_SUPPORTED_RATES];
+	u8 DataRate[G_SUPPORTED_RATES];
 	u8 tlv_memory_size_pad[100];
 } __attribute__ ((packed));
 
@@ -572,7 +572,7 @@ struct AdHoc_BssDesc {
 	union IEEEtypes_PhyParamSet PhyParamSet;
 	union IEEEtypes_SsParamSet SsParamSet;
 	struct IEEEtypes_CapInfo Cap;
-	u8 DataRates[HOSTCMD_SUPPORTED_RATES];
+	u8 DataRates[G_SUPPORTED_RATES];
 
 	/* DO NOT ADD ANY FIELDS TO THIS STRUCTURE. It is used below in the
 	 * Adhoc join command and will cause a binary layout mismatch with 

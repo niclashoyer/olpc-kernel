@@ -55,12 +55,12 @@ static u32 convert_radiotap_rate_to_mv(u8 rate)
  *  
  *  @param priv    A pointer to wlan_private structure
  *  @param skb     A pointer to skb which includes TX packet
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 {
 	wlan_adapter *adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	struct txpd localtxpd;
 	struct txpd *plocaltxpd = &localtxpd;
 	u8 *p802x_hdr;
@@ -71,7 +71,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	ENTER();
 
 	if (priv->adapter->SurpriseRemoved)
-		return WLAN_STATUS_FAILURE;
+		return -1;
 
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		HEXDUMP("TX packet: ", skb->data,
@@ -80,7 +80,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
 		dprintk(1, "Tx Error: Bad skb length %d : %d\n",
 		       skb->len, MRVDRV_ETH_TX_PACKET_BUFFER_SIZE);
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -212,7 +212,7 @@ static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
  */
 int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 {
-	int ret = WLAN_STATUS_FAILURE;
+	int ret = -1;
 
 	ENTER();
 
@@ -250,18 +250,18 @@ int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct txpd txpd;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	u8 *ptr = priv->adapter->TmpTxBuf;
 
 	ENTER();
 
 	if (priv->adapter->SurpriseRemoved) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
 	if (priv->adapter->MediaConnectStatus == libertas_disconnected) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 

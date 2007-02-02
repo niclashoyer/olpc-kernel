@@ -32,13 +32,13 @@
  *  @param rate2       the buffer which keeps rate2
  *  @param rate2_size  the size of rate2 buffer.
  *
- *  @return            WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return            0 or -1
  */
 static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 			    int rate1_size, u8 * rate2, int rate2_size)
 {
 	u8 *ptr = rate1;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	u8 tmp[30];
 	int i;
 
@@ -66,7 +66,7 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 	if (!Adapter->Is_DataRate_Auto) {
 		while (*ptr) {
 			if ((*ptr & 0x7f) == Adapter->DataRate) {
-				ret = WLAN_STATUS_SUCCESS;
+				ret = 0;
 				goto done;
 			}
 			ptr++;
@@ -74,11 +74,11 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 		printk(KERN_ALERT "Previously set fixed data rate %#x isn't "
 		       "compatible with the network.\n", Adapter->DataRate);
 
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
       done:
 	return ret;
 }
@@ -87,12 +87,12 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
  *  @brief Send Deauth Request
  *
  *  @param priv      A pointer to wlan_private structure
- *  @return          WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return          0--success, otherwise fail
  */
 int libertas_send_deauth(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -114,12 +114,12 @@ int libertas_send_deauth(wlan_private * priv)
  *  @brief Stop Adhoc Network
  *
  *  @param priv         A pointer to wlan_private structure
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return             0 --success, otherwise fail
  */
 int libertas_do_adhocstop_ioctl(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -135,7 +135,7 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
 
 	LEAVE();
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -144,7 +144,7 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
  *  @param priv      A pointer to wlan_private structure
  *  @param pBSSDesc  Pointer to the BSS descriptor to associate with.
  *
- *  @return          WLAN_STATUS_SUCCESS-success, otherwise fail
+ *  @return          0-success, otherwise fail
  */
 int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
@@ -182,12 +182,12 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
  *
  *  @param priv         A pointer to wlan_private structure
  *  @param AdhocSSID    The ssid of the Adhoc Network
- *  @return             WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
+ *  @return             0--success, -1--fail
  */
 int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *AdhocSSID)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -222,12 +222,12 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
  *  @param pBSSDesc     Pointer to a BSS descriptor found in a previous scan
  *                      to attempt to join
  *
- *  @return             WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
+ *  @return             0--success, -1--fail
  */
 int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -249,7 +249,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 		       "ADHOC_J_CMD: New ad-hoc SSID is the same as current, "
 		       "not attempting to re-join");
 
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	/*Use ShortPreamble only when both creator and card supports
@@ -282,7 +282,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
  *  @brief Stop the Adhoc Network
  *
  *  @param priv      A pointer to wlan_private structure
- *  @return          WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
+ *  @return          0--success, -1--fail
  */
 int libertas_stop_adhoc_network(wlan_private * priv)
 {
@@ -294,7 +294,7 @@ int libertas_stop_adhoc_network(wlan_private * priv)
  *  @brief Send Deauthentication Request
  *
  *  @param priv      A pointer to wlan_private structure
- *  @return          WLAN_STATUS_SUCCESS--success, WLAN_STATUS_FAILURE--fail
+ *  @return          0--success, -1--fail
  */
 int libertas_send_deauthentication(wlan_private * priv)
 {
@@ -306,12 +306,12 @@ int libertas_send_deauthentication(wlan_private * priv)
  *  @brief Set Idle Off
  *
  *  @param priv         A pointer to wlan_private structure
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return             0 --success, otherwise fail
  */
 int libertas_idle_off(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	const u8 zeroMac[] = { 0, 0, 0, 0, 0, 0 };
 	int i;
 
@@ -399,12 +399,12 @@ int libertas_idle_off(wlan_private * priv)
  *  @brief Set Idle On
  *
  *  @param priv         A pointer to wlan_private structure
- *  @return             WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return             0 --success, otherwise fail
  */
 int libertas_idle_on(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -439,7 +439,7 @@ int libertas_idle_on(wlan_private * priv)
  *  @param cmd       A pointer to HostCmd_DS_COMMAND structure
  *  @param pdata_buf Void cast of pointer to a BSSID to authenticate with
  *
- *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return         0 or -1
  */
 int libertas_cmd_80211_authenticate(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd,
@@ -461,7 +461,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	dprintk(1, "AUTH_CMD: Bssid is : %x:%x:%x:%x:%x:%x\n",
 	       bssid[0], bssid[1], bssid[2], bssid[3], bssid[4], bssid[5]);
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -469,7 +469,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
  *
  *  @param priv     A pointer to wlan_private structure
  *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
- *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return         0 or -1
  */
 int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *cmd)
@@ -493,7 +493,7 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 	dauth->ReasonCode = cpu_to_le16(REASON_CODE_STA_LEAVING);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -502,14 +502,14 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
  *  @param priv      A pointer to wlan_private structure
  *  @param cmd       A pointer to HostCmd_DS_COMMAND structure
  *  @param pdata_buf Void cast of BSSDescriptor_t from the scan table to assoc
- *  @return          WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return          0 or -1
  */
 int libertas_cmd_80211_associate(wlan_private * priv,
 			      struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_ASSOCIATE *pAsso = &cmd->params.associate;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	struct bss_descriptor *pBSSDesc;
 	u8 *card_rates;
 	u8 *pos;
@@ -527,7 +527,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	pos = (u8 *) pAsso;
 
 	if (!Adapter) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -580,7 +580,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 
 	if (get_common_rates(Adapter, rates->Rates, WLAN_SUPPORTED_RATES,
 			     card_rates, card_rates_size)) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -619,7 +619,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	}
 
 	if (libertas_parse_dnld_countryinfo_11d(priv)) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -644,14 +644,14 @@ int libertas_cmd_80211_associate(wlan_private * priv,
  *  @param priv     A pointer to wlan_private structure
  *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
  *  @param pssid    A pointer to WLAN_802_11_SSID structure
- *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return         0 or -1
  */
 int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, void *pssid)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct HostCmd_DS_802_11_AD_HOC_START *adhs = &cmd->params.ads;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	int cmdAppendSize = 0;
 	int i;
 	u16 TmpCap;
@@ -660,7 +660,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	ENTER();
 
 	if (!Adapter) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -779,7 +779,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	if (libertas_create_dnld_countryinfo_11d(priv)) {
 		dprintk(1, "ADHOC_S_CMD: dnld_countryinfo_11d failed\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -791,7 +791,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	TmpCap = cpu_to_le16(TmpCap);
 	memcpy(&adhs->Cap, &TmpCap, sizeof(u16));
 
-	ret = WLAN_STATUS_SUCCESS;
+	ret = 0;
       done:
 	LEAVE();
 	return ret;
@@ -802,7 +802,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
  *
  *  @param priv     A pointer to wlan_private structure
  *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
- *  @return         WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return         0 or -1
  */
 int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
@@ -810,7 +810,7 @@ int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 	cmd->Command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
 	cmd->Size = cpu_to_le16(S_DS_GEN);
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -820,7 +820,7 @@ int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
  *  @param cmd       A pointer to HostCmd_DS_COMMAND structure
  *  @param pdata_buf Void cast of BSSDescriptor_t from the scan table to join
  *
- *  @return          WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return          0 or -1
  */
 int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
@@ -829,7 +829,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	struct HostCmd_DS_802_11_AD_HOC_JOIN *pAdHocJoin = &cmd->params.adj;
 	struct bss_descriptor *pBSSDesc = (struct bss_descriptor *) pdata_buf;
 	int cmdAppendSize = 0;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	u8 *card_rates;
 	int card_rates_size;
 	u16 TmpCap;
@@ -903,7 +903,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 			     sizeof(pAdHocJoin->BssDescriptor.DataRates),
 			     card_rates, card_rates_size)) {
 		dprintk(1, "ADHOC_J_CMD: get_common_rates returns error.\n");
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -938,13 +938,13 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 					    0, 0, &LocalPSMode);
 
 		if (ret) {
-			ret = WLAN_STATUS_FAILURE;
+			ret = -1;
 			goto done;
 		}
 	}
 
 	if (libertas_parse_dnld_countryinfo_11d(priv)) {
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -969,12 +969,12 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
  *
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_authenticate(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -982,13 +982,13 @@ int libertas_ret_80211_authenticate(wlan_private * priv,
  *
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_associate(wlan_private * priv,
 			      struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	union iwreq_data wrqu;
 	struct IEEEtypes_AssocRsp *pAssocRsp;
 	struct bss_descriptor *pBSSDesc;
@@ -1005,7 +1005,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 		       "ASSOC_RESP: Association Failed, status code = %d\n",
 		       pAssocRsp->StatusCode);
 
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		goto done;
 	}
 
@@ -1062,7 +1062,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
  *
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_disassociate(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
@@ -1072,7 +1072,7 @@ int libertas_ret_80211_disassociate(wlan_private * priv,
 	libertas_mac_event_disconnected(priv);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1080,13 +1080,13 @@ int libertas_ret_80211_disassociate(wlan_private * priv,
  *
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	u16 Command = le16_to_cpu(resp->Command);
 	u16 Result = le16_to_cpu(resp->Result);
 	struct HostCmd_DS_802_11_AD_HOC_RESULT *pAdHocResult;
@@ -1116,7 +1116,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 		       0x00, sizeof(Adapter->CurBssParams.BSSDescriptor));
 
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	/*
@@ -1173,7 +1173,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
  *
  *  @param priv    A pointer to wlan_private structure
  *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return        0 or -1
  */
 int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
@@ -1183,7 +1183,7 @@ int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,
 	libertas_mac_event_disconnected(priv);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 #ifdef REASSOCIATION
@@ -1192,7 +1192,7 @@ int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,
  *  by re-assoc timer.
  *
  *  @param data    A pointer to wlan_thread structure
- *  @return        WLAN_STATUS_SUCCESS
+ *  @return        0
  */
 int libertas_reassociation_thread(void *data)
 {
@@ -1292,6 +1292,6 @@ int libertas_reassociation_thread(void *data)
 	wlan_deactivate_thread(thread);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 #endif				/* REASSOCIATION */

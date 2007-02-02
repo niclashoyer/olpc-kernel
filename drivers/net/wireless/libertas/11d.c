@@ -194,7 +194,7 @@ u32 libertas_chan_2_freq(u8 chan, u8 band)
  *  @brief This function generates domaininfo from parsed_region_chan
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
  *  @param domaininfo           pointer to wlan_802_11d_domain_reg
- *  @return 	                WLAN_STATUS_SUCCESS
+ *  @return 	                0
 */
 static int generate_domain_info_11d(struct parsed_region_chan_11d
 				  *parsed_region_chan,
@@ -257,7 +257,7 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 		COUNTRY_CODE_LEN + 1 +
 		sizeof(struct ieeetypes_subbandset) * nr_subband);
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -348,7 +348,7 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
  *  @brief This function checks if chan txpwr is learned from AP/IBSS
  *  @param chan                 chan number
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
- *  @return 	                WLAN_STATUS_SUCCESS       
+ *  @return 	                0       
 */
 static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 				 countryinfo,
@@ -382,7 +382,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	    || (countryinfo->len <= COUNTRY_CODE_LEN)) {
 		/* No region Info or Wrong region info: treat as No 11D info */
 		LEAVE();
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 	}
 
 	/*Step1: check region_code */
@@ -450,7 +450,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 		2 + COUNTRY_CODE_LEN + sizeof(struct parsed_region_chan_11d) * idx);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -495,7 +495,7 @@ void libertas_init_11d(wlan_private * priv)
  *  @brief This function enable/disable 11D
  *  @param priv       pointer to wlan_private
  *  @param flag       enable/disable flag
- *  @return 	      WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
+ *  @return 	      0; -1
 */
 static int wlan_enable_11d(wlan_private * priv, u8 flag)
 {
@@ -517,13 +517,13 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function sets DOMAIN INFO to FW
  *  @param priv       pointer to wlan_private
- *  @return 	      WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
+ *  @return 	      0; -1
 */
 static int set_domain_info_11d(wlan_private * priv)
 {
@@ -531,7 +531,7 @@ static int set_domain_info_11d(wlan_private * priv)
 
 	if (!priv->adapter->enable11d) {
 		dprintk(1, "11D: dnld domain Info with 11d disabled\n");
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
@@ -549,7 +549,7 @@ static int set_domain_info_11d(wlan_private * priv)
  *  @brief This function setups scan channels
  *  @param priv       pointer to wlan_private
  *  @param band       band
- *  @return 	      WLAN_STATUS_SUCCESS
+ *  @return 	      0
 */
 int libertas_set_universaltable(wlan_private * priv, u8 band)
 {
@@ -576,7 +576,7 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
@@ -585,7 +585,7 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
  *  @param cmd        pointer to cmd buffer
  *  @param cmdno      cmd ID
  *  @param CmdOption  cmd action 
- *  @return 	      WLAN_STATUS_SUCCESS
+ *  @return 	      0
 */
 int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
@@ -609,7 +609,7 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 		HEXDUMP("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
 			(int)(cmd->Size));
 		LEAVE();
-		return WLAN_STATUS_SUCCESS;
+		return 0;
 	}
 
 	domain->header.Type = cpu_to_le16(TLV_TYPE_DOMAIN);
@@ -637,14 +637,14 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 	LEAVE();
 
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function implements private cmd: enable/disable 11D
  *  @param priv    pointer to wlan_private
  *  @param wrq     pointer to user data 
- *  @return 	   WLAN_STATUS_SUCCESS or WLAN_STATUS_FAILURE
+ *  @return 	   0 or -1
  */
 int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 {
@@ -662,14 +662,14 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 	*val = priv->adapter->enable11d;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function parses countryinfo from AP and download country info to FW
  *  @param priv    pointer to wlan_private
  *  @param resp    pointer to command response buffer
- *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
+ *  @return 	   0; -1
  */
 int libertas_ret_802_11d_domain_info(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
@@ -678,7 +678,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	*domaininfo = &resp->params.domaininforesp;
 	struct mrvlietypes_domainparamset *domain = &domaininfo->domain;
 	u16 action = le16_to_cpu(domaininfo->action);
-	s16 ret = WLAN_STATUS_SUCCESS;
+	s16 ret = 0;
 	u8 nr_subband = 0;
 
 	ENTER();
@@ -693,7 +693,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 
 	if (nr_subband > MRVDRV_MAX_SUBBAND_802_11D) {
 		dprintk(1, "Invalid Numrer of Subband returned!!\n");
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	switch (action) {
@@ -704,7 +704,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 		break;
 	default:
 		dprintk(1, "Invalid Action:%d\n", domaininfo->action);
-		ret = WLAN_STATUS_FAILURE;
+		ret = -1;
 		break;
 	}
 
@@ -715,7 +715,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 /** 
  *  @brief This function parses countryinfo from AP and download country info to FW
  *  @param priv    pointer to wlan_private
- *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
+ *  @return 	   0; -1
  */
 int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 {
@@ -730,7 +730,7 @@ int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 					       countryinfo, 0,
 					       &adapter->parsed_region_chan);
 
-		if (ret == WLAN_STATUS_FAILURE) {
+		if (ret == -1) {
 			dprintk(1, "11D: Err Parse domain_info from AP..\n");
 			LEAVE();
 			return ret;
@@ -750,13 +750,13 @@ int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 		}
 	}
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief This function generates 11D info from user specified regioncode and download to FW
  *  @param priv    pointer to wlan_private
- *  @return 	   WLAN_STATUS_SUCCESS; WLAN_STATUS_FAILURE
+ *  @return 	   0; -1
  */
 int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 {
@@ -791,7 +791,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 			dprintk(1, "11D:region_chan not found. Band[%d]\n",
 			       adapter->CurBssParams.band);
 			LEAVE();
-			return WLAN_STATUS_FAILURE;
+			return -1;
 		}
 
 		memset(&adapter->parsed_region_chan, 0,
@@ -816,5 +816,5 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }

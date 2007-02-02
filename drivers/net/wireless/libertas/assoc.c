@@ -500,7 +500,7 @@ dprintk(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
 		} else {
 			
-			ret = WLAN_STATUS_FAILURE;
+			ret = -1;
 		}
 	}
 

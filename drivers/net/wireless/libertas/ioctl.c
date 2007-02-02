@@ -32,11 +32,11 @@
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param Mode			RF antenna mode
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int SetRxAntenna(wlan_private * priv, int Mode)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 
 	if (Mode != RF_ANTENNA_1 && Mode != RF_ANTENNA_2
@@ -60,7 +60,7 @@ static int SetRxAntenna(wlan_private * priv, int Mode)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param Mode			RF antenna mode
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int SetTxAntenna(wlan_private * priv, int Mode)
 {
@@ -157,7 +157,7 @@ static int GetTxAntenna(wlan_private * priv, char *buf)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param region_code		region code
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set_region(wlan_private * priv, u16 region_code)
 {
@@ -178,7 +178,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 	if (i >= MRVDRV_MAX_REGION_CODE) {
 		dprintk(1, "Region Code not identified\n");
 		LEAVE();
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 
 	if (libertas_set_regiontable(priv, priv->adapter->RegionCode, 0)) {
@@ -187,7 +187,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -195,7 +195,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
  *
  *  @param priv		A pointer to wlan_private structure
  *  @param wrq	   	A pointer to user data
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 {
@@ -225,7 +225,7 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 	wrq->u.data.length = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -233,7 +233,7 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv		A pointer to wlan_private structure
  *  @param wrq	   	A pointer to user data
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 {
@@ -264,7 +264,7 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 	wrq->u.data.length = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -272,7 +272,7 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wreq		        A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success
+ *  @return 	   		0 --success
  */
 static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 {
@@ -287,7 +287,7 @@ static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 	}
 	wrq->u.data.length = 2;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -295,11 +295,11 @@ static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wreq		        A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 	int data[4];
 
@@ -371,7 +371,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -379,7 +379,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wreq		        A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 {
@@ -409,7 +409,7 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 	wrq->u.data.length = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -417,11 +417,11 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wreq		        A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 	int temp;
 	int data = 0;
@@ -465,7 +465,7 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 	*val = temp;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -473,11 +473,11 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wreq		        A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 {
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 	int temp;
 	int data = 0;
@@ -520,7 +520,7 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 	val = (int *)wrq->u.name;
 	*val = temp;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -528,14 +528,14 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int *pdata;
 	struct iwreq *wrq = (struct iwreq *)req;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	ENTER();
 	Adapter->TxRate = 0;
 	dprintk(1, "wlan_get_txrate_ioctl\n");
@@ -549,7 +549,7 @@ static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 	pdata = (int *)wrq->u.name;
 	*pdata = (int)Adapter->TxRate;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -557,7 +557,7 @@ static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
  *
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
@@ -595,20 +595,20 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set/Get WPA IE
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	wlan_adapter *Adapter = priv->adapter;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -657,7 +657,7 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
  *  @brief Set Auto Prescan
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
@@ -674,14 +674,14 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 	val = (int *)wrq->u.name;
 	*val = data;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set multiple dtim
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -698,7 +698,7 @@ static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
 	     && (mdtim <= MRVDRV_MAX_MULTIPLE_DTIM))
 	    || (mdtim == MRVDRV_IGNORE_MULTIPLE_DTIM)) {
 		priv->adapter->MultipleDtim = mdtim;
-		ret = WLAN_STATUS_SUCCESS;
+		ret = 0;
 	}
 	if (ret)
 		dprintk(1, "Invalid parameter, MultipleDtim not changed.\n");
@@ -711,7 +711,7 @@ static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
  *  @brief Set authentication mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -749,14 +749,14 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set 802.1x authentication mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -779,14 +779,14 @@ static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 	priv->adapter->SecInfo.Auth1XAlg = alg;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set Encryption mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -809,7 +809,7 @@ static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 	priv->adapter->SecInfo.EncryptionMode = mode;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 static void adjust_mtu(wlan_private * priv)
@@ -831,7 +831,7 @@ static void adjust_mtu(wlan_private * priv)
  *  @brief Set Link-Layer Layer mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set_linkmode_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -851,7 +851,7 @@ static int wlan_set_linkmode_ioctl(wlan_private * priv, struct ifreq *req)
 	default:
 		printk(KERN_INFO "usb8388-5: invalid link-layer mode (%#x)\n",
 		       mode);
-		return WLAN_STATUS_NOT_ACCEPTED;
+		return -EINVAL;
 		break;
 	}
 	dprintk(1, "usb8388-5: link-layer mode is %#x\n", mode);
@@ -859,14 +859,14 @@ static int wlan_set_linkmode_ioctl(wlan_private * priv, struct ifreq *req)
 	adjust_mtu(priv);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set Radio Header mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set_radiomode_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -886,22 +886,21 @@ static int wlan_set_radiomode_ioctl(wlan_private * priv, struct ifreq *req)
 	default:
 		dprintk(1, "usb8388-5: invalid radio header mode (%#x)\n",
 		       mode);
-		return WLAN_STATUS_NOT_ACCEPTED;
-		break;
+		return -EINVAL;
 	}
 	dprintk(1, "usb8388-5: radio-header mode is %#x\n", mode);
 
 	adjust_mtu(priv);
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Set Debug Header mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_set_debugmode_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -909,14 +908,14 @@ static int wlan_set_debugmode_ioctl(wlan_private * priv, struct ifreq *req)
 	priv->adapter->debugmode = (int)((struct ifreq *)
 					 ((u8 *) req + 4))->ifr_data;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Get Rx antenna
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_subcmd_getrxantenna_ioctl(wlan_private * priv,
 					  struct ifreq *req)
@@ -939,14 +938,14 @@ static int wlan_subcmd_getrxantenna_ioctl(wlan_private * priv,
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief Get Tx antenna
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
 					  struct ifreq *req)
@@ -969,7 +968,7 @@ static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -994,7 +993,7 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	dprintk(1, "IOCTL: Get TSF = 0x%016llx\n", tsfVal);
 
-	if (ret != WLAN_STATUS_SUCCESS) {
+	if (ret != 0) {
 		dprintk(1, "IOCTL: Get TSF; Command exec failed\n");
 		ret = -EFAULT;
 	} else {
@@ -1019,7 +1018,7 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
  *  @brief Get/Set adapt rate
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 {
@@ -1070,7 +1069,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
  *  @brief Get/Set inactivity timeout
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_inactivity_timeout(wlan_private * priv, struct iwreq *wrq)
 {
@@ -1119,7 +1118,7 @@ static int wlan_inactivity_timeout(wlan_private * priv, struct iwreq *wrq)
  *  @brief Get LOG
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return 	   		0 --success, otherwise fail
  */
 static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
@@ -1166,7 +1165,7 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1174,14 +1173,14 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv		A pointer to wlan_private structure
  *  @param wrq	   	A pointer to user data
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	u8 buf[12];
 	u8 *option[] = { "active", "passive", "get", };
 	int i, max_options = (sizeof(option) / sizeof(option[0]));
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
@@ -1241,7 +1240,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv		A pointer to wlan_private structure
  *  @param wrq	   	A pointer to user data
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
@@ -1249,7 +1248,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 	u8 buf[12];
 	u8 *option[] = { "bss", "ibss", "any", "get" };
 	int i, max_options = (sizeof(option) / sizeof(option[0]));
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 
 	ENTER();
 
@@ -1316,7 +1315,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
  *
  *  @param priv		A pointer to wlan_private structure
  *  @param wrq	   	A pointer to user data
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
@@ -1343,7 +1342,7 @@ static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 	val = (int *)wrq->u.name;
 	*val = data;
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 static inline int hex2int(char c)
@@ -1408,7 +1407,7 @@ static int eth_addr2str(u8 * addr, char *ethstr)
  *  @brief          Add an entry to the BT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1438,7 +1437,7 @@ static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
  *  @brief          Delete an entry from the BT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1464,13 +1463,13 @@ static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 				      HostCmd_ACT_BT_ACCESS_DEL,
 				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          Reset all entries from the BT table
  *  @param priv     A pointer to wlan_private structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_bt_reset_ioctl(wlan_private * priv)
 {
@@ -1484,14 +1483,14 @@ static int wlan_bt_reset_ioctl(wlan_private * priv)
 				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          List an entry from the BT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1511,7 +1510,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 
 	if (copy_from_user(outstr, wrq->u.data.pointer, sizeof(outstr))) {
 		dprintk(1, "Copy from user failed\n");
-		return WLAN_STATUS_FAILURE;
+		return -1;
 	}
 	param.id = simple_strtoul(outstr, NULL, 10);
 	pos = sprintf(pbuf, "%d: ", param.id);
@@ -1522,7 +1521,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_OPTION_WAITFORRSP, 0,
 				    (char *)&param);
 
-	if (ret == WLAN_STATUS_SUCCESS) {
+	if (ret == 0) {
 		addr1 = param.addr1addr2;
 
 		pos = sprintf(pbuf, "ignoring traffic from ");
@@ -1542,7 +1541,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1561,7 +1560,7 @@ static char * next_param(char * ptr)
  *  @brief          Add an entry to the FWT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1659,7 +1658,7 @@ static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
  *  @brief          Delete an entry from the FWT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1733,7 +1732,7 @@ static void print_route(struct HostCmd_DS_FWT_ACCESS fwt_access, char *buf)
  *  @brief          Lookup an entry in the FWT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1768,7 +1767,7 @@ static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 						HostCmd_OPTION_WAITFORRSP, 0,
 						(void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS)
+	if (ret == 0)
 		print_route(fwt_access, out_str);
 	else
 		sprintf(out_str, "(null)");
@@ -1781,13 +1780,13 @@ static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          Reset all entries from the FWT table
  *  @param priv     A pointer to wlan_private structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_reset_ioctl(wlan_private * priv)
 {
@@ -1806,7 +1805,7 @@ static int wlan_fwt_reset_ioctl(wlan_private * priv)
  *  @brief          List an entry from the FWT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1835,7 +1834,7 @@ static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_ACT_FWT_ACCESS_LIST,
 				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS)
+	if (ret == 0)
 		print_route(fwt_access, pbuf);
 	else
 		pbuf += sprintf(pbuf, " (null)");
@@ -1848,14 +1847,14 @@ static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          List an entry from the FRT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1884,7 +1883,7 @@ static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_ACT_FWT_ACCESS_LIST_ROUTE,
 				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS) {
+	if (ret == 0) {
 		pbuf += sprintf(pbuf, " ");
 		pbuf += eth_addr2str(fwt_access.da, pbuf);
 		pbuf += sprintf(pbuf, " %u", le32_to_cpu(fwt_access.metric));
@@ -1907,14 +1906,14 @@ static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          List an entry from the FNT table
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1945,7 +1944,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_OPTION_WAITFORRSP, 0, 
 				    (void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS) {
+	if (ret == 0) {
 		pbuf += sprintf(pbuf, " ra ");
 		pbuf += eth_addr2str(fwt_access.ra, pbuf);
 		pbuf += sprintf(pbuf, "  slp %u", fwt_access.sleepmode);
@@ -1962,7 +1961,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
@@ -1970,7 +1969,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
  *                  (Garbage Collection)
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -1988,20 +1987,20 @@ static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_OPTION_WAITFORRSP, 0, 
 				    (void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS)
+	if (ret == 0)
 		req->ifr_data = (char *)(le32_to_cpu(fwt_access.references));
 	else
 		return -EFAULT;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          Gets firmware internal time (debug purposes)
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -2019,20 +2018,20 @@ static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_OPTION_WAITFORRSP, 0, 
 				    (void *)&fwt_access);
 
-	if (ret == WLAN_STATUS_SUCCESS)
+	if (ret == 0)
 		req->ifr_data = (char *)(le32_to_cpu(fwt_access.references));
 	else
 		return -EFAULT;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          Gets mesh ttl from firmware
  *  @param priv     A pointer to wlan_private structure
  *  @param req      A pointer to ifreq structure
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
 {
@@ -2048,21 +2047,21 @@ static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
 				    HostCmd_OPTION_WAITFORRSP, 0,
 				    (void *)&mesh_access);
 
-	if (ret == WLAN_STATUS_SUCCESS) {
+	if (ret == 0) {
 		req->ifr_data = (char *)(le32_to_cpu(mesh_access.data[0]));
 	}
 	else
 		return -EFAULT;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /**
  *  @brief          Gets mesh ttl from firmware
  *  @param priv     A pointer to wlan_private structure
  *  @param ttl      New ttl value
- *  @return         WLAN_STATUS_SUCCESS --success, otherwise fail
+ *  @return         0 --success, otherwise fail
  */
 static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 {
@@ -2082,7 +2081,7 @@ static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 						HostCmd_OPTION_WAITFORRSP, 0,
 						(void *)&mesh_access);
 	
-	if (ret != WLAN_STATUS_SUCCESS)
+	if (ret != 0)
 		ret = -EFAULT;
 	
 	LEAVE();
@@ -2094,7 +2093,7 @@ static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
  *  @brief Set Auto Reassociation On
  *   
  *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail 
+ *  @return 	   		0 --success, otherwise fail 
  */
 static int reassociation_on(wlan_private * priv)
 {
@@ -2105,14 +2104,14 @@ static int reassociation_on(wlan_private * priv)
 	Adapter->Reassoc_on = 1;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 
 /** 
  *  @brief Set Auto Reassociation Off
  *   
  *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		WLAN_STATUS_SUCCESS --success, otherwise fail 
+ *  @return 	   		0 --success, otherwise fail 
  */
 static int reassociation_off(wlan_private * priv)
 {
@@ -2125,7 +2124,7 @@ static int reassociation_off(wlan_private * priv)
 	Adapter->Reassoc_on = 0;
 
 	LEAVE();
-	return WLAN_STATUS_SUCCESS;
+	return 0;
 }
 #endif				/* REASSOCIATION */
 
@@ -2135,14 +2134,14 @@ static int reassociation_off(wlan_private * priv)
  *  @param dev		A pointer to net_device structure
  *  @param req	   	A pointer to ifreq structure
  *  @param cmd 		command
- *  @return 	   	WLAN_STATUS_SUCCESS--success, otherwise fail
+ *  @return 	   	0--success, otherwise fail
  */
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 {
 	int subcmd = 0;
 	int idata = 0;
 	int *pdata;
-	int ret = WLAN_STATUS_SUCCESS;
+	int ret = 0;
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
 	struct iwreq *wrq = (struct iwreq *)req;
@@ -2523,7 +2522,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				memset(&cfg, 0, sizeof(cfg));
 				if ((wrq->u.data.length > 1)
 				    && (wrq->u.data.length != 5))
-					return WLAN_STATUS_FAILURE;
+					return -1;
 
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
@@ -2578,7 +2577,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				memset(&cfg, 0, sizeof(cfg));
 				if ((wrq->u.data.length > 1)
 				    && (wrq->u.data.length != 4))
-					return WLAN_STATUS_FAILURE;
+					return -1;
 				if (wrq->u.data.length == 0) {
 					cfg.Action =
 					    cpu_to_le16
@@ -2626,7 +2625,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				struct HostCmd_DS_802_11_AFC afc;
 				memset(&afc, 0, sizeof(afc));
 				if (wrq->u.data.length != 3)
-					return WLAN_STATUS_FAILURE;
+					return -1;
 				if (copy_from_user
 				    (data, wrq->u.data.pointer,
 				     sizeof(int) * 3)) {

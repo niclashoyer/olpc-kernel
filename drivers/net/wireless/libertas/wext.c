@@ -1451,18 +1451,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_NONE,
 	 "radiooff"},
-#ifdef REASSOCIATION
-	{
-	 WLANREASSOCIATIONAUTO,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_NONE,
-	 "reasso-on"},
-	{
-	 WLANREASSOCIATIONUSER,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_NONE,
-	 "reasso-off"},
-#endif				/* REASSOCIATION */
 	{
 	 WLANWLANIDLEON,
 	 IW_PRIV_TYPE_NONE,
@@ -2871,17 +2859,6 @@ int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-#ifdef REASSOCIATION
-	// cancel re-association timer if there's one
-	del_timer(&Adapter->reassoc_timer);
-
-	if (down_interruptible(&Adapter->ReassocSem)) {
-		printk(KERN_INFO "%s(%d): could not acquire reassociation lock\n",
-			__func__, __LINE__);
-		return -EBUSY;
-	}
-#endif /* REASSOCIATION */
-
 	/*
 	 * WE-20 and earlier NULL pad the end of the SSID and increment
 	 * SSID length so it can be used like a string.  WE-21 and later don't,
@@ -2931,10 +2908,6 @@ out:
 
 	mutex_unlock(&Adapter->lock);
 
-#ifdef REASSOCIATION
-	up(&Adapter->ReassocSem);
-#endif
-
 	LEAVE();
 	return ret;
 }
@@ -2963,11 +2936,6 @@ int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 
 	dprintk(1, "ASSOC: WAP: sa_data: " MAC_FMT "\n", MAC_ARG(awrq->sa_data));
 
-#ifdef REASSOCIATION
-	// cancel re-association timer if there's one
-	del_timer(&Adapter->reassoc_timer);
-#endif /* REASSOCIATION */
-
 	mutex_lock(&Adapter->lock);
 
 	/* Get or create the current association request */
@@ -2984,9 +2952,6 @@ int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 
 	mutex_unlock(&Adapter->lock);
 
-#ifdef REASSOCIATION
-	up(&Adapter->ReassocSem);
-#endif
 	return ret;
 }	
 

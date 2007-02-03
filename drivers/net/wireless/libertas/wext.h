@@ -25,10 +25,6 @@
 #define WLANADHOCSTOP               		5
 #define WLANCIPHERTEST              		6
 #define WLANCRYPTOTEST				7
-#ifdef REASSOCIATION
-#define WLANREASSOCIATIONAUTO			8
-#define WLANREASSOCIATIONUSER			9
-#endif				/* REASSOCIATION */
 
 #define WLANWLANIDLEON				10
 #define WLANWLANIDLEOFF				11

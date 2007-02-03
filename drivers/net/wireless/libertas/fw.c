@@ -223,9 +223,6 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	Adapter->NumInScanTable = 0;
 	Adapter->pAttemptedBSSDesc = NULL;
-#ifdef REASSOCIATION
-	init_MUTEX(&Adapter->ReassocSem);
-#endif
 	mutex_init(&Adapter->lock);
 
 	Adapter->Prescan = 1;
@@ -239,9 +236,6 @@ static void wlan_init_adapter(wlan_private * priv)
 	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
 	Adapter->RadioOn = RADIO_ON;
-#ifdef REASSOCIATION
-	Adapter->Reassoc_on = 1;
-#endif				/* REASSOCIATION */
 	Adapter->TxAntenna = RF_ANTENNA_2;
 	Adapter->RxAntenna = RF_ANTENNA_AUTO;
 
@@ -307,18 +301,9 @@ int libertas_init_fw(wlan_private * priv)
 	setup_timer(&Adapter->command_timer, command_timer_fn,
 			(unsigned long)priv);
 
-#ifdef REASSOCIATION
-        /* Initialize the timer for the reassociation */
-	setup_timer(&Adapter->reassoc_timer, libertas_reassoc_timer_fn,
-			(unsigned long)priv);	
-#endif                          /* REASSOCIATION */
-
 	/* download fimrware etc. */
 	if ((ret = wlan_setup_station_hw(priv)) != 0) {
 		del_timer_sync(&Adapter->command_timer);
-#ifdef REASSOCIATION
-		del_timer_sync(&Adapter->reassoc_timer);
-#endif
 		goto done;
 	}
 
@@ -353,10 +338,6 @@ void libertas_free_adapter(wlan_private * priv)
 
 	dprintk(1, "Free CommandTimer\n");
 	del_timer(&Adapter->command_timer);
-#ifdef REASSOCIATION
-	dprintk(1, "Free reassoc_timer\n");
-	del_timer(&Adapter->reassoc_timer);
-#endif				/* REASSOCIATION */
 
 	dprintk(1, "Free ScanTable\n");
 	if (Adapter->ScanTable) {
@@ -414,37 +395,3 @@ static void command_timer_fn(unsigned long data)
 	LEAVE();
 	return;
 }
-
-#ifdef REASSOCIATION
-/** 
- *  @brief This function triggers re-association by waking up
- *  re-assoc thread.
- *  
- *  @param FunctionContext    A pointer to FunctionContext
- *  @return 	   n/a
- */
-void libertas_reassoc_timer_fn(unsigned long data)
-{
-	wlan_private *priv = (wlan_private *)data;
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	dprintk(1, "reassoc_timer fired.\n");
-	if (Adapter->PSState != PS_STATE_FULL_POWER) {
-		/* wait until Exit_PS command returns */
-		mod_timer(&Adapter->reassoc_timer, jiffies + 1*HZ);
-		dprintk(1, "libertas_reassoc_timer_fn(PSState=%d) waiting"
-		       "for Exit_PS done\n", Adapter->PSState);
-		LEAVE();
-		return;
-	}
-
-	dprintk(1, "Waking Up the Event Thread\n");
-
-	wake_up_interruptible(&priv->ReassocThread.waitQ);
-
-	LEAVE();
-	return;
-}
-#endif				/* REASSOCIATION */

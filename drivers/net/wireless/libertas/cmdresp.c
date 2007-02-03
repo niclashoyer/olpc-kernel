@@ -114,15 +114,8 @@ static void HandleDisconnectEvent(wlan_private * priv)
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == libertas_connected) {
+	if (Adapter->MediaConnectStatus == libertas_connected)
 		libertas_mac_event_disconnected(priv);
-#ifdef REASSOCIATION
-		if (Adapter->Reassoc_on) {
-			dprintk(1, "RE-ASSOC: trigger the timer\n");
-			mod_timer(&Adapter->reassoc_timer, 0);
-		}
-#endif				/* REASSOCIATION */
-	}
 }
 
 /** 

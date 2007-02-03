@@ -21,10 +21,6 @@
 #include "debugfs.h"
 #include "assoc.h"
 
-#ifdef REASSOCIATION
-#include "join.h"
-#endif
-
 #ifdef ENABLE_PM
 static struct pm_dev *wlan_pm_dev = NULL;
 #endif
@@ -998,12 +994,6 @@ static wlan_private *wlan_add_card(void *card)
 		create_singlethread_workqueue("libertas_assoc");
 	INIT_DELAYED_WORK(&priv->assoc_work, wlan_association_worker);
 
-#ifdef REASSOCIATION
-	priv->ReassocThread.priv = priv;
-	wlan_create_thread(libertas_reassociation_thread,
-			   &priv->ReassocThread, "wlan_reassoc_service");
-#endif				/* REASSOCIATION */
-
 	/*
 	 * Register the device. Fillup the private data structure with
 	 * relevant information from the card and request for the required
@@ -1058,10 +1048,6 @@ err_registerdev:
 	/* Stop the thread servicing the interrupts */
 	wake_up_interruptible(&priv->MainThread.waitQ);
 	wlan_terminate_thread(&priv->MainThread);
-#ifdef REASSOCIATION
-	wake_up_interruptible(&priv->ReassocThread.waitQ);
-	wlan_terminate_thread(&priv->ReassocThread);
-#endif				/* REASSOCIATION */
 	kfree(priv->adapter);
 err_kmalloc:
 	free_netdev(dev);
@@ -1148,10 +1134,6 @@ static int wlan_remove_card(void *card)
 
 	/* Stop the thread servicing the interrupts */
 	wlan_terminate_thread(&priv->MainThread);
-
-#ifdef REASSOCIATION
-	wlan_terminate_thread(&priv->ReassocThread);
-#endif				/* REASSOCIATION */
 
 	libertas_debugfs_remove_one(priv);
 

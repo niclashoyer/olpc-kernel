@@ -2088,46 +2088,6 @@ static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 	return ret;
 }
 
-#ifdef REASSOCIATION
-/** 
- *  @brief Set Auto Reassociation On
- *   
- *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		0 --success, otherwise fail 
- */
-static int reassociation_on(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	Adapter->Reassoc_on = 1;
-
-	LEAVE();
-	return 0;
-}
-
-/** 
- *  @brief Set Auto Reassociation Off
- *   
- *  @param priv                 A pointer to wlan_private structure
- *  @return 	   		0 --success, otherwise fail 
- */
-static int reassociation_off(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	del_timer(&Adapter->reassoc_timer);
-
-	Adapter->Reassoc_on = 0;
-
-	LEAVE();
-	return 0;
-}
-#endif				/* REASSOCIATION */
-
 /**
  *  @brief ioctl function - entry point
  *
@@ -2174,14 +2134,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLANRADIOOFF:
 			wlan_radio_ioctl(priv, 0);
 			break;
-#ifdef REASSOCIATION
-		case WLANREASSOCIATIONAUTO:
-			reassociation_on(priv);
-			break;
-		case WLANREASSOCIATIONUSER:
-			reassociation_off(priv);
-			break;
-#endif				/* REASSOCIATION */
 		case WLANWLANIDLEON:
 			libertas_idle_on(priv);
 			break;

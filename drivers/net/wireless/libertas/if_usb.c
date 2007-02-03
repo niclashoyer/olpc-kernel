@@ -250,7 +250,7 @@ dealloc:
 
 error:
 	LEAVE();
-	return (-ENOMEM);
+	return -ENOMEM;
 }
 
 /** 

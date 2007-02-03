@@ -2587,11 +2587,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				afc.afc_auto = data[0];
 
 				if (afc.afc_auto != 0) {
-					afc.afc_thre = data[1];
-					afc.afc_period = data[2];
+					afc.threshold = data[1];
+					afc.period = data[2];
 				} else {
-					afc.afc_toff = data[1];
-					afc.afc_foff = data[2];
+					afc.timing_offset = data[1];
+					afc.carrier_offset = data[2];
 				}
 				ret =
 				    libertas_prepare_and_send_command(priv,
@@ -2613,8 +2613,8 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 							  HostCmd_OPTION_WAITFORRSP,
 							  0, (void *)&afc);
 				data[0] = afc.afc_auto;
-				data[1] = afc.afc_toff;
-				data[2] = afc.afc_foff;
+				data[1] = afc.timing_offset;
+				data[2] = afc.carrier_offset;
 				if (copy_to_user
 				    (wrq->u.data.pointer, data,
 				     sizeof(int) * 3)) {

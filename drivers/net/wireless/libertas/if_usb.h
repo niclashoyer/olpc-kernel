@@ -90,10 +90,6 @@ struct FWSyncHeader {
 	u32 SeqNum;
 };
 
-#define REQ_TYPE	0	/* for compilation only */
-#define REQ_CTRL	0	/* for compilation only */
-#define TIME_OUT_VALUE	0	/* for compilation only */
-
 #define FW_HAS_DATA_TO_RECV		0x00000001
 #define FW_HAS_LAST_BLOCK		0x00000004
 

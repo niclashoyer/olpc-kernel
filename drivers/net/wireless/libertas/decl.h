@@ -13,6 +13,8 @@ struct wlan_private;
 struct sk_buff;
 struct net_device;
 
+extern char *libertas_fw_name;
+
 void libertas_free_adapter(wlan_private * priv);
 int libertas_set_mac_packet_filter(wlan_private * priv);
 
@@ -72,5 +74,8 @@ extern void libertas_mac_event_disconnected(wlan_private * priv);
 void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str);
 
 int reset_device(wlan_private *priv);
+
+extern struct chan_freq_power *libertas_get_region_cfp_table(u8 region, u8 band,
+						             int *cfp_no);
 
 #endif				/* _WLAN_DECL_H_ */

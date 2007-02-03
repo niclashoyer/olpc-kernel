@@ -16,7 +16,6 @@
 #define MESSAGE_HEADER_LEN	4
 
 static const char usbdriver_name[] = "usb8xxx";
-static u8 usb_int_cause = 0;
 
 static struct usb_device_id if_usb_table[] = {
 	/* Enter the device signature inside */
@@ -561,7 +560,7 @@ static void if_usb_receive(struct urb *urb)
 			cmdBuf = priv->adapter->CurCmd->BufVirtualAddr;
 		}
 
-		usb_int_cause |= HIS_CmdUpLdRdy;
+		cardp->usb_int_cause |= HIS_CmdUpLdRdy;
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
@@ -584,7 +583,7 @@ static void if_usb_receive(struct urb *urb)
 			break;
 		}
 		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
-		usb_int_cause |= HIS_CardEvent;
+		cardp->usb_int_cause |= HIS_CardEvent;
 		kfree_skb(skb);
 		libertas_interrupt(priv->wlan_dev.netdev);
 		spin_unlock(&priv->adapter->driver_lock);
@@ -645,10 +644,11 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 /* called with adapter->driver_lock held */
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
+	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	ENTER();
 
-	*ireg = usb_int_cause;
-	usb_int_cause = 0;
+	*ireg = cardp->usb_int_cause;
+	cardp->usb_int_cause = 0;
 
 	dprintk(1, "Int cause is 0x%X\n", *ireg);
 

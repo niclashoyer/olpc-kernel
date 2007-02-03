@@ -318,7 +318,7 @@ struct HostCmd_DS_802_11_DISASSOCIATE {
 /* HostCmd_RET_802_11_ASSOCIATE */
 struct HostCmd_DS_802_11_ASSOCIATE_RSP {
 	struct IEEEtypes_AssocRsp assocRsp;
-} __attribute__ ((packed));
+};
 
 /* HostCmd_RET_802_11_AD_HOC_JOIN */
 struct HostCmd_DS_802_11_AD_HOC_RESULT {

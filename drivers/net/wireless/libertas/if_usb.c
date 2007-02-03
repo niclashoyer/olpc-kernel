@@ -28,41 +28,10 @@ static struct usb_device_id if_usb_table[] = {
 	{}	/* Terminating entry */
 };
 
-int if_usb_issue_boot_command(wlan_private *priv, int iValue);
+MODULE_DEVICE_TABLE(usb, if_usb_table);
 
-static int if_prog_firmware(wlan_private * priv);
 static void if_usb_receive(struct urb *urb);
 static void if_usb_receive_fwload(struct urb *urb);
-static int if_usb_probe(struct usb_interface *intf,
-			const struct usb_device_id *id);
-static void if_usb_disconnect(struct usb_interface *intf);
-#ifdef CONFIG_PM
-static int if_usb_suspend(struct usb_interface *intf, pm_message_t message);
-static int if_usb_resume(struct usb_interface *intf);
-#else
-#define if_usb_suspend NULL
-#define if_usb_resume NULL
-#endif
-
-static int __if_usb_submit_rx_urb(wlan_private * priv,
-				  void (*callbackfn)
-				  (struct urb *urb));
-
-/** if_usb_driver */
-static struct usb_driver if_usb_driver = {
-	/* driver name */
-	.name = usbdriver_name,
-	/* probe function name */
-	.probe = if_usb_probe,
-	/* disconnect function  name */
-	.disconnect = if_usb_disconnect,
-	/* device signature table */
-	.id_table = if_usb_table,
-	.suspend = if_usb_suspend,
-	.resume = if_usb_resume,
-};
-
-MODULE_DEVICE_TABLE(usb, if_usb_table);
 
 /** 
  *  @brief  call back function to handle the status of the URB
@@ -285,6 +254,87 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	return;
 }
 
+/** 
+ *  @brief  This function download FW
+ *  @param priv		pointer to wlan_private
+ *  @return 	   	0
+ */
+static int if_prog_firmware(wlan_private * priv)
+{
+	struct usb_card_rec *cardp = priv->wlan_dev.card;
+	struct FWData *fwdata;
+	struct FWHeader *fwheader;
+	u8 *firmware = priv->firmware->data;
+
+	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
+
+	if (!fwdata)
+		return -1;
+
+	fwheader = &fwdata->fwheader;
+
+	if (!cardp->CRC_OK) {
+		cardp->TotalBytes = cardp->FwLastBlkSent;
+		cardp->FWSeqNum = cardp->LastSeqNum - 1;
+	}
+
+	dprintk(2, "TotalBytes = %d\n", cardp->TotalBytes);
+
+	memcpy(fwheader, &firmware[cardp->TotalBytes],
+	       sizeof(struct FWHeader));
+
+	cardp->FwLastBlkSent = cardp->TotalBytes;
+	cardp->TotalBytes += sizeof(struct FWHeader);
+
+	dprintk(2, "Copy Data\n");
+	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
+	       fwdata->fwheader.DataLength);
+
+	dprintk(2, "Data Length = %d\n", fwdata->fwheader.DataLength);
+
+	cardp->FWSeqNum = cardp->FWSeqNum + 1;
+
+	fwdata->SeqNum = cardp->FWSeqNum;
+	cardp->LastSeqNum = fwdata->SeqNum;
+	cardp->TotalBytes += fwdata->fwheader.DataLength;
+
+	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
+		dprintk(2, "There is data to follow\n");
+		dprintk(2, "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
+		       cardp->TotalBytes);
+		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
+		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
+
+	} else if (fwdata->fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
+		dprintk(2, "Host has finished FW downloading\n");
+		dprintk(2, "Donwloading FW JUMP BLOCK\n");
+		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
+		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
+		cardp->FWFinalBlk = 1;
+	}
+
+	dprintk(2, "The firmware download is done size is %d\n",
+		cardp->TotalBytes);
+
+	kfree(fwdata);
+
+	return 0;
+}
+
+static int libertas_do_reset(wlan_private *priv)
+{
+	int ret;
+	struct usb_card_rec *cardp = priv->wlan_dev.card;
+
+	ret = usb_reset_device(cardp->udev);
+	if (!ret) {
+		msleep(10);
+		reset_device(priv);
+		msleep(10);
+	}
+	return ret;
+}
+
 /**  
  *  @brief This function transfer the data to the device.
  *  @param priv 	pointer to wlan_private
@@ -335,17 +385,6 @@ struct read_cb_info {
 	struct sk_buff *skb;
 };
 
-static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
-{
-	return __if_usb_submit_rx_urb(priv, &if_usb_receive_fwload);
-}
-
-static inline int if_usb_submit_rx_urb(wlan_private * priv)
-{
-	return __if_usb_submit_rx_urb(priv, &if_usb_receive);
-}
-
-
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
 				  (struct urb *urb))
@@ -391,6 +430,16 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 
 rx_ret:
 	return ret;
+}
+
+static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
+{
+	return __if_usb_submit_rx_urb(priv, &if_usb_receive_fwload);
+}
+
+static inline int if_usb_submit_rx_urb(wlan_private * priv)
+{
+	return __if_usb_submit_rx_urb(priv, &if_usb_receive);
 }
 
 static void if_usb_receive_fwload(struct urb *urb)
@@ -690,43 +739,6 @@ int libertas_sbi_unregister_dev(wlan_private * priv)
 	return ret;
 }
 
-/**  
- *  @brief This function registers driver.
- *  @param add		pointer to add_card callback function
- *  @param remove	pointer to remove card callback function
- *  @param arg		pointer to call back function parameter
- *  @return 	   	dummy success variable
- */
-int libertas_sbi_register(void)
-{
-	ENTER();
-
-	/* 
-	 * API registers the Marvell USB driver
-	 * to the USB system
-	 */
-	usb_register(&if_usb_driver);
-
-	LEAVE();
-
-	/* Return success to wlan layer */
-	return 0;
-}
-
-/**  
- *  @brief This function removes usb driver.
- *  @return 	   	N/A
- */
-void libertas_sbi_unregister(void)
-{
-	ENTER();
-
-	/* API unregisters the driver from USB subsystem */
-	usb_deregister(&if_usb_driver);
-
-	LEAVE();
-	return;
-}
 
 /** 
  *  @brief  This function register usb device and initialize parameter
@@ -751,86 +763,7 @@ int libertas_sbi_register_dev(wlan_private * priv)
 	return 0;
 }
 
-/** 
- *  @brief  This function download FW
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
-static int if_prog_firmware(wlan_private * priv)
-{
-	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	struct FWData *fwdata;
-	struct FWHeader *fwheader;
-	u8 *firmware = priv->firmware->data;
 
-	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
-
-	if (!fwdata)
-		return -1;
-
-	fwheader = &fwdata->fwheader;
-
-	if (!cardp->CRC_OK) {
-		cardp->TotalBytes = cardp->FwLastBlkSent;
-		cardp->FWSeqNum = cardp->LastSeqNum - 1;
-	}
-
-	dprintk(2, "TotalBytes = %d\n", cardp->TotalBytes);
-
-	memcpy(fwheader, &firmware[cardp->TotalBytes],
-	       sizeof(struct FWHeader));
-
-	cardp->FwLastBlkSent = cardp->TotalBytes;
-	cardp->TotalBytes += sizeof(struct FWHeader);
-
-	dprintk(2, "Copy Data\n");
-	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
-	       fwdata->fwheader.DataLength);
-
-	dprintk(2, "Data Length = %d\n", fwdata->fwheader.DataLength);
-
-	cardp->FWSeqNum = cardp->FWSeqNum + 1;
-
-	fwdata->SeqNum = cardp->FWSeqNum;
-	cardp->LastSeqNum = fwdata->SeqNum;
-	cardp->TotalBytes += fwdata->fwheader.DataLength;
-
-	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
-		dprintk(2, "There is data to follow\n");
-		dprintk(2, "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
-		       cardp->TotalBytes);
-		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
-		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
-
-	} else if (fwdata->fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
-		dprintk(2, "Host has finished FW downloading\n");
-		dprintk(2, "Donwloading FW JUMP BLOCK\n");
-		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
-		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
-		cardp->FWFinalBlk = 1;
-	}
-
-	dprintk(2, "The firmware download is done size is %d\n",
-		cardp->TotalBytes);
-
-	kfree(fwdata);
-
-	return 0;
-}
-
-static int libertas_do_reset(wlan_private *priv)
-{
-	int ret;
-	struct usb_card_rec *cardp = priv->wlan_dev.card;
-
-	ret = usb_reset_device(cardp->udev);
-	if (!ret) {
-		msleep(10);
-		reset_device(priv);
-		msleep(10);
-	}
-	return ret;
-}
 
 int libertas_sbi_prog_firmware(wlan_private * priv)
 {
@@ -975,4 +908,58 @@ static int if_usb_resume(struct usb_interface *intf)
 	LEAVE();
 	return 0;
 }
+#else
+#define if_usb_suspend NULL
+#define if_usb_resume NULL
 #endif
+
+static struct usb_driver if_usb_driver = {
+	/* driver name */
+	.name = usbdriver_name,
+	/* probe function name */
+	.probe = if_usb_probe,
+	/* disconnect function  name */
+	.disconnect = if_usb_disconnect,
+	/* device signature table */
+	.id_table = if_usb_table,
+	.suspend = if_usb_suspend,
+	.resume = if_usb_resume,
+};
+
+/**  
+ *  @brief This function registers driver.
+ *  @param add		pointer to add_card callback function
+ *  @param remove	pointer to remove card callback function
+ *  @param arg		pointer to call back function parameter
+ *  @return 	   	dummy success variable
+ */
+int libertas_sbi_register(void)
+{
+	ENTER();
+
+	/* 
+	 * API registers the Marvell USB driver
+	 * to the USB system
+	 */
+	usb_register(&if_usb_driver);
+
+	LEAVE();
+
+	/* Return success to wlan layer */
+	return 0;
+}
+
+/**  
+ *  @brief This function removes usb driver.
+ *  @return 	   	N/A
+ */
+void libertas_sbi_unregister(void)
+{
+	ENTER();
+
+	/* API unregisters the driver from USB subsystem */
+	usb_deregister(&if_usb_driver);
+
+	LEAVE();
+	return;
+}

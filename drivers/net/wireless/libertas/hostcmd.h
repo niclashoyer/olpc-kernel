@@ -695,19 +695,13 @@ struct HostCmd_DS_802_11_AFC {
 		struct {
 			u16 threshold;
 			u16 period;
-		} auto_mode;
+		};
 		struct {
 			s16 timing_offset;
 			s16 carrier_offset;
-		} manual_mode;
-	} b;
+		};
+	};
 } __attribute__ ((packed));
-
-#define afc_data b.data
-#define afc_thre b.auto_mode.threshold
-#define afc_period b.auto_mode.period
-#define afc_toff b.manual_mode.timing_offset
-#define afc_foff b.manual_mode.carrier_offset
 
 struct HostCmd_TX_RATE_QUERY {
 	u16 TxRate;

@@ -705,7 +705,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	adhs->PhyParamSet.DsParamSet.ElementId = DS_PARA_IE_ID;
 	adhs->PhyParamSet.DsParamSet.Len = DS_PARA_IE_LEN;
 
-	ASSERT(Adapter->AdhocChannel);
+	WARN_ON(!Adapter->AdhocChannel);
 
 	dprintk(1, "ADHOC_S_CMD: Creating ADHOC on Channel %d\n",
 	       Adapter->AdhocChannel);

@@ -16,12 +16,6 @@ extern unsigned int libertas_debug;
 #define dprintk(format, args...)	do {} while (0)
 #endif
 
-#define ASSERT(cond)						\
-do {								\
-	if (!(cond))						\
-		dprintk(1, "ASSERT: %s, %s:%i\n",		\
-		       __FUNCTION__, __FILE__, __LINE__);	\
-} while(0)
 #define	ENTER()			dprintk(1, "Enter: %s, %s:%i\n", __FUNCTION__, \
 							__FILE__, __LINE__)
 #define	LEAVE()			dprintk(1, "Leave: %s, %s:%i\n", __FUNCTION__, \

@@ -20,7 +20,6 @@
 static const char usbdriver_name[] = "usb8xxx";
 static u8 usb_int_cause = 0;
 
-/** struct This structure contains the device signature */
 static struct usb_device_id if_usb_table[] = {
 	/* Enter the device signature inside */
 	{
@@ -339,33 +338,17 @@ struct read_cb_info {
 	struct sk_buff *skb;
 };
 
-/**  
- *  @brief This function submit the rx data to OS, used at firmware load time.
- *  @param priv		pointer to wlan_private structure
- *  @return 	   	0 or -1
- */
 static inline int if_usb_submit_rx_urb_fwload(wlan_private * priv)
 {
 	return __if_usb_submit_rx_urb(priv, &if_usb_receive_fwload);
 }
 
-/**  
- *  @brief This function submit the rx data to OS
- *  @param priv		pointer to wlan_private structure
- *  @return 	   	0 or -1
- */
 static inline int if_usb_submit_rx_urb(wlan_private * priv)
 {
 	return __if_usb_submit_rx_urb(priv, &if_usb_receive);
 }
 
 
-/**  
- *  @brief This function submit the rx data to OS
- *  @param priv		pointer to wlan_private structure
- *  @callbackfn		pointer to callback function to use
- *  @return 	   	0 or -1
- */
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
 				  (struct urb *urb))
@@ -676,11 +659,6 @@ int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 	return 0;
 }
 
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
 int libertas_sbi_read_event_cause(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
@@ -726,10 +704,6 @@ int reset_device(wlan_private *priv)
 	return ret;
 }
 
-/** 
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
 int libertas_sbi_unregister_dev(wlan_private * priv)
 {
 	int ret = 0;
@@ -784,8 +758,8 @@ void libertas_sbi_unregister(void)
 
 /** 
  *  @brief  This function register usb device and initialize parameter
- *  @param priv		pointer to wlan_private
- *  @return 	   	0 or -1
+ *  @param		priv pointer to wlan_private
+ *  @return		0 or -1
  */
 int libertas_sbi_register_dev(wlan_private * priv)
 {
@@ -886,11 +860,6 @@ static int libertas_do_reset(wlan_private *priv)
 	return ret;
 }
 
-/** 
- *  @brief This function download fw
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
 int libertas_sbi_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
@@ -985,21 +954,11 @@ wlan_private *libertas_sbi_get_priv(void *card)
 }
 
 #ifdef ENABLE_PM
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
 int libertas_sbi_suspend(wlan_private * priv)
 {
 	return 0;
 }
 
-/** 
- *  @brief This is a dummy function
- *  @param priv		pointer to wlan_private
- *  @return 	   	0
- */
 int libertas_sbi_resume(wlan_private * priv)
 {
 	return 0;

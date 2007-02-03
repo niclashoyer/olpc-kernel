@@ -395,8 +395,6 @@ rx_ret:
 	return ret;
 }
 
-struct BootCMDRespStr bootcmdresp;
-
 static void if_usb_receive_fwload(struct urb *urb)
 {
 	struct read_cb_info *rinfo = (struct read_cb_info *)urb->context;
@@ -404,6 +402,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 	struct FWSyncHeader *SyncFWHeader;
+	struct BootCMDRespStr bootcmdresp;
 
 	kfree(rinfo);
 

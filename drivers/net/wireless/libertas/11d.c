@@ -43,9 +43,6 @@ static struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{14, 2484, TX_PWR_DEFAULT}
 };
 
-extern struct chan_freq_power *libertas_get_region_cfp_table(u8 region,
-						     u8 band, int *cfp_no);
-
 /** 
  *  @brief This function convert Region string to code integer
  *  @param region     region string

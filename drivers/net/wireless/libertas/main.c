@@ -182,7 +182,6 @@ u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
 static u8 *default_fw_name = "usb8388.bin";
-extern u8 *libertas_fw_name;
 
 /** 
  * Attributes exported through sysfs 

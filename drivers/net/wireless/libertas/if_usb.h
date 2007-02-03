@@ -43,8 +43,6 @@ struct usb_card_rec {
 	struct net_device *eth_dev;
 	struct usb_device *udev;
 	struct urb *rx_urb, *tx_urb;
-	void *(*add) (struct usb_card_rec * card);
-	int (*remove) (struct usb_card_rec * card);
 	void *priv;
 
 	int bulk_in_size;
@@ -68,9 +66,6 @@ struct usb_card_rec {
 
 	u8 BootCMDResp;
 };
-
-typedef void *(*usb_notifier_fn_add) (struct usb_card_rec *);
-typedef int (*usb_notifier_fn_remove) (struct usb_card_rec *);
 
 /** FWHeader */
 struct FWHeader {

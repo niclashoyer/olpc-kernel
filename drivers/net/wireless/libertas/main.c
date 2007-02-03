@@ -902,7 +902,7 @@ static int wlan_service_main_thread(void *data)
  *  @param card    A pointer to card
  *  @return 	   A pointer to wlan_private structure
  */
-static wlan_private *wlan_add_card(void *card)
+wlan_private *wlan_add_card(void *card)
 {
 	struct net_device *dev = NULL;
 	struct net_device *mesh_dev = NULL;
@@ -1077,7 +1077,7 @@ void wake_pending_cmdnodes(wlan_private *priv)
  *  @param priv    A pointer to card
  *  @return 	   0
  */
-static int wlan_remove_card(void *card)
+int wlan_remove_card(void *card)
 {
 	wlan_private *priv = libertas_sbi_get_priv(card);
 	wlan_adapter *Adapter;
@@ -1276,7 +1276,7 @@ static int wlan_init_module(void)
 
 	libertas_debugfs_init();
 
-	if (libertas_sbi_register(wlan_add_card, wlan_remove_card, NULL) == NULL) {
+	if (libertas_sbi_register()) {
 		ret = -1;
 		libertas_debugfs_remove();
 		goto done;

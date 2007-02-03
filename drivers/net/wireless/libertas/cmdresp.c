@@ -309,48 +309,6 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 }
 
 /** 
- *  @brief This function handles the command response of mac_control
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
-static int wlan_ret_mac_control(wlan_private * priv,
-				struct HostCmd_DS_COMMAND *resp)
-{
-	return 0;
-}
-
-/** 
- *  @brief This function handles the command response of set_wep
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
-static int wlan_ret_802_11_set_wep(wlan_private * priv,
-				   struct HostCmd_DS_COMMAND *resp)
-{
-	return 0;
-}
-
-/** 
- *  @brief This function handles the command response of reset
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
-static int wlan_ret_802_11_reset(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *resp)
-{
-	ENTER();
-	dprintk(1, "HWAC - Reset command successful\n");
-
-	return 0;
-}
-
-/** 
  *  @brief This function handles the command response of statistics
  *  
  *  @param priv    A pointer to wlan_private structure
@@ -420,22 +378,6 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 			break;
 		}
 	}
-
-	LEAVE();
-	return 0;
-}
-
-/** 
- *  @brief This function handles the command response of radio_control
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
-static int wlan_ret_802_11_radio_control(wlan_private * priv,
-					 struct HostCmd_DS_COMMAND *resp)
-{
-	ENTER();
 
 	LEAVE();
 	return 0;
@@ -572,19 +514,6 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	dprintk(1, "RF_ANT_RESP: Action = 0x%x, Mode = 0x%04x\n",
 	       Action, le16_to_cpu(pAntenna->AntennaMode));
 
-	return 0;
-}
-
-/** 
- *  @brief This function handles the command response of multicast_address
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
-static int wlan_ret_mac_multicast_adr(wlan_private * priv,
-				      struct HostCmd_DS_COMMAND *resp)
-{
 	return 0;
 }
 
@@ -932,7 +861,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_MAC_CONTROL:
-		ret = wlan_ret_mac_control(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_GET_LOG:
@@ -950,7 +878,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_SET_WEP:
-		ret = wlan_ret_802_11_set_wep(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_AD_HOC_START:
@@ -959,7 +886,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_RESET:
-		ret = wlan_ret_802_11_reset(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_AUTHENTICATE:
@@ -979,7 +905,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_RADIO_CONTROL:
-		ret = wlan_ret_802_11_radio_control(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_SET_AFC:
@@ -996,7 +921,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_MAC_MULTICAST_ADR:
-		ret = wlan_ret_mac_multicast_adr(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_DATA_RATE:

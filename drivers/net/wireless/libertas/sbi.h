@@ -9,57 +9,16 @@
 
 #include "defs.h"
 
-/**Bit Definition*/
-#define B_BIT_0		0x01
-#define B_BIT_1		0x02
-#define B_BIT_2		0x04
-#define B_BIT_3		0x08
-#define B_BIT_4		0x10
-#define B_BIT_5		0x20
-#define B_BIT_6		0x40
-#define B_BIT_7		0x80
-#define B_BIT_8		0x100
-#define B_BIT_9		0X200
-#define B_BIT_10	0x400
-
 /** INT Status Bit Definition*/
-#define HIS_CmdDnLdRdy			B_BIT_2
-#define HIS_CardEvent			B_BIT_3
-#define HIS_CmdUpLdRdy			B_BIT_4
-#define HIS_WrFifoOvrflow		B_BIT_5
-#define HIS_RdFifoUndrflow		B_BIT_6
-#define HIS_WlanReady			B_BIT_7
+#define HIS_CmdDnLdRdy			0x01
+#define HIS_CardEvent			0x02
+#define HIS_CmdUpLdRdy			0x04
 
-#define	HIM_DISABLE			0xff
-#define HIM_ENABLE			0x03
-
-#define FIRMWARE_READY			0xfedc
 #ifndef DEV_NAME_LEN
 #define DEV_NAME_LEN			32
 #endif
-#define MAXKEYLEN			13
 
-/* The number of times to try when polling for status bits */
-#define MAX_POLL_TRIES			100
-
-/* The number of times to try when waiting for downloaded firmware to 
-     become active. (polling the scratch register). */
-
-#define MAX_FIRMWARE_POLL_TRIES		100
-
-#define FIRMWARE_TRANSFER_NBLOCK	2
 #define SBI_EVENT_CAUSE_SHIFT		3
-
-enum mv_sd_type {
-	MVSD_DAT,
-	MVSD_CMD,
-	MVSD_TXDONE,
-	MVSD_EVENT,
-};
-
-/** Function Prototype Declaration */
-typedef wlan_private *(*wlan_notifier_fn_add) (void *dev_id);
-typedef int (*wlan_notifier_fn_remove) (void *dev_id);
 
 /* Probe and Check if the card is present*/
 int libertas_sbi_register_dev(wlan_private * priv);

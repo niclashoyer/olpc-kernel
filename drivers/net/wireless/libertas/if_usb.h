@@ -61,6 +61,7 @@ struct usb_card_rec {
 	u8 FWFinalBlk;
 
 	u32 usb_event_cause;
+	u8 usb_int_cause;
 
 	u8 rx_urb_recall;
 

@@ -17,8 +17,6 @@
 
 #define MESSAGE_HEADER_LEN	4
 
-static usb_notifier_fn_add wlan_card_add_cb = NULL;
-static usb_notifier_fn_remove wlan_card_remove_cb = NULL;
 static const char usbdriver_name[] = "usb8xxx";
 static u8 usb_int_cause = 0;
 
@@ -153,8 +151,6 @@ static int if_usb_probe(struct usb_interface *intf,
 		goto error;
 	}
 
-	usb_cardp->add = wlan_card_add_cb;
-	usb_cardp->remove = wlan_card_remove_cb;
 	usb_cardp->udev = udev;
 	iface_desc = intf->cur_altsetting;
 
@@ -230,9 +226,8 @@ static int if_usb_probe(struct usb_interface *intf,
 	 * about keeping pwlanpriv around since it will be set on our
 	 * usb device data in -> add() -> libertas_sbi_register_dev().
 	 */
-	if (!(pwlanpriv = usb_cardp->add(usb_cardp))) {
+	if (!(pwlanpriv = wlan_add_card(usb_cardp)))
 		goto dealloc;
-	}
 
 	usb_get_dev(udev);
 	usb_set_intfdata(intf, usb_cardp);
@@ -282,7 +277,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 
 	/* card is removed and we can call wlan_remove_card */
 	dprintk(1, "call remove card\n");
-	cardp->remove(cardp);
+	wlan_remove_card(cardp);
 
 	/* Unlink and free urb */
 	if_usb_free(cardp);
@@ -756,13 +751,9 @@ int libertas_sbi_unregister_dev(wlan_private * priv)
  *  @param arg		pointer to call back function parameter
  *  @return 	   	dummy success variable
  */
-int *libertas_sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove remove,
-		  void *arg)
+int libertas_sbi_register(void)
 {
 	ENTER();
-
-	wlan_card_add_cb = (usb_notifier_fn_add) add;
-	wlan_card_remove_cb = (usb_notifier_fn_remove) remove;
 
 	/* 
 	 * API registers the Marvell USB driver
@@ -773,7 +764,7 @@ int *libertas_sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove rem
 	LEAVE();
 
 	/* Return success to wlan layer */
-	return (int *)0x1;
+	return 0;
 }
 
 /**  
@@ -783,9 +774,6 @@ int *libertas_sbi_register(wlan_notifier_fn_add add, wlan_notifier_fn_remove rem
 void libertas_sbi_unregister(void)
 {
 	ENTER();
-
-	wlan_card_add_cb = NULL;
-	wlan_card_remove_cb = NULL;
 
 	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);

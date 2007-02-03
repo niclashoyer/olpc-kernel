@@ -65,7 +65,7 @@ typedef int (*wlan_notifier_fn_remove) (void *dev_id);
 int libertas_sbi_register_dev(wlan_private * priv);
 int libertas_sbi_unregister_dev(wlan_private *);
 int libertas_sbi_get_int_status(wlan_private * priv, u8 *);
-int *libertas_sbi_register(wlan_notifier_fn_add, wlan_notifier_fn_remove, void *);
+int libertas_sbi_register(void);
 void libertas_sbi_unregister(void);
 int libertas_sbi_prog_firmware(wlan_private *);
 

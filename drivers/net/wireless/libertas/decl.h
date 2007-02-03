@@ -54,10 +54,6 @@ void libertas_cleanup_and_insert_cmd(wlan_private * priv,
 void __libertas_cleanup_and_insert_cmd(wlan_private * priv,
 					struct CmdCtrlNode *pTempCmd);
 
-#ifdef REASSOCIATION
-void libertas_reassoc_timer_fn(unsigned long data);
-#endif				/* REASSOCIATION */
-
 int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band);
 
 int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *);

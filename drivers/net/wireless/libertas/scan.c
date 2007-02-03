@@ -1444,21 +1444,11 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-#ifdef REASSOCIATION
-	if (down_interruptible(&Adapter->ReassocSem)) {
-		printk(KERN_INFO "Acquire semaphore error, libertas_set_scan\n");
-		return -EBUSY;
-	}
-#endif
-
 	if (!wlan_scan_networks(priv, NULL)) {
 		memset(&wrqu, 0, sizeof(union iwreq_data));
 		wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu,
 				    NULL);
 	}
-#ifdef REASSOCIATION
-	up(&Adapter->ReassocSem);
-#endif
 
 	if (Adapter->SurpriseRemoved)
 		return -1;

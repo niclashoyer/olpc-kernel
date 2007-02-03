@@ -175,11 +175,6 @@ struct _wlan_private {
 
 	struct delayed_work assoc_work;
 	struct workqueue_struct *assoc_thread;
-
-#ifdef REASSOCIATION
-	/** thread to service mac events */
-	struct wlan_thread ReassocThread;
-#endif				/* REASSOCIATION */
 };
 
 /** Association request
@@ -290,14 +285,6 @@ struct _wlan_adapter {
 
 	/** Capability Info used in Association, start, join */
 	struct IEEEtypes_CapInfo capInfo;
-
-#ifdef REASSOCIATION
-	/** Reassociation on and off */
-	u8 Reassoc_on;
-	struct semaphore ReassocSem;
-	/**Reassociation timer*/
-	struct timer_list reassoc_timer;
-#endif				/* REASSOCIATION */
 
 	/** MAC address information */
 	u8 CurrentAddr[ETH_ALEN];

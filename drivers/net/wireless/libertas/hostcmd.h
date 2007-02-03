@@ -97,10 +97,10 @@ struct CmdCtrlNode {
  * is determined from the KeyLength field.
  */
 struct WLAN_802_11_KEY {
-	u16 type; /* KEY_TYPE_* from wlan_defs.h */
 	u32 len;
-	u8 key[MRVL_MAX_KEY_WPA_KEY_LENGTH];
 	u32 flags;  /* KEY_INFO_* from wlan_defs.h */
+	u8 key[MRVL_MAX_KEY_WPA_KEY_LENGTH];
+	u16 type; /* KEY_TYPE_* from wlan_defs.h */
 };
 
 /* IE_WPA */

@@ -120,7 +120,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			      && Adapter->ScanTable[index].Privacy */
 		    ) {
 			/* WPA enabled */
-            dprintk(1,
+            lbs_pr_debug(1,
 			       "IsNetworkCompatible() WPA: index=%d wpa_ie=%#x "
 			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x "
 			       "privacy=%#x\n", index,
@@ -146,7 +146,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			      && Adapter->ScanTable[index].Privacy */
 		    ) {
 			/* WPA2 enabled */
-            dprintk(1,
+            lbs_pr_debug(1,
 			       "IsNetworkCompatible() WPA2: index=%d wpa_ie=%#x "
 			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x "
 			       "privacy=%#x\n", index,
@@ -174,7 +174,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 			   && Adapter->SecInfo.EncryptionMode != CIPHER_NONE
 			   && Adapter->ScanTable[index].Privacy) {
 			/* dynamic WEP enabled */
-            dprintk(1,
+            lbs_pr_debug(1,
 			       "IsNetworkCompatible() dynamic WEP: index=%d "
 			       "wpa_ie=%#x wpa2_ie=%#x EncMode=%#x privacy=%#x\n",
 			       index,
@@ -188,7 +188,7 @@ static int IsNetworkCompatible(wlan_adapter * Adapter, int index, int mode)
 		}
 
 		/* security doesn't match */
-        dprintk(1,
+        lbs_pr_debug(1,
 		       "IsNetworkCompatible() FAILED: index=%d wpa_ie=%#x "
 		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x privacy=%#x\n",
 		       index,
@@ -272,7 +272,7 @@ static void wlan_scan_process_results(wlan_private * priv)
 	}
 
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
-		dprintk(1, "Scan:(%02d) %02x:%02x:%02x:%02x:%02x:%02x, "
+		lbs_pr_debug(1, "Scan:(%02d) %02x:%02x:%02x:%02x:%02x:%02x, "
 		       "RSSI[%03d], SSID[%s]\n",
 		       i,
 		       Adapter->ScanTable[i].MacAddress[0],
@@ -555,7 +555,7 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 
 	if (pUserScanIn && pUserScanIn->chanList[0].chanNumber) {
 
-		dprintk(1, "Scan: Using supplied channel list\n");
+		lbs_pr_debug(1, "Scan: Using supplied channel list\n");
 
 		for (chanIdx = 0;
 		     chanIdx < WLAN_IOCTL_USER_SCAN_CHAN_MAX
@@ -599,11 +599,11 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 				       ==
 				       priv->adapter->CurBssParams.channel)) {
 			*pScanCurrentOnly = 1;
-			dprintk(1, "Scan: Scanning current channel only");
+			lbs_pr_debug(1, "Scan: Scanning current channel only");
 		}
 
 	} else {
-		dprintk(1, "Scan: Creating full region channel list\n");
+		lbs_pr_debug(1, "Scan: Creating full region channel list\n");
 		wlan_scan_create_channel_list(priv, pScanChanList,
 					      *pFilteredScan);
 	}
@@ -651,7 +651,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	ENTER();
 
 	if (pScanCfgOut == 0 || pChanTlvOut == 0 || pScanChanList == 0) {
-		dprintk(1, "Scan: Null detect: %p, %p, %p\n",
+		lbs_pr_debug(1, "Scan: Null detect: %p, %p, %p\n",
 		       pScanCfgOut, pChanTlvOut, pScanChanList);
 		return -1;
 	}
@@ -682,7 +682,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		while (tlvIdx < maxChanPerScan && pTmpChan->ChanNumber
 		       && !doneEarly) {
 
-            dprintk(1,
+            lbs_pr_debug(1,
                     "Scan: Chan(%3d), Radio(%d), Mode(%d,%d), Dur(%d)\n",
                 pTmpChan->ChanNumber, pTmpChan->RadioType,
                 pTmpChan->ChanScanMode.PassiveScan,
@@ -869,8 +869,8 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * pTlv,
 	tlvBufLeft = tlvBufSize;
 	*pTsfTlv = NULL;
 
-	dprintk(1, "SCAN_RESP: tlvBufSize = %d\n", tlvBufSize);
-	HEXDUMP("SCAN_RESP: TLV Buf", (u8 *) pTlv, tlvBufSize);
+	lbs_pr_debug(1, "SCAN_RESP: tlvBufSize = %d\n", tlvBufSize);
+	lbs_dbg_hex("SCAN_RESP: TLV Buf", (u8 *) pTlv, tlvBufSize);
 
 	while (tlvBufLeft >= sizeof(struct MrvlIEtypesHeader)) {
 		tlvType = le16_to_cpu(pCurrentTlv->Header.Type);
@@ -882,7 +882,7 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * pTlv,
 			break;
 
 		default:
-			dprintk(1, "SCAN_RESP: Unhandled TLV = %d\n",
+			lbs_pr_debug(1, "SCAN_RESP: Unhandled TLV = %d\n",
 			       tlvType);
 			/* Give up, this seems corrupted */
 			return;
@@ -966,7 +966,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	pwpa2_supplicant = &pBSSEntry->wpa2_supplicant;
 
 	memcpy(pBSSEntry->MacAddress, pCurrentPtr, ETH_ALEN);
-	dprintk(1, "InterpretIE: AP MAC Addr-%x:%x:%x:%x:%x:%x\n",
+	lbs_pr_debug(1, "InterpretIE: AP MAC Addr-%x:%x:%x:%x:%x:%x\n",
 	       pBSSEntry->MacAddress[0], pBSSEntry->MacAddress[1],
 	       pBSSEntry->MacAddress[2], pBSSEntry->MacAddress[3],
 	       pBSSEntry->MacAddress[4], pBSSEntry->MacAddress[5]);
@@ -975,7 +975,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	bytesLeftForCurrentBeacon -= ETH_ALEN;
 
 	if (bytesLeftForCurrentBeacon < 12) {
-		dprintk(1, "InterpretIE: Not enough bytes left\n");
+		lbs_pr_debug(1, "InterpretIE: Not enough bytes left\n");
 		return -1;
 	}
 
@@ -986,7 +986,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	/* RSSI is 1 byte long */
 	pBSSEntry->Rssi = le32_to_cpu((long)(*pCurrentPtr));
-	dprintk(1, "InterpretIE: RSSI=%02X\n", *pCurrentPtr);
+	lbs_pr_debug(1, "InterpretIE: RSSI=%02X\n", *pCurrentPtr);
 	pCurrentPtr += 1;
 	bytesLeftForCurrentBeacon -= 1;
 
@@ -1004,7 +1004,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 	/* capability information is 2 bytes long */
 	memcpy(&fixedIE.Capabilities, pCurrentPtr, 2);
-	dprintk(1, "InterpretIE: fixedIE.Capabilities=0x%X\n",
+	lbs_pr_debug(1, "InterpretIE: fixedIE.Capabilities=0x%X\n",
 	       fixedIE.Capabilities);
 	fixedIE.Capabilities = le16_to_cpu(fixedIE.Capabilities);
 	pCap = (struct IEEEtypes_CapInfo *) & fixedIE.Capabilities;
@@ -1013,14 +1013,14 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	bytesLeftForCurrentBeacon -= 2;
 
 	/* rest of the current buffer are IE's */
-	dprintk(1, "InterpretIE: IELength for this AP = %d\n",
+	lbs_pr_debug(1, "InterpretIE: IELength for this AP = %d\n",
 	       bytesLeftForCurrentBeacon);
 
-	HEXDUMP("InterpretIE: IE info", (u8 *) pCurrentPtr,
+	lbs_dbg_hex("InterpretIE: IE info", (u8 *) pCurrentPtr,
 		bytesLeftForCurrentBeacon);
 
 	if (pCap->Privacy) {
-		dprintk(1, "InterpretIE: AP WEP enabled\n");
+		lbs_pr_debug(1, "InterpretIE: AP WEP enabled\n");
 		pBSSEntry->Privacy = wlan802_11privfilter8021xWEP;
 	} else {
 		pBSSEntry->Privacy = wlan802_11privfilteracceptall;
@@ -1038,7 +1038,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		elemLen = *((u8 *) pCurrentPtr + 1);
 
 		if (bytesLeftForCurrentBeacon < elemLen) {
-			dprintk(1, "InterpretIE: Error in processing IE, "
+			lbs_pr_debug(1, "InterpretIE: Error in processing IE, "
 			       "bytes left < IE length\n");
 			bytesLeftForCurrentBeacon = 0;
 			continue;
@@ -1050,7 +1050,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			pBSSEntry->Ssid.SsidLength = elemLen;
 			memcpy(pBSSEntry->Ssid.Ssid, (pCurrentPtr + 2),
 			       elemLen);
-			dprintk(1, "Ssid: %32s", pBSSEntry->Ssid.Ssid);
+			lbs_pr_debug(1, "Ssid: %32s", pBSSEntry->Ssid.Ssid);
 			break;
 
 		case SUPPORTED_RATES:
@@ -1063,7 +1063,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			break;
 
 		case EXTRA_IE:
-			dprintk(1, "InterpretIE: EXTRA_IE Found!\n");
+			lbs_pr_debug(1, "InterpretIE: EXTRA_IE Found!\n");
 			pBSSEntry->extra_ie = 1;
 			break;
 
@@ -1115,7 +1115,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			if (pcountryinfo->len <
 			    sizeof(pcountryinfo->countrycode)
 			    || pcountryinfo->len > 254) {
-				dprintk(1, "InterpretIE: 11D- Err "
+				lbs_pr_debug(1, "InterpretIE: 11D- Err "
 				       "CountryInfo len =%d min=%d max=254\n",
 				       pcountryinfo->len,
 				       sizeof(pcountryinfo->countrycode));
@@ -1125,7 +1125,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 
 			memcpy(&pBSSEntry->countryinfo,
 			       pcountryinfo, pcountryinfo->len + 2);
-			HEXDUMP("InterpretIE: 11D- CountryInfo:",
+			lbs_dbg_hex("InterpretIE: 11D- CountryInfo:",
 				(u8 *) pcountryinfo,
 				(u32) (pcountryinfo->len + 2));
 			break;
@@ -1167,7 +1167,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 				memcpy(pwpa_supplicant->Wpa_ie,
 				       pCurrentPtr,
 				       pwpa_supplicant->Wpa_ie_len);
-				HEXDUMP("InterpretIE: Resp WPA_IE",
+				lbs_dbg_hex("InterpretIE: Resp WPA_IE",
 					pwpa_supplicant->Wpa_ie, elemLen);
 			}
 			break;
@@ -1179,7 +1179,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			memcpy(pwpa2_supplicant->Wpa_ie,
 			       pCurrentPtr, pwpa2_supplicant->Wpa_ie_len);
 
-			HEXDUMP("InterpretIE: Resp WPA2_IE",
+			lbs_dbg_hex("InterpretIE: Resp WPA2_IE",
 				pwpa2_supplicant->Wpa_ie, elemLen);
 			break;
 		case TIM:
@@ -1235,7 +1235,7 @@ int libertas_find_BSSID_in_list(wlan_adapter * Adapter, u8 * bssid, int mode)
 	if (!bssid)
 		return -EFAULT;
 
-	dprintk(1, "FindBSSID: Num of BSSIDs = %d\n",
+	lbs_pr_debug(1, "FindBSSID: Num of BSSIDs = %d\n",
 	       Adapter->NumInScanTable);
 
 	/* Look through the scan table for a compatible match. The ret return
@@ -1279,7 +1279,7 @@ int libertas_find_SSID_in_list(wlan_adapter * Adapter,
 	int i;
 	int j;
 
-	dprintk(1, "Num of Entries in Table = %d\n", Adapter->NumInScanTable);
+	lbs_pr_debug(1, "Num of Entries in Table = %d\n", Adapter->NumInScanTable);
 
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
 		if (!libertas_SSID_cmp(&Adapter->ScanTable[i].Ssid, ssid) &&
@@ -1347,7 +1347,7 @@ int libertas_find_best_SSID_in_list(wlan_adapter * Adapter,
 
 	ENTER();
 
-	dprintk(1, "Num of BSSIDs = %d\n", Adapter->NumInScanTable);
+	lbs_pr_debug(1, "Num of BSSIDs = %d\n", Adapter->NumInScanTable);
 
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
 		switch (mode) {
@@ -1570,10 +1570,10 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		return -EAGAIN;
 
 	if (Adapter->MediaConnectStatus == libertas_connected)
-		dprintk(1, "Current Ssid: %32s\n",
+		lbs_pr_debug(1, "Current Ssid: %32s\n",
 		       Adapter->CurBssParams.ssid.Ssid);
 
-	dprintk(1, "Scan: Get: NumInScanTable = %d\n",
+	lbs_pr_debug(1, "Scan: Get: NumInScanTable = %d\n",
 	       Adapter->NumInScanTable);
 
 	/* The old API using SIOCGIWAPLIST had a hard limit of IW_MAX_AP.
@@ -1583,7 +1583,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	 */
 	for (i = 0; i < Adapter->NumInScanTable; i++) {
 		if ((current_ev + MAX_SCAN_CELL_SIZE) >= end_buf) {
-			dprintk(1, "i=%d break out: current_ev=%p end_buf=%p "
+			lbs_pr_debug(1, "i=%d break out: current_ev=%p end_buf=%p "
 			       "MAX_SCAN_CELL_SIZE=%d\n",
 			       i, current_ev, end_buf, MAX_SCAN_CELL_SIZE);
 			break;
@@ -1591,13 +1591,13 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 		pScanTable = &Adapter->ScanTable[i];
 
-		dprintk(1, "i=%d  Ssid: %32s\n", i, pScanTable->Ssid.Ssid);
+		lbs_pr_debug(1, "i=%d  Ssid: %32s\n", i, pScanTable->Ssid.Ssid);
 
 		cfp =
 		    libertas_find_cfp_by_band_and_channel(Adapter, 0,
 						 pScanTable->Channel);
 		if (!cfp) {
-			dprintk(1, "Invalid channel number %d\n",
+			lbs_pr_debug(1, "Invalid channel number %d\n",
 			       pScanTable->Channel);
 			continue;
 		}
@@ -1782,9 +1782,9 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			ptr += sprintf(ptr, "extra_ie");
 			iwe.u.data.length = strlen(buf);
 
-			dprintk(1, "iwe.u.data.length %d\n",
+			lbs_pr_debug(1, "iwe.u.data.length %d\n",
 			       iwe.u.data.length);
-			dprintk(1, "BUF: %s \n", buf);
+			lbs_pr_debug(1, "BUF: %s \n", buf);
 
 			iwe.cmd = IWEVCUSTOM;
 			iwe.len = IW_EV_POINT_LEN + iwe.u.data.length;
@@ -1851,7 +1851,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 				     + sizeof(pScan->BSSID)
 				     + pScanCfg->tlvBufferLen + S_DS_GEN);
 
-	dprintk(1, "SCAN_CMD: Command=%x, Size=%x, SeqNum=%x\n",
+	lbs_pr_debug(1, "SCAN_CMD: Command=%x, Size=%x, SeqNum=%x\n",
 	       cmd->Command, cmd->Size, cmd->SeqNum);
 	LEAVE();
 	return 0;
@@ -1902,7 +1902,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 	pScan = &resp->params.scanresp;
 
 	if (pScan->NumberOfSets > MRVDRV_MAX_BSSID_LIST) {
-        dprintk(1,
+        lbs_pr_debug(1,
 		       "SCAN_RESP: Invalid number of AP returned (%d)!!\n",
 		       pScan->NumberOfSets);
 		LEAVE();
@@ -1910,10 +1910,10 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 	}
 
 	bytesLeft = le16_to_cpu(pScan->BSSDescriptSize);
-	dprintk(1, "SCAN_RESP: BSSDescriptSize %d\n", bytesLeft);
+	lbs_pr_debug(1, "SCAN_RESP: BSSDescriptSize %d\n", bytesLeft);
 
 	scanRespSize = le16_to_cpu(resp->Size);
-	dprintk(1, "SCAN_RESP: returned %d AP before parsing\n",
+	lbs_pr_debug(1, "SCAN_RESP: returned %d AP before parsing\n",
 	       pScan->NumberOfSets);
 
 	numInTable = Adapter->NumInScanTable;
@@ -1950,7 +1950,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 		     0)
 		    && CHECK_SSID_IS_VALID(&newBssEntry.Ssid)) {
 
-            dprintk(1,
+            lbs_pr_debug(1,
 			       "SCAN_RESP: BSSID = %02x:%02x:%02x:%02x:%02x:%02x\n",
 			       newBssEntry.MacAddress[0],
 			       newBssEntry.MacAddress[1],
@@ -1983,7 +1983,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 					      Ssid,
 					      newBssEntry.Ssid.SsidLength) ==
 					     0)) {
-                        dprintk(1,
+                        lbs_pr_debug(1,
 						       "SCAN_RESP: Duplicate of index: %d\n",
 						       bssIdx);
 						break;
@@ -2027,12 +2027,12 @@ int libertas_ret_80211_scan(wlan_private * priv, struct HostCmd_DS_COMMAND *resp
 		} else {
 
 			/* Error parsing/interpreting the scan response, skipped */
-			dprintk(1, "SCAN_RESP: "
+			lbs_pr_debug(1, "SCAN_RESP: "
 			       "InterpretBSSDescriptionWithIE returned ERROR\n");
 		}
 	}
 
-	dprintk(1, "SCAN_RESP: Scanned %2d APs, %d valid, %d total\n",
+	lbs_pr_debug(1, "SCAN_RESP: Scanned %2d APs, %d valid, %d total\n",
 	       pScan->NumberOfSets, numInTable - Adapter->NumInScanTable,
 	       numInTable);
 

@@ -74,11 +74,11 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		return -1;
 
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
-		HEXDUMP("TX packet: ", skb->data,
+		lbs_dbg_hex("TX packet: ", skb->data,
 			 min_t(unsigned int, skb->len, 100));
 
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
-		dprintk(1, "Tx Error: Bad skb length %d : %d\n",
+		lbs_pr_debug(1, "Tx Error: Bad skb length %d : %d\n",
 		       skb->len, MRVDRV_ETH_TX_PACKET_BUFFER_SIZE);
 		ret = -1;
 		goto done;
@@ -120,7 +120,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	else
 		memcpy(plocaltxpd->tx_dest_addr_high, p802x_hdr, ETH_ALEN);
 
-	HEXDUMP("txpd", (u8 *) plocaltxpd, sizeof(struct txpd));
+	lbs_dbg_hex("txpd", (u8 *) plocaltxpd, sizeof(struct txpd));
 	
 	if (IS_MESH_FRAME(skb)) {
 		plocaltxpd->tx_control |= TxPD_MESH_FRAME;
@@ -130,7 +130,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 
 	ptr += sizeof(struct txpd);
 
-	HEXDUMP("Tx Data", (u8 *) p802x_hdr, plocaltxpd->tx_packet_length);
+	lbs_dbg_hex("Tx Data", (u8 *) p802x_hdr, plocaltxpd->tx_packet_length);
 	memcpy(ptr, p802x_hdr, plocaltxpd->tx_packet_length);
 	ret = libertas_sbi_host_to_card(priv, MVMS_DAT,
 			       priv->adapter->TmpTxBuf,
@@ -138,11 +138,11 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 			       sizeof(struct txpd));
 
 	if (ret) {
-		dprintk(1, "Tx Error: libertas_sbi_host_to_card failed: 0x%X\n", ret);
+		lbs_pr_debug(1, "Tx Error: libertas_sbi_host_to_card failed: 0x%X\n", ret);
 		goto done;
 	}
 
-	dprintk(1, "SendSinglePacket succeeds\n");
+	lbs_pr_debug(1, "SendSinglePacket succeeds\n");
 
       done:
 	if (!ret) {
@@ -216,10 +216,10 @@ int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 
 	ENTER();
 
-	HEXDUMP("TX Data", skb->data, min_t(unsigned int, skb->len, 100));
+	lbs_dbg_hex("TX Data", skb->data, min_t(unsigned int, skb->len, 100));
 
 	if (priv->wlan_dev.dnld_sent) {
-		printk(KERN_ALERT "TX Error: dnld_sent = %d, not sending\n",
+		lbs_pr_alert( "TX Error: dnld_sent = %d, not sending\n",
 		       priv->wlan_dev.dnld_sent);
 		goto done;
 	}
@@ -277,7 +277,7 @@ int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
 			       priv->adapter->TmpTxBuf, sizeof(struct txpd));
 
 	if (ret != 0) {
-		dprintk(1, "TX Error: libertas_send_null_packet failed!\n");
+		lbs_pr_debug(1, "TX Error: libertas_send_null_packet failed!\n");
 		goto done;
 	}
 
@@ -311,7 +311,7 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	radiotap_hdr = (struct tx_radiotap_hdr *)adapter->CurrentTxSkb->data;
 
 	if ((adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
-		HEXDUMP("TX feedback: ", (u8 *) radiotap_hdr,
+		lbs_dbg_hex("TX feedback: ", (u8 *) radiotap_hdr,
 			min_t(unsigned int, adapter->CurrentTxSkb->len, 100));
 
 	txfail = (status >> 24);

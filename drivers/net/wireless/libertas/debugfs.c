@@ -416,11 +416,11 @@ int libertas_event_initcmd(wlan_private *priv, void **response_buf,
 	u16 wait_option = HostCmd_OPTION_WAITFORRSP;
 
 	if (!(*cmdnode = libertas_get_free_cmd_ctrl_node(priv))) {
-		dprintk(1, "Failed libertas_get_free_cmd_ctrl_node\n");
+		lbs_pr_debug(1, "Failed libertas_get_free_cmd_ctrl_node\n");
 		return -ENOMEM;
 	}
 	if (!(*response_buf = kmalloc(3000, GFP_KERNEL))) {
-		dprintk(1, "Failed to allocate response buffer!\n");
+		lbs_pr_debug(1, "Failed to allocate response buffer!\n");
 		return -ENOMEM;
 	}
 	libertas_set_cmd_ctrl_node(priv, *cmdnode, 0, wait_option, NULL);
@@ -466,14 +466,14 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -533,14 +533,14 @@ u16 libertas_get_events_bitmap(wlan_private *priv)
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -612,14 +612,14 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -662,14 +662,14 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -761,14 +761,14 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -812,14 +812,14 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -911,14 +911,14 @@ static ssize_t libertas_failcount_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -961,14 +961,14 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -1058,14 +1058,14 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -1108,14 +1108,14 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -1207,14 +1207,14 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -1257,14 +1257,14 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -1356,14 +1356,14 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
 
 	if (pCmdPtr->Result) {
-		printk(KERN_ERR "%s: fail, result=%d\n", __FUNCTION__,
+		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pCmdPtr->Command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
-		printk(KERN_ERR "Command response incorrect!\n");
+		lbs_pr_err("Command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
 	}
@@ -2019,7 +2019,7 @@ static int wlan_debugfs_write(struct file *f, const char __user *buf,
 		return 0;
 
 	if (copy_from_user(pdata, buf, cnt)) {
-		dprintk(1, "Copy from user failed\n");
+		lbs_pr_debug(1, "Copy from user failed\n");
 		kfree(pdata);
 		return 0;
 	}

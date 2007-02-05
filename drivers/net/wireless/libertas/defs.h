@@ -9,20 +9,24 @@
 
 extern unsigned int libertas_debug;
 
-/** Debug Macro definition*/
-#ifdef	DEBUG
-#define dprintk(level,format, args...)	if (libertas_debug >= level) printk(KERN_INFO format, ##args)
-#else
-#define dprintk(format, args...)	do {} while (0)
-#endif
+#define DRV_NAME		"usb8xxx"
 
-#define	ENTER()			dprintk(1, "Enter: %s, %s:%i\n", __FUNCTION__, \
-							__FILE__, __LINE__)
-#define	LEAVE()			dprintk(1, "Leave: %s, %s:%i\n", __FUNCTION__, \
-							__FILE__, __LINE__)
+#define lbs_pr_info(format, args...) \
+	printk(KERN_INFO DRV_NAME": " format, ## args)
+#define lbs_pr_err(format, args...) \
+	printk(KERN_ERR DRV_NAME": " format, ## args)
+#define lbs_pr_alert(format, args...) \
+	printk(KERN_ALERT DRV_NAME": " format, ## args)
 
-#if defined(DEBUG)
-static inline void HEXDUMP(char *prompt, u8 * buf, int len)
+#ifdef DEBUG
+#define lbs_pr_debug(level, format, args...) \
+	do { if (libertas_debug >= level) \
+	printk(KERN_INFO DRV_NAME": " format, ##args); } while (0)
+#define lbs_dev_dbg(level, device, format, args...) \
+        lbs_pr_debug(level, "%s: " format, \
+        (device)->bus_id , ## args)
+
+static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 {
 	int i = 0;
 
@@ -37,8 +41,15 @@ static inline void HEXDUMP(char *prompt, u8 * buf, int len)
 	printk("\n");
 }
 #else
-#define HEXDUMP(x,y,z)
+#define lbs_pr_debug(format, format, args...)		do {} while (0)
+#define lbs_dev_dbg(level, device, format, args...)	do {} while (0)
+#define lbs_dgb_hex(x,y,z)				do {} while (0)
 #endif
+
+#define	ENTER()			lbs_pr_debug(1, "Enter: %s, %s:%i\n", \
+					__FUNCTION__, __FILE__, __LINE__)
+#define	LEAVE()			lbs_pr_debug(1, "Leave: %s, %s:%i\n", \
+					__FUNCTION__, __FILE__, __LINE__)
 
 /** Buffer Constants */
 

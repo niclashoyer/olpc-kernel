@@ -109,7 +109,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 
 	for (i = 0; i < cfp_no; i++) {
 		if ((cfp + i)->Channel == firstchan) {
-			dprintk(1, "firstchan found\n");
+			lbs_pr_debug(1, "firstchan found\n");
 			break;
 		}
 	}
@@ -140,18 +140,18 @@ static u8 wlan_channel_known_11d(u8 chan,
 	u8 i = 0;
 
 	ENTER();
-	HEXDUMP("11D:parsed_region_chan:", (char *)chanpwr,
+	lbs_dbg_hex("11D:parsed_region_chan:", (char *)chanpwr,
 		sizeof(struct chan_power_11d) * nr_chan);
 
 	for (i = 0; i < nr_chan; i++) {
 		if (chan == chanpwr[i].chan) {
-			dprintk(1, "11D: Found Chan:%d\n", chan);
+			lbs_pr_debug(1, "11D: Found Chan:%d\n", chan);
 			LEAVE();
 			return 1;
 		}
 	}
 
-	dprintk(1, "11D: Not Find Chan:%d\n", chan);
+	lbs_pr_debug(1, "11D: Not Find Chan:%d\n", chan);
 	LEAVE();
 	return 0;
 }
@@ -211,8 +211,8 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 	memcpy(domaininfo->countrycode, parsed_region_chan->countrycode,
 	       COUNTRY_CODE_LEN);
 
-	dprintk(1, "11D:nrchan=%d\n", nr_chan);
-	HEXDUMP("11D:parsed_region_chan:", (char *)parsed_region_chan,
+	lbs_pr_debug(1, "11D:nrchan=%d\n", nr_chan);
+	lbs_dbg_hex("11D:parsed_region_chan:", (char *)parsed_region_chan,
 		sizeof(struct parsed_region_chan_11d));
 
 	for (i = 0; i < nr_chan; i++) {
@@ -249,8 +249,8 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 	}
 	domaininfo->nr_subband = nr_subband;
 
-	dprintk(1, "nr_subband=%x\n", domaininfo->nr_subband);
-	HEXDUMP("11D:domaininfo:", (char *)domaininfo,
+	lbs_pr_debug(1, "nr_subband=%x\n", domaininfo->nr_subband);
+	lbs_dbg_hex("11D:domaininfo:", (char *)domaininfo,
 		COUNTRY_CODE_LEN + 1 +
 		sizeof(struct ieeetypes_subbandset) * nr_subband);
 	LEAVE();
@@ -273,13 +273,13 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 	ENTER();
 
 	if (region_chan == NULL) {
-		dprintk(1, "11D: region_chan is NULL\n");
+		lbs_pr_debug(1, "11D: region_chan is NULL\n");
 		return;
 	}
 
 	cfp = region_chan->CFP;
 	if (cfp == NULL) {
-		dprintk(1, "11D: cfp equal NULL \n");
+		lbs_pr_debug(1, "11D: cfp equal NULL \n");
 		return;
 	}
 
@@ -288,19 +288,19 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 	memcpy(parsed_region_chan->countrycode,
 	       wlan_code_2_region(region_chan->Region), COUNTRY_CODE_LEN);
 
-	dprintk(1, "11D: region[0x%x] band[%d]\n", parsed_region_chan->region,
+	lbs_pr_debug(1, "11D: region[0x%x] band[%d]\n", parsed_region_chan->region,
 	       parsed_region_chan->band);
 
 	for (i = 0; i < region_chan->NrCFP; i++, cfp++) {
 		parsed_region_chan->chanpwr[i].chan = cfp->Channel;
 		parsed_region_chan->chanpwr[i].pwr = cfp->MaxTxPower;
-		dprintk(1, "11D: Chan[%d] Pwr[%d]\n",
+		lbs_pr_debug(1, "11D: Chan[%d] Pwr[%d]\n",
 		       parsed_region_chan->chanpwr[i].chan,
 		       parsed_region_chan->chanpwr[i].pwr);
 	}
 	parsed_region_chan->nr_chan = region_chan->NrCFP;
 
-	dprintk(1, "11D: nrchan[%d]\n", parsed_region_chan->nr_chan);
+	lbs_pr_debug(1, "11D: nrchan[%d]\n", parsed_region_chan->nr_chan);
 
 	LEAVE();
 	return;
@@ -373,7 +373,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	   6. Others
 	 */
 
-	HEXDUMP("CountryInfo:", (s8 *) countryinfo, 30);
+	lbs_dbg_hex("CountryInfo:", (s8 *) countryinfo, 30);
 
 	if ((*(countryinfo->countrycode)) == 0
 	    || (countryinfo->len <= COUNTRY_CODE_LEN)) {
@@ -386,8 +386,8 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	parsed_region_chan->region = region =
 	    wlan_region_2_code(countryinfo->countrycode);
 
-	dprintk(1, "regioncode=%x\n", (u8) parsed_region_chan->region);
-	HEXDUMP("CountryCode:", (char *)countryinfo->countrycode,
+	lbs_pr_debug(1, "regioncode=%x\n", (u8) parsed_region_chan->region);
+	lbs_dbg_hex("CountryCode:", (char *)countryinfo->countrycode,
 		COUNTRY_CODE_LEN);
 
 	parsed_region_chan->band = band;
@@ -402,7 +402,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 
 		if (countryinfo->subband[j].firstchan <= lastchan) {
 			/*Step2&3. Check First Chan Num increment and no overlap */
-			dprintk(1, "11D: Chan[%d>%d] Overlap\n",
+			lbs_pr_debug(1, "11D: Chan[%d>%d] Overlap\n",
 			       countryinfo->subband[j].firstchan, lastchan);
 			continue;
 		}
@@ -415,7 +415,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 
 			if (!wlan_get_chan_11d(band, firstchan, i, &curchan)) {
 				/* Chan is not found in UN table */
-				dprintk(1, "chan is not supported: %d \n", i);
+				lbs_pr_debug(1, "chan is not supported: %d \n", i);
 				break;
 			}
 
@@ -430,7 +430,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 				idx++;
 			} else {
 				/*not supported and ignore the chan */
-				dprintk(1,	
+				lbs_pr_debug(1,	
 				       "11D:i[%d] chan[%d] unsupported in region[%x] band[%d]\n",
 				       i, curchan, region, band);
 			}
@@ -442,8 +442,8 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 
 	parsed_region_chan->nr_chan = idx;
 
-	dprintk(1, "nrchan=%x\n", parsed_region_chan->nr_chan);
-	HEXDUMP("11D:parsed_region_chan:", (s8 *) parsed_region_chan,
+	lbs_pr_debug(1, "nrchan=%x\n", parsed_region_chan->nr_chan);
+	lbs_dbg_hex("11D:parsed_region_chan:", (s8 *) parsed_region_chan,
 		2 + COUNTRY_CODE_LEN + sizeof(struct parsed_region_chan_11d) * idx);
 
 	LEAVE();
@@ -464,10 +464,10 @@ u8 libertas_get_scan_type_11d(u8 chan,
 	ENTER();
 
 	if (wlan_channel_known_11d(chan, parsed_region_chan)) {
-		dprintk(1, "11D: Found and do Active Scan\n");
+		lbs_pr_debug(1, "11D: Found and do Active Scan\n");
 		scan_type = HostCmd_SCAN_TYPE_ACTIVE;
 	} else {
-		dprintk(1, "11D: Not Find and do Passive Scan\n");
+		lbs_pr_debug(1, "11D: Not Find and do Passive Scan\n");
 	}
 
 	LEAVE();
@@ -510,7 +510,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 				    OID_802_11D_ENABLE, 
 				    &priv->adapter->enable11d);
 	if (ret) {
-		dprintk(1, "11D: Fail to enable 11D \n");
+		lbs_pr_debug(1, "11D: Fail to enable 11D \n");
 	}
 
 	LEAVE();
@@ -527,7 +527,7 @@ static int set_domain_info_11d(wlan_private * priv)
 	int ret;
 
 	if (!priv->adapter->enable11d) {
-		dprintk(1, "11D: dnld domain Info with 11d disabled\n");
+		lbs_pr_debug(1, "11D: dnld domain Info with 11d disabled\n");
 		return 0;
 	}
 
@@ -535,7 +535,7 @@ static int set_domain_info_11d(wlan_private * priv)
 				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 	if (ret) {
-		dprintk(1, "11D: Fail to dnld domain Info\n");
+		lbs_pr_debug(1, "11D: Fail to dnld domain Info\n");
 	}
 
 	LEAVE();
@@ -562,7 +562,7 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 	{
 		adapter->universal_channel[i].NrCFP =
 		    sizeof(channel_freq_power_UN_BG) / size;
-		dprintk(1, "11D: BG-band NrCFP=%d\n",
+		lbs_pr_debug(1, "11D: BG-band NrCFP=%d\n",
 		       adapter->universal_channel[i].NrCFP);
 
 		adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
@@ -596,14 +596,14 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 	ENTER();
 
-	dprintk(1, "nr_subband=%x\n", nr_subband);
+	lbs_pr_debug(1, "nr_subband=%x\n", nr_subband);
 
 	cmd->Command = cpu_to_le16(cmdno);
 	pdomaininfo->action = cpu_to_le16(cmdoption);
 	if (cmdoption == HostCmd_ACT_GET) {
 		cmd->Size =
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
-		HEXDUMP("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
+		lbs_dbg_hex("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
 			(int)(cmd->Size));
 		LEAVE();
 		return 0;
@@ -630,7 +630,7 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
 	}
 
-	HEXDUMP("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->Size));
+	lbs_dbg_hex("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->Size));
 
 	LEAVE();
 
@@ -651,7 +651,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 
-	dprintk(1, "Enable 11D: %s\n",
+	lbs_pr_debug(1, "Enable 11D: %s\n",
 	       (data == 1) ? "Enable" : "Disable");
 
 	wlan_enable_11d(priv, data);
@@ -680,16 +680,16 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 
 	ENTER();
 
-	HEXDUMP("11D DOMAIN Info Rsp Data:", (u8 *) resp,
+	lbs_dbg_hex("11D DOMAIN Info Rsp Data:", (u8 *) resp,
 		(int)le16_to_cpu(resp->Size));
 
 	nr_subband = (domain->header.Len - 3) / sizeof(struct ieeetypes_subbandset);
 	/* countrycode 3 bytes */
 
-	dprintk(1, "11D Domain Info Resp: nr_subband=%d\n", nr_subband);
+	lbs_pr_debug(1, "11D Domain Info Resp: nr_subband=%d\n", nr_subband);
 
 	if (nr_subband > MRVDRV_MAX_SUBBAND_802_11D) {
-		dprintk(1, "Invalid Numrer of Subband returned!!\n");
+		lbs_pr_debug(1, "Invalid Numrer of Subband returned!!\n");
 		return -1;
 	}
 
@@ -700,7 +700,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	case HostCmd_ACT_GET:
 		break;
 	default:
-		dprintk(1, "Invalid Action:%d\n", domaininfo->action);
+		lbs_pr_debug(1, "Invalid Action:%d\n", domaininfo->action);
 		ret = -1;
 		break;
 	}
@@ -728,7 +728,7 @@ int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 					       &adapter->parsed_region_chan);
 
 		if (ret == -1) {
-			dprintk(1, "11D: Err Parse domain_info from AP..\n");
+			lbs_pr_debug(1, "11D: Err Parse domain_info from AP..\n");
 			LEAVE();
 			return ret;
 		}
@@ -741,7 +741,7 @@ int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 		ret = set_domain_info_11d(priv);
 
 		if (ret) {
-			dprintk(1, "11D: Err set domainInfo to FW\n");
+			lbs_pr_debug(1, "11D: Err set domainInfo to FW\n");
 			LEAVE();
 			return ret;
 		}
@@ -763,7 +763,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 	u8 j;
 
 	ENTER();
-	dprintk(1, "11D:CurBssParams.Band[%d]\n", adapter->CurBssParams.band);
+	lbs_pr_debug(1, "11D:CurBssParams.Band[%d]\n", adapter->CurBssParams.band);
 
 	if (priv->adapter->enable11d) {
 		/* update parsed_region_chan_11; dnld domaininf to FW */
@@ -772,7 +772,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 		     sizeof(adapter->region_channel[0]); j++) {
 			region_chan = &adapter->region_channel[j];
 
-			dprintk(1, "11D:[%d] region_chan->Band[%d]\n", j,
+			lbs_pr_debug(1, "11D:[%d] region_chan->Band[%d]\n", j,
 			       region_chan->Band);
 
 			if (!region_chan || !region_chan->Valid
@@ -785,7 +785,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 
 		if (j >= sizeof(adapter->region_channel) /
 		    sizeof(adapter->region_channel[0])) {
-			dprintk(1, "11D:region_chan not found. Band[%d]\n",
+			lbs_pr_debug(1, "11D:region_chan not found. Band[%d]\n",
 			       adapter->CurBssParams.band);
 			LEAVE();
 			return -1;
@@ -805,7 +805,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 		ret = set_domain_info_11d(priv);
 
 		if (ret) {
-			dprintk(1, "11D: Err set domainInfo to FW\n");
+			lbs_pr_debug(1, "11D: Err set domainInfo to FW\n");
 			LEAVE();
 			return ret;
 		}

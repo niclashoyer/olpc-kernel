@@ -248,8 +248,7 @@ static int pre_open_check(struct net_device *dev) {
 		msleep_interruptible(100);
 	}
 	if (!adapter->fw_ready) {
-		printk(KERN_INFO
-		       "FW not ready, pre_open_check() return failure\n");
+		lbs_pr_info("FW not ready, pre_open_check() return failure\n");
 		LEAVE();
 		return -1;
 	}
@@ -392,17 +391,17 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 	wlan_adapter *Adapter = priv->adapter;
 	struct net_device *dev = priv->wlan_dev.netdev;
 
-	dprintk(1, "WPRM_PM_CALLBACK: pmreq = %d.\n", pmreq);
+	lbs_pr_debug(1, "WPRM_PM_CALLBACK: pmreq = %d.\n", pmreq);
 
 	switch (pmreq) {
 	case PM_SUSPEND:
-		dprintk(1, "WPRM_PM_CALLBACK: enter PM_SUSPEND.\n");
+		lbs_pr_debug(1, "WPRM_PM_CALLBACK: enter PM_SUSPEND.\n");
 
 		/* in associated mode */
 		if (Adapter->MediaConnectStatus == libertas_connected) {
 			if ((Adapter->PSState != PS_STATE_SLEEP)
 			    ) {
-				dprintk(1,
+				lbs_pr_debug(1,
 				       "wlan_pm_callback: can't enter sleep mode\n");
 				return -1;
 			} else {
@@ -413,7 +412,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 				 */
 				if (netif_running(dev)) {
 					netif_device_detach(dev);
-					dprintk(1,
+					lbs_pr_debug(1,
 					       "netif_device_detach().\n");
 				}
 				libertas_sbi_suspend(priv);
@@ -456,10 +455,10 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 				 */
 				if (netif_running(dev)) {
 					netif_device_attach(dev);
-					dprintk(1,
+					lbs_pr_debug(1,
 					       "after netif_device_attach().\n");
 				}
-				dprintk(1,
+				lbs_pr_debug(1,
 				       "After netif attach, in associated mode.\n");
 			}
 			break;
@@ -477,7 +476,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 		if (netif_running(dev))
 			netif_device_attach(dev);
 
-		dprintk(1, "after netif attach, in NON associated mode.\n");
+		lbs_pr_debug(1, "after netif attach, in NON associated mode.\n");
 		break;
 	}
 
@@ -551,7 +550,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 
 	ENTER();
 
-	printk(KERN_ERR "tx watch dog timeout!\n");
+	lbs_pr_err("tx watch dog timeout!\n");
 
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 	dev->trans_start = jiffies;
@@ -602,9 +601,9 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	memset(Adapter->CurrentAddr, 0, ETH_ALEN);
 
 	/* dev->dev_addr is 8 bytes */
-	HEXDUMP("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
+	lbs_dbg_hex("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
 
-	HEXDUMP("addr:", pHwAddr->sa_data, ETH_ALEN);
+	lbs_dbg_hex("addr:", pHwAddr->sa_data, ETH_ALEN);
 	memcpy(Adapter->CurrentAddr, pHwAddr->sa_data, ETH_ALEN);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
@@ -612,12 +611,12 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
 
 	if (ret) {
-		dprintk(1, "set mac address failed.\n");
+		lbs_pr_debug(1, "set mac address failed.\n");
 		ret = -1;
 		goto done;
 	}
 
-	HEXDUMP("Adapter->MacAddr:", Adapter->CurrentAddr, ETH_ALEN);
+	lbs_dbg_hex("Adapter->MacAddr:", Adapter->CurrentAddr, ETH_ALEN);
 	memcpy(dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 	memcpy(((wlan_private *) dev->priv)->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
@@ -658,7 +657,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 	OldPacketFilter = Adapter->CurrentPacketFilter;
 
 	if (dev->flags & IFF_PROMISC) {
-		dprintk(1, "Enable Promiscuous mode\n");
+		lbs_pr_debug(1, "Enable Promiscuous mode\n");
 		Adapter->CurrentPacketFilter |=
 		    HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
 		Adapter->CurrentPacketFilter &=
@@ -671,7 +670,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 
 		if (dev->flags & IFF_ALLMULTI || dev->mc_count >
 		    MRVDRV_MAX_MULTICAST_LIST_SIZE) {
-			dprintk(1, "Enabling All Multicast!\n");
+			lbs_pr_debug(1, "Enabling All Multicast!\n");
 			Adapter->CurrentPacketFilter |=
 			    HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 			Adapter->CurrentPacketFilter &=
@@ -681,7 +680,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 			    ~HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 
 			if (!dev->mc_count) {
-				dprintk(1, "No multicast addresses - "
+				lbs_pr_debug(1, "No multicast addresses - "
 				       "disabling multicast!\n");
 				Adapter->CurrentPacketFilter &=
 				    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
@@ -694,11 +693,11 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				Adapter->NumOfMulticastMACAddr =
 				    wlan_copy_multicast_address(Adapter, dev);
 
-				dprintk(1, "Multicast addresses: %d\n",
+				lbs_pr_debug(1, "Multicast addresses: %d\n",
 				       dev->mc_count);
 
 				for (i = 0; i < dev->mc_count; i++) {
-					dprintk(1, "Multicast address %d:"
+					lbs_pr_debug(1, "Multicast address %d:"
 					       "%x %x %x %x %x %x\n", i,
 					       Adapter->MulticastList[i][0],
 					       Adapter->MulticastList[i][1],
@@ -746,7 +745,7 @@ static int wlan_service_main_thread(void *data)
 	init_waitqueue_entry(&wait, current);
 
 	for (;;) {
-		dprintk(1, "main-thread 111: IntCounter=%d "
+		lbs_pr_debug(1, "main-thread 111: IntCounter=%d "
 		       "CurrentTxSkb=%p dnld_sent=%d\n",
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
@@ -758,7 +757,7 @@ static int wlan_service_main_thread(void *data)
 		    (!Adapter->IntCounter
 		     && (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
 			 list_empty(&Adapter->CmdPendingQ)))) {
-			dprintk(1,
+			lbs_pr_debug(1,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
 			       Adapter->MediaConnectStatus, Adapter->IntCounter,
 			       Adapter->PSMode, Adapter->PSState);
@@ -768,7 +767,7 @@ static int wlan_service_main_thread(void *data)
 			spin_unlock_irq(&Adapter->driver_lock);
 
 
-		dprintk(1,
+		lbs_pr_debug(1,
 		       "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
 		       "dnld_sent=%d\n", Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
@@ -777,14 +776,14 @@ static int wlan_service_main_thread(void *data)
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 
-		dprintk(1, "main-thread 333: IntCounter=%d CurrentTxSkb=%p "
+		lbs_pr_debug(1, "main-thread 333: IntCounter=%d CurrentTxSkb=%p "
 		       "dnld_sent=%d\n",
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		if (kthread_should_stop()
 		    || Adapter->SurpriseRemoved) {
-			dprintk(1,
+			lbs_pr_debug(1,
 			       "main-thread: break from main thread: SurpriseRemoved=0x%x\n",
 			       Adapter->SurpriseRemoved);
 			break;
@@ -798,7 +797,7 @@ static int wlan_service_main_thread(void *data)
 			int_status = libertas_sbi_get_int_status(priv, &ireg);
 
 			if (int_status) {
-				dprintk(1,
+				lbs_pr_debug(1,
 				       "main-thread: reading HOST_INT_STATUS_REG failed\n");
 				spin_unlock_irq(&Adapter->driver_lock);
 				continue;
@@ -806,14 +805,14 @@ static int wlan_service_main_thread(void *data)
 			Adapter->HisRegCpy |= ireg;
 		} 
 
-		dprintk(1, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
+		lbs_pr_debug(1, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
 		       "dnld_sent=%d\n",
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
 		/* Command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
-			dprintk(1, "main-thread: Cmd response ready.\n");
+			lbs_pr_debug(1, "main-thread: Cmd response ready.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
 			spin_unlock_irq(&Adapter->driver_lock);
@@ -823,12 +822,12 @@ static int wlan_service_main_thread(void *data)
 
 		/* Any Card Event */
 		if (Adapter->HisRegCpy & HIS_CardEvent) {
-			dprintk(1, "main-thread: Card Event Activity.\n");
+			lbs_pr_debug(1, "main-thread: Card Event Activity.\n");
 
 			Adapter->HisRegCpy &= ~HIS_CardEvent;
 
 			if (libertas_sbi_read_event_cause(priv)) {
-				printk(KERN_ALERT
+				lbs_pr_alert(
 				       "main-thread: libertas_sbi_read_event_cause failed.\n");
 				spin_unlock_irq(&Adapter->driver_lock);
 				continue;
@@ -843,7 +842,7 @@ static int wlan_service_main_thread(void *data)
 			if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
 				if (Adapter->MediaConnectStatus ==
 				    libertas_connected) {
-					dprintk(1,
+					lbs_pr_debug(1,
 					       "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
 					       "dnld_sent=%d CurCmd=%p, confirm now\n",
 					       Adapter->IntCounter,
@@ -860,7 +859,7 @@ static int wlan_service_main_thread(void *data)
 					 * after firmware fixes it
 					 */
 					Adapter->PSState = PS_STATE_AWAKE;
-					printk(KERN_ALERT
+					lbs_pr_alert(
 					       "main-thread: ignore PS_SleepConfirm in non-connected state\n");
 				}
 			}
@@ -912,7 +911,7 @@ wlan_private *wlan_add_card(void *card)
 
 	/* Allocate an Ethernet device and register it */
 	if (!(dev = alloc_etherdev(sizeof(wlan_private)))) {
-		printk(KERN_ALERT "Init ethernet device failed!\n");
+		lbs_pr_alert( "Init ethernet device failed!\n");
 		return NULL;
 	}
 
@@ -920,13 +919,13 @@ wlan_private *wlan_add_card(void *card)
 
 	/* allocate buffer for wlan_adapter */
 	if (!(priv->adapter = kmalloc(sizeof(wlan_adapter), GFP_KERNEL))) {
-		printk(KERN_ALERT "Allocate buffer for wlan_adapter failed!\n");
+		lbs_pr_alert( "Allocate buffer for wlan_adapter failed!\n");
 		goto err_kmalloc;
 	}
 
 	/* Allocate a virtual mesh device */
 	if (!(mesh_dev = alloc_netdev(0, "msh%d", ether_setup))) {
-		dprintk(1, "Init ethernet device failed!\n");
+		lbs_pr_debug(1, "Init ethernet device failed!\n");
 		return NULL;
 	}
 	
@@ -984,7 +983,7 @@ wlan_private *wlan_add_card(void *card)
 	init_waitqueue_head(&priv->adapter->cmd_pending);
 	priv->adapter->nr_cmd_pending = 0;
 
-	dprintk(1, "Starting kthread...\n");
+	lbs_pr_debug(1, "Starting kthread...\n");
 	priv->MainThread.priv = priv;
 	wlan_create_thread(wlan_service_main_thread,
 			   &priv->MainThread, "wlan_main_service");
@@ -999,28 +998,28 @@ wlan_private *wlan_add_card(void *card)
 	 * IRQ. 
 	 */
 	if (libertas_sbi_register_dev(priv) < 0) {
-		printk(KERN_INFO "Failed to register wlan device!\n");
+		lbs_pr_info("Failed to register wlan device!\n");
 		goto err_registerdev;
 	}
 
 	/* init FW and HW */
 	if (libertas_init_fw(priv)) {
-		dprintk(1, "Firmware Init Failed\n");
+		lbs_pr_debug(1, "Firmware Init Failed\n");
 		goto err_registerdev;
 	}
 
 	if (register_netdev(dev)) {
-		printk(KERN_ERR "Cannot register network device!\n");
+		lbs_pr_err("Cannot register network device!\n");
 		goto err_init_fw;
 	}
 
 	/* Register virtual mesh interface */
 	if (register_netdev(mesh_dev)) {
-		printk(KERN_INFO "Cannot register mesh virtual interface!\n");
+		lbs_pr_info("Cannot register mesh virtual interface!\n");
 		goto err_init_fw;
 	}
 
-	printk(KERN_INFO "%s: Marvell Wlan 802.11 Adapter ", dev->name);
+	lbs_pr_info("%s: Marvell Wlan 802.11 Adapter ", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
 	
@@ -1030,7 +1029,7 @@ wlan_private *wlan_add_card(void *card)
 	libertas_found++;
 #ifdef ENABLE_PM
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
-		printk(KERN_ALERT "Failed to register PM callback\n");
+		lbs_pr_alert( "Failed to register PM callback\n");
 #endif
 	if (class_device_create_file(&(mesh_dev->class_dev), &class_device_attr_libertas_mpp))
 		goto err_create_file;
@@ -1136,7 +1135,7 @@ int wlan_remove_card(void *card)
 
 	libertas_debugfs_remove_one(priv);
 
-	dprintk(1, "Free Adapter\n");
+	lbs_pr_debug(1, "Free Adapter\n");
 	libertas_free_adapter(priv);
 	
 	for (i = 0; i<libertas_found; i++) {
@@ -1147,7 +1146,7 @@ int wlan_remove_card(void *card)
 		}
 	}
 
-	dprintk(1, "Unregister finish\n");
+	lbs_pr_debug(1, "Unregister finish\n");
 
 	priv->wlan_dev.netdev = NULL;
 	priv->mesh_dev = NULL ;
@@ -1177,7 +1176,7 @@ struct chan_freq_power *libertas_get_region_cfp_table(u8 region, u8 band, int *c
 	end = sizeof(region_cfp_table)/sizeof(struct region_cfp_table);
 
 	for (i = 0; i < end ; i++) {
-		dprintk(1, "region_cfp_table[i].region=%d\n",
+		lbs_pr_debug(1, "region_cfp_table[i].region=%d\n",
 			region_cfp_table[i].region);
 		if (region_cfp_table[i].region == region) {
 			*cfp_no = region_cfp_table[i].cfp_no_BG;
@@ -1216,7 +1215,7 @@ int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 			Adapter->region_channel[i].NrCFP = cfp_no;
 			Adapter->region_channel[i].CFP = cfp;
 		} else {
-			dprintk(1, "wrong region code %#x in Band B-G\n",
+			lbs_pr_debug(1, "wrong region code %#x in Band B-G\n",
 			       region);
 			return -1;
 		}
@@ -1243,7 +1242,7 @@ void libertas_interrupt(struct net_device *dev)
 
 	ENTER();
 
-	dprintk(1, "libertas_interrupt: IntCounter=%d\n",
+	lbs_pr_debug(1, "libertas_interrupt: IntCounter=%d\n",
 	       priv->adapter->IntCounter);
 
 	priv->adapter->IntCounter++;

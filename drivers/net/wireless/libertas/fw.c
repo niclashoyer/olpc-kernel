@@ -61,9 +61,9 @@ static int check_fwfile_format(u8 *data, u32 totlen)
 	} while (!exit);
 
 	if (ret)
-		printk(KERN_ERR "bin file format check FAIL...\n");
+		lbs_pr_err("bin file format check FAIL...\n");
 	else
-		dprintk(1, "bin file format check PASS...\n");
+		lbs_pr_debug(1, "bin file format check PASS...\n");
 
 	return ret;
 }
@@ -85,9 +85,9 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	if ((ret = request_firmware(&priv->firmware, libertas_fw_name,
 				    priv->hotplug_device)) < 0) {
-		printk(KERN_ERR "request_firmware() failed, error code = %#x\n",
+		lbs_pr_err("request_firmware() failed, error code = %#x\n",
 		       ret);
-		printk(KERN_ERR "%s not found in /lib/firmware\n", libertas_fw_name);
+		lbs_pr_err("%s not found in /lib/firmware\n", libertas_fw_name);
 		goto done;
 	}
 
@@ -101,7 +101,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	release_firmware(priv->firmware);
 
 	if (ret) {
-		dprintk(1, "Bootloader in invalid state!\n");
+		lbs_pr_debug(1, "Bootloader in invalid state!\n");
 		ret = -1;
 		goto done;
 	}
@@ -329,23 +329,23 @@ void libertas_free_adapter(wlan_private * priv)
 	ENTER();
 
 	if (!Adapter) {
-		dprintk(1, "Why double free adapter?:)\n");
+		lbs_pr_debug(1, "Why double free adapter?:)\n");
 		return;
 	}
 
-	dprintk(1, "Free Command buffer\n");
+	lbs_pr_debug(1, "Free Command buffer\n");
 	libertas_free_cmd_buffer(priv);
 
-	dprintk(1, "Free CommandTimer\n");
+	lbs_pr_debug(1, "Free CommandTimer\n");
 	del_timer(&Adapter->command_timer);
 
-	dprintk(1, "Free ScanTable\n");
+	lbs_pr_debug(1, "Free ScanTable\n");
 	if (Adapter->ScanTable) {
 		kfree(Adapter->ScanTable);
 		Adapter->ScanTable = NULL;
 	}
 
-	dprintk(1, "Free Adapter\n");
+	lbs_pr_debug(1, "Free Adapter\n");
 
 	/* Free the adapter object itself */
 	kfree(Adapter);
@@ -373,13 +373,13 @@ static void command_timer_fn(unsigned long data)
 	pTempNode = Adapter->CurCmd;
 	cmd = (struct HostCmd_DS_COMMAND *)pTempNode->BufVirtualAddr;
 
-	printk(KERN_INFO "command_timer_fn fired (%x)\n", cmd->Command);
+	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->Command);
 
 	if (!Adapter->fw_ready)
 		return;
 
 	if (pTempNode == NULL) {
-		dprintk(1, "PTempnode Empty\n");
+		lbs_pr_debug(1, "PTempnode Empty\n");
 		return;
 	}
 
@@ -387,7 +387,7 @@ static void command_timer_fn(unsigned long data)
 	Adapter->CurCmd = NULL;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
-	dprintk(1, "Re-sending same command as it timeout...!\n");
+	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(Adapter, pTempNode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);

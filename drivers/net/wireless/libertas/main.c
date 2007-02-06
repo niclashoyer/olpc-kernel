@@ -1056,7 +1056,7 @@ err_kmalloc:
 	return NULL;
 }
 
-void wake_pending_cmdnodes(wlan_private *priv)
+static void wake_pending_cmdnodes(wlan_private *priv)
 {
 	struct CmdCtrlNode *cmdnode;
 	unsigned long flags;

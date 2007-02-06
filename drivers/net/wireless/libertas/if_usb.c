@@ -108,8 +108,6 @@ static int if_usb_probe(struct usb_interface *intf,
 	struct usb_card_rec *usb_cardp;
 	int i;
 
-	ENTER();
-
 	udev = interface_to_usbdev(intf);
 
 	usb_cardp = kzalloc(sizeof(struct usb_card_rec), GFP_KERNEL);
@@ -199,7 +197,6 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	usb_get_dev(udev);
 	usb_set_intfdata(intf, usb_cardp);
-	LEAVE();
 
 	/* 
 	 * return card structure, which can be got back in the 
@@ -212,7 +209,6 @@ dealloc:
 	if_usb_free(usb_cardp);
 
 error:
-	LEAVE();
 	return -ENOMEM;
 }
 
@@ -228,20 +224,12 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	wlan_private *priv = (wlan_private *) cardp->priv;
 	wlan_adapter *Adapter = NULL;
 
-	ENTER();
-
-	/* priv will only be allocated during normal operation,
-	 * but NOT doing a Boot2 firmware update.
-	 */
 	Adapter = priv->adapter;
 
 	/* 
-	 * Update Surprie removed to TRUE  
-	 *  Free all the URB's allocated 
+	 * Update Surprise removed to TRUE  
 	 */
-	if (!Adapter->SurpriseRemoved) {
-		Adapter->SurpriseRemoved = 1;
-	}
+	Adapter->SurpriseRemoved = 1;
 
 	/* card is removed and we can call wlan_remove_card */
 	lbs_dev_dbg(1, &cardp->udev->dev, "call remove card\n");
@@ -253,7 +241,6 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	usb_set_intfdata(intf, NULL);
 	usb_put_dev(interface_to_usbdev(intf));
 
-	LEAVE();
 	return;
 }
 
@@ -363,10 +350,6 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 		goto tx_ret;
 	}
 
-	/* use USB API macro FILL_BULK_URB or API function 
-	 * usb_fill_bulk_urb() used to set the 
-	 * configuration information to send the bulk URB
-	 */
 	usb_fill_bulk_urb(cardp->tx_urb, cardp->udev,
 			  usb_sndbulkpipe(cardp->udev,
 					  cardp->bulk_out_endpointAddr),
@@ -377,7 +360,6 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
 		lbs_dev_dbg(1, &cardp->udev->dev, "usb_submit_urb Failed\n");
-
 		ret = -1;
 	} else {
 		lbs_dev_dbg(2, &cardp->udev->dev, "usb_submit_urb Success\n");
@@ -625,9 +607,8 @@ static void if_usb_receive(struct urb *urb)
 		if (!priv->adapter->CurCmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
 			priv->adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
-		} else {
+		} else 
 			cmdBuf = priv->adapter->CurCmd->BufVirtualAddr;
-		}
 
 		cardp->usb_int_cause |= HIS_CmdUpLdRdy;
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
@@ -686,8 +667,6 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 	u32 tmp;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 
-	ENTER();
-
 	lbs_dev_dbg(1, &cardp->udev->dev,"*** type = %u\n", type);
 	lbs_dev_dbg(1, &cardp->udev->dev,"Size after = %d\n", nb);
 
@@ -716,14 +695,11 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	ENTER();
 
 	*ireg = cardp->usb_int_cause;
 	cardp->usb_int_cause = 0;
 
 	lbs_dev_dbg(1, &cardp->udev->dev,"Int cause is 0x%X\n", *ireg);
-
-	LEAVE();
 
 	return 0;
 }
@@ -984,15 +960,11 @@ static struct usb_driver if_usb_driver = {
  */
 int libertas_sbi_register(void)
 {
-	ENTER();
-
 	/* 
 	 * API registers the Marvell USB driver
 	 * to the USB system
 	 */
 	usb_register(&if_usb_driver);
-
-	LEAVE();
 
 	/* Return success to wlan layer */
 	return 0;
@@ -1004,11 +976,7 @@ int libertas_sbi_register(void)
  */
 void libertas_sbi_unregister(void)
 {
-	ENTER();
-
 	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);
-
-	LEAVE();
 	return;
 }

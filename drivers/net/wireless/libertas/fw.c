@@ -138,13 +138,6 @@ done:
 	return (ret);
 }
 
-/** 
- *  @brief This function allocates buffer for the member of adapter
- *  structure like command buffer and BSSID list.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   0 or -1
- */
 static int wlan_allocate_adapter(wlan_private * priv)
 {
 	u32 ulBufSize;
@@ -178,13 +171,6 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	return 0;
 }
 
-/**
- *  @brief This function initializes the adapter structure
- *  and set default value to the member of adapter.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   n/a
- */
 static void wlan_init_adapter(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
@@ -276,12 +262,6 @@ static void wlan_init_adapter(wlan_private * priv)
 
 static void command_timer_fn(unsigned long data);
 
-/** 
- *  @brief This function initializes firmware
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   0 or -1
- */
 int libertas_init_fw(wlan_private * priv)
 {
 	int ret = -1;
@@ -290,9 +270,8 @@ int libertas_init_fw(wlan_private * priv)
 	ENTER();
 
 	/* Allocate adapter structure */
-	if ((ret = wlan_allocate_adapter(priv)) != 0) {
+	if ((ret = wlan_allocate_adapter(priv)) != 0)
 		goto done;
-	}
 
 	/* init adapter structure */
 	wlan_init_adapter(priv);
@@ -316,17 +295,9 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function frees the structure of adapter
- *    
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   n/a
- */
 void libertas_free_adapter(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
 
 	if (!Adapter) {
 		lbs_pr_debug(1, "Why double free adapter?:)\n");
@@ -350,15 +321,11 @@ void libertas_free_adapter(wlan_private * priv)
 	/* Free the adapter object itself */
 	kfree(Adapter);
 	priv->adapter = NULL;
-	LEAVE();
 }
 
 /** 
- *  @brief This function handles the timeout of command sending.
+ *  This function handles the timeout of command sending.
  *  It will re-send the same command again.
- *  
- *  @param FunctionContext    A pointer to FunctionContext
- *  @return 	   n/a
  */
 static void command_timer_fn(unsigned long data)
 {
@@ -367,8 +334,6 @@ static void command_timer_fn(unsigned long data)
 	struct CmdCtrlNode *pTempNode;
 	struct HostCmd_DS_COMMAND *cmd;
 	unsigned long flags;
-
-	ENTER();
 
 	pTempNode = Adapter->CurCmd;
 	cmd = (struct HostCmd_DS_COMMAND *)pTempNode->BufVirtualAddr;
@@ -392,6 +357,5 @@ static void command_timer_fn(unsigned long data)
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
-	LEAVE();
 	return;
 }

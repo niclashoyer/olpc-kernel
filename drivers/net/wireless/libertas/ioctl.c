@@ -1551,9 +1551,9 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static char * next_param(char * ptr)
 {
-	if (!ptr) return 0;
+	if (!ptr) return NULL;
 	while (*ptr == ' ' || *ptr == '\t') ++ptr;
-	return (*ptr == '\0') ? 0 : ptr;
+	return (*ptr == '\0') ? NULL : ptr;
 }
 
 /**

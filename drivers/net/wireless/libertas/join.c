@@ -1,6 +1,3 @@
-/* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
-/* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
-
 /** 
   *  Functions implementing wlan infrastructure and adhoc join routines,
   *  IOCTL handlers as well as command preperation and response routines
@@ -79,67 +76,40 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 	}
 
 	ret = 0;
-      done:
+done:
 	return ret;
 }
 
-/**
- *  @brief Send Deauth Request
- *
- *  @param priv      A pointer to wlan_private structure
- *  @return          0--success, otherwise fail
- */
 int libertas_send_deauth(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
 
-	ENTER();
-
 	if (Adapter->InfrastructureMode == wlan802_11infrastructure &&
-	    Adapter->MediaConnectStatus == libertas_connected) {
-
+	    Adapter->MediaConnectStatus == libertas_connected)
 		ret = libertas_send_deauthentication(priv);
+	else
+		ret = -ENOTSUPP;
 
-	} else {
-		LEAVE();
-		return -ENOTSUPP;
-	}
-
-	LEAVE();
 	return ret;
 }
 
-/**
- *  @brief Stop Adhoc Network
- *
- *  @param priv         A pointer to wlan_private structure
- *  @return             0 --success, otherwise fail
- */
 int libertas_do_adhocstop_ioctl(wlan_private * priv)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
 
-	ENTER();
-
 	if (Adapter->InfrastructureMode == wlan802_11ibss &&
-	    Adapter->MediaConnectStatus == libertas_connected) {
-
+	    Adapter->MediaConnectStatus == libertas_connected)
 		ret = libertas_stop_adhoc_network(priv);
+	else 
+		ret = -ENOTSUPP;
 
-	} else {
-		LEAVE();
-		return -ENOTSUPP;
-	}
-
-	LEAVE();
-
-	return 0;
+	return ret;
 }
 
 /**
- *  @brief Associated to a specific BSS discovered in a scan
+ *  @brief Associate to a specific BSS discovered in a scan
  *
  *  @param priv      A pointer to wlan_private structure
  *  @param pBSSDesc  Pointer to the BSS descriptor to associate with.
@@ -163,11 +133,11 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 	}
 
 	/* set preamble to firmware */
-	if (Adapter->capInfo.ShortPreamble && pBSSDesc->Cap.ShortPreamble) {
+	if (Adapter->capInfo.ShortPreamble && pBSSDesc->Cap.ShortPreamble)
 		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
-	} else {
+	else 
 		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
-	}
+
 	libertas_set_radio_control(priv);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_ASSOCIATE,
@@ -189,8 +159,6 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
 
-	ENTER();
-
 	Adapter->AdhocCreate = 1;
 
 	if (!Adapter->capInfo.ShortPreamble) {
@@ -211,7 +179,6 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_START,
 				    0, HostCmd_OPTION_WAITFORRSP, 0, AdhocSSID);
 
-	LEAVE();
 	return ret;
 }
 
@@ -228,8 +195,6 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 {
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
-
-	ENTER();
 
 	lbs_pr_debug(1, "libertas_join_adhoc_network: CurBss.ssid =%s\n",
 	       Adapter->CurBssParams.ssid.Ssid);
@@ -274,16 +239,9 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 				    0, HostCmd_OPTION_WAITFORRSP,
 				    OID_802_11_SSID, pBSSDesc);
 
-	LEAVE();
 	return ret;
 }
 
-/**
- *  @brief Stop the Adhoc Network
- *
- *  @param priv      A pointer to wlan_private structure
- *  @return          0--success, -1--fail
- */
 int libertas_stop_adhoc_network(wlan_private * priv)
 {
 	return libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_STOP,
@@ -406,8 +364,6 @@ int libertas_idle_on(wlan_private * priv)
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
 
-	ENTER();
-
 	if (Adapter->MediaConnectStatus == libertas_connected) {
 		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
 			lbs_pr_debug(1, "Previous SSID = %s\n",
@@ -425,7 +381,6 @@ int libertas_idle_on(wlan_private * priv)
 
 	lbs_pr_debug(1, "\nwlanidle is on");
 
-	LEAVE();
 	return ret;
 }
 
@@ -461,13 +416,6 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	return 0;
 }
 
-/**
- *  @brief This function prepares command of deauthenticat.
- *
- *  @param priv     A pointer to wlan_private structure
- *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
- *  @return         0 or -1
- */
 int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *cmd)
 {
@@ -493,14 +441,6 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 	return 0;
 }
 
-/**
- *  @brief This function prepares command of association.
- *
- *  @param priv      A pointer to wlan_private structure
- *  @param cmd       A pointer to HostCmd_DS_COMMAND structure
- *  @param pdata_buf Void cast of BSSDescriptor_t from the scan table to assoc
- *  @return          0 or -1
- */
 int libertas_cmd_80211_associate(wlan_private * priv,
 			      struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
 {
@@ -635,14 +575,6 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	return ret;
 }
 
-/**
- *  @brief This function prepares command of ad_hoc_start.
- *
- *  @param priv     A pointer to wlan_private structure
- *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
- *  @param pssid    A pointer to WLAN_802_11_SSID structure
- *  @return         0 or -1
- */
 int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, void *pssid)
 {
@@ -789,18 +721,11 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	memcpy(&adhs->Cap, &TmpCap, sizeof(u16));
 
 	ret = 0;
-      done:
+done:
 	LEAVE();
 	return ret;
 }
 
-/**
- *  @brief This function prepares command of ad_hoc_stop.
- *
- *  @param priv     A pointer to wlan_private structure
- *  @param cmd      A pointer to HostCmd_DS_COMMAND structure
- *  @return         0 or -1
- */
 int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
 {
@@ -810,15 +735,6 @@ int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 	return 0;
 }
 
-/**
- *  @brief This function prepares command of ad_hoc_join.
- *
- *  @param priv      A pointer to wlan_private structure
- *  @param cmd       A pointer to HostCmd_DS_COMMAND structure
- *  @param pdata_buf Void cast of BSSDescriptor_t from the scan table to join
- *
- *  @return          0 or -1
- */
 int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd, void *pdata_buf)
 {
@@ -961,26 +877,6 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	return ret;
 }
 
-/**
- *  @brief This function handles the command response of authenticate
- *
- *  @param priv    A pointer to wlan_private structure
- *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        0 or -1
- */
-int libertas_ret_80211_authenticate(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *resp)
-{
-	return 0;
-}
-
-/**
- *  @brief This function handles the command response of associate
- *
- *  @param priv    A pointer to wlan_private structure
- *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        0 or -1
- */
 int libertas_ret_80211_associate(wlan_private * priv,
 			      struct HostCmd_DS_COMMAND *resp)
 {
@@ -1054,13 +950,6 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	return ret;
 }
 
-/**
- *  @brief This function handles the command response of disassociate
- *
- *  @param priv    A pointer to wlan_private structure
- *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        0 or -1
- */
 int libertas_ret_80211_disassociate(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
@@ -1072,13 +961,6 @@ int libertas_ret_80211_disassociate(wlan_private * priv,
 	return 0;
 }
 
-/**
- *  @brief This function handles the command response of ad_hoc_start
- *
- *  @param priv    A pointer to wlan_private structure
- *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        0 or -1
- */
 int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *resp)
 {
@@ -1165,13 +1047,6 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	return ret;
 }
 
-/**
- *  @brief This function handles the command response of ad_hoc_stop
- *
- *  @param priv    A pointer to wlan_private structure
- *  @param resp    A pointer to HostCmd_DS_COMMAND
- *  @return        0 or -1
- */
 int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {

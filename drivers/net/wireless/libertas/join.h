@@ -34,8 +34,6 @@ extern int libertas_cmd_80211_associate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *cmd,
 				     void *pdata_buf);
 
-extern int libertas_ret_80211_authenticate(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *resp);
 extern int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp);
 extern int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,

@@ -752,7 +752,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case HostCmd_RET_802_11_AUTHENTICATE:
-		ret = libertas_ret_80211_authenticate(priv, resp);
 		break;
 
 	case HostCmd_RET_802_11_STAT:

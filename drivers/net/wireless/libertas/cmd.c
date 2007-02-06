@@ -40,13 +40,6 @@ static u8 Is_Command_Allowed_In_PS(u16 Command)
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of get_hw_spec.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param cmd	   A pointer to HostCmd_DS_COMMAND structure
- *  @return 	   0 or -1
- */
 static int wlan_cmd_hw_spec(wlan_private * priv, struct HostCmd_DS_COMMAND *cmd)
 {
 	struct HostCmd_DS_GET_HW_SPEC *hwspec = &cmd->params.hwspec;
@@ -62,14 +55,6 @@ static int wlan_cmd_hw_spec(wlan_private * priv, struct HostCmd_DS_COMMAND *cmd)
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of ps_mode.
- *  
- *  @param priv    	A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 	the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *cmd,
 				   u16 cmd_action)
@@ -116,15 +101,6 @@ static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of inactivity_timeout.
- *  
- *  @param priv    	A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   Action: GET SET
- *  @param pdata_buf 	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_inactivity_timeout(wlan_private * priv,
 					      struct HostCmd_DS_COMMAND *cmd,
 					      u16 cmd_action, void *pdata_buf)
@@ -147,14 +123,6 @@ static int wlan_cmd_802_11_inactivity_timeout(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of sleep_params.
- *  
- *  @param priv    		A pointer to wlan_private structure
- *  @param cmd	   		A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 		the action: GET or SET
- *  @return 	   		0 or -1
- */
 static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *cmd,
 					u16 cmd_action)
@@ -187,14 +155,6 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of set_wep.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_oid   OID: ADD_WEP KEY or REMOVE_WEP KEY
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_set_wep(wlan_private * priv,
                                    struct HostCmd_DS_COMMAND *cmd,
                                    u32 cmd_act,
@@ -271,14 +231,6 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function prepares command of enable_rsn.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 	the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *cmd,
 				      u16 cmd_action)
@@ -327,16 +279,6 @@ static void set_one_wpa_key(struct MrvlIEtype_KeyParamSet * pKeyParamSet,
 	                                        + sizeof(pKeyParamSet->Key));
 }
 
-/** 
- *  @brief This function prepares command of key_material.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 	the action: GET or SET
- *  @param cmd_oid	OID: ENABLE or DISABLE
- *  @param pdata_buf    A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_key_material(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *cmd,
 					u16 cmd_action,
@@ -385,14 +327,6 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function prepares command of reset.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action 	the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_reset(wlan_private * priv,
 				 struct HostCmd_DS_COMMAND *cmd, int cmd_action)
 {
@@ -406,13 +340,6 @@ static int wlan_cmd_802_11_reset(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of get_log.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_get_log(wlan_private * priv,
 				   struct HostCmd_DS_COMMAND *cmd)
 {
@@ -424,13 +351,6 @@ static int wlan_cmd_802_11_get_log(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of get_stat.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_get_stat(wlan_private * priv,
 				    struct HostCmd_DS_COMMAND *cmd)
 {
@@ -442,16 +362,6 @@ static int wlan_cmd_802_11_get_stat(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of snmp_mib.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param cmd_oid   	the OID of SNMP MIB
- *  @param pdata_buf	the pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 				    struct HostCmd_DS_COMMAND *cmd,
 				    int cmd_action,
@@ -581,14 +491,6 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of radio_control.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 					 struct HostCmd_DS_COMMAND *cmd,
 					 int cmd_action)
@@ -630,15 +532,6 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rf_tx_power.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *cmd,
 				       u16 cmd_action, void *pdata_buf)
@@ -684,15 +577,6 @@ static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rf_antenna.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_rf_antenna(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *cmd,
 				      u16 cmd_action, void *pdata_buf)
@@ -714,14 +598,6 @@ static int wlan_cmd_802_11_rf_antenna(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rate_adapt_rateset.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 					      struct HostCmd_DS_COMMAND *cmd,
 					      u16 cmd_action)
@@ -745,14 +621,6 @@ static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rate_adapt_rateset.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_data_rate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *cmd,
 				     u16 cmd_action)
@@ -785,14 +653,6 @@ static int wlan_cmd_802_11_data_rate(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of mac_multicast_adr.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_mac_multicast_adr(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *cmd,
 				      u16 cmd_action)
@@ -814,15 +674,6 @@ static int wlan_cmd_mac_multicast_adr(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rf_channel.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_rf_channel(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *cmd,
 				      int option, void *pdata_buf)
@@ -842,13 +693,6 @@ static int wlan_cmd_802_11_rf_channel(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of rssi.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_rssi(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
 {
@@ -870,15 +714,6 @@ static int wlan_cmd_802_11_rssi(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of reg_access.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_reg_access(wlan_private * priv,
 			       struct HostCmd_DS_COMMAND *CmdPtr,
 			       u8 cmd_action, void *pdata_buf)
@@ -955,14 +790,6 @@ static int wlan_cmd_reg_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of mac_address.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_mac_address(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *cmd,
 				       u16 cmd_action)
@@ -986,15 +813,6 @@ static int wlan_cmd_802_11_mac_address(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of eeprom_access.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: GET or SET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
 					 struct HostCmd_DS_COMMAND *cmd,
 					 int cmd_action, void *pdata_buf)
@@ -1017,15 +835,6 @@ static int wlan_cmd_802_11_eeprom_access(wlan_private * priv,
 	return 0;
 }
 
-/**
- *  @brief This function prepares command of BT access.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: ADD, DEL, RESET, or LIST
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_bt_access(wlan_private * priv,
 			       struct HostCmd_DS_COMMAND *cmd,
 			       u16 cmd_action, void *pdata_buf)
@@ -1059,15 +868,6 @@ static int wlan_cmd_bt_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of FWT access.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: ADD, DEL, LOOKUP, LIST, LIST_ROUTE, LIST_NEIGHBOR, or RESET
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_fwt_access(wlan_private * priv,
 			       struct HostCmd_DS_COMMAND *cmd,
 			       u16 cmd_action, void *pdata_buf)
@@ -1090,15 +890,6 @@ static int wlan_cmd_fwt_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function prepares command of MESH access.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd	   	A pointer to HostCmd_DS_COMMAND structure
- *  @param cmd_action   the action: TTL is the only currently supported command
- *  @param pdata_buf	A pointer to data buffer
- *  @return 	   	0 or -1
- */
 static int wlan_cmd_mesh_access(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd,
 				u16 cmd_action, void *pdata_buf)
@@ -1121,14 +912,6 @@ static int wlan_cmd_mesh_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function queues the command to cmd list.
- *  
- *  @param Adapter	A pointer to wlan_adapter structure
- *  @param CmdNode   	A pointer to CmdCtrlNode structure
- *  @param addtail	specify if the cmd needs to be queued in the header or tail
- *  @return 	   	n/a
- */
 void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail)
 {
 	unsigned long flags;
@@ -1181,14 +964,6 @@ done:
  * endian and therefore all the comparissions will fail.
  * For now - we are not performing the endian conversion the second time - but
  * for PS and DEEP_SLEEP we need to worry
- */
-
-/** 
- *  @brief This function downloads the command to firmware.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param CmdNode   	A pointer to CmdCtrlNode structure
- *  @return 	   	0 or -1
  */
 static int DownloadCommandToStation(wlan_private * priv,
 				    struct CmdCtrlNode *CmdNode)
@@ -1270,13 +1045,6 @@ static int DownloadCommandToStation(wlan_private * priv,
 	return ret;
 }
 
-/** 
- *  @brief This function prepares command of mac_control.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd		A pointer to HostCmd_DS_COMMAND structure
- *  @return 		0 or -1
- */
 static int wlan_cmd_mac_control(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *cmd)
 {
@@ -1297,12 +1065,8 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 }
 
 /** 
- *  @brief This function inserts command node to CmdFreeQ
+ *  This function inserts command node to CmdFreeQ
  *  after cleans it. Requires Adapter->driver_lock held.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @param pTempCmd	A pointer to CmdCtrlNode structure
- *  @return 		n/a
  */
 void __libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pTempCmd)
 {
@@ -1326,12 +1090,6 @@ void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct CmdCtrlNode *pT
 	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
 }
 
-/** 
- *  @brief This function sets radio control.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @return 		0 or -1
- */
 int libertas_set_radio_control(wlan_private * priv)
 {
 	int ret = 0;
@@ -1350,12 +1108,6 @@ int libertas_set_radio_control(wlan_private * priv)
 	return ret;
 }
 
-/** 
- *  @brief This function sets packet filter.
- *  
- *  @param priv		A pointer to wlan_private structure
- *  @return 		0 or -1
- */
 int libertas_set_mac_packet_filter(wlan_private * priv)
 {
 	int ret = 0;
@@ -2053,13 +1805,6 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function sends customized event to application.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @para str	   A pointer to event string
- *  @return 	   n/a
- */
 void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str)
 {
 	union iwreq_data iwrq;
@@ -2086,14 +1831,6 @@ void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str)
 	return;
 }
 
-/** 
- *  @brief This function sends sleep confirm command to firmware.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param cmdptr  A pointer to the command
- *  @param size	   the size of command
- *  @return 	   0 or -1
- */
 static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 {
 	unsigned long flags;
@@ -2137,13 +1874,6 @@ static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 	return ret;
 }
 
-/** 
- *  @brief This function sends Enter_PS command to firmware.
- *  
- *  @param priv    	A pointer to wlan_private structure
- *  @param wait_option	wait response or not
- *  @return 	   	n/a 
- */
 void libertas_ps_sleep(wlan_private * priv, int wait_option)
 {
 

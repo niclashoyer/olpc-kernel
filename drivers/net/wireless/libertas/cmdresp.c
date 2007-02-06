@@ -108,8 +108,6 @@ static void HandleMICFailureEvent(wlan_private * priv, u32 event)
 {
 	char buf[50];
 
-	ENTER();
-
 	memset(buf, 0, sizeof(buf));
 
 	sprintf(buf, "%s", "MLME-MICHAELMICFAILURE.indication ");
@@ -121,18 +119,8 @@ static void HandleMICFailureEvent(wlan_private * priv, u32 event)
 	}
 
 	libertas_send_iwevcustom_event(priv, buf);
-
-	LEAVE();
 }
 
-/** 
- *  @brief This function handles the command response of reg_access
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param type	   the type of reg access (MAC, BBP or RF)
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_reg_access(wlan_private * priv,
 			       u16 type, struct HostCmd_DS_COMMAND *resp)
 {
@@ -187,13 +175,6 @@ static int wlan_ret_reg_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of get_hw_spec
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_get_hw_spec(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
@@ -258,13 +239,6 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 	return ret;
 }
 
-/** 
- *  @brief This function handles the command response of sleep_params
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp)
 {
@@ -287,13 +261,6 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of statistics
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_stat(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
@@ -309,13 +276,6 @@ static int wlan_ret_802_11_stat(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of snmp_mib
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 				    struct HostCmd_DS_COMMAND *resp)
 {
@@ -362,13 +322,6 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of key_material
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_key_material(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *resp)
 {
@@ -424,13 +377,6 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of mac_address
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_mac_address(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *resp)
 {
@@ -445,13 +391,6 @@ static int wlan_ret_802_11_mac_address(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of rf_tx_power
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 				       struct HostCmd_DS_COMMAND *resp)
 {
@@ -468,13 +407,6 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of rf_antenna
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *resp)
 {
@@ -496,13 +428,6 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of rate_adapt_rateset
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 					      struct HostCmd_DS_COMMAND *resp)
 {
@@ -522,13 +447,6 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of data_rate
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_data_rate(wlan_private * priv,
 				     struct HostCmd_DS_COMMAND *resp)
 {
@@ -552,13 +470,6 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of rf_channel
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 				      struct HostCmd_DS_COMMAND *resp)
 {
@@ -583,13 +494,6 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of rssi
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_rssi(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp)
 {
@@ -619,13 +523,6 @@ static int wlan_ret_802_11_rssi(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of eeprom_access
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 				  struct HostCmd_DS_COMMAND *resp)
 {
@@ -651,13 +548,6 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response of get_log
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param resp	   A pointer to HostCmd_DS_COMMAND
- *  @return 	   0 or -1
- */
 static int wlan_ret_get_log(wlan_private * priv,
 			    struct HostCmd_DS_COMMAND *resp)
 {
@@ -675,12 +565,6 @@ static int wlan_ret_get_log(wlan_private * priv,
 	return 0;
 }
 
-/** 
- *  @brief This function handles the command response
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   0 or -1
- */
 int libertas_process_rx_command(wlan_private * priv)
 {
 	u16 RespCmd;
@@ -1028,12 +912,6 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function handles events generated by firmware
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   0 or -1
- */
 int libertas_process_event(wlan_private * priv)
 {
 	int ret = 0;
@@ -1094,18 +972,6 @@ int libertas_process_event(wlan_private * priv)
 			       "EVENT: In FULL POWER mode - ignore PS AWAKE\n");
 			break;
 		}
-#if 0
-		Adapter->TxLockFlag = 0;
-		if (libertas_check_last_packet_indication(priv)) {
-			if (Adapter->gen_null_pkg) {
-				libertas_send_null_packet(priv,
-					       MRVDRV_TxPD_POWER_MGMT_NULL_PACKET
-					       |
-					       MRVDRV_TxPD_POWER_MGMT_LAST_PACKET);
-				Adapter->TxLockFlag = 1;
-			}
-		}
-#endif
 
 		Adapter->PSState = PS_STATE_AWAKE;
 

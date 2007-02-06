@@ -2382,14 +2382,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}
 		break;
 
-	case WLAN_SETCONF_GETCONF:
-		lbs_pr_debug(1, "The WLAN_SETCONF_GETCONF=0x%x is %d\n",
-		       WLAN_SETCONF_GETCONF, *(u8 *) req->ifr_data);
-		switch (*(u8 *) req->ifr_data) {
-
-		}
-		break;
-
 	case WLAN_SETNONE_GETONEINT:
 		switch ((int)req->ifr_data) {
 		case WLANGETBCNAVG:

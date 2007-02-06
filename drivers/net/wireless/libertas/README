@@ -312,12 +312,6 @@ deauth
 
 	Note: This command is available only when STA is connected.
 
-reasso-on                  
-	This command is used to enable re-association function in dirver.
-
-reasso-off                  
-	This command is used to disable re-association function in driver
-
 adhocstop                 
 	This command is used to stop beacon transmission from the station and 
 	go into idle state in ad-hoc mode.

@@ -2072,12 +2072,11 @@ void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str)
 
 	snprintf(buf, sizeof(buf) - 1, "%s", str);
 
-	iwrq.data.pointer = buf;
 	iwrq.data.length = strlen(buf) + 1 + IW_EV_LCP_LEN;
 
 	/* Send Event to upper layer */
 	lbs_pr_debug(1, "Event Indication string = %s\n",
-	       (char *)iwrq.data.pointer);
+	       (char *)buf);
 	lbs_pr_debug(1, "Event Indication String Length = %d\n", iwrq.data.length);
 
 	lbs_pr_debug(1, "Sending wireless event IWEVCUSTOM for %s\n", str);

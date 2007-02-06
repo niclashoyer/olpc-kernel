@@ -1749,7 +1749,7 @@ out:
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0--success, otherwise--fail
  */
-int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
+static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_freq *fwrq, char *extra)
 {
 	int ret = 0;
@@ -1871,7 +1871,7 @@ u8 libertas_data_rate_to_index(u32 rate)
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
+static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -1934,7 +1934,7 @@ int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
+static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -1963,7 +1963,7 @@ int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_set_mode(struct net_device *dev,
+static int wlan_set_mode(struct net_device *dev,
 		  struct iw_request_info *info, u32 * uwrq, char *extra)
 {
 	int ret = 0;
@@ -2748,7 +2748,7 @@ static int wlan_get_auth(struct net_device *dev,
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
+static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_param *vwrq, char *extra)
 {
 	int ret = 0;
@@ -2798,7 +2798,7 @@ int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
  *  @param extra		A pointer to extra data buf
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
+static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -2847,7 +2847,7 @@ int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
  *  @param extra        A pointer to extra data buf
  *  @return             0--success, otherwise--fail
  */
-int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
+static int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
@@ -2921,7 +2921,7 @@ out:
  *  @param extra        A pointer to extra data buf
  *  @return             0 --success, otherwise fail
  */
-int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
+static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 		 struct sockaddr *awrq, char *extra)
 {
 	wlan_private *priv = dev->priv;

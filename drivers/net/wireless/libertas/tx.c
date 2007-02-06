@@ -238,55 +238,6 @@ done:
 	return ret;
 }
 
-#if 0
-/** 
- *  @brief This function tells firmware to send a NULL data packet.
- *  
- *  @param priv     A pointer to wlan_private structure
- *  @param pwr_mgmt indicate if power management bit should be 0 or 1
- *  @return 	    n/a
- */
-int libertas_send_null_packet(wlan_private * priv, u8 pwr_mgmt)
-{
-	wlan_adapter *adapter = priv->adapter;
-	struct txpd txpd;
-	int ret = 0;
-	u8 *ptr = priv->adapter->TmpTxBuf;
-
-	ENTER();
-
-	if (priv->adapter->SurpriseRemoved) {
-		ret = -1;
-		goto done;
-	}
-
-	if (priv->adapter->MediaConnectStatus == libertas_disconnected) {
-		ret = -1;
-		goto done;
-	}
-
-	memset(&txpd, 0, sizeof(struct txpd));
-
-	txpd.tx_control = adapter->PktTxCtrl;
-	txpd.PowerMgmt = pwr_mgmt;
-	txpd.tx_packet_location = sizeof(struct txpd);
-
-	memcpy(ptr, &txpd, sizeof(struct txpd));
-
-	ret = libertas_sbi_host_to_card(priv, MVMS_DAT,
-			       priv->adapter->TmpTxBuf, sizeof(struct txpd));
-
-	if (ret != 0) {
-		lbs_pr_debug(1, "TX Error: libertas_send_null_packet failed!\n");
-		goto done;
-	}
-
-done:
-	LEAVE();
-	return ret;
-}
-#endif
-
 /** 
  *  @brief This function sends to the host the last transmitted packet,
  *  filling the radiotap headers with transmission information.

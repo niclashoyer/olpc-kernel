@@ -32,8 +32,6 @@
 #define WLAN_SUBCMD_FWT_RESET			14
 
 #define WLANGETLOG                  	(WLANIOCTL + 9)
-#define WLAN_SETCONF_GETCONF		(WLANIOCTL + 10)
-
 #define GETLOG_BUFSIZE  300
 
 #define WLANSCAN_TYPE			(WLANIOCTL + 11)

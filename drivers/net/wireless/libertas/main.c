@@ -318,12 +318,6 @@ static int wlan_open(struct net_device *dev)
 	return 0;
 }
 
-/** 
- *  @brief This function closes the network device
- *  
- *  @param dev     A pointer to net_device structure
- *  @return 	   0
- */
 static int wlan_dev_close(struct net_device *dev)
 {
 	wlan_private *priv = dev->priv;
@@ -484,13 +478,6 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 }
 #endif				/* ENABLE_PM */
 
-/** 
- *  @brief This function handles packet transmission
- *  
- *  @param skb     A pointer to sk_buff structure
- *  @param dev     A pointer to net_device structure
- *  @return 	   0 or -1
- */
 static int wlan_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
 	int ret = 0;
@@ -537,13 +524,6 @@ static int wlan_pre_start_xmit(struct sk_buff *skb, struct net_device *dev) {
 	return wlan_hard_start_xmit(skb, dev);
 }
 
-/** 
- *  @brief This function handles the timeout of packet
- *  transmission
- *  
- *  @param dev     A pointer to net_device structure
- *  @return 	   n/a
- */
 static void wlan_tx_timeout(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv;
@@ -582,13 +562,6 @@ static struct net_device_stats *wlan_get_stats(struct net_device *dev)
 	return &priv->stats;
 }
 
-/** 
- *  @brief This function sets the MAC address to firmware.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param pRxPD   A pointer to RxPD structure of received packet
- *  @return 	   0 or -1
- */
 static int wlan_set_mac_address(struct net_device *dev, void *addr)
 {
 	int ret = 0;
@@ -620,7 +593,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	memcpy(dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 	memcpy(((wlan_private *) dev->priv)->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
 
-      done:
+done:
 	LEAVE();
 	return ret;
 }
@@ -640,12 +613,6 @@ static int wlan_copy_multicast_address(wlan_adapter * Adapter,
 
 }
 
-/** 
- *  @brief This function sets multicast addresses to firmware
- *  
- *  @param dev     A pointer to net_device structure
- *  @return 	   n/a
- */
 static void wlan_set_multicast_list(struct net_device *dev)
 {
 	wlan_private *priv = dev->priv;
@@ -1070,12 +1037,6 @@ static void wake_pending_cmdnodes(wlan_private *priv)
 }
 
 
-/** 
- *  @brief This function removes the card.
- *  
- *  @param priv    A pointer to card
- *  @return 	   0
- */
 int wlan_remove_card(void *card)
 {
 	wlan_private *priv = libertas_sbi_get_priv(card);
@@ -1189,14 +1150,6 @@ struct chan_freq_power *libertas_get_region_cfp_table(u8 region, u8 band, int *c
 	return NULL;
 }
 
-/** 
- *  @brief This function sets region table. 
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @param region  The region code
- *  @param band	   The band
- *  @return 	   0 or -1
- */
 int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 {
 	wlan_adapter *Adapter = priv->adapter;
@@ -1257,12 +1210,6 @@ void libertas_interrupt(struct net_device *dev)
 	LEAVE();
 }
 
-/** 
- *  @brief This function initializes module.
- *  
- *  @param	   n/a    A pointer to wlan_private structure
- *  @return 	   0 or -1
- */
 static int wlan_init_module(void)
 {
 	int ret = 0;
@@ -1286,12 +1233,6 @@ done:
 	return ret;
 }
 
-/** 
- *  @brief This function cleans module
- *  
- *  @param priv    n/a
- *  @return 	   n/a
- */
 static void wlan_cleanup_module(void)
 {
 	int i;

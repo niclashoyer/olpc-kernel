@@ -191,7 +191,7 @@ static u8 *default_fw_name = "usb8388.bin";
 /**
  * @brief Get function for sysfs attribute libertas_mpp 
  */
-ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
+static ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
 	struct HostCmd_DS_MESH_ACCESS mesh_access;
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
@@ -206,7 +206,7 @@ ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
 /**
  * @brief Set function for sysfs attribute libertas_mpp 
  */
-ssize_t libertas_mpp_set(struct class_device * dev, const char * buf, 
+static ssize_t libertas_mpp_set(struct class_device * dev, const char * buf, 
 		size_t count) { 
 	struct HostCmd_DS_MESH_ACCESS mesh_access;
 

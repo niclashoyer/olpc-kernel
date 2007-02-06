@@ -2149,11 +2149,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}		/* End of switch */
 		break;
 
-	case WLAN_SETWORDCHAR_GETNONE:
-		switch (wrq->u.data.flags) {
-		}
-		break;
-
 	case WLANSETWPAIE:
 		ret = wlan_setwpaie_ioctl(priv, req);
 		break;
@@ -2448,17 +2443,6 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		}
 
-		break;
-
-	case WLAN_SETTENCHAR_GETNONE:
-		switch ((int)wrq->u.data.flags) {
-
-		}
-		break;
-
-	case WLAN_SETNONE_GETTENCHAR:
-		switch ((int)wrq->u.data.flags) {
-		}
 		break;
 
 	case WLANGETLOG:

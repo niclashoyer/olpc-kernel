@@ -1534,11 +1534,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | 128,
 	 "getadhocstatus"},
 	{
-	 WLAN_SETWORDCHAR_GETNONE,
-	 IW_PRIV_TYPE_CHAR | 32,
-	 IW_PRIV_TYPE_NONE,
-	 ""},
-	{
 	 WLAN_SETNONE_GETWORDCHAR,
 	 IW_PRIV_TYPE_NONE,
 	 IW_PRIV_TYPE_CHAR | 128,
@@ -1548,16 +1543,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 IW_PRIV_TYPE_CHAR | IW_PRIV_SIZE_FIXED | 24,
 	 IW_PRIV_TYPE_NONE,
 	 "setwpaie"},
-	{
-	 WLAN_SETTENCHAR_GETNONE,
-	 IW_PRIV_TYPE_CHAR | 10,
-	 IW_PRIV_TYPE_NONE,
-	 ""},
-	{
-	 WLAN_SETNONE_GETTENCHAR,
-	 IW_PRIV_TYPE_NONE,
-	 IW_PRIV_TYPE_CHAR | 10,
-	 ""},
 	{
 	 WLANGETLOG,
 	 IW_PRIV_TYPE_NONE,

@@ -218,7 +218,7 @@ out_unlock:
 	return count;
 }
 
-int libertas_parse_chan(char *buf, size_t count,
+static int libertas_parse_chan(char *buf, size_t count,
 			struct wlan_ioctl_user_scan_cfg *scan_cfg, int dur)
 {
 	char *start, *end, *hold, *str;
@@ -409,7 +409,7 @@ out_unlock:
 	return count;
 }
 
-int libertas_event_initcmd(wlan_private *priv, void **response_buf,
+static int libertas_event_initcmd(wlan_private *priv, void **response_buf,
 			struct CmdCtrlNode **cmdnode,
 			struct HostCmd_DS_COMMAND **cmd)
 {
@@ -505,7 +505,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-u16 libertas_get_events_bitmap(wlan_private *priv)
+static u16 libertas_get_events_bitmap(wlan_private *priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct CmdCtrlNode *pCmdNode;

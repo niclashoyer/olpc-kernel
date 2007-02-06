@@ -1159,7 +1159,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		/* Clean up and Put current command back to CmdFreeQ */
 		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
 		Adapter->nr_cmd_pending--;
-		WARN_ON(Adapter->nr_cmd_pending > 32);
+		WARN_ON(Adapter->nr_cmd_pending > 128);
 		Adapter->CurCmd = NULL;
 	}
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);

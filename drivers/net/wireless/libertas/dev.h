@@ -316,7 +316,6 @@ struct _wlan_adapter {
 	/** Tx-related variables (for single packet tx) */
 	struct sk_buff *CurrentTxSkb;
 	u16 TxLockFlag;
-	u16 gen_null_pkg;
 
 	/** NIC Operation characteristics */
 	u16 CurrentPacketFilter;

@@ -48,7 +48,7 @@ static struct chan_freq_power channel_freq_power_UN_BG[] = {
  *  @param region     region string
  *  @return 	      region id
 */
-static u8 wlan_region_2_code(s8 * region)
+static u8 wlan_region_2_code(u8 * region)
 {
 	u8 i;
 	u8 size = sizeof(region_code_mapping)/
@@ -373,7 +373,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	   6. Others
 	 */
 
-	lbs_dbg_hex("CountryInfo:", (s8 *) countryinfo, 30);
+	lbs_dbg_hex("CountryInfo:", (u8 *) countryinfo, 30);
 
 	if ((*(countryinfo->countrycode)) == 0
 	    || (countryinfo->len <= COUNTRY_CODE_LEN)) {
@@ -443,7 +443,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	parsed_region_chan->nr_chan = idx;
 
 	lbs_pr_debug(1, "nrchan=%x\n", parsed_region_chan->nr_chan);
-	lbs_dbg_hex("11D:parsed_region_chan:", (s8 *) parsed_region_chan,
+	lbs_dbg_hex("11D:parsed_region_chan:", (u8 *) parsed_region_chan,
 		2 + COUNTRY_CODE_LEN + sizeof(struct parsed_region_chan_11d) * idx);
 
 	LEAVE();

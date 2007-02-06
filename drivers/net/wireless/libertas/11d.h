@@ -74,7 +74,7 @@ struct parsed_region_chan_11d {
 } __attribute__ ((packed));
 
 struct region_code_mapping {
-	s8 region[COUNTRY_CODE_LEN];
+	u8 region[COUNTRY_CODE_LEN];
 	u8 code;
 };
 

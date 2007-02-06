@@ -350,10 +350,6 @@ wlanidle-on
 	Note: This command is available only when STA is connected.
 
 
-
-getcis
-	This command is used to read the Card Info Structure Table.
-	
 getlog
 	This command is used to get the 802.11 statistics available in the 
 		station.

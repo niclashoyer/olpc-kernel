@@ -150,12 +150,6 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 	return cfp;
 }
 
-/** 
- *  @brief Update Current Channel 
- *   
- *  @param priv 		A pointer to wlan_private structure
- *  @return 	   		0--success, -1--fail
- */
 static int UpdateCurrentChannel(wlan_private * priv)
 {
 	int ret;
@@ -173,13 +167,6 @@ static int UpdateCurrentChannel(wlan_private * priv)
 	return ret;
 }
 
-/** 
- *  @brief Set Current Channel 
- *   
- *  @param priv 		A pointer to wlan_private structure
- *  @param channel		The channel to be set. 
- *  @return 	   		0--success, -1--fail
- */
 static int SetCurrentChannel(wlan_private * priv, int channel)
 {
 	lbs_pr_debug(1, "Set Channel = %d\n", channel);
@@ -192,13 +179,6 @@ static int SetCurrentChannel(wlan_private * priv, int channel)
 				      HostCmd_OPTION_WAITFORRSP, 0, &channel));
 }
 
-/** 
- *  @brief Change Adhoc Channel
- *   
- *  @param priv 		A pointer to wlan_private structure
- *  @param channel		The channel to be set. 
- *  @return 	   		0--success, -1--fail
- */
 static int ChangeAdhocChannel(wlan_private * priv, int channel)
 {
 	int ret = 0;
@@ -357,15 +337,6 @@ static int get_active_data_rates(wlan_adapter * Adapter,
 	return k;
 }
 
-/** 
- *  @brief Get protocol name 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_name(struct net_device *dev, struct iw_request_info *info,
 			 char *cwrq, char *extra)
 {
@@ -397,15 +368,6 @@ static int wlan_get_name(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Get frequency
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param fwrq 		A pointer to iw_freq structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_freq *fwrq, char *extra)
 {
@@ -434,15 +396,6 @@ static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Get current BSSID
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param awrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_wap(struct net_device *dev, struct iw_request_info *info,
 			struct sockaddr *awrq, char *extra)
 {
@@ -462,15 +415,6 @@ static int wlan_get_wap(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Set Adapter Node Name
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra)
 {
@@ -496,15 +440,6 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Get Adapter Node Name
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra)
 {
@@ -536,15 +471,6 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Set RTS threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 			struct iw_param *vwrq, char *extra)
 {
@@ -571,15 +497,6 @@ static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }
 
-/** 
- *  @brief Get RTS threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 			struct iw_param *vwrq, char *extra)
 {
@@ -607,15 +524,6 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Set Fragment threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra)
 {
@@ -642,15 +550,6 @@ static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }
 
-/** 
- *  @brief Get Fragment threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_param *vwrq, char *extra)
 {
@@ -679,15 +578,6 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }
 
-/** 
- *  @brief Get Wlan Mode
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_mode(struct net_device *dev,
 			 struct iw_request_info *info, u32 * uwrq, char *extra)
 {
@@ -715,15 +605,6 @@ static int wlan_get_mode(struct net_device *dev,
 	return 0;
 }
 
-/** 
- *  @brief Get TX Power
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_txpow(struct net_device *dev,
 			  struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
@@ -758,15 +639,6 @@ static int wlan_get_txpow(struct net_device *dev,
 	return 0;
 }
 
-/** 
- *  @brief Set TX Retry Count
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_retry(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
@@ -804,15 +676,6 @@ static int wlan_set_retry(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Get TX Retry Count
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
@@ -841,13 +704,6 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief Sort Channels
- *   
- *  @param freq 		A pointer to iw_freq structure
- *  @param num		        number of Channels
- *  @return 	   		NA
- */
 static inline void sort_channels(struct iw_freq *freq, int num)
 {
 	int i, j;
@@ -1067,15 +923,6 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief  Set power management 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
@@ -1120,15 +967,6 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief  Get power management 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_power(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
@@ -1150,41 +988,6 @@ static int wlan_get_power(struct net_device *dev, struct iw_request_info *info,
 
 	LEAVE();
 	return 0;
-}
-
-/** 
- *  @brief  Set sensitivity threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
-static int wlan_set_sens(struct net_device *dev, struct iw_request_info *info,
-			 struct iw_param *vwrq, char *extra)
-{
-	ENTER();
-	LEAVE();
-	return 0;
-}
-
-/** 
- *  @brief  Get sensitivity threshold
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		-1
- */
-static int wlan_get_sens(struct net_device *dev,
-			 struct iw_request_info *info, struct iw_param *vwrq,
-			 char *extra)
-{
-	ENTER();
-	LEAVE();
-	return -1;
 }
 
 /*
@@ -1610,12 +1413,6 @@ static const struct iw_priv_args wlan_private_args[] = {
 	 "getrxinfo"},
 };
 
-/** 
- *  @brief Get wireless statistics
- *
- *  @param dev		A pointer to net_device structure
- *  @return 	   	A pointer to iw_statistics buf
- */
 static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 {
 	enum {
@@ -1725,15 +1522,6 @@ out:
 
 }
 
-/** 
- *  @brief Set frequency
- *   
- *  @param priv 		A pointer to wlan_private structure
- *  @param info			A pointer to iw_request_info structure 
- *  @param fwrq			A pointer to iw_freq structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0--success, otherwise--fail
- */
 static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_freq *fwrq, char *extra)
 {
@@ -1847,15 +1635,6 @@ u8 libertas_data_rate_to_index(u32 rate)
 	return 0;
 }
 
-/** 
- *  @brief set data rate
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
@@ -1910,15 +1689,6 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }
 
-/** 
- *  @brief get data rate
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
@@ -1939,15 +1709,6 @@ static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/** 
- *  @brief set wireless mode 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_mode(struct net_device *dev,
 		  struct iw_request_info *info, u32 * uwrq, char *extra)
 {
@@ -2724,15 +2485,6 @@ static int wlan_get_auth(struct net_device *dev,
 }
 
 
-/** 
- *  @brief set tx power 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_param *vwrq, char *extra)
 {
@@ -2774,15 +2526,6 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }
 
-/** 
- *  @brief Get current essid 
- *   
- *  @param dev                  A pointer to net_device structure
- *  @param info			A pointer to iw_request_info structure
- *  @param vwrq 		A pointer to iw_param structure
- *  @param extra		A pointer to extra data buf
- *  @return 	   		0 --success, otherwise fail
- */
 static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
@@ -2823,15 +2566,6 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 	return 0;
 }
 
-/**
- *  @brief Set essid
- *
- *  @param dev          A pointer to net_device structure
- *  @param info         A pointer to iw_request_info structure
- *  @param dwrq         A pointer to iw_point structure
- *  @param extra        A pointer to extra data buf
- *  @return             0--success, otherwise--fail
- */
 static int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
@@ -2940,14 +2674,6 @@ static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 	return ret;
 }	
 
-/** 
- *  @brief Get version 
- *   
- *  @param adapter              A pointer to wlan_adapter structure
- *  @param version		A pointer to version buffer
- *  @param maxlen		max length of version buffer
- *  @return 	   		NA
- */
 void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 {
 	union {
@@ -2982,8 +2708,8 @@ static const iw_handler wlan_handler[] = {
 	(iw_handler) wlan_get_freq,	/* SIOCGIWFREQ */
 	(iw_handler) wlan_set_mode,	/* SIOCSIWMODE */
 	(iw_handler) wlan_get_mode,	/* SIOCGIWMODE */
-	(iw_handler) wlan_set_sens,	/* SIOCSIWSENS */
-	(iw_handler) wlan_get_sens,	/* SIOCGIWSENS */
+	(iw_handler) NULL,	/* SIOCSIWSENS */
+	(iw_handler) NULL,	/* SIOCGIWSENS */
 	(iw_handler) NULL,	/* SIOCSIWRANGE */
 	(iw_handler) wlan_get_range,	/* SIOCGIWRANGE */
 	(iw_handler) NULL,	/* SIOCSIWPRIV */

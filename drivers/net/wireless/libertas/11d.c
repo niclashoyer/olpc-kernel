@@ -43,11 +43,6 @@ static struct chan_freq_power channel_freq_power_UN_BG[] = {
 	{14, 2484, TX_PWR_DEFAULT}
 };
 
-/** 
- *  @brief This function convert Region string to code integer
- *  @param region     region string
- *  @return 	      region id
-*/
 static u8 wlan_region_2_code(u8 * region)
 {
 	u8 i;
@@ -67,11 +62,6 @@ static u8 wlan_region_2_code(u8 * region)
 	return (region_code_mapping[0].code);
 }
 
-/** 
- *  @brief This function converts interger code to region string
- *  @param code       region code
- *  @return 	      region string
-*/
 static u8 *wlan_code_2_region(u8 code)
 {
 	u8 i;
@@ -99,13 +89,9 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 	struct chan_freq_power *cfp;
 	u8 cfp_no;
 
-	ENTER();
-
-	{
-		cfp = channel_freq_power_UN_BG;
-		cfp_no = sizeof(channel_freq_power_UN_BG) /
-		    sizeof(struct chan_freq_power);
-	}
+	cfp = channel_freq_power_UN_BG;
+	cfp_no = sizeof(channel_freq_power_UN_BG) /
+	    sizeof(struct chan_freq_power);
 
 	for (i = 0; i < cfp_no; i++) {
 		if ((cfp + i)->Channel == firstchan) {
@@ -122,7 +108,6 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 		}
 	}
 
-	LEAVE();
 	return 0;
 }
 
@@ -139,29 +124,20 @@ static u8 wlan_channel_known_11d(u8 chan,
 	u8 nr_chan = parsed_region_chan->nr_chan;
 	u8 i = 0;
 
-	ENTER();
 	lbs_dbg_hex("11D:parsed_region_chan:", (char *)chanpwr,
 		sizeof(struct chan_power_11d) * nr_chan);
 
 	for (i = 0; i < nr_chan; i++) {
 		if (chan == chanpwr[i].chan) {
 			lbs_pr_debug(1, "11D: Found Chan:%d\n", chan);
-			LEAVE();
 			return 1;
 		}
 	}
 
 	lbs_pr_debug(1, "11D: Not Find Chan:%d\n", chan);
-	LEAVE();
 	return 0;
 }
 
-/** 
- *  @brief This function Converts chan to frequency
- *  @param chan                 channel number
- *  @param band                 band
- *  @return 	                channel frequency
-*/
 u32 libertas_chan_2_freq(u8 chan, u8 band)
 {
 	struct chan_freq_power *cf;
@@ -169,30 +145,19 @@ u32 libertas_chan_2_freq(u8 chan, u8 band)
 	u16 i;
 	u32 freq = 0;
 
-	ENTER();
-
-	{
-		cf = channel_freq_power_UN_BG;
-		cnt =
-		    sizeof(channel_freq_power_UN_BG) /
-		    sizeof(struct chan_freq_power);
-	}
+	cf = channel_freq_power_UN_BG;
+	cnt =
+	    sizeof(channel_freq_power_UN_BG) /
+	    sizeof(struct chan_freq_power);
 
 	for (i = 0; i < cnt; i++) {
 		if (chan == cf[i].Channel)
 			freq = cf[i].Freq;
 	}
 
-	LEAVE();
 	return freq;
 }
 
-/** 
- *  @brief This function generates domaininfo from parsed_region_chan
- *  @param parsed_region_chan   pointer to parsed_region_chan_11d
- *  @param domaininfo           pointer to wlan_802_11d_domain_reg
- *  @return 	                0
-*/
 static int generate_domain_info_11d(struct parsed_region_chan_11d
 				  *parsed_region_chan,
 				  struct wlan_802_11d_domain_reg * domaininfo)
@@ -205,8 +170,6 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 	u8 firstchan = 0, nextchan = 0, maxpwr = 0;
 
 	u8 i, flag = 0;
-
-	ENTER();
 
 	memcpy(domaininfo->countrycode, parsed_region_chan->countrycode,
 	       COUNTRY_CODE_LEN);
@@ -253,7 +216,6 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 	lbs_dbg_hex("11D:domaininfo:", (char *)domaininfo,
 		COUNTRY_CODE_LEN + 1 +
 		sizeof(struct ieeetypes_subbandset) * nr_subband);
-	LEAVE();
 	return 0;
 }
 
@@ -269,8 +231,6 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 {
 	u8 i;
 	struct chan_freq_power *cfp;
-
-	ENTER();
 
 	if (region_chan == NULL) {
 		lbs_pr_debug(1, "11D: region_chan is NULL\n");
@@ -302,7 +262,6 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 
 	lbs_pr_debug(1, "11D: nrchan[%d]\n", parsed_region_chan->nr_chan);
 
-	LEAVE();
 	return;
 }
 
@@ -321,9 +280,9 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 
 	ENTER();
 
-	if ((cfp = libertas_get_region_cfp_table(region, band, &cfp_no)) == NULL) {
+	cfp = libertas_get_region_cfp_table(region, band, &cfp_no);
+	if (cfp == NULL)
 		return 0;
-	}
 
 	for (idx = 0; idx < cfp_no; idx++) {
 		if (chan == (cfp + idx)->Channel) {
@@ -475,11 +434,6 @@ u8 libertas_get_scan_type_11d(u8 chan,
 
 }
 
-/** 
- *  @brief initialize internal variable for 11D
- *  @param priv       pointer to wlan_private
- *  @return 	      N/A
-*/
 void libertas_init_11d(wlan_private * priv)
 {
 	priv->adapter->enable11d = 0;
@@ -488,17 +442,9 @@ void libertas_init_11d(wlan_private * priv)
 	return;
 }
 
-/** 
- *  @brief This function enable/disable 11D
- *  @param priv       pointer to wlan_private
- *  @param flag       enable/disable flag
- *  @return 	      0; -1
-*/
 static int wlan_enable_11d(wlan_private * priv, u8 flag)
 {
 	int ret;
-
-	ENTER();
 
 	priv->adapter->enable11d = flag;
 
@@ -509,11 +455,9 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 				    HostCmd_OPTION_WAITFORRSP,
 				    OID_802_11D_ENABLE, 
 				    &priv->adapter->enable11d);
-	if (ret) {
+	if (ret)
 		lbs_pr_debug(1, "11D: Fail to enable 11D \n");
-	}
 
-	LEAVE();
 	return 0;
 }
 
@@ -534,11 +478,9 @@ static int set_domain_info_11d(wlan_private * priv)
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
 				    HostCmd_ACT_SET,
 				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
-	if (ret) {
+	if (ret) 
 		lbs_pr_debug(1, "11D: Fail to dnld domain Info\n");
-	}
 
-	LEAVE();
 	return ret;
 }
 
@@ -554,25 +496,20 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 	u16 size = sizeof(struct chan_freq_power);
 	u16 i = 0;
 
-	ENTER();
-
 	memset(adapter->universal_channel, 0,
 	       sizeof(adapter->universal_channel));
 
-	{
-		adapter->universal_channel[i].NrCFP =
-		    sizeof(channel_freq_power_UN_BG) / size;
-		lbs_pr_debug(1, "11D: BG-band NrCFP=%d\n",
-		       adapter->universal_channel[i].NrCFP);
+	adapter->universal_channel[i].NrCFP =
+	    sizeof(channel_freq_power_UN_BG) / size;
+	lbs_pr_debug(1, "11D: BG-band NrCFP=%d\n",
+	       adapter->universal_channel[i].NrCFP);
 
-		adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
-		adapter->universal_channel[i].Valid = 1;
-		adapter->universal_channel[i].Region = UNIVERSAL_REGION_CODE;
-		adapter->universal_channel[i].Band = band;
-		i++;
-	}
+	adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
+	adapter->universal_channel[i].Valid = 1;
+	adapter->universal_channel[i].Region = UNIVERSAL_REGION_CODE;
+	adapter->universal_channel[i].Band = band;
+	i++;
 
-	LEAVE();
 	return 0;
 }
 

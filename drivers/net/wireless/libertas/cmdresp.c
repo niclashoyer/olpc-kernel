@@ -29,8 +29,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	wlan_adapter *Adapter = priv->adapter;
 	union iwreq_data wrqu;
 
-	ENTER();
-
 	if (Adapter->MediaConnectStatus != libertas_connected)
 		return;
 
@@ -97,25 +95,6 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 		lbs_pr_debug(1, "Disconnected, so exit PS mode.\n");
 		libertas_ps_wakeup(priv, 0);
 	}
-
-	LEAVE();
-}
-
-/** 
- *  @brief This function handles link lost, deauth and
- *  disassoc events.
- *  
- *  @param priv    A pointer to wlan_private structure
- *  @return 	   n/a
- */
-static void HandleDisconnectEvent(wlan_private * priv)
-{
-	wlan_adapter *Adapter = priv->adapter;
-
-	ENTER();
-
-	if (Adapter->MediaConnectStatus == libertas_connected)
-		libertas_mac_event_disconnected(priv);
 }
 
 /** 
@@ -1076,17 +1055,17 @@ int libertas_process_event(wlan_private * priv)
 
 	case MACREG_INT_CODE_DEAUTHENTICATED:
 		lbs_pr_debug(1, "EVENT: Deauthenticated\n");
-		HandleDisconnectEvent(priv);
+		libertas_mac_event_disconnected(priv);
 		break;
 
 	case MACREG_INT_CODE_DISASSOCIATED:
 		lbs_pr_debug(1, "EVENT: Disassociated\n");
-		HandleDisconnectEvent(priv);
+		libertas_mac_event_disconnected(priv);
 		break;
 
 	case MACREG_INT_CODE_LINK_LOSE_NO_SCAN:
 		lbs_pr_debug(1, "EVENT: Link lost\n");
-		HandleDisconnectEvent(priv);
+		libertas_mac_event_disconnected(priv);
 		break;
 
 	case MACREG_INT_CODE_PS_SLEEP:

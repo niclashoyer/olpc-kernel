@@ -104,7 +104,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
         return 0;
 }
 
-void libertas_ethtool_get_stats(struct net_device * dev, 
+static void libertas_ethtool_get_stats(struct net_device * dev, 
 				struct ethtool_stats * stats, u64 * data)
 {
 	wlan_private *priv = dev->priv;
@@ -125,7 +125,7 @@ void libertas_ethtool_get_stats(struct net_device * dev,
 	LEAVE();
 }
 
-int libertas_ethtool_get_stats_count(struct net_device * dev) 
+static int libertas_ethtool_get_stats_count(struct net_device * dev) 
 {
 	int ret;
 	wlan_private *priv = dev->priv;
@@ -154,8 +154,9 @@ int libertas_ethtool_get_stats_count(struct net_device * dev)
 	return MESH_STATS_NUM;	
 }
 
-void libertas_ethtool_get_strings (struct net_device * dev, u32 stringset, 
-				   u8 * s)
+static void libertas_ethtool_get_strings (struct net_device * dev,
+					  u32 stringset, 
+					  u8 * s)
 {
 	int i;
 

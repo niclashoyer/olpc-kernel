@@ -368,34 +368,21 @@ tx_ret:
 	return ret;
 }
 
-/* read callback private data */
-struct read_cb_info {
-	wlan_private *priv;
-	struct sk_buff *skb;
-};
-
 static int __if_usb_submit_rx_urb(wlan_private * priv,
 				  void (*callbackfn)
 				  (struct urb *urb))
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct sk_buff *skb;
-	struct read_cb_info *rinfo;
+	struct read_cb_info *rinfo = &cardp->rinfo;
 	int ret = -1;
-
-	if (!(rinfo = kmalloc(sizeof(struct read_cb_info), GFP_ATOMIC))) {
-		lbs_pr_err("No free read_callback_info\n");
-		goto rx_ret;
-	}
 
 	if (!(skb = dev_alloc_skb(MRVDRV_ETH_RX_PACKET_BUFFER_SIZE))) {
 		lbs_pr_err("No free skb\n");
-		kfree(rinfo);
 		goto rx_ret;
 	}
 
 	rinfo->skb = skb;
-	rinfo->priv = priv;
 
 	/* Fill the receive configuration URB and initialise the Rx call back */
 	usb_fill_bulk_urb(cardp->rx_urb, cardp->udev,
@@ -439,8 +426,6 @@ static void if_usb_receive_fwload(struct urb *urb)
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 	struct FWSyncHeader *SyncFWHeader;
 	struct BootCMDRespStr bootcmdresp;
-
-	kfree(rinfo);
 
 	if (urb->status) {
 		lbs_dev_dbg(1, &cardp->udev->dev,
@@ -544,8 +529,6 @@ static void if_usb_receive(struct urb *urb)
 #define MRVDRV_MIN_PKT_LEN	30
 
 	ENTER();
-
-	kfree(rinfo);
 
 	if (RecvLength) {
 		if (urb->status) {
@@ -771,9 +754,11 @@ int libertas_sbi_prog_firmware(wlan_private * priv)
 
 	ENTER();
 
+	cardp->rinfo.priv = priv;
+
 restart:
 	if (if_usb_submit_rx_urb_fwload(priv) < 0) {
-		lbs_dev_dbg(1, &cardp->udev->dev,"URB submission is failed\n");
+		lbs_dev_dbg(1, &cardp->udev->dev, "URB submission is failed\n");
 		LEAVE();
 		return -1;
 	}

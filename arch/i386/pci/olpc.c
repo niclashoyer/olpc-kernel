@@ -234,8 +234,7 @@ void __init pci_olpc_init(void)
 		return;
 
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");
-	if (request_region(0xCF8, 8, "PCI conf1"))
-		raw_pci_ops = &pci_olpc_conf;
+	raw_pci_ops = &pci_olpc_conf;
 }
 #undef NB_DEVFN
 #undef SB_DEVFN

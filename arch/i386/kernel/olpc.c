@@ -159,33 +159,34 @@ static void __init
 platform_detect(void)
 {
 	u64 pllval;
-	int rev;
+	int rev,ret;
+
+	/* First, look for a A board */
+	ret = do_ec_command(0x09);
+
+	if (ret == 0x09) {
+		olpc_platform_info.boardrev = OLPC_REV_A;
+		return;
+	}
 
 	/* Get the bootstrap value */
 	rdmsrl(GX_GLCP_SYS_RSTPLL, pllval);
 
-	/* Anything gte 5 is a previous revision board (we think) */
-
 	rev = ((pllval >> 4) & 0x07);
 
-	olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
+	/* This could probably qualify for a table lookup */
 
-	if (rev != 5) {
-		/* This could probably qualify for a table lookup */
-
-		switch(rev) {
-			case 0:
-				olpc_platform_info.boardrev = OLPC_REV_B2;
-				break;
-		}
-	}
-	else {
-		int ret = do_ec_command(0x09);
-		/* If the return value is 0x09, then this is a Aboard */
-		if (ret == 0x09)
-			olpc_platform_info.boardrev = OLPC_REV_A;
-		else
+	switch(rev) {
+		case 0:
+			olpc_platform_info.boardrev = OLPC_REV_B2;
+			break;
+		case 5:
+		case 7:
 			olpc_platform_info.boardrev = OLPC_REV_B1;
+			break;
+		default:
+			olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
+			break;
 	}
 }
 

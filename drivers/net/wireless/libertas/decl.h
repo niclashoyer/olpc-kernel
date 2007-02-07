@@ -23,11 +23,11 @@ void libertas_send_tx_feedback(wlan_private * priv);
 u8 libertas_check_last_packet_indication(wlan_private * priv);
 
 int libertas_free_cmd_buffer(wlan_private * priv);
-struct CmdCtrlNode;
-struct CmdCtrlNode *libertas_get_free_cmd_ctrl_node(wlan_private * priv);
+struct cmd_ctrl_node;
+struct cmd_ctrl_node *libertas_get_free_cmd_ctrl_node(wlan_private * priv);
 
 void libertas_set_cmd_ctrl_node(wlan_private * priv,
-		    struct CmdCtrlNode *pTempNode,
+		    struct cmd_ctrl_node *pTempNode,
 		    u32 cmd_oid, u16 wait_option, void *pdata_buf);
 
 int libertas_prepare_and_send_command(wlan_private * priv,
@@ -35,7 +35,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			  u16 cmd_action,
 			  u16 wait_option, u32 cmd_oid, void *pdata_buf);
 
-void libertas_queue_cmd(wlan_adapter * Adapter, struct CmdCtrlNode *CmdNode, u8 addtail);
+void libertas_queue_cmd(wlan_adapter * Adapter, struct cmd_ctrl_node *CmdNode, u8 addtail);
 
 int libertas_allocate_cmd_buffer(wlan_private * priv);
 int libertas_execute_next_command(wlan_private * priv);
@@ -52,9 +52,9 @@ int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb);
 int libertas_process_rx_command(wlan_private * priv);
 int libertas_process_tx(wlan_private * priv, struct sk_buff *skb);
 void libertas_cleanup_and_insert_cmd(wlan_private * priv,
-					struct CmdCtrlNode *pTempCmd);
+					struct cmd_ctrl_node *pTempCmd);
 void __libertas_cleanup_and_insert_cmd(wlan_private * priv,
-					struct CmdCtrlNode *pTempCmd);
+					struct cmd_ctrl_node *pTempCmd);
 
 int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band);
 

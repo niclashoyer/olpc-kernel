@@ -57,7 +57,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		       urb->actual_length);
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 		/* Wake main thread if commands are pending */
-		if (!adapter->CurCmd)
+		if (!adapter->cur_cmd)
 			wake_up_interruptible(&priv->MainThread.waitQ);
 		if ((adapter->MediaConnectStatus == libertas_connected))
 			netif_wake_queue(dev);
@@ -585,13 +585,13 @@ static void if_usb_receive(struct urb *urb)
 		if (!in_interrupt())
 			BUG();
 		spin_lock(&priv->adapter->driver_lock);
-		/* take care of CurCmd = NULL case by reading the 
+		/* take care of cur_cmd = NULL case by reading the 
 		 * data to clear the interrupt */
-		if (!priv->adapter->CurCmd) {
+		if (!priv->adapter->cur_cmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
 			priv->adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
 		} else 
-			cmdBuf = priv->adapter->CurCmd->BufVirtualAddr;
+			cmdBuf = priv->adapter->cur_cmd->bufvirtualaddr;
 
 		cardp->usb_int_cause |= HIS_CmdUpLdRdy;
 		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);

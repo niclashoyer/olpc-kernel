@@ -38,12 +38,19 @@ struct BootCMDRespStr
 };
 #endif /* SUPPORT_BOOT_COMMAND */
 
+/* read callback private data */
+struct read_cb_info {
+        wlan_private *priv;
+        struct sk_buff *skb;
+};
+
 /** USB card description structure*/
 struct usb_card_rec {
 	struct net_device *eth_dev;
 	struct usb_device *udev;
 	struct urb *rx_urb, *tx_urb;
 	void *priv;
+	struct read_cb_info rinfo;
 
 	int bulk_in_size;
 	u8 bulk_in_endpointAddr;

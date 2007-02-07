@@ -43,7 +43,7 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 #else
 #define lbs_pr_debug(format, format, args...)		do {} while (0)
 #define lbs_dev_dbg(level, device, format, args...)	do {} while (0)
-#define lbs_dgb_hex(x,y,z)				do {} while (0)
+#define lbs_dbg_hex(x,y,z)				do {} while (0)
 #endif
 
 #define	ENTER()			lbs_pr_debug(1, "Enter: %s, %s:%i\n", \

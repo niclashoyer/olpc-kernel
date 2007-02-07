@@ -13,9 +13,6 @@
 
 #include "defs.h"
 
-//! Size of buffer allocated to store the association response from firmware
-#define MRVDRV_ASSOC_RSP_BUF_SIZE 500
-
 struct HostCmd_DS_COMMAND;
 extern int libertas_cmd_80211_authenticate(wlan_private * priv,
 					struct HostCmd_DS_COMMAND *cmd,

@@ -722,7 +722,7 @@ static int wlan_service_main_thread(void *data)
 		spin_lock_irq(&Adapter->driver_lock);
 		if ((Adapter->PSState == PS_STATE_SLEEP) ||
 		    (!Adapter->IntCounter
-		     && (priv->wlan_dev.dnld_sent || Adapter->CurCmd ||
+		     && (priv->wlan_dev.dnld_sent || Adapter->cur_cmd ||
 			 list_empty(&Adapter->CmdPendingQ)))) {
 			lbs_pr_debug(1,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
@@ -806,16 +806,16 @@ static int wlan_service_main_thread(void *data)
 
 		/* Check if we need to confirm Sleep Request received previously */
 		if (Adapter->PSState == PS_STATE_PRE_SLEEP) {
-			if (!priv->wlan_dev.dnld_sent && !Adapter->CurCmd) {
+			if (!priv->wlan_dev.dnld_sent && !Adapter->cur_cmd) {
 				if (Adapter->MediaConnectStatus ==
 				    libertas_connected) {
 					lbs_pr_debug(1,
 					       "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
-					       "dnld_sent=%d CurCmd=%p, confirm now\n",
+					       "dnld_sent=%d cur_cmd=%p, confirm now\n",
 					       Adapter->IntCounter,
 					       Adapter->CurrentTxSkb,
 					       priv->wlan_dev.dnld_sent,
-					       Adapter->CurCmd);
+					       Adapter->cur_cmd);
 
 					libertas_ps_confirm_sleep(priv,
 						       (u16) Adapter->PSMode);
@@ -840,7 +840,7 @@ static int wlan_service_main_thread(void *data)
 			continue;
 
 		/* Execute the next command */
-		if (!priv->wlan_dev.dnld_sent && !priv->adapter->CurCmd)
+		if (!priv->wlan_dev.dnld_sent && !priv->adapter->cur_cmd)
 			libertas_execute_next_command(priv);
 
 		/* Wake-up command waiters which can't sleep in 
@@ -1025,12 +1025,12 @@ err_kmalloc:
 
 static void wake_pending_cmdnodes(wlan_private *priv)
 {
-	struct CmdCtrlNode *cmdnode;
+	struct cmd_ctrl_node *cmdnode;
 	unsigned long flags;
 
 	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
 	list_for_each_entry(cmdnode, &priv->adapter->CmdPendingQ, list) {
-		cmdnode->CmdWaitQWoken = 1;
+		cmdnode->cmdwaitqwoken = 1;
 		wake_up_interruptible(&cmdnode->cmdwait_q);
 	}
 	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);

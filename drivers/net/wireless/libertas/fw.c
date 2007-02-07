@@ -331,12 +331,12 @@ static void command_timer_fn(unsigned long data)
 {
 	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *Adapter = priv->adapter;
-	struct CmdCtrlNode *pTempNode;
+	struct cmd_ctrl_node *pTempNode;
 	struct HostCmd_DS_COMMAND *cmd;
 	unsigned long flags;
 
-	pTempNode = Adapter->CurCmd;
-	cmd = (struct HostCmd_DS_COMMAND *)pTempNode->BufVirtualAddr;
+	pTempNode = Adapter->cur_cmd;
+	cmd = (struct HostCmd_DS_COMMAND *)pTempNode->bufvirtualaddr;
 
 	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->Command);
 
@@ -349,7 +349,7 @@ static void command_timer_fn(unsigned long data)
 	}
 
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	Adapter->CurCmd = NULL;
+	Adapter->cur_cmd = NULL;
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");

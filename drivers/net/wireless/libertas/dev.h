@@ -232,10 +232,10 @@ struct _wlan_adapter {
 	u16 SeqNum;
 	/* protected by big lock */
 
-	struct CmdCtrlNode *CmdArray;
+	struct cmd_ctrl_node *cmd_array;
 	/** Current Command */
-	struct CmdCtrlNode *CurCmd;
-	int CurCmdRetCode;
+	struct cmd_ctrl_node *cur_cmd;
+	int cur_cmd_retcode;
 	/** Command Queues */
 	/** Free command buffers */
 	struct list_head CmdFreeQ;

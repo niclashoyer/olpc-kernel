@@ -584,15 +584,15 @@ int libertas_process_rx_command(wlan_private * priv)
 	mutex_lock(&Adapter->lock);
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
 
-	if (!Adapter->CurCmd) {
-		lbs_pr_debug(1, "CMD_RESP: NULL CurCmd=%p\n", Adapter->CurCmd);
+	if (!Adapter->cur_cmd) {
+		lbs_pr_debug(1, "CMD_RESP: NULL cur_cmd=%p\n", Adapter->cur_cmd);
 		ret = -1;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		goto done;
 	}
-	resp = (struct HostCmd_DS_COMMAND *)(Adapter->CurCmd->BufVirtualAddr);
+	resp = (struct HostCmd_DS_COMMAND *)(Adapter->cur_cmd->bufvirtualaddr);
 
-	lbs_dbg_hex("CMD_RESP:", Adapter->CurCmd->BufVirtualAddr,
+	lbs_dbg_hex("CMD_RESP:", Adapter->cur_cmd->bufvirtualaddr,
 		priv->wlan_dev.upld_len);
 
 	RespCmd = le16_to_cpu(resp->Command);
@@ -604,17 +604,17 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (!(RespCmd & 0x8000)) {
 		lbs_pr_debug(1, "Invalid response to command!");
-		Adapter->CurCmdRetCode = -1;
-		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		Adapter->cur_cmd_retcode = -1;
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->cur_cmd);
 		Adapter->nr_cmd_pending--;
-		Adapter->CurCmd = NULL;
+		Adapter->cur_cmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		ret = -1;
 		goto done;
 	}
 
-	/* Store the response code to CurCmdRetCode. */
-	Adapter->CurCmdRetCode = le16_to_cpu(resp->Result);
+	/* Store the response code to cur_cmd_retcode. */
+	Adapter->cur_cmd_retcode = le16_to_cpu(resp->Result);
 
 	if (RespCmd == HostCmd_RET_802_11_PS_MODE) {
 		struct HostCmd_DS_802_11_PS_MODE *psmode;
@@ -666,20 +666,20 @@ int libertas_process_rx_command(wlan_private * priv)
 			       psmode->Action);
 		}
 
-		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->cur_cmd);
 		Adapter->nr_cmd_pending--;
-		Adapter->CurCmd = NULL;
+		Adapter->cur_cmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		ret = 0;
 		goto done;
 	}
 
-	if (Adapter->CurCmd->CmdFlags & CMD_F_HOSTCMD) {
+	if (Adapter->cur_cmd->cmdflags & CMD_F_HOSTCMD) {
 		/* Copy the response back to response buffer */
-		memcpy(Adapter->CurCmd->pdata_buf, resp, resp->Size);
+		memcpy(Adapter->cur_cmd->pdata_buf, resp, resp->Size);
 
-		Adapter->CurCmd->CmdFlags &= ~CMD_F_HOSTCMD;
+		Adapter->cur_cmd->cmdflags &= ~CMD_F_HOSTCMD;
 	}
 
 	/* If the command is not successful, cleanup and return failure */
@@ -697,9 +697,9 @@ int libertas_process_rx_command(wlan_private * priv)
 
 		}
 
-		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->cur_cmd);
 		Adapter->nr_cmd_pending--;
-		Adapter->CurCmd = NULL;
+		Adapter->cur_cmd = NULL;
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 
 		ret = -1;
@@ -772,7 +772,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	case HostCmd_RET_802_11_SET_AFC:
 	case HostCmd_RET_802_11_GET_AFC:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		memmove(Adapter->CurCmd->pdata_buf,
+		memmove(Adapter->cur_cmd->pdata_buf,
 			&resp->params.afc,
 			sizeof(struct HostCmd_DS_802_11_AFC));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
@@ -830,28 +830,28 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 	case HostCmd_RET_802_11_INACTIVITY_TIMEOUT:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		*((u16 *) Adapter->CurCmd->pdata_buf) =
+		*((u16 *) Adapter->cur_cmd->pdata_buf) =
 		    le16_to_cpu(resp->params.inactivity_timeout.Timeout);
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 
 	case HostCmd_RET_802_11_TPC_CFG:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		memmove(Adapter->CurCmd->pdata_buf,
+		memmove(Adapter->cur_cmd->pdata_buf,
 			&resp->params.tpccfg,
 			sizeof(struct HostCmd_DS_802_11_TPC_CFG));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_LED_GPIO_CTRL:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		memmove(Adapter->CurCmd->pdata_buf,
+		memmove(Adapter->cur_cmd->pdata_buf,
 			&resp->params.ledgpio,
 			sizeof(struct HostCmd_DS_802_11_LED_CTRL));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_802_11_PWR_CFG:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		memmove(Adapter->CurCmd->pdata_buf,
+		memmove(Adapter->cur_cmd->pdata_buf,
 			&resp->params.pwrcfg,
 			sizeof(struct HostCmd_DS_802_11_PWR_CFG));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
@@ -860,28 +860,28 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	case HostCmd_RET_GET_TSF:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		memcpy(priv->adapter->CurCmd->pdata_buf,
+		memcpy(priv->adapter->cur_cmd->pdata_buf,
 		       &resp->params.gettsf.TsfValue, sizeof(u64));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_BT_ACCESS:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		if (Adapter->CurCmd->pdata_buf)
-			memcpy(Adapter->CurCmd->pdata_buf,
+		if (Adapter->cur_cmd->pdata_buf)
+			memcpy(Adapter->cur_cmd->pdata_buf,
 			       &resp->params.bt.addr1, 2 * ETH_ALEN);
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_FWT_ACCESS:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		if (Adapter->CurCmd->pdata_buf)
-			memcpy(Adapter->CurCmd->pdata_buf,
+		if (Adapter->cur_cmd->pdata_buf)
+			memcpy(Adapter->cur_cmd->pdata_buf,
 			       &resp->params.fwt, 
 				sizeof(resp->params.fwt));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);		
 		break;
 	case HostCmd_RET_MESH_ACCESS:
-		if (Adapter->CurCmd->pdata_buf)
-			memcpy(Adapter->CurCmd->pdata_buf,
+		if (Adapter->cur_cmd->pdata_buf)
+			memcpy(Adapter->cur_cmd->pdata_buf,
 			       &resp->params.mesh,
 			       sizeof(resp->params.mesh));
 		break;
@@ -896,12 +896,12 @@ int libertas_process_rx_command(wlan_private * priv)
 
 
 	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	if (Adapter->CurCmd) {
+	if (Adapter->cur_cmd) {
 		/* Clean up and Put current command back to CmdFreeQ */
-		__libertas_cleanup_and_insert_cmd(priv, Adapter->CurCmd);
+		__libertas_cleanup_and_insert_cmd(priv, Adapter->cur_cmd);
 		Adapter->nr_cmd_pending--;
 		WARN_ON(Adapter->nr_cmd_pending > 128);
-		Adapter->CurCmd = NULL;
+		Adapter->cur_cmd = NULL;
 	}
 	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 

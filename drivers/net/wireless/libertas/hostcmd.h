@@ -66,11 +66,11 @@ struct rxpd {
 };
 
 /* CmdCtrlNode */
-struct CmdCtrlNode {
+struct cmd_ctrl_node {
 	/* CMD link list */
 	struct list_head list;
 
-	u32 Status;
+	u32 status;
 
 	/* CMD ID */
 	u32 cmd_oid;
@@ -82,12 +82,12 @@ struct CmdCtrlNode {
 	void *pdata_buf;
 
 	/*command data */
-	u8 *BufVirtualAddr;
+	u8 *bufvirtualaddr;
 
-	u16 CmdFlags;
+	u16 cmdflags;
 
 	/* wait queue */
-	u16 CmdWaitQWoken;
+	u16 cmdwaitqwoken;
 	wait_queue_head_t cmdwait_q;
 };
 

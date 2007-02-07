@@ -41,7 +41,7 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 	printk("\n");
 }
 #else
-#define lbs_pr_debug(format, format, args...)		do {} while (0)
+#define lbs_pr_debug(level, format, args...)		do {} while (0)
 #define lbs_dev_dbg(level, device, format, args...)	do {} while (0)
 #define lbs_dbg_hex(x,y,z)				do {} while (0)
 #endif

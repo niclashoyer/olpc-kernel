@@ -249,4 +249,4 @@ static int __init olpc_init(void)
 	return 0;
 }
 
-subsys_initcall(olpc_init);
+postcore_initcall(olpc_init);

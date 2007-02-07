@@ -10,32 +10,13 @@
 #define DEFAULT_AD_HOC_CHANNEL_A    36
 
 /** IEEE 802.11 OIDs */
-#define OID_802_11_BSSID                      0x00008001
 #define OID_802_11_SSID                       0x00008002
-#define OID_802_11_NETWORK_TYPES_SUPPORTED    0x00008003
-#define OID_802_11_NETWORK_TYPE_IN_USE        0x00008004
-#define OID_802_11_RSSI                       0x00008006
-#define OID_802_11_RSSI_TRIGGER               0x00008007
 #define OID_802_11_INFRASTRUCTURE_MODE        0x00008008
 #define OID_802_11_FRAGMENTATION_THRESHOLD    0x00008009
 #define OID_802_11_RTS_THRESHOLD              0x0000800A
-#define OID_802_11_NUMBER_OF_ANTENNAS         0x0000800B
-#define OID_802_11_RX_ANTENNA_SELECTED        0x0000800C
 #define OID_802_11_TX_ANTENNA_SELECTED        0x0000800D
 #define OID_802_11_SUPPORTED_RATES            0x0000800E
-#define OID_802_11_DESIRED_RATES              0x00008010
-#define OID_802_11_CONFIGURATION              0x00008011
 #define OID_802_11_STATISTICS                 0x00008012
-#define OID_802_11_ADD_WEP                    0x00008013
-#define OID_802_11_REMOVE_WEP                 0x00008014
-#define OID_802_11_DISASSOCIATE               0x00008015
-#define OID_802_11_POWER_MODE                 0x00008016
-#define OID_802_11_BSSID_LIST                 0x00008017
-#define OID_802_11_AUTHENTICATION_MODE        0x00008018
-#define OID_802_11_PRIVACY_FILTER             0x00008019
-#define OID_802_11_BSSID_LIST_SCAN            0x0000801A
-#define OID_802_11_WEP_STATUS                 0x0000801B
-#define OID_802_11_RELOAD_DEFAULTS            0x0000801C
 #define OID_802_11_TX_RETRYCOUNT              0x0000801D
 #define OID_802_11D_ENABLE                    0x00008020
 
@@ -173,7 +154,6 @@
 
 #define HostCmd_ENABLE_RSN                    0x0001
 #define HostCmd_DISABLE_RSN                   0x0000
-#define TYPE_ANTENNA_DIVERSITY                0xffff
 
 #define HostCmd_ACT_SET                       0x0001
 #define HostCmd_ACT_GET                       0x0000
@@ -227,8 +207,6 @@
 #define HostCmd_WEP_KEY_INDEX_MASK              0x3fff
 
 /* Define action or option for HostCmd_CMD_802_11_RESET */
-#define HostCmd_ACT_NOT_REVERT_MIB              0x0001
-#define HostCmd_ACT_REVERT_MIB                  0x0002
 #define HostCmd_ACT_HALT                        0x0003
 
 /* Define action or option for HostCmd_CMD_802_11_SCAN */
@@ -240,15 +218,7 @@
 #define HostCmd_SCAN_TYPE_ACTIVE                0x0000
 #define HostCmd_SCAN_TYPE_PASSIVE               0x0001
 
-#define HostCmd_SCAN_802_11_B_CHANNELS          11
-
-#define HostCmd_SCAN_MIN_CH_TIME                6
-
-#define HostCmd_SCAN_MAX_CH_TIME                100
-
 #define HostCmd_SCAN_RADIO_TYPE_BG		0
-#define HostCmd_SCAN_RADIO_TYPE_A		1
-#define HostCmd_SCAN_PASSIVE_MAX_CH_TIME        100
 
 #define HostCmd_SCAN_PROBE_DELAY_TIME           0
 
@@ -263,27 +233,6 @@
 #define HostCmd_ACT_MAC_PROMISCUOUS_ENABLE      0x0080
 #define HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE    0x0100
 #define HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE  0x0400
-/* Define action or option or constant for HostCmd_CMD_MAC_MULTICAST_ADR */
-#define HostCmd_SIZE_MAC_ADR                    6
-#define HostCmd_MAX_MCAST_ADRS                  32
-
-/* Define action or option for HostCmd_CMD_802_11_SNMP_MIB */
-/* Boolean */
-#define HostCmd_TYPE_MIB_FLD_BOOLEAN            0x0001
-/* Integer */
-#define HostCmd_TYPE_MIB_FLD_INTEGER            0x0002
-/* Counter */
-#define HostCmd_TYPE_MIB_FLD_COUNTER            0x0003
-/* Octet string */
-#define HostCmd_TYPE_MIB_FLD_OCT_STR            0x0004
-/* String */
-#define HostCmd_TYPE_MIB_FLD_DISPLAY_STR        0x0005
-/* MAC address */
-#define HostCmd_TYPE_MIB_FLD_MAC_ADR            0x0006
-/* IP address */
-#define HostCmd_TYPE_MIB_FLD_IP_ADR             0x0007
-/* WEP */
-#define HostCmd_TYPE_MIB_FLD_WEP                0x0008
 
 /* Define action or option for HostCmd_CMD_802_11_RADIO_CONTROL */
 #define HostCmd_TYPE_AUTO_PREAMBLE              0x0001

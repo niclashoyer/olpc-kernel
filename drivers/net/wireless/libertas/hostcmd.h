@@ -134,7 +134,7 @@ struct WLAN_802_11_VARIABLE_IEs {
 };
 
 /* Define general data structure */
-/* Hostcmd_DS_GEN */
+/* cmd_DS_GEN */
 struct cmd_ds_gen {
 	u16 command;
 	u16 size;

@@ -701,7 +701,7 @@ int reset_device(wlan_private *priv)
 	int ret;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_reset,
-			   	    Hostcmd_ACT_HALT, 0, 0, NULL);
+			   	    cmd_act_halt, 0, 0, NULL);
 #ifdef CONFIG_OLPC
 	if (machine_is_olpc()) {
 		/* Frob the GPIO ED pin on the EC to reset the poxy thing too */

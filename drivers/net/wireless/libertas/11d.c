@@ -418,13 +418,13 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 u8 libertas_get_scan_type_11d(u8 chan,
 			  struct parsed_region_chan_11d * parsed_region_chan)
 {
-	u8 scan_type = Hostcmd_SCAN_TYPE_PASSIVE;
+	u8 scan_type = cmd_scan_type_passive;
 
 	ENTER();
 
 	if (wlan_channel_known_11d(chan, parsed_region_chan)) {
 		lbs_pr_debug(1, "11D: Found and do Active Scan\n");
-		scan_type = Hostcmd_SCAN_TYPE_ACTIVE;
+		scan_type = cmd_scan_type_active;
 	} else {
 		lbs_pr_debug(1, "11D: Not Find and do Passive Scan\n");
 	}
@@ -451,7 +451,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 	/* send cmd to FW to enable/disable 11D function in FW */
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
-				    Hostcmd_ACT_SET,
+				    cmd_act_set,
 				    cmd_option_waitforrsp,
 				    OID_802_11D_ENABLE, 
 				    &priv->adapter->enable11d);
@@ -476,7 +476,7 @@ static int set_domain_info_11d(wlan_private * priv)
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11d_domain_info,
-				    Hostcmd_ACT_SET,
+				    cmd_act_set,
 				    cmd_option_waitforrsp, 0, NULL);
 	if (ret) 
 		lbs_pr_debug(1, "11D: Fail to dnld domain Info\n");
@@ -537,7 +537,7 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 	cmd->command = cpu_to_le16(cmdno);
 	pdomaininfo->action = cpu_to_le16(cmdoption);
-	if (cmdoption == Hostcmd_ACT_GET) {
+	if (cmdoption == cmd_act_get) {
 		cmd->size =
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
 		lbs_dbg_hex("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
@@ -631,10 +631,10 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	}
 
 	switch (action) {
-	case Hostcmd_ACT_SET:	/*Proc Set action */
+	case cmd_act_set:	/*Proc Set action */
 		break;
 
-	case Hostcmd_ACT_GET:
+	case cmd_act_get:
 		break;
 	default:
 		lbs_pr_debug(1, "Invalid action:%d\n", domaininfo->action);

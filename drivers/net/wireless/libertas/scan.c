@@ -358,11 +358,11 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 			case BAND_G:
 			default:
 				scanchanlist[chanidx].radiotype =
-				    Hostcmd_SCAN_RADIO_TYPE_BG;
+				    cmd_scan_radio_type_bg;
 				break;
 			}
 
-			if (scantype == Hostcmd_SCAN_TYPE_PASSIVE) {
+			if (scantype == cmd_scan_type_passive) {
 				scanchanlist[chanidx].maxscantime =
 				    cpu_to_le16
 				    (MRVDRV_PASSIVE_SCAN_CHAN_TIME);
@@ -569,7 +569,7 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 
 			scantype = puserscanin->chanlist[chanidx].scantype;
 
-			if (scantype == Hostcmd_SCAN_TYPE_PASSIVE) {
+			if (scantype == cmd_scan_type_passive) {
 				(pscanchanlist +
 				 chanidx)->chanscanmode.passivescan = 1;
 			} else {
@@ -581,7 +581,7 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 				scandur =
 				    puserscanin->chanlist[chanidx].scantime;
 			} else {
-				if (scantype == Hostcmd_SCAN_TYPE_PASSIVE) {
+				if (scantype == cmd_scan_type_passive) {
 					scandur = MRVDRV_PASSIVE_SCAN_CHAN_TIME;
 				} else {
 					scandur = MRVDRV_ACTIVE_SCAN_CHAN_TIME;
@@ -1821,7 +1821,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
  *
  *  @param priv       A pointer to wlan_private structure
  *  @param cmd        A pointer to cmd_ds_command structure to be sent to
- *                    firmware with the Hostcmd_DS_801_11_SCAN structure
+ *                    firmware with the cmd_DS_801_11_SCAN structure
  *  @param pdata_buf  Void pointer cast of a wlan_scan_cmd_config struct used
  *                    to set the fields/TLVs for the command sent to firmware
  *

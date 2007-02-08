@@ -238,9 +238,9 @@ struct _wlan_adapter {
 	int cur_cmd_retcode;
 	/** command Queues */
 	/** Free command buffers */
-	struct list_head CmdFreeQ;
+	struct list_head cmdfreeq;
 	/** Pending command buffers */
-	struct list_head CmdPendingQ;
+	struct list_head cmdpendingq;
 
 	wait_queue_head_t cmd_pending;
 	u8 nr_cmd_pending;

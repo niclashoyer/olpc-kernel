@@ -723,7 +723,7 @@ static int wlan_service_main_thread(void *data)
 		if ((adapter->PSState == PS_STATE_SLEEP) ||
 		    (!adapter->IntCounter
 		     && (priv->wlan_dev.dnld_sent || adapter->cur_cmd ||
-			 list_empty(&adapter->CmdPendingQ)))) {
+			 list_empty(&adapter->cmdpendingq)))) {
 			lbs_pr_debug(1,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
 			       adapter->connect_status, adapter->IntCounter,
@@ -943,8 +943,8 @@ wlan_private *wlan_add_card(void *card)
 	dev->flags |= IFF_BROADCAST | IFF_MULTICAST;
 	dev->set_multicast_list = wlan_set_multicast_list;
 
-	INIT_LIST_HEAD(&priv->adapter->CmdFreeQ);
-	INIT_LIST_HEAD(&priv->adapter->CmdPendingQ);
+	INIT_LIST_HEAD(&priv->adapter->cmdfreeq);
+	INIT_LIST_HEAD(&priv->adapter->cmdpendingq);
 
 	spin_lock_init(&priv->adapter->driver_lock);
 	init_waitqueue_head(&priv->adapter->cmd_pending);
@@ -1029,7 +1029,7 @@ static void wake_pending_cmdnodes(wlan_private *priv)
 	unsigned long flags;
 
 	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
-	list_for_each_entry(cmdnode, &priv->adapter->CmdPendingQ, list) {
+	list_for_each_entry(cmdnode, &priv->adapter->cmdpendingq, list) {
 		cmdnode->cmdwaitqwoken = 1;
 		wake_up_interruptible(&cmdnode->cmdwait_q);
 	}

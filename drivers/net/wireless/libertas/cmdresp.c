@@ -338,16 +338,16 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 		u8 * resp_end = (u8 *) (resp + le16_to_cpu(resp->size));
 
 		while (buf_ptr < resp_end) {
-			struct MrvlIEtype_keyParamSet * pkeyParamSet = 
+			struct MrvlIEtype_keyParamSet * pkeyparamset = 
 			    (struct MrvlIEtype_keyParamSet *) buf_ptr;
 			struct WLAN_802_11_KEY * pkey;
-			u16 key_info = le16_to_cpu(pkeyParamSet->keyinfo);
-			u16 param_set_len = le16_to_cpu(pkeyParamSet->length);
+			u16 key_info = le16_to_cpu(pkeyparamset->keyinfo);
+			u16 param_set_len = le16_to_cpu(pkeyparamset->length);
 			u8 * end;
-			u16 key_len = le16_to_cpu(pkeyParamSet->keylen);
+			u16 key_len = le16_to_cpu(pkeyparamset->keylen);
 
-			end = (u8 *) pkeyParamSet + sizeof (pkeyParamSet->type)
-			                          + sizeof (pkeyParamSet->length)
+			end = (u8 *) pkeyparamset + sizeof (pkeyparamset->type)
+			                          + sizeof (pkeyparamset->length)
 			                          + param_set_len;
 			/* Make sure we don't access past the end of the IEs */
 			if (end > resp_end)
@@ -364,10 +364,10 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 			memset(pkey, 0, sizeof(struct WLAN_802_11_KEY));
 			if (key_len > sizeof(pkey->key))
 				break;
-			pkey->type = le16_to_cpu(pkeyParamSet->keytypeid);
-			pkey->flags = le16_to_cpu(pkeyParamSet->keyinfo);
-			pkey->len = le16_to_cpu(pkeyParamSet->keylen);
-			memcpy(pkey->key, pkeyParamSet->key, pkey->len);
+			pkey->type = le16_to_cpu(pkeyparamset->keytypeid);
+			pkey->flags = le16_to_cpu(pkeyparamset->keyinfo);
+			pkey->len = le16_to_cpu(pkeyparamset->keylen);
+			memcpy(pkey->key, pkeyparamset->key, pkey->len);
 
 			buf_ptr = end + 1;
 		}
@@ -897,7 +897,7 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	spin_lock_irqsave(&adapter->driver_lock, flags);
 	if (adapter->cur_cmd) {
-		/* Clean up and Put current command back to CmdFreeQ */
+		/* Clean up and Put current command back to cmdfreeq */
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
 		adapter->nr_cmd_pending--;
 		WARN_ON(adapter->nr_cmd_pending > 128);

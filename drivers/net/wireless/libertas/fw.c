@@ -331,19 +331,19 @@ static void command_timer_fn(unsigned long data)
 {
 	wlan_private *priv = (wlan_private *)data;
 	wlan_adapter *adapter = priv->adapter;
-	struct cmd_ctrl_node *pTempNode;
+	struct cmd_ctrl_node *ptempnode;
 	struct cmd_ds_command *cmd;
 	unsigned long flags;
 
-	pTempNode = adapter->cur_cmd;
-	cmd = (struct cmd_ds_command *)pTempNode->bufvirtualaddr;
+	ptempnode = adapter->cur_cmd;
+	cmd = (struct cmd_ds_command *)ptempnode->bufvirtualaddr;
 
 	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->command);
 
 	if (!adapter->fw_ready)
 		return;
 
-	if (pTempNode == NULL) {
+	if (ptempnode == NULL) {
 		lbs_pr_debug(1, "PTempnode Empty\n");
 		return;
 	}
@@ -353,7 +353,7 @@ static void command_timer_fn(unsigned long data)
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");
-	libertas_queue_cmd(adapter, pTempNode, 0);
+	libertas_queue_cmd(adapter, ptempnode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 

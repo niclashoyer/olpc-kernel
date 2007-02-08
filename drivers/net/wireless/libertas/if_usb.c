@@ -699,7 +699,7 @@ int reset_device(wlan_private *priv)
 	int ret;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_reset,
-			   	    Hostcmd_ACT_HALT, 0, 0, NULL);
+			   	    cmd_act_halt, 0, 0, NULL);
 	msleep_interruptible(10);
 
 	return ret;

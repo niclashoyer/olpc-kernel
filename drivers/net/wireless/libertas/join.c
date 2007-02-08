@@ -134,9 +134,9 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pbssdesc)
 
 	/* set preamble to firmware */
 	if (adapter->capinfo.shortpreamble && pbssdesc->cap.shortpreamble)
-		adapter->preamble = Hostcmd_TYPE_SHORT_PREAMBLE;
+		adapter->preamble = cmd_type_short_preamble;
 	else 
-		adapter->preamble = Hostcmd_TYPE_LONG_PREAMBLE;
+		adapter->preamble = cmd_type_long_preamble;
 
 	libertas_set_radio_control(priv);
 
@@ -163,10 +163,10 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *a
 
 	if (!adapter->capinfo.shortpreamble) {
 		lbs_pr_debug(1, "AdhocStart: Long preamble\n");
-		adapter->preamble = Hostcmd_TYPE_LONG_PREAMBLE;
+		adapter->preamble = cmd_type_long_preamble;
 	} else {
 		lbs_pr_debug(1, "AdhocStart: Short preamble\n");
-		adapter->preamble = Hostcmd_TYPE_SHORT_PREAMBLE;
+		adapter->preamble = cmd_type_short_preamble;
 	}
 
 	libertas_set_radio_control(priv);
@@ -221,10 +221,10 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pbs
 	   short preamble */
 	if (!pbssdesc->cap.shortpreamble || !adapter->capinfo.shortpreamble) {
 		lbs_pr_debug(1, "AdhocJoin: Long preamble\n");
-		adapter->preamble = Hostcmd_TYPE_LONG_PREAMBLE;
+		adapter->preamble = cmd_type_long_preamble;
 	} else {
 		lbs_pr_debug(1, "AdhocJoin: Short preamble\n");
-		adapter->preamble = Hostcmd_TYPE_SHORT_PREAMBLE;
+		adapter->preamble = cmd_type_short_preamble;
 	}
 
 	libertas_set_radio_control(priv);
@@ -626,7 +626,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	    ((struct WLAN_802_11_SSID *)pssid)->ssidlength;
 
 	/* set the BSS type */
-	adhs->bsstype = Hostcmd_BSS_TYPE_IBSS;
+	adhs->bsstype = cmd_bss_type_ibss;
 	pbssdesc->inframode = wlan802_11ibss;
 	adhs->beaconperiod = adapter->beaconperiod;
 
@@ -666,7 +666,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	pbssdesc->cap.ibss = 1;
 
 	/* probedelay */
-	adhs->probedelay = cpu_to_le16(Hostcmd_SCAN_PROBE_DELAY_TIME);
+	adhs->probedelay = cpu_to_le16(cmd_scan_probe_delay_time);
 
 	/* set up privacy in adapter->scantable[i] */
 	if (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) {
@@ -754,7 +754,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_join);
 
-	padhocjoin->bssdescriptor.bsstype = Hostcmd_BSS_TYPE_IBSS;
+	padhocjoin->bssdescriptor.bsstype = cmd_bss_type_ibss;
 
 	padhocjoin->bssdescriptor.beaconperiod = pbssdesc->beaconperiod;
 
@@ -797,7 +797,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 	/* probedelay */
 	padhocjoin->probedelay =
-	    cpu_to_le16(Hostcmd_SCAN_PROBE_DELAY_TIME);
+	    cpu_to_le16(cmd_scan_probe_delay_time);
 
 	/* Copy Data rates from the rates recorded in scan response */
 	memset(padhocjoin->bssdescriptor.datarates, 0,
@@ -846,7 +846,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 		Localpsmode = wlan802_11powermodecam;
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_ps_mode,
-					    Hostcmd_ACT_SET,
+					    cmd_act_set,
 					    0, 0, &Localpsmode);
 
 		if (ret) {
@@ -1006,7 +1006,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	/* Send a Media Connected event, according to the Spec */
 	adapter->connect_status = libertas_connected;
 
-	if (command == Hostcmd_RET_802_11_AD_HOC_START) {
+	if (command == cmd_ret_802_11_ad_hoc_start) {
 		/* Update the created network descriptor with the new BSSID */
 		memcpy(pbssdesc->macaddress,
 		       pAdHocresult->BSSID, ETH_ALEN);

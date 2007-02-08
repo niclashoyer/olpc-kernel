@@ -181,13 +181,13 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 	    || assoc_req->wep_keys[3].len) {
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_set_wep,
-					    Hostcmd_ACT_ADD,
+					    cmd_act_add,
 					    cmd_option_waitforrsp,
 					    0, assoc_req);
 	} else {
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_set_wep,
-					    Hostcmd_ACT_REMOVE,
+					    cmd_act_remove,
 					    cmd_option_waitforrsp,
 					    0, NULL);
 	}
@@ -197,9 +197,9 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 
 	/* enable/disable the MAC's WEP packet filter */
 	if (assoc_req->secinfo.WEPstatus == wlan802_11WEPenabled)
-		adapter->currentpacketfilter |= Hostcmd_ACT_MAC_WEP_ENABLE;
+		adapter->currentpacketfilter |= cmd_act_mac_wep_enable;
 	else
-		adapter->currentpacketfilter &= ~Hostcmd_ACT_MAC_WEP_ENABLE;
+		adapter->currentpacketfilter &= ~cmd_act_mac_wep_enable;
 	ret = libertas_set_mac_packet_filter(priv);
 	if (ret)
 		goto out;
@@ -248,7 +248,7 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 	/* enable/Disable RSN */
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_enable_rsn,
-				    Hostcmd_ACT_SET,
+				    cmd_act_set,
 				    cmd_option_waitforrsp,
 				    0, assoc_req);
 	if (ret)
@@ -256,7 +256,7 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_key_material,
-				    Hostcmd_ACT_SET,
+				    cmd_act_set,
 				    cmd_option_waitforrsp,
 				    0, assoc_req);
 

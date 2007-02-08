@@ -292,7 +292,7 @@ struct _wlan_adapter {
 	u32 nr_of_multicastmacaddr;
 
 	/** 802.11 statistics */
-//	struct Hostcmd_DS_802_11_GET_STAT wlan802_11Stat;
+//	struct cmd_DS_802_11_GET_STAT wlan802_11Stat;
 
 	u16 enablehwauto;
 	u16 ratebitmap;

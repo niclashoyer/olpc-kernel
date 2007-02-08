@@ -134,7 +134,7 @@ static int libertas_ethtool_get_stats_count(struct net_device * dev)
 	ENTER();
 	/* Get Mesh Statistics */
 	ret = libertas_prepare_and_send_command(priv,
-			cmd_mesh_access, Hostcmd_ACT_MESH_GET_STATS,
+			cmd_mesh_access, cmd_act_mesh_get_stats,
 			cmd_option_waitforrsp, 0, &mesh_access);
 	
 	if (ret) {

@@ -92,7 +92,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	plocaltxpd->tx_packet_location = sizeof(struct txpd);
 
 	/* TxCtrl set by user or default */
-	plocaltxpd->tx_control = adapter->PktTxCtrl;
+	plocaltxpd->tx_control = adapter->pkttxctrl;
 
 	p802x_hdr = skb->data;
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {

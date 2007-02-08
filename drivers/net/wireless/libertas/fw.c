@@ -143,16 +143,16 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	u32 ulbufsize;
 	wlan_adapter *adapter = priv->adapter;
 
-	struct bss_descriptor *pTempscantable;
+	struct bss_descriptor *ptempscantable;
 
 	/* Allocate buffer to store the BSSID list */
 	ulbufsize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
-	if (!(pTempscantable = kmalloc(ulbufsize, GFP_KERNEL))) {
+	if (!(ptempscantable = kmalloc(ulbufsize, GFP_KERNEL))) {
 		libertas_free_adapter(priv);
 		return -1;
 	}
 
-	adapter->scantable = pTempscantable;
+	adapter->scantable = ptempscantable;
 	memset(adapter->scantable, 0, ulbufsize);
 
 	/* Allocate the command buffers */
@@ -182,7 +182,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->data_avg_factor = DEFAULT_DATA_AVG_FACTOR;
 
 	/* ATIM params */
-	adapter->AtimWindow = 0;
+	adapter->atimwindow = 0;
 
 	adapter->connect_status = libertas_disconnected;
 	memset(adapter->current_addr, 0xff, ETH_ALEN);
@@ -208,10 +208,10 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->assoc_req = NULL;
 
 	adapter->numinscantable = 0;
-	adapter->pAttemptedBSSDesc = NULL;
+	adapter->pattemptedbssdesc = NULL;
 	mutex_init(&adapter->lock);
 
-	adapter->Prescan = 1;
+	adapter->prescan = 1;
 
 	memset(&adapter->curbssparams, 0, sizeof(adapter->curbssparams));
 
@@ -221,19 +221,19 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->CurrentPacketFilter =
 	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
-	adapter->RadioOn = RADIO_ON;
-	adapter->TxAntenna = RF_ANTENNA_2;
-	adapter->RxAntenna = RF_ANTENNA_AUTO;
+	adapter->radioon = RADIO_ON;
+	adapter->txantenna = RF_ANTENNA_2;
+	adapter->rxantenna = RF_ANTENNA_AUTO;
 
-	adapter->Is_datarate_Auto = 1;
+	adapter->is_datarate_auto = 1;
 	adapter->beaconperiod = MRVDRV_BEACON_INTERVAL;
 
-	// set default value of capInfo.
+	// set default value of capinfo.
 #define SHORT_PREAMBLE_ALLOWED		1
-	memset(&adapter->capInfo, 0, sizeof(adapter->capInfo));
-	adapter->capInfo.ShortPreamble = SHORT_PREAMBLE_ALLOWED;
+	memset(&adapter->capinfo, 0, sizeof(adapter->capinfo));
+	adapter->capinfo.shortpreamble = SHORT_PREAMBLE_ALLOWED;
 
-	adapter->Adhocchannel = DEFAULT_AD_HOC_CHANNEL;
+	adapter->adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 
 	adapter->psmode = wlan802_11powermodecam;
 	adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
@@ -251,7 +251,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->intcounter = 0;
 
 	adapter->currenttxskb = NULL;
-	adapter->PktTxCtrl = 0;
+	adapter->pkttxctrl = 0;
 
 	memset(&adapter->tx_queue_ps, 0, NR_TX_QUEUE*sizeof(struct sk_buff*));
 	adapter->tx_queue_idx = 0;

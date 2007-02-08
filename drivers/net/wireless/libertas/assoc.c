@@ -24,7 +24,7 @@ static int assoc_helper_essid(wlan_private *priv,
 
 	lbs_pr_debug(1, "New SSID requested: %s\n", assoc_req->ssid.ssid);
 	if (assoc_req->mode == wlan802_11infrastructure) {
-		if (adapter->Prescan) {
+		if (adapter->prescan) {
 			libertas_send_specific_SSID_scan(priv, &assoc_req->ssid, 1);
 		}
 

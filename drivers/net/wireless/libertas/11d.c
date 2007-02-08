@@ -660,7 +660,7 @@ int libertas_parse_dnld_countryinfo_11d(wlan_private * priv)
 	if (priv->adapter->enable11d) {
 		memset(&adapter->parsed_region_chan, 0,
 		       sizeof(struct parsed_region_chan_11d));
-		ret = parse_domain_info_11d(&adapter->pAttemptedBSSDesc->
+		ret = parse_domain_info_11d(&adapter->pattemptedbssdesc->
 					       countryinfo, 0,
 					       &adapter->parsed_region_chan);
 

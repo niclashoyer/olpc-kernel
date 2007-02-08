@@ -1096,15 +1096,15 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case IBSS_PARAM_SET:
 			pibss = (struct ieeetypes_ibssparamset *) pcurrentptr;
 			pBSSEntry->ATIMWindow =
-			    le32_to_cpu(pibss->AtimWindow);
+			    le32_to_cpu(pibss->atimwindow);
 
 			memmove(&pBSSEntry->ssparamset.IbssParamSet, pibss,
 				sizeof(struct ieeetypes_ibssparamset));
 
-			pBSSEntry->ssparamset.IbssParamSet.AtimWindow
+			pBSSEntry->ssparamset.IbssParamSet.atimwindow
 			    =
 			    le16_to_cpu(pBSSEntry->ssparamset.IbssParamSet.
-					     AtimWindow);
+					     atimwindow);
 			break;
 
 			/* Handle Country Info IE */

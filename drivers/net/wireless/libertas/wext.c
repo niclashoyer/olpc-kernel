@@ -172,38 +172,38 @@ static int Setcurrentchannel(wlan_private * priv, int channel)
 	lbs_pr_debug(1, "Set channel = %d\n", channel);
 
 	/* 
-	 **  Current channel is not set to Adhocchannel requested, set channel
+	 **  Current channel is not set to adhocchannel requested, set channel
 	 */
 	return (libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
 				      HostCmd_OPT_802_11_RF_CHANNEL_SET,
 				      cmd_option_waitforrsp, 0, &channel));
 }
 
-static int ChangeAdhocchannel(wlan_private * priv, int channel)
+static int Changeadhocchannel(wlan_private * priv, int channel)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
-	adapter->Adhocchannel = channel;
+	adapter->adhocchannel = channel;
 
 	Updatecurrentchannel(priv);
 
-	if (adapter->curbssparams.channel == adapter->Adhocchannel) {
-		/* Adhocchannel is set to the current channel already */
+	if (adapter->curbssparams.channel == adapter->adhocchannel) {
+		/* adhocchannel is set to the current channel already */
 		LEAVE();
 		return 0;
 	}
 
 	lbs_pr_debug(1, "Updating channel from %d to %d\n",
-	       adapter->curbssparams.channel, adapter->Adhocchannel);
+	       adapter->curbssparams.channel, adapter->adhocchannel);
 
-	Setcurrentchannel(priv, adapter->Adhocchannel);
+	Setcurrentchannel(priv, adapter->adhocchannel);
 
 	Updatecurrentchannel(priv);
 
-	if (adapter->curbssparams.channel != adapter->Adhocchannel) {
+	if (adapter->curbssparams.channel != adapter->adhocchannel) {
 		lbs_pr_debug(1, "Failed to updated channel to %d, channel = %d\n",
-		       adapter->Adhocchannel, adapter->curbssparams.channel);
+		       adapter->adhocchannel, adapter->curbssparams.channel);
 		LEAVE();
 		return -1;
 	}
@@ -219,7 +219,7 @@ static int ChangeAdhocchannel(wlan_private * priv, int channel)
 		       sizeof(struct WLAN_802_11_SSID));
 
 		/* Exit Adhoc mode */
-		lbs_pr_debug(1, "In ChangeAdhocchannel(): Sending Adhoc Stop\n");
+		lbs_pr_debug(1, "In Changeadhocchannel(): Sending Adhoc Stop\n");
 		ret = libertas_stop_adhoc_network(priv);
 
 		if (ret) {
@@ -266,9 +266,9 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 
 	ENTER();
 
-	if (adapter->RadioOn != option) {
+	if (adapter->radioon != option) {
 		lbs_pr_debug(1, "Switching %s the Radio\n", option ? "On" : "Off");
-		adapter->RadioOn = option;
+		adapter->radioon = option;
 
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_radio_control,
@@ -628,7 +628,7 @@ static int wlan_get_txpow(struct net_device *dev,
 	lbs_pr_debug(1, "TXPOWER GET %d dbm.\n", adapter->TxPowerLevel);
 	vwrq->value = adapter->TxPowerLevel;
 	vwrq->fixed = 1;
-	if (adapter->RadioOn) {
+	if (adapter->radioon) {
 		vwrq->disabled = 0;
 		vwrq->flags = IW_TXPOW_DBM;
 	} else {
@@ -1569,7 +1569,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 			rc = -EINVAL;
 		} else {
 			if (adapter->InfrastructureMode == wlan802_11ibss) {
-				rc = ChangeAdhocchannel(priv, channel);
+				rc = Changeadhocchannel(priv, channel);
 				/*  If station is WEP enabled, send the 
 				 *  command to set WEP in firmware
 				 */
@@ -1652,7 +1652,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 
 	if (vwrq->value == -1) {
 		action = HostCmd_ACT_SET_TX_AUTO;	// Auto
-		adapter->Is_datarate_Auto = 1;
+		adapter->is_datarate_auto = 1;
 		adapter->datarate = 0;
 	} else {
 		if (vwrq->value % 100000) {
@@ -1679,7 +1679,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 
 		adapter->datarate = data_rate;
 		action = HostCmd_ACT_SET_TX_FIX_RATE;
-		adapter->Is_datarate_Auto = 0;
+		adapter->is_datarate_auto = 0;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
@@ -1697,7 +1697,7 @@ static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-	if (adapter->Is_datarate_Auto) {
+	if (adapter->is_datarate_auto) {
 		vwrq->fixed = 0;
 	} else {
 		vwrq->fixed = 1;
@@ -1725,7 +1725,7 @@ static int wlan_set_mode(struct net_device *dev,
 		lbs_pr_debug(1, "Wanted Mode is ad-hoc: current datarate=%#x\n",
 		       adapter->datarate);
 		new_mode = wlan802_11ibss;
-		adapter->Adhocchannel = DEFAULT_AD_HOC_CHANNEL;
+		adapter->adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 		break;
 
 	case IW_MODE_INFRA:

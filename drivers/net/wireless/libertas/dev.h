@@ -269,7 +269,7 @@ struct _wlan_adapter {
 
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
 
-	struct bss_descriptor *pAttemptedBSSDesc;
+	struct bss_descriptor *pattemptedbssdesc;
 
 	struct WLAN_802_11_SSID previousssid;
 	u8 previousbssid[ETH_ALEN];
@@ -284,7 +284,7 @@ struct _wlan_adapter {
 	u8 AdhocCreate;
 
 	/** capability Info used in Association, start, join */
-	struct ieeetypes_capinfo capInfo;
+	struct ieeetypes_capinfo capinfo;
 
 	/** MAC address information */
 	u8 current_addr[ETH_ALEN];
@@ -299,18 +299,18 @@ struct _wlan_adapter {
 	/** control G Rates */
 	u8 adhoc_grate_enabled;
 
-	u32 TxAntenna;
-	u32 RxAntenna;
+	u32 txantenna;
+	u32 rxantenna;
 
-	u8 Adhocchannel;
+	u8 adhocchannel;
 	u32 FragThsd;
 	u32 RTSThsd;
 
 	u32 datarate;
-	u8 Is_datarate_Auto;
+	u8 is_datarate_auto;
 
 	u16 listeninterval;
-	u16 Prescan;
+	u16 prescan;
 	u8 TxRetryCount;
 
 	/** Tx-related variables (for single packet tx) */
@@ -326,7 +326,7 @@ struct _wlan_adapter {
 
 	/** POWER MANAGEMENT AND PnP SUPPORT */
 	u8 surpriseremoved;
-	u16 AtimWindow;
+	u16 atimwindow;
 
 	u16 psmode;		/* Wlan802_11PowerModeCAM=disable
 				   Wlan802_11PowerModeMAX_PSP=enable */
@@ -371,7 +371,7 @@ struct _wlan_adapter {
 	u16 numSNRNF;
 	u16 rxpd_rate;
 
-	u8 RadioOn;
+	u8 radioon;
 	u32 Preamble;
 
 	/** Multi Bands Parameter*/
@@ -404,7 +404,7 @@ struct _wlan_adapter {
 	struct cmd_ds_802_11_get_log logmsg;
 	u16 scanprobes;
 
-	u32 PktTxCtrl;
+	u32 pkttxctrl;
 
 	u16 txrate;
 	u32 linkmode;

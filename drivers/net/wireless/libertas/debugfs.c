@@ -43,7 +43,7 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 	down(&big_buffer_sem);
 
 	pos += snprintf(buf+pos, len-pos, "state = %s\n",
-				szStates[priv->adapter->MediaConnectStatus]);
+				szStates[priv->adapter->connect_status]);
 	pos += snprintf(buf+pos, len-pos, "region_code = %02x\n",
 				(u32) priv->adapter->regioncode);
 
@@ -77,15 +77,15 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	pos += snprintf(buf+pos, len-pos,
 		"---------------------------------------\n");
 
-	while (numScansDone < priv->adapter->NumInScanTable) {
+	while (numScansDone < priv->adapter->numinscantable) {
 		struct bss_descriptor *pbssinfo;
 		u16 cap;
 
-		pbssinfo = &priv->adapter->ScanTable[numScansDone];
+		pbssinfo = &priv->adapter->scantable[numScansDone];
 		memcpy(&cap, &pbssinfo->cap, sizeof(cap));
 		pos += snprintf(buf+pos, len-pos, 
 			"%02u| %03d | %03ld | %02x:%02x:%02x:%02x:%02x:%02x |",
-			numScansDone, pbssinfo->Channel, pbssinfo->Rssi, 
+			numScansDone, pbssinfo->channel, pbssinfo->Rssi, 
 			pbssinfo->macaddress[0], pbssinfo->macaddress[1],
 			pbssinfo->macaddress[2], pbssinfo->macaddress[3],
 			pbssinfo->macaddress[4], pbssinfo->macaddress[5]);
@@ -96,7 +96,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 				pbssinfo->cap.SpectrumMgmt ? 'S' : ' ');
 		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
 		pos += snprintf(buf+pos, len-pos, " %d |", 
-			SCAN_RSSI(priv->adapter->ScanTable[numScansDone].Rssi));
+			SCAN_RSSI(priv->adapter->scantable[numScansDone].Rssi));
 
 		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->ssid.ssid);
 
@@ -240,14 +240,14 @@ static int libertas_parse_chan(char *buf, size_t count,
 		int chan;
 		char band, passive = 0;
 		sscanf(str, "%d%c%c", &chan, &band, &passive);
-		scan_cfg->chanList[i].chanNumber = chan;
-		scan_cfg->chanList[i].scantype = passive ? 1 : 0;
+		scan_cfg->chanlist[i].channumber = chan;
+		scan_cfg->chanlist[i].scantype = passive ? 1 : 0;
 		if (band == 'b' || band == 'g')
-			scan_cfg->chanList[i].radiotype = 0;
+			scan_cfg->chanlist[i].radiotype = 0;
 		else if (band == 'a')
-			scan_cfg->chanList[i].radiotype = 1;
+			scan_cfg->chanlist[i].radiotype = 1;
 
-		scan_cfg->chanList[i].scanTime = dur;
+		scan_cfg->chanlist[i].scantime = dur;
 		i++;
 	}
 
@@ -307,7 +307,7 @@ static void libertas_parse_keep(char *buf, size_t count,
 	if (val != 0)
 		val = 1;
 
-	scan_cfg->keepPreviousScan = val;
+	scan_cfg->keeppreviousscan = val;
 	return;
 }
 
@@ -338,7 +338,7 @@ static void libertas_parse_probes(char *buf, size_t count,
 	hold += 7;
 	sscanf(hold, "%d", &val);
 
-	scan_cfg->numProbes = val;
+	scan_cfg->numprobes = val;
 
 	return;
 }

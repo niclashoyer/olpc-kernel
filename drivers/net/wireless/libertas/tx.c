@@ -70,7 +70,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 
 	ENTER();
 
-	if (priv->adapter->SurpriseRemoved)
+	if (priv->adapter->surpriseremoved)
 		return -1;
 
 	if ((priv->adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
@@ -280,6 +280,6 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	libertas_upload_rx_packet(priv, adapter->CurrentTxSkb);
 	adapter->CurrentTxSkb = NULL;
 	priv->adapter->TxLockFlag = 0;
-	if (priv->adapter->MediaConnectStatus == libertas_connected)
+	if (priv->adapter->connect_status == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 }

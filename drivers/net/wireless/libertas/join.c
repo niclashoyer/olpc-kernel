@@ -23,7 +23,7 @@
  * NOTE: Setting the MSB of the basic rates need to be taken
  *   care, either before or after calling this function
  *
- *  @param Adapter     A pointer to wlan_adapter structure
+ *  @param adapter     A pointer to wlan_adapter structure
  *  @param rate1       the buffer which keeps input and output
  *  @param rate1_size  the size of rate1 buffer
  *  @param rate2       the buffer which keeps rate2
@@ -31,7 +31,7 @@
  *
  *  @return            0 or -1
  */
-static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
+static int get_common_rates(wlan_adapter * adapter, u8 * rate1,
 			    int rate1_size, u8 * rate2, int rate2_size)
 {
 	u8 *ptr = rate1;
@@ -58,18 +58,18 @@ static int get_common_rates(wlan_adapter * Adapter, u8 * rate1,
 	lbs_dbg_hex("rate1 (AP) Rates:", tmp, sizeof(tmp));
 	lbs_dbg_hex("rate2 (Card) Rates:", rate2, rate2_size);
 	lbs_dbg_hex("Common Rates:", ptr, rate1_size);
-	lbs_pr_debug(1, "Tx datarate is set to 0x%X\n", Adapter->datarate);
+	lbs_pr_debug(1, "Tx datarate is set to 0x%X\n", adapter->datarate);
 
-	if (!Adapter->Is_datarate_Auto) {
+	if (!adapter->Is_datarate_Auto) {
 		while (*ptr) {
-			if ((*ptr & 0x7f) == Adapter->datarate) {
+			if ((*ptr & 0x7f) == adapter->datarate) {
 				ret = 0;
 				goto done;
 			}
 			ptr++;
 		}
 		lbs_pr_alert( "Previously set fixed data rate %#x isn't "
-		       "compatible with the network.\n", Adapter->datarate);
+		       "compatible with the network.\n", adapter->datarate);
 
 		ret = -1;
 		goto done;
@@ -82,11 +82,11 @@ done:
 
 int libertas_send_deauth(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	if (Adapter->InfrastructureMode == wlan802_11infrastructure &&
-	    Adapter->MediaConnectStatus == libertas_connected)
+	if (adapter->InfrastructureMode == wlan802_11infrastructure &&
+	    adapter->connect_status == libertas_connected)
 		ret = libertas_send_deauthentication(priv);
 	else
 		ret = -ENOTSUPP;
@@ -96,11 +96,11 @@ int libertas_send_deauth(wlan_private * priv)
 
 int libertas_do_adhocstop_ioctl(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	if (Adapter->InfrastructureMode == wlan802_11ibss &&
-	    Adapter->MediaConnectStatus == libertas_connected)
+	if (adapter->InfrastructureMode == wlan802_11ibss &&
+	    adapter->connect_status == libertas_connected)
 		ret = libertas_stop_adhoc_network(priv);
 	else 
 		ret = -ENOTSUPP;
@@ -118,7 +118,7 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
  */
 int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret;
 
 	ENTER();
@@ -133,10 +133,10 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 	}
 
 	/* set preamble to firmware */
-	if (Adapter->capInfo.ShortPreamble && pBSSDesc->cap.ShortPreamble)
-		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
+	if (adapter->capInfo.ShortPreamble && pBSSDesc->cap.ShortPreamble)
+		adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
 	else 
-		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
+		adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
 
 	libertas_set_radio_control(priv);
 
@@ -156,25 +156,25 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
  */
 int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *AdhocSSID)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	Adapter->AdhocCreate = 1;
+	adapter->AdhocCreate = 1;
 
-	if (!Adapter->capInfo.ShortPreamble) {
+	if (!adapter->capInfo.ShortPreamble) {
 		lbs_pr_debug(1, "AdhocStart: Long Preamble\n");
-		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
+		adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
 	} else {
 		lbs_pr_debug(1, "AdhocStart: Short Preamble\n");
-		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
+		adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
 	}
 
 	libertas_set_radio_control(priv);
 
-	lbs_pr_debug(1, "Adhoc Channel = %d\n", Adapter->AdhocChannel);
-	lbs_pr_debug(1, "CurBssParams.channel = %d\n",
-	       Adapter->CurBssParams.channel);
-	lbs_pr_debug(1, "CurBssParams.band = %d\n", Adapter->CurBssParams.band);
+	lbs_pr_debug(1, "Adhoc channel = %d\n", adapter->Adhocchannel);
+	lbs_pr_debug(1, "curbssparams.channel = %d\n",
+	       adapter->curbssparams.channel);
+	lbs_pr_debug(1, "curbssparams.band = %d\n", adapter->curbssparams.band);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_ad_hoc_start,
 				    0, cmd_option_waitforrsp, 0, AdhocSSID);
@@ -193,21 +193,21 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
  */
 int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
 	lbs_pr_debug(1, "libertas_join_adhoc_network: CurBss.ssid =%s\n",
-	       Adapter->CurBssParams.ssid.ssid);
+	       adapter->curbssparams.ssid.ssid);
 	lbs_pr_debug(1, "libertas_join_adhoc_network: CurBss.ssid_len =%u\n",
-	       Adapter->CurBssParams.ssid.ssidlength);
+	       adapter->curbssparams.ssid.ssidlength);
 	lbs_pr_debug(1, "libertas_join_adhoc_network: ssid =%s\n", pBSSDesc->ssid.ssid);
 	lbs_pr_debug(1, "libertas_join_adhoc_network: ssid len =%u\n",
 	       pBSSDesc->ssid.ssidlength);
 
 	/* check if the requested SSID is already joined */
-	if (Adapter->CurBssParams.ssid.ssidlength
-	    && !libertas_SSID_cmp(&pBSSDesc->ssid, &Adapter->CurBssParams.ssid)
-	    && (Adapter->CurBssParams.BSSDescriptor.InfrastructureMode ==
+	if (adapter->curbssparams.ssid.ssidlength
+	    && !libertas_SSID_cmp(&pBSSDesc->ssid, &adapter->curbssparams.ssid)
+	    && (adapter->curbssparams.bssdescriptor.InfrastructureMode ==
 		wlan802_11ibss)) {
 
         lbs_pr_debug(1,
@@ -219,21 +219,21 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 
 	/*Use ShortPreamble only when both creator and card supports
 	   short preamble */
-	if (!pBSSDesc->cap.ShortPreamble || !Adapter->capInfo.ShortPreamble) {
+	if (!pBSSDesc->cap.ShortPreamble || !adapter->capInfo.ShortPreamble) {
 		lbs_pr_debug(1, "AdhocJoin: Long Preamble\n");
-		Adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
+		adapter->Preamble = HostCmd_TYPE_LONG_PREAMBLE;
 	} else {
 		lbs_pr_debug(1, "AdhocJoin: Short Preamble\n");
-		Adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
+		adapter->Preamble = HostCmd_TYPE_SHORT_PREAMBLE;
 	}
 
 	libertas_set_radio_control(priv);
 
-	lbs_pr_debug(1, "CurBssParams.channel = %d\n",
-	       Adapter->CurBssParams.channel);
-	lbs_pr_debug(1, "CurBssParams.band = %c\n", Adapter->CurBssParams.band);
+	lbs_pr_debug(1, "curbssparams.channel = %d\n",
+	       adapter->curbssparams.channel);
+	lbs_pr_debug(1, "curbssparams.band = %c\n", adapter->curbssparams.band);
 
-	Adapter->AdhocCreate = 0;
+	adapter->AdhocCreate = 0;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_ad_hoc_join,
 				    0, cmd_option_waitforrsp,
@@ -268,82 +268,82 @@ int libertas_send_deauthentication(wlan_private * priv)
  */
 int libertas_idle_off(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
-	const u8 zeroMac[] = { 0, 0, 0, 0, 0, 0 };
+	const u8 zeromac[] = { 0, 0, 0, 0, 0, 0 };
 	int i;
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == libertas_disconnected) {
-		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
-			if (memcmp(Adapter->PreviousBSSID, zeroMac,
-				   sizeof(zeroMac)) != 0) {
+	if (adapter->connect_status == libertas_disconnected) {
+		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
+			if (memcmp(adapter->PreviousBSSID, zeromac,
+				   sizeof(zeromac)) != 0) {
 
 				lbs_pr_debug(1, "Previous SSID = %s\n",
-				       Adapter->PreviousSSID.ssid);
+				       adapter->PreviousSSID.ssid);
 				lbs_pr_debug(1, "Previous BSSID = "
 				       "%02x:%02x:%02x:%02x:%02x:%02x:\n",
-				       Adapter->PreviousBSSID[0],
-				       Adapter->PreviousBSSID[1],
-				       Adapter->PreviousBSSID[2],
-				       Adapter->PreviousBSSID[3],
-				       Adapter->PreviousBSSID[4],
-				       Adapter->PreviousBSSID[5]);
+				       adapter->PreviousBSSID[0],
+				       adapter->PreviousBSSID[1],
+				       adapter->PreviousBSSID[2],
+				       adapter->PreviousBSSID[3],
+				       adapter->PreviousBSSID[4],
+				       adapter->PreviousBSSID[5]);
 
-				i = libertas_find_SSID_in_list(Adapter,
-						   &Adapter->PreviousSSID,
-						   Adapter->PreviousBSSID,
-						   Adapter->InfrastructureMode);
+				i = libertas_find_SSID_in_list(adapter,
+						   &adapter->PreviousSSID,
+						   adapter->PreviousBSSID,
+						   adapter->InfrastructureMode);
 
 				if (i < 0) {
 					libertas_send_specific_BSSID_scan(priv,
-							      Adapter->
+							      adapter->
 							      PreviousBSSID,
 							      1);
-					i = libertas_find_SSID_in_list(Adapter,
-							   &Adapter->
+					i = libertas_find_SSID_in_list(adapter,
+							   &adapter->
 							   PreviousSSID,
-							   Adapter->
+							   adapter->
 							   PreviousBSSID,
-							   Adapter->
+							   adapter->
 							   InfrastructureMode);
 				}
 
 				if (i < 0) {
 					/* If the BSSID could not be found, try just the SSID */
-					i = libertas_find_SSID_in_list(Adapter,
-							   &Adapter->
+					i = libertas_find_SSID_in_list(adapter,
+							   &adapter->
 							   PreviousSSID, NULL,
-							   Adapter->
+							   adapter->
 							   InfrastructureMode);
 				}
 
 				if (i < 0) {
 					libertas_send_specific_SSID_scan(priv,
-							     &Adapter->
+							     &adapter->
 							     PreviousSSID,
 							     1);
-					i = libertas_find_SSID_in_list(Adapter,
-							   &Adapter->
+					i = libertas_find_SSID_in_list(adapter,
+							   &adapter->
 							   PreviousSSID, NULL,
-							   Adapter->
+							   adapter->
 							   InfrastructureMode);
 				}
 
 				if (i >= 0) {
 					ret =
 					    wlan_associate(priv,
-							   &Adapter->
-							   ScanTable[i]);
+							   &adapter->
+							   scantable[i]);
 				}
 			}
-		} else if (Adapter->InfrastructureMode == wlan802_11ibss) {
+		} else if (adapter->InfrastructureMode == wlan802_11ibss) {
 			ret = libertas_prepare_and_send_command(priv,
 						    cmd_802_11_ad_hoc_start,
 						    0,
 						    cmd_option_waitforrsp,
-						    0, &Adapter->PreviousSSID);
+						    0, &adapter->PreviousSSID);
 		}
 	}
 	/* else it is connected */
@@ -361,19 +361,19 @@ int libertas_idle_off(wlan_private * priv)
  */
 int libertas_idle_on(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	if (Adapter->MediaConnectStatus == libertas_connected) {
-		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
+	if (adapter->connect_status == libertas_connected) {
+		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
 			lbs_pr_debug(1, "Previous SSID = %s\n",
-			       Adapter->PreviousSSID.ssid);
-			memmove(&Adapter->PreviousSSID,
-				&Adapter->CurBssParams.ssid,
+			       adapter->PreviousSSID.ssid);
+			memmove(&adapter->PreviousSSID,
+				&adapter->curbssparams.ssid,
 				sizeof(struct WLAN_802_11_SSID));
 			libertas_send_deauth(priv);
 
-		} else if (Adapter->InfrastructureMode == wlan802_11ibss) {
+		} else if (adapter->InfrastructureMode == wlan802_11ibss) {
 			ret = libertas_stop_adhoc_network(priv);
 		}
 
@@ -397,7 +397,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 				 struct cmd_ds_command *cmd,
 				 void *pdata_buf)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_authenticate *pAuthenticate =
 	    &cmd->params.auth;
 	u8 *bssid = (u8 *) pdata_buf;
@@ -407,7 +407,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_authenticate)
 			     + S_DS_GEN);
 
-	pAuthenticate->authtype = Adapter->SecInfo.AuthenticationMode;
+	pAuthenticate->authtype = adapter->secinfo.AuthenticationMode;
 	memcpy(pAuthenticate->macaddr, bssid, ETH_ALEN);
 
 	lbs_pr_debug(1, "AUTH_CMD: Bssid is : %x:%x:%x:%x:%x:%x\n",
@@ -419,7 +419,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 				   struct cmd_ds_command *cmd)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_deauthenticate *dauth = &cmd->params.deauth;
 
 	ENTER();
@@ -430,7 +430,7 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 			     S_DS_GEN);
 
 	/* set AP MAC address */
-	memmove(dauth->macaddr, Adapter->CurBssParams.bssid,
+	memmove(dauth->macaddr, adapter->curbssparams.bssid,
 		ETH_ALEN);
 
 	/* Reason code 3 = Station is leaving */
@@ -444,7 +444,7 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 int libertas_cmd_80211_associate(wlan_private * priv,
 			      struct cmd_ds_command *cmd, void *pdata_buf)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_associate *pAsso = &cmd->params.associate;
 	int ret = 0;
 	struct bss_descriptor *pBSSDesc;
@@ -452,7 +452,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	u8 *pos;
 	int card_rates_size;
 	u16 Tmpcap;
-	struct MrvlIEtypes_SsIdParamSet *ssid;
+	struct MrvlIEtypes_ssidParamSet *ssid;
 	struct MrvlIEtypes_phyparamset *phy;
 	struct MrvlIEtypes_ssparamset *ss;
 	struct MrvlIEtypes_RatesParamSet *rates;
@@ -463,7 +463,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	pBSSDesc = (struct bss_descriptor *) pdata_buf;
 	pos = (u8 *) pAsso;
 
-	if (!Adapter) {
+	if (!adapter) {
 		ret = -1;
 		goto done;
 	}
@@ -471,24 +471,24 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	cmd->command = cpu_to_le16(cmd_802_11_associate);
 
 	/* Save so we know which BSS Desc to use in the response handler */
-	Adapter->pAttemptedBSSDesc = pBSSDesc;
+	adapter->pAttemptedBSSDesc = pBSSDesc;
 
 	memcpy(pAsso->peerstaaddr,
 	       pBSSDesc->macaddress, sizeof(pAsso->peerstaaddr));
 	pos += sizeof(pAsso->peerstaaddr);
 
 	/* set the listen interval */
-	pAsso->listeninterval = Adapter->listeninterval;
+	pAsso->listeninterval = adapter->listeninterval;
 
 	pos += sizeof(pAsso->capinfo);
 	pos += sizeof(pAsso->listeninterval);
 	pos += sizeof(pAsso->bcnperiod);
 	pos += sizeof(pAsso->dtimperiod);
 
-	ssid = (struct MrvlIEtypes_SsIdParamSet *) pos;
+	ssid = (struct MrvlIEtypes_ssidParamSet *) pos;
 	ssid->Header.type = cpu_to_le16(TLV_TYPE_SSID);
 	ssid->Header.Len = pBSSDesc->ssid.ssidlength;
-	memcpy(ssid->SsId, pBSSDesc->ssid.ssid, ssid->Header.Len);
+	memcpy(ssid->ssid, pBSSDesc->ssid.ssid, ssid->Header.Len);
 	pos += sizeof(ssid->Header) + ssid->Header.Len;
 	ssid->Header.Len = cpu_to_le16(ssid->Header.Len);
 
@@ -515,37 +515,37 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	card_rates = libertas_supported_rates;
 	card_rates_size = sizeof(libertas_supported_rates);
 
-	if (get_common_rates(Adapter, rates->Rates, WLAN_SUPPORTED_RATES,
+	if (get_common_rates(adapter, rates->Rates, WLAN_SUPPORTED_RATES,
 			     card_rates, card_rates_size)) {
 		ret = -1;
 		goto done;
 	}
 
 	rates->Header.Len = min_t(size_t, strlen(rates->Rates), WLAN_SUPPORTED_RATES);
-	Adapter->CurBssParams.NumOfRates = rates->Header.Len;
+	adapter->curbssparams.NumOfRates = rates->Header.Len;
 
 	pos += sizeof(rates->Header) + rates->Header.Len;
 	rates->Header.Len = cpu_to_le16(rates->Header.Len);
 
-	if (Adapter->SecInfo.WPAenabled || Adapter->SecInfo.WPA2enabled) {
+	if (adapter->secinfo.WPAenabled || adapter->secinfo.WPA2enabled) {
 		rsn = (struct MrvlIEtypes_RsnParamSet *) pos;
-		rsn->Header.type = (u16) Adapter->wpa_ie[0];	/* WPA_IE or WPA2_IE */
+		rsn->Header.type = (u16) adapter->wpa_ie[0];	/* WPA_IE or WPA2_IE */
 		rsn->Header.type = cpu_to_le16(rsn->Header.type);
-		rsn->Header.Len = (u16) Adapter->wpa_ie[1];
-		memcpy(rsn->RsnIE, &Adapter->wpa_ie[2], rsn->Header.Len);
+		rsn->Header.Len = (u16) adapter->wpa_ie[1];
+		memcpy(rsn->RsnIE, &adapter->wpa_ie[2], rsn->Header.Len);
 		lbs_dbg_hex("ASSOC_CMD: RSN IE", (u8 *) rsn,
 			sizeof(rsn->Header) + rsn->Header.Len);
 		pos += sizeof(rsn->Header) + rsn->Header.Len;
 		rsn->Header.Len = cpu_to_le16(rsn->Header.Len);
 	}
 
-	/* update CurBssParams */
-	Adapter->CurBssParams.channel =
+	/* update curbssparams */
+	adapter->curbssparams.channel =
 	    (pBSSDesc->phyparamset.DsParamSet.CurrentChan);
 
 	/* Copy the infra. association rates into Current BSS state structure */
-	memcpy(&Adapter->CurBssParams.datarates, &rates->Rates,
-	       min_t(size_t, sizeof(Adapter->CurBssParams.datarates), rates->Header.Len));
+	memcpy(&adapter->curbssparams.datarates, &rates->Rates,
+	       min_t(size_t, sizeof(adapter->curbssparams.datarates), rates->Header.Len));
 
 	lbs_pr_debug(1, "ASSOC_CMD: rates->Header.Len = %d\n", rates->Header.Len);
 
@@ -578,7 +578,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 				 struct cmd_ds_command *cmd, void *pssid)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_ad_hoc_start *adhs = &cmd->params.ads;
 	int ret = 0;
 	int cmdAppendsize = 0;
@@ -588,20 +588,20 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	ENTER();
 
-	if (!Adapter) {
+	if (!adapter) {
 		ret = -1;
 		goto done;
 	}
 
 	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_start);
 
-	pBSSDesc = &Adapter->CurBssParams.BSSDescriptor;
-	Adapter->pAttemptedBSSDesc = pBSSDesc;
+	pBSSDesc = &adapter->curbssparams.bssdescriptor;
+	adapter->pAttemptedBSSDesc = pBSSDesc;
 
 	/*
 	 * Fill in the parameters for 2 data structures:
 	 *   1. cmd_ds_802_11_ad_hoc_start command
-	 *   2. Adapter->ScanTable[i]
+	 *   2. adapter->scantable[i]
 	 *
 	 * Driver will fill up SSID, bsstype,IBSS param, Physical Param,
 	 *   probe delay, and cap info.
@@ -628,7 +628,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	/* set the BSS type */
 	adhs->bsstype = HostCmd_BSS_TYPE_IBSS;
 	pBSSDesc->InfrastructureMode = wlan802_11ibss;
-	adhs->beaconperiod = Adapter->beaconperiod;
+	adhs->beaconperiod = adapter->beaconperiod;
 
 	/* set Physical param set */
 #define DS_PARA_IE_ID   3
@@ -637,15 +637,15 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	adhs->phyparamset.DsParamSet.ElementId = DS_PARA_IE_ID;
 	adhs->phyparamset.DsParamSet.Len = DS_PARA_IE_LEN;
 
-	WARN_ON(!Adapter->AdhocChannel);
+	WARN_ON(!adapter->Adhocchannel);
 
-	lbs_pr_debug(1, "ADHOC_S_CMD: Creating ADHOC on Channel %d\n",
-	       Adapter->AdhocChannel);
+	lbs_pr_debug(1, "ADHOC_S_CMD: Creating ADHOC on channel %d\n",
+	       adapter->Adhocchannel);
 
-	Adapter->CurBssParams.channel = Adapter->AdhocChannel;
+	adapter->curbssparams.channel = adapter->Adhocchannel;
 
-	pBSSDesc->Channel = Adapter->AdhocChannel;
-	adhs->phyparamset.DsParamSet.CurrentChan = Adapter->AdhocChannel;
+	pBSSDesc->channel = adapter->Adhocchannel;
+	adhs->phyparamset.DsParamSet.CurrentChan = adapter->Adhocchannel;
 
 	memcpy(&pBSSDesc->phyparamset,
 	       &adhs->phyparamset, sizeof(union IEEEtypes_phyparamset));
@@ -656,7 +656,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	adhs->ssparamset.IbssParamSet.ElementId = IBSS_PARA_IE_ID;
 	adhs->ssparamset.IbssParamSet.Len = IBSS_PARA_IE_LEN;
-	adhs->ssparamset.IbssParamSet.AtimWindow = Adapter->AtimWindow;
+	adhs->ssparamset.IbssParamSet.AtimWindow = adapter->AtimWindow;
 	memcpy(&pBSSDesc->ssparamset,
 	       &adhs->ssparamset, sizeof(union IEEEtypes_ssparamset));
 
@@ -668,22 +668,22 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	/* probedelay */
 	adhs->probedelay = cpu_to_le16(HostCmd_SCAN_PROBE_DELAY_TIME);
 
-	/* set up privacy in Adapter->ScanTable[i] */
-	if (Adapter->SecInfo.WEPStatus == wlan802_11WEPenabled) {
+	/* set up privacy in adapter->scantable[i] */
+	if (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) {
 
 #define AD_HOC_CAP_PRIVACY_ON 1
-		lbs_pr_debug(1, "ADHOC_S_CMD: WEPStatus set, Privacy to WEP\n");
+		lbs_pr_debug(1, "ADHOC_S_CMD: WEPstatus set, Privacy to WEP\n");
 		pBSSDesc->Privacy = wlan802_11privfilter8021xWEP;
 		adhs->cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
 	} else {
-		lbs_pr_debug(1, "ADHOC_S_CMD: WEPStatus NOT set, Setting "
+		lbs_pr_debug(1, "ADHOC_S_CMD: WEPstatus NOT set, Setting "
 		       "Privacy to ACCEPT ALL\n");
 		pBSSDesc->Privacy = wlan802_11privfilteracceptall;
 	}
 
 	memset(adhs->datarate, 0, sizeof(adhs->datarate));
 
-	if (Adapter->adhoc_grate_enabled) {
+	if (adapter->adhoc_grate_enabled) {
 		memcpy(adhs->datarate, libertas_adhoc_rates_g,
 		       min(sizeof(adhs->datarate), sizeof(libertas_adhoc_rates_g)));
 	} else {
@@ -694,11 +694,11 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	/* Find the last non zero */
 	for (i = 0; i < sizeof(adhs->datarate) && adhs->datarate[i]; i++) ;
 
-	Adapter->CurBssParams.NumOfRates = i;
+	adapter->curbssparams.NumOfRates = i;
 
 	/* Copy the ad-hoc creating rates into Current BSS state structure */
-	memcpy(&Adapter->CurBssParams.datarates,
-	       &adhs->datarate, Adapter->CurBssParams.NumOfRates);
+	memcpy(&adapter->curbssparams.datarates,
+	       &adhs->datarate, adapter->curbssparams.NumOfRates);
 
 	lbs_pr_debug(1, "ADHOC_S_CMD: Rates=%02x %02x %02x %02x \n",
 	       adhs->datarate[0], adhs->datarate[1],
@@ -738,7 +738,7 @@ int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 				struct cmd_ds_command *cmd, void *pdata_buf)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_ad_hoc_join *pAdHocJoin = &cmd->params.adj;
 	struct bss_descriptor *pBSSDesc = (struct bss_descriptor *) pdata_buf;
 	int cmdAppendsize = 0;
@@ -750,7 +750,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 	ENTER();
 
-	Adapter->pAttemptedBSSDesc = pBSSDesc;
+	adapter->pAttemptedBSSDesc = pBSSDesc;
 
 	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_join);
 
@@ -810,9 +810,9 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	card_rates = libertas_supported_rates;
 	card_rates_size = sizeof(libertas_supported_rates);
 
-	Adapter->CurBssParams.channel = pBSSDesc->Channel;
+	adapter->curbssparams.channel = pBSSDesc->channel;
 
-	if (get_common_rates(Adapter, pAdHocJoin->bssdescriptor.datarates,
+	if (get_common_rates(adapter, pAdHocJoin->bssdescriptor.datarates,
 			     sizeof(pAdHocJoin->bssdescriptor.datarates),
 			     card_rates, card_rates_size)) {
 		lbs_pr_debug(1, "ADHOC_J_CMD: get_common_rates returns error.\n");
@@ -824,23 +824,23 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	for (i = 0; i < sizeof(pAdHocJoin->bssdescriptor.datarates)
 	     && pAdHocJoin->bssdescriptor.datarates[i]; i++) ;
 
-	Adapter->CurBssParams.NumOfRates = i;
+	adapter->curbssparams.NumOfRates = i;
 
 	/*
 	 * Copy the adhoc joining rates to Current BSS State structure
 	 */
-	memcpy(Adapter->CurBssParams.datarates,
+	memcpy(adapter->curbssparams.datarates,
 	       pAdHocJoin->bssdescriptor.datarates,
-	       Adapter->CurBssParams.NumOfRates);
+	       adapter->curbssparams.NumOfRates);
 
 	pAdHocJoin->bssdescriptor.ssparamset.IbssParamSet.AtimWindow =
 	    cpu_to_le16(pBSSDesc->ATIMWindow);
 
-	if (Adapter->SecInfo.WEPStatus == wlan802_11WEPenabled) {
+	if (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) {
 		pAdHocJoin->bssdescriptor.cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
 	}
 
-	if (Adapter->PSMode == wlan802_11powermodemax_psp) {
+	if (adapter->PSMode == wlan802_11powermodemax_psp) {
 		/* wake up first */
 		enum WLAN_802_11_POWER_MODE LocalPSMode;
 
@@ -880,7 +880,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 int libertas_ret_80211_associate(wlan_private * priv,
 			      struct cmd_ds_command *resp)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 	union iwreq_data wrqu;
 	struct IEEEtypes_AssocRsp *pAssocRsp;
@@ -890,13 +890,13 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	pAssocRsp = (struct IEEEtypes_AssocRsp *) & resp->params;
 
-	if (pAssocRsp->StatusCode) {
+	if (pAssocRsp->statusCode) {
 
 		libertas_mac_event_disconnected(priv);
 
         lbs_pr_debug(1,
 		       "ASSOC_RESP: Association Failed, status code = %d\n",
-		       pAssocRsp->StatusCode);
+		       pAssocRsp->statusCode);
 
 		ret = -1;
 		goto done;
@@ -906,42 +906,42 @@ int libertas_ret_80211_associate(wlan_private * priv,
 		le16_to_cpu(resp->size) - S_DS_GEN);
 
 	/* Send a Media Connected event, according to the Spec */
-	Adapter->MediaConnectStatus = libertas_connected;
+	adapter->connect_status = libertas_connected;
 
 	/* Set the attempted BSSID Index to current */
-	pBSSDesc = Adapter->pAttemptedBSSDesc;
+	pBSSDesc = adapter->pAttemptedBSSDesc;
 
 	lbs_pr_debug(1, "ASSOC_RESP: %s\n", pBSSDesc->ssid.ssid);
 
 	/* Set the new SSID to current SSID */
-	memcpy(&Adapter->CurBssParams.ssid,
+	memcpy(&adapter->curbssparams.ssid,
 	       &pBSSDesc->ssid, sizeof(struct WLAN_802_11_SSID));
 
 	/* Set the new BSSID (AP's MAC address) to current BSSID */
-	memcpy(Adapter->CurBssParams.bssid,
+	memcpy(adapter->curbssparams.bssid,
 	       pBSSDesc->macaddress, ETH_ALEN);
 
 	/* Make a copy of current BSSID descriptor */
-	memcpy(&Adapter->CurBssParams.BSSDescriptor,
+	memcpy(&adapter->curbssparams.bssdescriptor,
 	       pBSSDesc, sizeof(struct bss_descriptor));
 
 	lbs_pr_debug(1, "ASSOC_RESP: CurrentPacketFilter is %x\n",
-	       Adapter->CurrentPacketFilter);
+	       adapter->CurrentPacketFilter);
 
-	Adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
-	Adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
+	adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
+	adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;
 
-	memset(Adapter->rawSNR, 0x00, sizeof(Adapter->rawSNR));
-	memset(Adapter->rawNF, 0x00, sizeof(Adapter->rawNF));
-	Adapter->nextSNRNF = 0;
-	Adapter->numSNRNF = 0;
+	memset(adapter->rawSNR, 0x00, sizeof(adapter->rawSNR));
+	memset(adapter->rawNF, 0x00, sizeof(adapter->rawNF));
+	adapter->nextSNRNF = 0;
+	adapter->numSNRNF = 0;
 
 	netif_carrier_on(priv->wlan_dev.netdev);
 	netif_wake_queue(priv->wlan_dev.netdev);
 
 	lbs_pr_debug(1, "ASSOC_RESP: Associated \n");
 
-	memcpy(wrqu.ap_addr.sa_data, Adapter->CurBssParams.bssid, ETH_ALEN);
+	memcpy(wrqu.ap_addr.sa_data, adapter->curbssparams.bssid, ETH_ALEN);
 	wrqu.ap_addr.sa_family = ARPHRD_ETHER;
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWAP, &wrqu, NULL);
 
@@ -964,7 +964,7 @@ int libertas_ret_80211_disassociate(wlan_private * priv,
 int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 				 struct cmd_ds_command *resp)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 	u16 command = le16_to_cpu(resp->command);
 	u16 result = le16_to_cpu(resp->result);
@@ -980,19 +980,19 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	lbs_pr_debug(1, "ADHOC_S_RESP: command = %x\n", command);
 	lbs_pr_debug(1, "ADHOC_S_RESP: result = %x\n", result);
 
-	pBSSDesc = Adapter->pAttemptedBSSDesc;
+	pBSSDesc = adapter->pAttemptedBSSDesc;
 
 	/*
 	 * Join result code 0 --> SUCCESS
 	 */
 	if (result) {
 		lbs_pr_debug(1, "ADHOC_RESP Failed\n");
-		if (Adapter->MediaConnectStatus == libertas_connected) {
+		if (adapter->connect_status == libertas_connected) {
 			libertas_mac_event_disconnected(priv);
 		}
 
-		memset(&Adapter->CurBssParams.BSSDescriptor,
-		       0x00, sizeof(Adapter->CurBssParams.BSSDescriptor));
+		memset(&adapter->curbssparams.bssdescriptor,
+		       0x00, sizeof(adapter->curbssparams.bssdescriptor));
 
 		LEAVE();
 		return -1;
@@ -1005,7 +1005,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	lbs_pr_debug(1, "ADHOC_J_RESP  %s\n", pBSSDesc->ssid.ssid);
 
 	/* Send a Media Connected event, according to the Spec */
-	Adapter->MediaConnectStatus = libertas_connected;
+	adapter->connect_status = libertas_connected;
 
 	if (command == HostCmd_RET_802_11_AD_HOC_START) {
 		/* Update the created network descriptor with the new BSSID */
@@ -1016,28 +1016,28 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 		/* Make a copy of current BSSID descriptor, only needed for join since
 		 *   the current descriptor is already being used for adhoc start
 		 */
-		memmove(&Adapter->CurBssParams.BSSDescriptor,
+		memmove(&adapter->curbssparams.bssdescriptor,
 			pBSSDesc, sizeof(struct bss_descriptor));
 	}
 
 	/* Set the BSSID from the joined/started descriptor */
-	memcpy(&Adapter->CurBssParams.bssid,
+	memcpy(&adapter->curbssparams.bssid,
 	       pBSSDesc->macaddress, ETH_ALEN);
 
 	/* Set the new SSID to current SSID */
-	memcpy(&Adapter->CurBssParams.ssid,
+	memcpy(&adapter->curbssparams.ssid,
 	       &pBSSDesc->ssid, sizeof(struct WLAN_802_11_SSID));
 
 	netif_carrier_on(priv->wlan_dev.netdev);
 	netif_wake_queue(priv->wlan_dev.netdev);
 
 	memset(&wrqu, 0, sizeof(wrqu));
-	memcpy(wrqu.ap_addr.sa_data, Adapter->CurBssParams.bssid, ETH_ALEN);
+	memcpy(wrqu.ap_addr.sa_data, adapter->curbssparams.bssid, ETH_ALEN);
 	wrqu.ap_addr.sa_family = ARPHRD_ETHER;
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWAP, &wrqu, NULL);
 
 	lbs_pr_debug(1, "ADHOC_RESP: - Joined/Started Ad Hoc\n");
-	lbs_pr_debug(1, "ADHOC_RESP: Channel = %d\n", Adapter->AdhocChannel);
+	lbs_pr_debug(1, "ADHOC_RESP: channel = %d\n", adapter->Adhocchannel);
 	lbs_pr_debug(1, "ADHOC_RESP: BSSID = %02x:%02x:%02x:%02x:%02x:%02x\n",
 	       pAdHocresult->BSSID[0], pAdHocresult->BSSID[1],
 	       pAdHocresult->BSSID[2], pAdHocresult->BSSID[3],

@@ -28,9 +28,9 @@ extern struct ethtool_ops libertas_ethtool_ops;
 
 /** Chan-Freq-TxPower mapping table*/
 struct chan_freq_power {
-	/** Channel Number		*/
-	u16 Channel;
-	/** Frequency of this Channel	*/
+	/** channel Number		*/
+	u16 channel;
+	/** Frequency of this channel	*/
 	u32 Freq;
 	/** Max allowed Tx power level	*/
 	u16 MaxTxPower;
@@ -41,13 +41,13 @@ struct chan_freq_power {
 /** region-band mapping table*/
 struct region_channel {
 	/** TRUE if this entry is valid		     */
-	u8 Valid;
+	u8 valid;
 	/** Region code for US, Japan ...	     */
 	u8 Region;
 	/** Band B/G/A, used for BAND_CONFIG cmd	     */
 	u8 Band;
 	/** Actual No. of elements in the array below */
-	u8 NrCFP;
+	u8 nrcfp;
 	/** chan-freq-txpower mapping table*/
 	struct chan_freq_power *CFP;
 };
@@ -55,7 +55,7 @@ struct region_channel {
 struct wlan_802_11_security {
 	u8 WPAenabled;
 	u8 WPA2enabled;
-	enum WLAN_802_11_WEP_STATUS WEPStatus;
+	enum WLAN_802_11_WEP_STATUS WEPstatus;
 	enum WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
 	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
 	enum WLAN_802_11_ENCRYPTION_MODE EncryptionMode;
@@ -63,7 +63,7 @@ struct wlan_802_11_security {
 
 /** Current Basic Service Set State Structure */
 struct current_bss_params {
-	struct bss_descriptor BSSDescriptor;
+	struct bss_descriptor bssdescriptor;
 	/** bssid */
 	u8 bssid[ETH_ALEN];
 	/** ssid */
@@ -216,7 +216,7 @@ struct assoc_request {
 	u8 wpa_ie_len;
 };
 
-/** Wlan Adapter data structure*/
+/** Wlan adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
 	u32 fwreleasenumber;
@@ -265,7 +265,7 @@ struct _wlan_adapter {
 	u8 HisRegCpy;
 
 	/** current ssid/bssid related parameters*/
-	struct current_bss_params CurBssParams;
+	struct current_bss_params curbssparams;
 
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
 
@@ -274,11 +274,11 @@ struct _wlan_adapter {
 	struct WLAN_802_11_SSID PreviousSSID;
 	u8 PreviousBSSID[ETH_ALEN];
 
-	struct bss_descriptor *ScanTable;
-	u32 NumInScanTable;
+	struct bss_descriptor *scantable;
+	u32 numinscantable;
 
-	u8 Scantype;
-	u32 ScanMode;
+	u8 scantype;
+	u32 scanmode;
 
 	u16 beaconperiod;
 	u8 AdhocCreate;
@@ -302,7 +302,7 @@ struct _wlan_adapter {
 	u32 TxAntenna;
 	u32 RxAntenna;
 
-	u8 AdhocChannel;
+	u8 Adhocchannel;
 	u32 FragThsd;
 	u32 RTSThsd;
 
@@ -319,13 +319,13 @@ struct _wlan_adapter {
 
 	/** NIC Operation characteristics */
 	u16 CurrentPacketFilter;
-	u32 MediaConnectStatus;
+	u32 connect_status;
 	u16 regioncode;
 	u16 regiontableindex;
 	u16 TxPowerLevel;
 
 	/** POWER MANAGEMENT AND PnP SUPPORT */
-	u8 SurpriseRemoved;
+	u8 surpriseremoved;
 	u16 AtimWindow;
 
 	u16 PSMode;		/* Wlan802_11PowerModeCAM=disable
@@ -341,7 +341,7 @@ struct _wlan_adapter {
 	struct assoc_request * assoc_req;
 
 	/** Encryption parameter */
-	struct wlan_802_11_security SecInfo;
+	struct wlan_802_11_security secinfo;
 
 	/** WEP keys */
 	struct WLAN_802_11_KEY wep_keys[4];
@@ -385,7 +385,7 @@ struct _wlan_adapter {
 	/** RF calibration data */
 
 #define	MAX_REGION_CHANNEL_NUM	2
-	/** Region Channel data */
+	/** Region channel data */
 	struct region_channel region_channel[MAX_REGION_CHANNEL_NUM];
 
 	struct region_channel universal_channel[MAX_REGION_CHANNEL_NUM];
@@ -402,7 +402,7 @@ struct _wlan_adapter {
 	struct wlan_offset_value offsetvalue;
 
 	struct cmd_ds_802_11_get_log logmsg;
-	u16 ScanProbes;
+	u16 scanprobes;
 
 	u32 PktTxCtrl;
 

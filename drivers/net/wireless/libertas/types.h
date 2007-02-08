@@ -95,7 +95,7 @@ union IEEEtypes_phyparamset {
 
 struct IEEEtypes_AssocRsp {
 	struct ieeetypes_capinfo capability;
-	u16 StatusCode;
+	u16 statusCode;
 	u16 AId;
 	u8 IEBuffer[1];
 } __attribute__ ((packed));
@@ -158,33 +158,33 @@ struct MrvlIEtypes_RatesParamSet {
 	u8 Rates[1];
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_SsIdParamSet */
-struct MrvlIEtypes_SsIdParamSet {
+/** MrvlIEtypes_ssidParamSet */
+struct MrvlIEtypes_ssidParamSet {
 	struct MrvlIEtypesHeader Header;
-	u8 SsId[1];
+	u8 ssid[1];
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_WildCardSsIdParamSet */
-struct MrvlIEtypes_WildCardSsIdParamSet {
+/** MrvlIEtypes_WildCardssidParamSet */
+struct MrvlIEtypes_WildCardssidParamSet {
 	struct MrvlIEtypesHeader Header;
 	u8 MaxSsidlength;
-	u8 SsId[1];
+	u8 ssid[1];
 } __attribute__ ((packed));
 
-/** ChanScanMode */
-struct ChanScanMode {
-	u8 PassiveScan:1;
-	u8 DisableChanFilt:1;
+/** chanscanmode */
+struct chanscanmode {
+	u8 passivescan:1;
+	u8 disablechanfilt:1;
 	u8 Reserved_2_7:6;
 } __attribute__ ((packed));
 
 /** ChanScanParamSet */
 struct ChanScanParamSet {
-	u8 Radiotype;
-	u8 ChanNumber;
-	struct ChanScanMode ChanScanMode;
-	u16 MinScanTime;
-	u16 MaxScanTime;
+	u8 radiotype;
+	u8 channumber;
+	struct chanscanmode chanscanmode;
+	u16 minscantime;
+	u16 maxscantime;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_ChanListParamSet */
@@ -243,7 +243,7 @@ struct MrvlIEtypes_RsnParamSet {
 	u8 RsnIE[1];
 } __attribute__ ((packed));
 
-struct MrvlIEtypes_TsfTimestamp {
+struct mrvlietypes_tsftimestamp {
 	struct MrvlIEtypesHeader Header;
 	__le64 tsfTable[1];
 } __attribute__ ((packed));
@@ -283,10 +283,10 @@ struct MrvlIEtypes_BeaconsMissed {
 	u8 Reserved;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_NumProbes */
-struct MrvlIEtypes_NumProbes {
+/** MrvlIEtypes_numprobes */
+struct MrvlIEtypes_numprobes {
 	struct MrvlIEtypesHeader Header;
-	u16 NumProbes;
+	u16 numprobes;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_BcastProbe */

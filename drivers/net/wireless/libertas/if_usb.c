@@ -59,7 +59,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
 			wake_up_interruptible(&priv->MainThread.waitQ);
-		if ((adapter->MediaConnectStatus == libertas_connected))
+		if ((adapter->connect_status == libertas_connected))
 			netif_wake_queue(dev);
 	}
 
@@ -222,14 +222,14 @@ static void if_usb_disconnect(struct usb_interface *intf)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
 	wlan_private *priv = (wlan_private *) cardp->priv;
-	wlan_adapter *Adapter = NULL;
+	wlan_adapter *adapter = NULL;
 
-	Adapter = priv->adapter;
+	adapter = priv->adapter;
 
 	/* 
 	 * Update Surprise removed to TRUE  
 	 */
-	Adapter->SurpriseRemoved = 1;
+	adapter->surpriseremoved = 1;
 
 	/* card is removed and we can call wlan_remove_card */
 	lbs_dev_dbg(1, &cardp->udev->dev, "call remove card\n");
@@ -345,7 +345,7 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 	int ret = -1;
 
 	/* check if device is removed */
-	if (priv->adapter->SurpriseRemoved) {
+	if (priv->adapter->surpriseremoved) {
 		lbs_dev_dbg(1, &cardp->udev->dev, "Device removed\n");
 		goto tx_ret;
 	}
@@ -431,7 +431,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 
 	if (urb->status) {
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "URB Status is failed during fw load\n");
+			    "URB status is failed during fw load\n");
 		kfree_skb(skb);
 		return;
 	}
@@ -535,7 +535,7 @@ static void if_usb_receive(struct urb *urb)
 	if (Recvlength) {
 		if (urb->status) {
 			lbs_dev_dbg(1, &cardp->udev->dev, 
-				    "URB Status is failed\n");
+				    "URB status is failed\n");
 			kfree_skb(skb);
 			goto setup_for_next;
 		}
@@ -830,7 +830,7 @@ restart:
 		lbs_dev_dbg(1, &cardp->udev->dev,"Wlan sched timeout\n");
 		i++;
 		msleep_interruptible(100);
-		if (priv->adapter->SurpriseRemoved || i >= 20)
+		if (priv->adapter->surpriseremoved || i >= 20)
 			break;
 	} while (!cardp->FwDnldOver);
 

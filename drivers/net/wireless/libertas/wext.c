@@ -90,12 +90,12 @@ struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * ada
 
 		if (adapter->enable11d)
 			rc = &adapter->universal_channel[j];
-		if (!rc->Valid || !rc->CFP)
+		if (!rc->valid || !rc->CFP)
 			continue;
 		if (rc->Band != band)
 			continue;
-		for (i = 0; i < rc->NrCFP; i++) {
-			if (rc->CFP[i].Channel == channel) {
+		for (i = 0; i < rc->nrcfp; i++) {
+			if (rc->CFP[i].channel == channel) {
 				cfp = &rc->CFP[i];
 				break;
 			}
@@ -131,11 +131,11 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 
 		if (adapter->enable11d)
 			rc = &adapter->universal_channel[j];
-		if (!rc->Valid || !rc->CFP)
+		if (!rc->valid || !rc->CFP)
 			continue;
 		if (rc->Band != band)
 			continue;
-		for (i = 0; i < rc->NrCFP; i++) {
+		for (i = 0; i < rc->nrcfp; i++) {
 			if (rc->CFP[i].Freq == freq) {
 				cfp = &rc->CFP[i];
 				break;
@@ -161,65 +161,65 @@ static int Updatecurrentchannel(wlan_private * priv)
 				    HostCmd_OPT_802_11_RF_CHANNEL_GET,
 				    cmd_option_waitforrsp, 0, NULL);
 
-	lbs_pr_debug(1, "Current Channel = %d\n",
-	       priv->adapter->CurBssParams.channel);
+	lbs_pr_debug(1, "Current channel = %d\n",
+	       priv->adapter->curbssparams.channel);
 
 	return ret;
 }
 
 static int Setcurrentchannel(wlan_private * priv, int channel)
 {
-	lbs_pr_debug(1, "Set Channel = %d\n", channel);
+	lbs_pr_debug(1, "Set channel = %d\n", channel);
 
 	/* 
-	 **  Current channel is not set to AdhocChannel requested, set channel
+	 **  Current channel is not set to Adhocchannel requested, set channel
 	 */
 	return (libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
 				      HostCmd_OPT_802_11_RF_CHANNEL_SET,
 				      cmd_option_waitforrsp, 0, &channel));
 }
 
-static int ChangeAdhocChannel(wlan_private * priv, int channel)
+static int ChangeAdhocchannel(wlan_private * priv, int channel)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
-	Adapter->AdhocChannel = channel;
+	adapter->Adhocchannel = channel;
 
 	Updatecurrentchannel(priv);
 
-	if (Adapter->CurBssParams.channel == Adapter->AdhocChannel) {
-		/* AdhocChannel is set to the current Channel already */
+	if (adapter->curbssparams.channel == adapter->Adhocchannel) {
+		/* Adhocchannel is set to the current channel already */
 		LEAVE();
 		return 0;
 	}
 
-	lbs_pr_debug(1, "Updating Channel from %d to %d\n",
-	       Adapter->CurBssParams.channel, Adapter->AdhocChannel);
+	lbs_pr_debug(1, "Updating channel from %d to %d\n",
+	       adapter->curbssparams.channel, adapter->Adhocchannel);
 
-	Setcurrentchannel(priv, Adapter->AdhocChannel);
+	Setcurrentchannel(priv, adapter->Adhocchannel);
 
 	Updatecurrentchannel(priv);
 
-	if (Adapter->CurBssParams.channel != Adapter->AdhocChannel) {
-		lbs_pr_debug(1, "Failed to updated Channel to %d, channel = %d\n",
-		       Adapter->AdhocChannel, Adapter->CurBssParams.channel);
+	if (adapter->curbssparams.channel != adapter->Adhocchannel) {
+		lbs_pr_debug(1, "Failed to updated channel to %d, channel = %d\n",
+		       adapter->Adhocchannel, adapter->curbssparams.channel);
 		LEAVE();
 		return -1;
 	}
 
-	if (Adapter->MediaConnectStatus == libertas_connected) {
+	if (adapter->connect_status == libertas_connected) {
 		int i;
 		struct WLAN_802_11_SSID curAdhocssid;
 
-		lbs_pr_debug(1, "Channel Changed while in an IBSS\n");
+		lbs_pr_debug(1, "channel Changed while in an IBSS\n");
 
 		/* Copy the current ssid */
-		memcpy(&curAdhocssid, &Adapter->CurBssParams.ssid,
+		memcpy(&curAdhocssid, &adapter->curbssparams.ssid,
 		       sizeof(struct WLAN_802_11_SSID));
 
 		/* Exit Adhoc mode */
-		lbs_pr_debug(1, "In ChangeAdhocChannel(): Sending Adhoc Stop\n");
+		lbs_pr_debug(1, "In ChangeAdhocchannel(): Sending Adhoc Stop\n");
 		ret = libertas_stop_adhoc_network(priv);
 
 		if (ret) {
@@ -232,13 +232,13 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 		libertas_send_specific_SSID_scan(priv, &curAdhocssid, 0);
 
 		// find out the BSSID that matches the current SSID 
-		i = libertas_find_SSID_in_list(Adapter, &curAdhocssid, NULL,
+		i = libertas_find_SSID_in_list(adapter, &curAdhocssid, NULL,
 				   wlan802_11ibss);
 
 		if (i >= 0) {
 			lbs_pr_debug(1, "SSID found at %d in List,"
 			       "so join\n", i);
-			libertas_join_adhoc_network(priv, &Adapter->ScanTable[i]);
+			libertas_join_adhoc_network(priv, &adapter->scantable[i]);
 		} else {
 			// else send START command
 			lbs_pr_debug(1, "SSID not found in list, "
@@ -262,13 +262,13 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 int wlan_radio_ioctl(wlan_private * priv, u8 option)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	if (Adapter->RadioOn != option) {
+	if (adapter->RadioOn != option) {
 		lbs_pr_debug(1, "Switching %s the Radio\n", option ? "On" : "Off");
-		Adapter->RadioOn = option;
+		adapter->RadioOn = option;
 
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_radio_control,
@@ -304,19 +304,19 @@ static inline int CopyRates(u8 * dest, int pos, u8 * src, int len)
 /** 
  *  @brief Get active data rates
  *   
- *  @param Adapter              A pointer to wlan_adapter structure
+ *  @param adapter              A pointer to wlan_adapter structure
  *  @param rate		        The buf to return the active rates
  *  @return 	   	        The number of Rates
  */
-static int get_active_data_rates(wlan_adapter * Adapter,
+static int get_active_data_rates(wlan_adapter * adapter,
 				 u8* rates)
 {
 	int k = 0;
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus != libertas_connected) {
-		if (Adapter->InfrastructureMode == wlan802_11infrastructure) {
+	if (adapter->connect_status != libertas_connected) {
+		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
 			//Infra. mode
 			lbs_pr_debug(1, "Infra\n");
 			k = CopyRates(rates, k, libertas_supported_rates,
@@ -328,8 +328,8 @@ static int get_active_data_rates(wlan_adapter * Adapter,
 				      sizeof(libertas_adhoc_rates_g));
 		}
 	} else {
-		k = CopyRates(rates, 0, Adapter->CurBssParams.datarates,
-			      Adapter->CurBssParams.NumOfRates);
+		k = CopyRates(rates, 0, adapter->curbssparams.datarates,
+			      adapter->curbssparams.NumOfRates);
 	}
 
 	LEAVE();
@@ -372,18 +372,18 @@ static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_freq *fwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct chan_freq_power *cfp;
 
 	ENTER();
 
-	cfp = libertas_find_cfp_by_band_and_channel(Adapter, 0,
-					   Adapter->CurBssParams.channel);
+	cfp = libertas_find_cfp_by_band_and_channel(adapter, 0,
+					   adapter->curbssparams.channel);
 
 	if (!cfp) {
-		if (Adapter->CurBssParams.channel)
+		if (adapter->curbssparams.channel)
 			lbs_pr_debug(1, "Invalid channel=%d\n",
-			       Adapter->CurBssParams.channel);
+			       adapter->curbssparams.channel);
 		return -EINVAL;
 	}
 
@@ -400,12 +400,12 @@ static int wlan_get_wap(struct net_device *dev, struct iw_request_info *info,
 			struct sockaddr *awrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	if (Adapter->MediaConnectStatus == libertas_connected) {
-		memcpy(awrq->sa_data, Adapter->CurBssParams.bssid, ETH_ALEN);
+	if (adapter->connect_status == libertas_connected) {
+		memcpy(awrq->sa_data, adapter->curbssparams.bssid, ETH_ALEN);
 	} else {
 		memset(awrq->sa_data, 0, ETH_ALEN);
 	}
@@ -419,7 +419,7 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -431,10 +431,10 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 		return -E2BIG;
 	}
 
-	mutex_lock(&Adapter->lock);
-	memset(Adapter->nodeName, 0, sizeof(Adapter->nodeName));
-	memcpy(Adapter->nodeName, extra, dwrq->length);
-	mutex_unlock(&Adapter->lock);
+	mutex_lock(&adapter->lock);
+	memset(adapter->nodeName, 0, sizeof(adapter->nodeName));
+	memcpy(adapter->nodeName, extra, dwrq->length);
+	mutex_unlock(&adapter->lock);
 
 	LEAVE();
 	return 0;
@@ -444,7 +444,7 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 			 struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -452,9 +452,9 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	 * Get the Nick Name saved 
 	 */
 
-	mutex_lock(&Adapter->lock);
-	strncpy(extra, Adapter->nodeName, 16);
-	mutex_unlock(&Adapter->lock);
+	mutex_lock(&adapter->lock);
+	strncpy(extra, adapter->nodeName, 16);
+	mutex_unlock(&adapter->lock);
 
 	extra[16] = '\0';
 
@@ -476,17 +476,17 @@ static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int rthr = vwrq->value;
 
 	ENTER();
 
 	if (vwrq->disabled) {
-		Adapter->RTSThsd = rthr = MRVDRV_RTS_MAX_VALUE;
+		adapter->RTSThsd = rthr = MRVDRV_RTS_MAX_VALUE;
 	} else {
 		if (rthr < MRVDRV_RTS_MIN_VALUE || rthr > MRVDRV_RTS_MAX_VALUE)
 			return -EINVAL;
-		Adapter->RTSThsd = rthr;
+		adapter->RTSThsd = rthr;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
@@ -502,11 +502,11 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	Adapter->RTSThsd = 0;
+	adapter->RTSThsd = 0;
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, NULL);
@@ -515,7 +515,7 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 		return ret;
 	}
 
-	vwrq->value = Adapter->RTSThsd;
+	vwrq->value = adapter->RTSThsd;
 	vwrq->disabled = ((vwrq->value < MRVDRV_RTS_MIN_VALUE)
 			  || (vwrq->value > MRVDRV_RTS_MAX_VALUE));
 	vwrq->fixed = 1;
@@ -530,17 +530,17 @@ static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 	int ret = 0;
 	int fthr = vwrq->value;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
 	if (vwrq->disabled) {
-		Adapter->FragThsd = fthr = MRVDRV_FRAG_MAX_VALUE;
+		adapter->FragThsd = fthr = MRVDRV_FRAG_MAX_VALUE;
 	} else {
 		if (fthr < MRVDRV_FRAG_MIN_VALUE
 		    || fthr > MRVDRV_FRAG_MAX_VALUE)
 			return -EINVAL;
-		Adapter->FragThsd = fthr;
+		adapter->FragThsd = fthr;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
@@ -555,11 +555,11 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	Adapter->FragThsd = 0;
+	adapter->FragThsd = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
@@ -569,7 +569,7 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 		return ret;
 	}
 
-	vwrq->value = Adapter->FragThsd;
+	vwrq->value = adapter->FragThsd;
 	vwrq->disabled = ((vwrq->value < MRVDRV_FRAG_MIN_VALUE)
 			  || (vwrq->value > MRVDRV_FRAG_MAX_VALUE));
 	vwrq->fixed = 1;
@@ -611,7 +611,7 @@ static int wlan_get_txpow(struct net_device *dev,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -625,10 +625,10 @@ static int wlan_get_txpow(struct net_device *dev,
 		return ret;
 	}
 
-	lbs_pr_debug(1, "TXPOWER GET %d dbm.\n", Adapter->TxPowerLevel);
-	vwrq->value = Adapter->TxPowerLevel;
+	lbs_pr_debug(1, "TXPOWER GET %d dbm.\n", adapter->TxPowerLevel);
+	vwrq->value = adapter->TxPowerLevel;
 	vwrq->fixed = 1;
-	if (Adapter->RadioOn) {
+	if (adapter->RadioOn) {
 		vwrq->disabled = 0;
 		vwrq->flags = IW_TXPOW_DBM;
 	} else {
@@ -680,11 +680,11 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
 	ENTER();
-	Adapter->TxRetryCount = 0;
+	adapter->TxRetryCount = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
@@ -697,7 +697,7 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	if (!vwrq->flags) {
 		vwrq->flags = IW_RETRY_LIMIT;
 		/* Subtract 1 to convert try count to retry count */
-		vwrq->value = Adapter->TxRetryCount - 1;
+		vwrq->value = adapter->TxRetryCount - 1;
 	}
 
 	LEAVE();
@@ -748,7 +748,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 {
 	int i, j;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct iw_range *range = (struct iw_range *)extra;
 	struct chan_freq_power *cfp;
 	u8 rates[WLAN_SUPPORTED_RATES];
@@ -764,7 +764,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	range->max_nwid = 0;
 
 	memset(rates, 0, sizeof(rates));
-	range->num_bitrates = get_active_data_rates(Adapter, rates);
+	range->num_bitrates = get_active_data_rates(adapter, rates);
 
 	for (i = 0; i < min_t(__u8, range->num_bitrates, IW_MAX_BITRATES) && rates[i];
 	     i++) {
@@ -776,12 +776,12 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 
 	range->num_frequency = 0;
 	if (priv->adapter->enable11d &&
-	    Adapter->MediaConnectStatus == libertas_connected) {
+	    adapter->connect_status == libertas_connected) {
 		u8 chan_no;
 		u8 band;
 
 		struct parsed_region_chan_11d *parsed_region_chan =
-		    &Adapter->parsed_region_chan;
+		    &adapter->parsed_region_chan;
 
 		if (parsed_region_chan == NULL) {
 			lbs_pr_debug(1, "11D:parsed_region_chan is NULL\n");
@@ -806,15 +806,15 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	}
 	if (!flag) {
 		for (j = 0; (range->num_frequency < IW_MAX_FREQUENCIES)
-		     && (j < sizeof(Adapter->region_channel)
-			 / sizeof(Adapter->region_channel[0])); j++) {
-			cfp = Adapter->region_channel[j].CFP;
+		     && (j < sizeof(adapter->region_channel)
+			 / sizeof(adapter->region_channel[0])); j++) {
+			cfp = adapter->region_channel[j].CFP;
 			for (i = 0; (range->num_frequency < IW_MAX_FREQUENCIES)
-			     && Adapter->region_channel[j].Valid
+			     && adapter->region_channel[j].valid
 			     && cfp
-			     && (i < Adapter->region_channel[j].NrCFP); i++) {
+			     && (i < adapter->region_channel[j].nrcfp); i++) {
 				range->freq[range->num_frequency].i =
-				    (long)cfp->Channel;
+				    (long)cfp->channel;
 				range->freq[range->num_frequency].m =
 				    (long)cfp->Freq * 100000;
 				range->freq[range->num_frequency].e = 1;
@@ -912,7 +912,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 				IW_EVENT_CAPA_MASK(SIOCGIWSCAN));
 	range->event_capa[1] = IW_EVENT_CAPA_K_1;
 
-	if (Adapter->fwcapinfo & FW_CAPINFO_WPA) {
+	if (adapter->fwcapinfo & FW_CAPINFO_WPA) {
 		range->enc_capa =   IW_ENC_CAPA_WPA
 		                  | IW_ENC_CAPA_WPA2
 		                  | IW_ENC_CAPA_CIPHER_TKIP
@@ -927,7 +927,7 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -936,8 +936,8 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 	 */
 
 	if (vwrq->disabled) {
-		Adapter->PSMode = wlan802_11powermodecam;
-		if (Adapter->PSState != PS_STATE_FULL_POWER) {
+		adapter->PSMode = wlan802_11powermodecam;
+		if (adapter->PSState != PS_STATE_FULL_POWER) {
 			libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 		}
 
@@ -953,13 +953,13 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 		return -EINVAL;
 	}
 
-	if (Adapter->PSMode != wlan802_11powermodecam) {
+	if (adapter->PSMode != wlan802_11powermodecam) {
 		return 0;
 	}
 
-	Adapter->PSMode = wlan802_11powermodemax_psp;
+	adapter->PSMode = wlan802_11powermodemax_psp;
 
-	if (Adapter->MediaConnectStatus == libertas_connected) {
+	if (adapter->connect_status == libertas_connected) {
 		libertas_ps_sleep(priv, cmd_option_waitforrsp);
 	}
 
@@ -971,15 +971,15 @@ static int wlan_get_power(struct net_device *dev, struct iw_request_info *info,
 			  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int mode;
 
 	ENTER();
 
-	mode = Adapter->PSMode;
+	mode = adapter->PSMode;
 
 	if ((vwrq->disabled = (mode == wlan802_11powermodecam))
-	    || Adapter->MediaConnectStatus == libertas_disconnected) {
+	    || adapter->connect_status == libertas_disconnected) {
 		LEAVE();
 		return 0;
 	}
@@ -1424,7 +1424,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 		PERFECT = 100
 	};
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u32 rssi_qual;
 	u32 tx_qual;
 	u32 quality = 0;
@@ -1434,22 +1434,22 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	ENTER();
 
-	priv->wstats.status = Adapter->InfrastructureMode;
+	priv->wstats.status = adapter->InfrastructureMode;
 
 	/* If we're not associated, all quality values are meaningless */
-	if (Adapter->MediaConnectStatus != libertas_connected)
+	if (adapter->connect_status != libertas_connected)
 		goto out;
 
 	/* Quality by RSSI */
 	priv->wstats.qual.level =
-	    CAL_RSSI(Adapter->SNR[TYPE_BEACON][TYPE_NOAVG],
-	     Adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
+	    CAL_RSSI(adapter->SNR[TYPE_BEACON][TYPE_NOAVG],
+	     adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 
-	if (Adapter->NF[TYPE_BEACON][TYPE_NOAVG] == 0) {
+	if (adapter->NF[TYPE_BEACON][TYPE_NOAVG] == 0) {
 		priv->wstats.qual.noise = MRVDRV_NF_DEFAULT_SCAN_VALUE;
 	} else {
 		priv->wstats.qual.noise =
-		    CAL_NF(Adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
+		    CAL_NF(adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 	}
 
 	lbs_pr_debug(1, "Signal Level = %#x\n", priv->wstats.qual.level);
@@ -1473,7 +1473,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	/* Quality by TX errors */
 	priv->wstats.discard.retries = priv->stats.tx_errors;
 
-	tx_retries = Adapter->logmsg.retry;
+	tx_retries = adapter->logmsg.retry;
 
 	if (tx_retries > 75)
 		tx_qual = (90 - tx_retries) * POOR / 15;
@@ -1489,10 +1489,10 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 		    (PERFECT - VERY_GOOD) / 50 + VERY_GOOD;
 	quality = min(quality, tx_qual);
 
-	priv->wstats.discard.code = Adapter->logmsg.wepundecryptable;
-	priv->wstats.discard.fragment = Adapter->logmsg.fcserror;
+	priv->wstats.discard.code = adapter->logmsg.wepundecryptable;
+	priv->wstats.discard.fragment = adapter->logmsg.fcserror;
 	priv->wstats.discard.retries = tx_retries;
-	priv->wstats.discard.misc = Adapter->logmsg.ackfailure;
+	priv->wstats.discard.misc = adapter->logmsg.ackfailure;
 
 	/* Calculate quality */
 	priv->wstats.qual.qual = max(quality, (u32)100);
@@ -1527,7 +1527,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int rc = -EINPROGRESS;	/* Call commit handler */
 	struct chan_freq_power *cfp;
 
@@ -1541,13 +1541,13 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 		long f = fwrq->m / 100000;
 		int c = 0;
 
-		cfp = find_cfp_by_band_and_freq(Adapter, 0, f);
+		cfp = find_cfp_by_band_and_freq(adapter, 0, f);
 		if (!cfp) {
 			lbs_pr_debug(1, "Invalid freq=%ld\n", f);
 			return -EINVAL;
 		}
 
-		c = (int)cfp->Channel;
+		c = (int)cfp->channel;
 
 		if (c < 0)
 			return -EINVAL;
@@ -1564,16 +1564,16 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 	} else {
 		int channel = fwrq->m;
 
-		cfp = libertas_find_cfp_by_band_and_channel(Adapter, 0, channel);
+		cfp = libertas_find_cfp_by_band_and_channel(adapter, 0, channel);
 		if (!cfp) {
 			rc = -EINVAL;
 		} else {
-			if (Adapter->InfrastructureMode == wlan802_11ibss) {
-				rc = ChangeAdhocChannel(priv, channel);
+			if (adapter->InfrastructureMode == wlan802_11ibss) {
+				rc = ChangeAdhocchannel(priv, channel);
 				/*  If station is WEP enabled, send the 
 				 *  command to set WEP in firmware
 				 */
-				if (Adapter->SecInfo.WEPStatus ==
+				if (adapter->secinfo.WEPstatus ==
 				    wlan802_11WEPenabled) {
 					lbs_pr_debug(1, "set_freq: WEP enabled\n");
 					ret = libertas_prepare_and_send_command(priv,
@@ -1588,7 +1588,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 						return ret;
 					}
 
-					Adapter->CurrentPacketFilter |=
+					adapter->CurrentPacketFilter |=
 					    HostCmd_ACT_MAC_WEP_ENABLE;
 
 					libertas_set_mac_packet_filter(priv);
@@ -1639,7 +1639,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u32 data_rate;
 	u16 action;
 	int ret = 0;
@@ -1652,8 +1652,8 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 
 	if (vwrq->value == -1) {
 		action = HostCmd_ACT_SET_TX_AUTO;	// Auto
-		Adapter->Is_datarate_Auto = 1;
-		Adapter->datarate = 0;
+		adapter->Is_datarate_Auto = 1;
+		adapter->datarate = 0;
 	} else {
 		if (vwrq->value % 100000) {
 			return -EINVAL;
@@ -1662,7 +1662,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		data_rate = vwrq->value / 500000;
 
 		memset(rates, 0, sizeof(rates));
-		get_active_data_rates(Adapter, rates);
+		get_active_data_rates(adapter, rates);
 		rate = rates;
 		while (*rate) {
 			lbs_pr_debug(1, "Rate=0x%X  Wanted=0x%X\n", *rate,
@@ -1677,9 +1677,9 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 			return -EINVAL;
 		}
 
-		Adapter->datarate = data_rate;
+		adapter->datarate = data_rate;
 		action = HostCmd_ACT_SET_TX_FIX_RATE;
-		Adapter->Is_datarate_Auto = 0;
+		adapter->Is_datarate_Auto = 0;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
@@ -1693,17 +1693,17 @@ static int wlan_get_rate(struct net_device *dev, struct iw_request_info *info,
 		  struct iw_param *vwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
-	if (Adapter->Is_datarate_Auto) {
+	if (adapter->Is_datarate_Auto) {
 		vwrq->fixed = 0;
 	} else {
 		vwrq->fixed = 1;
 	}
 
-	vwrq->value = Adapter->datarate * 500000;
+	vwrq->value = adapter->datarate * 500000;
 
 	LEAVE();
 	return 0;
@@ -1725,7 +1725,7 @@ static int wlan_set_mode(struct net_device *dev,
 		lbs_pr_debug(1, "Wanted Mode is ad-hoc: current datarate=%#x\n",
 		       adapter->datarate);
 		new_mode = wlan802_11ibss;
-		adapter->AdhocChannel = DEFAULT_AD_HOC_CHANNEL;
+		adapter->Adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 		break;
 
 	case IW_MODE_INFRA:
@@ -1789,7 +1789,7 @@ static int wlan_get_encode(struct net_device *dev,
 	dwrq->flags = 0;
 
 	/* Authentication method */
-	switch (adapter->SecInfo.AuthenticationMode) {
+	switch (adapter->secinfo.AuthenticationMode) {
 	case wlan802_11authmodeopen:
 		dwrq->flags = IW_ENCODE_OPEN;
 		break;
@@ -1803,8 +1803,8 @@ static int wlan_get_encode(struct net_device *dev,
 		break;
 	}
 
-	if ((adapter->SecInfo.WEPStatus == wlan802_11WEPenabled)
-	    || adapter->SecInfo.WPAenabled || adapter->SecInfo.WPA2enabled) {
+	if ((adapter->secinfo.WEPstatus == wlan802_11WEPenabled)
+	    || adapter->secinfo.WPAenabled || adapter->secinfo.WPA2enabled) {
 		dwrq->flags &= ~IW_ENCODE_DISABLED;
 	} else {
 		dwrq->flags |= IW_ENCODE_DISABLED;
@@ -1819,7 +1819,7 @@ static int wlan_get_encode(struct net_device *dev,
 		index = adapter->wep_tx_keyidx;
 
 	if ((adapter->wep_keys[index].len) &&
-	    (adapter->SecInfo.WEPStatus == wlan802_11WEPenabled)) {
+	    (adapter->secinfo.WEPstatus == wlan802_11WEPenabled)) {
 		memcpy(extra, adapter->wep_keys[index].key,
 		       adapter->wep_keys[index].len);
 		dwrq->length = adapter->wep_keys[index].len;
@@ -1827,8 +1827,8 @@ static int wlan_get_encode(struct net_device *dev,
 		dwrq->flags |= (index + 1);
 		/* Return WEP enabled */
 		dwrq->flags &= ~IW_ENCODE_DISABLED;
-	} else if ((adapter->SecInfo.WPAenabled)
-		   || (adapter->SecInfo.WPA2enabled)) {
+	} else if ((adapter->secinfo.WPAenabled)
+		   || (adapter->secinfo.WPA2enabled)) {
 		/* return WPA enabled */
 		dwrq->flags &= ~IW_ENCODE_DISABLED;
 	} else {
@@ -1875,7 +1875,7 @@ static int wlan_set_wep_key(struct assoc_request *assoc_req,
 		return -EINVAL;
 	}
 
-	/* Validate max key length */
+	/* validate max key length */
 	if (key_length > KEY_LEN_WEP_104) {
 		LEAVE();
 		return -EINVAL;
@@ -1903,7 +1903,7 @@ static int wlan_set_wep_key(struct assoc_request *assoc_req,
 		assoc_req->wep_tx_keyidx = index;
 	}
 
-	assoc_req->secinfo.WEPStatus = wlan802_11WEPenabled;
+	assoc_req->secinfo.WEPstatus = wlan802_11WEPenabled;
 
 	LEAVE();
 	return 0;
@@ -1935,7 +1935,7 @@ static void disable_wep(struct assoc_request *assoc_req)
 	assoc_req->secinfo.AuthenticationMode = wlan802_11authmodeopen;
 
 	/* Clear WEP keys and mark WEP as disabled */
-	assoc_req->secinfo.WEPStatus = wlan802_11WEPdisabled;
+	assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
 	for (i = 0; i < 4; i++)
 		assoc_req->wep_keys[i].len = 0;
 
@@ -1987,7 +1987,7 @@ static int wlan_set_encode(struct net_device *dev,
 	/* If WEP isn't enabled, or if there is no key data but a valid
 	 * index, set the TX key.
 	 */
-	if ((assoc_req->secinfo.WEPStatus != wlan802_11WEPenabled)
+	if ((assoc_req->secinfo.WEPstatus != wlan802_11WEPenabled)
 	    || (dwrq->length == 0 && !is_default))
 		set_tx_key = 1;
 
@@ -2063,23 +2063,23 @@ static int wlan_get_encodeext(struct net_device *dev,
 	dwrq->flags = index + 1;
 	memset(ext, 0, sizeof(*ext));
 
-	if ((adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled)
-	    && !adapter->SecInfo.WPAenabled && !adapter->SecInfo.WPA2enabled) {
+	if ((adapter->secinfo.WEPstatus == wlan802_11WEPdisabled)
+	    && !adapter->secinfo.WPAenabled && !adapter->secinfo.WPA2enabled) {
 		ext->alg = IW_ENCODE_ALG_NONE;
 		ext->key_len = 0;
 		dwrq->flags |= IW_ENCODE_DISABLED;
 	} else {
 		u8 *key = NULL;
 
-		if ((adapter->SecInfo.WEPStatus == wlan802_11WEPenabled)
-		    && !adapter->SecInfo.WPAenabled
-		    && !adapter->SecInfo.WPA2enabled) {
+		if ((adapter->secinfo.WEPstatus == wlan802_11WEPenabled)
+		    && !adapter->secinfo.WPAenabled
+		    && !adapter->secinfo.WPA2enabled) {
 			ext->alg = IW_ENCODE_ALG_WEP;
 			ext->key_len = adapter->wep_keys[index].len;
 			key = &adapter->wep_keys[index].key[0];
-		} else if ((adapter->SecInfo.WEPStatus == wlan802_11WEPdisabled) &&
-		           (adapter->SecInfo.WPAenabled ||
-		            adapter->SecInfo.WPA2enabled)) {
+		} else if ((adapter->secinfo.WEPstatus == wlan802_11WEPdisabled) &&
+		           (adapter->secinfo.WPAenabled ||
+		            adapter->secinfo.WPA2enabled)) {
 			/* WPA */
 			ext->alg = IW_ENCODE_ALG_TKIP;
 			ext->key_len = 0;
@@ -2149,7 +2149,7 @@ static int wlan_set_encodeext(struct net_device *dev,
 		/* If WEP isn't enabled, or if there is no key data but a valid
 		 * index, or if the set-TX-key flag was passed, set the TX key.
 		 */
-		if ((assoc_req->secinfo.WEPStatus != wlan802_11WEPenabled)
+		if ((assoc_req->secinfo.WEPstatus != wlan802_11WEPenabled)
 		    || (dwrq->length == 0 && !is_default)
 		    || (ext->ext_flags & IW_ENCODE_EXT_SET_TX_KEY))
 			set_tx_key = 1;
@@ -2178,7 +2178,7 @@ static int wlan_set_encodeext(struct net_device *dev,
 	} else if ((alg == IW_ENCODE_ALG_TKIP) || (alg == IW_ENCODE_ALG_CCMP)) {
 		struct WLAN_802_11_KEY * pkey;
 
-		/* Validate key length */
+		/* validate key length */
 		if (((alg == IW_ENCODE_ALG_TKIP)
 			&& (ext->key_len != KEY_LEN_WPA_TKIP))
 		    || ((alg == IW_ENCODE_ALG_CCMP)
@@ -2350,13 +2350,13 @@ static int wlan_set_auth(struct net_device *dev,
 		}
 		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA) {
 			assoc_req->secinfo.WPAenabled = 1;
-			assoc_req->secinfo.WEPStatus = wlan802_11WEPdisabled;
+			assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
 			assoc_req->secinfo.AuthenticationMode =
 			    wlan802_11authmodeopen;
 		}
 		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA2) {
 			assoc_req->secinfo.WPA2enabled = 1;
-			assoc_req->secinfo.WEPStatus = wlan802_11WEPdisabled;
+			assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
 			assoc_req->secinfo.AuthenticationMode =
 			    wlan802_11authmodeopen;
 		}
@@ -2396,7 +2396,7 @@ static int wlan_set_auth(struct net_device *dev,
 			    !assoc_req->secinfo.WPA2enabled) {
 				assoc_req->secinfo.WPAenabled = 1;
 				assoc_req->secinfo.WPA2enabled = 1;
-				assoc_req->secinfo.WEPStatus = wlan802_11WEPdisabled;
+				assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
 				assoc_req->secinfo.AuthenticationMode =
 				    wlan802_11authmodeopen;
 			}
@@ -2439,9 +2439,9 @@ static int wlan_get_auth(struct net_device *dev,
 	switch (dwrq->flags & IW_AUTH_INDEX) {
 	case IW_AUTH_WPA_VERSION:
 		dwrq->value = 0;
-		if (adapter->SecInfo.WPAenabled)
+		if (adapter->secinfo.WPAenabled)
 			dwrq->value |= IW_AUTH_WPA_VERSION_WPA;
-		if (adapter->SecInfo.WPA2enabled)
+		if (adapter->secinfo.WPA2enabled)
 			dwrq->value |= IW_AUTH_WPA_VERSION_WPA2;
 		if (!dwrq->value)
 			dwrq->value |= IW_AUTH_WPA_VERSION_DISABLED;
@@ -2455,7 +2455,7 @@ static int wlan_get_auth(struct net_device *dev,
 		break;
 
 	case IW_AUTH_80211_AUTH_ALG:
-		switch (adapter->SecInfo.AuthenticationMode) {
+		switch (adapter->secinfo.AuthenticationMode) {
 		case wlan802_11authmodeshared:
 			dwrq->value = IW_AUTH_ALG_SHARED_KEY;
 			break;
@@ -2471,7 +2471,7 @@ static int wlan_get_auth(struct net_device *dev,
 		break;
 
 	case IW_AUTH_WPA_ENABLED:
-		if (adapter->SecInfo.WPAenabled && adapter->SecInfo.WPA2enabled)
+		if (adapter->secinfo.WPAenabled && adapter->secinfo.WPA2enabled)
 			dwrq->value = 1;
 		break;
 
@@ -2490,7 +2490,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	u16 dbm;
 
@@ -2501,7 +2501,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 		return 0;
 	}
 
-	Adapter->Preamble = HostCmd_TYPE_AUTO_PREAMBLE;
+	adapter->Preamble = HostCmd_TYPE_AUTO_PREAMBLE;
 
 	wlan_radio_ioctl(priv, RADIO_ON);
 
@@ -2530,7 +2530,7 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 	/*
@@ -2541,13 +2541,13 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 	/*
 	 * Get the current SSID 
 	 */
-	if (Adapter->MediaConnectStatus == libertas_connected) {
-		memcpy(extra, Adapter->CurBssParams.ssid.ssid,
-		       Adapter->CurBssParams.ssid.ssidlength);
-		extra[Adapter->CurBssParams.ssid.ssidlength] = '\0';
+	if (adapter->connect_status == libertas_connected) {
+		memcpy(extra, adapter->curbssparams.ssid.ssid,
+		       adapter->curbssparams.ssid.ssidlength);
+		extra[adapter->curbssparams.ssid.ssidlength] = '\0';
 	} else {
 		memset(extra, 0, 32);
-		extra[Adapter->CurBssParams.ssid.ssidlength] = '\0';
+		extra[adapter->curbssparams.ssid.ssidlength] = '\0';
 	}
 	/*
 	 * If none, we may want to get the one that was set 
@@ -2555,10 +2555,10 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 
 	/* To make the driver backward compatible with WPA supplicant v0.2.4 */
 	if (dwrq->length == 32)	/* check with WPA supplicant buffer size */
-		dwrq->length = min_t(size_t, Adapter->CurBssParams.ssid.ssidlength,
+		dwrq->length = min_t(size_t, adapter->curbssparams.ssid.ssidlength,
 				   IW_ESSID_MAX_SIZE);
 	else
-		dwrq->length = Adapter->CurBssParams.ssid.ssidlength + 1;
+		dwrq->length = adapter->curbssparams.ssid.ssidlength + 1;
 
 	dwrq->flags = 1;	/* active */
 
@@ -2570,7 +2570,7 @@ static int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		   struct iw_point *dwrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 	struct WLAN_802_11_SSID ssid;
 	struct assoc_request * assoc_req;
@@ -2606,10 +2606,10 @@ static int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 	       (ssid.ssidlength > 0) ? (char *)ssid.ssid : "any");
 
 out:
-	mutex_lock(&Adapter->lock);
+	mutex_lock(&adapter->lock);
 	if (ret == 0) {
 		/* Get or create the current association request */
-		assoc_req = wlan_get_association_request(Adapter);
+		assoc_req = wlan_get_association_request(adapter);
 		if (!assoc_req) {
 			ret = -ENOMEM;
 		} else {
@@ -2625,7 +2625,7 @@ out:
 		wlan_cancel_association_work(priv);
 	}
 
-	mutex_unlock(&Adapter->lock);
+	mutex_unlock(&adapter->lock);
 
 	LEAVE();
 	return ret;
@@ -2644,7 +2644,7 @@ static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 		 struct sockaddr *awrq, char *extra)
 {
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct assoc_request * assoc_req;
 	int ret = 0;
 
@@ -2655,10 +2655,10 @@ static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 
 	lbs_pr_debug(1, "ASSOC: WAP: sa_data: " MAC_FMT "\n", MAC_ARG(awrq->sa_data));
 
-	mutex_lock(&Adapter->lock);
+	mutex_lock(&adapter->lock);
 
 	/* Get or create the current association request */
-	assoc_req = wlan_get_association_request(Adapter);
+	assoc_req = wlan_get_association_request(adapter);
 	if (!assoc_req) {
 		wlan_cancel_association_work(priv);
 		ret = -ENOMEM;
@@ -2669,7 +2669,7 @@ static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 		wlan_postpone_association_work(priv);
 	}
 
-	mutex_unlock(&Adapter->lock);
+	mutex_unlock(&adapter->lock);
 
 	return ret;
 }	

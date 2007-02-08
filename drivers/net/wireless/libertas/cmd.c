@@ -61,7 +61,7 @@ static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 {
 	struct cmd_ds_802_11_ps_mode *psm = &cmd->params.psmode;
 	u16 action = cmd_action;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -75,12 +75,12 @@ static int wlan_cmd_802_11_ps_mode(wlan_private * priv,
 	case HostCmd_SubCmd_Enter_PS:
 		lbs_pr_debug(1, "PS command:" "SubCode- Enter PS\n");
 		lbs_pr_debug(1, "locallisteninterval = %d\n",
-		       Adapter->locallisteninterval);
+		       adapter->locallisteninterval);
 
 		psm->locallisteninterval =
-		    cpu_to_le16(Adapter->locallisteninterval);
+		    cpu_to_le16(adapter->locallisteninterval);
 		psm->nullpktinterval =
-		    cpu_to_le16(Adapter->nullpktinterval);
+		    cpu_to_le16(adapter->nullpktinterval);
 		psm->multipledtim =
 		    cpu_to_le16(priv->adapter->multipledtim);
 		break;
@@ -127,7 +127,7 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 					struct cmd_ds_command *cmd,
 					u16 cmd_action)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_sleep_params *sp = &cmd->params.sleep_params;
 
 	ENTER();
@@ -138,17 +138,17 @@ static int wlan_cmd_802_11_sleep_params(wlan_private * priv,
 	cmd->command = cpu_to_le16(cmd_802_11_sleep_params);
 
 	if (cmd_action == HostCmd_ACT_GET) {
-		memset(&Adapter->sp, 0, sizeof(struct sleep_params));
+		memset(&adapter->sp, 0, sizeof(struct sleep_params));
 		memset(sp, 0, sizeof(struct cmd_ds_802_11_sleep_params));
 		sp->action = cpu_to_le16(cmd_action);
 	} else if (cmd_action == HostCmd_ACT_SET) {
 		sp->action = cpu_to_le16(cmd_action);
-		sp->error = cpu_to_le16(Adapter->sp.sp_error);
-		sp->offset = cpu_to_le16(Adapter->sp.sp_offset);
-		sp->stabletime = cpu_to_le16(Adapter->sp.sp_stabletime);
-		sp->calcontrol = (u8) Adapter->sp.sp_calcontrol;
-		sp->externalsleepclk = (u8) Adapter->sp.sp_extsleepclk;
-		sp->reserved = cpu_to_le16(Adapter->sp.sp_reserved);
+		sp->error = cpu_to_le16(adapter->sp.sp_error);
+		sp->offset = cpu_to_le16(adapter->sp.sp_offset);
+		sp->stabletime = cpu_to_le16(adapter->sp.sp_stabletime);
+		sp->calcontrol = (u8) adapter->sp.sp_calcontrol;
+		sp->externalsleepclk = (u8) adapter->sp.sp_extsleepclk;
+		sp->reserved = cpu_to_le16(adapter->sp.sp_reserved);
 	}
 
 	LEAVE();
@@ -161,7 +161,7 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
                                    void * pdata_buf)
 {
 	struct cmd_ds_802_11_set_wep *wep = &cmd->params.wep;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 	struct assoc_request * assoc_req = (struct assoc_request *) pdata_buf;
 
@@ -220,7 +220,7 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 
 		/* default tx key index */
 		wep->keyindex = cpu_to_le16((u16)
-				                 (Adapter->wep_tx_keyidx &
+				                 (adapter->wep_tx_keyidx &
 				                 (u32)HostCmd_WEP_KEY_INDEX_MASK));
 	}
 
@@ -236,14 +236,14 @@ static int wlan_cmd_802_11_enable_rsn(wlan_private * priv,
 				      u16 cmd_action)
 {
 	struct cmd_ds_802_11_enable_rsn *penableRSN = &cmd->params.enbrsn;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	cmd->command = cpu_to_le16(cmd_802_11_enable_rsn);
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_enable_rsn) +
 			     S_DS_GEN);
 	penableRSN->action = cpu_to_le16(cmd_action);
-	if (Adapter->SecInfo.WPAenabled || Adapter->SecInfo.WPA2enabled) {
+	if (adapter->secinfo.WPAenabled || adapter->secinfo.WPA2enabled) {
 		penableRSN->enable = cpu_to_le16(HostCmd_ENABLE_RSN);
 	} else {
 		penableRSN->enable = cpu_to_le16(HostCmd_DISABLE_RSN);
@@ -366,7 +366,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 				    int cmd_oid, void *pdata_buf)
 {
 	struct cmd_ds_802_11_snmp_mib *pSNMPMIB = &cmd->params.smib;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u8 ucTemp;
 
 	ENTER();
@@ -468,7 +468,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			    cpu_to_le16(HostCmd_ACT_SET);
 			pSNMPMIB->bufsize = cpu_to_le16(sizeof(u16));
 			*((unsigned short *)(pSNMPMIB->value)) =
-			    cpu_to_le16((u16) Adapter->TxRetryCount);
+			    cpu_to_le16((u16) adapter->TxRetryCount);
 		}
 
 		break;
@@ -493,7 +493,7 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 					 struct cmd_ds_command *cmd,
 					 int cmd_action)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_radio_control *pRadiocontrol =
 	    &cmd->params.radio;
 
@@ -506,7 +506,7 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 
 	pRadiocontrol->action = cpu_to_le16(cmd_action);
 
-	switch (Adapter->Preamble) {
+	switch (adapter->Preamble) {
 	case HostCmd_TYPE_SHORT_PREAMBLE:
 		pRadiocontrol->control = cpu_to_le16(SET_SHORT_PREAMBLE);
 		break;
@@ -521,7 +521,7 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 		break;
 	}
 
-	if (Adapter->RadioOn)
+	if (adapter->RadioOn)
 		pRadiocontrol->control |= cpu_to_le16(TURN_ON_RF);
 	else
 		pRadiocontrol->control &= cpu_to_le16(~TURN_ON_RF);
@@ -602,7 +602,7 @@ static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 {
 	struct cmd_ds_802_11_rate_adapt_rateset
 	*rateadapt = &cmd->params.rateset;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_rate_adapt_rateset)
@@ -612,8 +612,8 @@ static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 	ENTER();
 
 	rateadapt->action = cmd_action;
-	rateadapt->enablehwauto = Adapter->enablehwauto;
-	rateadapt->bitmap = Adapter->Ratebitmap;
+	rateadapt->enablehwauto = adapter->enablehwauto;
+	rateadapt->bitmap = adapter->Ratebitmap;
 
 	LEAVE();
 	return 0;
@@ -624,7 +624,7 @@ static int wlan_cmd_802_11_data_rate(wlan_private * priv,
 				     u16 cmd_action)
 {
 	struct cmd_ds_802_11_data_rate *pdatarate = &cmd->params.drate;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u16 action = cmd_action;
 
 	ENTER();
@@ -640,9 +640,9 @@ static int wlan_cmd_802_11_data_rate(wlan_private * priv,
 	pdatarate->action = cpu_to_le16(cmd_action);
 
 	if (action == HostCmd_ACT_SET_TX_FIX_RATE) {
-		pdatarate->datarate[0] = libertas_data_rate_to_index(Adapter->datarate);
+		pdatarate->datarate[0] = libertas_data_rate_to_index(adapter->datarate);
 		lbs_pr_debug(1, "Setting FW for fixed rate 0x%02X\n",
-		       Adapter->datarate);
+		       adapter->datarate);
 	} else if (action == HostCmd_ACT_SET_TX_AUTO) {
 		lbs_pr_debug(1, "Setting FW for AUTO rate\n");
 	}
@@ -656,7 +656,7 @@ static int wlan_cmd_mac_multicast_adr(wlan_private * priv,
 				      u16 cmd_action)
 {
 	struct cmd_ds_mac_multicast_adr *pMCastAdr = &cmd->params.madr;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_mac_multicast_adr) +
@@ -665,9 +665,9 @@ static int wlan_cmd_mac_multicast_adr(wlan_private * priv,
 
 	pMCastAdr->action = cpu_to_le16(cmd_action);
 	pMCastAdr->nr_of_adrs =
-	    cpu_to_le16((u16) Adapter->nr_of_multicastmacaddr);
-	memcpy(pMCastAdr->maclist, Adapter->multicastlist,
-	       Adapter->nr_of_multicastmacaddr * ETH_ALEN);
+	    cpu_to_le16((u16) adapter->nr_of_multicastmacaddr);
+	memcpy(pMCastAdr->maclist, adapter->multicastlist,
+	       adapter->nr_of_multicastmacaddr * ETH_ALEN);
 
 	return 0;
 }
@@ -694,7 +694,7 @@ static int wlan_cmd_802_11_rf_channel(wlan_private * priv,
 static int wlan_cmd_802_11_rssi(wlan_private * priv,
 				struct cmd_ds_command *cmd)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	cmd->command = cpu_to_le16(cmd_802_11_rssi);
 	cmd->size =
@@ -702,12 +702,12 @@ static int wlan_cmd_802_11_rssi(wlan_private * priv,
 	cmd->params.rssi.N = priv->adapter->bcn_avg_factor;
 
 	/* reset Beacon SNR/NF/RSSI values */
-	Adapter->SNR[TYPE_BEACON][TYPE_NOAVG] = 0;
-	Adapter->SNR[TYPE_BEACON][TYPE_AVG] = 0;
-	Adapter->NF[TYPE_BEACON][TYPE_NOAVG] = 0;
-	Adapter->NF[TYPE_BEACON][TYPE_AVG] = 0;
-	Adapter->RSSI[TYPE_BEACON][TYPE_NOAVG] = 0;
-	Adapter->RSSI[TYPE_BEACON][TYPE_AVG] = 0;
+	adapter->SNR[TYPE_BEACON][TYPE_NOAVG] = 0;
+	adapter->SNR[TYPE_BEACON][TYPE_AVG] = 0;
+	adapter->NF[TYPE_BEACON][TYPE_NOAVG] = 0;
+	adapter->NF[TYPE_BEACON][TYPE_AVG] = 0;
+	adapter->RSSI[TYPE_BEACON][TYPE_NOAVG] = 0;
+	adapter->RSSI[TYPE_BEACON][TYPE_AVG] = 0;
 
 	return 0;
 }
@@ -792,7 +792,7 @@ static int wlan_cmd_802_11_mac_address(wlan_private * priv,
 				       struct cmd_ds_command *cmd,
 				       u16 cmd_action)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	cmd->command = cpu_to_le16(cmd_802_11_mac_address);
 	cmd->size =
@@ -804,8 +804,8 @@ static int wlan_cmd_802_11_mac_address(wlan_private * priv,
 
 	if (cmd_action == HostCmd_ACT_SET) {
 		memcpy(cmd->params.macadd.macadd,
-		       Adapter->current_addr, ETH_ALEN);
-		lbs_dbg_hex("SET_CMD: MAC ADDRESS-", Adapter->current_addr, 6);
+		       adapter->current_addr, ETH_ALEN);
+		lbs_dbg_hex("SET_CMD: MAC ADDRESS-", adapter->current_addr, 6);
 	}
 
 	return 0;
@@ -910,7 +910,7 @@ static int wlan_cmd_mesh_access(wlan_private * priv,
 	return 0;
 }
 
-void libertas_queue_cmd(wlan_adapter * Adapter, struct cmd_ctrl_node *CmdNode, u8 addtail)
+void libertas_queue_cmd(wlan_adapter * adapter, struct cmd_ctrl_node *CmdNode, u8 addtail)
 {
 	unsigned long flags;
 	struct cmd_ds_command *CmdPtr;
@@ -932,20 +932,20 @@ void libertas_queue_cmd(wlan_adapter * Adapter, struct cmd_ctrl_node *CmdNode, u
 	if (CmdPtr->command == cmd_802_11_ps_mode) {
 		struct cmd_ds_802_11_ps_mode *psm = &CmdPtr->params.psmode;
 		if (psm->action == HostCmd_SubCmd_Exit_PS) {
-			if (Adapter->PSState != PS_STATE_FULL_POWER)
+			if (adapter->PSState != PS_STATE_FULL_POWER)
 				addtail = 0;
 		}
 	}
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
 
 	if (addtail)
 		list_add_tail((struct list_head *)CmdNode,
-			      &Adapter->CmdPendingQ);
+			      &adapter->CmdPendingQ);
 	else
-		list_add((struct list_head *)CmdNode, &Adapter->CmdPendingQ);
+		list_add((struct list_head *)CmdNode, &adapter->CmdPendingQ);
 
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	lbs_pr_debug(1, "QUEUE_CMD: Inserted node=0x%x, cmd=0x%x in CmdPendingQ\n",
 	       (u32) CmdNode,
@@ -968,20 +968,20 @@ static int DownloadcommandToStation(wlan_private * priv,
 {
 	unsigned long flags;
 	struct cmd_ds_command *CmdPtr;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 	u16 Cmdsize;
 	u16 command;
 
 	ENTER();
 
-	if (!Adapter || !CmdNode) {
-		lbs_pr_debug(1, "DNLD_CMD: Adapter = %#x, CmdNode = %#x\n",
-		       (int)Adapter, (int)CmdNode);
+	if (!adapter || !CmdNode) {
+		lbs_pr_debug(1, "DNLD_CMD: adapter = %#x, CmdNode = %#x\n",
+		       (int)adapter, (int)CmdNode);
 		if (CmdNode) {
-			spin_lock_irqsave(&Adapter->driver_lock, flags);	
+			spin_lock_irqsave(&adapter->driver_lock, flags);	
 			__libertas_cleanup_and_insert_cmd(priv, CmdNode);
-			spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+			spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		}
 		ret = -1;
 		goto done;
@@ -990,19 +990,19 @@ static int DownloadcommandToStation(wlan_private * priv,
 	CmdPtr = (struct cmd_ds_command *)CmdNode->bufvirtualaddr;
 
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
 	if (!CmdPtr || !CmdPtr->size) {
 		lbs_pr_debug(1, "DNLD_CMD: CmdPtr is Null or Cmd size is Zero, "
 		       "Not sending\n");
 		__libertas_cleanup_and_insert_cmd(priv, CmdNode);
-		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		ret = -1;
 		goto done;
 	}
 
-	Adapter->cur_cmd = CmdNode;
-	Adapter->cur_cmd_retcode = 0;
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	adapter->cur_cmd = CmdNode;
+	adapter->cur_cmd_retcode = 0;
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 	lbs_pr_debug(1, "DNLD_CMD:: Before download, size of Cmd = %d\n",
 	       CmdPtr->size);
 
@@ -1017,10 +1017,10 @@ static int DownloadcommandToStation(wlan_private * priv,
 
 	if (ret != 0) {
 		lbs_pr_debug(1, "DNLD_CMD: Host to Card Failed\n");
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		__libertas_cleanup_and_insert_cmd(priv, Adapter->cur_cmd);
-		Adapter->cur_cmd = NULL;
-		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		spin_lock_irqsave(&adapter->driver_lock, flags);
+		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
+		adapter->cur_cmd = NULL;
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		ret = -1;
 		goto done;
 	}
@@ -1032,9 +1032,9 @@ static int DownloadcommandToStation(wlan_private * priv,
 	if (command == cmd_802_11_scan
 	    || command == cmd_802_11_authenticate
 	    || command == cmd_802_11_associate)
-		mod_timer(&Adapter->command_timer, jiffies + (10*HZ));
+		mod_timer(&adapter->command_timer, jiffies + (10*HZ));
 	else
-		mod_timer(&Adapter->command_timer, jiffies + (5*HZ));
+		mod_timer(&adapter->command_timer, jiffies + (5*HZ));
 
 	ret = 0;
 
@@ -1064,17 +1064,17 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 
 /** 
  *  This function inserts command node to CmdFreeQ
- *  after cleans it. Requires Adapter->driver_lock held.
+ *  after cleans it. Requires adapter->driver_lock held.
  */
 void __libertas_cleanup_and_insert_cmd(wlan_private * priv, struct cmd_ctrl_node *pTempCmd)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if (!pTempCmd)
 		goto done;
 
 	cleanup_cmdnode(pTempCmd);
-	list_add_tail((struct list_head *)pTempCmd, &Adapter->CmdFreeQ);
+	list_add_tail((struct list_head *)pTempCmd, &adapter->CmdFreeQ);
 done:
 	return;
 }
@@ -1140,20 +1140,20 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			  u16 wait_option, u32 cmd_oid, void *pdata_buf)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *CmdNode;
 	struct cmd_ds_command *CmdPtr;
 	unsigned long flags;
 
 	ENTER();
 
-	if (!Adapter) {
-		lbs_pr_debug(1, "PREP_CMD: Adapter is Null\n");
+	if (!adapter) {
+		lbs_pr_debug(1, "PREP_CMD: adapter is Null\n");
 		ret = -1;
 		goto done;
 	}
 
-	if (Adapter->SurpriseRemoved) {
+	if (adapter->surpriseremoved) {
 		lbs_pr_debug(1, "PREP_CMD: Card is Removed\n");
 		ret = -1;
 		goto done;
@@ -1185,8 +1185,8 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	}
 
 	/* Set sequence number, command and INT option */
-	Adapter->seqnum++;
-	CmdPtr->seqnum = cpu_to_le16(Adapter->seqnum);
+	adapter->seqnum++;
+	CmdPtr->seqnum = cpu_to_le16(adapter->seqnum);
 
 	CmdPtr->command = cmd_no;
 	CmdPtr->result = 0;
@@ -1416,7 +1416,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		CmdPtr->size =
 		    cpu_to_le16(sizeof(struct cmd_tx_rate_query) +
 				     S_DS_GEN);
-		Adapter->txrate = 0;
+		adapter->txrate = 0;
 		ret = 0;
 		break;
 	default:
@@ -1435,8 +1435,8 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	CmdNode->cmdwaitqwoken = 0;
 
-	libertas_queue_cmd(Adapter, CmdNode, 1);
-	Adapter->nr_cmd_pending++;
+	libertas_queue_cmd(adapter, CmdNode, 1);
+	adapter->nr_cmd_pending++;
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
 	if (wait_option & cmd_option_waitforrsp) {
@@ -1446,14 +1446,14 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 					 CmdNode->cmdwaitqwoken);
 	}
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	if (Adapter->cur_cmd_retcode) {
+	spin_lock_irqsave(&adapter->driver_lock, flags);
+	if (adapter->cur_cmd_retcode) {
 		lbs_pr_debug(1, "PREP_CMD: command failed with return code=%d\n",
-		       Adapter->cur_cmd_retcode);
-		Adapter->cur_cmd_retcode = 0;
+		       adapter->cur_cmd_retcode);
+		adapter->cur_cmd_retcode = 0;
 		ret = -1;
 	}
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 done:
 	LEAVE();
@@ -1474,7 +1474,7 @@ int libertas_allocate_cmd_buffer(wlan_private * priv)
 	u32 i;
 	struct cmd_ctrl_node *Tempcmd_array;
 	u8 *pTempVirtualAddr;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -1488,8 +1488,8 @@ int libertas_allocate_cmd_buffer(wlan_private * priv)
 		goto done;
 	}
 
-	Adapter->cmd_array = Tempcmd_array;
-	memset(Adapter->cmd_array, 0, ulbufsize);
+	adapter->cmd_array = Tempcmd_array;
+	memset(adapter->cmd_array, 0, ulbufsize);
 
 	/* Allocate and initialize command buffers */
 	ulbufsize = MRVDRV_SIZE_OF_CMD_BUFFER;
@@ -1529,17 +1529,17 @@ int libertas_free_cmd_buffer(wlan_private * priv)
 	u32 ulbufsize;
 	unsigned int i;
 	struct cmd_ctrl_node *Tempcmd_array;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
 	/* need to check if cmd array is allocated or not */
-	if (Adapter->cmd_array == NULL) {
+	if (adapter->cmd_array == NULL) {
 		lbs_pr_debug(1, "FREE_CMD_BUF: cmd_array is Null\n");
 		goto done;
 	}
 
-	Tempcmd_array = Adapter->cmd_array;
+	Tempcmd_array = adapter->cmd_array;
 
 	/* Release shared memory buffers */
 	ulbufsize = MRVDRV_SIZE_OF_CMD_BUFFER;
@@ -1552,10 +1552,10 @@ int libertas_free_cmd_buffer(wlan_private * priv)
 	}
 
 	/* Release cmd_ctrl_node */
-	if (Adapter->cmd_array) {
+	if (adapter->cmd_array) {
 		lbs_pr_debug(1, "Free cmd_array\n");
-		kfree(Adapter->cmd_array);
-		Adapter->cmd_array = NULL;
+		kfree(adapter->cmd_array);
+		adapter->cmd_array = NULL;
 	}
 
       done:
@@ -1573,23 +1573,23 @@ int libertas_free_cmd_buffer(wlan_private * priv)
 struct cmd_ctrl_node *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 {
 	struct cmd_ctrl_node *TempNode;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	unsigned long flags;
 
-	if (!Adapter)
+	if (!adapter)
 		return NULL;
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
 
-	if (!list_empty(&Adapter->CmdFreeQ)) {
-		TempNode = (struct cmd_ctrl_node *)Adapter->CmdFreeQ.next;
+	if (!list_empty(&adapter->CmdFreeQ)) {
+		TempNode = (struct cmd_ctrl_node *)adapter->CmdFreeQ.next;
 		list_del((struct list_head *)TempNode);
 	} else {
 		lbs_pr_debug(1, "GET_CMD_NODE: cmd_ctrl_node is not available\n");
 		TempNode = NULL;
 	}
 
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (TempNode) {
 		lbs_pr_debug(3, "GET_CMD_NODE: CmdCtrlNode available\n");
@@ -1659,7 +1659,7 @@ void libertas_set_cmd_ctrl_node(wlan_private * priv,
  */
 int libertas_execute_next_command(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *CmdNode = NULL;
 	struct cmd_ds_command *CmdPtr;
 	unsigned long flags;
@@ -1667,21 +1667,21 @@ int libertas_execute_next_command(wlan_private * priv)
 
 	lbs_pr_debug(1, "libertas_execute_next_command\n");
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
 
-	if (Adapter->cur_cmd) {
+	if (adapter->cur_cmd) {
 		lbs_pr_alert( "EXEC_NEXT_CMD: there is command in processing!\n");
-		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		ret = -1;
 		goto done;
 	}
 
-	if (!list_empty(&Adapter->CmdPendingQ)) {
+	if (!list_empty(&adapter->CmdPendingQ)) {
 		CmdNode = (struct cmd_ctrl_node *)
-		    Adapter->CmdPendingQ.next;
+		    adapter->CmdPendingQ.next;
 	}
 
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (CmdNode) {
 		lbs_pr_debug(1,
@@ -1689,19 +1689,19 @@ int libertas_execute_next_command(wlan_private * priv)
 		CmdPtr = (struct cmd_ds_command *)CmdNode->bufvirtualaddr;
 
 		if (Is_command_Allowed_In_PS(CmdPtr->command)) {
-			if ((Adapter->PSState == PS_STATE_SLEEP)
-			    || (Adapter->PSState == PS_STATE_PRE_SLEEP)
+			if ((adapter->PSState == PS_STATE_SLEEP)
+			    || (adapter->PSState == PS_STATE_PRE_SLEEP)
 			    ) {
 				lbs_pr_debug(1,
 				       "EXEC_NEXT_CMD: Cannot send cmd 0x%x in PSState %d\n",
-				       CmdPtr->command, Adapter->PSState);
+				       CmdPtr->command, adapter->PSState);
 				ret = -1;
 				goto done;
 			}
 			lbs_pr_debug(1, "EXEC_NEXT_CMD: OK to send command "
 			       "0x%x in PSState %d\n",
-			       CmdPtr->command, Adapter->PSState);
-		} else if (Adapter->PSState != PS_STATE_FULL_POWER) {
+			       CmdPtr->command, adapter->PSState);
+		} else if (adapter->PSState != PS_STATE_FULL_POWER) {
 			/*
 			 * 1. Non-PS command: 
 			 * Queue it. set NeedToWakeup to TRUE if current state 
@@ -1717,12 +1717,12 @@ int libertas_execute_next_command(wlan_private * priv)
 			    cpu_to_le16(cmd_802_11_ps_mode)) {
 				/*  Prepare to send Exit PS,
 				 *  this non PS command will be sent later */
-				if ((Adapter->PSState == PS_STATE_SLEEP)
-				    || (Adapter->PSState == PS_STATE_PRE_SLEEP)
+				if ((adapter->PSState == PS_STATE_SLEEP)
+				    || (adapter->PSState == PS_STATE_PRE_SLEEP)
 				    ) {
 					/* w/ new scheme, it will not reach here.
 					   since it is blocked in main_thread. */
-					Adapter->NeedToWakeup = 1;
+					adapter->NeedToWakeup = 1;
 				} else
 					libertas_ps_wakeup(priv, 0);
 
@@ -1750,14 +1750,14 @@ int libertas_execute_next_command(wlan_private * priv)
 					goto done;
 				}
 
-				if ((Adapter->PSState == PS_STATE_SLEEP)
-				    || (Adapter->PSState == PS_STATE_PRE_SLEEP)
+				if ((adapter->PSState == PS_STATE_SLEEP)
+				    || (adapter->PSState == PS_STATE_PRE_SLEEP)
 				    ) {
 					lbs_pr_debug(1,
 					       "EXEC_NEXT_CMD: Ignore ExitPS cmd in sleep\n");
 					list_del((struct list_head *)CmdNode);
 					libertas_cleanup_and_insert_cmd(priv, CmdNode);
-					Adapter->NeedToWakeup = 1;
+					adapter->NeedToWakeup = 1;
 
 					ret = 0;
 					goto done;
@@ -1776,14 +1776,14 @@ int libertas_execute_next_command(wlan_private * priv)
 		 * check if in power save mode, if yes, put the device back
 		 * to PS mode
 		 */
-		if ((Adapter->PSMode != wlan802_11powermodecam) &&
-		    (Adapter->PSState == PS_STATE_FULL_POWER) &&
-		    (Adapter->MediaConnectStatus == libertas_connected)) {
-			if (Adapter->SecInfo.WPAenabled
-			    || Adapter->SecInfo.WPA2enabled) {
+		if ((adapter->PSMode != wlan802_11powermodecam) &&
+		    (adapter->PSState == PS_STATE_FULL_POWER) &&
+		    (adapter->connect_status == libertas_connected)) {
+			if (adapter->secinfo.WPAenabled
+			    || adapter->secinfo.WPA2enabled) {
 				/* check for valid WPA group keys */
-				if (Adapter->wpa_mcast_key.len
-				    || Adapter->wpa_unicast_key.len) {
+				if (adapter->wpa_mcast_key.len
+				    || adapter->wpa_unicast_key.len) {
 					lbs_pr_debug(1,
 					       "EXEC_NEXT_CMD: WPA enabled and GTK_SET"
 					       " go back to PS_SLEEP");
@@ -1832,7 +1832,7 @@ void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str)
 static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 {
 	unsigned long flags;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
 	ENTER();
@@ -1845,24 +1845,24 @@ static int SendConfirmSleep(wlan_private * priv, u8 * CmdPtr, u16 size)
 	ret = libertas_sbi_host_to_card(priv, MVMS_CMD, CmdPtr, size);
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	if (Adapter->IntCounter || Adapter->CurrentTxSkb)
+	spin_lock_irqsave(&adapter->driver_lock, flags);
+	if (adapter->IntCounter || adapter->CurrentTxSkb)
 		lbs_pr_debug(1, "SEND_SLEEPC_CMD: IntCounter=%d CurrentTxSkb=%p\n",
-		       Adapter->IntCounter, Adapter->CurrentTxSkb);
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		       adapter->IntCounter, adapter->CurrentTxSkb);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (ret) {
 		lbs_pr_alert(
 		       "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
 	} else {
-		spin_lock_irqsave(&Adapter->driver_lock, flags);
-		if (!Adapter->IntCounter) {
-			Adapter->PSState = PS_STATE_SLEEP;
+		spin_lock_irqsave(&adapter->driver_lock, flags);
+		if (!adapter->IntCounter) {
+			adapter->PSState = PS_STATE_SLEEP;
 		} else {
 			lbs_pr_debug(1, "SEND_SLEEPC_CMD: After sent,IntC=%d\n",
-			       Adapter->IntCounter);
+			       adapter->IntCounter);
 		}
-		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 		lbs_pr_debug(1, "SEND_SLEEPC_CMD: Sent Confirm Sleep command\n");
 		lbs_pr_debug(1, "+");
@@ -1925,7 +1925,7 @@ void libertas_ps_wakeup(wlan_private * priv, int wait_option)
 void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode)
 {
 	unsigned long flags =0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u8 allowed = 1;
 
 	ENTER();
@@ -1935,20 +1935,20 @@ void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode)
 		lbs_pr_debug(1, "D");
 	}
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	if (Adapter->cur_cmd) {
+	spin_lock_irqsave(&adapter->driver_lock, flags);
+	if (adapter->cur_cmd) {
 		allowed = 0;
 		lbs_pr_debug(1, "C");
 	}
-	if (Adapter->IntCounter > 0) {
+	if (adapter->IntCounter > 0) {
 		allowed = 0;
-		lbs_pr_debug(1, "I%d", Adapter->IntCounter);
+		lbs_pr_debug(1, "I%d", adapter->IntCounter);
 	}
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (allowed) {
 		lbs_pr_debug(1, "Sending libertas_ps_confirm_sleep\n");
-		SendConfirmSleep(priv, (u8 *) & Adapter->libertas_ps_confirm_sleep,
+		SendConfirmSleep(priv, (u8 *) & adapter->libertas_ps_confirm_sleep,
 				 sizeof(struct PS_CMD_ConfirmSleep));
 	} else {
 		lbs_pr_debug(1, "Sleep Confirm has been delayed\n");

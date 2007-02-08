@@ -94,7 +94,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 	    sizeof(struct chan_freq_power);
 
 	for (i = 0; i < cfp_no; i++) {
-		if ((cfp + i)->Channel == firstchan) {
+		if ((cfp + i)->channel == firstchan) {
 			lbs_pr_debug(1, "firstchan found\n");
 			break;
 		}
@@ -103,7 +103,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 	if (i < cfp_no) {
 		/*if beyond the boundary */
 		if (i + nrchan < cfp_no) {
-			*chan = (cfp + i + nrchan)->Channel;
+			*chan = (cfp + i + nrchan)->channel;
 			return 1;
 		}
 	}
@@ -151,7 +151,7 @@ u32 libertas_chan_2_freq(u8 chan, u8 band)
 	    sizeof(struct chan_freq_power);
 
 	for (i = 0; i < cnt; i++) {
-		if (chan == cf[i].Channel)
+		if (chan == cf[i].channel)
 			freq = cf[i].Freq;
 	}
 
@@ -251,14 +251,14 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 	lbs_pr_debug(1, "11D: region[0x%x] band[%d]\n", parsed_region_chan->region,
 	       parsed_region_chan->band);
 
-	for (i = 0; i < region_chan->NrCFP; i++, cfp++) {
-		parsed_region_chan->chanpwr[i].chan = cfp->Channel;
+	for (i = 0; i < region_chan->nrcfp; i++, cfp++) {
+		parsed_region_chan->chanpwr[i].chan = cfp->channel;
 		parsed_region_chan->chanpwr[i].pwr = cfp->MaxTxPower;
 		lbs_pr_debug(1, "11D: Chan[%d] Pwr[%d]\n",
 		       parsed_region_chan->chanpwr[i].chan,
 		       parsed_region_chan->chanpwr[i].pwr);
 	}
-	parsed_region_chan->nr_chan = region_chan->NrCFP;
+	parsed_region_chan->nr_chan = region_chan->nrcfp;
 
 	lbs_pr_debug(1, "11D: nrchan[%d]\n", parsed_region_chan->nr_chan);
 
@@ -285,7 +285,7 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 		return 0;
 
 	for (idx = 0; idx < cfp_no; idx++) {
-		if (chan == (cfp + idx)->Channel) {
+		if (chan == (cfp + idx)->channel) {
 			/* If Mrvl Chip Supported? */
 			if ((cfp + idx)->Unsupported) {
 				return 0;
@@ -323,12 +323,12 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 
 	ENTER();
 
-	/*Validation Rules:
-	   1. Valid Region Code
+	/*validation Rules:
+	   1. valid Region Code
 	   2. First Chan increment
-	   3. Channel range no overlap
-	   4. Channel is valid?
-	   5. Channel is supported by Region?
+	   3. channel range no overlap
+	   4. channel is valid?
+	   5. channel is supported by Region?
 	   6. Others
 	 */
 
@@ -499,13 +499,13 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 	memset(adapter->universal_channel, 0,
 	       sizeof(adapter->universal_channel));
 
-	adapter->universal_channel[i].NrCFP =
+	adapter->universal_channel[i].nrcfp =
 	    sizeof(channel_freq_power_UN_BG) / size;
-	lbs_pr_debug(1, "11D: BG-band NrCFP=%d\n",
-	       adapter->universal_channel[i].NrCFP);
+	lbs_pr_debug(1, "11D: BG-band nrcfp=%d\n",
+	       adapter->universal_channel[i].nrcfp);
 
 	adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
-	adapter->universal_channel[i].Valid = 1;
+	adapter->universal_channel[i].valid = 1;
 	adapter->universal_channel[i].Region = UNIVERSAL_REGION_CODE;
 	adapter->universal_channel[i].Band = band;
 	i++;
@@ -700,7 +700,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 	u8 j;
 
 	ENTER();
-	lbs_pr_debug(1, "11D:CurBssParams.Band[%d]\n", adapter->CurBssParams.band);
+	lbs_pr_debug(1, "11D:curbssparams.Band[%d]\n", adapter->curbssparams.band);
 
 	if (priv->adapter->enable11d) {
 		/* update parsed_region_chan_11; dnld domaininf to FW */
@@ -712,10 +712,10 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 			lbs_pr_debug(1, "11D:[%d] region_chan->Band[%d]\n", j,
 			       region_chan->Band);
 
-			if (!region_chan || !region_chan->Valid
+			if (!region_chan || !region_chan->valid
 			    || !region_chan->CFP)
 				continue;
-			if (region_chan->Band != adapter->CurBssParams.band)
+			if (region_chan->Band != adapter->curbssparams.band)
 				continue;
 			break;
 		}
@@ -723,7 +723,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 		if (j >= sizeof(adapter->region_channel) /
 		    sizeof(adapter->region_channel[0])) {
 			lbs_pr_debug(1, "11D:region_chan not found. Band[%d]\n",
-			       adapter->CurBssParams.band);
+			       adapter->curbssparams.band);
 			LEAVE();
 			return -1;
 		}

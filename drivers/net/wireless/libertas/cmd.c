@@ -932,7 +932,7 @@ void libertas_queue_cmd(wlan_adapter * adapter, struct cmd_ctrl_node *cmdnode, u
 	if (cmdptr->command == cmd_802_11_ps_mode) {
 		struct cmd_ds_802_11_ps_mode *psm = &cmdptr->params.psmode;
 		if (psm->action == HostCmd_SubCmd_Exit_PS) {
-			if (adapter->PSState != PS_STATE_FULL_POWER)
+			if (adapter->psstate != PS_STATE_FULL_POWER)
 				addtail = 0;
 		}
 	}
@@ -1689,27 +1689,27 @@ int libertas_execute_next_command(wlan_private * priv)
 		cmdptr = (struct cmd_ds_command *)cmdnode->bufvirtualaddr;
 
 		if (is_command_allowed_in_ps(cmdptr->command)) {
-			if ((adapter->PSState == PS_STATE_SLEEP)
-			    || (adapter->PSState == PS_STATE_PRE_SLEEP)
+			if ((adapter->psstate == PS_STATE_SLEEP)
+			    || (adapter->psstate == PS_STATE_PRE_SLEEP)
 			    ) {
 				lbs_pr_debug(1,
-				       "EXEC_NEXT_CMD: Cannot send cmd 0x%x in PSState %d\n",
-				       cmdptr->command, adapter->PSState);
+				       "EXEC_NEXT_CMD: Cannot send cmd 0x%x in psstate %d\n",
+				       cmdptr->command, adapter->psstate);
 				ret = -1;
 				goto done;
 			}
 			lbs_pr_debug(1, "EXEC_NEXT_CMD: OK to send command "
-			       "0x%x in PSState %d\n",
-			       cmdptr->command, adapter->PSState);
-		} else if (adapter->PSState != PS_STATE_FULL_POWER) {
+			       "0x%x in psstate %d\n",
+			       cmdptr->command, adapter->psstate);
+		} else if (adapter->psstate != PS_STATE_FULL_POWER) {
 			/*
 			 * 1. Non-PS command: 
-			 * Queue it. set NeedToWakeup to TRUE if current state 
+			 * Queue it. set needtowakeup to TRUE if current state 
 			 * is SLEEP, otherwise call libertas_ps_wakeup to send Exit_PS.
 			 * 2. PS command but not Exit_PS: 
 			 * Ignore it.
 			 * 3. PS command Exit_PS:
-			 * Set NeedToWakeup to TRUE if current state is SLEEP, 
+			 * Set needtowakeup to TRUE if current state is SLEEP, 
 			 * otherwise send this command down to firmware
 			 * immediately.
 			 */
@@ -1717,12 +1717,12 @@ int libertas_execute_next_command(wlan_private * priv)
 			    cpu_to_le16(cmd_802_11_ps_mode)) {
 				/*  Prepare to send Exit PS,
 				 *  this non PS command will be sent later */
-				if ((adapter->PSState == PS_STATE_SLEEP)
-				    || (adapter->PSState == PS_STATE_PRE_SLEEP)
+				if ((adapter->psstate == PS_STATE_SLEEP)
+				    || (adapter->psstate == PS_STATE_PRE_SLEEP)
 				    ) {
 					/* w/ new scheme, it will not reach here.
 					   since it is blocked in main_thread. */
-					adapter->NeedToWakeup = 1;
+					adapter->needtowakeup = 1;
 				} else
 					libertas_ps_wakeup(priv, 0);
 
@@ -1750,14 +1750,14 @@ int libertas_execute_next_command(wlan_private * priv)
 					goto done;
 				}
 
-				if ((adapter->PSState == PS_STATE_SLEEP)
-				    || (adapter->PSState == PS_STATE_PRE_SLEEP)
+				if ((adapter->psstate == PS_STATE_SLEEP)
+				    || (adapter->psstate == PS_STATE_PRE_SLEEP)
 				    ) {
 					lbs_pr_debug(1,
 					       "EXEC_NEXT_CMD: Ignore ExitPS cmd in sleep\n");
 					list_del((struct list_head *)cmdnode);
 					libertas_cleanup_and_insert_cmd(priv, cmdnode);
-					adapter->NeedToWakeup = 1;
+					adapter->needtowakeup = 1;
 
 					ret = 0;
 					goto done;
@@ -1777,7 +1777,7 @@ int libertas_execute_next_command(wlan_private * priv)
 		 * to PS mode
 		 */
 		if ((adapter->PSMode != wlan802_11powermodecam) &&
-		    (adapter->PSState == PS_STATE_FULL_POWER) &&
+		    (adapter->psstate == PS_STATE_FULL_POWER) &&
 		    (adapter->connect_status == libertas_connected)) {
 			if (adapter->secinfo.WPAenabled
 			    || adapter->secinfo.WPA2enabled) {
@@ -1846,9 +1846,9 @@ static int sendconfirmsleep(wlan_private * priv, u8 * cmdptr, u16 size)
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 
 	spin_lock_irqsave(&adapter->driver_lock, flags);
-	if (adapter->IntCounter || adapter->CurrentTxSkb)
-		lbs_pr_debug(1, "SEND_SLEEPC_CMD: IntCounter=%d CurrentTxSkb=%p\n",
-		       adapter->IntCounter, adapter->CurrentTxSkb);
+	if (adapter->IntCounter || adapter->currenttxskb)
+		lbs_pr_debug(1, "SEND_SLEEPC_CMD: IntCounter=%d currenttxskb=%p\n",
+		       adapter->IntCounter, adapter->currenttxskb);
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (ret) {
@@ -1857,7 +1857,7 @@ static int sendconfirmsleep(wlan_private * priv, u8 * cmdptr, u16 size)
 	} else {
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		if (!adapter->IntCounter) {
-			adapter->PSState = PS_STATE_SLEEP;
+			adapter->psstate = PS_STATE_SLEEP;
 		} else {
 			lbs_pr_debug(1, "SEND_SLEEPC_CMD: After sent,IntC=%d\n",
 			       adapter->IntCounter);

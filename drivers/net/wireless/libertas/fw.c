@@ -240,8 +240,8 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	adapter->listeninterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
 
-	adapter->PSState = PS_STATE_FULL_POWER;
-	adapter->NeedToWakeup = 0;
+	adapter->psstate = PS_STATE_FULL_POWER;
+	adapter->needtowakeup = 0;
 	adapter->locallisteninterval = 0;	/* default value in firmware will be used */
 
 	adapter->datarate = 0;	// Initially indicate the rate as auto 
@@ -250,7 +250,7 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	adapter->IntCounter = 0;
 
-	adapter->CurrentTxSkb = NULL;
+	adapter->currenttxskb = NULL;
 	adapter->PktTxCtrl = 0;
 
 	memset(&adapter->tx_queue_ps, 0, NR_TX_QUEUE*sizeof(struct sk_buff*));

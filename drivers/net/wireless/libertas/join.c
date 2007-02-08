@@ -277,35 +277,35 @@ int libertas_idle_off(wlan_private * priv)
 
 	if (adapter->connect_status == libertas_disconnected) {
 		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
-			if (memcmp(adapter->PreviousBSSID, zeromac,
+			if (memcmp(adapter->previousbssid, zeromac,
 				   sizeof(zeromac)) != 0) {
 
 				lbs_pr_debug(1, "Previous SSID = %s\n",
-				       adapter->PreviousSSID.ssid);
+				       adapter->previousssid.ssid);
 				lbs_pr_debug(1, "Previous BSSID = "
 				       "%02x:%02x:%02x:%02x:%02x:%02x:\n",
-				       adapter->PreviousBSSID[0],
-				       adapter->PreviousBSSID[1],
-				       adapter->PreviousBSSID[2],
-				       adapter->PreviousBSSID[3],
-				       adapter->PreviousBSSID[4],
-				       adapter->PreviousBSSID[5]);
+				       adapter->previousbssid[0],
+				       adapter->previousbssid[1],
+				       adapter->previousbssid[2],
+				       adapter->previousbssid[3],
+				       adapter->previousbssid[4],
+				       adapter->previousbssid[5]);
 
 				i = libertas_find_SSID_in_list(adapter,
-						   &adapter->PreviousSSID,
-						   adapter->PreviousBSSID,
+						   &adapter->previousssid,
+						   adapter->previousbssid,
 						   adapter->InfrastructureMode);
 
 				if (i < 0) {
 					libertas_send_specific_BSSID_scan(priv,
 							      adapter->
-							      PreviousBSSID,
+							      previousbssid,
 							      1);
 					i = libertas_find_SSID_in_list(adapter,
 							   &adapter->
-							   PreviousSSID,
+							   previousssid,
 							   adapter->
-							   PreviousBSSID,
+							   previousbssid,
 							   adapter->
 							   InfrastructureMode);
 				}
@@ -314,7 +314,7 @@ int libertas_idle_off(wlan_private * priv)
 					/* If the BSSID could not be found, try just the SSID */
 					i = libertas_find_SSID_in_list(adapter,
 							   &adapter->
-							   PreviousSSID, NULL,
+							   previousssid, NULL,
 							   adapter->
 							   InfrastructureMode);
 				}
@@ -322,11 +322,11 @@ int libertas_idle_off(wlan_private * priv)
 				if (i < 0) {
 					libertas_send_specific_SSID_scan(priv,
 							     &adapter->
-							     PreviousSSID,
+							     previousssid,
 							     1);
 					i = libertas_find_SSID_in_list(adapter,
 							   &adapter->
-							   PreviousSSID, NULL,
+							   previousssid, NULL,
 							   adapter->
 							   InfrastructureMode);
 				}
@@ -343,7 +343,7 @@ int libertas_idle_off(wlan_private * priv)
 						    cmd_802_11_ad_hoc_start,
 						    0,
 						    cmd_option_waitforrsp,
-						    0, &adapter->PreviousSSID);
+						    0, &adapter->previousssid);
 		}
 	}
 	/* else it is connected */
@@ -367,8 +367,8 @@ int libertas_idle_on(wlan_private * priv)
 	if (adapter->connect_status == libertas_connected) {
 		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
 			lbs_pr_debug(1, "Previous SSID = %s\n",
-			       adapter->PreviousSSID.ssid);
-			memmove(&adapter->PreviousSSID,
+			       adapter->previousssid.ssid);
+			memmove(&adapter->previousssid,
 				&adapter->curbssparams.ssid,
 				sizeof(struct WLAN_802_11_SSID));
 			libertas_send_deauth(priv);

@@ -46,8 +46,8 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWAP, &wrqu, NULL);
 
 	/* Free Tx and Rx packets */
-	kfree_skb(priv->adapter->CurrentTxSkb);
-	priv->adapter->CurrentTxSkb = NULL;
+	kfree_skb(priv->adapter->currenttxskb);
+	priv->adapter->currenttxskb = NULL;
 
 	/* report disconnect to upper layer */
 	netif_stop_queue(priv->wlan_dev.netdev);
@@ -66,7 +66,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	       adapter->curbssparams.ssid.ssid,
 	       adapter->curbssparams.ssid.ssidlength);
 	lbs_pr_debug(1, "Previous SSID=%s, ssid length=%u\n",
-	       adapter->PreviousSSID.ssid, adapter->PreviousSSID.ssidlength);
+	       adapter->previousssid.ssid, adapter->previousssid.ssidlength);
 
 	/* reset internal flags */
 	adapter->secinfo.WPAenabled = 0;
@@ -81,16 +81,16 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	 * memorize the previous SSID and BSSID
 	 * it could be used for re-assoc
 	 */
-	memcpy(&adapter->PreviousSSID,
+	memcpy(&adapter->previousssid,
 	       &adapter->curbssparams.ssid, sizeof(struct WLAN_802_11_SSID));
-	memcpy(adapter->PreviousBSSID,
+	memcpy(adapter->previousbssid,
 	       adapter->curbssparams.bssid, ETH_ALEN);
 
 	/* need to erase the current SSID and BSSID info */
 	adapter->pAttemptedBSSDesc = NULL;
 	memset(&adapter->curbssparams, 0, sizeof(adapter->curbssparams));
 
-	if (adapter->PSState != PS_STATE_FULL_POWER) {
+	if (adapter->psstate != PS_STATE_FULL_POWER) {
 		/* make firmware to exit PS mode */
 		lbs_pr_debug(1, "Disconnected, so exit PS mode.\n");
 		libertas_ps_wakeup(priv, 0);
@@ -452,19 +452,19 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 {
 	struct cmd_ds_802_11_data_rate *pdatarate = &resp->params.drate;
 	wlan_adapter *adapter = priv->adapter;
-	u8 Dot11datarate;
+	u8 dot11datarate;
 
 	ENTER();
 
 	lbs_dbg_hex("DATA_RATE_RESP: data_rate- ",
 		(u8 *) pdatarate, sizeof(struct cmd_ds_802_11_data_rate));
 
-	Dot11datarate = pdatarate->datarate[0];
+	dot11datarate = pdatarate->datarate[0];
 	if (pdatarate->action == HostCmd_ACT_GET_TX_RATE) {
 		memcpy(adapter->libertas_supported_rates, pdatarate->datarate,
 		       sizeof(adapter->libertas_supported_rates));
 	}
-	adapter->datarate = libertas_index_to_data_rate(Dot11datarate);
+	adapter->datarate = libertas_index_to_data_rate(dot11datarate);
 
 	LEAVE();
 	return 0;
@@ -527,22 +527,22 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 				  struct cmd_ds_command *resp)
 {
 	wlan_adapter *adapter = priv->adapter;
-	struct wlan_ioctl_regrdwr *pBuf;
-	pBuf = (struct wlan_ioctl_regrdwr *) adapter->pRdeeprom;
+	struct wlan_ioctl_regrdwr *pbuf;
+	pbuf = (struct wlan_ioctl_regrdwr *) adapter->prdeeprom;
 
 	lbs_pr_debug(1, "eeprom read len=%x\n",
 	       le16_to_cpu(resp->params.rdeeprom.bytecount));
-	if (pBuf->NOB < le16_to_cpu(resp->params.rdeeprom.bytecount)) {
-		pBuf->NOB = 0;
+	if (pbuf->NOB < le16_to_cpu(resp->params.rdeeprom.bytecount)) {
+		pbuf->NOB = 0;
 		lbs_pr_debug(1, "eeprom read return length is too big\n");
 		return -1;
 	}
-	pBuf->NOB = le16_to_cpu(resp->params.rdeeprom.bytecount);
-	if (pBuf->NOB > 0) {
+	pbuf->NOB = le16_to_cpu(resp->params.rdeeprom.bytecount);
+	if (pbuf->NOB > 0) {
 
-		memcpy(&pBuf->value, (u8 *) & resp->params.rdeeprom.value,
+		memcpy(&pbuf->value, (u8 *) & resp->params.rdeeprom.value,
 		       le16_to_cpu(resp->params.rdeeprom.bytecount));
-		lbs_dbg_hex("adapter", (char *)&pBuf->value,
+		lbs_dbg_hex("adapter", (char *)&pbuf->value,
 			le16_to_cpu(resp->params.rdeeprom.bytecount));
 	}
 	return 0;
@@ -551,14 +551,14 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 static int wlan_ret_get_log(wlan_private * priv,
 			    struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11_get_log *LogMessage =
+	struct cmd_ds_802_11_get_log *logmessage =
 	    (struct cmd_ds_802_11_get_log *)&resp->params.glog;
 	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
 	/* TODO Convert it to Big Endian before copy */
-	memcpy(&adapter->logmsg, LogMessage,
+	memcpy(&adapter->logmsg, logmessage,
 	       sizeof(struct cmd_ds_802_11_get_log));
 
 	LEAVE();
@@ -567,7 +567,7 @@ static int wlan_ret_get_log(wlan_private * priv,
 
 int libertas_process_rx_command(wlan_private * priv)
 {
-	u16 RespCmd;
+	u16 respcmd;
 	struct cmd_ds_command *resp;
 	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
@@ -595,14 +595,14 @@ int libertas_process_rx_command(wlan_private * priv)
 	lbs_dbg_hex("CMD_RESP:", adapter->cur_cmd->bufvirtualaddr,
 		priv->wlan_dev.upld_len);
 
-	RespCmd = le16_to_cpu(resp->command);
+	respcmd = le16_to_cpu(resp->command);
 
 	result = le16_to_cpu(resp->result);
 
-	lbs_pr_debug(1, "CMD_RESP: %x result: %d length: %d\n", RespCmd,
+	lbs_pr_debug(1, "CMD_RESP: %x result: %d length: %d\n", respcmd,
 	       result, priv->wlan_dev.upld_len);
 
-	if (!(RespCmd & 0x8000)) {
+	if (!(respcmd & 0x8000)) {
 		lbs_pr_debug(1, "Invalid response to command!");
 		adapter->cur_cmd_retcode = -1;
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
@@ -616,7 +616,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	/* Store the response code to cur_cmd_retcode. */
 	adapter->cur_cmd_retcode = le16_to_cpu(resp->result);
 
-	if (RespCmd == HostCmd_RET_802_11_PS_MODE) {
+	if (respcmd == HostCmd_RET_802_11_PS_MODE) {
 		struct cmd_ds_802_11_ps_mode *psmode;
 
 		psmode = &resp->params.psmode;
@@ -639,8 +639,8 @@ int libertas_process_rx_command(wlan_private * priv)
 					    wlan802_11powermodecam;
 			}
 		} else if (psmode->action == HostCmd_SubCmd_Enter_PS) {
-			adapter->NeedToWakeup = 0;
-			adapter->PSState = PS_STATE_AWAKE;
+			adapter->needtowakeup = 0;
+			adapter->psstate = PS_STATE_AWAKE;
 
 			lbs_pr_debug(1, "CMD_RESP: Enter_PS command response\n");
 			if (adapter->connect_status != libertas_connected) {
@@ -658,8 +658,8 @@ int libertas_process_rx_command(wlan_private * priv)
 				spin_lock_irqsave(&adapter->driver_lock, flags);
 			}
 		} else if (psmode->action == HostCmd_SubCmd_Exit_PS) {
-			adapter->NeedToWakeup = 0;
-			adapter->PSState = PS_STATE_FULL_POWER;
+			adapter->needtowakeup = 0;
+			adapter->psstate = PS_STATE_FULL_POWER;
 			lbs_pr_debug(1, "CMD_RESP: Exit_PS command response\n");
 		} else {
 			lbs_pr_debug(1, "CMD_RESP: PS- action=0x%X\n",
@@ -683,13 +683,13 @@ int libertas_process_rx_command(wlan_private * priv)
 	}
 
 	/* If the command is not successful, cleanup and return failure */
-	if ((result != 0 || !(RespCmd & 0x8000))) {
+	if ((result != 0 || !(respcmd & 0x8000))) {
 		lbs_pr_debug(1, "CMD_RESP: command reply %#x result=%#x\n",
 		       resp->command, resp->result);
 		/*
 		 * Handling errors here
 		 */
-		switch (RespCmd) {
+		switch (respcmd) {
 		case HostCmd_RET_HW_SPEC_INFO:
 		case HostCmd_RET_802_11_RESET:
 			lbs_pr_debug(1, "CMD_RESP: Reset command Failed\n");
@@ -708,11 +708,11 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
-	switch (RespCmd) {
+	switch (respcmd) {
 	case HostCmd_RET_MAC_REG_ACCESS:
 	case HostCmd_RET_BBP_REG_ACCESS:
 	case HostCmd_RET_RF_REG_ACCESS:
-		ret = wlan_ret_reg_access(priv, RespCmd, resp);
+		ret = wlan_ret_reg_access(priv, respcmd, resp);
 		break;
 
 	case HostCmd_RET_HW_SPEC_INFO:
@@ -915,17 +915,17 @@ int libertas_process_event(wlan_private * priv)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
-	u32 EventCause;
+	u32 eventcause;
 
 	spin_lock_irq(&adapter->driver_lock);
-	EventCause = adapter->EventCause;
+	eventcause = adapter->eventcause;
 	spin_unlock_irq(&adapter->driver_lock);
 
 	ENTER();
 
-	lbs_pr_debug(1, "EVENT Cause %x\n", EventCause);
+	lbs_pr_debug(1, "EVENT Cause %x\n", eventcause);
 
-	switch (EventCause >> SBI_EVENT_CAUSE_SHIFT) {
+	switch (eventcause >> SBI_EVENT_CAUSE_SHIFT) {
 	case MACREG_INT_CODE_LINK_SENSED:
 		lbs_pr_debug(1, "EVENT: MACREG_INT_CODE_LINK_SENSED\n");
 		break;
@@ -950,12 +950,12 @@ int libertas_process_event(wlan_private * priv)
 		lbs_pr_debug(1, "_");
 
 		/* handle unexpected PS SLEEP event */
-		if (adapter->PSState == PS_STATE_FULL_POWER) {
+		if (adapter->psstate == PS_STATE_FULL_POWER) {
 			lbs_pr_debug(1,
 			       "EVENT: In FULL POWER mode - ignore PS SLEEP\n");
 			break;
 		}
-		adapter->PSState = PS_STATE_PRE_SLEEP;
+		adapter->psstate = PS_STATE_PRE_SLEEP;
 
 		libertas_ps_confirm_sleep(priv, (u16) adapter->PSMode);
 
@@ -966,19 +966,19 @@ int libertas_process_event(wlan_private * priv)
 		lbs_pr_debug(1, "|");
 
 		/* handle unexpected PS AWAKE event */
-		if (adapter->PSState == PS_STATE_FULL_POWER) {
+		if (adapter->psstate == PS_STATE_FULL_POWER) {
 			lbs_pr_debug(1,
 			       "EVENT: In FULL POWER mode - ignore PS AWAKE\n");
 			break;
 		}
 
-		adapter->PSState = PS_STATE_AWAKE;
+		adapter->psstate = PS_STATE_AWAKE;
 
-		if (adapter->NeedToWakeup) {
+		if (adapter->needtowakeup) {
 			/*
 			 * wait for the command processing to finish
 			 * before resuming sending 
-			 * adapter->NeedToWakeup will be set to FALSE 
+			 * adapter->needtowakeup will be set to FALSE 
 			 * in libertas_ps_wakeup()
 			 */
 			lbs_pr_debug(1, "Waking up...\n");
@@ -1021,12 +1021,12 @@ int libertas_process_event(wlan_private * priv)
 
 	default:
 		lbs_pr_alert( "EVENT: unknown event id: %#x\n",
-		       EventCause >> SBI_EVENT_CAUSE_SHIFT);
+		       eventcause >> SBI_EVENT_CAUSE_SHIFT);
 		break;
 	}
 
 	spin_lock_irq(&adapter->driver_lock);
-	adapter->EventCause = 0;
+	adapter->eventcause = 0;
 	spin_unlock_irq(&adapter->driver_lock);
 	LEAVE();
 	return ret;

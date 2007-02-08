@@ -1911,7 +1911,7 @@ struct debug_data {
 static struct debug_data items[] = {
 	{"IntCounter", item_size(IntCounter), item_addr(IntCounter)},
 	{"PSMode", item_size(PSMode), item_addr(PSMode)},
-	{"PSState", item_size(PSState), item_addr(PSState)},
+	{"psstate", item_size(psstate), item_addr(psstate)},
 };
 
 static int num_of_items = sizeof(items) / sizeof(items[0]);

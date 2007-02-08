@@ -688,7 +688,7 @@ int libertas_sbi_get_int_status(wlan_private * priv, u8 * ireg)
 int libertas_sbi_read_event_cause(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
-	priv->adapter->EventCause = cardp->usb_event_cause;
+	priv->adapter->eventcause = cardp->usb_event_cause;
 	/* Re-submit rx urb here to avoid event lost issue */
 	if_usb_submit_rx_urb(priv);
 	return 0;
@@ -861,7 +861,7 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 
 	ENTER();
 
-	if (priv->adapter->PSState != PS_STATE_FULL_POWER)
+	if (priv->adapter->psstate != PS_STATE_FULL_POWER)
 		return -1;
 
 	netif_device_detach(cardp->eth_dev);

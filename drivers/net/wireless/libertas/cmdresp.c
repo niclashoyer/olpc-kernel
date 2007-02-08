@@ -72,7 +72,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	adapter->secinfo.WPAenabled = 0;
 	adapter->secinfo.WPA2enabled = 0;
 	adapter->wpa_ie_len = 0;
-	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
+	adapter->secinfo.auth1xalg = WLAN_1X_AUTH_ALG_NONE;
 	adapter->secinfo.Encryptionmode = CIPHER_NONE;
 
 	adapter->connect_status = libertas_disconnected;
@@ -399,9 +399,9 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 
 	ENTER();
 
-	adapter->TxPowerLevel = le16_to_cpu(rtp->currentlevel);
+	adapter->txpowerlevel = le16_to_cpu(rtp->currentlevel);
 
-	lbs_pr_debug(1, "Current TxPower Level = %d\n", adapter->TxPowerLevel);
+	lbs_pr_debug(1, "Current TxPower Level = %d\n", adapter->txpowerlevel);
 
 	LEAVE();
 	return 0;
@@ -439,7 +439,7 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 
 	if (rates->action == HostCmd_ACT_GET) {
 		adapter->enablehwauto = rates->enablehwauto;
-		adapter->Ratebitmap = rates->bitmap;
+		adapter->ratebitmap = rates->bitmap;
 	}
 
 	LEAVE();

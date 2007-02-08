@@ -243,17 +243,17 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 		return;
 	}
 
-	parsed_region_chan->band = region_chan->Band;
-	parsed_region_chan->region = region_chan->Region;
+	parsed_region_chan->band = region_chan->band;
+	parsed_region_chan->region = region_chan->region;
 	memcpy(parsed_region_chan->countrycode,
-	       wlan_code_2_region(region_chan->Region), COUNTRY_CODE_LEN);
+	       wlan_code_2_region(region_chan->region), COUNTRY_CODE_LEN);
 
 	lbs_pr_debug(1, "11D: region[0x%x] band[%d]\n", parsed_region_chan->region,
 	       parsed_region_chan->band);
 
 	for (i = 0; i < region_chan->nrcfp; i++, cfp++) {
 		parsed_region_chan->chanpwr[i].chan = cfp->channel;
-		parsed_region_chan->chanpwr[i].pwr = cfp->MaxTxPower;
+		parsed_region_chan->chanpwr[i].pwr = cfp->maxtxpower;
 		lbs_pr_debug(1, "11D: Chan[%d] Pwr[%d]\n",
 		       parsed_region_chan->chanpwr[i].chan,
 		       parsed_region_chan->chanpwr[i].pwr);
@@ -287,7 +287,7 @@ static u8 wlan_region_chan_supported_11d(u8 region, u8 band, u8 chan)
 	for (idx = 0; idx < cfp_no; idx++) {
 		if (chan == (cfp + idx)->channel) {
 			/* If Mrvl Chip Supported? */
-			if ((cfp + idx)->Unsupported) {
+			if ((cfp + idx)->unsupported) {
 				return 0;
 			} else {
 				return 1;
@@ -324,11 +324,11 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 	ENTER();
 
 	/*validation Rules:
-	   1. valid Region Code
+	   1. valid region Code
 	   2. First Chan increment
 	   3. channel range no overlap
 	   4. channel is valid?
-	   5. channel is supported by Region?
+	   5. channel is supported by region?
 	   6. Others
 	 */
 
@@ -506,8 +506,8 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 
 	adapter->universal_channel[i].CFP = channel_freq_power_UN_BG;
 	adapter->universal_channel[i].valid = 1;
-	adapter->universal_channel[i].Region = UNIVERSAL_REGION_CODE;
-	adapter->universal_channel[i].Band = band;
+	adapter->universal_channel[i].region = UNIVERSAL_REGION_CODE;
+	adapter->universal_channel[i].band = band;
 	i++;
 
 	return 0;
@@ -700,7 +700,7 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 	u8 j;
 
 	ENTER();
-	lbs_pr_debug(1, "11D:curbssparams.Band[%d]\n", adapter->curbssparams.band);
+	lbs_pr_debug(1, "11D:curbssparams.band[%d]\n", adapter->curbssparams.band);
 
 	if (priv->adapter->enable11d) {
 		/* update parsed_region_chan_11; dnld domaininf to FW */
@@ -709,20 +709,20 @@ int libertas_create_dnld_countryinfo_11d(wlan_private * priv)
 		     sizeof(adapter->region_channel[0]); j++) {
 			region_chan = &adapter->region_channel[j];
 
-			lbs_pr_debug(1, "11D:[%d] region_chan->Band[%d]\n", j,
-			       region_chan->Band);
+			lbs_pr_debug(1, "11D:[%d] region_chan->band[%d]\n", j,
+			       region_chan->band);
 
 			if (!region_chan || !region_chan->valid
 			    || !region_chan->CFP)
 				continue;
-			if (region_chan->Band != adapter->curbssparams.band)
+			if (region_chan->band != adapter->curbssparams.band)
 				continue;
 			break;
 		}
 
 		if (j >= sizeof(adapter->region_channel) /
 		    sizeof(adapter->region_channel[0])) {
-			lbs_pr_debug(1, "11D:region_chan not found. Band[%d]\n",
+			lbs_pr_debug(1, "11D:region_chan not found. band[%d]\n",
 			       adapter->curbssparams.band);
 			LEAVE();
 			return -1;

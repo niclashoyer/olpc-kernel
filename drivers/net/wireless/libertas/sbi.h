@@ -10,9 +10,9 @@
 #include "defs.h"
 
 /** INT status Bit Definition*/
-#define HIS_CmdDnLdRdy			0x01
-#define HIS_CardEvent			0x02
-#define HIS_CmdUpLdRdy			0x04
+#define his_cmddnldrdy			0x01
+#define his_cardevent			0x02
+#define his_cmdupldrdy			0x04
 
 #ifndef DEV_NAME_LEN
 #define DEV_NAME_LEN			32

@@ -92,7 +92,7 @@ struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * ada
 			rc = &adapter->universal_channel[j];
 		if (!rc->valid || !rc->CFP)
 			continue;
-		if (rc->Band != band)
+		if (rc->band != band)
 			continue;
 		for (i = 0; i < rc->nrcfp; i++) {
 			if (rc->CFP[i].channel == channel) {
@@ -133,7 +133,7 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 			rc = &adapter->universal_channel[j];
 		if (!rc->valid || !rc->CFP)
 			continue;
-		if (rc->Band != band)
+		if (rc->band != band)
 			continue;
 		for (i = 0; i < rc->nrcfp; i++) {
 			if (rc->CFP[i].freq == freq) {
@@ -329,7 +329,7 @@ static int get_active_data_rates(wlan_adapter * adapter,
 		}
 	} else {
 		k = copyrates(rates, 0, adapter->curbssparams.datarates,
-			      adapter->curbssparams.NumOfrates);
+			      adapter->curbssparams.numofrates);
 	}
 
 	LEAVE();
@@ -625,8 +625,8 @@ static int wlan_get_txpow(struct net_device *dev,
 		return ret;
 	}
 
-	lbs_pr_debug(1, "TXPOWER GET %d dbm.\n", adapter->TxPowerLevel);
-	vwrq->value = adapter->TxPowerLevel;
+	lbs_pr_debug(1, "TXPOWER GET %d dbm.\n", adapter->txpowerlevel);
+	vwrq->value = adapter->txpowerlevel;
 	vwrq->fixed = 1;
 	if (adapter->radioon) {
 		vwrq->disabled = 0;

@@ -522,7 +522,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	}
 
 	rates->header.Len = min_t(size_t, strlen(rates->rates), WLAN_SUPPORTED_RATES);
-	adapter->curbssparams.NumOfrates = rates->header.Len;
+	adapter->curbssparams.numofrates = rates->header.Len;
 
 	pos += sizeof(rates->header) + rates->header.Len;
 	rates->header.Len = cpu_to_le16(rates->header.Len);
@@ -694,11 +694,11 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	/* Find the last non zero */
 	for (i = 0; i < sizeof(adhs->datarate) && adhs->datarate[i]; i++) ;
 
-	adapter->curbssparams.NumOfrates = i;
+	adapter->curbssparams.numofrates = i;
 
 	/* Copy the ad-hoc creating rates into Current BSS state structure */
 	memcpy(&adapter->curbssparams.datarates,
-	       &adhs->datarate, adapter->curbssparams.NumOfrates);
+	       &adhs->datarate, adapter->curbssparams.numofrates);
 
 	lbs_pr_debug(1, "ADHOC_S_CMD: rates=%02x %02x %02x %02x \n",
 	       adhs->datarate[0], adhs->datarate[1],
@@ -824,14 +824,14 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	for (i = 0; i < sizeof(padhocjoin->bssdescriptor.datarates)
 	     && padhocjoin->bssdescriptor.datarates[i]; i++) ;
 
-	adapter->curbssparams.NumOfrates = i;
+	adapter->curbssparams.numofrates = i;
 
 	/*
 	 * Copy the adhoc joining rates to Current BSS State structure
 	 */
 	memcpy(adapter->curbssparams.datarates,
 	       padhocjoin->bssdescriptor.datarates,
-	       adapter->curbssparams.NumOfrates);
+	       adapter->curbssparams.numofrates);
 
 	padhocjoin->bssdescriptor.ssparamset.Ibssparamset.atimwindow =
 	    cpu_to_le16(pbssdesc->ATIMWindow);

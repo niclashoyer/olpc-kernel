@@ -159,7 +159,7 @@ struct cmd_ds_get_hw_spec {
 	/* MAC address */
 	u8 permanentaddr[6];
 
-	/* Region Code */
+	/* region Code */
 	u16 regioncode;
 
 	/* Number of antenna used */

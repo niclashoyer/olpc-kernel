@@ -281,14 +281,14 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 }
 
 /** 
- *  @brief Copy Rates
+ *  @brief Copy rates
  *   
  *  @param dest                 A pointer to Dest Buf
  *  @param src		        A pointer to Src Buf
  *  @param len                  The len of Src Buf
- *  @return 	   	        Number of Rates copyed 
+ *  @return 	   	        Number of rates copyed 
  */
-static inline int CopyRates(u8 * dest, int pos, u8 * src, int len)
+static inline int Copyrates(u8 * dest, int pos, u8 * src, int len)
 {
 	int i;
 
@@ -306,7 +306,7 @@ static inline int CopyRates(u8 * dest, int pos, u8 * src, int len)
  *   
  *  @param adapter              A pointer to wlan_adapter structure
  *  @param rate		        The buf to return the active rates
- *  @return 	   	        The number of Rates
+ *  @return 	   	        The number of rates
  */
 static int get_active_data_rates(wlan_adapter * adapter,
 				 u8* rates)
@@ -316,20 +316,20 @@ static int get_active_data_rates(wlan_adapter * adapter,
 	ENTER();
 
 	if (adapter->connect_status != libertas_connected) {
-		if (adapter->Infrastructuremode == wlan802_11infrastructure) {
+		if (adapter->inframode == wlan802_11infrastructure) {
 			//Infra. mode
 			lbs_pr_debug(1, "Infra\n");
-			k = CopyRates(rates, k, libertas_supported_rates,
+			k = Copyrates(rates, k, libertas_supported_rates,
 				      sizeof(libertas_supported_rates));
 		} else {
 			//ad-hoc mode
 			lbs_pr_debug(1, "Adhoc G\n");
-			k = CopyRates(rates, k, libertas_adhoc_rates_g,
+			k = Copyrates(rates, k, libertas_adhoc_rates_g,
 				      sizeof(libertas_adhoc_rates_g));
 		}
 	} else {
-		k = CopyRates(rates, 0, adapter->curbssparams.datarates,
-			      adapter->curbssparams.NumOfRates);
+		k = Copyrates(rates, 0, adapter->curbssparams.datarates,
+			      adapter->curbssparams.NumOfrates);
 	}
 
 	LEAVE();
@@ -586,7 +586,7 @@ static int wlan_get_mode(struct net_device *dev,
 
 	ENTER();
 
-	switch (adapter->Infrastructuremode) {
+	switch (adapter->inframode) {
 	case wlan802_11ibss:
 		*uwrq = IW_MODE_ADHOC;
 		break;
@@ -1434,7 +1434,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 
 	ENTER();
 
-	priv->wstats.status = adapter->Infrastructuremode;
+	priv->wstats.status = adapter->inframode;
 
 	/* If we're not associated, all quality values are meaningless */
 	if (adapter->connect_status != libertas_connected)
@@ -1568,7 +1568,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 		if (!cfp) {
 			rc = -EINVAL;
 		} else {
-			if (adapter->Infrastructuremode == wlan802_11ibss) {
+			if (adapter->inframode == wlan802_11ibss) {
 				rc = Changeadhocchannel(priv, channel);
 				/*  If station is WEP enabled, send the 
 				 *  command to set WEP in firmware
@@ -1789,7 +1789,7 @@ static int wlan_get_encode(struct net_device *dev,
 	dwrq->flags = 0;
 
 	/* Authentication method */
-	switch (adapter->secinfo.Authenticationmode) {
+	switch (adapter->secinfo.authmode) {
 	case wlan802_11authmodeopen:
 		dwrq->flags = IW_ENCODE_OPEN;
 		break;
@@ -1932,7 +1932,7 @@ static void disable_wep(struct assoc_request *assoc_req)
 	int i;
 
 	/* Set Open System auth mode */
-	assoc_req->secinfo.Authenticationmode = wlan802_11authmodeopen;
+	assoc_req->secinfo.authmode = wlan802_11authmodeopen;
 
 	/* Clear WEP keys and mark WEP as disabled */
 	assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
@@ -2001,9 +2001,9 @@ static int wlan_set_encode(struct net_device *dev,
 		set_bit(ASSOC_FLAG_WEP_TX_KEYIDX, &assoc_req->flags);
 
 	if (dwrq->flags & IW_ENCODE_RESTRICTED) {
-		assoc_req->secinfo.Authenticationmode = wlan802_11authmodeshared;
+		assoc_req->secinfo.authmode = wlan802_11authmodeshared;
 	} else if (dwrq->flags & IW_ENCODE_OPEN) {
-		assoc_req->secinfo.Authenticationmode = wlan802_11authmodeopen;
+		assoc_req->secinfo.authmode = wlan802_11authmodeopen;
 	}
 
 out:
@@ -2056,7 +2056,7 @@ static int wlan_get_encodeext(struct net_device *dev,
 
 	if (!ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY &&
 	    ext->alg != IW_ENCODE_ALG_WEP) {
-		if (index != 0 || adapter->Infrastructuremode != wlan802_11infrastructure)
+		if (index != 0 || adapter->inframode != wlan802_11infrastructure)
 			goto out;
 	}
 
@@ -2161,10 +2161,10 @@ static int wlan_set_encodeext(struct net_device *dev,
 			goto out;
 
 		if (dwrq->flags & IW_ENCODE_RESTRICTED) {
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeshared;
 		} else if (dwrq->flags & IW_ENCODE_OPEN) {
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeopen;
 		}
 
@@ -2351,13 +2351,13 @@ static int wlan_set_auth(struct net_device *dev,
 		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA) {
 			assoc_req->secinfo.WPAenabled = 1;
 			assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeopen;
 		}
 		if (dwrq->value & IW_AUTH_WPA_VERSION_WPA2) {
 			assoc_req->secinfo.WPA2enabled = 1;
 			assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeopen;
 		}
 		updated = 1;
@@ -2376,13 +2376,13 @@ static int wlan_set_auth(struct net_device *dev,
 
 	case IW_AUTH_80211_AUTH_ALG:
 		if (dwrq->value & IW_AUTH_ALG_SHARED_KEY) {
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeshared;
 		} else if (dwrq->value & IW_AUTH_ALG_OPEN_SYSTEM) {
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodeopen;
 		} else if (dwrq->value & IW_AUTH_ALG_LEAP) {
-			assoc_req->secinfo.Authenticationmode =
+			assoc_req->secinfo.authmode =
 			    wlan802_11authmodenetworkEAP;
 		} else {
 			ret = -EINVAL;
@@ -2397,7 +2397,7 @@ static int wlan_set_auth(struct net_device *dev,
 				assoc_req->secinfo.WPAenabled = 1;
 				assoc_req->secinfo.WPA2enabled = 1;
 				assoc_req->secinfo.WEPstatus = wlan802_11WEPdisabled;
-				assoc_req->secinfo.Authenticationmode =
+				assoc_req->secinfo.authmode =
 				    wlan802_11authmodeopen;
 			}
 		} else {
@@ -2455,7 +2455,7 @@ static int wlan_get_auth(struct net_device *dev,
 		break;
 
 	case IW_AUTH_80211_AUTH_ALG:
-		switch (adapter->secinfo.Authenticationmode) {
+		switch (adapter->secinfo.authmode) {
 		case wlan802_11authmodeshared:
 			dwrq->value = IW_AUTH_ALG_SHARED_KEY;
 			break;
@@ -2501,7 +2501,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 		return 0;
 	}
 
-	adapter->Preamble = HostCmd_TYPE_AUTO_PREAMBLE;
+	adapter->preamble = HostCmd_TYPE_AUTO_PREAMBLE;
 
 	wlan_radio_ioctl(priv, RADIO_ON);
 

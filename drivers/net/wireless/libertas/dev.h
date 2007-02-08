@@ -56,7 +56,7 @@ struct wlan_802_11_security {
 	u8 WPAenabled;
 	u8 WPA2enabled;
 	enum WLAN_802_11_WEP_STATUS WEPstatus;
-	enum WLAN_802_11_AUTHENTICATION_MODE Authenticationmode;
+	enum WLAN_802_11_AUTHENTICATION_MODE authmode;
 	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
 	enum WLAN_802_11_ENCRYPTION_MODE Encryptionmode;
 };
@@ -74,7 +74,7 @@ struct current_bss_params {
 	/** channel */
 	u8 channel;
 	/** number of rates supported */
-	int NumOfRates;
+	int NumOfrates;
 	/** supported rates*/
 	u8 datarates[WLAN_SUPPORTED_RATES];
 };
@@ -267,7 +267,7 @@ struct _wlan_adapter {
 	/** current ssid/bssid related parameters*/
 	struct current_bss_params curbssparams;
 
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE Infrastructuremode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE inframode;
 
 	struct bss_descriptor *pattemptedbssdesc;
 
@@ -281,7 +281,7 @@ struct _wlan_adapter {
 	u32 scanmode;
 
 	u16 beaconperiod;
-	u8 AdhocCreate;
+	u8 adhoccreate;
 
 	/** capability Info used in Association, start, join */
 	struct ieeetypes_capinfo capinfo;
@@ -296,7 +296,7 @@ struct _wlan_adapter {
 
 	u16 enablehwauto;
 	u16 Ratebitmap;
-	/** control G Rates */
+	/** control G rates */
 	u8 adhoc_grate_enabled;
 
 	u32 txantenna;
@@ -372,7 +372,7 @@ struct _wlan_adapter {
 	u16 rxpd_rate;
 
 	u8 radioon;
-	u32 Preamble;
+	u32 preamble;
 
 	/** Multi Bands Parameter*/
 	u8 libertas_supported_rates[G_SUPPORTED_RATES];

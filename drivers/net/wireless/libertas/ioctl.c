@@ -445,10 +445,10 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	memset(status, 0, sizeof(status));
 
-	switch (adapter->Infrastructuremode) {
+	switch (adapter->inframode) {
 	case wlan802_11ibss:
 		if (adapter->connect_status == libertas_connected) {
-			if (adapter->AdhocCreate)
+			if (adapter->adhoccreate)
 				memcpy(&status, "AdhocStarted", sizeof(status));
 			else
 				memcpy(&status, "AdhocJoined", sizeof(status));
@@ -604,15 +604,15 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	switch (alg) {
 	case AUTH_ALG_SHARED_KEY:
-		adapter->secinfo.Authenticationmode = wlan802_11authmodeshared;
+		adapter->secinfo.authmode = wlan802_11authmodeshared;
 		break;
 	case AUTH_ALG_NETWORK_EAP:
-		adapter->secinfo.Authenticationmode =
+		adapter->secinfo.authmode =
 		    wlan802_11authmodenetworkEAP;
 		break;
 	case AUTH_ALG_OPEN_SYSTEM:
 	default:
-		adapter->secinfo.Authenticationmode = wlan802_11authmodeopen;
+		adapter->secinfo.authmode = wlan802_11authmodeopen;
 		break;
 	}
 	return 0;
@@ -716,7 +716,7 @@ static int wlan_set_linkmode_ioctl(wlan_private * priv, struct ifreq *req)
 }
 
 /**
- *  @brief Set Radio Header mode
+ *  @brief Set Radio header mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
  *  @return 	   		0 --success, otherwise fail
@@ -746,7 +746,7 @@ static int wlan_set_radiomode_ioctl(wlan_private * priv, struct ifreq *req)
 }
 
 /**
- *  @brief Set Debug Header mode
+ *  @brief Set Debug header mode
  *  @param priv                 A pointer to wlan_private structure
  *  @param req			A pointer to ifreq structure
  *  @return 	   		0 --success, otherwise fail
@@ -2447,9 +2447,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
 					ctrl.numled = cpu_to_le16(0);
-					gpio->Header.type =
+					gpio->header.type =
 					    cpu_to_le16(TLV_TYPE_LED_GPIO);
-					gpio->Header.Len = wrq->u.data.length;
+					gpio->header.Len = wrq->u.data.length;
 					for (i = 0; i < wrq->u.data.length;
 					     i += 2) {
 						gpio->LedPin[i / 2].Led =
@@ -2464,18 +2464,18 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 							  0,
 							  cmd_option_waitforrsp,
 							  0, (void *)&ctrl);
-				for (i = 0; i < gpio->Header.Len; i += 2) {
+				for (i = 0; i < gpio->header.Len; i += 2) {
 					data[i] = gpio->LedPin[i / 2].Led;
 					data[i + 1] = gpio->LedPin[i / 2].Pin;
 				}
 				if (copy_to_user(wrq->u.data.pointer, data,
 						 sizeof(int) *
-						 gpio->Header.Len)) {
+						 gpio->header.Len)) {
 					lbs_pr_debug(1, "Copy to user failed\n");
 					return -EFAULT;
 				}
 
-				wrq->u.data.length = gpio->Header.Len;
+				wrq->u.data.length = gpio->header.Len;
 			}
 			break;
 		case WLAN_ADAPT_RATESET:

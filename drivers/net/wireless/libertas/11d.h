@@ -41,7 +41,7 @@ struct ieeetypes_countryinfofullset {
 } __attribute__ ((packed));
 
 struct mrvlietypes_domainparamset {
-	struct MrvlIEtypesHeader header;
+	struct MrvlIEtypesheader header;
 	u8 countrycode[COUNTRY_CODE_LEN];
 	struct ieeetypes_subbandset subband[1];
 } __attribute__ ((packed));

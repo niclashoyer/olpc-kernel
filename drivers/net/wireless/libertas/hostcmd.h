@@ -200,7 +200,7 @@ struct cmd_ds_802_11_scan {
 #if 0
 	MrvlIEtypes_ssidParamSet_t ssidParamSet;
 	MrvlIEtypes_ChanListParamSet_t ChanListParamSet;
-	MrvlIEtypes_RatesParamSet_t OpRateSet;
+	MrvlIEtypes_ratesParamSet_t OpRateSet;
 #endif
 };
 
@@ -259,7 +259,7 @@ struct cmd_ds_802_11_associate {
 	MrvlIEtypes_ssidParamSet_t ssidParamSet;
 	MrvlIEtypes_phyparamset_t phyparamset;
 	MrvlIEtypes_ssparamset_t ssparamset;
-	MrvlIEtypes_RatesParamSet_t RatesParamSet;
+	MrvlIEtypes_ratesParamSet_t ratesParamSet;
 #endif
 } __attribute__ ((packed));
 
@@ -628,7 +628,7 @@ struct cmd_ds_mesh_access {
 } __attribute__ ((packed));
 
 struct cmd_ds_command {
-	/* command Header */
+	/* command header */
 	u16 command;
 	u16 size;
 	u16 seqnum;

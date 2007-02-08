@@ -32,72 +32,69 @@ enum ieeetypes_elementid {
 #define CAPINFO_MASK	(~(0xda00))
 
 struct ieeetypes_capinfo {
-	u8 Ess:1;
-	u8 Ibss:1;
-	u8 CfPollable:1;
-	u8 CfPollRqst:1;
-	u8 Privacy:1;
+	u8 ess:1;
+	u8 ibss:1;
+	u8 cfpollable:1;
+	u8 cfpollrqst:1;
+	u8 privacy:1;
 	u8 shortpreamble:1;
-	u8 Pbcc:1;
-	u8 ChanAgility:1;
-	u8 SpectrumMgmt:1;
-	u8 Rsrvd3:1;
-	u8 ShortSlotTime:1;
-	u8 Apsd:1;
-	u8 Rsvrd2:1;
-	u8 DSSSOFDM:1;
-	u8 Rsrvd1:2;
+	u8 pbcc:1;
+	u8 chanagility:1;
+	u8 spectrummgmt:1;
+	u8 rsrvd3:1;
+	u8 shortslottime:1;
+	u8 apsd:1;
+	u8 rsvrd2:1;
+	u8 dsssofdm:1;
+	u8 rsrvd1:2;
 } __attribute__ ((packed));
 
-/** ieeetypes_cfparamset */
 struct ieeetypes_cfparamset {
-	u8 ElementId;
-	u8 Len;
-	u8 CfpCnt;
-	u8 CfpPeriod;
-	u16 CfpMaxDuration;
-	u16 CfpDurationRemaining;
+	u8 elementid;
+	u8 len;
+	u8 cfpcnt;
+	u8 cfpperiod;
+	u16 cfpmaxduration;
+	u16 cfpdurationremaining;
 } __attribute__ ((packed));
+
 
 struct ieeetypes_ibssparamset {
-	u8 ElementId;
-	u8 Len;
+	u8 elementid;
+	u8 len;
 	u16 atimwindow;
 } __attribute__ ((packed));
 
-/** IEEEtypes_ssparamset */
 union IEEEtypes_ssparamset {
-	struct ieeetypes_cfparamset CfParamSet;
-	struct ieeetypes_ibssparamset Ibssparamset;
+	struct ieeetypes_cfparamset cfparamset;
+	struct ieeetypes_ibssparamset ibssparamset;
 } __attribute__ ((packed));
 
-/** IEEEtypes_FhParamSet */
-struct IEEEtypes_FhParamSet {
-	u8 ElementId;
-	u8 Len;
-	u16 DwellTime;
-	u8 HopSet;
-	u8 HopPattern;
-	u8 HopIndex;
+struct ieeetypes_fhparamset {
+	u8 elementid;
+	u8 len;
+	u16 dwelltime;
+	u8 hopset;
+	u8 hoppattern;
+	u8 hopindex;
 } __attribute__ ((packed));
 
-struct IEEEtypes_DsParamSet {
-	u8 ElementId;
-	u8 Len;
+struct ieeetypes_dsparamset {
+	u8 elementid;
+	u8 len;
 	u8 currentchan;
 } __attribute__ ((packed));
 
-/** IEEEtypes_DsParamSet */
 union IEEEtypes_phyparamset {
-	struct IEEEtypes_FhParamSet FhParamSet;
-	struct IEEEtypes_DsParamSet DsParamSet;
+	struct ieeetypes_fhparamset fhparamset;
+	struct ieeetypes_dsparamset dsparamset;
 } __attribute__ ((packed));
 
-struct IEEEtypes_AssocRsp {
+struct ieeetypes_assocrsp {
 	struct ieeetypes_capinfo capability;
-	u16 statusCode;
-	u16 AId;
-	u8 IEBuffer[1];
+	u16 statuscode;
+	u16 aid;
+	u8 iebuffer[1];
 } __attribute__ ((packed));
 
 /** TLV  type ID definition */
@@ -140,46 +137,39 @@ struct IEEEtypes_AssocRsp {
 #define TLV_TYPE_SNR_HIGH           (PROPRIETARY_TLV_BASE_ID + 23)
 
 /** TLV related data structures*/
-/** MrvlIEtypesheader */
-struct MrvlIEtypesheader {
+struct mrvlietypesheader {
 	u16 type;
-	u16 Len;
+	u16 len;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_Data */
-struct MrvlIEtypes_Data {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_data {
+	struct mrvlietypesheader header;
 	u8 Data[1];
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_ratesParamSet */
-struct MrvlIEtypes_ratesParamSet {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_ratesparamset {
+	struct mrvlietypesheader header;
 	u8 rates[1];
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_ssidParamSet */
-struct MrvlIEtypes_ssidParamSet {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_ssidparamset {
+	struct mrvlietypesheader header;
 	u8 ssid[1];
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_WildCardssidParamSet */
-struct MrvlIEtypes_WildCardssidParamSet {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_wildcardssidparamset {
+	struct mrvlietypesheader header;
 	u8 MaxSsidlength;
 	u8 ssid[1];
 } __attribute__ ((packed));
 
-/** chanscanmode */
 struct chanscanmode {
 	u8 passivescan:1;
 	u8 disablechanfilt:1;
-	u8 Reserved_2_7:6;
+	u8 reserved_2_7:6;
 } __attribute__ ((packed));
 
-/** ChanScanParamSet */
-struct ChanScanParamSet {
+struct chanscanparamset {
 	u8 radiotype;
 	u8 channumber;
 	struct chanscanmode chanscanmode;
@@ -187,129 +177,113 @@ struct ChanScanParamSet {
 	u16 maxscantime;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_ChanListParamSet */
-struct MrvlIEtypes_ChanListParamSet {
-	struct MrvlIEtypesheader header;
-	struct ChanScanParamSet ChanScanParam[1];
+struct mrvlietypes_chanlistparamset {
+	struct mrvlietypesheader header;
+	struct chanscanparamset chanscanparam[1];
 } __attribute__ ((packed));
 
-/** CfParamSet */
-struct CfParamSet {
-	u8 CfpCnt;
-	u8 CfpPeriod;
-	u16 CfpMaxDuration;
-	u16 CfpDurationRemaining;
+struct cfparamset {
+	u8 cfpcnt;
+	u8 cfpperiod;
+	u16 cfpmaxduration;
+	u16 cfpdurationremaining;
 } __attribute__ ((packed));
 
-/** Ibssparamset */
-struct Ibssparamset {
+struct ibssparamset {
 	u16 atimwindow;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_ssparamset */
-struct MrvlIEtypes_ssparamset {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_ssparamset {
+	struct mrvlietypesheader header;
 	union {
-		struct CfParamSet CfParamSet[1];
-		struct Ibssparamset Ibssparamset[1];
+		struct cfparamset cfparamset[1];
+		struct ibssparamset ibssparamset[1];
 	} cf_ibss;
 } __attribute__ ((packed));
 
-/** FhParamSet */
-struct FhParamSet {
-	u16 DwellTime;
-	u8 HopSet;
-	u8 HopPattern;
-	u8 HopIndex;
+struct fhparamset {
+	u16 dwelltime;
+	u8 hopset;
+	u8 hoppattern;
+	u8 hopindex;
 } __attribute__ ((packed));
 
-/** DsParamSet */
-struct DsParamSet {
+struct dsparamset {
 	u8 currentchan;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_phyparamset */
-struct MrvlIEtypes_phyparamset {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_phyparamset {
+	struct mrvlietypesheader header;
 	union {
-		struct FhParamSet FhParamSet[1];
-		struct DsParamSet DsParamSet[1];
+		struct fhparamset fhparamset[1];
+		struct dsparamset dsparamset[1];
 	} fh_ds;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_RsnParamSet */
-struct MrvlIEtypes_RsnParamSet {
-	struct MrvlIEtypesheader header;
-	u8 RsnIE[1];
+struct mrvlietypes_rsnparamset {
+	struct mrvlietypesheader header;
+	u8 rsnie[1];
 } __attribute__ ((packed));
 
 struct mrvlietypes_tsftimestamp {
-	struct MrvlIEtypesheader header;
-	__le64 tsfTable[1];
+	struct mrvlietypesheader header;
+	__le64 tsftable[1];
 } __attribute__ ((packed));
 
 /**  Local Power capability */
-struct MrvlIEtypes_Powercapability {
-	struct MrvlIEtypesheader header;
-	s8 MinPower;
-	s8 MaxPower;
+struct mrvlietypes_powercapability {
+	struct mrvlietypesheader header;
+	s8 minpower;
+	s8 maxpower;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_RssiParamSet */
-struct MrvlIEtypes_RssiThreshold {
-	struct MrvlIEtypesheader header;
-	u8 RSSIvalue;
-	u8 RSSIfreq;
+struct mrvlietypes_rssithreshold {
+	struct mrvlietypesheader header;
+	u8 rssivalue;
+	u8 rssifreq;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_SnrThreshold */
-struct MrvlIEtypes_SnrThreshold {
-	struct MrvlIEtypesheader header;
-	u8 SNRvalue;
-	u8 SNRfreq;
+struct mrvlietypes_snrthreshold {
+	struct mrvlietypesheader header;
+	u8 snrvalue;
+	u8 snrfreq;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_FailureCountt */
-struct MrvlIEtypes_FailureCount {
-	struct MrvlIEtypesheader header;
-	u8 Failvalue;
+struct mrvlietypes_failurecount {
+	struct mrvlietypesheader header;
+	u8 failvalue;
 	u8 Failfreq;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_BeaconsMissed */
-struct MrvlIEtypes_BeaconsMissed {
-	struct MrvlIEtypesheader header;
-	u8 BeaconMissed;
-	u8 Reserved;
+struct mrvlietypes_beaconsmissed {
+	struct mrvlietypesheader header;
+	u8 beaconmissed;
+	u8 reserved;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_numprobes */
-struct MrvlIEtypes_numprobes {
-	struct MrvlIEtypesheader header;
+struct mrvlietypes_numprobes {
+	struct mrvlietypesheader header;
 	u16 numprobes;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_BcastProbe */
-struct MrvlIEtypes_BcastProbe {
-	struct MrvlIEtypesheader header;
-	u16 BcastProbe;
+struct mrvlietypes_bcastprobe {
+	struct mrvlietypesheader header;
+	u16 bcastprobe;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_NumSSIDProbe */
-struct MrvlIEtypes_NumSSIDProbe {
-	struct MrvlIEtypesheader header;
-	u16 NumSSIDProbe;
+struct mrvlietypes_numssidprobe {
+	struct mrvlietypesheader header;
+	u16 numssidprobe;
 } __attribute__ ((packed));
 
-struct Led_Pin {
-	u8 Led;
-	u8 Pin;
+struct led_pin {
+	u8 led;
+	u8 pin;
 } __attribute__ ((packed));
 
-/* MrvlIEtypes_LedGpio */
-struct MrvlIEtypes_LedGpio {
-	struct MrvlIEtypesheader header;
-	struct Led_Pin ledpin[1];
+struct mrvlietypes_ledgpio {
+	struct mrvlietypesheader header;
+	struct led_pin ledpin[1];
 } __attribute__ ((packed));
 
 #endif				/* _WLAN_TYPES_ */

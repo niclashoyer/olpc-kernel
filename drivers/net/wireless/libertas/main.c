@@ -197,7 +197,7 @@ static ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
 	memset(&mesh_access, 0, sizeof(mesh_access));
 	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
 			cmd_mesh_access, 
-			HostCmd_ACT_MESH_GET_MPP,
+			Hostcmd_ACT_MESH_GET_MPP,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 
 	return snprintf(buf, 3, "%d\n", mesh_access.data[0]); 
@@ -215,7 +215,7 @@ static ssize_t libertas_mpp_set(struct class_device * dev, const char * buf,
 	sscanf(buf, "%d", &(mesh_access.data[0])); 
 	libertas_prepare_and_send_command((to_net_dev(dev))->priv, 
 			cmd_mesh_access,
-			HostCmd_ACT_MESH_SET_MPP,
+			Hostcmd_ACT_MESH_SET_MPP,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 	return strlen(buf);
 }
@@ -580,7 +580,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	memcpy(adapter->current_addr, pHwAddr->sa_data, ETH_ALEN);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_mac_address,
-				    HostCmd_ACT_SET,
+				    Hostcmd_ACT_SET,
 				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
@@ -626,36 +626,36 @@ static void wlan_set_multicast_list(struct net_device *dev)
 	if (dev->flags & IFF_PROMISC) {
 		lbs_pr_debug(1, "enable Promiscuous mode\n");
 		adapter->currentpacketfilter |=
-		    HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
+		    Hostcmd_ACT_MAC_PROMISCUOUS_ENABLE;
 		adapter->currentpacketfilter &=
-		    ~(HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE |
-		      HostCmd_ACT_MAC_MULTICAST_ENABLE);
+		    ~(Hostcmd_ACT_MAC_ALL_MULTICAST_ENABLE |
+		      Hostcmd_ACT_MAC_MULTICAST_ENABLE);
 	} else {
 		/* Multicast */
 		adapter->currentpacketfilter &=
-		    ~HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
+		    ~Hostcmd_ACT_MAC_PROMISCUOUS_ENABLE;
 
 		if (dev->flags & IFF_ALLMULTI || dev->mc_count >
 		    MRVDRV_MAX_MULTICAST_LIST_SIZE) {
 			lbs_pr_debug(1, "Enabling All Multicast!\n");
 			adapter->currentpacketfilter |=
-			    HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
+			    Hostcmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 			adapter->currentpacketfilter &=
-			    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
+			    ~Hostcmd_ACT_MAC_MULTICAST_ENABLE;
 		} else {
 			adapter->currentpacketfilter &=
-			    ~HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
+			    ~Hostcmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 
 			if (!dev->mc_count) {
 				lbs_pr_debug(1, "No multicast addresses - "
 				       "disabling multicast!\n");
 				adapter->currentpacketfilter &=
-				    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
+				    ~Hostcmd_ACT_MAC_MULTICAST_ENABLE;
 			} else {
 				int i;
 
 				adapter->currentpacketfilter |=
-				    HostCmd_ACT_MAC_MULTICAST_ENABLE;
+				    Hostcmd_ACT_MAC_MULTICAST_ENABLE;
 
 				adapter->nr_of_multicastmacaddr =
 				    wlan_copy_multicast_address(adapter, dev);
@@ -676,7 +676,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				/* set multicast addresses to firmware */
 				libertas_prepare_and_send_command(priv,
 						      cmd_mac_multicast_adr,
-						      HostCmd_ACT_SET, 0, 0,
+						      Hostcmd_ACT_SET, 0, 0,
 						      NULL);
 			}
 		}
@@ -779,7 +779,7 @@ static int wlan_service_main_thread(void *data)
 
 		/* command response? */
 		if (adapter->hisregcpy & his_cmdupldrdy) {
-			lbs_pr_debug(1, "main-thread: Cmd response ready.\n");
+			lbs_pr_debug(1, "main-thread: cmd response ready.\n");
 
 			adapter->hisregcpy &= ~his_cmdupldrdy;
 			spin_unlock_irq(&adapter->driver_lock);

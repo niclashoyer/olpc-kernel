@@ -123,7 +123,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	/* Get the supported Data rates */
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
-				    HostCmd_ACT_GET_TX_RATE,
+				    Hostcmd_ACT_GET_TX_RATE,
 				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
@@ -166,7 +166,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	    cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
 	adapter->libertas_ps_confirm_sleep.result = 0;
 	adapter->libertas_ps_confirm_sleep.action =
-	    cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
+	    cpu_to_le16(Hostcmd_Subcmd_Sleep_Confirmed);
 
 	return 0;
 }
@@ -188,10 +188,10 @@ static void wlan_init_adapter(wlan_private * priv)
 	memset(adapter->current_addr, 0xff, ETH_ALEN);
 
 	/* scan type */
-	adapter->scantype = HostCmd_SCAN_TYPE_ACTIVE;
+	adapter->scantype = Hostcmd_SCAN_TYPE_ACTIVE;
 
 	/* scan mode */
-	adapter->scanmode = HostCmd_BSS_TYPE_ANY;
+	adapter->scanmode = Hostcmd_BSS_TYPE_ANY;
 
 	/* 802.11 specific */
 	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
@@ -219,7 +219,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->surpriseremoved = 0;
 
 	adapter->currentpacketfilter =
-	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
+	    Hostcmd_ACT_MAC_RX_ON | Hostcmd_ACT_MAC_TX_ON;
 
 	adapter->radioon = RADIO_ON;
 	adapter->txantenna = RF_ANTENNA_2;

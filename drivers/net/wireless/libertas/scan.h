@@ -63,8 +63,8 @@ struct wlan_scan_cmd_config {
     /**
      *  @brief SSID TLV(s) and ChanList TLVs to be sent in the firmware command
      *
-     *  @sa TLV_TYPE_CHANLIST, MrvlIEtypes_ChanListParamSet_t
-     *  @sa TLV_TYPE_SSID, MrvlIEtypes_ssidParamSet_t
+     *  @sa TLV_TYPE_CHANLIST, mrvlietypes_chanlistparamset_t
+     *  @sa TLV_TYPE_SSID, mrvlietypes_ssidparamset_t
      */
 	u8 tlvbuffer[1];	//!< SSID TLV(s) and ChanList TLVs are stored here
 };
@@ -144,16 +144,16 @@ struct bss_descriptor {
 	struct WLAN_802_11_SSID ssid;
 
 	/* WEP encryption requirement */
-	u32 Privacy;
+	u32 privacy;
 
 	/* receive signal strength in dBm */
-	long Rssi;
+	long rssi;
 
 	u32 channel;
 
 	u16 beaconperiod;
 
-	u32 ATIMWindow;
+	u32 atimwindow;
 
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE inframode;
 	u8 libertas_supported_rates[WLAN_SUPPORTED_RATES];
@@ -166,7 +166,7 @@ struct bss_descriptor {
 	struct ieeetypes_capinfo cap;
 	u8 datarates[WLAN_SUPPORTED_RATES];
 
-	__le64 networkTSF;		//!< TSF timestamp from the current firmware TSF
+	__le64 networktsf;		//!< TSF timestamp from the current firmware TSF
 
 	struct ieeetypes_countryinfofullset countryinfo;
 

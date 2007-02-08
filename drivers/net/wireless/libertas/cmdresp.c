@@ -129,7 +129,7 @@ static int wlan_ret_reg_access(wlan_private * priv,
 	ENTER();
 
 	switch (type) {
-	case HostCmd_RET_MAC_REG_ACCESS:
+	case Hostcmd_RET_MAC_REG_ACCESS:
 		{
 			struct cmd_ds_mac_reg_access *reg;
 
@@ -142,7 +142,7 @@ static int wlan_ret_reg_access(wlan_private * priv,
 			break;
 		}
 
-	case HostCmd_RET_BBP_REG_ACCESS:
+	case Hostcmd_RET_BBP_REG_ACCESS:
 		{
 			struct cmd_ds_bbp_reg_access *reg;
 			reg =
@@ -154,7 +154,7 @@ static int wlan_ret_reg_access(wlan_private * priv,
 			break;
 		}
 
-	case HostCmd_RET_RF_REG_ACCESS:
+	case Hostcmd_RET_RF_REG_ACCESS:
 		{
 			struct cmd_ds_rf_reg_access *reg;
 			reg =
@@ -290,7 +290,7 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 	lbs_pr_debug(1, "SNMP_RESP: Buf size  = %x\n",
 	       le16_to_cpu(smib->bufsize));
 
-	if (querytype == HostCmd_ACT_GET) {
+	if (querytype == Hostcmd_ACT_GET) {
 		switch (oid) {
 		case fragthresh_i:
 			priv->adapter->fragthsd =
@@ -333,7 +333,7 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 	ENTER();
 
 	/* Copy the returned key to driver private data */
-	if (action == HostCmd_ACT_GET) {
+	if (action == Hostcmd_ACT_GET) {
 		u8 * buf_ptr = (u8 *) &pkeymaterial->keyParamSet;
 		u8 * resp_end = (u8 *) (resp + le16_to_cpu(resp->size));
 
@@ -414,11 +414,11 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	wlan_adapter *adapter = priv->adapter;
 	u16 action = le16_to_cpu(pAntenna->action);
 
-	if (action == HostCmd_ACT_GET_RX)
+	if (action == Hostcmd_ACT_GET_RX)
 		adapter->rxantennamode =
 		    le16_to_cpu(pAntenna->antennamode);
 
-	if (action == HostCmd_ACT_GET_TX)
+	if (action == Hostcmd_ACT_GET_TX)
 		adapter->txantennamode =
 		    le16_to_cpu(pAntenna->antennamode);
 
@@ -437,7 +437,7 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 
 	ENTER();
 
-	if (rates->action == HostCmd_ACT_GET) {
+	if (rates->action == Hostcmd_ACT_GET) {
 		adapter->enablehwauto = rates->enablehwauto;
 		adapter->ratebitmap = rates->bitmap;
 	}
@@ -460,7 +460,7 @@ static int wlan_ret_802_11_data_rate(wlan_private * priv,
 		(u8 *) pdatarate, sizeof(struct cmd_ds_802_11_data_rate));
 
 	dot11datarate = pdatarate->datarate[0];
-	if (pdatarate->action == HostCmd_ACT_GET_TX_RATE) {
+	if (pdatarate->action == Hostcmd_ACT_GET_TX_RATE) {
 		memcpy(adapter->libertas_supported_rates, pdatarate->datarate,
 		       sizeof(adapter->libertas_supported_rates));
 	}
@@ -481,7 +481,7 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 
 	ENTER();
 
-	if (action == HostCmd_OPT_802_11_RF_CHANNEL_GET
+	if (action == Hostcmd_OPT_802_11_RF_CHANNEL_GET
 	    && adapter->curbssparams.channel != newchannel) {
 		lbs_pr_debug(1, "channel Switch: %d to %d\n",
 		       adapter->curbssparams.channel, newchannel);
@@ -616,7 +616,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	/* Store the response code to cur_cmd_retcode. */
 	adapter->cur_cmd_retcode = le16_to_cpu(resp->result);
 
-	if (respcmd == HostCmd_RET_802_11_PS_MODE) {
+	if (respcmd == Hostcmd_RET_802_11_PS_MODE) {
 		struct cmd_ds_802_11_ps_mode *psmode;
 
 		psmode = &resp->params.psmode;
@@ -634,11 +634,11 @@ int libertas_process_rx_command(wlan_private * priv)
 				 * ad-hoc mode. It takes place in 
 				 * libertas_execute_next_command().
 				 */
-				if (psmode->action == HostCmd_SubCmd_Enter_PS)
+				if (psmode->action == Hostcmd_Subcmd_Enter_PS)
 					adapter->psmode =
 					    wlan802_11powermodecam;
 			}
-		} else if (psmode->action == HostCmd_SubCmd_Enter_PS) {
+		} else if (psmode->action == Hostcmd_Subcmd_Enter_PS) {
 			adapter->needtowakeup = 0;
 			adapter->psstate = PS_STATE_AWAKE;
 
@@ -657,7 +657,7 @@ int libertas_process_rx_command(wlan_private * priv)
 				mutex_lock(&adapter->lock);
 				spin_lock_irqsave(&adapter->driver_lock, flags);
 			}
-		} else if (psmode->action == HostCmd_SubCmd_Exit_PS) {
+		} else if (psmode->action == Hostcmd_Subcmd_Exit_PS) {
 			adapter->needtowakeup = 0;
 			adapter->psstate = PS_STATE_FULL_POWER;
 			lbs_pr_debug(1, "CMD_RESP: Exit_PS command response\n");
@@ -690,8 +690,8 @@ int libertas_process_rx_command(wlan_private * priv)
 		 * Handling errors here
 		 */
 		switch (respcmd) {
-		case HostCmd_RET_HW_SPEC_INFO:
-		case HostCmd_RET_802_11_RESET:
+		case Hostcmd_RET_HW_SPEC_INFO:
+		case Hostcmd_RET_802_11_RESET:
 			lbs_pr_debug(1, "CMD_RESP: Reset command failed\n");
 			break;
 
@@ -709,68 +709,68 @@ int libertas_process_rx_command(wlan_private * priv)
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	switch (respcmd) {
-	case HostCmd_RET_MAC_REG_ACCESS:
-	case HostCmd_RET_BBP_REG_ACCESS:
-	case HostCmd_RET_RF_REG_ACCESS:
+	case Hostcmd_RET_MAC_REG_ACCESS:
+	case Hostcmd_RET_BBP_REG_ACCESS:
+	case Hostcmd_RET_RF_REG_ACCESS:
 		ret = wlan_ret_reg_access(priv, respcmd, resp);
 		break;
 
-	case HostCmd_RET_HW_SPEC_INFO:
+	case Hostcmd_RET_HW_SPEC_INFO:
 		ret = wlan_ret_get_hw_spec(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_SCAN:
+	case Hostcmd_RET_802_11_SCAN:
 		ret = libertas_ret_80211_scan(priv, resp);
 		break;
 
-	case HostCmd_RET_MAC_CONTROL:
+	case Hostcmd_RET_MAC_CONTROL:
 		break;
 
-	case HostCmd_RET_802_11_GET_LOG:
+	case Hostcmd_RET_802_11_GET_LOG:
 		ret = wlan_ret_get_log(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_ASSOCIATE:
-	case HostCmd_RET_802_11_REASSOCIATE:
+	case Hostcmd_RET_802_11_ASSOCIATE:
+	case Hostcmd_RET_802_11_REASSOCIATE:
 		ret = libertas_ret_80211_associate(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_DISASSOCIATE:
-	case HostCmd_RET_802_11_DEAUTHENTICATE:
+	case Hostcmd_RET_802_11_DISASSOCIATE:
+	case Hostcmd_RET_802_11_DEAUTHENTICATE:
 		ret = libertas_ret_80211_disassociate(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_SET_WEP:
+	case Hostcmd_RET_802_11_SET_WEP:
 		break;
 
-	case HostCmd_RET_802_11_AD_HOC_START:
-	case HostCmd_RET_802_11_AD_HOC_JOIN:
+	case Hostcmd_RET_802_11_AD_HOC_START:
+	case Hostcmd_RET_802_11_AD_HOC_JOIN:
 		ret = libertas_ret_80211_ad_hoc_start(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_RESET:
+	case Hostcmd_RET_802_11_RESET:
 		break;
 
-	case HostCmd_RET_802_11_AUTHENTICATE:
+	case Hostcmd_RET_802_11_AUTHENTICATE:
 		break;
 
-	case HostCmd_RET_802_11_STAT:
+	case Hostcmd_RET_802_11_STAT:
 		ret = wlan_ret_802_11_stat(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_SNMP_MIB:
+	case Hostcmd_RET_802_11_SNMP_MIB:
 		ret = wlan_ret_802_11_snmp_mib(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_RF_TX_POWER:
+	case Hostcmd_RET_802_11_RF_TX_POWER:
 		ret = wlan_ret_802_11_rf_tx_power(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_RADIO_CONTROL:
+	case Hostcmd_RET_802_11_RADIO_CONTROL:
 		break;
 
-	case HostCmd_RET_802_11_SET_AFC:
-	case HostCmd_RET_802_11_GET_AFC:
+	case Hostcmd_RET_802_11_SET_AFC:
+	case Hostcmd_RET_802_11_GET_AFC:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		memmove(adapter->cur_cmd->pdata_buf,
 			&resp->params.afc,
@@ -778,78 +778,78 @@ int libertas_process_rx_command(wlan_private * priv)
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 		break;
-	case HostCmd_RET_802_11_RF_ANTENNA:
+	case Hostcmd_RET_802_11_RF_ANTENNA:
 		ret = wlan_ret_802_11_rf_antenna(priv, resp);
 		break;
 
-	case HostCmd_RET_MAC_MULTICAST_ADR:
+	case Hostcmd_RET_MAC_MULTICAST_ADR:
 		break;
 
-	case HostCmd_RET_802_11_DATA_RATE:
+	case Hostcmd_RET_802_11_DATA_RATE:
 		ret = wlan_ret_802_11_data_rate(priv, resp);
 		break;
-	case HostCmd_RET_802_11_RATE_ADAPT_RATESET:
+	case Hostcmd_RET_802_11_RATE_ADAPT_RATESET:
 		ret = wlan_ret_802_11_rate_adapt_rateset(priv, resp);
 		break;
-	case HostCmd_RET_802_11_RF_CHANNEL:
+	case Hostcmd_RET_802_11_RF_CHANNEL:
 		ret = wlan_ret_802_11_rf_channel(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_RSSI:
+	case Hostcmd_RET_802_11_RSSI:
 		ret = wlan_ret_802_11_rssi(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_MAC_ADDRESS:
+	case Hostcmd_RET_802_11_MAC_ADDRESS:
 		ret = wlan_ret_802_11_mac_address(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_AD_HOC_STOP:
+	case Hostcmd_RET_802_11_AD_HOC_STOP:
 		ret = libertas_ret_80211_ad_hoc_stop(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_BEACON_STOP:
+	case Hostcmd_RET_802_11_BEACON_STOP:
 		break;
 
-	case HostCmd_RET_802_11_ENABLE_RSN:
+	case Hostcmd_RET_802_11_ENABLE_RSN:
 		break;
-	case HostCmd_RET_802_11_KEY_MATERIAL:
+	case Hostcmd_RET_802_11_KEY_MATERIAL:
 		lbs_pr_debug(1, "CMD_RESP: KEY_MATERIAL command response\n");
 		ret = wlan_ret_802_11_key_material(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_EEPROM_ACCESS:
+	case Hostcmd_RET_802_11_EEPROM_ACCESS:
 		ret = wlan_ret_802_11_eeprom_access(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11D_DOMAIN_INFO:
+	case Hostcmd_RET_802_11D_DOMAIN_INFO:
 		ret = libertas_ret_802_11d_domain_info(priv, resp);
 		break;
 
-	case HostCmd_RET_802_11_SLEEP_PARAMS:
+	case Hostcmd_RET_802_11_SLEEP_PARAMS:
 		ret = wlan_ret_802_11_sleep_params(priv, resp);
 		break;
-	case HostCmd_RET_802_11_INACTIVITY_TIMEOUT:
+	case Hostcmd_RET_802_11_INACTIVITY_TIMEOUT:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		*((u16 *) adapter->cur_cmd->pdata_buf) =
 		    le16_to_cpu(resp->params.inactivity_timeout.timeout);
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		break;
 
-	case HostCmd_RET_802_11_TPC_CFG:
+	case Hostcmd_RET_802_11_TPC_CFG:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		memmove(adapter->cur_cmd->pdata_buf,
 			&resp->params.tpccfg,
 			sizeof(struct cmd_ds_802_11_tpc_cfg));
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		break;
-	case HostCmd_RET_802_11_LED_GPIO_CTRL:
+	case Hostcmd_RET_802_11_LED_GPIO_CTRL:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		memmove(adapter->cur_cmd->pdata_buf,
 			&resp->params.ledgpio,
 			sizeof(struct cmd_ds_802_11_led_ctrl));
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		break;
-	case HostCmd_RET_802_11_PWR_CFG:
+	case Hostcmd_RET_802_11_PWR_CFG:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		memmove(adapter->cur_cmd->pdata_buf,
 			&resp->params.pwrcfg,
@@ -858,20 +858,20 @@ int libertas_process_rx_command(wlan_private * priv)
 
 		break;
 
-	case HostCmd_RET_GET_TSF:
+	case Hostcmd_RET_GET_TSF:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		memcpy(priv->adapter->cur_cmd->pdata_buf,
 		       &resp->params.gettsf.tsfvalue, sizeof(u64));
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		break;
-	case HostCmd_RET_BT_ACCESS:
+	case Hostcmd_RET_BT_ACCESS:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		if (adapter->cur_cmd->pdata_buf)
 			memcpy(adapter->cur_cmd->pdata_buf,
 			       &resp->params.bt.addr1, 2 * ETH_ALEN);
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		break;
-	case HostCmd_RET_FWT_ACCESS:
+	case Hostcmd_RET_FWT_ACCESS:
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		if (adapter->cur_cmd->pdata_buf)
 			memcpy(adapter->cur_cmd->pdata_buf,
@@ -879,13 +879,13 @@ int libertas_process_rx_command(wlan_private * priv)
 				sizeof(resp->params.fwt));
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);		
 		break;
-	case HostCmd_RET_MESH_ACCESS:
+	case Hostcmd_RET_MESH_ACCESS:
 		if (adapter->cur_cmd->pdata_buf)
 			memcpy(adapter->cur_cmd->pdata_buf,
 			       &resp->params.mesh,
 			       sizeof(resp->params.mesh));
 		break;
-	case HostCmd_RTE_802_11_TX_RATE_QUERY:
+	case Hostcmd_RTE_802_11_TX_RATE_QUERY:
 		priv->adapter->txrate = resp->params.txrate.txrate;
 		break;
 	default:

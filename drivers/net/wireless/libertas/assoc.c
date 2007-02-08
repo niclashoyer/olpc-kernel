@@ -155,7 +155,7 @@ static int assoc_helper_mode(wlan_private *priv,
 
 	adapter->InfrastructureMode = assoc_req->mode;
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_SNMP_MIB,
+				    cmd_802_11_snmp_mib,
 				    0, cmd_option_waitforrsp,
 				    OID_802_11_INFRASTRUCTURE_MODE,
 				    (void *) assoc_req->mode);
@@ -180,13 +180,13 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 	    || assoc_req->wep_keys[2].len
 	    || assoc_req->wep_keys[3].len) {
 		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_SET_WEP,
+					    cmd_802_11_set_wep,
 					    HostCmd_ACT_ADD,
 					    cmd_option_waitforrsp,
 					    0, assoc_req);
 	} else {
 		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_SET_WEP,
+					    cmd_802_11_set_wep,
 					    HostCmd_ACT_REMOVE,
 					    cmd_option_waitforrsp,
 					    0, NULL);
@@ -247,7 +247,7 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 
 	/* enable/Disable RSN */
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_ENABLE_RSN,
+				    cmd_802_11_enable_rsn,
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp,
 				    0, assoc_req);
@@ -255,7 +255,7 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 		goto out;
 
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_KEY_MATERIAL,
+				    cmd_802_11_key_material,
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp,
 				    0, assoc_req);
@@ -492,11 +492,11 @@ lbs_pr_debug(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 				"Associated to '%s' (" MAC_FMT ")\n",
 				assoc_req->ssid.ssid, MAC_ARG(assoc_req->bssid));
 			libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_802_11_RSSI,
+				cmd_802_11_rssi,
 				0, cmd_option_waitforrsp, 0, NULL);
 
 			libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_802_11_GET_LOG,
+				cmd_802_11_get_log,
 				0, cmd_option_waitforrsp, 0, NULL);
 		} else {
 			

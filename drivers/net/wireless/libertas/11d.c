@@ -450,7 +450,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 
 	/* send cmd to FW to enable/disable 11D function in FW */
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_SNMP_MIB,
+				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp,
 				    OID_802_11D_ENABLE, 
@@ -475,7 +475,7 @@ static int set_domain_info_11d(wlan_private * priv)
 		return 0;
 	}
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11d_domain_info,
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp, 0, NULL);
 	if (ret) 

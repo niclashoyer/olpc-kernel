@@ -111,7 +111,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	 */
 	memset(adapter->current_addr, 0xff, ETH_ALEN);
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_GET_HW_SPEC,
+	ret = libertas_prepare_and_send_command(priv, cmd_get_hw_spec,
 				    0, cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
@@ -122,7 +122,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	libertas_set_mac_packet_filter(priv);
 
 	/* Get the supported Data Rates */
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DATA_RATE,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
 				    HostCmd_ACT_GET_TX_RATE,
 				    cmd_option_waitforrsp, 0, NULL);
 
@@ -161,7 +161,7 @@ static int wlan_allocate_adapter(wlan_private * priv)
 	memset(&Adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->libertas_ps_confirm_sleep.seqnum = cpu_to_le16(++Adapter->seqnum);
 	Adapter->libertas_ps_confirm_sleep.command =
-	    cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
+	    cpu_to_le16(cmd_802_11_ps_mode);
 	Adapter->libertas_ps_confirm_sleep.size =
 	    cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
 	Adapter->libertas_ps_confirm_sleep.result = 0;

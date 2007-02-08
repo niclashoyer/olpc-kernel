@@ -196,7 +196,7 @@ static ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
 	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
-			HostCmd_CMD_MESH_ACCESS, 
+			cmd_mesh_access, 
 			HostCmd_ACT_MESH_GET_MPP,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 
@@ -214,7 +214,7 @@ static ssize_t libertas_mpp_set(struct class_device * dev, const char * buf,
 	memset(&mesh_access, 0, sizeof(mesh_access));
 	sscanf(buf, "%d", &(mesh_access.data[0])); 
 	libertas_prepare_and_send_command((to_net_dev(dev))->priv, 
-			HostCmd_CMD_MESH_ACCESS,
+			cmd_mesh_access,
 			HostCmd_ACT_MESH_SET_MPP,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 	return strlen(buf);
@@ -579,7 +579,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	lbs_dbg_hex("addr:", pHwAddr->sa_data, ETH_ALEN);
 	memcpy(Adapter->current_addr, pHwAddr->sa_data, ETH_ALEN);
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_mac_address,
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp, 0, NULL);
 
@@ -675,7 +675,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				}
 				/* set multicast addresses to firmware */
 				libertas_prepare_and_send_command(priv,
-						      HostCmd_CMD_MAC_MULTICAST_ADR,
+						      cmd_mac_multicast_adr,
 						      HostCmd_ACT_SET, 0, 0,
 						      NULL);
 			}

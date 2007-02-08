@@ -56,9 +56,9 @@ struct wlan_802_11_security {
 	u8 WPAenabled;
 	u8 WPA2enabled;
 	enum WLAN_802_11_WEP_STATUS WEPstatus;
-	enum WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
+	enum WLAN_802_11_AUTHENTICATION_MODE Authenticationmode;
 	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
-	enum WLAN_802_11_ENCRYPTION_MODE EncryptionMode;
+	enum WLAN_802_11_ENCRYPTION_MODE Encryptionmode;
 };
 
 /** Current Basic Service Set State Structure */
@@ -267,7 +267,7 @@ struct _wlan_adapter {
 	/** current ssid/bssid related parameters*/
 	struct current_bss_params curbssparams;
 
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE Infrastructuremode;
 
 	struct bss_descriptor *pattemptedbssdesc;
 
@@ -328,8 +328,8 @@ struct _wlan_adapter {
 	u8 surpriseremoved;
 	u16 atimwindow;
 
-	u16 psmode;		/* Wlan802_11PowerModeCAM=disable
-				   Wlan802_11PowerModeMAX_PSP=enable */
+	u16 psmode;		/* Wlan802_11PowermodeCAM=disable
+				   Wlan802_11PowermodeMAX_PSP=enable */
 	u16 multipledtim;
 	u32 psstate;
 	u8 needtowakeup;
@@ -356,8 +356,8 @@ struct _wlan_adapter {
 	u8 wpa_ie[MAX_WPA_IE_LEN];
 	u8 wpa_ie_len;
 
-	u16 Rxantennamode;
-	u16 Txantennamode;
+	u16 rxantennamode;
+	u16 txantennamode;
 
 	/** Requested Signal Strength*/
 	u16 bcn_avg_factor;

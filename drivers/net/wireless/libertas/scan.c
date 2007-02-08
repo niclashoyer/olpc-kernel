@@ -1,4 +1,4 @@
-/* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
+/* -*- mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
 /** 
@@ -91,14 +91,14 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 {
 	ENTER();
 
-	if (adapter->scantable[index].InfrastructureMode == mode) {
+	if (adapter->scantable[index].Infrastructuremode == mode) {
 		if (adapter->secinfo.WEPstatus == wlan802_11WEPdisabled
 		    && !adapter->secinfo.WPAenabled
 		    && !adapter->secinfo.WPA2enabled
 		    && adapter->scantable[index].wpa_supplicant.wpa_ie[0] !=
 		    WPA_IE
 		    && adapter->scantable[index].wpa2_supplicant.wpa_ie[0] !=
-		    WPA2_IE && adapter->secinfo.EncryptionMode == CIPHER_NONE
+		    WPA2_IE && adapter->secinfo.Encryptionmode == CIPHER_NONE
 		    && !adapter->scantable[index].Privacy) {
 			/* no security */
 			LEAVE();
@@ -122,7 +122,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 			/* WPA enabled */
             lbs_pr_debug(1,
 			       "IsNetworkCompatible() WPA: index=%d wpa_ie=%#x "
-			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x "
+			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
 			       "privacy=%#x\n", index,
 			       adapter->scantable[index].wpa_supplicant.
 			       wpa_ie[0],
@@ -132,7 +132,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 				wlan802_11WEPenabled) ? "e" : "d",
 			       (adapter->secinfo.WPAenabled) ? "e" : "d",
 			       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-			       adapter->secinfo.EncryptionMode,
+			       adapter->secinfo.Encryptionmode,
 			       adapter->scantable[index].Privacy);
 			LEAVE();
 			return index;
@@ -148,7 +148,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 			/* WPA2 enabled */
             lbs_pr_debug(1,
 			       "IsNetworkCompatible() WPA2: index=%d wpa_ie=%#x "
-			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x "
+			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
 			       "privacy=%#x\n", index,
 			       adapter->scantable[index].wpa_supplicant.
 			       wpa_ie[0],
@@ -158,7 +158,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 				wlan802_11WEPenabled) ? "e" : "d",
 			       (adapter->secinfo.WPAenabled) ? "e" : "d",
 			       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-			       adapter->secinfo.EncryptionMode,
+			       adapter->secinfo.Encryptionmode,
 			       adapter->scantable[index].Privacy);
 			LEAVE();
 			return index;
@@ -171,17 +171,17 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 			   && (adapter->scantable[index].wpa2_supplicant.
 			       wpa_ie[0]
 			       != WPA2_IE)
-			   && adapter->secinfo.EncryptionMode != CIPHER_NONE
+			   && adapter->secinfo.Encryptionmode != CIPHER_NONE
 			   && adapter->scantable[index].Privacy) {
 			/* dynamic WEP enabled */
             lbs_pr_debug(1,
 			       "IsNetworkCompatible() dynamic WEP: index=%d "
-			       "wpa_ie=%#x wpa2_ie=%#x EncMode=%#x privacy=%#x\n",
+			       "wpa_ie=%#x wpa2_ie=%#x Encmode=%#x privacy=%#x\n",
 			       index,
 			       adapter->scantable[index].wpa_supplicant.
 			       wpa_ie[0],
 			       adapter->scantable[index].wpa2_supplicant.
-			       wpa_ie[0], adapter->secinfo.EncryptionMode,
+			       wpa_ie[0], adapter->secinfo.Encryptionmode,
 			       adapter->scantable[index].Privacy);
 			LEAVE();
 			return index;
@@ -190,7 +190,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 		/* security doesn't match */
         lbs_pr_debug(1,
 		       "IsNetworkCompatible() FAILED: index=%d wpa_ie=%#x "
-		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s EncMode=%#x privacy=%#x\n",
+		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x privacy=%#x\n",
 		       index,
 		       adapter->scantable[index].wpa_supplicant.wpa_ie[0],
 		       adapter->scantable[index].wpa2_supplicant.wpa_ie[0],
@@ -198,7 +198,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 			wlan802_11WEPenabled) ? "e" : "d",
 		       (adapter->secinfo.WPAenabled) ? "e" : "d",
 		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-		       adapter->secinfo.EncryptionMode,
+		       adapter->secinfo.Encryptionmode,
 		       adapter->scantable[index].Privacy);
 		LEAVE();
 		return -ECONNREFUSED;
@@ -683,7 +683,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		       && !doneearly) {
 
             lbs_pr_debug(1,
-                    "Scan: Chan(%3d), Radio(%d), Mode(%d,%d), Dur(%d)\n",
+                    "Scan: Chan(%3d), Radio(%d), mode(%d,%d), Dur(%d)\n",
                 ptmpchan->channumber, ptmpchan->radiotype,
                 ptmpchan->chanscanmode.passivescan,
                 ptmpchan->chanscanmode.disablechanfilt,
@@ -1027,9 +1027,9 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	}
 
 	if (pcap->Ibss == 1) {
-		pBSSEntry->InfrastructureMode = wlan802_11ibss;
+		pBSSEntry->Infrastructuremode = wlan802_11ibss;
 	} else {
-		pBSSEntry->InfrastructureMode = wlan802_11infrastructure;
+		pBSSEntry->Infrastructuremode = wlan802_11infrastructure;
 	}
 
 	/* process variable IE */
@@ -1414,7 +1414,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	preqbssid = &adapter->scantable[i];
 	memcpy(pSSID, &preqbssid->ssid,
 	       sizeof(struct WLAN_802_11_SSID));
-	*out_mode = preqbssid->InfrastructureMode;
+	*out_mode = preqbssid->Infrastructuremode;
 
 	if (!pSSID->ssidlength) {
 		ret = -1;
@@ -1632,7 +1632,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 		//Add mode
 		iwe.cmd = SIOCGIWMODE;
-		iwe.u.mode = adapter->scantable[i].InfrastructureMode + 1;
+		iwe.u.mode = adapter->scantable[i].Infrastructuremode + 1;
 		iwe.len = IW_EV_UINT_LEN;
 		current_ev =
 		    iwe_stream_add_event(current_ev, end_buf, &iwe, iwe.len);
@@ -1666,7 +1666,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			iwe.u.qual.noise =
 			    CAL_NF(adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 		}
-		if ((adapter->InfrastructureMode == wlan802_11ibss) &&
+		if ((adapter->Infrastructuremode == wlan802_11ibss) &&
 		    !libertas_SSID_cmp(&adapter->curbssparams.ssid,
 			     &adapter->scantable[i].ssid)
 		    && adapter->AdhocCreate) {
@@ -1731,7 +1731,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 						 end_buf, &iwe, iwe.len);
 
 		}
-		if ((adapter->scantable[i].InfrastructureMode == wlan802_11ibss)
+		if ((adapter->scantable[i].Infrastructuremode == wlan802_11ibss)
 		    && !libertas_SSID_cmp(&adapter->curbssparams.ssid,
 				&adapter->scantable[i].ssid)
 		    && adapter->AdhocCreate) {
@@ -1895,7 +1895,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct cmd_ds_command *resp)
 	int bssIdx;
 	int idx;
 	int tlvbufsize;
-	u64 tsfVal;
+	u64 tsfval;
 
 	ENTER();
 
@@ -2011,12 +2011,12 @@ int libertas_ret_80211_scan(wlan_private * priv, struct cmd_ds_command *resp)
 			 *   beacon or probe response was received.
 			 */
 			if (ptsftlv) {
-				memcpy(&tsfVal, &ptsftlv->tsfTable[idx],
-				       sizeof(tsfVal));
-				tsfVal = le64_to_cpu(tsfVal);
+				memcpy(&tsfval, &ptsftlv->tsfTable[idx],
+				       sizeof(tsfval));
+				tsfval = le64_to_cpu(tsfval);
 
 				memcpy(&newbssentry.networkTSF,
-				       &tsfVal, sizeof(newbssentry.networkTSF));
+				       &tsfval, sizeof(newbssentry.networkTSF));
 			}
 
 			/* Copy the locally created newbssentry to the scan table */

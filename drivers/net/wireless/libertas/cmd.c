@@ -1016,7 +1016,7 @@ static int DownloadcommandToStation(wlan_private * priv,
 	ret = libertas_sbi_host_to_card(priv, MVMS_CMD, (u8 *) cmdptr, cmdsize);
 
 	if (ret != 0) {
-		lbs_pr_debug(1, "DNLD_CMD: Host to Card Failed\n");
+		lbs_pr_debug(1, "DNLD_CMD: Host to Card failed\n");
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
 		adapter->cur_cmd = NULL;
@@ -1483,7 +1483,7 @@ int libertas_allocate_cmd_buffer(wlan_private * priv)
 
 	if (!(tempcmd_array = kmalloc(ulbufsize, GFP_KERNEL))) {
 		lbs_pr_debug(1,
-		       "ALLOC_CMD_BUF: Failed to allocate tempcmd_array\n");
+		       "ALLOC_CMD_BUF: failed to allocate tempcmd_array\n");
 		ret = -1;
 		goto done;
 	}
@@ -1853,7 +1853,7 @@ static int sendconfirmsleep(wlan_private * priv, u8 * cmdptr, u16 size)
 
 	if (ret) {
 		lbs_pr_alert(
-		       "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
+		       "SEND_SLEEPC_CMD: Host to Card failed for Confirm Sleep\n");
 	} else {
 		spin_lock_irqsave(&adapter->driver_lock, flags);
 		if (!adapter->intcounter) {
@@ -1878,7 +1878,7 @@ void libertas_ps_sleep(wlan_private * priv, int wait_option)
 	ENTER();
 
 	/* 
-	 * PS is currently supported only in Infrastructure Mode 
+	 * PS is currently supported only in Infrastructure mode 
 	 * Remove this check if it is to be supported in IBSS mode also 
 	 */
 

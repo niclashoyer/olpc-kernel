@@ -725,7 +725,7 @@ static int wlan_service_main_thread(void *data)
 		     && (priv->wlan_dev.dnld_sent || adapter->cur_cmd ||
 			 list_empty(&adapter->cmdpendingq)))) {
 			lbs_pr_debug(1,
-			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
+			       "main-thread sleeping... Conn=%d IntC=%d PS_mode=%d PS_State=%d\n",
 			       adapter->connect_status, adapter->intcounter,
 			       adapter->psmode, adapter->psstate);
 			spin_unlock_irq(&adapter->driver_lock);
@@ -965,13 +965,13 @@ wlan_private *wlan_add_card(void *card)
 	 * IRQ. 
 	 */
 	if (libertas_sbi_register_dev(priv) < 0) {
-		lbs_pr_info("Failed to register wlan device!\n");
+		lbs_pr_info("failed to register wlan device!\n");
 		goto err_registerdev;
 	}
 
 	/* init FW and HW */
 	if (libertas_init_fw(priv)) {
-		lbs_pr_debug(1, "Firmware Init Failed\n");
+		lbs_pr_debug(1, "Firmware Init failed\n");
 		goto err_registerdev;
 	}
 
@@ -996,7 +996,7 @@ wlan_private *wlan_add_card(void *card)
 	libertas_found++;
 #ifdef ENABLE_PM
 	if (!(wlan_pm_dev = pm_register(PM_UNKNOWN_DEV, 0, wlan_pm_callback)))
-		lbs_pr_alert( "Failed to register PM callback\n");
+		lbs_pr_alert( "failed to register PM callback\n");
 #endif
 	if (class_device_create_file(&(mesh_dev->class_dev), &class_device_attr_libertas_mpp))
 		goto err_create_file;

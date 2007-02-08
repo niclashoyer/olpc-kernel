@@ -73,7 +73,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	adapter->secinfo.WPA2enabled = 0;
 	adapter->wpa_ie_len = 0;
 	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
-	adapter->secinfo.EncryptionMode = CIPHER_NONE;
+	adapter->secinfo.Encryptionmode = CIPHER_NONE;
 
 	adapter->connect_status = libertas_disconnected;
 
@@ -415,14 +415,14 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	u16 action = le16_to_cpu(pAntenna->action);
 
 	if (action == HostCmd_ACT_GET_RX)
-		adapter->Rxantennamode =
+		adapter->rxantennamode =
 		    le16_to_cpu(pAntenna->antennamode);
 
 	if (action == HostCmd_ACT_GET_TX)
-		adapter->Txantennamode =
+		adapter->txantennamode =
 		    le16_to_cpu(pAntenna->antennamode);
 
-	lbs_pr_debug(1, "RF_ANT_RESP: action = 0x%x, Mode = 0x%04x\n",
+	lbs_pr_debug(1, "RF_ANT_RESP: action = 0x%x, mode = 0x%04x\n",
 	       action, le16_to_cpu(pAntenna->antennamode));
 
 	return 0;
@@ -628,7 +628,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		if (result) {
 			lbs_pr_debug(1, "CMD_RESP: PS command failed- %#x \n",
 			       resp->result);
-			if (adapter->InfrastructureMode == wlan802_11ibss) {
+			if (adapter->Infrastructuremode == wlan802_11ibss) {
 				/* 
 				 * We should not re-try enter-ps command in 
 				 * ad-hoc mode. It takes place in 
@@ -692,7 +692,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		switch (respcmd) {
 		case HostCmd_RET_HW_SPEC_INFO:
 		case HostCmd_RET_802_11_RESET:
-			lbs_pr_debug(1, "CMD_RESP: Reset command Failed\n");
+			lbs_pr_debug(1, "CMD_RESP: Reset command failed\n");
 			break;
 
 		}

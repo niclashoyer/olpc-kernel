@@ -1,4 +1,4 @@
-/* -*- Mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
+/* -*- mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
 /* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
 
 /** 
@@ -155,7 +155,7 @@ struct bss_descriptor {
 
 	u32 ATIMWindow;
 
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE InfrastructureMode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE Infrastructuremode;
 	u8 libertas_supported_rates[WLAN_SUPPORTED_RATES];
 
 	int extra_ie;

@@ -522,7 +522,7 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
  *  @return 	      0
 */
 int libertas_cmd_802_11d_domain_info(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
+				 struct cmd_ds_command *cmd, u16 cmdno,
 				 u16 cmdoption)
 {
 	struct hostcmd_ds_802_11d_domain_info *pdomaininfo =
@@ -606,7 +606,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
  *  @return 	   0; -1
  */
 int libertas_ret_802_11d_domain_info(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *resp)
+				 struct cmd_ds_command *resp)
 {
 	struct hostcmd_ds_802_11d_domain_info
 	*domaininfo = &resp->params.domaininforesp;
@@ -631,13 +631,13 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	}
 
 	switch (action) {
-	case HostCmd_ACT_SET:	/*Proc Set Action */
+	case HostCmd_ACT_SET:	/*Proc Set action */
 		break;
 
 	case HostCmd_ACT_GET:
 		break;
 	default:
-		lbs_pr_debug(1, "Invalid Action:%d\n", domaininfo->action);
+		lbs_pr_debug(1, "Invalid action:%d\n", domaininfo->action);
 		ret = -1;
 		break;
 	}

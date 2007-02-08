@@ -123,8 +123,8 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 	for (i = 0; i < MRVDRV_MAX_REGION_CODE; i++) {
 		// use the region code to search for the index
 		if (region_code == libertas_region_code_to_index[i]) {
-			priv->adapter->RegionTableIndex = (u16) i;
-			priv->adapter->RegionCode = region_code;
+			priv->adapter->regiontableindex = (u16) i;
+			priv->adapter->regioncode = region_code;
 			break;
 		}
 	}
@@ -136,7 +136,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 		return -1;
 	}
 
-	if (libertas_set_regiontable(priv, priv->adapter->RegionCode, 0)) {
+	if (libertas_set_regiontable(priv, priv->adapter->regioncode, 0)) {
 		LEAVE();
 		return -EINVAL;
 	}
@@ -492,32 +492,32 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 	ENTER();
 
 	if (wrq->u.data.length) {
-		if (wrq->u.data.length > sizeof(Adapter->Wpa_ie)) {
+		if (wrq->u.data.length > sizeof(Adapter->wpa_ie)) {
 			lbs_pr_debug(1, "failed to copy WPA IE, too big \n");
 			return -EFAULT;
 		}
-		if (copy_from_user(Adapter->Wpa_ie, wrq->u.data.pointer,
+		if (copy_from_user(Adapter->wpa_ie, wrq->u.data.pointer,
 				   wrq->u.data.length)) {
 			lbs_pr_debug(1, "failed to copy WPA IE \n");
 			return -EFAULT;
 		}
-		Adapter->Wpa_ie_len = wrq->u.data.length;
-		lbs_pr_debug(1, "Set Wpa_ie_len=%d IE=%#x\n", Adapter->Wpa_ie_len,
-		       Adapter->Wpa_ie[0]);
-		lbs_dbg_hex("Wpa_ie", Adapter->Wpa_ie, Adapter->Wpa_ie_len);
-		if (Adapter->Wpa_ie[0] == WPA_IE)
+		Adapter->wpa_ie_len = wrq->u.data.length;
+		lbs_pr_debug(1, "Set wpa_ie_len=%d IE=%#x\n", Adapter->wpa_ie_len,
+		       Adapter->wpa_ie[0]);
+		lbs_dbg_hex("wpa_ie", Adapter->wpa_ie, Adapter->wpa_ie_len);
+		if (Adapter->wpa_ie[0] == WPA_IE)
 			Adapter->SecInfo.WPAEnabled = 1;
-		else if (Adapter->Wpa_ie[0] == WPA2_IE)
+		else if (Adapter->wpa_ie[0] == WPA2_IE)
 			Adapter->SecInfo.WPA2Enabled = 1;
 		else {
 			Adapter->SecInfo.WPAEnabled = 0;
 			Adapter->SecInfo.WPA2Enabled = 0;
 		}
 	} else {
-		memset(Adapter->Wpa_ie, 0, sizeof(Adapter->Wpa_ie));
-		Adapter->Wpa_ie_len = wrq->u.data.length;
-		lbs_pr_debug(1, "Reset Wpa_ie_len=%d IE=%#x\n",
-		       Adapter->Wpa_ie_len, Adapter->Wpa_ie[0]);
+		memset(Adapter->wpa_ie, 0, sizeof(Adapter->wpa_ie));
+		Adapter->wpa_ie_len = wrq->u.data.length;
+		lbs_pr_debug(1, "Reset wpa_ie_len=%d IE=%#x\n",
+		       Adapter->wpa_ie_len, Adapter->wpa_ie[0]);
 		Adapter->SecInfo.WPAEnabled = 0;
 		Adapter->SecInfo.WPA2Enabled = 0;
 	}
@@ -955,19 +955,19 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 			"rtssuccess %u rtsfailure %u ackfailure %u\n"
 			"rxfrag %u mcastrxframe %u fcserror %u "
 			"txframe %u wepundecryptable %u ",
-			Adapter->LogMsg.mcasttxframe,
-			Adapter->LogMsg.failed,
-			Adapter->LogMsg.retry,
-			Adapter->LogMsg.multiretry,
-			Adapter->LogMsg.framedup,
-			Adapter->LogMsg.rtssuccess,
-			Adapter->LogMsg.rtsfailure,
-			Adapter->LogMsg.ackfailure,
-			Adapter->LogMsg.rxfrag,
-			Adapter->LogMsg.mcastrxframe,
-			Adapter->LogMsg.fcserror,
-			Adapter->LogMsg.txframe,
-			Adapter->LogMsg.wepundecryptable);
+			Adapter->logmsg.mcasttxframe,
+			Adapter->logmsg.failed,
+			Adapter->logmsg.retry,
+			Adapter->logmsg.multiretry,
+			Adapter->logmsg.framedup,
+			Adapter->logmsg.rtssuccess,
+			Adapter->logmsg.rtsfailure,
+			Adapter->logmsg.ackfailure,
+			Adapter->logmsg.rxfrag,
+			Adapter->logmsg.mcastrxframe,
+			Adapter->logmsg.fcserror,
+			Adapter->logmsg.txframe,
+			Adapter->logmsg.wepundecryptable);
 		wrq->u.data.length = strlen(buf) + 1;
 		if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
@@ -1357,7 +1357,7 @@ static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[128];
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	char *ptr;
 
 	ENTER();
@@ -1455,7 +1455,7 @@ static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	char *ptr;
 
 	ENTER();
@@ -1499,10 +1499,10 @@ static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief             Print route parameters
- *  @param fwt_access  struct HostCmd_DS_FWT_ACCESS with route info
+ *  @param fwt_access  struct cmd_ds_fwt_access with route info
  *  @param buf         destination buffer for route info
  */
-static void print_route(struct HostCmd_DS_FWT_ACCESS fwt_access, char *buf)
+static void print_route(struct cmd_ds_fwt_access fwt_access, char *buf)
 {
 	buf += sprintf(buf, " ");
 	buf += eth_addr2str(fwt_access.da, buf);
@@ -1530,7 +1530,7 @@ static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
 	char *ptr;
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	static char out_str[128];
 	int ret;
 
@@ -1599,7 +1599,7 @@ static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	char *ptr = in_str;
 	static char out_str[128];
 	char *pbuf = out_str;
@@ -1648,7 +1648,7 @@ static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	char *ptr = in_str;
 	static char out_str[128];
 	char *pbuf = out_str;
@@ -1707,7 +1707,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	char *ptr = in_str;
 	static char out_str[128];
 	char *pbuf = out_str;
@@ -1761,7 +1761,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 {
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	int ret;
 
 	ENTER();
@@ -1792,7 +1792,7 @@ static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 {
-	static struct HostCmd_DS_FWT_ACCESS fwt_access;
+	static struct cmd_ds_fwt_access fwt_access;
 	int ret;
 
 	ENTER();
@@ -1823,7 +1823,7 @@ static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
 {
-	struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct cmd_ds_mesh_access mesh_access;
 	int ret;
 
 	ENTER();
@@ -1853,7 +1853,7 @@ static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
  */
 static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 {
-	struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct cmd_ds_mesh_access mesh_access;
 	int ret;
 
 	ENTER();
@@ -2179,7 +2179,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		case WLANGETREGION:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->RegionCode;
+			*pdata = (int)Adapter->regioncode;
 			break;
 
 		case WLAN_GET_LISTEN_INTERVAL:
@@ -2234,14 +2234,14 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_TPCCFG:
 			{
 				int data[5];
-				struct HostCmd_DS_802_11_TPC_CFG cfg;
+				struct cmd_ds_802_11_tpc_cfg cfg;
 				memset(&cfg, 0, sizeof(cfg));
 				if ((wrq->u.data.length > 1)
 				    && (wrq->u.data.length != 5))
 					return -1;
 
 				if (wrq->u.data.length == 0) {
-					cfg.Action =
+					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_GET);
 				} else {
@@ -2253,7 +2253,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 						return -EFAULT;
 					}
 
-					cfg.Action =
+					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
 					cfg.Enable = data[0];
@@ -2289,13 +2289,13 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_POWERCFG:
 			{
 				int data[4];
-				struct HostCmd_DS_802_11_PWR_CFG cfg;
+				struct cmd_ds_802_11_pwr_cfg cfg;
 				memset(&cfg, 0, sizeof(cfg));
 				if ((wrq->u.data.length > 1)
 				    && (wrq->u.data.length != 4))
 					return -1;
 				if (wrq->u.data.length == 0) {
-					cfg.Action =
+					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_GET);
 				} else {
@@ -2307,7 +2307,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 						return -EFAULT;
 					}
 
-					cfg.Action =
+					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
 					cfg.Enable = data[0];
@@ -2338,7 +2338,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_AUTO_FREQ_SET:
 			{
 				int data[3];
-				struct HostCmd_DS_802_11_AFC afc;
+				struct cmd_ds_802_11_afc afc;
 				memset(&afc, 0, sizeof(afc));
 				if (wrq->u.data.length != 3)
 					return -1;
@@ -2368,7 +2368,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_AUTO_FREQ_GET:
 			{
 				int data[3];
-				struct HostCmd_DS_802_11_AFC afc;
+				struct cmd_ds_802_11_afc afc;
 				memset(&afc, 0, sizeof(afc));
 				ret =
 				    libertas_prepare_and_send_command(priv,
@@ -2420,7 +2420,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				int i;
 				int data[16];
 
-				struct HostCmd_DS_802_11_LED_CTRL ctrl;
+				struct cmd_ds_802_11_led_ctrl ctrl;
 				struct MrvlIEtypes_LedGpio *gpio =
 				    (struct MrvlIEtypes_LedGpio *) ctrl.data;
 
@@ -2430,7 +2430,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				if ((wrq->u.data.length % 2) != 0)
 					return -ENOTSUPP;
 				if (wrq->u.data.length == 0) {
-					ctrl.Action =
+					ctrl.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_GET);
 				} else {
@@ -2443,7 +2443,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 						return -EFAULT;
 					}
 
-					ctrl.Action =
+					ctrl.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
 					ctrl.NumLed = cpu_to_le16(0);

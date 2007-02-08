@@ -210,12 +210,12 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 
 	if (Adapter->MediaConnectStatus == libertas_connected) {
 		int i;
-		struct WLAN_802_11_SSID curAdhocSsid;
+		struct WLAN_802_11_SSID curAdhocssid;
 
 		lbs_pr_debug(1, "Channel Changed while in an IBSS\n");
 
 		/* Copy the current ssid */
-		memcpy(&curAdhocSsid, &Adapter->CurBssParams.ssid,
+		memcpy(&curAdhocssid, &Adapter->CurBssParams.ssid,
 		       sizeof(struct WLAN_802_11_SSID));
 
 		/* Exit Adhoc mode */
@@ -229,10 +229,10 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
-		libertas_send_specific_SSID_scan(priv, &curAdhocSsid, 0);
+		libertas_send_specific_SSID_scan(priv, &curAdhocssid, 0);
 
 		// find out the BSSID that matches the current SSID 
-		i = libertas_find_SSID_in_list(Adapter, &curAdhocSsid, NULL,
+		i = libertas_find_SSID_in_list(Adapter, &curAdhocssid, NULL,
 				   wlan802_11ibss);
 
 		if (i >= 0) {
@@ -243,8 +243,8 @@ static int ChangeAdhocChannel(wlan_private * priv, int channel)
 			// else send START command
 			lbs_pr_debug(1, "SSID not found in list, "
 			       "so creating adhoc with ssid = %s\n",
-			       curAdhocSsid.Ssid);
-			libertas_start_adhoc_network(priv, &curAdhocSsid);
+			       curAdhocssid.ssid);
+			libertas_start_adhoc_network(priv, &curAdhocssid);
 		}		// end of else (START command)
 	}
 
@@ -912,7 +912,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 				IW_EVENT_CAPA_MASK(SIOCGIWSCAN));
 	range->event_capa[1] = IW_EVENT_CAPA_K_1;
 
-	if (Adapter->fwCapInfo & FW_CAPINFO_WPA) {
+	if (Adapter->fwcapinfo & FW_CAPINFO_WPA) {
 		range->enc_capa =   IW_ENC_CAPA_WPA
 		                  | IW_ENC_CAPA_WPA2
 		                  | IW_ENC_CAPA_CIPHER_TKIP
@@ -1473,7 +1473,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	/* Quality by TX errors */
 	priv->wstats.discard.retries = priv->stats.tx_errors;
 
-	tx_retries = Adapter->LogMsg.retry;
+	tx_retries = Adapter->logmsg.retry;
 
 	if (tx_retries > 75)
 		tx_qual = (90 - tx_retries) * POOR / 15;
@@ -1489,10 +1489,10 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 		    (PERFECT - VERY_GOOD) / 50 + VERY_GOOD;
 	quality = min(quality, tx_qual);
 
-	priv->wstats.discard.code = Adapter->LogMsg.wepundecryptable;
-	priv->wstats.discard.fragment = Adapter->LogMsg.fcserror;
+	priv->wstats.discard.code = Adapter->logmsg.wepundecryptable;
+	priv->wstats.discard.fragment = Adapter->logmsg.fcserror;
 	priv->wstats.discard.retries = tx_retries;
-	priv->wstats.discard.misc = Adapter->LogMsg.ackfailure;
+	priv->wstats.discard.misc = Adapter->logmsg.ackfailure;
 
 	/* Calculate quality */
 	priv->wstats.qual.qual = max(quality, (u32)100);
@@ -2267,7 +2267,7 @@ static int wlan_set_genie(struct net_device *dev,
 		memcpy(&assoc_req->wpa_ie[0], extra, dwrq->length);
 		assoc_req->wpa_ie_len = dwrq->length;
 	} else {
-		memset(&assoc_req->wpa_ie[0], 0, sizeof(adapter->Wpa_ie));
+		memset(&assoc_req->wpa_ie[0], 0, sizeof(adapter->wpa_ie));
 		assoc_req->wpa_ie_len = 0;
 	}
 
@@ -2294,19 +2294,19 @@ static int wlan_get_genie(struct net_device *dev,
 
 	ENTER();
 
-	if (adapter->Wpa_ie_len == 0) {
+	if (adapter->wpa_ie_len == 0) {
 		dwrq->length = 0;
 		LEAVE();
 		return 0;
 	}
 
-	if (dwrq->length < adapter->Wpa_ie_len) {
+	if (dwrq->length < adapter->wpa_ie_len) {
 		LEAVE();
 		return -E2BIG;
 	}
 
-	dwrq->length = adapter->Wpa_ie_len;
-	memcpy(extra, &adapter->Wpa_ie[0], adapter->Wpa_ie_len);
+	dwrq->length = adapter->wpa_ie_len;
+	memcpy(extra, &adapter->wpa_ie[0], adapter->wpa_ie_len);
 
 	LEAVE();
 	return 0;
@@ -2542,12 +2542,12 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 	 * Get the current SSID 
 	 */
 	if (Adapter->MediaConnectStatus == libertas_connected) {
-		memcpy(extra, Adapter->CurBssParams.ssid.Ssid,
-		       Adapter->CurBssParams.ssid.SsidLength);
-		extra[Adapter->CurBssParams.ssid.SsidLength] = '\0';
+		memcpy(extra, Adapter->CurBssParams.ssid.ssid,
+		       Adapter->CurBssParams.ssid.ssidlength);
+		extra[Adapter->CurBssParams.ssid.ssidlength] = '\0';
 	} else {
 		memset(extra, 0, 32);
-		extra[Adapter->CurBssParams.ssid.SsidLength] = '\0';
+		extra[Adapter->CurBssParams.ssid.ssidlength] = '\0';
 	}
 	/*
 	 * If none, we may want to get the one that was set 
@@ -2555,10 +2555,10 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 
 	/* To make the driver backward compatible with WPA supplicant v0.2.4 */
 	if (dwrq->length == 32)	/* check with WPA supplicant buffer size */
-		dwrq->length = min_t(size_t, Adapter->CurBssParams.ssid.SsidLength,
+		dwrq->length = min_t(size_t, Adapter->CurBssParams.ssid.ssidlength,
 				   IW_ESSID_MAX_SIZE);
 	else
-		dwrq->length = Adapter->CurBssParams.ssid.SsidLength + 1;
+		dwrq->length = Adapter->CurBssParams.ssid.ssidlength + 1;
 
 	dwrq->flags = 1;	/* active */
 
@@ -2598,12 +2598,12 @@ static int wlan_set_essid(struct net_device *dev, struct iw_request_info *info,
 		/* "any" SSID requested; leave SSID blank */
 	} else {
 		/* Specific SSID requested */
-		memcpy(&ssid.Ssid, extra, ssid_len);
-		ssid.SsidLength = ssid_len;
+		memcpy(&ssid.ssid, extra, ssid_len);
+		ssid.ssidlength = ssid_len;
 	}
 
 	lbs_pr_debug(1, "Requested new SSID = %s\n",
-	       (ssid.SsidLength > 0) ? (char *)ssid.Ssid : "any");
+	       (ssid.ssidlength > 0) ? (char *)ssid.ssid : "any");
 
 out:
 	mutex_lock(&Adapter->lock);
@@ -2683,7 +2683,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 	char fwver[32];
 	
 	mutex_lock(&adapter->lock);
-	ver.l = adapter->FWReleaseNumber;
+	ver.l = adapter->fwreleasenumber;
 	mutex_unlock(&adapter->lock);
 
 	if (ver.c[3] == 0)

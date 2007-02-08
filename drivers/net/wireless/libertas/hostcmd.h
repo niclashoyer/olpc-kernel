@@ -65,27 +65,19 @@ struct rxpd {
 	u8 reserved[3];
 };
 
-/* CmdCtrlNode */
 struct cmd_ctrl_node {
 	/* CMD link list */
 	struct list_head list;
-
 	u32 status;
-
 	/* CMD ID */
 	u32 cmd_oid;
-
 	/*CMD wait option: wait for finish or no wait */
 	u16 wait_option;
-
 	/* command parameter */
 	void *pdata_buf;
-
 	/*command data */
 	u8 *bufvirtualaddr;
-
 	u16 cmdflags;
-
 	/* wait queue */
 	u16 cmdwaitqwoken;
 	wait_queue_head_t cmdwait_q;
@@ -103,26 +95,24 @@ struct WLAN_802_11_KEY {
 	u16 type; /* KEY_TYPE_* from wlan_defs.h */
 };
 
-/* IE_WPA */
 struct IE_WPA {
-	u8 Elementid;
-	u8 Len;
+	u8 elementid;
+	u8 len;
 	u8 oui[4];
 	u16 version;
 };
 
-/* WLAN_802_11_SSID */
 struct WLAN_802_11_SSID {
 	/* SSID Length */
-	u32 SsidLength;
+	u32 ssidlength;
 
 	/* SSID information field */
-	u8 Ssid[IW_ESSID_MAX_SIZE];
+	u8 ssid[IW_ESSID_MAX_SIZE];
 };
 
 struct WPA_SUPPLICANT {
-	u8 Wpa_ie[256];
-	u8 Wpa_ie_len;
+	u8 wpa_ie[256];
+	u8 wpa_ie_len;
 };
 
 /* wlan_offset_value */
@@ -131,105 +121,82 @@ struct wlan_offset_value {
 	u32 value;
 };
 
-/* WLAN_802_11_FIXED_IEs */
 struct WLAN_802_11_FIXED_IEs {
-	u8 Timestamp[8];
-	u16 BeaconInterval;
-	u16 Capabilities;
+	u8 timestamp[8];
+	u16 beaconinterval;
+	u16 capabilities;
 };
 
-/* WLAN_802_11_VARIABLE_IEs */
 struct WLAN_802_11_VARIABLE_IEs {
-	u8 ElementID;
-	u8 Length;
+	u8 elementid;
+	u8 length;
 	u8 data[1];
-};
-
-/* WLAN_802_11_AI_RESFI */
-struct WLAN_802_11_AI_RESFI {
-	u16 Capabilities;
-	u16 StatusCode;
-	u16 AssociationId;
-};
-
-/* WLAN_802_11_AI_REQFI */
-struct WLAN_802_11_AI_REQFI {
-	u16 Capabilities;
-	u16 ListenInterval;
-	u8 CurrentAPAddress[ETH_ALEN];
 };
 
 /* Define general data structure */
 /* HostCmd_DS_GEN */
-struct HostCmd_DS_GEN {
-	u16 Command;
-	u16 Size;
-	u16 SeqNum;
-	u16 Result;
+struct cmd_ds_gen {
+	u16 command;
+	u16 size;
+	u16 seqnum;
+	u16 result;
 };
 
-#define S_DS_GEN sizeof(struct HostCmd_DS_GEN)
+#define S_DS_GEN sizeof(struct cmd_ds_gen)
 /*
  * Define data structure for HostCmd_CMD_GET_HW_SPEC
  * This structure defines the response for the GET_HW_SPEC command
  */
-/* HostCmd_DS_GET_HW_SPEC */
-struct HostCmd_DS_GET_HW_SPEC {
+struct cmd_ds_get_hw_spec {
 	/* HW Interface version number */
-	u16 HWIfVersion;
-
+	u16 hwifversion;
 	/* HW version number */
-	u16 Version;
-
+	u16 version;
 	/* Max number of TxPD FW can handle */
-	u16 NumOfTxPD;
-
+	u16 nr_txpd;
 	/* Max no of Multicast address */
-	u16 NumOfMCastAdr;
-
+	u16 nr_mcast_adr;
 	/* MAC address */
-	u8 PermanentAddr[6];
+	u8 permanentaddr[6];
 
 	/* Region Code */
-	u16 RegionCode;
+	u16 regioncode;
 
 	/* Number of antenna used */
-	u16 NumberOfAntenna;
+	u16 nr_antenna;
 
 	/* FW release number, example 0x1234=1.2.3.4 */
-	u32 FWReleaseNumber;
+	u32 fwreleasenumber;
 
 	/* Base Address of TxPD queue */
-	u32 WcbBase;
+	u32 wcb_base;
 	/* Read Pointer of RxPd queue */
-	u32 RxPdRdPtr;
+	u32 rxpd_rdptr;
 
 	/* Write Pointer of RxPd queue */
-	u32 RxPdWrPtr;
+	u32 rxpd_wrptr;
 
 	/*FW/HW Capability */
-	u32 fwCapInfo;
+	u32 fwcapinfo;
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_802_11_RESET */
-struct HostCmd_DS_802_11_RESET {
-	u16 Action;
+struct cmd_ds_802_11_reset {
+	u16 action;
 };
 
-struct HostCmd_DS_802_11_SUBSCRIBE_EVENT {
-	u16 Action;
-	u16 Events;
+struct cmd_ds_802_11_subscribe_event {
+	u16 action;
+	u16 events;
 };
 
 /* 
  * This scan handle Country Information IE(802.11d compliant) 
  * Define data structure for HostCmd_CMD_802_11_SCAN 
  */
-/* HostCmd_DS_802_11_SCAN */
-struct HostCmd_DS_802_11_SCAN {
-	u8 BSSType;
+struct cmd_ds_802_11_scan {
+	u8 bsstype;
 	u8 BSSID[ETH_ALEN];
-	u8 TlvBuffer[1];
+	u8 tlvbuffer[1];
 #if 0
 	MrvlIEtypes_SsIdParamSet_t SsIdParamSet;
 	MrvlIEtypes_ChanListParamSet_t ChanListParamSet;
@@ -237,14 +204,13 @@ struct HostCmd_DS_802_11_SCAN {
 #endif
 };
 
-struct HostCmd_DS_802_11_SCAN_RSP {
-	u16 BSSDescriptSize;
-	u8 NumberOfSets;
-	u8 BssDescAndTlvBuffer[1];
+struct cmd_ds_802_11_scan_rsp {
+	u16 bssdescriptsize;
+	u8 nr_sets;
+	u8 bssdesc_and_tlvbuffer[1];
 };
 
-/* HostCmd_CMD_802_11_GET_LOG */
-struct HostCmd_DS_802_11_GET_LOG {
+struct cmd_ds_802_11_get_log {
 	u32 mcasttxframe;
 	u32 failed;
 	u32 retry;
@@ -260,41 +226,35 @@ struct HostCmd_DS_802_11_GET_LOG {
 	u32 wepundecryptable;
 };
 
-/* HostCmd_CMD_MAC_CONTROL */
-struct HostCmd_DS_MAC_CONTROL {
-	u16 Action;
+struct cmd_ds_mac_control {
+	u16 action;
 	u16 Reserved;
 };
 
-/* HostCmd_CMD_MAC_MULTICAST_ADR */
-struct HostCmd_DS_MAC_MULTICAST_ADR {
-	u16 Action;
+struct cmd_ds_mac_multicast_adr {
+	u16 action;
 	u16 NumOfAdrs;
 	u8 MACList[ETH_ALEN * MRVDRV_MAX_MULTICAST_LIST_SIZE];
 };
 
-/* HostCmd_CMD_802_11_AUTHENTICATE */
-struct HostCmd_DS_802_11_AUTHENTICATE {
+struct cmd_ds_802_11_authenticate {
 	u8 MacAddr[ETH_ALEN];
 	u8 AuthType;
 	u8 Reserved[10];
 };
 
-/* HostCmd_RET_802_11_AUTHENTICATE */
-struct HostCmd_DS_802_11_AUTHENTICATE_RSP {
+struct cmd_ds_802_11_authenticate_RSP {
 	u8 MacAddr[6];
 	u8 AuthType;
 	u8 AuthStatus;
 };
 
-/* HostCmd_CMD_802_11_DEAUTHENTICATE */
-struct HostCmd_DS_802_11_DEAUTHENTICATE {
+struct cmd_ds_802_11_deauthenticate {
 	u8 MacAddr[6];
 	u16 ReasonCode;
 };
 
-/* HostCmd_DS_802_11_ASSOCIATE */
-struct HostCmd_DS_802_11_ASSOCIATE {
+struct cmd_ds_802_11_associate {
 	u8 PeerStaAddr[6];
 	struct IEEEtypes_CapInfo CapInfo;
 	u16 ListenInterval;
@@ -309,27 +269,23 @@ struct HostCmd_DS_802_11_ASSOCIATE {
 #endif
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_802_11_DISASSOCIATE */
-struct HostCmd_DS_802_11_DISASSOCIATE {
+struct cmd_ds_802_11_disassociate {
 	u8 DestMacAddr[6];
 	u16 ReasonCode;
 };
 
-/* HostCmd_RET_802_11_ASSOCIATE */
-struct HostCmd_DS_802_11_ASSOCIATE_RSP {
+struct cmd_ds_802_11_associate_RSP {
 	struct IEEEtypes_AssocRsp assocRsp;
 };
 
-/* HostCmd_RET_802_11_AD_HOC_JOIN */
-struct HostCmd_DS_802_11_AD_HOC_RESULT {
+struct cmd_ds_802_11_ad_hoc_result {
 	u8 PAD[3];
 	u8 BSSID[ETH_ALEN];
 };
 
-/* HostCmd_CMD_802_11_SET_WEP */
-struct HostCmd_DS_802_11_SET_WEP {
+struct cmd_ds_802_11_set_wep {
 	/* ACT_ADD, ACT_REMOVE or ACT_ENABLE */
-	u16 Action;
+	u16 action;
 
 	/* Key Index selected for Tx */
 	u16 KeyIndex;
@@ -339,8 +295,7 @@ struct HostCmd_DS_802_11_SET_WEP {
 	u8 KeyMaterial[4][16];
 };
 
-/* HostCmd_CMD_802_3_GET_STAT */
-struct HostCmd_DS_802_3_GET_STAT {
+struct cmd_ds_802_3_get_stat {
 	u32 XmitOK;
 	u32 RcvOK;
 	u32 XmitError;
@@ -349,8 +304,7 @@ struct HostCmd_DS_802_3_GET_STAT {
 	u32 RcvCRCError;
 };
 
-/* HostCmd_CMD_802_11_GET_STAT */
-struct HostCmd_DS_802_11_GET_STAT {
+struct cmd_ds_802_11_get_stat {
 	u32 TXFragmentCnt;
 	u32 MCastTXFrameCnt;
 	u32 FailedCnt;
@@ -370,68 +324,59 @@ struct HostCmd_DS_802_11_GET_STAT {
 	u32 WEPUndecryptable;
 };
 
-/* HostCmd_CMD_802_11_SNMP_MIB */
-struct HostCmd_DS_802_11_SNMP_MIB {
+struct cmd_ds_802_11_snmp_mib {
 	u16 QueryType;
 	u16 OID;
 	u16 BufSize;
 	u8 Value[128];
 };
 
-/* HostCmd_CMD_MAC_REG_MAP */
-struct HostCmd_DS_MAC_REG_MAP {
+struct cmd_ds_mac_reg_map {
 	u16 BufferSize;
 	u8 RegMap[128];
 	u16 Reserved;
 };
 
-/* HostCmd_CMD_BBP_REG_MAP */
-struct HostCmd_DS_BBP_REG_MAP {
+struct cmd_ds_bbp_reg_map {
 	u16 BufferSize;
 	u8 RegMap[128];
 	u16 Reserved;
 };
 
-/* HostCmd_CMD_RF_REG_MAP */
-struct HostCmd_DS_RF_REG_MAP {
+struct cmd_ds_rf_reg_map {
 	u16 BufferSize;
 	u8 RegMap[64];
 	u16 Reserved;
 };
 
-/* HostCmd_CMD_MAC_REG_ACCESS */
-struct HostCmd_DS_MAC_REG_ACCESS {
-	u16 Action;
+struct cmd_ds_mac_reg_access {
+	u16 action;
 	u16 Offset;
 	u32 Value;
 };
 
-/* HostCmd_CMD_BBP_REG_ACCESS */
-struct HostCmd_DS_BBP_REG_ACCESS {
-	u16 Action;
+struct cmd_ds_bbp_reg_access {
+	u16 action;
 	u16 Offset;
 	u8 Value;
 	u8 Reserved[3];
 };
 
-/* HostCmd_CMD_RF_REG_ACCESS */
-struct HostCmd_DS_RF_REG_ACCESS {
-	u16 Action;
+struct cmd_ds_rf_reg_access {
+	u16 action;
 	u16 Offset;
 	u8 Value;
 	u8 Reserved[3];
 };
 
-/* HostCmd_CMD_802_11_RADIO_CONTROL */
-struct HostCmd_DS_802_11_RADIO_CONTROL {
-	u16 Action;
+struct cmd_ds_802_11_radio_control {
+	u16 action;
 	u16 Control;
 };
 
-/* HostCmd_DS_802_11_SLEEP_PARAMS */
-struct HostCmd_DS_802_11_SLEEP_PARAMS {
+struct cmd_ds_802_11_sleep_params {
 	/* ACT_GET/ACT_SET */
-	u16 Action;
+	u16 action;
 
 	/* Sleep clock error in ppm */
 	u16 Error;
@@ -452,26 +397,23 @@ struct HostCmd_DS_802_11_SLEEP_PARAMS {
 	u16 Reserved;
 };
 
-/* HostCmd_DS_802_11_INACTIVITY_TIMEOUT */
-struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT {
+struct cmd_ds_802_11_inactivity_timeout {
 	/* ACT_GET/ACT_SET */
-	u16 Action;
+	u16 action;
 
 	/* Inactivity timeout in msec */
 	u16 Timeout;
 };
 
-/* HostCmd_CMD_802_11_RF_CHANNEL */
-struct HostCmd_DS_802_11_RF_CHANNEL {
-	u16 Action;
+struct cmd_ds_802_11_rf_channel {
+	u16 action;
 	u16 CurrentChannel;
 	u16 RFType;
 	u16 Reserved;
 	u8 ChannelList[32];
 };
 
-/* HostCmd_CMD_802_11_RSSI */
-struct HostCmd_DS_802_11_RSSI {
+struct cmd_ds_802_11_rssi {
 	/* weighting factor */
 	u16 N;
 
@@ -480,76 +422,67 @@ struct HostCmd_DS_802_11_RSSI {
 	u16 Reserved_2;
 };
 
-/* HostCmd_DS_802_11_RSSI_RSP */
-struct HostCmd_DS_802_11_RSSI_RSP {
+struct cmd_ds_802_11_rssi_RSP {
 	u16 SNR;
 	u16 NoiseFloor;
 	u16 AvgSNR;
 	u16 AvgNoiseFloor;
 };
 
-/* HostCmd_DS_802_11_MAC_ADDRESS */
-struct HostCmd_DS_802_11_MAC_ADDRESS {
-	u16 Action;
+struct cmd_ds_802_11_mac_address {
+	u16 action;
 	u8 MacAdd[ETH_ALEN];
 };
 
-/* HostCmd_CMD_802_11_RF_TX_POWER */
-struct HostCmd_DS_802_11_RF_TX_POWER {
-	u16 Action;
+struct cmd_ds_802_11_rf_tx_power {
+	u16 action;
 	u16 CurrentLevel;
 };
 
-/* HostCmd_CMD_802_11_RF_ANTENNA */
-struct HostCmd_DS_802_11_RF_ANTENNA {
-	u16 Action;
+struct cmd_ds_802_11_rf_antenna {
+	u16 action;
 
 	/* Number of antennas or 0xffff(diversity) */
 	u16 AntennaMode;
 
 };
 
-/* HostCmd_CMD_802_11_PS_MODE */
-struct HostCmd_DS_802_11_PS_MODE {
-	u16 Action;
+struct cmd_ds_802_11_ps_mode {
+	u16 action;
 	u16 NullPktInterval;
 	u16 MultipleDtim;
 	u16 Reserved;
 	u16 LocalListenInterval;
 };
 
-/* PS_CMD_ConfirmSleep */
 struct PS_CMD_ConfirmSleep {
 	u16 Command;
 	u16 Size;
 	u16 SeqNum;
 	u16 Result;
 
-	u16 Action;
+	u16 action;
 	u16 Reserved1;
 	u16 MultipleDtim;
 	u16 Reserved;
 	u16 LocalListenInterval;
 };
 
-/* HostCmd_CMD_802_11_DATA_RATE */
-struct HostCmd_DS_802_11_DATA_RATE {
-	u16 Action;
+struct cmd_ds_802_11_data_rate {
+	u16 action;
 	u16 Reserverd;
 	u8 DataRate[G_SUPPORTED_RATES];
 };
 
-/* HostCmd_DS_802_11_RATE_ADAPT_RATESET */
-struct HostCmd_DS_802_11_RATE_ADAPT_RATESET {
-	u16 Action;
+struct cmd_ds_802_11_rate_adapt_rateset {
+	u16 action;
 	u16 EnableHwAuto;
 	u16 Bitmap;
 };
 
-/* HostCmd_DS_802_11_AD_HOC_START*/
-struct HostCmd_DS_802_11_AD_HOC_START {
+struct cmd_ds_802_11_ad_hoc_start {
 	u8 SSID[IW_ESSID_MAX_SIZE];
-	u8 BSSType;
+	u8 bsstype;
 	u16 BeaconPeriod;
 	u8 DTIMPeriod;
 	union IEEEtypes_SsParamSet SsParamSet;
@@ -560,11 +493,10 @@ struct HostCmd_DS_802_11_AD_HOC_START {
 	u8 tlv_memory_size_pad[100];
 } __attribute__ ((packed));
 
-/* AdHoc_BssDesc_t */
-struct AdHoc_BssDesc {
+struct adhoc_bssdesc {
 	u8 BSSID[6];
 	u8 SSID[32];
-	u8 BSSType;
+	u8 bsstype;
 	u16 BeaconPeriod;
 	u8 DTIMPeriod;
 	u8 TimeStamp[8];
@@ -580,22 +512,19 @@ struct AdHoc_BssDesc {
 	 */
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_AD_HOC_JOIN */
-struct HostCmd_DS_802_11_AD_HOC_JOIN {
-	struct AdHoc_BssDesc BssDescriptor;
+struct cmd_ds_802_11_ad_hoc_join {
+	struct adhoc_bssdesc BssDescriptor;
 	u16 FailTimeOut;
 	u16 ProbeDelay;
 
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_ENABLE_RSN */
-struct HostCmd_DS_802_11_ENABLE_RSN {
-	u16 Action;
+struct cmd_ds_802_11_enable_rsn {
+	u16 action;
 	u16 Enable;
 };
 
-/* HostCmd_DS_802_11_QUERY_TKIP_REPLY_CNTRS */
-struct HostCmd_DS_802_11_QUERY_TKIP_REPLY_CNTRS {
+struct cmd_ds_802_11_query_tkip_reply_cntrs {
 	u16 CmdCode;
 	u16 Size;
 	u16 SeqNum;
@@ -603,29 +532,26 @@ struct HostCmd_DS_802_11_QUERY_TKIP_REPLY_CNTRS {
 	u32 NumTkipCntrs;
 };
 
-/* HostCmd_DS_802_11_PAIRWISE_TSC */
-struct HostCmd_DS_802_11_PAIRWISE_TSC {
+struct cmd_ds_802_11_pairwise_tsc {
 	u16 CmdCode;
 	u16 Size;
 	u16 SeqNum;
 	u16 Result;
-	u16 Action;
+	u16 action;
 	u32 Txlv32;
 	u16 Txlv16;
 };
 
-/* HostCmd_DS_802_11_GROUP_TSC */
-struct HostCmd_DS_802_11_GROUP_TSC {
+struct cmd_ds_802_11_group_tsc {
 	u16 CmdCode;
 	u16 Size;
 	u16 SeqNum;
 	u16 Result;
-	u16 Action;
+	u16 action;
 	u32 Txlv32;
 	u16 Txlv16;
 };
 
-/* MrvlIEtype_KeyParamSet_t */
 struct MrvlIEtype_KeyParamSet {
 	/* Type ID */
 	u16 Type;
@@ -646,15 +572,13 @@ struct MrvlIEtype_KeyParamSet {
 	u8 Key[32];
 };
 
-/* HostCmd_DS_802_11_KEY_MATERIAL */
-struct HostCmd_DS_802_11_KEY_MATERIAL {
-	u16 Action;
+struct cmd_ds_802_11_key_material {
+	u16 action;
 	struct MrvlIEtype_KeyParamSet KeyParamSet[2];
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_EEPROM_ACCESS */
-struct HostCmd_DS_802_11_EEPROM_ACCESS {
-	u16 Action;
+struct cmd_ds_802_11_eeprom_access {
+	u16 action;
 
 	/* multiple 4 */
 	u16 Offset;
@@ -662,9 +586,8 @@ struct HostCmd_DS_802_11_EEPROM_ACCESS {
 	u8 Value;
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_TPC_CFG */
-struct HostCmd_DS_802_11_TPC_CFG {
-	u16 Action;
+struct cmd_ds_802_11_tpc_cfg {
+	u16 action;
 	u8 Enable;
 	s8 P0;
 	s8 P1;
@@ -672,24 +595,21 @@ struct HostCmd_DS_802_11_TPC_CFG {
 	u8 UseSNR;
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_LED_CTRL */
-struct HostCmd_DS_802_11_LED_CTRL {
-	u16 Action;
+struct cmd_ds_802_11_led_ctrl {
+	u16 action;
 	u16 NumLed;
 	u8 data[256];
 } __attribute__ ((packed));
 
-/** HostCmd_DS_802_11_PWR_CFG */
-struct HostCmd_DS_802_11_PWR_CFG {
-	u16 Action;
+struct cmd_ds_802_11_pwr_cfg {
+	u16 action;
 	u8 Enable;
 	s8 PA_P0;
 	s8 PA_P1;
 	s8 PA_P2;
 } __attribute__ ((packed));
 
-/* HostCmd_DS_802_11_AFC */
-struct HostCmd_DS_802_11_AFC {
+struct cmd_ds_802_11_afc {
 	u16 afc_auto;
 	union {
 		struct {
@@ -707,20 +627,18 @@ struct HostCmd_TX_RATE_QUERY {
 	u16 TxRate;
 } __attribute__ ((packed));
 
-struct HostCmd_DS_GET_TSF {
+struct cmd_ds_get_tsf {
 	__le64 TsfValue;
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_BT_ACCESS */
-struct HostCmd_DS_BT_ACCESS {
+struct cmd_ds_bt_access {
 	u16 action;
 	u32 id;
 	u8 addr1[ETH_ALEN];
 	u8 addr2[ETH_ALEN];
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_FWT_ACCESS */
-struct HostCmd_DS_FWT_ACCESS {
+struct cmd_ds_fwt_access {
 	u16 action;
 	u32 id;
 	u8 da[ETH_ALEN];
@@ -737,15 +655,13 @@ struct HostCmd_DS_FWT_ACCESS {
 	u32 references;
 } __attribute__ ((packed));
 
-/* HostCmd_CMD_MESH_ACCESS */
 #define MESH_STATS_NUM 7
-struct HostCmd_DS_MESH_ACCESS {
+struct cmd_ds_mesh_access {
 	u16 action;
 	u32 data[MESH_STATS_NUM + 1];	/* last position reserved */
 } __attribute__ ((packed));
 
-/* HostCmd_DS_COMMAND */
-struct HostCmd_DS_COMMAND {
+struct cmd_ds_command {
 	/* Command Header */
 	u16 Command;
 	u16 Size;
@@ -754,59 +670,59 @@ struct HostCmd_DS_COMMAND {
 
 	/* Command Body */
 	union {
-		struct HostCmd_DS_GET_HW_SPEC hwspec;
-		struct HostCmd_DS_802_11_PS_MODE psmode;
-		struct HostCmd_DS_802_11_SCAN scan;
-		struct HostCmd_DS_802_11_SCAN_RSP scanresp;
-		struct HostCmd_DS_MAC_CONTROL macctrl;
-		struct HostCmd_DS_802_11_ASSOCIATE associate;
-		struct HostCmd_DS_802_11_ASSOCIATE_RSP associatersp;
-		struct HostCmd_DS_802_11_DEAUTHENTICATE deauth;
-		struct HostCmd_DS_802_11_SET_WEP wep;
-		struct HostCmd_DS_802_11_AD_HOC_START ads;
-		struct HostCmd_DS_802_11_RESET reset;
-		struct HostCmd_DS_802_11_AD_HOC_RESULT result;
-		struct HostCmd_DS_802_11_GET_LOG glog;
-		struct HostCmd_DS_802_11_AUTHENTICATE auth;
-		struct HostCmd_DS_802_11_AUTHENTICATE_RSP rauth;
-		struct HostCmd_DS_802_11_GET_STAT gstat;
-		struct HostCmd_DS_802_3_GET_STAT gstat_8023;
-		struct HostCmd_DS_802_11_SNMP_MIB smib;
-		struct HostCmd_DS_802_11_RF_TX_POWER txp;
-		struct HostCmd_DS_802_11_RF_ANTENNA rant;
-		struct HostCmd_DS_802_11_DATA_RATE drate;
-		struct HostCmd_DS_802_11_RATE_ADAPT_RATESET rateset;
-		struct HostCmd_DS_MAC_MULTICAST_ADR madr;
-		struct HostCmd_DS_802_11_AD_HOC_JOIN adj;
-		struct HostCmd_DS_802_11_RADIO_CONTROL radio;
-		struct HostCmd_DS_802_11_RF_CHANNEL rfchannel;
-		struct HostCmd_DS_802_11_RSSI rssi;
-		struct HostCmd_DS_802_11_RSSI_RSP rssirsp;
-		struct HostCmd_DS_802_11_DISASSOCIATE dassociate;
-		struct HostCmd_DS_802_11_MAC_ADDRESS macadd;
-		struct HostCmd_DS_802_11_ENABLE_RSN enbrsn;
-		struct HostCmd_DS_802_11_KEY_MATERIAL keymaterial;
-		struct HostCmd_DS_MAC_REG_ACCESS macreg;
-		struct HostCmd_DS_BBP_REG_ACCESS bbpreg;
-		struct HostCmd_DS_RF_REG_ACCESS rfreg;
-		struct HostCmd_DS_802_11_EEPROM_ACCESS rdeeprom;
+		struct cmd_ds_get_hw_spec hwspec;
+		struct cmd_ds_802_11_ps_mode psmode;
+		struct cmd_ds_802_11_scan scan;
+		struct cmd_ds_802_11_scan_rsp scanresp;
+		struct cmd_ds_mac_control macctrl;
+		struct cmd_ds_802_11_associate associate;
+		struct cmd_ds_802_11_associate_RSP associatersp;
+		struct cmd_ds_802_11_deauthenticate deauth;
+		struct cmd_ds_802_11_set_wep wep;
+		struct cmd_ds_802_11_ad_hoc_start ads;
+		struct cmd_ds_802_11_reset reset;
+		struct cmd_ds_802_11_ad_hoc_result result;
+		struct cmd_ds_802_11_get_log glog;
+		struct cmd_ds_802_11_authenticate auth;
+		struct cmd_ds_802_11_authenticate_RSP rauth;
+		struct cmd_ds_802_11_get_stat gstat;
+		struct cmd_ds_802_3_get_stat gstat_8023;
+		struct cmd_ds_802_11_snmp_mib smib;
+		struct cmd_ds_802_11_rf_tx_power txp;
+		struct cmd_ds_802_11_rf_antenna rant;
+		struct cmd_ds_802_11_data_rate drate;
+		struct cmd_ds_802_11_rate_adapt_rateset rateset;
+		struct cmd_ds_mac_multicast_adr madr;
+		struct cmd_ds_802_11_ad_hoc_join adj;
+		struct cmd_ds_802_11_radio_control radio;
+		struct cmd_ds_802_11_rf_channel rfchannel;
+		struct cmd_ds_802_11_rssi rssi;
+		struct cmd_ds_802_11_rssi_RSP rssirsp;
+		struct cmd_ds_802_11_disassociate dassociate;
+		struct cmd_ds_802_11_mac_address macadd;
+		struct cmd_ds_802_11_enable_rsn enbrsn;
+		struct cmd_ds_802_11_key_material keymaterial;
+		struct cmd_ds_mac_reg_access macreg;
+		struct cmd_ds_bbp_reg_access bbpreg;
+		struct cmd_ds_rf_reg_access rfreg;
+		struct cmd_ds_802_11_eeprom_access rdeeprom;
 
 		struct hostcmd_ds_802_11d_domain_info domaininfo;
 		struct hostcmd_ds_802_11d_domain_info domaininforesp;
 
-		struct HostCmd_DS_802_11_SLEEP_PARAMS sleep_params;
-		struct HostCmd_DS_802_11_INACTIVITY_TIMEOUT inactivity_timeout;
-		struct HostCmd_DS_802_11_TPC_CFG tpccfg;
-		struct HostCmd_DS_802_11_PWR_CFG pwrcfg;
-		struct HostCmd_DS_802_11_AFC afc;
-		struct HostCmd_DS_802_11_LED_CTRL ledgpio;
+		struct cmd_ds_802_11_sleep_params sleep_params;
+		struct cmd_ds_802_11_inactivity_timeout inactivity_timeout;
+		struct cmd_ds_802_11_tpc_cfg tpccfg;
+		struct cmd_ds_802_11_pwr_cfg pwrcfg;
+		struct cmd_ds_802_11_afc afc;
+		struct cmd_ds_802_11_led_ctrl ledgpio;
 
 		struct HostCmd_TX_RATE_QUERY txrate;
-		struct HostCmd_DS_BT_ACCESS bt;
-		struct HostCmd_DS_FWT_ACCESS fwt;
-		struct HostCmd_DS_MESH_ACCESS mesh;
-		struct HostCmd_DS_GET_TSF gettsf;
-		struct HostCmd_DS_802_11_SUBSCRIBE_EVENT subscribe_event;
+		struct cmd_ds_bt_access bt;
+		struct cmd_ds_fwt_access fwt;
+		struct cmd_ds_mesh_access mesh;
+		struct cmd_ds_get_tsf gettsf;
+		struct cmd_ds_802_11_subscribe_event subscribe_event;
 	} params;
 } __attribute__ ((packed));
 

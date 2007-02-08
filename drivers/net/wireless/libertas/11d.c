@@ -152,7 +152,7 @@ u32 libertas_chan_2_freq(u8 chan, u8 band)
 
 	for (i = 0; i < cnt; i++) {
 		if (chan == cf[i].channel)
-			freq = cf[i].Freq;
+			freq = cf[i].freq;
 	}
 
 	return freq;

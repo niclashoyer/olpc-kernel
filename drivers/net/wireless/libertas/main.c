@@ -31,7 +31,7 @@ static struct pm_dev *wlan_pm_dev = NULL;
 #define WLAN_TX_PWR_FR_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_EMEA_DEFAULT	20	/*100mW */
 
-/* Format { channel, Frequency (MHz), MaxTxPower } */
+/* Format { channel, frequency (MHz), MaxTxPower } */
 /* Band: 'B/G', Region: USA FCC/Canada IC */
 static struct chan_freq_power channel_freq_power_US_BG[] = {
 	{1, 2412, WLAN_TX_PWR_US_DEFAULT},

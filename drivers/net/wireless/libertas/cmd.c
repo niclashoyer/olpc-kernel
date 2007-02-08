@@ -468,7 +468,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			    cpu_to_le16(HostCmd_ACT_SET);
 			pSNMPMIB->bufsize = cpu_to_le16(sizeof(u16));
 			*((unsigned short *)(pSNMPMIB->value)) =
-			    cpu_to_le16((u16) adapter->TxRetryCount);
+			    cpu_to_le16((u16) adapter->txretrycount);
 		}
 
 		break;

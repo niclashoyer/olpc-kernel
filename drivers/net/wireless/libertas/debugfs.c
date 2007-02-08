@@ -490,7 +490,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		LowRssi = (struct MrvlIEtypes_RssiThreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				LowRssi->RSSIvalue,
-				LowRssi->RSSIFreq,
+				LowRssi->RSSIfreq,
 				(event->events & 0x0001)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
@@ -598,7 +598,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	rssi_threshold->header.type = cpu_to_le16(0x0104);
 	rssi_threshold->header.Len = 2;
 	rssi_threshold->RSSIvalue = cpu_to_le16(value);
-	rssi_threshold->RSSIFreq = cpu_to_le16(freq);
+	rssi_threshold->RSSIfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0001 : 0x0;
 	event->events = event_bitmap;
 
@@ -686,7 +686,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		LowSnr = (struct MrvlIEtypes_SnrThreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				LowSnr->SNRvalue,
-				LowSnr->SNRFreq,
+				LowSnr->SNRfreq,
 				(event->events & 0x0002)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
@@ -747,7 +747,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	snr_threshold->header.type = cpu_to_le16(TLV_TYPE_SNR_LOW);
 	snr_threshold->header.Len = 2;
 	snr_threshold->SNRvalue = cpu_to_le16(value);
-	snr_threshold->SNRFreq = cpu_to_le16(freq);
+	snr_threshold->SNRfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0002 : 0x0;
 	event->events = event_bitmap;
 
@@ -836,7 +836,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		failcount = (struct MrvlIEtypes_FailureCount *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				failcount->Failvalue,
-				failcount->FailFreq,
+				failcount->Failfreq,
 				(event->events & 0x0004)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_FailureCount);
@@ -897,7 +897,7 @@ static ssize_t libertas_failcount_write(struct file *file,
 	failcount->header.type = cpu_to_le16(TLV_TYPE_FAILCOUNT);
 	failcount->header.Len = 2;
 	failcount->Failvalue = cpu_to_le16(value);
-	failcount->FailFreq = cpu_to_le16(freq);
+	failcount->Failfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0004 : 0x0;
 	event->events = event_bitmap;
 
@@ -1132,7 +1132,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		HighRssi = (struct MrvlIEtypes_RssiThreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				HighRssi->RSSIvalue,
-				HighRssi->RSSIFreq,
+				HighRssi->RSSIfreq,
 				(event->events & 0x0010)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
@@ -1193,7 +1193,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	rssi_threshold->header.type = cpu_to_le16(TLV_TYPE_RSSI_HIGH);
 	rssi_threshold->header.Len = 2;
 	rssi_threshold->RSSIvalue = cpu_to_le16(value);
-	rssi_threshold->RSSIFreq = cpu_to_le16(freq);
+	rssi_threshold->RSSIfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0010 : 0x0;
 	event->events = event_bitmap;
 
@@ -1281,7 +1281,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		HighSnr = (struct MrvlIEtypes_SnrThreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				HighSnr->SNRvalue,
-				HighSnr->SNRFreq,
+				HighSnr->SNRfreq,
 				(event->events & 0x0020)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
@@ -1342,7 +1342,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	snr_threshold->header.type = cpu_to_le16(TLV_TYPE_SNR_HIGH);
 	snr_threshold->header.Len = 2;
 	snr_threshold->SNRvalue = cpu_to_le16(value);
-	snr_threshold->SNRFreq = cpu_to_le16(freq);
+	snr_threshold->SNRfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0020 : 0x0;
 	event->events = event_bitmap;
 

@@ -293,25 +293,25 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 	if (querytype == HostCmd_ACT_GET) {
 		switch (oid) {
 		case fragthresh_i:
-			priv->adapter->FragThsd =
+			priv->adapter->fragthsd =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->value)));
-			lbs_pr_debug(1, "SNMP_RESP: FragThsd =%u\n",
-			       priv->adapter->FragThsd);
+			lbs_pr_debug(1, "SNMP_RESP: fragthsd =%u\n",
+			       priv->adapter->fragthsd);
 			break;
 		case rtsthresh_i:
-			priv->adapter->RTSThsd =
+			priv->adapter->rtsthsd =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->value)));
-			lbs_pr_debug(1, "SNMP_RESP: RTSThsd =%u\n",
-			       priv->adapter->RTSThsd);
+			lbs_pr_debug(1, "SNMP_RESP: rtsthsd =%u\n",
+			       priv->adapter->rtsthsd);
 			break;
 		case short_retrylim_i:
-			priv->adapter->TxRetryCount =
+			priv->adapter->txretrycount =
 			    le16_to_cpu(*
 					     ((unsigned short *)(smib->value)));
-			lbs_pr_debug(1, "SNMP_RESP: TxRetryCount =%u\n",
-			       priv->adapter->RTSThsd);
+			lbs_pr_debug(1, "SNMP_RESP: txretrycount =%u\n",
+			       priv->adapter->rtsthsd);
 			break;
 		default:
 			break;

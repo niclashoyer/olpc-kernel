@@ -259,21 +259,21 @@ struct MrvlIEtypes_Powercapability {
 struct MrvlIEtypes_RssiThreshold {
 	struct MrvlIEtypesheader header;
 	u8 RSSIvalue;
-	u8 RSSIFreq;
+	u8 RSSIfreq;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_SnrThreshold */
 struct MrvlIEtypes_SnrThreshold {
 	struct MrvlIEtypesheader header;
 	u8 SNRvalue;
-	u8 SNRFreq;
+	u8 SNRfreq;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_FailureCountt */
 struct MrvlIEtypes_FailureCount {
 	struct MrvlIEtypesheader header;
 	u8 Failvalue;
-	u8 FailFreq;
+	u8 Failfreq;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_BeaconsMissed */
@@ -309,7 +309,7 @@ struct Led_Pin {
 /* MrvlIEtypes_LedGpio */
 struct MrvlIEtypes_LedGpio {
 	struct MrvlIEtypesheader header;
-	struct Led_Pin LedPin[1];
+	struct Led_Pin ledpin[1];
 } __attribute__ ((packed));
 
 #endif				/* _WLAN_TYPES_ */

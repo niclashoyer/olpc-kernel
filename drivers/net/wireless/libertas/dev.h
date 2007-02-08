@@ -26,12 +26,12 @@ extern struct ethtool_ops libertas_ethtool_ops;
 
 #define	MAX_REGION_CHANNEL_NUM	2
 
-/** Chan-Freq-TxPower mapping table*/
+/** Chan-freq-TxPower mapping table*/
 struct chan_freq_power {
 	/** channel Number		*/
 	u16 channel;
-	/** Frequency of this channel	*/
-	u32 Freq;
+	/** frequency of this channel	*/
+	u32 freq;
 	/** Max allowed Tx power level	*/
 	u16 MaxTxPower;
 	/** TRUE:channel unsupported;  FLASE:supported*/
@@ -249,7 +249,7 @@ struct _wlan_adapter {
 	/** Async and Sync Event variables */
 	u32 intcounter;
 	u32 eventcause;
-	u8 nodeName[16];	/* nickname */
+	u8 nodename[16];	/* nickname */
 
 	/** spin locks */
 	spinlock_t driver_lock;
@@ -303,15 +303,15 @@ struct _wlan_adapter {
 	u32 rxantenna;
 
 	u8 adhocchannel;
-	u32 FragThsd;
-	u32 RTSThsd;
+	u32 fragthsd;
+	u32 rtsthsd;
 
 	u32 datarate;
 	u8 is_datarate_auto;
 
 	u16 listeninterval;
 	u16 prescan;
-	u8 TxRetryCount;
+	u8 txretrycount;
 
 	/** Tx-related variables (for single packet tx) */
 	struct sk_buff *currenttxskb;

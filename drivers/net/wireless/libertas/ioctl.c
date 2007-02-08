@@ -2452,9 +2452,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					gpio->header.Len = wrq->u.data.length;
 					for (i = 0; i < wrq->u.data.length;
 					     i += 2) {
-						gpio->LedPin[i / 2].Led =
+						gpio->ledpin[i / 2].Led =
 						    data[i];
-						gpio->LedPin[i / 2].Pin =
+						gpio->ledpin[i / 2].Pin =
 						    data[i + 1];
 					}
 				}
@@ -2465,8 +2465,8 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 							  cmd_option_waitforrsp,
 							  0, (void *)&ctrl);
 				for (i = 0; i < gpio->header.Len; i += 2) {
-					data[i] = gpio->LedPin[i / 2].Led;
-					data[i + 1] = gpio->LedPin[i / 2].Pin;
+					data[i] = gpio->ledpin[i / 2].Led;
+					data[i + 1] = gpio->ledpin[i / 2].Pin;
 				}
 				if (copy_to_user(wrq->u.data.pointer, data,
 						 sizeof(int) *

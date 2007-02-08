@@ -136,7 +136,7 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 		if (rc->Band != band)
 			continue;
 		for (i = 0; i < rc->nrcfp; i++) {
-			if (rc->CFP[i].Freq == freq) {
+			if (rc->CFP[i].freq == freq) {
 				cfp = &rc->CFP[i];
 				break;
 			}
@@ -150,7 +150,7 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 	return cfp;
 }
 
-static int Updatecurrentchannel(wlan_private * priv)
+static int updatecurrentchannel(wlan_private * priv)
 {
 	int ret;
 
@@ -167,7 +167,7 @@ static int Updatecurrentchannel(wlan_private * priv)
 	return ret;
 }
 
-static int Setcurrentchannel(wlan_private * priv, int channel)
+static int setcurrentchannel(wlan_private * priv, int channel)
 {
 	lbs_pr_debug(1, "Set channel = %d\n", channel);
 
@@ -179,14 +179,14 @@ static int Setcurrentchannel(wlan_private * priv, int channel)
 				      cmd_option_waitforrsp, 0, &channel));
 }
 
-static int Changeadhocchannel(wlan_private * priv, int channel)
+static int changeadhocchannel(wlan_private * priv, int channel)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
 	adapter->adhocchannel = channel;
 
-	Updatecurrentchannel(priv);
+	updatecurrentchannel(priv);
 
 	if (adapter->curbssparams.channel == adapter->adhocchannel) {
 		/* adhocchannel is set to the current channel already */
@@ -197,9 +197,9 @@ static int Changeadhocchannel(wlan_private * priv, int channel)
 	lbs_pr_debug(1, "Updating channel from %d to %d\n",
 	       adapter->curbssparams.channel, adapter->adhocchannel);
 
-	Setcurrentchannel(priv, adapter->adhocchannel);
+	setcurrentchannel(priv, adapter->adhocchannel);
 
-	Updatecurrentchannel(priv);
+	updatecurrentchannel(priv);
 
 	if (adapter->curbssparams.channel != adapter->adhocchannel) {
 		lbs_pr_debug(1, "failed to updated channel to %d, channel = %d\n",
@@ -210,16 +210,16 @@ static int Changeadhocchannel(wlan_private * priv, int channel)
 
 	if (adapter->connect_status == libertas_connected) {
 		int i;
-		struct WLAN_802_11_SSID curAdhocssid;
+		struct WLAN_802_11_SSID curadhocssid;
 
 		lbs_pr_debug(1, "channel Changed while in an IBSS\n");
 
 		/* Copy the current ssid */
-		memcpy(&curAdhocssid, &adapter->curbssparams.ssid,
+		memcpy(&curadhocssid, &adapter->curbssparams.ssid,
 		       sizeof(struct WLAN_802_11_SSID));
 
 		/* Exit Adhoc mode */
-		lbs_pr_debug(1, "In Changeadhocchannel(): Sending Adhoc Stop\n");
+		lbs_pr_debug(1, "In changeadhocchannel(): Sending Adhoc Stop\n");
 		ret = libertas_stop_adhoc_network(priv);
 
 		if (ret) {
@@ -229,10 +229,10 @@ static int Changeadhocchannel(wlan_private * priv, int channel)
 		/* Scan for the network, do not save previous results.  Stale
 		 *   scan data will cause us to join a non-existant adhoc network
 		 */
-		libertas_send_specific_SSID_scan(priv, &curAdhocssid, 0);
+		libertas_send_specific_SSID_scan(priv, &curadhocssid, 0);
 
 		// find out the BSSID that matches the current SSID 
-		i = libertas_find_SSID_in_list(adapter, &curAdhocssid, NULL,
+		i = libertas_find_SSID_in_list(adapter, &curadhocssid, NULL,
 				   wlan802_11ibss);
 
 		if (i >= 0) {
@@ -243,8 +243,8 @@ static int Changeadhocchannel(wlan_private * priv, int channel)
 			// else send START command
 			lbs_pr_debug(1, "SSID not found in list, "
 			       "so creating adhoc with ssid = %s\n",
-			       curAdhocssid.ssid);
-			libertas_start_adhoc_network(priv, &curAdhocssid);
+			       curadhocssid.ssid);
+			libertas_start_adhoc_network(priv, &curadhocssid);
 		}		// end of else (START command)
 	}
 
@@ -288,7 +288,7 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
  *  @param len                  The len of Src Buf
  *  @return 	   	        Number of rates copyed 
  */
-static inline int Copyrates(u8 * dest, int pos, u8 * src, int len)
+static inline int copyrates(u8 * dest, int pos, u8 * src, int len)
 {
 	int i;
 
@@ -319,16 +319,16 @@ static int get_active_data_rates(wlan_adapter * adapter,
 		if (adapter->inframode == wlan802_11infrastructure) {
 			//Infra. mode
 			lbs_pr_debug(1, "Infra\n");
-			k = Copyrates(rates, k, libertas_supported_rates,
+			k = copyrates(rates, k, libertas_supported_rates,
 				      sizeof(libertas_supported_rates));
 		} else {
 			//ad-hoc mode
 			lbs_pr_debug(1, "Adhoc G\n");
-			k = Copyrates(rates, k, libertas_adhoc_rates_g,
+			k = copyrates(rates, k, libertas_adhoc_rates_g,
 				      sizeof(libertas_adhoc_rates_g));
 		}
 	} else {
-		k = Copyrates(rates, 0, adapter->curbssparams.datarates,
+		k = copyrates(rates, 0, adapter->curbssparams.datarates,
 			      adapter->curbssparams.NumOfrates);
 	}
 
@@ -387,7 +387,7 @@ static int wlan_get_freq(struct net_device *dev, struct iw_request_info *info,
 		return -EINVAL;
 	}
 
-	fwrq->m = (long)cfp->Freq * 100000;
+	fwrq->m = (long)cfp->freq * 100000;
 	fwrq->e = 1;
 
 	lbs_pr_debug(1, "freq=%u\n", fwrq->m);
@@ -432,8 +432,8 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 	}
 
 	mutex_lock(&adapter->lock);
-	memset(adapter->nodeName, 0, sizeof(adapter->nodeName));
-	memcpy(adapter->nodeName, extra, dwrq->length);
+	memset(adapter->nodename, 0, sizeof(adapter->nodename));
+	memcpy(adapter->nodename, extra, dwrq->length);
 	mutex_unlock(&adapter->lock);
 
 	LEAVE();
@@ -453,7 +453,7 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	 */
 
 	mutex_lock(&adapter->lock);
-	strncpy(extra, adapter->nodeName, 16);
+	strncpy(extra, adapter->nodename, 16);
 	mutex_unlock(&adapter->lock);
 
 	extra[16] = '\0';
@@ -482,11 +482,11 @@ static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 	ENTER();
 
 	if (vwrq->disabled) {
-		adapter->RTSThsd = rthr = MRVDRV_RTS_MAX_VALUE;
+		adapter->rtsthsd = rthr = MRVDRV_RTS_MAX_VALUE;
 	} else {
 		if (rthr < MRVDRV_RTS_MIN_VALUE || rthr > MRVDRV_RTS_MAX_VALUE)
 			return -EINVAL;
-		adapter->RTSThsd = rthr;
+		adapter->rtsthsd = rthr;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
@@ -506,7 +506,7 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-	adapter->RTSThsd = 0;
+	adapter->rtsthsd = 0;
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, NULL);
@@ -515,7 +515,7 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 		return ret;
 	}
 
-	vwrq->value = adapter->RTSThsd;
+	vwrq->value = adapter->rtsthsd;
 	vwrq->disabled = ((vwrq->value < MRVDRV_RTS_MIN_VALUE)
 			  || (vwrq->value > MRVDRV_RTS_MAX_VALUE));
 	vwrq->fixed = 1;
@@ -535,12 +535,12 @@ static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 	ENTER();
 
 	if (vwrq->disabled) {
-		adapter->FragThsd = fthr = MRVDRV_FRAG_MAX_VALUE;
+		adapter->fragthsd = fthr = MRVDRV_FRAG_MAX_VALUE;
 	} else {
 		if (fthr < MRVDRV_FRAG_MIN_VALUE
 		    || fthr > MRVDRV_FRAG_MAX_VALUE)
 			return -EINVAL;
-		adapter->FragThsd = fthr;
+		adapter->fragthsd = fthr;
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
@@ -559,7 +559,7 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-	adapter->FragThsd = 0;
+	adapter->fragthsd = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
@@ -569,7 +569,7 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 		return ret;
 	}
 
-	vwrq->value = adapter->FragThsd;
+	vwrq->value = adapter->fragthsd;
 	vwrq->disabled = ((vwrq->value < MRVDRV_FRAG_MIN_VALUE)
 			  || (vwrq->value > MRVDRV_FRAG_MAX_VALUE));
 	vwrq->fixed = 1;
@@ -657,7 +657,7 @@ static int wlan_set_retry(struct net_device *dev, struct iw_request_info *info,
 			return -EINVAL;
 
 		/* Adding 1 to convert retry count to try count */
-		adapter->TxRetryCount = vwrq->value + 1;
+		adapter->txretrycount = vwrq->value + 1;
 
 		ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 					    HostCmd_ACT_SET,
@@ -684,7 +684,7 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	int ret = 0;
 
 	ENTER();
-	adapter->TxRetryCount = 0;
+	adapter->txretrycount = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
@@ -697,7 +697,7 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	if (!vwrq->flags) {
 		vwrq->flags = IW_RETRY_LIMIT;
 		/* Subtract 1 to convert try count to retry count */
-		vwrq->value = adapter->TxRetryCount - 1;
+		vwrq->value = adapter->txretrycount - 1;
 	}
 
 	LEAVE();
@@ -816,7 +816,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 				range->freq[range->num_frequency].i =
 				    (long)cfp->channel;
 				range->freq[range->num_frequency].m =
-				    (long)cfp->Freq * 100000;
+				    (long)cfp->freq * 100000;
 				range->freq[range->num_frequency].e = 1;
 				cfp++;
 				range->num_frequency++;
@@ -1569,7 +1569,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 			rc = -EINVAL;
 		} else {
 			if (adapter->inframode == wlan802_11ibss) {
-				rc = Changeadhocchannel(priv, channel);
+				rc = changeadhocchannel(priv, channel);
 				/*  If station is WEP enabled, send the 
 				 *  command to set WEP in firmware
 				 */

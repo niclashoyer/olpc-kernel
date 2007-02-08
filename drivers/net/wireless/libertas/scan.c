@@ -1639,7 +1639,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 		//frequency
 		iwe.cmd = SIOCGIWFREQ;
-		iwe.u.freq.m = (long)cfp->Freq * 100000;
+		iwe.u.freq.m = (long)cfp->freq * 100000;
 		iwe.u.freq.e = 1;
 		iwe.len = IW_EV_FREQ_LEN;
 		current_ev =

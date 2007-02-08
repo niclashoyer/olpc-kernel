@@ -393,7 +393,7 @@ static int wlan_pm_callback(struct pm_dev *pmdev, pm_request_t pmreq,
 
 		/* in associated mode */
 		if (adapter->connect_status == libertas_connected) {
-			if ((adapter->PSState != PS_STATE_SLEEP)
+			if ((adapter->psstate != PS_STATE_SLEEP)
 			    ) {
 				lbs_pr_debug(1,
 				       "wlan_pm_callback: can't enter sleep mode\n");
@@ -535,11 +535,11 @@ static void wlan_tx_timeout(struct net_device *dev)
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 	dev->trans_start = jiffies;
 
-	if (priv->adapter->CurrentTxSkb) {
+	if (priv->adapter->currenttxskb) {
 		if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
 			/* If we are here, we have not received feedback from
 			   the previous packet.  Assume TX_FAIL and move on. */
-			priv->adapter->EventCause = 0x01000000;
+			priv->adapter->eventcause = 0x01000000;
 			libertas_send_tx_feedback(priv);
 		} else
 			wake_up_interruptible(&priv->MainThread.waitQ);
@@ -713,21 +713,21 @@ static int wlan_service_main_thread(void *data)
 
 	for (;;) {
 		lbs_pr_debug(1, "main-thread 111: IntCounter=%d "
-		       "CurrentTxSkb=%p dnld_sent=%d\n",
+		       "currenttxskb=%p dnld_sent=%d\n",
 		       adapter->IntCounter,
-		       adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
+		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		add_wait_queue(&thread->waitQ, &wait);
 		set_current_state(TASK_INTERRUPTIBLE);
 		spin_lock_irq(&adapter->driver_lock);
-		if ((adapter->PSState == PS_STATE_SLEEP) ||
+		if ((adapter->psstate == PS_STATE_SLEEP) ||
 		    (!adapter->IntCounter
 		     && (priv->wlan_dev.dnld_sent || adapter->cur_cmd ||
 			 list_empty(&adapter->cmdpendingq)))) {
 			lbs_pr_debug(1,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
 			       adapter->connect_status, adapter->IntCounter,
-			       adapter->PSMode, adapter->PSState);
+			       adapter->PSMode, adapter->psstate);
 			spin_unlock_irq(&adapter->driver_lock);
 			schedule();
 		} else
@@ -735,18 +735,18 @@ static int wlan_service_main_thread(void *data)
 
 
 		lbs_pr_debug(1,
-		       "main-thread 222 (waking up): IntCounter=%d CurrentTxSkb=%p "
+		       "main-thread 222 (waking up): IntCounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n", adapter->IntCounter,
-		       adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
+		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		set_current_state(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 
-		lbs_pr_debug(1, "main-thread 333: IntCounter=%d CurrentTxSkb=%p "
+		lbs_pr_debug(1, "main-thread 333: IntCounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n",
 		       adapter->IntCounter,
-		       adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
+		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		if (kthread_should_stop()
 		    || adapter->surpriseremoved) {
@@ -772,10 +772,10 @@ static int wlan_service_main_thread(void *data)
 			adapter->HisRegCpy |= ireg;
 		} 
 
-		lbs_pr_debug(1, "main-thread 444: IntCounter=%d CurrentTxSkb=%p "
+		lbs_pr_debug(1, "main-thread 444: IntCounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n",
 		       adapter->IntCounter,
-		       adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
+		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		/* command response? */
 		if (adapter->HisRegCpy & HIS_CmdUpLdRdy) {
@@ -805,15 +805,15 @@ static int wlan_service_main_thread(void *data)
 			spin_unlock_irq(&adapter->driver_lock);
 
 		/* Check if we need to confirm Sleep Request received previously */
-		if (adapter->PSState == PS_STATE_PRE_SLEEP) {
+		if (adapter->psstate == PS_STATE_PRE_SLEEP) {
 			if (!priv->wlan_dev.dnld_sent && !adapter->cur_cmd) {
 				if (adapter->connect_status ==
 				    libertas_connected) {
 					lbs_pr_debug(1,
-					       "main_thread: PRE_SLEEP--IntCounter=%d CurrentTxSkb=%p "
+					       "main_thread: PRE_SLEEP--IntCounter=%d currenttxskb=%p "
 					       "dnld_sent=%d cur_cmd=%p, confirm now\n",
 					       adapter->IntCounter,
-					       adapter->CurrentTxSkb,
+					       adapter->currenttxskb,
 					       priv->wlan_dev.dnld_sent,
 					       adapter->cur_cmd);
 
@@ -825,7 +825,7 @@ static int wlan_service_main_thread(void *data)
 					 * after sleep request, remove this
 					 * after firmware fixes it
 					 */
-					adapter->PSState = PS_STATE_AWAKE;
+					adapter->psstate = PS_STATE_AWAKE;
 					lbs_pr_alert(
 					       "main-thread: ignore PS_SleepConfirm in non-connected state\n");
 				}
@@ -835,8 +835,8 @@ static int wlan_service_main_thread(void *data)
 		/* The PS state is changed during processing of Sleep Request
 		 * event above
 		 */
-		if ((priv->adapter->PSState == PS_STATE_SLEEP) ||
-		    (priv->adapter->PSState == PS_STATE_PRE_SLEEP))
+		if ((priv->adapter->psstate == PS_STATE_SLEEP) ||
+		    (priv->adapter->psstate == PS_STATE_PRE_SLEEP))
 			continue;
 
 		/* Execute the next command */
@@ -1200,8 +1200,8 @@ void libertas_interrupt(struct net_device *dev)
 
 	priv->adapter->IntCounter++;
 
-	if (priv->adapter->PSState == PS_STATE_SLEEP) {
-		priv->adapter->PSState = PS_STATE_AWAKE;
+	if (priv->adapter->psstate == PS_STATE_SLEEP) {
+		priv->adapter->psstate = PS_STATE_AWAKE;
 		netif_wake_queue(dev);
 	}
 

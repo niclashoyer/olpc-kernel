@@ -163,7 +163,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		priv->adapter->TxLockFlag = 1;
 	} else {
 		dev_kfree_skb_any(skb);
-		priv->adapter->CurrentTxSkb = NULL;
+		priv->adapter->currenttxskb = NULL;
 	}
 
 	LEAVE();
@@ -224,13 +224,13 @@ int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 		goto done;
 	}
 
-	if ((priv->adapter->PSState == PS_STATE_SLEEP) ||
-	    (priv->adapter->PSState == PS_STATE_PRE_SLEEP)) {
+	if ((priv->adapter->psstate == PS_STATE_SLEEP) ||
+	    (priv->adapter->psstate == PS_STATE_PRE_SLEEP)) {
 		wlan_tx_queue(priv, skb);
 		return ret;
 	}
 
-	priv->adapter->CurrentTxSkb = skb;
+	priv->adapter->currenttxskb = skb;
 
 	ret = SendSinglePacket(priv, skb);
 done:
@@ -251,19 +251,19 @@ void libertas_send_tx_feedback(wlan_private * priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct tx_radiotap_hdr *radiotap_hdr;
-	u32 status = adapter->EventCause;
+	u32 status = adapter->eventcause;
 	int txfail;
 	int try_count;
 
 	if (adapter->radiomode != WLAN_RADIOMODE_RADIOTAP ||
-	    adapter->CurrentTxSkb == NULL)
+	    adapter->currenttxskb == NULL)
 		return;
 
-	radiotap_hdr = (struct tx_radiotap_hdr *)adapter->CurrentTxSkb->data;
+	radiotap_hdr = (struct tx_radiotap_hdr *)adapter->currenttxskb->data;
 
 	if ((adapter->debugmode & MRVDRV_DEBUG_TX_PATH) != 0)
 		lbs_dbg_hex("TX feedback: ", (u8 *) radiotap_hdr,
-			min_t(unsigned int, adapter->CurrentTxSkb->len, 100));
+			min_t(unsigned int, adapter->currenttxskb->len, 100));
 
 	txfail = (status >> 24);
 
@@ -277,8 +277,8 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	try_count = (status >> 16) & 0xff;
 	radiotap_hdr->data_retries = (try_count) ?
 	    (1 + adapter->TxRetryCount - try_count) : 0;
-	libertas_upload_rx_packet(priv, adapter->CurrentTxSkb);
-	adapter->CurrentTxSkb = NULL;
+	libertas_upload_rx_packet(priv, adapter->currenttxskb);
+	adapter->currenttxskb = NULL;
 	priv->adapter->TxLockFlag = 0;
 	if (priv->adapter->connect_status == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);

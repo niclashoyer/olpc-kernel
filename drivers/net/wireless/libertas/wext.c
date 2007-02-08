@@ -937,7 +937,7 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 
 	if (vwrq->disabled) {
 		adapter->PSMode = wlan802_11powermodecam;
-		if (adapter->PSState != PS_STATE_FULL_POWER) {
+		if (adapter->psstate != PS_STATE_FULL_POWER) {
 			libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 		}
 

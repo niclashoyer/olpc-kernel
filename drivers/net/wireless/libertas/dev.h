@@ -248,7 +248,7 @@ struct _wlan_adapter {
 
 	/** Async and Sync Event variables */
 	u32 IntCounter;
-	u32 EventCause;
+	u32 eventcause;
 	u8 nodeName[16];	/* nickname */
 
 	/** spin locks */
@@ -271,8 +271,8 @@ struct _wlan_adapter {
 
 	struct bss_descriptor *pAttemptedBSSDesc;
 
-	struct WLAN_802_11_SSID PreviousSSID;
-	u8 PreviousBSSID[ETH_ALEN];
+	struct WLAN_802_11_SSID previousssid;
+	u8 previousbssid[ETH_ALEN];
 
 	struct bss_descriptor *scantable;
 	u32 numinscantable;
@@ -314,7 +314,7 @@ struct _wlan_adapter {
 	u8 TxRetryCount;
 
 	/** Tx-related variables (for single packet tx) */
-	struct sk_buff *CurrentTxSkb;
+	struct sk_buff *currenttxskb;
 	u16 TxLockFlag;
 
 	/** NIC Operation characteristics */
@@ -331,8 +331,8 @@ struct _wlan_adapter {
 	u16 PSMode;		/* Wlan802_11PowerModeCAM=disable
 				   Wlan802_11PowerModeMAX_PSP=enable */
 	u16 multipledtim;
-	u32 PSState;
-	u8 NeedToWakeup;
+	u32 psstate;
+	u8 needtowakeup;
 
 	struct PS_CMD_ConfirmSleep libertas_ps_confirm_sleep;
 	u16 locallisteninterval;
@@ -398,7 +398,7 @@ struct _wlan_adapter {
 	u32 enable11d;
 
 	/**	MISCELLANEOUS */
-	u8 *pRdeeprom;
+	u8 *prdeeprom;
 	struct wlan_offset_value offsetvalue;
 
 	struct cmd_ds_802_11_get_log logmsg;

@@ -27,57 +27,57 @@
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)
 
-static int Setrxantenna(wlan_private * priv, int Mode)
+static int setrxantenna(wlan_private * priv, int mode)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
-	if (Mode != RF_ANTENNA_1 && Mode != RF_ANTENNA_2
-	    && Mode != RF_ANTENNA_AUTO) {
+	if (mode != RF_ANTENNA_1 && mode != RF_ANTENNA_2
+	    && mode != RF_ANTENNA_AUTO) {
 		return -EINVAL;
 	}
 
-	adapter->Rxantennamode = Mode;
+	adapter->rxantennamode = mode;
 
-	lbs_pr_debug(1, "SET RX Antenna Mode to 0x%04x\n", adapter->Rxantennamode);
+	lbs_pr_debug(1, "SET RX Antenna mode to 0x%04x\n", adapter->rxantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_SET_RX,
 				    cmd_option_waitforrsp, 0,
-				    &adapter->Rxantennamode);
+				    &adapter->rxantennamode);
 	return ret;
 }
 
-static int Settxantenna(wlan_private * priv, int Mode)
+static int settxantenna(wlan_private * priv, int mode)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
-	if ((Mode != RF_ANTENNA_1) && (Mode != RF_ANTENNA_2)
-	    && (Mode != RF_ANTENNA_AUTO)) {
+	if ((mode != RF_ANTENNA_1) && (mode != RF_ANTENNA_2)
+	    && (mode != RF_ANTENNA_AUTO)) {
 		return -EINVAL;
 	}
 
-	adapter->Txantennamode = Mode;
+	adapter->txantennamode = mode;
 
-	lbs_pr_debug(1, "SET TX Antenna Mode to 0x%04x\n", adapter->Txantennamode);
+	lbs_pr_debug(1, "SET TX Antenna mode to 0x%04x\n", adapter->txantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_SET_TX,
 				    cmd_option_waitforrsp, 0,
-				    &adapter->Txantennamode);
+				    &adapter->txantennamode);
 
 	return ret;
 }
 
-static int Getrxantenna(wlan_private * priv, char *buf)
+static int getrxantenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	adapter->Rxantennamode = 0;
+	adapter->rxantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_GET_RX,
@@ -88,19 +88,19 @@ static int Getrxantenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Rx Antenna Mode:0x%04x\n", adapter->Rxantennamode);
+	lbs_pr_debug(1, "Get Rx Antenna mode:0x%04x\n", adapter->rxantennamode);
 
-	return sprintf(buf, "0x%04x", adapter->Rxantennamode) + 1;
+	return sprintf(buf, "0x%04x", adapter->rxantennamode) + 1;
 }
 
-static int Gettxantenna(wlan_private * priv, char *buf)
+static int gettxantenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	adapter->Txantennamode = 0;
+	adapter->txantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_GET_TX,
@@ -111,9 +111,9 @@ static int Gettxantenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Tx Antenna Mode:0x%04x\n", adapter->Txantennamode);
+	lbs_pr_debug(1, "Get Tx Antenna mode:0x%04x\n", adapter->txantennamode);
 
-	return sprintf(buf, "0x%04x", adapter->Txantennamode) + 1;
+	return sprintf(buf, "0x%04x", adapter->txantennamode) + 1;
 }
 
 static int wlan_set_region(wlan_private * priv, u16 region_code)
@@ -445,7 +445,7 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	memset(status, 0, sizeof(status));
 
-	switch (adapter->InfrastructureMode) {
+	switch (adapter->Infrastructuremode) {
 	case wlan802_11ibss:
 		if (adapter->connect_status == libertas_connected) {
 			if (adapter->AdhocCreate)
@@ -457,10 +457,10 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 		}
 		break;
 	case wlan802_11infrastructure:
-		memcpy(&status, "InfraMode", sizeof(status));
+		memcpy(&status, "Inframode", sizeof(status));
 		break;
 	default:
-		memcpy(&status, "AutoUnknownMode", sizeof(status));
+		memcpy(&status, "AutoUnknownmode", sizeof(status));
 		break;
 	}
 
@@ -604,15 +604,15 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	switch (alg) {
 	case AUTH_ALG_SHARED_KEY:
-		adapter->secinfo.AuthenticationMode = wlan802_11authmodeshared;
+		adapter->secinfo.Authenticationmode = wlan802_11authmodeshared;
 		break;
 	case AUTH_ALG_NETWORK_EAP:
-		adapter->secinfo.AuthenticationMode =
+		adapter->secinfo.Authenticationmode =
 		    wlan802_11authmodenetworkEAP;
 		break;
 	case AUTH_ALG_OPEN_SYSTEM:
 	default:
-		adapter->secinfo.AuthenticationMode = wlan802_11authmodeopen;
+		adapter->secinfo.Authenticationmode = wlan802_11authmodeopen;
 		break;
 	}
 	return 0;
@@ -662,7 +662,7 @@ static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 	lbs_pr_debug(1, "encryption mode is %#x\n", mode);
-	priv->adapter->secinfo.EncryptionMode = mode;
+	priv->adapter->secinfo.Encryptionmode = mode;
 
 	LEAVE();
 	return 0;
@@ -766,7 +766,7 @@ static int wlan_subcmd_getrxantenna_ioctl(wlan_private * priv,
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	lbs_pr_debug(1, "WLAN_SUBCMD_GETRXANTENNA\n");
-	len = Getrxantenna(priv, buf);
+	len = getrxantenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
@@ -787,7 +787,7 @@ static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	lbs_pr_debug(1, "WLAN_SUBCMD_GETTXANTENNA\n");
-	len = Gettxantenna(priv, buf);
+	len = gettxantenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
@@ -810,23 +810,23 @@ static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
  */
 static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
-	u64 tsfVal;
+	u64 tsfval;
 	int ret;
 
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_get_tsf,
-				    0, cmd_option_waitforrsp, 0, &tsfVal);
+				    0, cmd_option_waitforrsp, 0, &tsfval);
 
-	lbs_pr_debug(1, "IOCTL: Get TSF = 0x%016llx\n", tsfVal);
+	lbs_pr_debug(1, "IOCTL: Get TSF = 0x%016llx\n", tsfval);
 
 	if (ret != 0) {
 		lbs_pr_debug(1, "IOCTL: Get TSF; command exec failed\n");
 		ret = -EFAULT;
 	} else {
 		if (copy_to_user(wrq->u.data.pointer,
-				 &tsfVal,
+				 &tsfval,
 				 min_t(size_t, wrq->u.data.length,
-				     sizeof(tsfVal))) != 0) {
+				     sizeof(tsfval))) != 0) {
 
 			lbs_pr_debug(1, "IOCTL: Get TSF; Copy to user failed\n");
 			ret = -EFAULT;
@@ -1051,7 +1051,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 		return -EFAULT;
 	}
 
-	lbs_pr_debug(1, "Scan Mode Option = %s\n", buf);
+	lbs_pr_debug(1, "Scan mode Option = %s\n", buf);
 
 	buf[sizeof(buf) - 1] = '\0';
 
@@ -1075,10 +1075,10 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 		wrq->u.data.length = strlen(option[adapter->scanmode - 1]) + 1;
 
-		lbs_pr_debug(1, "Get Scan Mode Option = %s\n",
+		lbs_pr_debug(1, "Get Scan mode Option = %s\n",
 		       option[adapter->scanmode - 1]);
 
-		lbs_pr_debug(1, "Scan Mode length %d\n", wrq->u.data.length);
+		lbs_pr_debug(1, "Scan mode length %d\n", wrq->u.data.length);
 
 		if (copy_to_user(wrq->u.data.pointer,
 				 option[adapter->scanmode - 1],
@@ -1092,7 +1092,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 		break;
 
 	default:
-		lbs_pr_debug(1, "Invalid Scan Mode Ioctl Option\n");
+		lbs_pr_debug(1, "Invalid Scan mode Ioctl Option\n");
 		ret = -EINVAL;
 		break;
 	}
@@ -2027,11 +2027,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch (subcmd) {
 		case WLAN_SUBCMD_SETRXANTENNA:	/* SETRXANTENNA */
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			ret = Setrxantenna(priv, idata);
+			ret = setrxantenna(priv, idata);
 			break;
 		case WLAN_SUBCMD_SETTXANTENNA:	/* SETTXANTENNA */
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			ret = Settxantenna(priv, idata);
+			ret = settxantenna(priv, idata);
 			break;
 		case WLAN_SET_ATIM_WINDOW:
 			adapter->atimwindow =
@@ -2133,7 +2133,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch ((int)wrq->u.data.flags) {
 
 		case WLANSCAN_MODE:
-			lbs_pr_debug(1, "Scan Mode Ioctl\n");
+			lbs_pr_debug(1, "Scan mode Ioctl\n");
 			ret = wlan_scan_mode_ioctl(priv, wrq);
 			break;
 

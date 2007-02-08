@@ -253,7 +253,7 @@ static int if_prog_firmware(wlan_private * priv)
 {
 	struct usb_card_rec *cardp = priv->wlan_dev.card;
 	struct FWData *fwdata;
-	struct FWHeader *fwheader;
+	struct fwheader *fwheader;
 	u8 *firmware = priv->firmware->data;
 
 	fwdata = kmalloc(sizeof(struct FWData), GFP_ATOMIC);
@@ -264,53 +264,53 @@ static int if_prog_firmware(wlan_private * priv)
 	fwheader = &fwdata->fwheader;
 
 	if (!cardp->CRC_OK) {
-		cardp->TotalBytes = cardp->FwLastBlkSent;
-		cardp->FWseqnum = cardp->Lastseqnum - 1;
+		cardp->totalbytes = cardp->fwlastblksent;
+		cardp->fwseqnum = cardp->lastseqnum - 1;
 	}
 
-	lbs_dev_dbg(2, &cardp->udev->dev, "TotalBytes = %d\n",
-		    cardp->TotalBytes);
+	lbs_dev_dbg(2, &cardp->udev->dev, "totalbytes = %d\n",
+		    cardp->totalbytes);
 
-	memcpy(fwheader, &firmware[cardp->TotalBytes],
-	       sizeof(struct FWHeader));
+	memcpy(fwheader, &firmware[cardp->totalbytes],
+	       sizeof(struct fwheader));
 
-	cardp->FwLastBlkSent = cardp->TotalBytes;
-	cardp->TotalBytes += sizeof(struct FWHeader);
+	cardp->fwlastblksent = cardp->totalbytes;
+	cardp->totalbytes += sizeof(struct fwheader);
 
 	lbs_dev_dbg(2, &cardp->udev->dev,"Copy Data\n");
-	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
-	       fwdata->fwheader.Datalength);
+	memcpy(fwdata->data, &firmware[cardp->totalbytes],
+	       fwdata->fwheader.datalength);
 
 	lbs_dev_dbg(2, &cardp->udev->dev,
-		    "Data length = %d\n", fwdata->fwheader.Datalength);
+		    "Data length = %d\n", fwdata->fwheader.datalength);
 
-	cardp->FWseqnum = cardp->FWseqnum + 1;
+	cardp->fwseqnum = cardp->fwseqnum + 1;
 
-	fwdata->seqnum = cardp->FWseqnum;
-	cardp->Lastseqnum = fwdata->seqnum;
-	cardp->TotalBytes += fwdata->fwheader.Datalength;
+	fwdata->seqnum = cardp->fwseqnum;
+	cardp->lastseqnum = fwdata->seqnum;
+	cardp->totalbytes += fwdata->fwheader.datalength;
 
-	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
+	if (fwheader->dnldcmd == FW_HAS_DATA_TO_RECV) {
 		lbs_dev_dbg(2, &cardp->udev->dev, "There is data to follow\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
-			    "seqnum = %d TotalBytes = %d\n", cardp->FWseqnum,
-			    cardp->TotalBytes);
+			    "seqnum = %d totalbytes = %d\n", cardp->fwseqnum,
+			    cardp->totalbytes);
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 
-	} else if (fwdata->fwheader.DnldCmd == FW_HAS_LAST_BLOCK) {
+	} else if (fwdata->fwheader.dnldcmd == FW_HAS_LAST_BLOCK) {
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "Host has finished FW downloading\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "Donwloading FW JUMP BLOCK\n");
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
-		cardp->FWFinalBlk = 1;
+		cardp->fwfinalblk = 1;
 	}
 
 	lbs_dev_dbg(2, &cardp->udev->dev,
 		    "The firmware download is done size is %d\n",
-		    cardp->TotalBytes);
+		    cardp->totalbytes);
 
 	kfree(fwdata);
 
@@ -359,10 +359,10 @@ int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 
 	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
-		lbs_dev_dbg(1, &cardp->udev->dev, "usb_submit_urb Failed\n");
+		lbs_dev_dbg(1, &cardp->udev->dev, "usb_submit_urb failed\n");
 		ret = -1;
 	} else {
-		lbs_dev_dbg(2, &cardp->udev->dev, "usb_submit_urb Success\n");
+		lbs_dev_dbg(2, &cardp->udev->dev, "usb_submit_urb success\n");
 		ret = 0;
 	}
 
@@ -402,7 +402,7 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 		lbs_dev_dbg(1, &cardp->udev->dev, "Submit Rx URB failed\n");
 		ret = -1;
 	} else {
-		lbs_dev_dbg(2, &cardp->udev->dev, "Submit Rx URB Success\n");
+		lbs_dev_dbg(2, &cardp->udev->dev, "Submit Rx URB success\n");
 		ret = 0;
 	}
 
@@ -426,8 +426,8 @@ static void if_usb_receive_fwload(struct urb *urb)
 	wlan_private *priv = rinfo->priv;
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
-	struct FWSyncHeader *SyncFWHeader;
-	struct BootCMDRespStr bootcmdresp;
+	struct fwsyncheader *syncfwheader;
+	struct bootcmdrespStr bootcmdresp;
 
 	if (urb->status) {
 		lbs_dev_dbg(1, &cardp->udev->dev,
@@ -436,13 +436,13 @@ static void if_usb_receive_fwload(struct urb *urb)
 		return;
 	}
 
-	if (cardp->BootCMDResp == 0) {
+	if (cardp->bootcmdresp == 0) {
 		memcpy (&bootcmdresp, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(bootcmdresp));
 		if (cardp->udev->descriptor.bcdDevice < 0x3106) {
 			kfree_skb(skb);
 			if_usb_submit_rx_urb_fwload(priv);
-			cardp->BootCMDResp = 1;
+			cardp->bootcmdresp = 1;
 			lbs_dev_dbg(1, &cardp->udev->dev,
 				    "Received valid boot command response\n");
 			return;
@@ -460,7 +460,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 				"boot cmd response result error (%d)\n",
 				bootcmdresp.u8result);
 		} else {
-			cardp->BootCMDResp = 1;
+			cardp->bootcmdresp = 1;
 			lbs_dev_dbg(1, &cardp->udev->dev,
 				    "Received valid boot command response\n");
 		}
@@ -469,22 +469,22 @@ static void if_usb_receive_fwload(struct urb *urb)
 		return;
 	}
 
-	SyncFWHeader = kmalloc(sizeof(struct FWSyncHeader), GFP_ATOMIC);
-	if (!SyncFWHeader) {
-		lbs_dev_dbg(1, &cardp->udev->dev, "Failure to allocate SyncFWHeader\n");
+	syncfwheader = kmalloc(sizeof(struct fwsyncheader), GFP_ATOMIC);
+	if (!syncfwheader) {
+		lbs_dev_dbg(1, &cardp->udev->dev, "Failure to allocate syncfwheader\n");
 		kfree_skb(skb);
 		return;
 	}
 	
-	memcpy(SyncFWHeader, skb->data + IPFIELD_ALIGN_OFFSET,
-			sizeof(struct FWSyncHeader));
+	memcpy(syncfwheader, skb->data + IPFIELD_ALIGN_OFFSET,
+			sizeof(struct fwsyncheader));
 
-	if (!SyncFWHeader->Cmd) {
+	if (!syncfwheader->Cmd) {
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "FW received Blk with correct CRC\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "FW received Blk seqnum = %d\n",
-		       SyncFWHeader->seqnum);
+		       syncfwheader->seqnum);
 		cardp->CRC_OK = 1;
 	} else {
 		lbs_dev_dbg(1, &cardp->udev->dev,
@@ -494,7 +494,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 
 	kfree_skb(skb);
 
-	if (cardp->FWFinalBlk) {
+	if (cardp->fwfinalblk) {
 		cardp->FwDnldOver = 1;
 		goto exit;
 	}
@@ -503,7 +503,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 
 	if_usb_submit_rx_urb_fwload(priv);
 exit:
-	kfree(SyncFWHeader);
+	kfree(syncfwheader);
 
 	return;
 
@@ -791,7 +791,7 @@ restart:
 	}
 
 #ifdef SUPPORT_BOOT_COMMAND
-	cardp->BootCMDResp = 0;
+	cardp->bootcmdresp = 0;
 	do {
 		int j = 0;
 		i++;
@@ -801,10 +801,10 @@ restart:
 		do {
 			j++;
 			msleep_interruptible(100);
-		} while (cardp->BootCMDResp == 0 && j < 10);
-	} while (cardp->BootCMDResp == 0 && i < 5);
+		} while (cardp->bootcmdresp == 0 && j < 10);
+	} while (cardp->bootcmdresp == 0 && i < 5);
 
-	if (cardp->BootCMDResp == 0) {
+	if (cardp->bootcmdresp == 0) {
 		if (--reset_count >= 0) {
 			libertas_do_reset(priv);
 			goto restart;
@@ -816,13 +816,13 @@ restart:
 	i = 0;
 	priv->adapter->fw_ready = 0;
 
-	cardp->TotalBytes = 0;
-	cardp->FwLastBlkSent = 0;
+	cardp->totalbytes = 0;
+	cardp->fwlastblksent = 0;
 	cardp->CRC_OK = 1;
 	cardp->FwDnldOver = 0;
-	cardp->FWseqnum = -1;
-	cardp->TotalBytes = 0;
-	cardp->FWFinalBlk = 0;
+	cardp->fwseqnum = -1;
+	cardp->totalbytes = 0;
+	cardp->fwfinalblk = 0;
 
 	if_prog_firmware(priv);
 
@@ -835,7 +835,7 @@ restart:
 	} while (!cardp->FwDnldOver);
 
 	if (!cardp->FwDnldOver) {
-		lbs_pr_info("Failed to load fw, resetting device!\n");
+		lbs_pr_info("failed to load fw, resetting device!\n");
 		if (--reset_count >= 0) {
 			libertas_do_reset(priv);
 			goto restart;

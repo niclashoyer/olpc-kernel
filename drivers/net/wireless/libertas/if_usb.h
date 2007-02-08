@@ -29,7 +29,7 @@ struct bootcmdstr
 #define BOOT_CMD_RESP_OK     0x0001
 #define BOOT_CMD_RESP_FAIL   0x0000
 
-struct BootCMDRespStr
+struct bootcmdrespStr
 {
 	u32 u32magicnumber;
 	u8  u8cmd_tag;
@@ -60,39 +60,39 @@ struct usb_card_rec {
 	u8 bulk_out_endpointAddr;
 
 	u8 CRC_OK;
-	u32 FWseqnum;
-	u32 Lastseqnum;
-	u32 TotalBytes;
-	u32 FwLastBlkSent;
+	u32 fwseqnum;
+	u32 lastseqnum;
+	u32 totalbytes;
+	u32 fwlastblksent;
 	u8 FwDnldOver;
-	u8 FWFinalBlk;
+	u8 fwfinalblk;
 
 	u32 usb_event_cause;
 	u8 usb_int_cause;
 
 	u8 rx_urb_recall;
 
-	u8 BootCMDResp;
+	u8 bootcmdresp;
 };
 
-/** FWHeader */
-struct FWHeader {
-	u32 DnldCmd;
+/** fwheader */
+struct fwheader {
+	u32 dnldcmd;
 	u32 BaseAddr;
-	u32 Datalength;
+	u32 datalength;
 	u32 CRC;
 };
 
 #define FW_MAX_DATA_BLK_SIZE	600
 /** FWData */
 struct FWData {
-	struct FWHeader fwheader;
+	struct fwheader fwheader;
 	u32 seqnum;
 	u8 data[FW_MAX_DATA_BLK_SIZE];
 };
 
-/** FWSyncHeader */
-struct FWSyncHeader {
+/** fwsyncheader */
+struct fwsyncheader {
 	u32 Cmd;
 	u32 seqnum;
 };
@@ -101,7 +101,7 @@ struct FWSyncHeader {
 #define FW_HAS_LAST_BLOCK		0x00000004
 
 #define FW_DATA_XMIT_SIZE \
-	sizeof(struct FWHeader) + fwdata->fwheader.Datalength + sizeof(u32)
+	sizeof(struct fwheader) + fwdata->fwheader.datalength + sizeof(u32)
 
 int usb_tx_block(wlan_private *priv, u8 *payload, u16 nb);
 void if_usb_free(struct usb_card_rec *cardp);

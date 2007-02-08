@@ -142,7 +142,7 @@ static int assoc_helper_mode(wlan_private *priv,
 
 	ENTER();
 
-	if (assoc_req->mode == adapter->InfrastructureMode) {
+	if (assoc_req->mode == adapter->Infrastructuremode) {
 		LEAVE();
 		return 0;
 	}
@@ -153,7 +153,7 @@ static int assoc_helper_mode(wlan_private *priv,
 		adapter->psmode = wlan802_11powermodecam;
 	}
 
-	adapter->InfrastructureMode = assoc_req->mode;
+	adapter->Infrastructuremode = assoc_req->mode;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
 				    0, cmd_option_waitforrsp,
@@ -300,8 +300,8 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 	}
 
 	if (test_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags)) {
-		if (adapter->secinfo.AuthenticationMode != 
-		    assoc_req->secinfo.AuthenticationMode) {
+		if (adapter->secinfo.Authenticationmode != 
+		    assoc_req->secinfo.Authenticationmode) {
 			lbs_pr_debug(1, "Deauthenticating due to updated security "
 				"info in configuration request.\n");
 			return 1;
@@ -403,7 +403,7 @@ void wlan_association_worker(struct work_struct *work)
 	 * Check if the attributes being changing require deauthentication
 	 * from the currently associated infrastructure access point.
 	 */
-	if (adapter->InfrastructureMode == wlan802_11infrastructure) {
+	if (adapter->Infrastructuremode == wlan802_11infrastructure) {
 		if (should_deauth_infrastructure(adapter, assoc_req)) {
 			ret = libertas_send_deauthentication(priv);
 			if (ret) {
@@ -412,7 +412,7 @@ void wlan_association_worker(struct work_struct *work)
 					ret);
 			}
 		}
-	} else if (adapter->InfrastructureMode == wlan802_11ibss) {
+	} else if (adapter->Infrastructuremode == wlan802_11ibss) {
 		if (should_stop_adhoc(adapter, assoc_req)) {
 			ret = libertas_stop_adhoc_network(priv);
 			if (ret) {
@@ -543,7 +543,7 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 		assoc_req->channel = adapter->curbssparams.channel;
 
 	if (!test_bit(ASSOC_FLAG_MODE, &assoc_req->flags))
-		assoc_req->mode = adapter->InfrastructureMode;
+		assoc_req->mode = adapter->Infrastructuremode;
 
 	if (!test_bit(ASSOC_FLAG_BSSID, &assoc_req->flags)) {
 		memcpy(&assoc_req->bssid, adapter->curbssparams.bssid,

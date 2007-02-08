@@ -41,10 +41,10 @@ static int check_fwfile_format(u8 *data, u32 totlen)
 
 	do {
 		bincmd = *data;
-		blksize = *(u32*)(data + offsetof(struct FWHeader, Datalength));
+		blksize = *(u32*)(data + offsetof(struct fwheader, datalength));
 		switch (bincmd) {
 		case FW_HAS_DATA_TO_RECV:
-			offset = sizeof(struct FWHeader) + blksize;
+			offset = sizeof(struct fwheader) + blksize;
 			data += offset;
 			len += offset;
 			if (len >= totlen)
@@ -200,10 +200,10 @@ static void wlan_init_adapter(wlan_private * priv)
 		memset(&adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
 	adapter->wep_tx_keyidx = 0;
 	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
-	adapter->secinfo.AuthenticationMode = wlan802_11authmodeopen;
+	adapter->secinfo.Authenticationmode = wlan802_11authmodeopen;
 	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
-	adapter->secinfo.EncryptionMode = CIPHER_NONE;
-	adapter->InfrastructureMode = wlan802_11infrastructure;
+	adapter->secinfo.Encryptionmode = CIPHER_NONE;
+	adapter->Infrastructuremode = wlan802_11infrastructure;
 
 	adapter->assoc_req = NULL;
 

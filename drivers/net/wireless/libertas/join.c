@@ -85,7 +85,7 @@ int libertas_send_deauth(wlan_private * priv)
 	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	if (adapter->InfrastructureMode == wlan802_11infrastructure &&
+	if (adapter->Infrastructuremode == wlan802_11infrastructure &&
 	    adapter->connect_status == libertas_connected)
 		ret = libertas_send_deauthentication(priv);
 	else
@@ -99,7 +99,7 @@ int libertas_do_adhocstop_ioctl(wlan_private * priv)
 	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
-	if (adapter->InfrastructureMode == wlan802_11ibss &&
+	if (adapter->Infrastructuremode == wlan802_11ibss &&
 	    adapter->connect_status == libertas_connected)
 		ret = libertas_stop_adhoc_network(priv);
 	else 
@@ -207,7 +207,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 	/* check if the requested SSID is already joined */
 	if (adapter->curbssparams.ssid.ssidlength
 	    && !libertas_SSID_cmp(&pBSSDesc->ssid, &adapter->curbssparams.ssid)
-	    && (adapter->curbssparams.bssdescriptor.InfrastructureMode ==
+	    && (adapter->curbssparams.bssdescriptor.Infrastructuremode ==
 		wlan802_11ibss)) {
 
         lbs_pr_debug(1,
@@ -276,7 +276,7 @@ int libertas_idle_off(wlan_private * priv)
 	ENTER();
 
 	if (adapter->connect_status == libertas_disconnected) {
-		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
+		if (adapter->Infrastructuremode == wlan802_11infrastructure) {
 			if (memcmp(adapter->previousbssid, zeromac,
 				   sizeof(zeromac)) != 0) {
 
@@ -294,7 +294,7 @@ int libertas_idle_off(wlan_private * priv)
 				i = libertas_find_SSID_in_list(adapter,
 						   &adapter->previousssid,
 						   adapter->previousbssid,
-						   adapter->InfrastructureMode);
+						   adapter->Infrastructuremode);
 
 				if (i < 0) {
 					libertas_send_specific_BSSID_scan(priv,
@@ -307,7 +307,7 @@ int libertas_idle_off(wlan_private * priv)
 							   adapter->
 							   previousbssid,
 							   adapter->
-							   InfrastructureMode);
+							   Infrastructuremode);
 				}
 
 				if (i < 0) {
@@ -316,7 +316,7 @@ int libertas_idle_off(wlan_private * priv)
 							   &adapter->
 							   previousssid, NULL,
 							   adapter->
-							   InfrastructureMode);
+							   Infrastructuremode);
 				}
 
 				if (i < 0) {
@@ -328,7 +328,7 @@ int libertas_idle_off(wlan_private * priv)
 							   &adapter->
 							   previousssid, NULL,
 							   adapter->
-							   InfrastructureMode);
+							   Infrastructuremode);
 				}
 
 				if (i >= 0) {
@@ -338,7 +338,7 @@ int libertas_idle_off(wlan_private * priv)
 							   scantable[i]);
 				}
 			}
-		} else if (adapter->InfrastructureMode == wlan802_11ibss) {
+		} else if (adapter->Infrastructuremode == wlan802_11ibss) {
 			ret = libertas_prepare_and_send_command(priv,
 						    cmd_802_11_ad_hoc_start,
 						    0,
@@ -365,7 +365,7 @@ int libertas_idle_on(wlan_private * priv)
 	int ret = 0;
 
 	if (adapter->connect_status == libertas_connected) {
-		if (adapter->InfrastructureMode == wlan802_11infrastructure) {
+		if (adapter->Infrastructuremode == wlan802_11infrastructure) {
 			lbs_pr_debug(1, "Previous SSID = %s\n",
 			       adapter->previousssid.ssid);
 			memmove(&adapter->previousssid,
@@ -373,7 +373,7 @@ int libertas_idle_on(wlan_private * priv)
 				sizeof(struct WLAN_802_11_SSID));
 			libertas_send_deauth(priv);
 
-		} else if (adapter->InfrastructureMode == wlan802_11ibss) {
+		} else if (adapter->Infrastructuremode == wlan802_11ibss) {
 			ret = libertas_stop_adhoc_network(priv);
 		}
 
@@ -407,7 +407,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_authenticate)
 			     + S_DS_GEN);
 
-	pAuthenticate->authtype = adapter->secinfo.AuthenticationMode;
+	pAuthenticate->authtype = adapter->secinfo.Authenticationmode;
 	memcpy(pAuthenticate->macaddr, bssid, ETH_ALEN);
 
 	lbs_pr_debug(1, "AUTH_CMD: Bssid is : %x:%x:%x:%x:%x:%x\n",
@@ -550,7 +550,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	lbs_pr_debug(1, "ASSOC_CMD: rates->Header.Len = %d\n", rates->Header.Len);
 
 	/* set IBSS field */
-	if (pBSSDesc->InfrastructureMode == wlan802_11infrastructure) {
+	if (pBSSDesc->Infrastructuremode == wlan802_11infrastructure) {
 #define CAPINFO_ESS_MODE 1
 		pAsso->capinfo.Ess = CAPINFO_ESS_MODE;
 	}
@@ -627,7 +627,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	/* set the BSS type */
 	adhs->bsstype = HostCmd_BSS_TYPE_IBSS;
-	pBSSDesc->InfrastructureMode = wlan802_11ibss;
+	pBSSDesc->Infrastructuremode = wlan802_11ibss;
 	adhs->beaconperiod = adapter->beaconperiod;
 
 	/* set Physical param set */
@@ -895,7 +895,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 		libertas_mac_event_disconnected(priv);
 
         lbs_pr_debug(1,
-		       "ASSOC_RESP: Association Failed, status code = %d\n",
+		       "ASSOC_RESP: Association failed, status code = %d\n",
 		       pAssocRsp->statusCode);
 
 		ret = -1;
@@ -986,7 +986,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	 * Join result code 0 --> SUCCESS
 	 */
 	if (result) {
-		lbs_pr_debug(1, "ADHOC_RESP Failed\n");
+		lbs_pr_debug(1, "ADHOC_RESP failed\n");
 		if (adapter->connect_status == libertas_connected) {
 			libertas_mac_event_disconnected(priv);
 		}

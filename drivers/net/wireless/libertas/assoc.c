@@ -37,7 +37,7 @@ static int assoc_helper_essid(wlan_private *priv,
 			ret = wlan_associate(priv, &adapter->ScanTable[i]);
 			if (ret == 0) {
 				memcpy(&assoc_req->bssid,
-				       &adapter->ScanTable[i].MacAddress,
+				       &adapter->ScanTable[i].macaddress,
 				       ETH_ALEN);
 			}
 		} else {
@@ -62,7 +62,7 @@ static int assoc_helper_essid(wlan_private *priv,
 				" with SSID '%s'\n", assoc_req->ssid.ssid);
 			libertas_start_adhoc_network(priv, &assoc_req->ssid);
 		}
-		memcpy(&assoc_req->bssid, &adapter->CurrentAddr, ETH_ALEN);
+		memcpy(&assoc_req->bssid, &adapter->current_addr, ETH_ALEN);
 	}
 
 	LEAVE();
@@ -149,14 +149,14 @@ static int assoc_helper_mode(wlan_private *priv,
 
 	if (assoc_req->mode == wlan802_11infrastructure) {
 		if (adapter->PSState != PS_STATE_FULL_POWER)
-			libertas_ps_wakeup(priv, HostCmd_OPTION_WAITFORRSP);
+			libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 		adapter->PSMode = wlan802_11powermodecam;
 	}
 
 	adapter->InfrastructureMode = assoc_req->mode;
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_SNMP_MIB,
-				    0, HostCmd_OPTION_WAITFORRSP,
+				    0, cmd_option_waitforrsp,
 				    OID_802_11_INFRASTRUCTURE_MODE,
 				    (void *) assoc_req->mode);
 
@@ -182,20 +182,20 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_SET_WEP,
 					    HostCmd_ACT_ADD,
-					    HostCmd_OPTION_WAITFORRSP,
+					    cmd_option_waitforrsp,
 					    0, assoc_req);
 	} else {
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_SET_WEP,
 					    HostCmd_ACT_REMOVE,
-					    HostCmd_OPTION_WAITFORRSP,
+					    cmd_option_waitforrsp,
 					    0, NULL);
 	}
 
 	if (ret)
 		goto out;
 
-	/* Enable/disable the MAC's WEP packet filter */
+	/* enable/disable the MAC's WEP packet filter */
 	if (assoc_req->secinfo.WEPStatus == wlan802_11WEPenabled)
 		adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
 	else
@@ -245,11 +245,11 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 
 	ENTER();
 
-	/* Enable/Disable RSN */
+	/* enable/Disable RSN */
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_ENABLE_RSN,
 				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP,
+				    cmd_option_waitforrsp,
 				    0, assoc_req);
 	if (ret)
 		goto out;
@@ -257,7 +257,7 @@ static int assoc_helper_wpa_keys(wlan_private *priv,
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_KEY_MATERIAL,
 				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP,
+				    cmd_option_waitforrsp,
 				    0, assoc_req);
 
 out:
@@ -274,7 +274,7 @@ static int assoc_helper_wpa_ie(wlan_private *priv,
 
 	ENTER();
 
-	if (assoc_req->secinfo.WPAEnabled || assoc_req->secinfo.WPA2Enabled) {
+	if (assoc_req->secinfo.WPAenabled || assoc_req->secinfo.WPA2enabled) {
 		memcpy(&adapter->wpa_ie, &assoc_req->wpa_ie, assoc_req->wpa_ie_len);
 		adapter->wpa_ie_len = assoc_req->wpa_ie_len;
 	} else {
@@ -493,11 +493,11 @@ lbs_pr_debug(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 				assoc_req->ssid.ssid, MAC_ARG(assoc_req->bssid));
 			libertas_prepare_and_send_command(priv,
 				HostCmd_CMD_802_11_RSSI,
-				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				0, cmd_option_waitforrsp, 0, NULL);
 
 			libertas_prepare_and_send_command(priv,
 				HostCmd_CMD_802_11_GET_LOG,
-				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				0, cmd_option_waitforrsp, 0, NULL);
 		} else {
 			
 			ret = -1;

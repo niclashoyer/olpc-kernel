@@ -53,8 +53,8 @@ struct region_channel {
 };
 
 struct wlan_802_11_security {
-	u8 WPAEnabled;
-	u8 WPA2Enabled;
+	u8 WPAenabled;
+	u8 WPA2enabled;
 	enum WLAN_802_11_WEP_STATUS WEPStatus;
 	enum WLAN_802_11_AUTHENTICATION_MODE AuthenticationMode;
 	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
@@ -76,7 +76,7 @@ struct current_bss_params {
 	/** number of rates supported */
 	int NumOfRates;
 	/** supported rates*/
-	u8 DataRates[WLAN_SUPPORTED_RATES];
+	u8 datarates[WLAN_SUPPORTED_RATES];
 };
 
 /** sleep_params */
@@ -200,11 +200,11 @@ struct assoc_request {
 	enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode;
 	u8 bssid[ETH_ALEN];
 
-	/** WEP Keys */
+	/** WEP keys */
 	struct WLAN_802_11_KEY wep_keys[4];
 	u16 wep_tx_keyidx;
 
-	/** WPA Keys */
+	/** WPA keys */
 	struct WLAN_802_11_KEY wpa_mcast_key;
 	struct WLAN_802_11_KEY wpa_unicast_key;
 
@@ -228,15 +228,15 @@ struct _wlan_adapter {
 	u8 TmpTxBuf[WLAN_UPLD_SIZE];
 	/* protected by hard_start_xmit serialization */
 
-	/** Command-related variables */
-	u16 SeqNum;
+	/** command-related variables */
+	u16 seqnum;
 	/* protected by big lock */
 
 	struct cmd_ctrl_node *cmd_array;
-	/** Current Command */
+	/** Current command */
 	struct cmd_ctrl_node *cur_cmd;
 	int cur_cmd_retcode;
-	/** Command Queues */
+	/** command Queues */
 	/** Free command buffers */
 	struct list_head CmdFreeQ;
 	/** Pending command buffers */
@@ -277,25 +277,25 @@ struct _wlan_adapter {
 	struct bss_descriptor *ScanTable;
 	u32 NumInScanTable;
 
-	u8 ScanType;
+	u8 Scantype;
 	u32 ScanMode;
 
-	u16 BeaconPeriod;
+	u16 beaconperiod;
 	u8 AdhocCreate;
 
-	/** Capability Info used in Association, start, join */
-	struct IEEEtypes_CapInfo capInfo;
+	/** capability Info used in Association, start, join */
+	struct ieeetypes_capinfo capInfo;
 
 	/** MAC address information */
-	u8 CurrentAddr[ETH_ALEN];
-	u8 MulticastList[MRVDRV_MAX_MULTICAST_LIST_SIZE][ETH_ALEN];
-	u32 NumOfMulticastMACAddr;
+	u8 current_addr[ETH_ALEN];
+	u8 multicastlist[MRVDRV_MAX_MULTICAST_LIST_SIZE][ETH_ALEN];
+	u32 nr_of_multicastmacaddr;
 
 	/** 802.11 statistics */
 //	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
-	u16 EnableHwAuto;
-	u16 RateBitmap;
+	u16 enablehwauto;
+	u16 Ratebitmap;
 	/** control G Rates */
 	u8 adhoc_grate_enabled;
 
@@ -306,10 +306,10 @@ struct _wlan_adapter {
 	u32 FragThsd;
 	u32 RTSThsd;
 
-	u32 DataRate;
-	u8 Is_DataRate_Auto;
+	u32 datarate;
+	u8 Is_datarate_Auto;
 
-	u16 ListenInterval;
+	u16 listeninterval;
 	u16 Prescan;
 	u8 TxRetryCount;
 
@@ -330,24 +330,24 @@ struct _wlan_adapter {
 
 	u16 PSMode;		/* Wlan802_11PowerModeCAM=disable
 				   Wlan802_11PowerModeMAX_PSP=enable */
-	u16 MultipleDtim;
+	u16 multipledtim;
 	u32 PSState;
 	u8 NeedToWakeup;
 
 	struct PS_CMD_ConfirmSleep libertas_ps_confirm_sleep;
-	u16 LocalListenInterval;
-	u16 NullPktInterval;
+	u16 locallisteninterval;
+	u16 nullpktinterval;
 
 	struct assoc_request * assoc_req;
 
 	/** Encryption parameter */
 	struct wlan_802_11_security SecInfo;
 
-	/** WEP Keys */
+	/** WEP keys */
 	struct WLAN_802_11_KEY wep_keys[4];
 	u16 wep_tx_keyidx;
 
-	/** WPA Keys */
+	/** WPA keys */
 	struct WLAN_802_11_KEY wpa_mcast_key;
 	struct WLAN_802_11_KEY wpa_unicast_key;
 
@@ -356,8 +356,8 @@ struct _wlan_adapter {
 	u8 wpa_ie[MAX_WPA_IE_LEN];
 	u8 wpa_ie_len;
 
-	u16 RxAntennaMode;
-	u16 TxAntennaMode;
+	u16 Rxantennamode;
+	u16 Txantennamode;
 
 	/** Requested Signal Strength*/
 	u16 bcn_avg_factor;
@@ -399,14 +399,14 @@ struct _wlan_adapter {
 
 	/**	MISCELLANEOUS */
 	u8 *pRdeeprom;
-	struct wlan_offset_value OffsetValue;
+	struct wlan_offset_value offsetvalue;
 
 	struct cmd_ds_802_11_get_log logmsg;
 	u16 ScanProbes;
 
 	u32 PktTxCtrl;
 
-	u16 TxRate;
+	u16 txrate;
 	u32 linkmode;
 	u32 radiomode;
 	u32 debugmode;

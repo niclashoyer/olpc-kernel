@@ -133,9 +133,9 @@ struct wlan_ioctl_regrdwr {
 	u16 WhichReg;
 	/** Read or Write */
 	u16 action;
-	u32 Offset;
+	u32 offset;
 	u16 NOB;
-	u32 Value;
+	u32 value;
 };
 
 extern struct iw_handler_def libertas_handler_def;

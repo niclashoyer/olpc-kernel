@@ -37,14 +37,14 @@ static int SetRxAntenna(wlan_private * priv, int Mode)
 		return -EINVAL;
 	}
 
-	Adapter->RxAntennaMode = Mode;
+	Adapter->Rxantennamode = Mode;
 
-	lbs_pr_debug(1, "SET RX Antenna Mode to 0x%04x\n", Adapter->RxAntennaMode);
+	lbs_pr_debug(1, "SET RX Antenna Mode to 0x%04x\n", Adapter->Rxantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_SET_RX,
-				    HostCmd_OPTION_WAITFORRSP, 0,
-				    &Adapter->RxAntennaMode);
+				    cmd_option_waitforrsp, 0,
+				    &Adapter->Rxantennamode);
 	return ret;
 }
 
@@ -58,14 +58,14 @@ static int SetTxAntenna(wlan_private * priv, int Mode)
 		return -EINVAL;
 	}
 
-	Adapter->TxAntennaMode = Mode;
+	Adapter->Txantennamode = Mode;
 
-	lbs_pr_debug(1, "SET TX Antenna Mode to 0x%04x\n", Adapter->TxAntennaMode);
+	lbs_pr_debug(1, "SET TX Antenna Mode to 0x%04x\n", Adapter->Txantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_SET_TX,
-				    HostCmd_OPTION_WAITFORRSP, 0,
-				    &Adapter->TxAntennaMode);
+				    cmd_option_waitforrsp, 0,
+				    &Adapter->Txantennamode);
 
 	return ret;
 }
@@ -77,20 +77,20 @@ static int GetRxAntenna(wlan_private * priv, char *buf)
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	Adapter->RxAntennaMode = 0;
+	Adapter->Rxantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_GET_RX,
-				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		LEAVE();
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Rx Antenna Mode:0x%04x\n", Adapter->RxAntennaMode);
+	lbs_pr_debug(1, "Get Rx Antenna Mode:0x%04x\n", Adapter->Rxantennamode);
 
-	return sprintf(buf, "0x%04x", Adapter->RxAntennaMode) + 1;
+	return sprintf(buf, "0x%04x", Adapter->Rxantennamode) + 1;
 }
 
 static int GetTxAntenna(wlan_private * priv, char *buf)
@@ -100,20 +100,20 @@ static int GetTxAntenna(wlan_private * priv, char *buf)
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	Adapter->TxAntennaMode = 0;
+	Adapter->Txantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_ANTENNA,
 				    HostCmd_ACT_GET_TX,
-				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		LEAVE();
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Tx Antenna Mode:0x%04x\n", Adapter->TxAntennaMode);
+	lbs_pr_debug(1, "Get Tx Antenna Mode:0x%04x\n", Adapter->Txantennamode);
 
-	return sprintf(buf, "0x%04x", Adapter->TxAntennaMode) + 1;
+	return sprintf(buf, "0x%04x", Adapter->Txantennamode) + 1;
 }
 
 static int wlan_set_region(wlan_private * priv, u16 region_code)
@@ -196,7 +196,7 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 
 	if ((int)wrq->u.data.length == 0) {
-		data = Adapter->NullPktInterval;
+		data = Adapter->nullpktinterval;
 
 		if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
 			lbs_pr_alert( "copy_to_user failed!\n");
@@ -212,7 +212,7 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		Adapter->NullPktInterval = data;
+		Adapter->nullpktinterval = data;
 	}
 
 	wrq->u.data.length = 1;
@@ -255,7 +255,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 			ret = libertas_prepare_and_send_command(priv,
 						    HostCmd_CMD_802_11_RSSI,
 						    0,
-						    HostCmd_OPTION_WAITFORRSP,
+						    cmd_option_waitforrsp,
 						    0, NULL);
 
 			if (ret) {
@@ -313,9 +313,9 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 		if ((data > MRVDRV_MAX_BEACON_INTERVAL)
 		    || (data < MRVDRV_MIN_BEACON_INTERVAL))
 			return -ENOTSUPP;
-		Adapter->BeaconPeriod = data;
+		Adapter->beaconperiod = data;
 	}
-	data = Adapter->BeaconPeriod;
+	data = Adapter->beaconperiod;
 	if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) 
 		return -EFAULT;
 
@@ -337,7 +337,7 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 	if ((data == 0) || (data == 1)) {
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RSSI,
-					    0, HostCmd_OPTION_WAITFORRSP,
+					    0, cmd_option_waitforrsp,
 					    0, NULL);
 		if (ret) {
 			LEAVE();
@@ -385,7 +385,7 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 	if ((data == 0) || (data == 1)) {
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RSSI,
-					    0, HostCmd_OPTION_WAITFORRSP,
+					    0, cmd_option_waitforrsp,
 					    0, NULL);
 
 		if (ret) {
@@ -425,16 +425,16 @@ static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 	int *pdata;
 	struct iwreq *wrq = (struct iwreq *)req;
 	int ret = 0;
-	Adapter->TxRate = 0;
+	Adapter->txrate = 0;
 	lbs_pr_debug(1, "wlan_get_txrate_ioctl\n");
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_TX_RATE_QUERY,
-				    HostCmd_ACT_GET, HostCmd_OPTION_WAITFORRSP,
+				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    0, NULL);
 	if (ret)
 		return ret;
 
 	pdata = (int *)wrq->u.name;
-	*pdata = (int)Adapter->TxRate;
+	*pdata = (int)Adapter->txrate;
 	return 0;
 }
 
@@ -506,26 +506,26 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 		       Adapter->wpa_ie[0]);
 		lbs_dbg_hex("wpa_ie", Adapter->wpa_ie, Adapter->wpa_ie_len);
 		if (Adapter->wpa_ie[0] == WPA_IE)
-			Adapter->SecInfo.WPAEnabled = 1;
+			Adapter->SecInfo.WPAenabled = 1;
 		else if (Adapter->wpa_ie[0] == WPA2_IE)
-			Adapter->SecInfo.WPA2Enabled = 1;
+			Adapter->SecInfo.WPA2enabled = 1;
 		else {
-			Adapter->SecInfo.WPAEnabled = 0;
-			Adapter->SecInfo.WPA2Enabled = 0;
+			Adapter->SecInfo.WPAenabled = 0;
+			Adapter->SecInfo.WPA2enabled = 0;
 		}
 	} else {
 		memset(Adapter->wpa_ie, 0, sizeof(Adapter->wpa_ie));
 		Adapter->wpa_ie_len = wrq->u.data.length;
 		lbs_pr_debug(1, "Reset wpa_ie_len=%d IE=%#x\n",
 		       Adapter->wpa_ie_len, Adapter->wpa_ie[0]);
-		Adapter->SecInfo.WPAEnabled = 0;
-		Adapter->SecInfo.WPA2Enabled = 0;
+		Adapter->SecInfo.WPAenabled = 0;
+		Adapter->SecInfo.WPA2enabled = 0;
 	}
 
 	// enable/disable RSN in firmware if WPA is enabled/disabled
-	// depending on variable Adapter->SecInfo.WPAEnabled is set or not
+	// depending on variable Adapter->SecInfo.WPAenabled is set or not
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_ENABLE_RSN,
-				    HostCmd_ACT_SET, HostCmd_OPTION_WAITFORRSP,
+				    HostCmd_ACT_SET, cmd_option_waitforrsp,
 				    0, NULL);
 
 	LEAVE();
@@ -567,11 +567,11 @@ static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
 	if (((mdtim >= MRVDRV_MIN_MULTIPLE_DTIM)
 	     && (mdtim <= MRVDRV_MAX_MULTIPLE_DTIM))
 	    || (mdtim == MRVDRV_IGNORE_MULTIPLE_DTIM)) {
-		priv->adapter->MultipleDtim = mdtim;
+		priv->adapter->multipledtim = mdtim;
 		ret = 0;
 	}
 	if (ret)
-		lbs_pr_debug(1, "Invalid parameter, MultipleDtim not changed.\n");
+		lbs_pr_debug(1, "Invalid parameter, multipledtim not changed.\n");
 
 	LEAVE();
 	return ret;
@@ -815,12 +815,12 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_GET_TSF,
-				    0, HostCmd_OPTION_WAITFORRSP, 0, &tsfVal);
+				    0, cmd_option_waitforrsp, 0, &tsfVal);
 
 	lbs_pr_debug(1, "IOCTL: Get TSF = 0x%016llx\n", tsfVal);
 
 	if (ret != 0) {
-		lbs_pr_debug(1, "IOCTL: Get TSF; Command exec failed\n");
+		lbs_pr_debug(1, "IOCTL: Get TSF; command exec failed\n");
 		ret = -EFAULT;
 	} else {
 		if (copy_to_user(wrq->u.data.pointer,
@@ -855,9 +855,9 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RATE_ADAPT_RATESET,
 					    HostCmd_ACT_GET,
-					    HostCmd_OPTION_WAITFORRSP, 0, NULL);
-		data[0] = Adapter->EnableHwAuto;
-		data[1] = Adapter->RateBitmap;
+					    cmd_option_waitforrsp, 0, NULL);
+		data[0] = Adapter->enablehwauto;
+		data[1] = Adapter->Ratebitmap;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			return -EFAULT;
@@ -875,12 +875,12 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		Adapter->EnableHwAuto = data[0];
-		Adapter->RateBitmap = data[1];
+		Adapter->enablehwauto = data[0];
+		Adapter->Ratebitmap = data[1];
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_RATE_ADAPT_RATESET,
 					    HostCmd_ACT_SET,
-					    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+					    cmd_option_waitforrsp, 0, NULL);
 	}
 	return ret;
 }
@@ -906,7 +906,7 @@ static int wlan_inactivity_timeout(wlan_private * priv, struct iwreq *wrq)
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_INACTIVITY_TIMEOUT,
 					    HostCmd_ACT_GET,
-					    HostCmd_OPTION_WAITFORRSP, 0,
+					    cmd_option_waitforrsp, 0,
 					    &timeout);
 		data = timeout;
 		if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
@@ -924,7 +924,7 @@ static int wlan_inactivity_timeout(wlan_private * priv, struct iwreq *wrq)
 		ret = libertas_prepare_and_send_command(priv,
 					    HostCmd_CMD_802_11_INACTIVITY_TIMEOUT,
 					    HostCmd_ACT_SET,
-					    HostCmd_OPTION_WAITFORRSP, 0,
+					    cmd_option_waitforrsp, 0,
 					    &timeout);
 	}
 
@@ -943,7 +943,7 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 	lbs_pr_debug(1, " GET STATS\n");
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_GET_LOG,
-				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    0, cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		return ret;
@@ -997,7 +997,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 							 wrq->u.data.length)))
 		return -EFAULT;
 
-	lbs_pr_debug(1, "Scan Type Option = %s\n", buf);
+	lbs_pr_debug(1, "Scan type Option = %s\n", buf);
 
 	buf[sizeof(buf) - 1] = '\0';
 
@@ -1008,16 +1008,16 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	switch (i) {
 	case 0:
-		Adapter->ScanType = HostCmd_SCAN_TYPE_ACTIVE;
+		Adapter->Scantype = HostCmd_SCAN_TYPE_ACTIVE;
 		break;
 	case 1:
-		Adapter->ScanType = HostCmd_SCAN_TYPE_PASSIVE;
+		Adapter->Scantype = HostCmd_SCAN_TYPE_PASSIVE;
 		break;
 	case 2:
-		wrq->u.data.length = strlen(option[Adapter->ScanType]) + 1;
+		wrq->u.data.length = strlen(option[Adapter->Scantype]) + 1;
 
 		if (copy_to_user(wrq->u.data.pointer,
-				 option[Adapter->ScanType],
+				 option[Adapter->Scantype],
 				 wrq->u.data.length)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			ret = -EFAULT;
@@ -1025,7 +1025,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 		break;
 	default:
-		lbs_pr_debug(1, "Invalid Scan Type Ioctl Option\n");
+		lbs_pr_debug(1, "Invalid Scan type Ioctl Option\n");
 		ret = -EINVAL;
 		break;
 	}
@@ -1078,7 +1078,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 		lbs_pr_debug(1, "Get Scan Mode Option = %s\n",
 		       option[Adapter->ScanMode - 1]);
 
-		lbs_pr_debug(1, "Scan Mode Length %d\n", wrq->u.data.length);
+		lbs_pr_debug(1, "Scan Mode length %d\n", wrq->u.data.length);
 
 		if (copy_to_user(wrq->u.data.pointer,
 				 option[Adapter->ScanMode - 1],
@@ -1086,7 +1086,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 			lbs_pr_debug(1, "Copy to user failed\n");
 			ret = -EFAULT;
 		}
-		lbs_pr_debug(1, "GET Scan Type Option after copy = %s\n",
+		lbs_pr_debug(1, "GET Scan type Option after copy = %s\n",
 		       (char *)wrq->u.data.pointer);
 
 		break;
@@ -1221,7 +1221,7 @@ static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 	LEAVE();
 	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_ADD,
-				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
+				      cmd_option_waitforrsp, 0, ethaddr));
 }
 
 /**
@@ -1252,7 +1252,7 @@ static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 	return (libertas_prepare_and_send_command(priv,
 				      HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_DEL,
-				      HostCmd_OPTION_WAITFORRSP, 0, ethaddr));
+				      cmd_option_waitforrsp, 0, ethaddr));
 	LEAVE();
 	return 0;
 }
@@ -1271,7 +1271,7 @@ static int wlan_bt_reset_ioctl(wlan_private * priv)
 	return (libertas_prepare_and_send_command(priv,
 				      HostCmd_CMD_BT_ACCESS,
 				      HostCmd_ACT_BT_ACCESS_RESET,
-				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
+				      cmd_option_waitforrsp, 0, NULL));
 
 	LEAVE();
 	return 0;
@@ -1309,7 +1309,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_BT_ACCESS,
 				    HostCmd_ACT_BT_ACCESS_LIST,
-				    HostCmd_OPTION_WAITFORRSP, 0,
+				    cmd_option_waitforrsp, 0,
 				    (char *)&param);
 
 	if (ret == 0) {
@@ -1441,7 +1441,7 @@ static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 	LEAVE();
 	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 						  HostCmd_ACT_FWT_ACCESS_ADD,
-						  HostCmd_OPTION_WAITFORRSP, 0,
+						  cmd_option_waitforrsp, 0,
 						  (void *)&fwt_access));
 }
 
@@ -1492,7 +1492,7 @@ static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 	return (libertas_prepare_and_send_command(priv,
 						  HostCmd_CMD_FWT_ACCESS,
 						  HostCmd_ACT_FWT_ACCESS_DEL,
-						  HostCmd_OPTION_WAITFORRSP, 0,
+						  cmd_option_waitforrsp, 0,
 						  (void *)&fwt_access));
 }
 
@@ -1555,7 +1555,7 @@ static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 	ret = libertas_prepare_and_send_command(priv,
 						HostCmd_CMD_FWT_ACCESS,
 						HostCmd_ACT_FWT_ACCESS_LOOKUP,
-						HostCmd_OPTION_WAITFORRSP, 0,
+						cmd_option_waitforrsp, 0,
 						(void *)&fwt_access);
 
 	if (ret == 0)
@@ -1586,7 +1586,7 @@ static int wlan_fwt_reset_ioctl(wlan_private * priv)
 	return (libertas_prepare_and_send_command(priv,
 				      HostCmd_CMD_FWT_ACCESS,
 				      HostCmd_ACT_FWT_ACCESS_RESET,
-				      HostCmd_OPTION_WAITFORRSP, 0, NULL));
+				      cmd_option_waitforrsp, 0, NULL));
 }
 
 /**
@@ -1620,7 +1620,7 @@ static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 				    HostCmd_ACT_FWT_ACCESS_LIST,
-				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
+				    cmd_option_waitforrsp, 0, (void *)&fwt_access);
 
 	if (ret == 0)
 		print_route(fwt_access, pbuf);
@@ -1669,7 +1669,7 @@ static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 				    HostCmd_ACT_FWT_ACCESS_LIST_ROUTE,
-				    HostCmd_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
+				    cmd_option_waitforrsp, 0, (void *)&fwt_access);
 
 	if (ret == 0) {
 		pbuf += sprintf(pbuf, " ");
@@ -1729,7 +1729,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 				    HostCmd_ACT_FWT_ACCESS_LIST_NEIGHBOR,
-				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    cmd_option_waitforrsp, 0, 
 				    (void *)&fwt_access);
 
 	if (ret == 0) {
@@ -1772,7 +1772,7 @@ static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 				    HostCmd_ACT_FWT_ACCESS_CLEANUP,
-				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    cmd_option_waitforrsp, 0, 
 				    (void *)&fwt_access);
 
 	if (ret == 0)
@@ -1803,7 +1803,7 @@ static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_FWT_ACCESS,
 				    HostCmd_ACT_FWT_ACCESS_TIME,
-				    HostCmd_OPTION_WAITFORRSP, 0, 
+				    cmd_option_waitforrsp, 0, 
 				    (void *)&fwt_access);
 
 	if (ret == 0)
@@ -1832,7 +1832,7 @@ static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_MESH_ACCESS,
 				    HostCmd_ACT_MESH_GET_TTL,
-				    HostCmd_OPTION_WAITFORRSP, 0,
+				    cmd_option_waitforrsp, 0,
 				    (void *)&mesh_access);
 
 	if (ret == 0) {
@@ -1866,7 +1866,7 @@ static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 	
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_MESH_ACCESS,
 						HostCmd_ACT_MESH_SET_TTL,
-						HostCmd_OPTION_WAITFORRSP, 0,
+						cmd_option_waitforrsp, 0,
 						(void *)&mesh_access);
 	
 	if (ret != 0)
@@ -1899,7 +1899,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	lbs_pr_debug(1, "libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
 	case WLANSCAN_TYPE:
-		lbs_pr_debug(1, "Scan Type Ioctl\n");
+		lbs_pr_debug(1, "Scan type Ioctl\n");
 		ret = wlan_scan_type_ioctl(priv, wrq);
 		break;
 
@@ -1973,9 +1973,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case WLAN_LISTENINTRVL:
 			if (!wrq->u.data.length) {
 				int data;
-				lbs_pr_debug(1, "Get LocalListenInterval Value\n");
+				lbs_pr_debug(1, "Get locallisteninterval value\n");
 #define GET_ONE_INT	1
-				data = Adapter->LocalListenInterval;
+				data = Adapter->locallisteninterval;
 				if (copy_to_user(wrq->u.data.pointer,
 						 &data, sizeof(int))) {
 					lbs_pr_debug(1, "Copy to user failed\n");
@@ -1991,14 +1991,14 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					return -EFAULT;
 				}
 
-				lbs_pr_debug(1, "Set LocalListenInterval = %d\n",
+				lbs_pr_debug(1, "Set locallisteninterval = %d\n",
 				       data);
 #define MAX_U16_VAL	65535
 				if (data > MAX_U16_VAL) {
 					lbs_pr_debug(1, "Exceeds U16 value\n");
 					return -EINVAL;
 				}
-				Adapter->LocalListenInterval = data;
+				Adapter->locallisteninterval = data;
 			}
 			break;
 		case WLAN_TXCONTROL:
@@ -2065,7 +2065,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		case WLAN_SET_LISTEN_INTERVAL:
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			Adapter->ListenInterval = (u16) idata;
+			Adapter->listeninterval = (u16) idata;
 			break;
 
 		case WLAN_SET_MULTIPLE_DTIM:
@@ -2184,7 +2184,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		case WLAN_GET_LISTEN_INTERVAL:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->ListenInterval;
+			*pdata = (int)Adapter->listeninterval;
 			break;
 
 		case WLAN_GET_LINKMODE:
@@ -2201,7 +2201,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		case WLAN_GET_MULTIPLE_DTIM:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->MultipleDtim;
+			*pdata = (int)Adapter->multipledtim;
 			break;
 		case WLAN_GET_TX_RATE:
 			ret = wlan_get_txrate_ioctl(priv, req);
@@ -2256,8 +2256,8 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
-					cfg.Enable = data[0];
-					cfg.UseSNR = data[1];
+					cfg.enable = data[0];
+					cfg.usesnr = data[1];
 					cfg.P0 = data[2];
 					cfg.P1 = data[3];
 					cfg.P2 = data[4];
@@ -2267,11 +2267,11 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    libertas_prepare_and_send_command(priv,
 							  HostCmd_CMD_802_11_TPC_CFG,
 							  0,
-							  HostCmd_OPTION_WAITFORRSP,
+							  cmd_option_waitforrsp,
 							  0, (void *)&cfg);
 
-				data[0] = cfg.Enable;
-				data[1] = cfg.UseSNR;
+				data[0] = cfg.enable;
+				data[1] = cfg.usesnr;
 				data[2] = cfg.P0;
 				data[3] = cfg.P1;
 				data[4] = cfg.P2;
@@ -2310,7 +2310,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					cfg.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
-					cfg.Enable = data[0];
+					cfg.enable = data[0];
 					cfg.PA_P0 = data[1];
 					cfg.PA_P1 = data[2];
 					cfg.PA_P2 = data[3];
@@ -2319,9 +2319,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    libertas_prepare_and_send_command(priv,
 							  HostCmd_CMD_802_11_PWR_CFG,
 							  0,
-							  HostCmd_OPTION_WAITFORRSP,
+							  cmd_option_waitforrsp,
 							  0, (void *)&cfg);
-				data[0] = cfg.Enable;
+				data[0] = cfg.enable;
 				data[1] = cfg.PA_P0;
 				data[2] = cfg.PA_P1;
 				data[3] = cfg.PA_P2;
@@ -2361,7 +2361,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    libertas_prepare_and_send_command(priv,
 							  HostCmd_CMD_802_11_SET_AFC,
 							  0,
-							  HostCmd_OPTION_WAITFORRSP,
+							  cmd_option_waitforrsp,
 							  0, (void *)&afc);
 			}
 			break;
@@ -2374,7 +2374,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    libertas_prepare_and_send_command(priv,
 							  HostCmd_CMD_802_11_GET_AFC,
 							  0,
-							  HostCmd_OPTION_WAITFORRSP,
+							  cmd_option_waitforrsp,
 							  0, (void *)&afc);
 				data[0] = afc.afc_auto;
 				data[1] = afc.timing_offset;
@@ -2446,8 +2446,8 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					ctrl.action =
 					    cpu_to_le16
 					    (HostCmd_ACT_SET);
-					ctrl.NumLed = cpu_to_le16(0);
-					gpio->Header.Type =
+					ctrl.numled = cpu_to_le16(0);
+					gpio->Header.type =
 					    cpu_to_le16(TLV_TYPE_LED_GPIO);
 					gpio->Header.Len = wrq->u.data.length;
 					for (i = 0; i < wrq->u.data.length;
@@ -2462,7 +2462,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    libertas_prepare_and_send_command(priv,
 							  HostCmd_CMD_802_11_LED_GPIO_CTRL,
 							  0,
-							  HostCmd_OPTION_WAITFORRSP,
+							  cmd_option_waitforrsp,
 							  0, (void *)&ctrl);
 				for (i = 0; i < gpio->Header.Len; i += 2) {
 					data[i] = gpio->LedPin[i / 2].Led;

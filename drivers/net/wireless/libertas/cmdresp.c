@@ -62,15 +62,15 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	Adapter->nextSNRNF = 0;
 	Adapter->numSNRNF = 0;
 	Adapter->rxpd_rate = 0;
-	lbs_pr_debug(1, "Current SSID=%s, ssid Length=%u\n",
+	lbs_pr_debug(1, "Current SSID=%s, ssid length=%u\n",
 	       Adapter->CurBssParams.ssid.ssid,
 	       Adapter->CurBssParams.ssid.ssidlength);
-	lbs_pr_debug(1, "Previous SSID=%s, ssid Length=%u\n",
+	lbs_pr_debug(1, "Previous SSID=%s, ssid length=%u\n",
 	       Adapter->PreviousSSID.ssid, Adapter->PreviousSSID.ssidlength);
 
 	/* reset internal flags */
-	Adapter->SecInfo.WPAEnabled = 0;
-	Adapter->SecInfo.WPA2Enabled = 0;
+	Adapter->SecInfo.WPAenabled = 0;
+	Adapter->SecInfo.WPA2enabled = 0;
 	Adapter->wpa_ie_len = 0;
 	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
@@ -137,8 +137,8 @@ static int wlan_ret_reg_access(wlan_private * priv,
 			    (struct cmd_ds_mac_reg_access *)&resp->params.
 			    macreg;
 
-			Adapter->OffsetValue.offset = reg->Offset;
-			Adapter->OffsetValue.value = reg->Value;
+			Adapter->offsetvalue.offset = reg->offset;
+			Adapter->offsetvalue.value = reg->value;
 			break;
 		}
 
@@ -149,8 +149,8 @@ static int wlan_ret_reg_access(wlan_private * priv,
 			    (struct cmd_ds_bbp_reg_access *)&resp->params.
 			    bbpreg;
 
-			Adapter->OffsetValue.offset = reg->Offset;
-			Adapter->OffsetValue.value = reg->Value;
+			Adapter->offsetvalue.offset = reg->offset;
+			Adapter->offsetvalue.value = reg->value;
 			break;
 		}
 
@@ -161,8 +161,8 @@ static int wlan_ret_reg_access(wlan_private * priv,
 			    (struct cmd_ds_rf_reg_access *)&resp->params.
 			    rfreg;
 
-			Adapter->OffsetValue.offset = reg->Offset;
-			Adapter->OffsetValue.value = reg->Value;
+			Adapter->offsetvalue.offset = reg->offset;
+			Adapter->offsetvalue.value = reg->value;
 			break;
 		}
 
@@ -216,13 +216,13 @@ static int wlan_ret_get_hw_spec(wlan_private * priv,
 		       "unidentified region code, use the default (USA)\n");
 	}
 
-	if (Adapter->CurrentAddr[0] == 0xff) {
-		memmove(Adapter->CurrentAddr, hwspec->permanentaddr,
+	if (Adapter->current_addr[0] == 0xff) {
+		memmove(Adapter->current_addr, hwspec->permanentaddr,
 			ETH_ALEN);
 	}
 
-	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
-	memcpy(priv->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
+	memcpy(priv->wlan_dev.netdev->dev_addr, Adapter->current_addr, ETH_ALEN);
+	memcpy(priv->mesh_dev->dev_addr, Adapter->current_addr, ETH_ALEN);
 
 	if (libertas_set_regiontable(priv, Adapter->regioncode, 0)) {
 		ret = -1;
@@ -248,14 +248,14 @@ static int wlan_ret_802_11_sleep_params(wlan_private * priv,
 	ENTER();
 
 	lbs_pr_debug(1, "error=%x offset=%x stabletime=%x calcontrol=%x\n"
-	       " extsleepclk=%x\n", sp->Error, sp->Offset,
-	       sp->StableTime, sp->CalControl, sp->ExternalSleepClk);
-	Adapter->sp.sp_error = le16_to_cpu(sp->Error);
-	Adapter->sp.sp_offset = le16_to_cpu(sp->Offset);
-	Adapter->sp.sp_stabletime = le16_to_cpu(sp->StableTime);
-	Adapter->sp.sp_calcontrol = le16_to_cpu(sp->CalControl);
-	Adapter->sp.sp_extsleepclk = le16_to_cpu(sp->ExternalSleepClk);
-	Adapter->sp.sp_reserved = le16_to_cpu(sp->Reserved);
+	       " extsleepclk=%x\n", sp->error, sp->offset,
+	       sp->stabletime, sp->calcontrol, sp->externalsleepclk);
+	Adapter->sp.sp_error = le16_to_cpu(sp->error);
+	Adapter->sp.sp_offset = le16_to_cpu(sp->offset);
+	Adapter->sp.sp_stabletime = le16_to_cpu(sp->stabletime);
+	Adapter->sp.sp_calcontrol = le16_to_cpu(sp->calcontrol);
+	Adapter->sp.sp_extsleepclk = le16_to_cpu(sp->externalsleepclk);
+	Adapter->sp.sp_reserved = le16_to_cpu(sp->reserved);
 
 	LEAVE();
 	return 0;
@@ -280,36 +280,36 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 				    struct cmd_ds_command *resp)
 {
 	struct cmd_ds_802_11_snmp_mib *smib = &resp->params.smib;
-	u16 OID = le16_to_cpu(smib->OID);
-	u16 QueryType = le16_to_cpu(smib->QueryType);
+	u16 oid = le16_to_cpu(smib->oid);
+	u16 querytype = le16_to_cpu(smib->querytype);
 
 	ENTER();
 
-	lbs_pr_debug(1, "SNMP_RESP: value of the OID = %x, QueryType=%x\n", OID,
-	       QueryType);
+	lbs_pr_debug(1, "SNMP_RESP: value of the oid = %x, querytype=%x\n", oid,
+	       querytype);
 	lbs_pr_debug(1, "SNMP_RESP: Buf size  = %x\n",
-	       le16_to_cpu(smib->BufSize));
+	       le16_to_cpu(smib->bufsize));
 
-	if (QueryType == HostCmd_ACT_GET) {
-		switch (OID) {
+	if (querytype == HostCmd_ACT_GET) {
+		switch (oid) {
 		case fragthresh_i:
 			priv->adapter->FragThsd =
 			    le16_to_cpu(*
-					     ((unsigned short *)(smib->Value)));
+					     ((unsigned short *)(smib->value)));
 			lbs_pr_debug(1, "SNMP_RESP: FragThsd =%u\n",
 			       priv->adapter->FragThsd);
 			break;
 		case rtsthresh_i:
 			priv->adapter->RTSThsd =
 			    le16_to_cpu(*
-					     ((unsigned short *)(smib->Value)));
+					     ((unsigned short *)(smib->value)));
 			lbs_pr_debug(1, "SNMP_RESP: RTSThsd =%u\n",
 			       priv->adapter->RTSThsd);
 			break;
 		case short_retrylim_i:
 			priv->adapter->TxRetryCount =
 			    le16_to_cpu(*
-					     ((unsigned short *)(smib->Value)));
+					     ((unsigned short *)(smib->value)));
 			lbs_pr_debug(1, "SNMP_RESP: TxRetryCount =%u\n",
 			       priv->adapter->RTSThsd);
 			break;
@@ -325,49 +325,49 @@ static int wlan_ret_802_11_snmp_mib(wlan_private * priv,
 static int wlan_ret_802_11_key_material(wlan_private * priv,
 					struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11_key_material *pKeyMaterial = 
+	struct cmd_ds_802_11_key_material *pkeymaterial = 
 	    &resp->params.keymaterial;
 	wlan_adapter *adapter = priv->adapter;
-	u16 action = le16_to_cpu(pKeyMaterial->action);
+	u16 action = le16_to_cpu(pkeymaterial->action);
 
 	ENTER();
 
 	/* Copy the returned key to driver private data */
 	if (action == HostCmd_ACT_GET) {
-		u8 * buf_ptr = (u8 *) &pKeyMaterial->KeyParamSet;
-		u8 * resp_end = (u8 *) (resp + le16_to_cpu(resp->Size));
+		u8 * buf_ptr = (u8 *) &pkeymaterial->keyParamSet;
+		u8 * resp_end = (u8 *) (resp + le16_to_cpu(resp->size));
 
 		while (buf_ptr < resp_end) {
-			struct MrvlIEtype_KeyParamSet * pKeyParamSet = 
-			    (struct MrvlIEtype_KeyParamSet *) buf_ptr;
-			struct WLAN_802_11_KEY * pKey;
-			u16 key_info = le16_to_cpu(pKeyParamSet->KeyInfo);
-			u16 param_set_len = le16_to_cpu(pKeyParamSet->Length);
+			struct MrvlIEtype_keyParamSet * pkeyParamSet = 
+			    (struct MrvlIEtype_keyParamSet *) buf_ptr;
+			struct WLAN_802_11_KEY * pkey;
+			u16 key_info = le16_to_cpu(pkeyParamSet->keyinfo);
+			u16 param_set_len = le16_to_cpu(pkeyParamSet->length);
 			u8 * end;
-			u16 key_len = le16_to_cpu(pKeyParamSet->KeyLen);
+			u16 key_len = le16_to_cpu(pkeyParamSet->keylen);
 
-			end = (u8 *) pKeyParamSet + sizeof (pKeyParamSet->Type)
-			                          + sizeof (pKeyParamSet->Length)
+			end = (u8 *) pkeyParamSet + sizeof (pkeyParamSet->type)
+			                          + sizeof (pkeyParamSet->length)
 			                          + param_set_len;
 			/* Make sure we don't access past the end of the IEs */
 			if (end > resp_end)
 				break;
 
 			if (key_info & KEY_INFO_WPA_UNICAST)
-				pKey = &adapter->wpa_unicast_key;
+				pkey = &adapter->wpa_unicast_key;
 			else if (key_info & KEY_INFO_WPA_MCAST)
-				pKey = &adapter->wpa_mcast_key;
+				pkey = &adapter->wpa_mcast_key;
 			else
 				break;
 
 			/* Copy returned key into driver */
-			memset(pKey, 0, sizeof(struct WLAN_802_11_KEY));
-			if (key_len > sizeof(pKey->key))
+			memset(pkey, 0, sizeof(struct WLAN_802_11_KEY));
+			if (key_len > sizeof(pkey->key))
 				break;
-			pKey->type = le16_to_cpu(pKeyParamSet->KeyTypeId);
-			pKey->flags = le16_to_cpu(pKeyParamSet->KeyInfo);
-			pKey->len = le16_to_cpu(pKeyParamSet->KeyLen);
-			memcpy(pKey->key, pKeyParamSet->Key, pKey->len);
+			pkey->type = le16_to_cpu(pkeyParamSet->keytypeid);
+			pkey->flags = le16_to_cpu(pkeyParamSet->keyinfo);
+			pkey->len = le16_to_cpu(pkeyParamSet->keylen);
+			memcpy(pkey->key, pkeyParamSet->key, pkey->len);
 
 			buf_ptr = end + 1;
 		}
@@ -380,12 +380,12 @@ static int wlan_ret_802_11_key_material(wlan_private * priv,
 static int wlan_ret_802_11_mac_address(wlan_private * priv,
 				       struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11_mac_address *MacAdd = &resp->params.macadd;
+	struct cmd_ds_802_11_mac_address *macadd = &resp->params.macadd;
 	wlan_adapter *Adapter = priv->adapter;
 
 	ENTER();
 
-	memcpy(Adapter->CurrentAddr, MacAdd->MacAdd, ETH_ALEN);
+	memcpy(Adapter->current_addr, macadd->macadd, ETH_ALEN);
 
 	LEAVE();
 	return 0;
@@ -399,7 +399,7 @@ static int wlan_ret_802_11_rf_tx_power(wlan_private * priv,
 
 	ENTER();
 
-	Adapter->TxPowerLevel = le16_to_cpu(rtp->CurrentLevel);
+	Adapter->TxPowerLevel = le16_to_cpu(rtp->currentlevel);
 
 	lbs_pr_debug(1, "Current TxPower Level = %d\n", Adapter->TxPowerLevel);
 
@@ -415,15 +415,15 @@ static int wlan_ret_802_11_rf_antenna(wlan_private * priv,
 	u16 action = le16_to_cpu(pAntenna->action);
 
 	if (action == HostCmd_ACT_GET_RX)
-		Adapter->RxAntennaMode =
-		    le16_to_cpu(pAntenna->AntennaMode);
+		Adapter->Rxantennamode =
+		    le16_to_cpu(pAntenna->antennamode);
 
 	if (action == HostCmd_ACT_GET_TX)
-		Adapter->TxAntennaMode =
-		    le16_to_cpu(pAntenna->AntennaMode);
+		Adapter->Txantennamode =
+		    le16_to_cpu(pAntenna->antennamode);
 
 	lbs_pr_debug(1, "RF_ANT_RESP: action = 0x%x, Mode = 0x%04x\n",
-	       action, le16_to_cpu(pAntenna->AntennaMode));
+	       action, le16_to_cpu(pAntenna->antennamode));
 
 	return 0;
 }
@@ -438,8 +438,8 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 	ENTER();
 
 	if (rates->action == HostCmd_ACT_GET) {
-		Adapter->EnableHwAuto = rates->EnableHwAuto;
-		Adapter->RateBitmap = rates->Bitmap;
+		Adapter->enablehwauto = rates->enablehwauto;
+		Adapter->Ratebitmap = rates->bitmap;
 	}
 
 	LEAVE();
@@ -450,21 +450,21 @@ static int wlan_ret_802_11_rate_adapt_rateset(wlan_private * priv,
 static int wlan_ret_802_11_data_rate(wlan_private * priv,
 				     struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11_data_rate *pDataRate = &resp->params.drate;
+	struct cmd_ds_802_11_data_rate *pdatarate = &resp->params.drate;
 	wlan_adapter *Adapter = priv->adapter;
-	u8 Dot11DataRate;
+	u8 Dot11datarate;
 
 	ENTER();
 
 	lbs_dbg_hex("DATA_RATE_RESP: data_rate- ",
-		(u8 *) pDataRate, sizeof(struct cmd_ds_802_11_data_rate));
+		(u8 *) pdatarate, sizeof(struct cmd_ds_802_11_data_rate));
 
-	Dot11DataRate = pDataRate->DataRate[0];
-	if (pDataRate->action == HostCmd_ACT_GET_TX_RATE) {
-		memcpy(Adapter->libertas_supported_rates, pDataRate->DataRate,
+	Dot11datarate = pdatarate->datarate[0];
+	if (pdatarate->action == HostCmd_ACT_GET_TX_RATE) {
+		memcpy(Adapter->libertas_supported_rates, pdatarate->datarate,
 		       sizeof(Adapter->libertas_supported_rates));
 	}
-	Adapter->DataRate = libertas_index_to_data_rate(Dot11DataRate);
+	Adapter->datarate = libertas_index_to_data_rate(Dot11datarate);
 
 	LEAVE();
 	return 0;
@@ -477,7 +477,7 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 	    &resp->params.rfchannel;
 	wlan_adapter *Adapter = priv->adapter;
 	u16 action = le16_to_cpu(rfchannel->action);
-	u16 newChannel = le16_to_cpu(rfchannel->CurrentChannel);
+	u16 newChannel = le16_to_cpu(rfchannel->currentchannel);
 
 	ENTER();
 
@@ -497,17 +497,17 @@ static int wlan_ret_802_11_rf_channel(wlan_private * priv,
 static int wlan_ret_802_11_rssi(wlan_private * priv,
 				struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11_rssi_RSP *rssirsp = &resp->params.rssirsp;
+	struct cmd_ds_802_11_rssi_rsp *rssirsp = &resp->params.rssirsp;
 	wlan_adapter *Adapter = priv->adapter;
 
 	/* store the non average value */
 	Adapter->SNR[TYPE_BEACON][TYPE_NOAVG] = le16_to_cpu(rssirsp->SNR);
 	Adapter->NF[TYPE_BEACON][TYPE_NOAVG] =
-	    le16_to_cpu(rssirsp->NoiseFloor);
+	    le16_to_cpu(rssirsp->noisefloor);
 
-	Adapter->SNR[TYPE_BEACON][TYPE_AVG] = le16_to_cpu(rssirsp->AvgSNR);
+	Adapter->SNR[TYPE_BEACON][TYPE_AVG] = le16_to_cpu(rssirsp->avgSNR);
 	Adapter->NF[TYPE_BEACON][TYPE_AVG] =
-	    le16_to_cpu(rssirsp->AvgNoiseFloor);
+	    le16_to_cpu(rssirsp->avgnoisefloor);
 
 	Adapter->RSSI[TYPE_BEACON][TYPE_NOAVG] =
 	    CAL_RSSI(Adapter->SNR[TYPE_BEACON][TYPE_NOAVG],
@@ -531,19 +531,19 @@ static int wlan_ret_802_11_eeprom_access(wlan_private * priv,
 	pBuf = (struct wlan_ioctl_regrdwr *) Adapter->pRdeeprom;
 
 	lbs_pr_debug(1, "eeprom read len=%x\n",
-	       le16_to_cpu(resp->params.rdeeprom.ByteCount));
-	if (pBuf->NOB < le16_to_cpu(resp->params.rdeeprom.ByteCount)) {
+	       le16_to_cpu(resp->params.rdeeprom.bytecount));
+	if (pBuf->NOB < le16_to_cpu(resp->params.rdeeprom.bytecount)) {
 		pBuf->NOB = 0;
 		lbs_pr_debug(1, "eeprom read return length is too big\n");
 		return -1;
 	}
-	pBuf->NOB = le16_to_cpu(resp->params.rdeeprom.ByteCount);
+	pBuf->NOB = le16_to_cpu(resp->params.rdeeprom.bytecount);
 	if (pBuf->NOB > 0) {
 
-		memcpy(&pBuf->Value, (u8 *) & resp->params.rdeeprom.Value,
-		       le16_to_cpu(resp->params.rdeeprom.ByteCount));
-		lbs_dbg_hex("Adapter", (char *)&pBuf->Value,
-			le16_to_cpu(resp->params.rdeeprom.ByteCount));
+		memcpy(&pBuf->value, (u8 *) & resp->params.rdeeprom.value,
+		       le16_to_cpu(resp->params.rdeeprom.bytecount));
+		lbs_dbg_hex("Adapter", (char *)&pBuf->value,
+			le16_to_cpu(resp->params.rdeeprom.bytecount));
 	}
 	return 0;
 }
@@ -572,7 +572,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	wlan_adapter *Adapter = priv->adapter;
 	int ret = 0;
 	ulong flags;
-	u16 Result;
+	u16 result;
 
 	ENTER();
 
@@ -595,12 +595,12 @@ int libertas_process_rx_command(wlan_private * priv)
 	lbs_dbg_hex("CMD_RESP:", Adapter->cur_cmd->bufvirtualaddr,
 		priv->wlan_dev.upld_len);
 
-	RespCmd = le16_to_cpu(resp->Command);
+	RespCmd = le16_to_cpu(resp->command);
 
-	Result = le16_to_cpu(resp->Result);
+	result = le16_to_cpu(resp->result);
 
-	lbs_pr_debug(1, "CMD_RESP: %x Result: %d Length: %d\n", RespCmd,
-	       Result, priv->wlan_dev.upld_len);
+	lbs_pr_debug(1, "CMD_RESP: %x result: %d length: %d\n", RespCmd,
+	       result, priv->wlan_dev.upld_len);
 
 	if (!(RespCmd & 0x8000)) {
 		lbs_pr_debug(1, "Invalid response to command!");
@@ -614,7 +614,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	}
 
 	/* Store the response code to cur_cmd_retcode. */
-	Adapter->cur_cmd_retcode = le16_to_cpu(resp->Result);
+	Adapter->cur_cmd_retcode = le16_to_cpu(resp->result);
 
 	if (RespCmd == HostCmd_RET_802_11_PS_MODE) {
 		struct cmd_ds_802_11_ps_mode *psmode;
@@ -622,12 +622,12 @@ int libertas_process_rx_command(wlan_private * priv)
 		psmode = &resp->params.psmode;
 		lbs_pr_debug(1,
 		       "CMD_RESP: PS_MODE cmd reply result=%#x action=0x%X\n",
-		       resp->Result, psmode->action);
+		       resp->result, psmode->action);
 		psmode->action = cpu_to_le16(psmode->action);
 
-		if (Result) {
+		if (result) {
 			lbs_pr_debug(1, "CMD_RESP: PS command failed- %#x \n",
-			       resp->Result);
+			       resp->result);
 			if (Adapter->InfrastructureMode == wlan802_11ibss) {
 				/* 
 				 * We should not re-try enter-ps command in 
@@ -677,15 +677,15 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	if (Adapter->cur_cmd->cmdflags & CMD_F_HOSTCMD) {
 		/* Copy the response back to response buffer */
-		memcpy(Adapter->cur_cmd->pdata_buf, resp, resp->Size);
+		memcpy(Adapter->cur_cmd->pdata_buf, resp, resp->size);
 
 		Adapter->cur_cmd->cmdflags &= ~CMD_F_HOSTCMD;
 	}
 
 	/* If the command is not successful, cleanup and return failure */
-	if ((Result != 0 || !(RespCmd & 0x8000))) {
+	if ((result != 0 || !(RespCmd & 0x8000))) {
 		lbs_pr_debug(1, "CMD_RESP: command reply %#x result=%#x\n",
-		       resp->Command, resp->Result);
+		       resp->command, resp->result);
 		/*
 		 * Handling errors here
 		 */
@@ -831,7 +831,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	case HostCmd_RET_802_11_INACTIVITY_TIMEOUT:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		*((u16 *) Adapter->cur_cmd->pdata_buf) =
-		    le16_to_cpu(resp->params.inactivity_timeout.Timeout);
+		    le16_to_cpu(resp->params.inactivity_timeout.timeout);
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 
@@ -861,7 +861,7 @@ int libertas_process_rx_command(wlan_private * priv)
 	case HostCmd_RET_GET_TSF:
 		spin_lock_irqsave(&Adapter->driver_lock, flags);
 		memcpy(priv->adapter->cur_cmd->pdata_buf,
-		       &resp->params.gettsf.TsfValue, sizeof(u64));
+		       &resp->params.gettsf.tsfvalue, sizeof(u64));
 		spin_unlock_irqrestore(&Adapter->driver_lock, flags);
 		break;
 	case HostCmd_RET_BT_ACCESS:
@@ -886,11 +886,11 @@ int libertas_process_rx_command(wlan_private * priv)
 			       sizeof(resp->params.mesh));
 		break;
 	case HostCmd_RTE_802_11_TX_RATE_QUERY:
-		priv->adapter->TxRate = resp->params.txrate.TxRate;
+		priv->adapter->txrate = resp->params.txrate.txrate;
 		break;
 	default:
 		lbs_pr_debug(1, "CMD_RESP: Unknown command response %#x\n",
-		       resp->Command);
+		       resp->command);
 		break;
 	}
 

@@ -33,7 +33,7 @@ struct BootCMDRespStr
 {
 	u32 u32MagicNumber;
 	u8  u8CMD_Tag;
-	u8  u8Result;
+	u8  u8result;
 	u8  au8Dumy[2];
 };
 #endif /* SUPPORT_BOOT_COMMAND */
@@ -60,8 +60,8 @@ struct usb_card_rec {
 	u8 bulk_out_endpointAddr;
 
 	u8 CRC_OK;
-	u32 FWSeqNum;
-	u32 LastSeqNum;
+	u32 FWseqnum;
+	u32 Lastseqnum;
 	u32 TotalBytes;
 	u32 FwLastBlkSent;
 	u8 FwDnldOver;
@@ -79,7 +79,7 @@ struct usb_card_rec {
 struct FWHeader {
 	u32 DnldCmd;
 	u32 BaseAddr;
-	u32 DataLength;
+	u32 Datalength;
 	u32 CRC;
 };
 
@@ -87,23 +87,23 @@ struct FWHeader {
 /** FWData */
 struct FWData {
 	struct FWHeader fwheader;
-	u32 SeqNum;
+	u32 seqnum;
 	u8 data[FW_MAX_DATA_BLK_SIZE];
 };
 
 /** FWSyncHeader */
 struct FWSyncHeader {
 	u32 Cmd;
-	u32 SeqNum;
+	u32 seqnum;
 };
 
 #define FW_HAS_DATA_TO_RECV		0x00000001
 #define FW_HAS_LAST_BLOCK		0x00000004
 
 #define FW_DATA_XMIT_SIZE \
-	sizeof(struct FWHeader) + fwdata->fwheader.DataLength + sizeof(u32)
+	sizeof(struct FWHeader) + fwdata->fwheader.Datalength + sizeof(u32)
 
 int usb_tx_block(wlan_private *priv, u8 *payload, u16 nb);
 void if_usb_free(struct usb_card_rec *cardp);
-int if_usb_issue_boot_command(wlan_private *priv, int iValue);
+int if_usb_issue_boot_command(wlan_private *priv, int ivalue);
 

@@ -452,7 +452,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_SNMP_MIB,
 				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP,
+				    cmd_option_waitforrsp,
 				    OID_802_11D_ENABLE, 
 				    &priv->adapter->enable11d);
 	if (ret)
@@ -477,7 +477,7 @@ static int set_domain_info_11d(wlan_private * priv)
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11D_DOMAIN_INFO,
 				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    cmd_option_waitforrsp, 0, NULL);
 	if (ret) 
 		lbs_pr_debug(1, "11D: Fail to dnld domain Info\n");
 
@@ -525,7 +525,7 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct cmd_ds_command *cmd, u16 cmdno,
 				 u16 cmdoption)
 {
-	struct hostcmd_ds_802_11d_domain_info *pdomaininfo =
+	struct cmd_ds_802_11d_domain_info *pdomaininfo =
 	    &cmd->params.domaininfo;
 	struct mrvlietypes_domainparamset *domain = &pdomaininfo->domain;
 	wlan_adapter *adapter = priv->adapter;
@@ -535,18 +535,18 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 	lbs_pr_debug(1, "nr_subband=%x\n", nr_subband);
 
-	cmd->Command = cpu_to_le16(cmdno);
+	cmd->command = cpu_to_le16(cmdno);
 	pdomaininfo->action = cpu_to_le16(cmdoption);
 	if (cmdoption == HostCmd_ACT_GET) {
-		cmd->Size =
+		cmd->size =
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
 		lbs_dbg_hex("11D: 802_11D_DOMAIN_INFO:", (u8 *) cmd,
-			(int)(cmd->Size));
+			(int)(cmd->size));
 		LEAVE();
 		return 0;
 	}
 
-	domain->header.Type = cpu_to_le16(TLV_TYPE_DOMAIN);
+	domain->header.type = cpu_to_le16(TLV_TYPE_DOMAIN);
 	memcpy(domain->countrycode, adapter->domainreg.countrycode,
 	       sizeof(domain->countrycode));
 
@@ -558,16 +558,16 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 		memcpy(domain->subband, adapter->domainreg.subband,
 		       nr_subband * sizeof(struct ieeetypes_subbandset));
 
-		cmd->Size = cpu_to_le16(sizeof(pdomaininfo->action) +
+		cmd->size = cpu_to_le16(sizeof(pdomaininfo->action) +
 					     domain->header.Len +
 					     sizeof(struct MrvlIEtypesHeader) +
 					     S_DS_GEN);
 	} else {
-		cmd->Size =
+		cmd->size =
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
 	}
 
-	lbs_dbg_hex("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->Size));
+	lbs_dbg_hex("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->size));
 
 	LEAVE();
 
@@ -588,8 +588,8 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 	ENTER();
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 
-	lbs_pr_debug(1, "Enable 11D: %s\n",
-	       (data == 1) ? "Enable" : "Disable");
+	lbs_pr_debug(1, "enable 11D: %s\n",
+	       (data == 1) ? "enable" : "Disable");
 
 	wlan_enable_11d(priv, data);
 	val = (int *)wrq->u.name;
@@ -608,7 +608,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 int libertas_ret_802_11d_domain_info(wlan_private * priv,
 				 struct cmd_ds_command *resp)
 {
-	struct hostcmd_ds_802_11d_domain_info
+	struct cmd_ds_802_11d_domain_info
 	*domaininfo = &resp->params.domaininforesp;
 	struct mrvlietypes_domainparamset *domain = &domaininfo->domain;
 	u16 action = le16_to_cpu(domaininfo->action);
@@ -618,7 +618,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	ENTER();
 
 	lbs_dbg_hex("11D DOMAIN Info Rsp Data:", (u8 *) resp,
-		(int)le16_to_cpu(resp->Size));
+		(int)le16_to_cpu(resp->size));
 
 	nr_subband = (domain->header.Len - 3) / sizeof(struct ieeetypes_subbandset);
 	/* countrycode 3 bytes */

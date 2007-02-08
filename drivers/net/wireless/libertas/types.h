@@ -6,8 +6,8 @@
 
 #include <linux/if_ether.h>
 
-/** IEEE Type definitions  */
-enum IEEEtypes_ElementId {
+/** IEEE type definitions  */
+enum ieeetypes_elementid {
 	SSID = 0,
 	SUPPORTED_RATES,
 	FH_PARAM_SET,
@@ -31,7 +31,7 @@ enum IEEEtypes_ElementId {
 
 #define CAPINFO_MASK	(~(0xda00))
 
-struct IEEEtypes_CapInfo {
+struct ieeetypes_capinfo {
 	u8 Ess:1;
 	u8 Ibss:1;
 	u8 CfPollable:1;
@@ -49,8 +49,8 @@ struct IEEEtypes_CapInfo {
 	u8 Rsrvd1:2;
 } __attribute__ ((packed));
 
-/** IEEEtypes_CfParamSet */
-struct IEEEtypes_CfParamSet {
+/** ieeetypes_cfparamset */
+struct ieeetypes_cfparamset {
 	u8 ElementId;
 	u8 Len;
 	u8 CfpCnt;
@@ -59,16 +59,16 @@ struct IEEEtypes_CfParamSet {
 	u16 CfpDurationRemaining;
 } __attribute__ ((packed));
 
-struct IEEEtypes_IbssParamSet {
+struct ieeetypes_ibssparamset {
 	u8 ElementId;
 	u8 Len;
 	u16 AtimWindow;
 } __attribute__ ((packed));
 
-/** IEEEtypes_SsParamSet */
-union IEEEtypes_SsParamSet {
-	struct IEEEtypes_CfParamSet CfParamSet;
-	struct IEEEtypes_IbssParamSet IbssParamSet;
+/** IEEEtypes_ssparamset */
+union IEEEtypes_ssparamset {
+	struct ieeetypes_cfparamset CfParamSet;
+	struct ieeetypes_ibssparamset IbssParamSet;
 } __attribute__ ((packed));
 
 /** IEEEtypes_FhParamSet */
@@ -88,13 +88,13 @@ struct IEEEtypes_DsParamSet {
 } __attribute__ ((packed));
 
 /** IEEEtypes_DsParamSet */
-union IEEEtypes_PhyParamSet {
+union IEEEtypes_phyparamset {
 	struct IEEEtypes_FhParamSet FhParamSet;
 	struct IEEEtypes_DsParamSet DsParamSet;
 } __attribute__ ((packed));
 
 struct IEEEtypes_AssocRsp {
-	struct IEEEtypes_CapInfo Capability;
+	struct ieeetypes_capinfo capability;
 	u16 StatusCode;
 	u16 AId;
 	u8 IEBuffer[1];
@@ -103,7 +103,7 @@ struct IEEEtypes_AssocRsp {
 /** TLV  type ID definition */
 #define PROPRIETARY_TLV_BASE_ID		0x0100
 
-/* Terminating TLV Type */
+/* Terminating TLV type */
 #define MRVL_TERMINATE_TLV_ID		0xffff
 
 #define TLV_TYPE_SSID				0x0000
@@ -142,7 +142,7 @@ struct IEEEtypes_AssocRsp {
 /** TLV related data structures*/
 /** MrvlIEtypesHeader */
 struct MrvlIEtypesHeader {
-	u16 Type;
+	u16 type;
 	u16 Len;
 } __attribute__ ((packed));
 
@@ -167,7 +167,7 @@ struct MrvlIEtypes_SsIdParamSet {
 /** MrvlIEtypes_WildCardSsIdParamSet */
 struct MrvlIEtypes_WildCardSsIdParamSet {
 	struct MrvlIEtypesHeader Header;
-	u8 MaxSsidLength;
+	u8 MaxSsidlength;
 	u8 SsId[1];
 } __attribute__ ((packed));
 
@@ -180,7 +180,7 @@ struct ChanScanMode {
 
 /** ChanScanParamSet */
 struct ChanScanParamSet {
-	u8 RadioType;
+	u8 Radiotype;
 	u8 ChanNumber;
 	struct ChanScanMode ChanScanMode;
 	u16 MinScanTime;
@@ -206,8 +206,8 @@ struct IbssParamSet {
 	u16 AtimWindow;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_SsParamSet */
-struct MrvlIEtypes_SsParamSet {
+/** MrvlIEtypes_ssparamset */
+struct MrvlIEtypes_ssparamset {
 	struct MrvlIEtypesHeader Header;
 	union {
 		struct CfParamSet CfParamSet[1];
@@ -228,8 +228,8 @@ struct DsParamSet {
 	u8 CurrentChan;
 } __attribute__ ((packed));
 
-/** MrvlIEtypes_PhyParamSet */
-struct MrvlIEtypes_PhyParamSet {
+/** MrvlIEtypes_phyparamset */
+struct MrvlIEtypes_phyparamset {
 	struct MrvlIEtypesHeader Header;
 	union {
 		struct FhParamSet FhParamSet[1];
@@ -248,8 +248,8 @@ struct MrvlIEtypes_TsfTimestamp {
 	__le64 tsfTable[1];
 } __attribute__ ((packed));
 
-/**  Local Power Capability */
-struct MrvlIEtypes_PowerCapability {
+/**  Local Power capability */
+struct MrvlIEtypes_Powercapability {
 	struct MrvlIEtypesHeader Header;
 	s8 MinPower;
 	s8 MaxPower;
@@ -258,21 +258,21 @@ struct MrvlIEtypes_PowerCapability {
 /** MrvlIEtypes_RssiParamSet */
 struct MrvlIEtypes_RssiThreshold {
 	struct MrvlIEtypesHeader Header;
-	u8 RSSIValue;
+	u8 RSSIvalue;
 	u8 RSSIFreq;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_SnrThreshold */
 struct MrvlIEtypes_SnrThreshold {
 	struct MrvlIEtypesHeader Header;
-	u8 SNRValue;
+	u8 SNRvalue;
 	u8 SNRFreq;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_FailureCountt */
 struct MrvlIEtypes_FailureCount {
 	struct MrvlIEtypesHeader Header;
-	u8 FailValue;
+	u8 Failvalue;
 	u8 FailFreq;
 } __attribute__ ((packed));
 

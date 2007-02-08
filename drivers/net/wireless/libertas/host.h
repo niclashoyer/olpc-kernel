@@ -9,20 +9,20 @@
 #define DEFAULT_AD_HOC_CHANNEL       6
 #define DEFAULT_AD_HOC_CHANNEL_A    36
 
-/** IEEE 802.11 OIDs */
-#define OID_802_11_SSID                       0x00008002
-#define OID_802_11_INFRASTRUCTURE_MODE        0x00008008
-#define OID_802_11_FRAGMENTATION_THRESHOLD    0x00008009
-#define OID_802_11_RTS_THRESHOLD              0x0000800A
-#define OID_802_11_TX_ANTENNA_SELECTED        0x0000800D
-#define OID_802_11_SUPPORTED_RATES            0x0000800E
-#define OID_802_11_STATISTICS                 0x00008012
-#define OID_802_11_TX_RETRYCOUNT              0x0000801D
-#define OID_802_11D_ENABLE                    0x00008020
+/** IEEE 802.11 oids */
+#define oid_802_11_SSID                       0x00008002
+#define oid_802_11_INFRASTRUCTURE_MODE        0x00008008
+#define oid_802_11_FRAGMENTATION_THRESHOLD    0x00008009
+#define oid_802_11_RTS_THRESHOLD              0x0000800A
+#define oid_802_11_TX_ANTENNA_SELECTED        0x0000800D
+#define oid_802_11_SUPPORTED_RATES            0x0000800E
+#define oid_802_11_STATISTICS                 0x00008012
+#define oid_802_11_TX_RETRYCOUNT              0x0000801D
+#define oid_802_11D_ENABLE                    0x00008020
 
-#define HostCmd_OPTION_WAITFORRSP             0x0002
+#define cmd_option_waitforrsp             0x0002
 
-/** Host Command ID */
+/** Host command ID */
 #define HostCmd_CMD_CODE_DNLD                 0x0002
 #define HostCmd_CMD_GET_HW_SPEC               0x0003
 #define HostCmd_CMD_EEPROM_UPDATE             0x0004
@@ -112,7 +112,7 @@
 #define HostCmd_SubCmd_Full_PowerDown         0x0035
 #define HostCmd_SubCmd_Full_PowerUp           0x0036
 
-/* Command RET code, MSB is set to 1 */
+/* command RET code, MSB is set to 1 */
 #define HostCmd_RET_HW_SPEC_INFO              0x8003
 #define HostCmd_RET_EEPROM_UPDATE             0x8004
 #define HostCmd_RET_802_11_RESET              0x8005

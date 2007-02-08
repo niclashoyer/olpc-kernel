@@ -198,7 +198,7 @@ static ssize_t libertas_mpp_get(struct class_device * dev, char * buf) {
 	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
 			HostCmd_CMD_MESH_ACCESS, 
 			HostCmd_ACT_MESH_GET_MPP,
-			HostCmd_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
+			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 
 	return snprintf(buf, 3, "%d\n", mesh_access.data[0]); 
 }
@@ -216,7 +216,7 @@ static ssize_t libertas_mpp_set(struct class_device * dev, const char * buf,
 	libertas_prepare_and_send_command((to_net_dev(dev))->priv, 
 			HostCmd_CMD_MESH_ACCESS,
 			HostCmd_ACT_MESH_SET_MPP,
-			HostCmd_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
+			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 	return strlen(buf);
 }
 
@@ -571,17 +571,17 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 
 	ENTER();
 
-	memset(Adapter->CurrentAddr, 0, ETH_ALEN);
+	memset(Adapter->current_addr, 0, ETH_ALEN);
 
 	/* dev->dev_addr is 8 bytes */
 	lbs_dbg_hex("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
 
 	lbs_dbg_hex("addr:", pHwAddr->sa_data, ETH_ALEN);
-	memcpy(Adapter->CurrentAddr, pHwAddr->sa_data, ETH_ALEN);
+	memcpy(Adapter->current_addr, pHwAddr->sa_data, ETH_ALEN);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_MAC_ADDRESS,
 				    HostCmd_ACT_SET,
-				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		lbs_pr_debug(1, "set mac address failed.\n");
@@ -589,9 +589,9 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 		goto done;
 	}
 
-	lbs_dbg_hex("Adapter->MacAddr:", Adapter->CurrentAddr, ETH_ALEN);
-	memcpy(dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
-	memcpy(((wlan_private *) dev->priv)->mesh_dev->dev_addr, Adapter->CurrentAddr, ETH_ALEN);
+	lbs_dbg_hex("Adapter->macaddr:", Adapter->current_addr, ETH_ALEN);
+	memcpy(dev->dev_addr, Adapter->current_addr, ETH_ALEN);
+	memcpy(((wlan_private *) dev->priv)->mesh_dev->dev_addr, Adapter->current_addr, ETH_ALEN);
 
 done:
 	LEAVE();
@@ -605,7 +605,7 @@ static int wlan_copy_multicast_address(wlan_adapter * Adapter,
 	struct dev_mc_list *mcptr = dev->mc_list;
 
 	for (i = 0; i < dev->mc_count; i++) {
-		memcpy(&Adapter->MulticastList[i], mcptr->dmi_addr, ETH_ALEN);
+		memcpy(&Adapter->multicastlist[i], mcptr->dmi_addr, ETH_ALEN);
 		mcptr = mcptr->next;
 	}
 
@@ -624,7 +624,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 	OldPacketFilter = Adapter->CurrentPacketFilter;
 
 	if (dev->flags & IFF_PROMISC) {
-		lbs_pr_debug(1, "Enable Promiscuous mode\n");
+		lbs_pr_debug(1, "enable Promiscuous mode\n");
 		Adapter->CurrentPacketFilter |=
 		    HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
 		Adapter->CurrentPacketFilter &=
@@ -657,7 +657,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				Adapter->CurrentPacketFilter |=
 				    HostCmd_ACT_MAC_MULTICAST_ENABLE;
 
-				Adapter->NumOfMulticastMACAddr =
+				Adapter->nr_of_multicastmacaddr =
 				    wlan_copy_multicast_address(Adapter, dev);
 
 				lbs_pr_debug(1, "Multicast addresses: %d\n",
@@ -666,12 +666,12 @@ static void wlan_set_multicast_list(struct net_device *dev)
 				for (i = 0; i < dev->mc_count; i++) {
 					lbs_pr_debug(1, "Multicast address %d:"
 					       "%x %x %x %x %x %x\n", i,
-					       Adapter->MulticastList[i][0],
-					       Adapter->MulticastList[i][1],
-					       Adapter->MulticastList[i][2],
-					       Adapter->MulticastList[i][3],
-					       Adapter->MulticastList[i][4],
-					       Adapter->MulticastList[i][5]);
+					       Adapter->multicastlist[i][0],
+					       Adapter->multicastlist[i][1],
+					       Adapter->multicastlist[i][2],
+					       Adapter->multicastlist[i][3],
+					       Adapter->multicastlist[i][4],
+					       Adapter->multicastlist[i][5]);
 				}
 				/* set multicast addresses to firmware */
 				libertas_prepare_and_send_command(priv,
@@ -777,7 +777,7 @@ static int wlan_service_main_thread(void *data)
 		       Adapter->IntCounter,
 		       Adapter->CurrentTxSkb, priv->wlan_dev.dnld_sent);
 
-		/* Command response? */
+		/* command response? */
 		if (Adapter->HisRegCpy & HIS_CmdUpLdRdy) {
 			lbs_pr_debug(1, "main-thread: Cmd response ready.\n");
 
@@ -1078,7 +1078,7 @@ int wlan_remove_card(void *card)
 
 	if (Adapter->PSMode == wlan802_11powermodemax_psp) {
 		Adapter->PSMode = wlan802_11powermodecam;
-		libertas_ps_wakeup(priv, HostCmd_OPTION_WAITFORRSP);
+		libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 	}
 
 	memset(wrqu.ap_addr.sa_data, 0xaa, ETH_ALEN);

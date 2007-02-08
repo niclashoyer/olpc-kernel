@@ -263,7 +263,7 @@ static int if_prog_firmware(wlan_private * priv)
 
 	if (!cardp->CRC_OK) {
 		cardp->TotalBytes = cardp->FwLastBlkSent;
-		cardp->FWSeqNum = cardp->LastSeqNum - 1;
+		cardp->FWseqnum = cardp->Lastseqnum - 1;
 	}
 
 	lbs_dev_dbg(2, &cardp->udev->dev, "TotalBytes = %d\n",
@@ -277,21 +277,21 @@ static int if_prog_firmware(wlan_private * priv)
 
 	lbs_dev_dbg(2, &cardp->udev->dev,"Copy Data\n");
 	memcpy(fwdata->data, &firmware[cardp->TotalBytes],
-	       fwdata->fwheader.DataLength);
+	       fwdata->fwheader.Datalength);
 
 	lbs_dev_dbg(2, &cardp->udev->dev,
-		    "Data Length = %d\n", fwdata->fwheader.DataLength);
+		    "Data length = %d\n", fwdata->fwheader.Datalength);
 
-	cardp->FWSeqNum = cardp->FWSeqNum + 1;
+	cardp->FWseqnum = cardp->FWseqnum + 1;
 
-	fwdata->SeqNum = cardp->FWSeqNum;
-	cardp->LastSeqNum = fwdata->SeqNum;
-	cardp->TotalBytes += fwdata->fwheader.DataLength;
+	fwdata->seqnum = cardp->FWseqnum;
+	cardp->Lastseqnum = fwdata->seqnum;
+	cardp->TotalBytes += fwdata->fwheader.Datalength;
 
 	if (fwheader->DnldCmd == FW_HAS_DATA_TO_RECV) {
 		lbs_dev_dbg(2, &cardp->udev->dev, "There is data to follow\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
-			    "SeqNum = %d TotalBytes = %d\n", cardp->FWSeqNum,
+			    "seqnum = %d TotalBytes = %d\n", cardp->FWseqnum,
 			    cardp->TotalBytes);
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
@@ -453,10 +453,10 @@ static void if_usb_receive_fwload(struct urb *urb)
 			lbs_pr_info(
 				"boot cmd response cmd_tag error (%d)\n",
 				bootcmdresp.u8CMD_Tag);
-		} else if (bootcmdresp.u8Result != BOOT_CMD_RESP_OK) {
+		} else if (bootcmdresp.u8result != BOOT_CMD_RESP_OK) {
 			lbs_pr_info(
 				"boot cmd response result error (%d)\n",
-				bootcmdresp.u8Result);
+				bootcmdresp.u8result);
 		} else {
 			cardp->BootCMDResp = 1;
 			lbs_dev_dbg(1, &cardp->udev->dev,
@@ -481,8 +481,8 @@ static void if_usb_receive_fwload(struct urb *urb)
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "FW received Blk with correct CRC\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
-			    "FW received Blk SeqNum = %d\n",
-		       SyncFWHeader->SeqNum);
+			    "FW received Blk seqnum = %d\n",
+		       SyncFWHeader->seqnum);
 		cardp->CRC_OK = 1;
 	} else {
 		lbs_dev_dbg(1, &cardp->udev->dev,
@@ -521,16 +521,16 @@ static void if_usb_receive(struct urb *urb)
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 
-	int RecvLength = urb->actual_length;
+	int Recvlength = urb->actual_length;
 	u8 *RecvBuff = NULL;
-	u32 RecvType;
+	u32 Recvtype;
 	u8 *cmdBuf;
 
 #define MRVDRV_MIN_PKT_LEN	30
 
 	ENTER();
 
-	if (RecvLength) {
+	if (Recvlength) {
 		if (urb->status) {
 			lbs_dev_dbg(1, &cardp->udev->dev, 
 				    "URB Status is failed\n");
@@ -539,22 +539,22 @@ static void if_usb_receive(struct urb *urb)
 		}
 
 		RecvBuff = skb->data + IPFIELD_ALIGN_OFFSET;
-		memcpy(&RecvType, RecvBuff, sizeof(u32));
+		memcpy(&Recvtype, RecvBuff, sizeof(u32));
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Recv length = 0x%x\n", RecvLength);
+			    "Recv length = 0x%x\n", Recvlength);
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Receive type = 0x%X\n", RecvType);
-		RecvType = le32_to_cpu(RecvType);
+			    "Receive type = 0x%X\n", Recvtype);
+		Recvtype = le32_to_cpu(Recvtype);
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Receive type after = 0x%X\n", RecvType);
+			    "Receive type after = 0x%X\n", Recvtype);
 	} else if (urb->status)
 		goto rx_exit;
 
 
-	switch (RecvType) {
+	switch (Recvtype) {
 	case CMD_TYPE_DATA:
-		if (RecvLength > MRVDRV_ETH_RX_PACKET_BUFFER_SIZE +
-		    MESSAGE_HEADER_LEN || RecvLength < MRVDRV_MIN_PKT_LEN) {
+		if (Recvlength > MRVDRV_ETH_RX_PACKET_BUFFER_SIZE +
+		    MESSAGE_HEADER_LEN || Recvlength < MRVDRV_MIN_PKT_LEN) {
 			lbs_dev_dbg(1, &cardp->udev->dev,
 				    "Packet length is Invalid\n");
 
@@ -564,16 +564,16 @@ static void if_usb_receive(struct urb *urb)
 		}
 
 		skb_reserve(skb, IPFIELD_ALIGN_OFFSET);
-		skb_put(skb, RecvLength);
+		skb_put(skb, Recvlength);
 		skb_pull(skb, MESSAGE_HEADER_LEN);
 		libertas_process_rxed_packet(priv, skb);
 
-		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
+		priv->wlan_dev.upld_len = (Recvlength - MESSAGE_HEADER_LEN);
 
 		break;
 
 	case CMD_TYPE_REQUEST:
-		if (RecvLength > MRVDRV_SIZE_OF_CMD_BUFFER) {
+		if (Recvlength > MRVDRV_SIZE_OF_CMD_BUFFER) {
 			lbs_dev_dbg(1, &cardp->udev->dev,
 				    "The receive buffer is too large\n");
 			kfree_skb(skb);
@@ -592,7 +592,7 @@ static void if_usb_receive(struct urb *urb)
 			cmdBuf = priv->adapter->cur_cmd->bufvirtualaddr;
 
 		cardp->usb_int_cause |= HIS_CmdUpLdRdy;
-		priv->wlan_dev.upld_len = (RecvLength - MESSAGE_HEADER_LEN);
+		priv->wlan_dev.upld_len = (Recvlength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
 
@@ -649,7 +649,7 @@ int libertas_sbi_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 
 	lbs_dev_dbg(1, &cardp->udev->dev,"*** type = %u\n", type);
-	lbs_dev_dbg(1, &cardp->udev->dev,"Size after = %d\n", nb);
+	lbs_dev_dbg(1, &cardp->udev->dev,"size after = %d\n", nb);
 
 	if (type == MVMS_CMD) {
 		tmp = cpu_to_le32(CMD_TYPE_REQUEST);
@@ -793,7 +793,7 @@ restart:
 	cardp->FwLastBlkSent = 0;
 	cardp->CRC_OK = 1;
 	cardp->FwDnldOver = 0;
-	cardp->FWSeqNum = -1;
+	cardp->FWseqnum = -1;
 	cardp->TotalBytes = 0;
 	cardp->FWFinalBlk = 0;
 

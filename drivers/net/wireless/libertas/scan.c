@@ -87,7 +87,7 @@
  *
  *  @return        Index in scantable, or error code if negative
  */
-static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
+static int is_network_compatible(wlan_adapter * adapter, int index, int mode)
 {
 	ENTER();
 
@@ -121,7 +121,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 		    ) {
 			/* WPA enabled */
             lbs_pr_debug(1,
-			       "IsNetworkCompatible() WPA: index=%d wpa_ie=%#x "
+			       "is_network_compatible() WPA: index=%d wpa_ie=%#x "
 			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
 			       "privacy=%#x\n", index,
 			       adapter->scantable[index].wpa_supplicant.
@@ -147,7 +147,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 		    ) {
 			/* WPA2 enabled */
             lbs_pr_debug(1,
-			       "IsNetworkCompatible() WPA2: index=%d wpa_ie=%#x "
+			       "is_network_compatible() WPA2: index=%d wpa_ie=%#x "
 			       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
 			       "privacy=%#x\n", index,
 			       adapter->scantable[index].wpa_supplicant.
@@ -175,7 +175,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 			   && adapter->scantable[index].privacy) {
 			/* dynamic WEP enabled */
             lbs_pr_debug(1,
-			       "IsNetworkCompatible() dynamic WEP: index=%d "
+			       "is_network_compatible() dynamic WEP: index=%d "
 			       "wpa_ie=%#x wpa2_ie=%#x Encmode=%#x privacy=%#x\n",
 			       index,
 			       adapter->scantable[index].wpa_supplicant.
@@ -189,7 +189,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 
 		/* security doesn't match */
         lbs_pr_debug(1,
-		       "IsNetworkCompatible() FAILED: index=%d wpa_ie=%#x "
+		       "is_network_compatible() FAILED: index=%d wpa_ie=%#x "
 		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x privacy=%#x\n",
 		       index,
 		       adapter->scantable[index].wpa_supplicant.wpa_ie[0],
@@ -1249,7 +1249,7 @@ int libertas_find_BSSID_in_list(wlan_adapter * adapter, u8 * bssid, int mode)
 			switch (mode) {
 			case wlan802_11infrastructure:
 			case wlan802_11ibss:
-				ret = IsNetworkCompatible(adapter, i, mode);
+				ret = is_network_compatible(adapter, i, mode);
 				break;
 			default:
 				ret = i;
@@ -1289,7 +1289,7 @@ int libertas_find_SSID_in_list(wlan_adapter * adapter,
 			switch (mode) {
 			case wlan802_11infrastructure:
 			case wlan802_11ibss:
-				j = IsNetworkCompatible(adapter, i, mode);
+				j = is_network_compatible(adapter, i, mode);
 
 				if (j >= 0) {
 					if (bssid) {
@@ -1353,7 +1353,7 @@ int libertas_find_best_SSID_in_list(wlan_adapter * adapter,
 		switch (mode) {
 		case wlan802_11infrastructure:
 		case wlan802_11ibss:
-			if (IsNetworkCompatible(adapter, i, mode) >= 0) {
+			if (is_network_compatible(adapter, i, mode) >= 0) {
 				if (SCAN_RSSI(adapter->scantable[i].rssi) >
 				    bestrssi) {
 					bestrssi =

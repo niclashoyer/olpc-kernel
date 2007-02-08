@@ -104,7 +104,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
  *  @para  event   the event id
  *  @return 	   n/a
  */
-static void HandleMICFailureEvent(wlan_private * priv, u32 event)
+static void handle_mic_failureevent(wlan_private * priv, u32 event)
 {
 	char buf[50];
 
@@ -988,12 +988,12 @@ int libertas_process_event(wlan_private * priv)
 
 	case MACREG_INT_CODE_MIC_ERR_UNICAST:
 		lbs_pr_debug(1, "EVENT: UNICAST MIC ERROR\n");
-		HandleMICFailureEvent(priv, MACREG_INT_CODE_MIC_ERR_UNICAST);
+		handle_mic_failureevent(priv, MACREG_INT_CODE_MIC_ERR_UNICAST);
 		break;
 
 	case MACREG_INT_CODE_MIC_ERR_MULTICAST:
 		lbs_pr_debug(1, "EVENT: MULTICAST MIC ERROR\n");
-		HandleMICFailureEvent(priv, MACREG_INT_CODE_MIC_ERR_MULTICAST);
+		handle_mic_failureevent(priv, MACREG_INT_CODE_MIC_ERR_MULTICAST);
 		break;
 	case MACREG_INT_CODE_MIB_CHANGED:
 	case MACREG_INT_CODE_INIT_DONE:

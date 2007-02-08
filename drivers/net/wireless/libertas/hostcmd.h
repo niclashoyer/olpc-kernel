@@ -243,12 +243,6 @@ struct cmd_ds_802_11_authenticate {
 	u8 Reserved[10];
 };
 
-struct cmd_ds_802_11_authenticate_RSP {
-	u8 MacAddr[6];
-	u8 AuthType;
-	u8 AuthStatus;
-};
-
 struct cmd_ds_802_11_deauthenticate {
 	u8 MacAddr[6];
 	u16 ReasonCode;
@@ -524,34 +518,6 @@ struct cmd_ds_802_11_enable_rsn {
 	u16 Enable;
 };
 
-struct cmd_ds_802_11_query_tkip_reply_cntrs {
-	u16 CmdCode;
-	u16 Size;
-	u16 SeqNum;
-	u16 Result;
-	u32 NumTkipCntrs;
-};
-
-struct cmd_ds_802_11_pairwise_tsc {
-	u16 CmdCode;
-	u16 Size;
-	u16 SeqNum;
-	u16 Result;
-	u16 action;
-	u32 Txlv32;
-	u16 Txlv16;
-};
-
-struct cmd_ds_802_11_group_tsc {
-	u16 CmdCode;
-	u16 Size;
-	u16 SeqNum;
-	u16 Result;
-	u16 action;
-	u32 Txlv32;
-	u16 Txlv16;
-};
-
 struct MrvlIEtype_KeyParamSet {
 	/* Type ID */
 	u16 Type;
@@ -676,7 +642,6 @@ struct cmd_ds_command {
 		struct cmd_ds_802_11_scan_rsp scanresp;
 		struct cmd_ds_mac_control macctrl;
 		struct cmd_ds_802_11_associate associate;
-		struct cmd_ds_802_11_associate_RSP associatersp;
 		struct cmd_ds_802_11_deauthenticate deauth;
 		struct cmd_ds_802_11_set_wep wep;
 		struct cmd_ds_802_11_ad_hoc_start ads;
@@ -684,7 +649,6 @@ struct cmd_ds_command {
 		struct cmd_ds_802_11_ad_hoc_result result;
 		struct cmd_ds_802_11_get_log glog;
 		struct cmd_ds_802_11_authenticate auth;
-		struct cmd_ds_802_11_authenticate_RSP rauth;
 		struct cmd_ds_802_11_get_stat gstat;
 		struct cmd_ds_802_3_get_stat gstat_8023;
 		struct cmd_ds_802_11_snmp_mib smib;

@@ -34,10 +34,10 @@ static int assoc_helper_essid(wlan_private *priv,
 			lbs_pr_debug(1,
 			       "SSID found in scan list ... associating...\n");
 
-			ret = wlan_associate(priv, &adapter->ScanTable[i]);
+			ret = wlan_associate(priv, &adapter->scantable[i]);
 			if (ret == 0) {
 				memcpy(&assoc_req->bssid,
-				       &adapter->ScanTable[i].macaddress,
+				       &adapter->scantable[i].macaddress,
 				       ETH_ALEN);
 			}
 		} else {
@@ -55,7 +55,7 @@ static int assoc_helper_essid(wlan_private *priv,
 				wlan802_11ibss);
 		if (i >= 0) {
 			lbs_pr_debug(1, "SSID found at %d in List, so join\n", ret);
-			libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
+			libertas_join_adhoc_network(priv, &adapter->scantable[i]);
 		} else {
 			/* else send START command */
 			lbs_pr_debug(1, "SSID not found in list, so creating adhoc"
@@ -91,12 +91,12 @@ static int assoc_helper_bssid(wlan_private *priv,
 	}
 
 	if (assoc_req->mode == wlan802_11infrastructure) {
-		ret = wlan_associate(priv, &adapter->ScanTable[i]);
+		ret = wlan_associate(priv, &adapter->scantable[i]);
 		lbs_pr_debug(1, "ASSOC: return from wlan_associate(bssd) was %d\n", ret);
 	} else if (assoc_req->mode == wlan802_11ibss) {
-		libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
+		libertas_join_adhoc_network(priv, &adapter->scantable[i]);
 	}
-	memcpy(&assoc_req->ssid, &adapter->ScanTable[i].ssid,
+	memcpy(&assoc_req->ssid, &adapter->scantable[i].ssid,
 		sizeof(struct WLAN_802_11_SSID));
 
 out:
@@ -196,7 +196,7 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 		goto out;
 
 	/* enable/disable the MAC's WEP packet filter */
-	if (assoc_req->secinfo.WEPStatus == wlan802_11WEPenabled)
+	if (assoc_req->secinfo.WEPstatus == wlan802_11WEPenabled)
 		adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
 	else
 		adapter->CurrentPacketFilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
@@ -228,7 +228,7 @@ static int assoc_helper_secinfo(wlan_private *priv,
 
 	ENTER();
 
-	memcpy(&adapter->SecInfo, &assoc_req->secinfo,
+	memcpy(&adapter->secinfo, &assoc_req->secinfo,
 		sizeof(struct wlan_802_11_security));
 
 	ret = libertas_set_mac_packet_filter(priv);
@@ -290,7 +290,7 @@ static int assoc_helper_wpa_ie(wlan_private *priv,
 static int should_deauth_infrastructure(wlan_adapter *adapter,
                                         struct assoc_request * assoc_req)
 {
-	if (adapter->MediaConnectStatus != libertas_connected)
+	if (adapter->connect_status != libertas_connected)
 		return 0;
 
 	if (test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
@@ -300,7 +300,7 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 	}
 
 	if (test_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags)) {
-		if (adapter->SecInfo.AuthenticationMode != 
+		if (adapter->secinfo.AuthenticationMode != 
 		    assoc_req->secinfo.AuthenticationMode) {
 			lbs_pr_debug(1, "Deauthenticating due to updated security "
 				"info in configuration request.\n");
@@ -327,12 +327,12 @@ static int should_deauth_infrastructure(wlan_adapter *adapter,
 static int should_stop_adhoc(wlan_adapter *adapter,
                              struct assoc_request * assoc_req)
 {
-	if (adapter->MediaConnectStatus != libertas_connected)
+	if (adapter->connect_status != libertas_connected)
 		return 0;
 
-	if (adapter->CurBssParams.ssid.ssidlength != assoc_req->ssid.ssidlength)
+	if (adapter->curbssparams.ssid.ssidlength != assoc_req->ssid.ssidlength)
 		return 1;
-	if (memcmp(adapter->CurBssParams.ssid.ssid, assoc_req->ssid.ssid,
+	if (memcmp(adapter->curbssparams.ssid.ssid, assoc_req->ssid.ssid,
 			sizeof(struct WLAN_802_11_SSID)))
 		return 1;
 
@@ -481,7 +481,7 @@ lbs_pr_debug(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 			success = 0;
 		}
 
-		if (adapter->MediaConnectStatus != libertas_connected) {
+		if (adapter->connect_status != libertas_connected) {
 			lbs_pr_debug(1, "ASSOC: assoication attempt unsuccessful, "
 				"not connected.\n");
 			success = 0;
@@ -535,18 +535,18 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 	 */
 	assoc_req = adapter->assoc_req;
 	if (!test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
-		memcpy(&assoc_req->ssid, adapter->CurBssParams.ssid.ssid,
-			adapter->CurBssParams.ssid.ssidlength);
+		memcpy(&assoc_req->ssid, adapter->curbssparams.ssid.ssid,
+			adapter->curbssparams.ssid.ssidlength);
 	}
 
 	if (!test_bit(ASSOC_FLAG_CHANNEL, &assoc_req->flags))
-		assoc_req->channel = adapter->CurBssParams.channel;
+		assoc_req->channel = adapter->curbssparams.channel;
 
 	if (!test_bit(ASSOC_FLAG_MODE, &assoc_req->flags))
 		assoc_req->mode = adapter->InfrastructureMode;
 
 	if (!test_bit(ASSOC_FLAG_BSSID, &assoc_req->flags)) {
-		memcpy(&assoc_req->bssid, adapter->CurBssParams.bssid,
+		memcpy(&assoc_req->bssid, adapter->curbssparams.bssid,
 			ETH_ALEN);
 	}
 
@@ -572,7 +572,7 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 	}
 
 	if (!test_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags)) {
-		memcpy(&assoc_req->secinfo, &adapter->SecInfo,
+		memcpy(&assoc_req->secinfo, &adapter->secinfo,
 			sizeof(struct wlan_802_11_security));
 	}
 

@@ -42,7 +42,7 @@ struct wlan_scan_cmd_config {
      *  @brief BSS type to be sent in the firmware command
      *
      *  Field can be used to restrict the types of networks returned in the
-     *    scan.  Valid settings are:
+     *    scan.  valid settings are:
      *
      *   - WLAN_SCAN_BSS_TYPE_BSS  (infrastructure)
      *   - WLAN_SCAN_BSS_TYPE_IBSS (adhoc)
@@ -64,7 +64,7 @@ struct wlan_scan_cmd_config {
      *  @brief SSID TLV(s) and ChanList TLVs to be sent in the firmware command
      *
      *  @sa TLV_TYPE_CHANLIST, MrvlIEtypes_ChanListParamSet_t
-     *  @sa TLV_TYPE_SSID, MrvlIEtypes_SsIdParamSet_t
+     *  @sa TLV_TYPE_SSID, MrvlIEtypes_ssidParamSet_t
      */
 	u8 tlvbuffer[1];	//!< SSID TLV(s) and ChanList TLVs are stored here
 };
@@ -76,10 +76,10 @@ struct wlan_scan_cmd_config {
  *   to configure a instance of a scan on the specific channel.
  */
 struct wlan_ioctl_user_scan_chan {
-	u8 chanNumber;		//!< Channel Number to scan
+	u8 channumber;		//!< channel Number to scan
 	u8 radiotype;		//!< Radio type: 'B/G' Band = 0, 'A' Band = 1
 	u8 scantype;		//!< Scan type: Active = 0, Passive = 1
-	u16 scanTime;		//!< Scan duration in milliseconds; if 0 default used
+	u16 scantime;		//!< Scan duration in milliseconds; if 0 default used
 };
 
 /**
@@ -100,13 +100,13 @@ struct wlan_ioctl_user_scan_cfg {
      *  If set, the scan results will accumulate, replacing any previous
      *   matched entries for a BSS with the new scan data
      */
-	u8 keepPreviousScan;	//!< Do not erase the existing scan results
+	u8 keeppreviousscan;	//!< Do not erase the existing scan results
 
     /**
      *  @brief BSS type to be sent in the firmware command
      *
      *  Field can be used to restrict the types of networks returned in the
-     *    scan.  Valid settings are:
+     *    scan.  valid settings are:
      *
      *   - WLAN_SCAN_BSS_TYPE_BSS  (infrastructure)
      *   - WLAN_SCAN_BSS_TYPE_IBSS (adhoc)
@@ -117,7 +117,7 @@ struct wlan_ioctl_user_scan_cfg {
     /**
      *  @brief Configure the number of probe requests for active chan scans
      */
-	u8 numProbes;
+	u8 numprobes;
 
     /**
      *  @brief BSSID filter sent in the firmware command to limit the results
@@ -132,7 +132,7 @@ struct wlan_ioctl_user_scan_cfg {
     /**
      *  @brief Variable number (fixed maximum) of channels to scan up
      */
-	struct wlan_ioctl_user_scan_chan chanList[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
+	struct wlan_ioctl_user_scan_chan chanlist[WLAN_IOCTL_USER_SCAN_CHAN_MAX];
 };
 
 /**
@@ -149,7 +149,7 @@ struct bss_descriptor {
 	/* receive signal strength in dBm */
 	long Rssi;
 
-	u32 Channel;
+	u32 channel;
 
 	u16 beaconperiod;
 
@@ -177,10 +177,10 @@ struct bss_descriptor {
 
 extern int libertas_SSID_cmp(struct WLAN_802_11_SSID *ssid1,
 		   struct WLAN_802_11_SSID *ssid2);
-extern int libertas_find_SSID_in_list(wlan_adapter * Adapter, struct WLAN_802_11_SSID *ssid,
+extern int libertas_find_SSID_in_list(wlan_adapter * adapter, struct WLAN_802_11_SSID *ssid,
 			  u8 * bssid, int mode);
-int libertas_find_best_SSID_in_list(wlan_adapter * Adapter, enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode);
-extern int libertas_find_BSSID_in_list(wlan_adapter * Adapter, u8 * bssid, int mode);
+int libertas_find_best_SSID_in_list(wlan_adapter * adapter, enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode);
+extern int libertas_find_BSSID_in_list(wlan_adapter * adapter, u8 * bssid, int mode);
 
 int libertas_find_best_network_SSID(wlan_private * priv,
 			struct WLAN_802_11_SSID *pSSID,
@@ -188,10 +188,10 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 			enum WLAN_802_11_NETWORK_INFRASTRUCTURE *out_mode);
 
 extern int libertas_send_specific_SSID_scan(wlan_private * priv,
-				struct WLAN_802_11_SSID *pRequestedSSID,
-				u8 keepPreviousScan);
+				struct WLAN_802_11_SSID *prequestedssid,
+				u8 keeppreviousscan);
 extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
-				 u8 * bssid, u8 keepPreviousScan);
+				 u8 * bssid, u8 keeppreviousscan);
 
 extern int libertas_cmd_80211_scan(wlan_private * priv,
 				struct cmd_ds_command *cmd,
@@ -201,7 +201,7 @@ extern int libertas_ret_80211_scan(wlan_private * priv,
 				struct cmd_ds_command *resp);
 
 int wlan_scan_networks(wlan_private * priv,
-                const struct wlan_ioctl_user_scan_cfg * pUserScanIn);
+                const struct wlan_ioctl_user_scan_cfg * puserscanin);
 
 struct ifreq;
 

@@ -12,7 +12,7 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter);
 #define ASSOC_DELAY (HZ / 2)
 static inline void wlan_postpone_association_work(wlan_private *priv)
 {
-	if (priv->adapter->SurpriseRemoved)
+	if (priv->adapter->surpriseremoved)
 		return;
 	cancel_delayed_work(&priv->assoc_work);
 	queue_delayed_work(priv->assoc_thread, &priv->assoc_work, ASSOC_DELAY);

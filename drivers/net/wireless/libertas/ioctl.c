@@ -30,42 +30,42 @@
 static int SetRxAntenna(wlan_private * priv, int Mode)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if (Mode != RF_ANTENNA_1 && Mode != RF_ANTENNA_2
 	    && Mode != RF_ANTENNA_AUTO) {
 		return -EINVAL;
 	}
 
-	Adapter->Rxantennamode = Mode;
+	adapter->Rxantennamode = Mode;
 
-	lbs_pr_debug(1, "SET RX Antenna Mode to 0x%04x\n", Adapter->Rxantennamode);
+	lbs_pr_debug(1, "SET RX Antenna Mode to 0x%04x\n", adapter->Rxantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_SET_RX,
 				    cmd_option_waitforrsp, 0,
-				    &Adapter->Rxantennamode);
+				    &adapter->Rxantennamode);
 	return ret;
 }
 
 static int SetTxAntenna(wlan_private * priv, int Mode)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if ((Mode != RF_ANTENNA_1) && (Mode != RF_ANTENNA_2)
 	    && (Mode != RF_ANTENNA_AUTO)) {
 		return -EINVAL;
 	}
 
-	Adapter->Txantennamode = Mode;
+	adapter->Txantennamode = Mode;
 
-	lbs_pr_debug(1, "SET TX Antenna Mode to 0x%04x\n", Adapter->Txantennamode);
+	lbs_pr_debug(1, "SET TX Antenna Mode to 0x%04x\n", adapter->Txantennamode);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_SET_TX,
 				    cmd_option_waitforrsp, 0,
-				    &Adapter->Txantennamode);
+				    &adapter->Txantennamode);
 
 	return ret;
 }
@@ -73,11 +73,11 @@ static int SetTxAntenna(wlan_private * priv, int Mode)
 static int GetRxAntenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	Adapter->Rxantennamode = 0;
+	adapter->Rxantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_GET_RX,
@@ -88,19 +88,19 @@ static int GetRxAntenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Rx Antenna Mode:0x%04x\n", Adapter->Rxantennamode);
+	lbs_pr_debug(1, "Get Rx Antenna Mode:0x%04x\n", adapter->Rxantennamode);
 
-	return sprintf(buf, "0x%04x", Adapter->Rxantennamode) + 1;
+	return sprintf(buf, "0x%04x", adapter->Rxantennamode) + 1;
 }
 
 static int GetTxAntenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	// clear it, so we will know if the value
 	// returned below is correct or not.
-	Adapter->Txantennamode = 0;
+	adapter->Txantennamode = 0;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_antenna,
 				    HostCmd_ACT_GET_TX,
@@ -111,9 +111,9 @@ static int GetTxAntenna(wlan_private * priv, char *buf)
 		return ret;
 	}
 
-	lbs_pr_debug(1, "Get Tx Antenna Mode:0x%04x\n", Adapter->Txantennamode);
+	lbs_pr_debug(1, "Get Tx Antenna Mode:0x%04x\n", adapter->Txantennamode);
 
-	return sprintf(buf, "0x%04x", Adapter->Txantennamode) + 1;
+	return sprintf(buf, "0x%04x", adapter->Txantennamode) + 1;
 }
 
 static int wlan_set_region(wlan_private * priv, u16 region_code)
@@ -153,13 +153,13 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
  */
 static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data;
 	ENTER();
 
 	if ((int)wrq->u.data.length == 0) {
 		if (copy_to_user
-		    (wrq->u.data.pointer, &Adapter->PktTxCtrl, sizeof(u32))) {
+		    (wrq->u.data.pointer, &adapter->PktTxCtrl, sizeof(u32))) {
 			lbs_pr_alert("copy_to_user failed!\n");
 			return -EFAULT;
 		}
@@ -173,7 +173,7 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		Adapter->PktTxCtrl = (u32) data;
+		adapter->PktTxCtrl = (u32) data;
 	}
 
 	wrq->u.data.length = 1;
@@ -191,12 +191,12 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
  */
 static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data;
 	ENTER();
 
 	if ((int)wrq->u.data.length == 0) {
-		data = Adapter->nullpktinterval;
+		data = adapter->nullpktinterval;
 
 		if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) {
 			lbs_pr_alert( "copy_to_user failed!\n");
@@ -212,7 +212,7 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		Adapter->nullpktinterval = data;
+		adapter->nullpktinterval = data;
 	}
 
 	wrq->u.data.length = 1;
@@ -223,11 +223,11 @@ static int wlan_null_pkt_interval(wlan_private * priv, struct iwreq *wrq)
 
 static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data[2];
 	ENTER();
-	data[0] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
-	data[1] = Adapter->rxpd_rate;
+	data[0] = adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
+	data[1] = adapter->rxpd_rate;
 	if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 		lbs_pr_debug(1, "Copy to user failed\n");
 		return -EFAULT;
@@ -240,7 +240,7 @@ static int wlan_get_rxinfo(wlan_private * priv, struct iwreq *wrq)
 static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data[4];
 
 	ENTER();
@@ -251,7 +251,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 	}
 	if ((wrq->u.data.length == 0) || (data[0] == 0) || (data[0] == 1)) {
-		if (Adapter->MediaConnectStatus == libertas_connected) {
+		if (adapter->connect_status == libertas_connected) {
 			ret = libertas_prepare_and_send_command(priv,
 						    cmd_802_11_rssi,
 						    0,
@@ -266,30 +266,30 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 	}
 
 	if (wrq->u.data.length == 0) {
-		data[0] = Adapter->SNR[TYPE_BEACON][TYPE_NOAVG];
-		data[1] = Adapter->SNR[TYPE_BEACON][TYPE_AVG];
-		data[2] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
-		data[3] = Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
+		data[0] = adapter->SNR[TYPE_BEACON][TYPE_NOAVG];
+		data[1] = adapter->SNR[TYPE_BEACON][TYPE_AVG];
+		data[2] = adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
+		data[3] = adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 4))
 			return -EFAULT;
 		wrq->u.data.length = 4;
 	} else if (data[0] == 0) {
-		data[0] = Adapter->SNR[TYPE_BEACON][TYPE_NOAVG];
+		data[0] = adapter->SNR[TYPE_BEACON][TYPE_NOAVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int)))
 			return -EFAULT;
 		wrq->u.data.length = 1;
 	} else if (data[0] == 1) {
-		data[0] = Adapter->SNR[TYPE_BEACON][TYPE_AVG];
+		data[0] = adapter->SNR[TYPE_BEACON][TYPE_AVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int)))
 			return -EFAULT;
 		wrq->u.data.length = 1;
 	} else if (data[0] == 2) {
-		data[0] = Adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
+		data[0] = adapter->SNR[TYPE_RXPD][TYPE_NOAVG];
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int)))
 			return -EFAULT;
 		wrq->u.data.length = 1;
 	} else if (data[0] == 3) {
-		data[0] = Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
+		data[0] = adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int)))
 			return -EFAULT;
 		wrq->u.data.length = 1;
@@ -303,7 +303,7 @@ static int wlan_get_snr(wlan_private * priv, struct iwreq *wrq)
 static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 {
 	int data;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if (wrq->u.data.length > 0) {
 		if (copy_from_user(&data, wrq->u.data.pointer, sizeof(int)))
@@ -313,9 +313,9 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 		if ((data > MRVDRV_MAX_BEACON_INTERVAL)
 		    || (data < MRVDRV_MIN_BEACON_INTERVAL))
 			return -ENOTSUPP;
-		Adapter->beaconperiod = data;
+		adapter->beaconperiod = data;
 	}
-	data = Adapter->beaconperiod;
+	data = adapter->beaconperiod;
 	if (copy_to_user(wrq->u.data.pointer, &data, sizeof(int))) 
 		return -EFAULT;
 
@@ -327,7 +327,7 @@ static int wlan_beacon_interval(wlan_private * priv, struct iwreq *wrq)
 static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int temp;
 	int data = 0;
 	int *val;
@@ -348,20 +348,20 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 	switch (data) {
 	case 0:
 
-		temp = CAL_RSSI(Adapter->SNR[TYPE_BEACON][TYPE_NOAVG],
-				Adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
+		temp = CAL_RSSI(adapter->SNR[TYPE_BEACON][TYPE_NOAVG],
+				adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 		break;
 	case 1:
-		temp = CAL_RSSI(Adapter->SNR[TYPE_BEACON][TYPE_AVG],
-				Adapter->NF[TYPE_BEACON][TYPE_AVG]);
+		temp = CAL_RSSI(adapter->SNR[TYPE_BEACON][TYPE_AVG],
+				adapter->NF[TYPE_BEACON][TYPE_AVG]);
 		break;
 	case 2:
-		temp = CAL_RSSI(Adapter->SNR[TYPE_RXPD][TYPE_NOAVG],
-				Adapter->NF[TYPE_RXPD][TYPE_NOAVG]);
+		temp = CAL_RSSI(adapter->SNR[TYPE_RXPD][TYPE_NOAVG],
+				adapter->NF[TYPE_RXPD][TYPE_NOAVG]);
 		break;
 	case 3:
-		temp = CAL_RSSI(Adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
-				Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
+		temp = CAL_RSSI(adapter->SNR[TYPE_RXPD][TYPE_AVG] / AVG_SCALE,
+				adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE);
 		break;
 	default:
 		return -ENOTSUPP;
@@ -376,7 +376,7 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 {
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int temp;
 	int data = 0;
 	int *val;
@@ -396,16 +396,16 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 
 	switch (data) {
 	case 0:
-		temp = Adapter->NF[TYPE_BEACON][TYPE_NOAVG];
+		temp = adapter->NF[TYPE_BEACON][TYPE_NOAVG];
 		break;
 	case 1:
-		temp = Adapter->NF[TYPE_BEACON][TYPE_AVG];
+		temp = adapter->NF[TYPE_BEACON][TYPE_AVG];
 		break;
 	case 2:
-		temp = Adapter->NF[TYPE_RXPD][TYPE_NOAVG];
+		temp = adapter->NF[TYPE_RXPD][TYPE_NOAVG];
 		break;
 	case 3:
-		temp = Adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
+		temp = adapter->NF[TYPE_RXPD][TYPE_AVG] / AVG_SCALE;
 		break;
 	default:
 		return -ENOTSUPP;
@@ -421,11 +421,11 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 
 static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int *pdata;
 	struct iwreq *wrq = (struct iwreq *)req;
 	int ret = 0;
-	Adapter->txrate = 0;
+	adapter->txrate = 0;
 	lbs_pr_debug(1, "wlan_get_txrate_ioctl\n");
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_tx_rate_query,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
@@ -434,21 +434,21 @@ static int wlan_get_txrate_ioctl(wlan_private * priv, struct ifreq *req)
 		return ret;
 
 	pdata = (int *)wrq->u.name;
-	*pdata = (int)Adapter->txrate;
+	*pdata = (int)adapter->txrate;
 	return 0;
 }
 
 static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	char status[64];
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	memset(status, 0, sizeof(status));
 
-	switch (Adapter->InfrastructureMode) {
+	switch (adapter->InfrastructureMode) {
 	case wlan802_11ibss:
-		if (Adapter->MediaConnectStatus == libertas_connected) {
-			if (Adapter->AdhocCreate)
+		if (adapter->connect_status == libertas_connected) {
+			if (adapter->AdhocCreate)
 				memcpy(&status, "AdhocStarted", sizeof(status));
 			else
 				memcpy(&status, "AdhocJoined", sizeof(status));
@@ -464,7 +464,7 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 		break;
 	}
 
-	lbs_pr_debug(1, "Status = %s\n", status);
+	lbs_pr_debug(1, "status = %s\n", status);
 	wrq->u.data.length = strlen(status) + 1;
 
 	if (wrq->u.data.pointer) {
@@ -486,44 +486,44 @@ static int wlan_get_adhoc_status_ioctl(wlan_private * priv, struct iwreq *wrq)
 static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
 
 	ENTER();
 
 	if (wrq->u.data.length) {
-		if (wrq->u.data.length > sizeof(Adapter->wpa_ie)) {
+		if (wrq->u.data.length > sizeof(adapter->wpa_ie)) {
 			lbs_pr_debug(1, "failed to copy WPA IE, too big \n");
 			return -EFAULT;
 		}
-		if (copy_from_user(Adapter->wpa_ie, wrq->u.data.pointer,
+		if (copy_from_user(adapter->wpa_ie, wrq->u.data.pointer,
 				   wrq->u.data.length)) {
 			lbs_pr_debug(1, "failed to copy WPA IE \n");
 			return -EFAULT;
 		}
-		Adapter->wpa_ie_len = wrq->u.data.length;
-		lbs_pr_debug(1, "Set wpa_ie_len=%d IE=%#x\n", Adapter->wpa_ie_len,
-		       Adapter->wpa_ie[0]);
-		lbs_dbg_hex("wpa_ie", Adapter->wpa_ie, Adapter->wpa_ie_len);
-		if (Adapter->wpa_ie[0] == WPA_IE)
-			Adapter->SecInfo.WPAenabled = 1;
-		else if (Adapter->wpa_ie[0] == WPA2_IE)
-			Adapter->SecInfo.WPA2enabled = 1;
+		adapter->wpa_ie_len = wrq->u.data.length;
+		lbs_pr_debug(1, "Set wpa_ie_len=%d IE=%#x\n", adapter->wpa_ie_len,
+		       adapter->wpa_ie[0]);
+		lbs_dbg_hex("wpa_ie", adapter->wpa_ie, adapter->wpa_ie_len);
+		if (adapter->wpa_ie[0] == WPA_IE)
+			adapter->secinfo.WPAenabled = 1;
+		else if (adapter->wpa_ie[0] == WPA2_IE)
+			adapter->secinfo.WPA2enabled = 1;
 		else {
-			Adapter->SecInfo.WPAenabled = 0;
-			Adapter->SecInfo.WPA2enabled = 0;
+			adapter->secinfo.WPAenabled = 0;
+			adapter->secinfo.WPA2enabled = 0;
 		}
 	} else {
-		memset(Adapter->wpa_ie, 0, sizeof(Adapter->wpa_ie));
-		Adapter->wpa_ie_len = wrq->u.data.length;
+		memset(adapter->wpa_ie, 0, sizeof(adapter->wpa_ie));
+		adapter->wpa_ie_len = wrq->u.data.length;
 		lbs_pr_debug(1, "Reset wpa_ie_len=%d IE=%#x\n",
-		       Adapter->wpa_ie_len, Adapter->wpa_ie[0]);
-		Adapter->SecInfo.WPAenabled = 0;
-		Adapter->SecInfo.WPA2enabled = 0;
+		       adapter->wpa_ie_len, adapter->wpa_ie[0]);
+		adapter->secinfo.WPAenabled = 0;
+		adapter->secinfo.WPA2enabled = 0;
 	}
 
 	// enable/disable RSN in firmware if WPA is enabled/disabled
-	// depending on variable Adapter->SecInfo.WPAenabled is set or not
+	// depending on variable adapter->secinfo.WPAenabled is set or not
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_enable_rsn,
 				    HostCmd_ACT_SET, cmd_option_waitforrsp,
 				    0, NULL);
@@ -541,12 +541,12 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	int data;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int *val;
 
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 	lbs_pr_debug(1, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
-	Adapter->Prescan = data;
+	adapter->Prescan = data;
 
 	val = (int *)wrq->u.name;
 	*val = data;
@@ -587,7 +587,7 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	int alg;
 	struct iwreq *wrq = (struct iwreq *)req;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if (wrq->u.data.flags == 0) {
 		//from iwpriv subcmd
@@ -604,15 +604,15 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	switch (alg) {
 	case AUTH_ALG_SHARED_KEY:
-		Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeshared;
+		adapter->secinfo.AuthenticationMode = wlan802_11authmodeshared;
 		break;
 	case AUTH_ALG_NETWORK_EAP:
-		Adapter->SecInfo.AuthenticationMode =
+		adapter->secinfo.AuthenticationMode =
 		    wlan802_11authmodenetworkEAP;
 		break;
 	case AUTH_ALG_OPEN_SYSTEM:
 	default:
-		Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeopen;
+		adapter->secinfo.AuthenticationMode = wlan802_11authmodeopen;
 		break;
 	}
 	return 0;
@@ -640,7 +640,7 @@ static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 	lbs_pr_debug(1, "802.1x auth alg is %#x\n", alg);
-	priv->adapter->SecInfo.Auth1XAlg = alg;
+	priv->adapter->secinfo.Auth1XAlg = alg;
 	return 0;
 }
 
@@ -662,7 +662,7 @@ static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 	lbs_pr_debug(1, "encryption mode is %#x\n", mode);
-	priv->adapter->SecInfo.EncryptionMode = mode;
+	priv->adapter->secinfo.EncryptionMode = mode;
 
 	LEAVE();
 	return 0;
@@ -846,7 +846,7 @@ static int wlan_get_tsf_ioctl(wlan_private * priv, struct iwreq *wrq)
 static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 {
 	int ret;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data[2];
 
 	memset(data, 0, sizeof(data));
@@ -856,8 +856,8 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 					    cmd_802_11_rate_adapt_rateset,
 					    HostCmd_ACT_GET,
 					    cmd_option_waitforrsp, 0, NULL);
-		data[0] = Adapter->enablehwauto;
-		data[1] = Adapter->Ratebitmap;
+		data[0] = adapter->enablehwauto;
+		data[1] = adapter->Ratebitmap;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			return -EFAULT;
@@ -875,8 +875,8 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		Adapter->enablehwauto = data[0];
-		Adapter->Ratebitmap = data[1];
+		adapter->enablehwauto = data[0];
+		adapter->Ratebitmap = data[1];
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_rate_adapt_rateset,
 					    HostCmd_ACT_SET,
@@ -938,7 +938,7 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
 	int ret;
 	char buf[GETLOG_BUFSIZE - 1];
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	lbs_pr_debug(1, " GET STATS\n");
 
@@ -955,19 +955,19 @@ static int wlan_do_getlog_ioctl(wlan_private * priv, struct iwreq *wrq)
 			"rtssuccess %u rtsfailure %u ackfailure %u\n"
 			"rxfrag %u mcastrxframe %u fcserror %u "
 			"txframe %u wepundecryptable %u ",
-			Adapter->logmsg.mcasttxframe,
-			Adapter->logmsg.failed,
-			Adapter->logmsg.retry,
-			Adapter->logmsg.multiretry,
-			Adapter->logmsg.framedup,
-			Adapter->logmsg.rtssuccess,
-			Adapter->logmsg.rtsfailure,
-			Adapter->logmsg.ackfailure,
-			Adapter->logmsg.rxfrag,
-			Adapter->logmsg.mcastrxframe,
-			Adapter->logmsg.fcserror,
-			Adapter->logmsg.txframe,
-			Adapter->logmsg.wepundecryptable);
+			adapter->logmsg.mcasttxframe,
+			adapter->logmsg.failed,
+			adapter->logmsg.retry,
+			adapter->logmsg.multiretry,
+			adapter->logmsg.framedup,
+			adapter->logmsg.rtssuccess,
+			adapter->logmsg.rtsfailure,
+			adapter->logmsg.ackfailure,
+			adapter->logmsg.rxfrag,
+			adapter->logmsg.mcastrxframe,
+			adapter->logmsg.fcserror,
+			adapter->logmsg.txframe,
+			adapter->logmsg.wepundecryptable);
 		wrq->u.data.length = strlen(buf) + 1;
 		if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
@@ -984,7 +984,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 	u8 *option[] = { "active", "passive", "get", };
 	int i, max_options = (sizeof(option) / sizeof(option[0]));
 	int ret = 0;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	if (priv->adapter->enable11d) {
 		lbs_pr_debug(1, "11D: Cannot set scantype when 11D enabled\n");
@@ -1008,16 +1008,16 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	switch (i) {
 	case 0:
-		Adapter->Scantype = HostCmd_SCAN_TYPE_ACTIVE;
+		adapter->scantype = HostCmd_SCAN_TYPE_ACTIVE;
 		break;
 	case 1:
-		Adapter->Scantype = HostCmd_SCAN_TYPE_PASSIVE;
+		adapter->scantype = HostCmd_SCAN_TYPE_PASSIVE;
 		break;
 	case 2:
-		wrq->u.data.length = strlen(option[Adapter->Scantype]) + 1;
+		wrq->u.data.length = strlen(option[adapter->scantype]) + 1;
 
 		if (copy_to_user(wrq->u.data.pointer,
-				 option[Adapter->Scantype],
+				 option[adapter->scantype],
 				 wrq->u.data.length)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			ret = -EFAULT;
@@ -1035,7 +1035,7 @@ static int wlan_scan_type_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	u8 buf[12];
 	u8 *option[] = { "bss", "ibss", "any", "get" };
 	int i, max_options = (sizeof(option) / sizeof(option[0]));
@@ -1063,25 +1063,25 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
 	switch (i) {
 
 	case 0:
-		Adapter->ScanMode = HostCmd_BSS_TYPE_BSS;
+		adapter->scanmode = HostCmd_BSS_TYPE_BSS;
 		break;
 	case 1:
-		Adapter->ScanMode = HostCmd_BSS_TYPE_IBSS;
+		adapter->scanmode = HostCmd_BSS_TYPE_IBSS;
 		break;
 	case 2:
-		Adapter->ScanMode = HostCmd_BSS_TYPE_ANY;
+		adapter->scanmode = HostCmd_BSS_TYPE_ANY;
 		break;
 	case 3:
 
-		wrq->u.data.length = strlen(option[Adapter->ScanMode - 1]) + 1;
+		wrq->u.data.length = strlen(option[adapter->scanmode - 1]) + 1;
 
 		lbs_pr_debug(1, "Get Scan Mode Option = %s\n",
-		       option[Adapter->ScanMode - 1]);
+		       option[adapter->scanmode - 1]);
 
 		lbs_pr_debug(1, "Scan Mode length %d\n", wrq->u.data.length);
 
 		if (copy_to_user(wrq->u.data.pointer,
-				 option[Adapter->ScanMode - 1],
+				 option[adapter->scanmode - 1],
 				 wrq->u.data.length)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			ret = -EFAULT;
@@ -1110,7 +1110,7 @@ static int wlan_scan_mode_ioctl(wlan_private * priv, struct iwreq *wrq)
  */
 static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int data, data1;
 	int *val;
 
@@ -1119,17 +1119,17 @@ static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 	data1 = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 	switch (data1) {
 	case 0:
-		Adapter->adhoc_grate_enabled = 0;
+		adapter->adhoc_grate_enabled = 0;
 		break;
 	case 1:
-		Adapter->adhoc_grate_enabled = 1;
+		adapter->adhoc_grate_enabled = 1;
 		break;
 	case 2:
 		break;
 	default:
 		return -EINVAL;
 	}
-	data = Adapter->adhoc_grate_enabled;
+	data = adapter->adhoc_grate_enabled;
 	val = (int *)wrq->u.name;
 	*val = data;
 	LEAVE();
@@ -1891,7 +1891,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	int *pdata;
 	int ret = 0;
 	wlan_private *priv = dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	ENTER();
@@ -1975,7 +1975,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				int data;
 				lbs_pr_debug(1, "Get locallisteninterval value\n");
 #define GET_ONE_INT	1
-				data = Adapter->locallisteninterval;
+				data = adapter->locallisteninterval;
 				if (copy_to_user(wrq->u.data.pointer,
 						 &data, sizeof(int))) {
 					lbs_pr_debug(1, "Copy to user failed\n");
@@ -1998,7 +1998,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 					lbs_pr_debug(1, "Exceeds U16 value\n");
 					return -EINVAL;
 				}
-				Adapter->locallisteninterval = data;
+				adapter->locallisteninterval = data;
 			}
 			break;
 		case WLAN_TXCONTROL:
@@ -2034,28 +2034,28 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = SetTxAntenna(priv, idata);
 			break;
 		case WLAN_SET_ATIM_WINDOW:
-			Adapter->AtimWindow =
+			adapter->AtimWindow =
 			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			Adapter->AtimWindow = min_t(__u16, Adapter->AtimWindow, 50);
+			adapter->AtimWindow = min_t(__u16, adapter->AtimWindow, 50);
 			break;
 		case WLANSETBCNAVG:
-			Adapter->bcn_avg_factor =
+			adapter->bcn_avg_factor =
 			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			if (Adapter->bcn_avg_factor == 0)
-				Adapter->bcn_avg_factor =
+			if (adapter->bcn_avg_factor == 0)
+				adapter->bcn_avg_factor =
 				    DEFAULT_BCN_AVG_FACTOR;
-			if (Adapter->bcn_avg_factor > DEFAULT_BCN_AVG_FACTOR)
-				Adapter->bcn_avg_factor =
+			if (adapter->bcn_avg_factor > DEFAULT_BCN_AVG_FACTOR)
+				adapter->bcn_avg_factor =
 				    DEFAULT_BCN_AVG_FACTOR;
 			break;
 		case WLANSETDATAAVG:
-			Adapter->data_avg_factor =
+			adapter->data_avg_factor =
 			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			if (Adapter->data_avg_factor == 0)
-				Adapter->data_avg_factor =
+			if (adapter->data_avg_factor == 0)
+				adapter->data_avg_factor =
 				    DEFAULT_DATA_AVG_FACTOR;
-			if (Adapter->data_avg_factor > DEFAULT_DATA_AVG_FACTOR)
-				Adapter->data_avg_factor =
+			if (adapter->data_avg_factor > DEFAULT_DATA_AVG_FACTOR)
+				adapter->data_avg_factor =
 				    DEFAULT_DATA_AVG_FACTOR;
 			break;
 		case WLANSETREGION:
@@ -2065,7 +2065,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		case WLAN_SET_LISTEN_INTERVAL:
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			Adapter->listeninterval = (u16) idata;
+			adapter->listeninterval = (u16) idata;
 			break;
 
 		case WLAN_SET_MULTIPLE_DTIM:
@@ -2174,34 +2174,34 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch ((int)req->ifr_data) {
 		case WLANGETBCNAVG:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->bcn_avg_factor;
+			*pdata = (int)adapter->bcn_avg_factor;
 			break;
 
 		case WLANGETREGION:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->regioncode;
+			*pdata = (int)adapter->regioncode;
 			break;
 
 		case WLAN_GET_LISTEN_INTERVAL:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->listeninterval;
+			*pdata = (int)adapter->listeninterval;
 			break;
 
 		case WLAN_GET_LINKMODE:
-			req->ifr_data = (char *)((u32) Adapter->linkmode);
+			req->ifr_data = (char *)((u32) adapter->linkmode);
 			break;
 
 		case WLAN_GET_RADIOMODE:
-			req->ifr_data = (char *)((u32) Adapter->radiomode);
+			req->ifr_data = (char *)((u32) adapter->radiomode);
 			break;
 
 		case WLAN_GET_DEBUGMODE:
-			req->ifr_data = (char *)((u32) Adapter->debugmode);
+			req->ifr_data = (char *)((u32) adapter->debugmode);
 			break;
 
 		case WLAN_GET_MULTIPLE_DTIM:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)Adapter->multipledtim;
+			*pdata = (int)adapter->multipledtim;
 			break;
 		case WLAN_GET_TX_RATE:
 			ret = wlan_get_txrate_ioctl(priv, req);
@@ -2401,9 +2401,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 						return -EFAULT;
 					}
 
-					Adapter->ScanProbes = data;
+					adapter->scanprobes = data;
 				} else {
-					data = Adapter->ScanProbes;
+					data = adapter->scanprobes;
 					if (copy_to_user
 					    (wrq->u.data.pointer, &data,
 					     sizeof(int))) {

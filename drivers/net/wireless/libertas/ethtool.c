@@ -47,7 +47,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
                                   struct ethtool_eeprom *eeprom, u8 * bytes)
 {
 	wlan_private *priv = (wlan_private *) dev->priv;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct wlan_ioctl_regrdwr regctrl;
 	char *ptr;
 	int ret;
@@ -61,11 +61,11 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 
 //      mutex_lock(&priv->mutex);
 
-	Adapter->pRdeeprom =
+	adapter->pRdeeprom =
 		    (char *)kmalloc(eeprom->len+sizeof(regctrl), GFP_KERNEL);
-	if (!Adapter->pRdeeprom)
+	if (!adapter->pRdeeprom)
 		return -ENOMEM;
-	memcpy(Adapter->pRdeeprom, &regctrl, sizeof(regctrl));
+	memcpy(adapter->pRdeeprom, &regctrl, sizeof(regctrl));
 
 	/* +14 is for action, offset, and NOB in
 	 * response */
@@ -79,15 +79,15 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 				    &regctrl);
 
 	if (ret) {
-		if (Adapter->pRdeeprom)
-			kfree(Adapter->pRdeeprom);
+		if (adapter->pRdeeprom)
+			kfree(adapter->pRdeeprom);
 		LEAVE();
 			return ret;
 	}
 
 	mdelay(10);
 
-	ptr = (char *)Adapter->pRdeeprom;
+	ptr = (char *)adapter->pRdeeprom;
 
 	/* skip the command header, but include the "value" u32 variable */
 	ptr = ptr + sizeof(struct wlan_ioctl_regrdwr) - 4;
@@ -97,8 +97,8 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 	 */
 	memcpy(bytes, ptr, eeprom->len);
 
-	if (Adapter->pRdeeprom)
-		kfree(Adapter->pRdeeprom);
+	if (adapter->pRdeeprom)
+		kfree(adapter->pRdeeprom);
 //	mutex_unlock(&priv->mutex);
 
         return 0;

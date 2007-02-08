@@ -198,7 +198,7 @@ struct cmd_ds_802_11_scan {
 	u8 BSSID[ETH_ALEN];
 	u8 tlvbuffer[1];
 #if 0
-	MrvlIEtypes_SsIdParamSet_t SsIdParamSet;
+	MrvlIEtypes_ssidParamSet_t ssidParamSet;
 	MrvlIEtypes_ChanListParamSet_t ChanListParamSet;
 	MrvlIEtypes_RatesParamSet_t OpRateSet;
 #endif
@@ -256,7 +256,7 @@ struct cmd_ds_802_11_associate {
 	u8 dtimperiod;
 
 #if 0
-	MrvlIEtypes_SsIdParamSet_t SsIdParamSet;
+	MrvlIEtypes_ssidParamSet_t ssidParamSet;
 	MrvlIEtypes_phyparamset_t phyparamset;
 	MrvlIEtypes_ssparamset_t ssparamset;
 	MrvlIEtypes_RatesParamSet_t RatesParamSet;

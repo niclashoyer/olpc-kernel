@@ -9,7 +9,7 @@
 
 #include "defs.h"
 
-/** INT Status Bit Definition*/
+/** INT status Bit Definition*/
 #define HIS_CmdDnLdRdy			0x01
 #define HIS_CardEvent			0x02
 #define HIS_CmdUpLdRdy			0x04

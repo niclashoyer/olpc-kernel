@@ -99,7 +99,7 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 #define MRVDRV_MAX_BEACON_INTERVAL		1000
 #define MRVDRV_BEACON_INTERVAL			100
 
-/** TxPD Status */
+/** TxPD status */
 
 /*	Station firmware use TxPD status field to report final Tx transmit
 *	result, Bit masks are used to present combined situations.
@@ -115,11 +115,11 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 #define TxPD_CONTROL_WDS_FRAME (1<<17)
 #define TxPD_MESH_FRAME TxPD_CONTROL_WDS_FRAME
 
-/** RxPD Status */
+/** RxPD status */
 
 #define MRVDRV_RXPD_STATUS_OK                0x0001
 
-/** RxPD Status - Received packet types */
+/** RxPD status - Received packet types */
 /** Rx mesh flag */
 /* Currently we are using normal WDS flag as mesh flag.
  * TODO: change to proper mesh flag when MAC understands it.

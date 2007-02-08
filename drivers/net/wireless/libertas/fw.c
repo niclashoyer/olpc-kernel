@@ -141,31 +141,31 @@ done:
 static int wlan_allocate_adapter(wlan_private * priv)
 {
 	u32 ulbufsize;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
-	struct bss_descriptor *pTempScanTable;
+	struct bss_descriptor *pTempscantable;
 
 	/* Allocate buffer to store the BSSID list */
 	ulbufsize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
-	if (!(pTempScanTable = kmalloc(ulbufsize, GFP_KERNEL))) {
+	if (!(pTempscantable = kmalloc(ulbufsize, GFP_KERNEL))) {
 		libertas_free_adapter(priv);
 		return -1;
 	}
 
-	Adapter->ScanTable = pTempScanTable;
-	memset(Adapter->ScanTable, 0, ulbufsize);
+	adapter->scantable = pTempscantable;
+	memset(adapter->scantable, 0, ulbufsize);
 
 	/* Allocate the command buffers */
 	libertas_allocate_cmd_buffer(priv);
 
-	memset(&Adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->libertas_ps_confirm_sleep.seqnum = cpu_to_le16(++Adapter->seqnum);
-	Adapter->libertas_ps_confirm_sleep.command =
+	memset(&adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
+	adapter->libertas_ps_confirm_sleep.seqnum = cpu_to_le16(++adapter->seqnum);
+	adapter->libertas_ps_confirm_sleep.command =
 	    cpu_to_le16(cmd_802_11_ps_mode);
-	Adapter->libertas_ps_confirm_sleep.size =
+	adapter->libertas_ps_confirm_sleep.size =
 	    cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->libertas_ps_confirm_sleep.result = 0;
-	Adapter->libertas_ps_confirm_sleep.action =
+	adapter->libertas_ps_confirm_sleep.result = 0;
+	adapter->libertas_ps_confirm_sleep.action =
 	    cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
 	return 0;
@@ -173,89 +173,89 @@ static int wlan_allocate_adapter(wlan_private * priv)
 
 static void wlan_init_adapter(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	int i;
 
-	Adapter->ScanProbes = 0;
+	adapter->scanprobes = 0;
 
-	Adapter->bcn_avg_factor = DEFAULT_BCN_AVG_FACTOR;
-	Adapter->data_avg_factor = DEFAULT_DATA_AVG_FACTOR;
+	adapter->bcn_avg_factor = DEFAULT_BCN_AVG_FACTOR;
+	adapter->data_avg_factor = DEFAULT_DATA_AVG_FACTOR;
 
 	/* ATIM params */
-	Adapter->AtimWindow = 0;
+	adapter->AtimWindow = 0;
 
-	Adapter->MediaConnectStatus = libertas_disconnected;
-	memset(Adapter->current_addr, 0xff, ETH_ALEN);
+	adapter->connect_status = libertas_disconnected;
+	memset(adapter->current_addr, 0xff, ETH_ALEN);
 
 	/* scan type */
-	Adapter->Scantype = HostCmd_SCAN_TYPE_ACTIVE;
+	adapter->scantype = HostCmd_SCAN_TYPE_ACTIVE;
 
 	/* scan mode */
-	Adapter->ScanMode = HostCmd_BSS_TYPE_ANY;
+	adapter->scanmode = HostCmd_BSS_TYPE_ANY;
 
 	/* 802.11 specific */
-	Adapter->SecInfo.WEPStatus = wlan802_11WEPdisabled;
-	for (i = 0; i < sizeof(Adapter->wep_keys) / sizeof(Adapter->wep_keys[0]);
+	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
+	for (i = 0; i < sizeof(adapter->wep_keys) / sizeof(adapter->wep_keys[0]);
 	     i++)
-		memset(&Adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
-	Adapter->wep_tx_keyidx = 0;
-	Adapter->SecInfo.WEPStatus = wlan802_11WEPdisabled;
-	Adapter->SecInfo.AuthenticationMode = wlan802_11authmodeopen;
-	Adapter->SecInfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
-	Adapter->SecInfo.EncryptionMode = CIPHER_NONE;
-	Adapter->InfrastructureMode = wlan802_11infrastructure;
+		memset(&adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
+	adapter->wep_tx_keyidx = 0;
+	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
+	adapter->secinfo.AuthenticationMode = wlan802_11authmodeopen;
+	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
+	adapter->secinfo.EncryptionMode = CIPHER_NONE;
+	adapter->InfrastructureMode = wlan802_11infrastructure;
 
-	Adapter->assoc_req = NULL;
+	adapter->assoc_req = NULL;
 
-	Adapter->NumInScanTable = 0;
-	Adapter->pAttemptedBSSDesc = NULL;
-	mutex_init(&Adapter->lock);
+	adapter->numinscantable = 0;
+	adapter->pAttemptedBSSDesc = NULL;
+	mutex_init(&adapter->lock);
 
-	Adapter->Prescan = 1;
+	adapter->Prescan = 1;
 
-	memset(&Adapter->CurBssParams, 0, sizeof(Adapter->CurBssParams));
+	memset(&adapter->curbssparams, 0, sizeof(adapter->curbssparams));
 
 	/* PnP and power profile */
-	Adapter->SurpriseRemoved = 0;
+	adapter->surpriseremoved = 0;
 
-	Adapter->CurrentPacketFilter =
+	adapter->CurrentPacketFilter =
 	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
-	Adapter->RadioOn = RADIO_ON;
-	Adapter->TxAntenna = RF_ANTENNA_2;
-	Adapter->RxAntenna = RF_ANTENNA_AUTO;
+	adapter->RadioOn = RADIO_ON;
+	adapter->TxAntenna = RF_ANTENNA_2;
+	adapter->RxAntenna = RF_ANTENNA_AUTO;
 
-	Adapter->Is_datarate_Auto = 1;
-	Adapter->beaconperiod = MRVDRV_BEACON_INTERVAL;
+	adapter->Is_datarate_Auto = 1;
+	adapter->beaconperiod = MRVDRV_BEACON_INTERVAL;
 
 	// set default value of capInfo.
 #define SHORT_PREAMBLE_ALLOWED		1
-	memset(&Adapter->capInfo, 0, sizeof(Adapter->capInfo));
-	Adapter->capInfo.ShortPreamble = SHORT_PREAMBLE_ALLOWED;
+	memset(&adapter->capInfo, 0, sizeof(adapter->capInfo));
+	adapter->capInfo.ShortPreamble = SHORT_PREAMBLE_ALLOWED;
 
-	Adapter->AdhocChannel = DEFAULT_AD_HOC_CHANNEL;
+	adapter->Adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 
-	Adapter->PSMode = wlan802_11powermodecam;
-	Adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
+	adapter->PSMode = wlan802_11powermodecam;
+	adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
 
-	Adapter->listeninterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
+	adapter->listeninterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
 
-	Adapter->PSState = PS_STATE_FULL_POWER;
-	Adapter->NeedToWakeup = 0;
-	Adapter->locallisteninterval = 0;	/* default value in firmware will be used */
+	adapter->PSState = PS_STATE_FULL_POWER;
+	adapter->NeedToWakeup = 0;
+	adapter->locallisteninterval = 0;	/* default value in firmware will be used */
 
-	Adapter->datarate = 0;	// Initially indicate the rate as auto 
+	adapter->datarate = 0;	// Initially indicate the rate as auto 
 
-	Adapter->adhoc_grate_enabled = 0;
+	adapter->adhoc_grate_enabled = 0;
 
-	Adapter->IntCounter = 0;
+	adapter->IntCounter = 0;
 
-	Adapter->CurrentTxSkb = NULL;
-	Adapter->PktTxCtrl = 0;
+	adapter->CurrentTxSkb = NULL;
+	adapter->PktTxCtrl = 0;
 
-	memset(&Adapter->tx_queue_ps, 0, NR_TX_QUEUE*sizeof(struct sk_buff*));
-	Adapter->tx_queue_idx = 0;
-	spin_lock_init(&Adapter->txqueue_lock);
+	memset(&adapter->tx_queue_ps, 0, NR_TX_QUEUE*sizeof(struct sk_buff*));
+	adapter->tx_queue_idx = 0;
+	spin_lock_init(&adapter->txqueue_lock);
 
 	return;
 }
@@ -265,7 +265,7 @@ static void command_timer_fn(unsigned long data);
 int libertas_init_fw(wlan_private * priv)
 {
 	int ret = -1;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
 	ENTER();
 
@@ -277,12 +277,12 @@ int libertas_init_fw(wlan_private * priv)
 	wlan_init_adapter(priv);
 
 	/* init timer etc. */
-	setup_timer(&Adapter->command_timer, command_timer_fn,
+	setup_timer(&adapter->command_timer, command_timer_fn,
 			(unsigned long)priv);
 
 	/* download fimrware etc. */
 	if ((ret = wlan_setup_station_hw(priv)) != 0) {
-		del_timer_sync(&Adapter->command_timer);
+		del_timer_sync(&adapter->command_timer);
 		goto done;
 	}
 
@@ -297,9 +297,9 @@ done:
 
 void libertas_free_adapter(wlan_private * priv)
 {
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 
-	if (!Adapter) {
+	if (!adapter) {
 		lbs_pr_debug(1, "Why double free adapter?:)\n");
 		return;
 	}
@@ -308,18 +308,18 @@ void libertas_free_adapter(wlan_private * priv)
 	libertas_free_cmd_buffer(priv);
 
 	lbs_pr_debug(1, "Free commandTimer\n");
-	del_timer(&Adapter->command_timer);
+	del_timer(&adapter->command_timer);
 
-	lbs_pr_debug(1, "Free ScanTable\n");
-	if (Adapter->ScanTable) {
-		kfree(Adapter->ScanTable);
-		Adapter->ScanTable = NULL;
+	lbs_pr_debug(1, "Free scantable\n");
+	if (adapter->scantable) {
+		kfree(adapter->scantable);
+		adapter->scantable = NULL;
 	}
 
-	lbs_pr_debug(1, "Free Adapter\n");
+	lbs_pr_debug(1, "Free adapter\n");
 
 	/* Free the adapter object itself */
-	kfree(Adapter);
+	kfree(adapter);
 	priv->adapter = NULL;
 }
 
@@ -330,17 +330,17 @@ void libertas_free_adapter(wlan_private * priv)
 static void command_timer_fn(unsigned long data)
 {
 	wlan_private *priv = (wlan_private *)data;
-	wlan_adapter *Adapter = priv->adapter;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pTempNode;
 	struct cmd_ds_command *cmd;
 	unsigned long flags;
 
-	pTempNode = Adapter->cur_cmd;
+	pTempNode = adapter->cur_cmd;
 	cmd = (struct cmd_ds_command *)pTempNode->bufvirtualaddr;
 
 	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->command);
 
-	if (!Adapter->fw_ready)
+	if (!adapter->fw_ready)
 		return;
 
 	if (pTempNode == NULL) {
@@ -348,12 +348,12 @@ static void command_timer_fn(unsigned long data)
 		return;
 	}
 
-	spin_lock_irqsave(&Adapter->driver_lock, flags);
-	Adapter->cur_cmd = NULL;
-	spin_unlock_irqrestore(&Adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
+	adapter->cur_cmd = NULL;
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");
-	libertas_queue_cmd(Adapter, pTempNode, 0);
+	libertas_queue_cmd(adapter, pTempNode, 0);
 
 	wake_up_interruptible(&priv->MainThread.waitQ);
 

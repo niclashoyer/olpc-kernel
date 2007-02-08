@@ -447,14 +447,14 @@ static void if_usb_receive_fwload(struct urb *urb)
 				    "Received valid boot command response\n");
 			return;
 		}
-		if (bootcmdresp.u32MagicNumber != BOOT_CMD_MAGIC_NUMBER) {
+		if (bootcmdresp.u32magicnumber != BOOT_CMD_MAGIC_NUMBER) {
 			lbs_pr_info(
 				"boot cmd response wrong magic number (0x%x)\n",
-				bootcmdresp.u32MagicNumber);
-		} else if (bootcmdresp.u8CMD_Tag != BOOT_CMD_FW_BY_USB) {
+				bootcmdresp.u32magicnumber);
+		} else if (bootcmdresp.u8cmd_tag != BOOT_CMD_FW_BY_USB) {
 			lbs_pr_info(
 				"boot cmd response cmd_tag error (%d)\n",
-				bootcmdresp.u8CMD_Tag);
+				bootcmdresp.u8cmd_tag);
 		} else if (bootcmdresp.u8result != BOOT_CMD_RESP_OK) {
 			lbs_pr_info(
 				"boot cmd response result error (%d)\n",

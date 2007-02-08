@@ -19,11 +19,11 @@
 #define BOOT_CMD_UPDATE_FW     0x04
 #define BOOT_CMD_MAGIC_NUMBER  0x4C56524D   /* M=>0x4D,R=>0x52,V=>0x56,L=>0x4C */
 
-struct BootCMDStr
+struct bootcmdstr
 {
-	u32 u32MagicNumber;
-	u8  u8CMD_Tag;
-	u8  au8Dumy[11];
+	u32 u32magicnumber;
+	u8  u8cmd_tag;
+	u8  au8dumy[11];
 };
 
 #define BOOT_CMD_RESP_OK     0x0001
@@ -31,10 +31,10 @@ struct BootCMDStr
 
 struct BootCMDRespStr
 {
-	u32 u32MagicNumber;
-	u8  u8CMD_Tag;
+	u32 u32magicnumber;
+	u8  u8cmd_tag;
 	u8  u8result;
-	u8  au8Dumy[2];
+	u8  au8dumy[2];
 };
 #endif /* SUPPORT_BOOT_COMMAND */
 

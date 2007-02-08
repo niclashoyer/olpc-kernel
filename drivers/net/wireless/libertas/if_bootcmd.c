@@ -21,18 +21,18 @@
 int if_usb_issue_boot_command(wlan_private *priv, int ivalue)
 {
 	struct usb_card_rec	*cardp = priv->wlan_dev.card;
-	struct BootCMDStr	sBootCMD;
+	struct bootcmdstr	sbootcmd;
 	int i;
 
 	/* Prepare command */
-	sBootCMD.u32MagicNumber = BOOT_CMD_MAGIC_NUMBER;
-	sBootCMD.u8CMD_Tag = ivalue;
+	sbootcmd.u32magicnumber = BOOT_CMD_MAGIC_NUMBER;
+	sbootcmd.u8cmd_tag = ivalue;
 	for (i=0; i<11; i++)
-		sBootCMD.au8Dumy[i]=0x00;
-	memcpy(cardp->bulk_out_buffer, &sBootCMD, sizeof(struct BootCMDStr));
+		sbootcmd.au8dumy[i]=0x00;
+	memcpy(cardp->bulk_out_buffer, &sbootcmd, sizeof(struct bootcmdstr));
 
 	/* Issue command */
-	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct BootCMDStr));
+	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct bootcmdstr));
 
 	return 0;
 }

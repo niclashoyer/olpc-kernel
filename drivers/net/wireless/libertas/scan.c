@@ -353,7 +353,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 							   parsed_region_chan);
 			}
 
-			switch (scanregion->Band) {
+			switch (scanregion->band) {
 			case BAND_B:
 			case BAND_G:
 			default:
@@ -643,7 +643,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 {
 	struct ChanScanParamSet *ptmpchan;
 	struct ChanScanParamSet *pstartchan;
-	u8 scanBand;
+	u8 scanband;
 	int doneearly;
 	int tlvidx;
 	int ret = 0;
@@ -669,7 +669,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 		tlvidx = 0;
 		pchantlvout->header.Len = 0;
-		scanBand = ptmpchan->radiotype;
+		scanband = ptmpchan->radiotype;
 		pstartchan = ptmpchan;
 		doneearly = 0;
 

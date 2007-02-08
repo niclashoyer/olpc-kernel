@@ -58,7 +58,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
-			wake_up_interruptible(&priv->MainThread.waitq);
+			wake_up_interruptible(&priv->mainthread.waitq);
 		if ((adapter->connect_status == libertas_connected))
 			netif_wake_queue(dev);
 	}
@@ -589,11 +589,11 @@ static void if_usb_receive(struct urb *urb)
 		 * data to clear the interrupt */
 		if (!priv->adapter->cur_cmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
-			priv->adapter->hisregcpy &= ~HIS_CmdUpLdRdy;
+			priv->adapter->hisregcpy &= ~his_cmdupldrdy;
 		} else 
 			cmdBuf = priv->adapter->cur_cmd->bufvirtualaddr;
 
-		cardp->usb_int_cause |= HIS_CmdUpLdRdy;
+		cardp->usb_int_cause |= his_cmdupldrdy;
 		priv->wlan_dev.upld_len = (Recvlength - MESSAGE_HEADER_LEN);
 		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
 		       priv->wlan_dev.upld_len);
@@ -618,7 +618,7 @@ static void if_usb_receive(struct urb *urb)
 			break;
 		}
 		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
-		cardp->usb_int_cause |= HIS_CardEvent;
+		cardp->usb_int_cause |= his_cardevent;
 		kfree_skb(skb);
 		libertas_interrupt(priv->wlan_dev.netdev);
 		spin_unlock(&priv->adapter->driver_lock);

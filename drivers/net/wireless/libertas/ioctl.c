@@ -131,7 +131,7 @@ static int wlan_set_region(wlan_private * priv, u16 region_code)
 
 	// if it's unidentified region code
 	if (i >= MRVDRV_MAX_REGION_CODE) {
-		lbs_pr_debug(1, "Region Code not identified\n");
+		lbs_pr_debug(1, "region Code not identified\n");
 		LEAVE();
 		return -1;
 	}
@@ -640,7 +640,7 @@ static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 	lbs_pr_debug(1, "802.1x auth alg is %#x\n", alg);
-	priv->adapter->secinfo.Auth1XAlg = alg;
+	priv->adapter->secinfo.auth1xalg = alg;
 	return 0;
 }
 
@@ -857,7 +857,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 					    HostCmd_ACT_GET,
 					    cmd_option_waitforrsp, 0, NULL);
 		data[0] = adapter->enablehwauto;
-		data[1] = adapter->Ratebitmap;
+		data[1] = adapter->ratebitmap;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 			lbs_pr_debug(1, "Copy to user failed\n");
 			return -EFAULT;
@@ -876,7 +876,7 @@ static int wlan_adapt_rateset(wlan_private * priv, struct iwreq *wrq)
 		}
 
 		adapter->enablehwauto = data[0];
-		adapter->Ratebitmap = data[1];
+		adapter->ratebitmap = data[1];
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_rate_adapt_rateset,
 					    HostCmd_ACT_SET,

@@ -130,7 +130,7 @@
 /** wlan_ioctl_regrdwr */
 struct wlan_ioctl_regrdwr {
 	/** Which register to access */
-	u16 WhichReg;
+	u16 whichreg;
 	/** Read or Write */
 	u16 action;
 	u32 offset;

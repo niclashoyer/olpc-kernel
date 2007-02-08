@@ -201,7 +201,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->wep_tx_keyidx = 0;
 	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
 	adapter->secinfo.authmode = wlan802_11authmodeopen;
-	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
+	adapter->secinfo.auth1xalg = WLAN_1X_AUTH_ALG_NONE;
 	adapter->secinfo.Encryptionmode = CIPHER_NONE;
 	adapter->inframode = wlan802_11infrastructure;
 
@@ -355,7 +355,7 @@ static void command_timer_fn(unsigned long data)
 	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(adapter, ptempnode, 0);
 
-	wake_up_interruptible(&priv->MainThread.waitq);
+	wake_up_interruptible(&priv->mainthread.waitq);
 
 	return;
 }

@@ -77,7 +77,7 @@ struct wlan_scan_cmd_config {
  */
 struct wlan_ioctl_user_scan_chan {
 	u8 channumber;		//!< channel Number to scan
-	u8 radiotype;		//!< Radio type: 'B/G' Band = 0, 'A' Band = 1
+	u8 radiotype;		//!< Radio type: 'B/G' band = 0, 'A' band = 1
 	u8 scantype;		//!< Scan type: Active = 0, Passive = 1
 	u16 scantime;		//!< Scan duration in milliseconds; if 0 default used
 };

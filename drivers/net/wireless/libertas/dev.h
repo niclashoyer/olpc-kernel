@@ -33,19 +33,19 @@ struct chan_freq_power {
 	/** frequency of this channel	*/
 	u32 freq;
 	/** Max allowed Tx power level	*/
-	u16 MaxTxPower;
+	u16 maxtxpower;
 	/** TRUE:channel unsupported;  FLASE:supported*/
-	u8 Unsupported;
+	u8 unsupported;
 };
 
 /** region-band mapping table*/
 struct region_channel {
 	/** TRUE if this entry is valid		     */
 	u8 valid;
-	/** Region code for US, Japan ...	     */
-	u8 Region;
-	/** Band B/G/A, used for BAND_CONFIG cmd	     */
-	u8 Band;
+	/** region code for US, Japan ...	     */
+	u8 region;
+	/** band B/G/A, used for BAND_CONFIG cmd	     */
+	u8 band;
 	/** Actual No. of elements in the array below */
 	u8 nrcfp;
 	/** chan-freq-txpower mapping table*/
@@ -57,7 +57,7 @@ struct wlan_802_11_security {
 	u8 WPA2enabled;
 	enum WLAN_802_11_WEP_STATUS WEPstatus;
 	enum WLAN_802_11_AUTHENTICATION_MODE authmode;
-	enum WLAN_802_1X_AUTH_ALG Auth1XAlg;
+	enum WLAN_802_1X_AUTH_ALG auth1xalg;
 	enum WLAN_802_11_ENCRYPTION_MODE Encryptionmode;
 };
 
@@ -74,7 +74,7 @@ struct current_bss_params {
 	/** channel */
 	u8 channel;
 	/** number of rates supported */
-	int NumOfrates;
+	int numofrates;
 	/** supported rates*/
 	u8 datarates[WLAN_SUPPORTED_RATES];
 };
@@ -171,7 +171,7 @@ struct _wlan_private {
 	struct device *hotplug_device;
 
 	/** thread to service interrupts */
-	struct wlan_thread MainThread;
+	struct wlan_thread mainthread;
 
 	struct delayed_work assoc_work;
 	struct workqueue_struct *assoc_thread;
@@ -225,7 +225,7 @@ struct _wlan_adapter {
 
 	struct mutex lock;
 
-	u8 TmpTxBuf[WLAN_UPLD_SIZE];
+	u8 tmptxbuf[WLAN_UPLD_SIZE];
 	/* protected by hard_start_xmit serialization */
 
 	/** command-related variables */
@@ -295,7 +295,7 @@ struct _wlan_adapter {
 //	struct HostCmd_DS_802_11_GET_STAT wlan802_11Stat;
 
 	u16 enablehwauto;
-	u16 Ratebitmap;
+	u16 ratebitmap;
 	/** control G rates */
 	u8 adhoc_grate_enabled;
 
@@ -322,7 +322,7 @@ struct _wlan_adapter {
 	u32 connect_status;
 	u16 regioncode;
 	u16 regiontableindex;
-	u16 TxPowerLevel;
+	u16 txpowerlevel;
 
 	/** POWER MANAGEMENT AND PnP SUPPORT */
 	u8 surpriseremoved;
@@ -374,7 +374,7 @@ struct _wlan_adapter {
 	u8 radioon;
 	u32 preamble;
 
-	/** Multi Bands Parameter*/
+	/** Multi bands Parameter*/
 	u8 libertas_supported_rates[G_SUPPORTED_RATES];
 
 	/** Blue Tooth Co-existence Arbitration */
@@ -385,7 +385,7 @@ struct _wlan_adapter {
 	/** RF calibration data */
 
 #define	MAX_REGION_CHANNEL_NUM	2
-	/** Region channel data */
+	/** region channel data */
 	struct region_channel region_channel[MAX_REGION_CHANNEL_NUM];
 
 	struct region_channel universal_channel[MAX_REGION_CHANNEL_NUM];

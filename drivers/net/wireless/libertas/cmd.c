@@ -613,7 +613,7 @@ static int wlan_cmd_802_11_rate_adapt_rateset(wlan_private * priv,
 
 	rateadapt->action = cmd_action;
 	rateadapt->enablehwauto = adapter->enablehwauto;
-	rateadapt->bitmap = adapter->Ratebitmap;
+	rateadapt->bitmap = adapter->ratebitmap;
 
 	LEAVE();
 	return 0;
@@ -1165,7 +1165,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		lbs_pr_debug(1, "PREP_CMD: No free cmdnode\n");
 
 		/* Wake up main thread to execute next command */
-		wake_up_interruptible(&priv->MainThread.waitq);
+		wake_up_interruptible(&priv->mainthread.waitq);
 		ret = -1;
 		goto done;
 	}
@@ -1437,7 +1437,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	libertas_queue_cmd(adapter, cmdnode, 1);
 	adapter->nr_cmd_pending++;
-	wake_up_interruptible(&priv->MainThread.waitq);
+	wake_up_interruptible(&priv->mainthread.waitq);
 
 	if (wait_option & cmd_option_waitforrsp) {
 		lbs_pr_debug(1, "PREP_CMD: Wait for CMD response\n");

@@ -31,8 +31,8 @@ static struct pm_dev *wlan_pm_dev = NULL;
 #define WLAN_TX_PWR_FR_DEFAULT		20	/*100mW */
 #define WLAN_TX_PWR_EMEA_DEFAULT	20	/*100mW */
 
-/* Format { channel, frequency (MHz), MaxTxPower } */
-/* Band: 'B/G', Region: USA FCC/Canada IC */
+/* Format { channel, frequency (MHz), maxtxpower } */
+/* band: 'B/G', region: USA FCC/Canada IC */
 static struct chan_freq_power channel_freq_power_US_BG[] = {
 	{1, 2412, WLAN_TX_PWR_US_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_US_DEFAULT},
@@ -47,7 +47,7 @@ static struct chan_freq_power channel_freq_power_US_BG[] = {
 	{11, 2462, WLAN_TX_PWR_US_DEFAULT}
 };
 
-/* Band: 'B/G', Region: Europe ETSI */
+/* band: 'B/G', region: Europe ETSI */
 static struct chan_freq_power channel_freq_power_EU_BG[] = {
 	{1, 2412, WLAN_TX_PWR_EMEA_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_EMEA_DEFAULT},
@@ -64,13 +64,13 @@ static struct chan_freq_power channel_freq_power_EU_BG[] = {
 	{13, 2472, WLAN_TX_PWR_EMEA_DEFAULT}
 };
 
-/* Band: 'B/G', Region: Spain */
+/* band: 'B/G', region: Spain */
 static struct chan_freq_power channel_freq_power_SPN_BG[] = {
 	{10, 2457, WLAN_TX_PWR_DEFAULT},
 	{11, 2462, WLAN_TX_PWR_DEFAULT}
 };
 
-/* Band: 'B/G', Region: France */
+/* band: 'B/G', region: France */
 static struct chan_freq_power channel_freq_power_FR_BG[] = {
 	{10, 2457, WLAN_TX_PWR_FR_DEFAULT},
 	{11, 2462, WLAN_TX_PWR_FR_DEFAULT},
@@ -78,7 +78,7 @@ static struct chan_freq_power channel_freq_power_FR_BG[] = {
 	{13, 2472, WLAN_TX_PWR_FR_DEFAULT}
 };
 
-/* Band: 'B/G', Region: Japan */
+/* band: 'B/G', region: Japan */
 static struct chan_freq_power channel_freq_power_JPN_BG[] = {
 	{1, 2412, WLAN_TX_PWR_JP_DEFAULT},
 	{2, 2417, WLAN_TX_PWR_JP_DEFAULT},
@@ -542,7 +542,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 			priv->adapter->eventcause = 0x01000000;
 			libertas_send_tx_feedback(priv);
 		} else
-			wake_up_interruptible(&priv->MainThread.waitq);
+			wake_up_interruptible(&priv->mainthread.waitq);
 	} else if (priv->adapter->connect_status == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 
@@ -778,20 +778,20 @@ static int wlan_service_main_thread(void *data)
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		/* command response? */
-		if (adapter->hisregcpy & HIS_CmdUpLdRdy) {
+		if (adapter->hisregcpy & his_cmdupldrdy) {
 			lbs_pr_debug(1, "main-thread: Cmd response ready.\n");
 
-			adapter->hisregcpy &= ~HIS_CmdUpLdRdy;
+			adapter->hisregcpy &= ~his_cmdupldrdy;
 			spin_unlock_irq(&adapter->driver_lock);
 			libertas_process_rx_command(priv);
 			spin_lock_irq(&adapter->driver_lock);
 		}
 
 		/* Any Card Event */
-		if (adapter->hisregcpy & HIS_CardEvent) {
+		if (adapter->hisregcpy & his_cardevent) {
 			lbs_pr_debug(1, "main-thread: Card Event Activity.\n");
 
-			adapter->hisregcpy &= ~HIS_CardEvent;
+			adapter->hisregcpy &= ~his_cardevent;
 
 			if (libertas_sbi_read_event_cause(priv)) {
 				lbs_pr_alert(
@@ -951,9 +951,9 @@ wlan_private *wlan_add_card(void *card)
 	priv->adapter->nr_cmd_pending = 0;
 
 	lbs_pr_debug(1, "Starting kthread...\n");
-	priv->MainThread.priv = priv;
+	priv->mainthread.priv = priv;
 	wlan_create_thread(wlan_service_main_thread,
-			   &priv->MainThread, "wlan_main_service");
+			   &priv->mainthread, "wlan_main_service");
 
 	priv->assoc_thread =
 		create_singlethread_workqueue("libertas_assoc");
@@ -1011,8 +1011,8 @@ err_init_fw:
 err_registerdev:
 	destroy_workqueue(priv->assoc_thread);
 	/* Stop the thread servicing the interrupts */
-	wake_up_interruptible(&priv->MainThread.waitq);
-	wlan_terminate_thread(&priv->MainThread);
+	wake_up_interruptible(&priv->mainthread.waitq);
+	wlan_terminate_thread(&priv->mainthread);
 	kfree(priv->adapter);
 err_kmalloc:
 	free_netdev(dev);
@@ -1092,7 +1092,7 @@ int wlan_remove_card(void *card)
 	adapter->surpriseremoved = 1;
 
 	/* Stop the thread servicing the interrupts */
-	wlan_terminate_thread(&priv->MainThread);
+	wlan_terminate_thread(&priv->mainthread);
 
 	libertas_debugfs_remove_one(priv);
 
@@ -1168,13 +1168,13 @@ int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band)
 			adapter->region_channel[i].nrcfp = cfp_no;
 			adapter->region_channel[i].CFP = cfp;
 		} else {
-			lbs_pr_debug(1, "wrong region code %#x in Band B-G\n",
+			lbs_pr_debug(1, "wrong region code %#x in band B-G\n",
 			       region);
 			return -1;
 		}
 		adapter->region_channel[i].valid = 1;
-		adapter->region_channel[i].Region = region;
-		adapter->region_channel[i].Band = band;
+		adapter->region_channel[i].region = region;
+		adapter->region_channel[i].band = band;
 		i++;
 	}
 	LEAVE();
@@ -1205,7 +1205,7 @@ void libertas_interrupt(struct net_device *dev)
 		netif_wake_queue(dev);
 	}
 
-	wake_up_interruptible(&priv->MainThread.waitq);
+	wake_up_interruptible(&priv->mainthread.waitq);
 
 	LEAVE();
 }

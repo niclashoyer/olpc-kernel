@@ -66,7 +66,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	u8 *p802x_hdr;
 	struct tx_radiotap_hdr *pradiotap_hdr;
 	u32 new_rate;
-	u8 *ptr = priv->adapter->TmpTxBuf;
+	u8 *ptr = priv->adapter->tmptxbuf;
 
 	ENTER();
 
@@ -133,7 +133,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	lbs_dbg_hex("Tx Data", (u8 *) p802x_hdr, plocaltxpd->tx_packet_length);
 	memcpy(ptr, p802x_hdr, plocaltxpd->tx_packet_length);
 	ret = libertas_sbi_host_to_card(priv, MVMS_DAT,
-			       priv->adapter->TmpTxBuf,
+			       priv->adapter->tmptxbuf,
 			       plocaltxpd->tx_packet_length +
 			       sizeof(struct txpd));
 

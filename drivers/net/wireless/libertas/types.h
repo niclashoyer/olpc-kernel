@@ -37,7 +37,7 @@ struct ieeetypes_capinfo {
 	u8 CfPollable:1;
 	u8 CfPollRqst:1;
 	u8 Privacy:1;
-	u8 ShortPreamble:1;
+	u8 shortpreamble:1;
 	u8 Pbcc:1;
 	u8 ChanAgility:1;
 	u8 SpectrumMgmt:1;
@@ -62,7 +62,7 @@ struct ieeetypes_cfparamset {
 struct ieeetypes_ibssparamset {
 	u8 ElementId;
 	u8 Len;
-	u16 AtimWindow;
+	u16 atimwindow;
 } __attribute__ ((packed));
 
 /** IEEEtypes_ssparamset */
@@ -203,7 +203,7 @@ struct CfParamSet {
 
 /** IbssParamSet */
 struct IbssParamSet {
-	u16 AtimWindow;
+	u16 atimwindow;
 } __attribute__ ((packed));
 
 /** MrvlIEtypes_ssparamset */

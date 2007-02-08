@@ -521,7 +521,7 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 		break;
 	}
 
-	if (adapter->RadioOn)
+	if (adapter->radioon)
 		pradiocontrol->control |= cpu_to_le16(TURN_ON_RF);
 	else
 		pradiocontrol->control &= cpu_to_le16(~TURN_ON_RF);
@@ -1100,7 +1100,7 @@ int libertas_set_radio_control(wlan_private * priv)
 				    cmd_option_waitforrsp, 0, NULL);
 
 	lbs_pr_debug(1, "RADIO_SET: on or off: 0x%X, Preamble = 0x%X\n",
-	       priv->adapter->RadioOn, priv->adapter->Preamble);
+	       priv->adapter->radioon, priv->adapter->Preamble);
 
 	LEAVE();
 	return ret;

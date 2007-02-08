@@ -87,7 +87,7 @@ void libertas_mac_event_disconnected(wlan_private * priv)
 	       adapter->curbssparams.bssid, ETH_ALEN);
 
 	/* need to erase the current SSID and BSSID info */
-	adapter->pAttemptedBSSDesc = NULL;
+	adapter->pattemptedbssdesc = NULL;
 	memset(&adapter->curbssparams, 0, sizeof(adapter->curbssparams));
 
 	if (adapter->psstate != PS_STATE_FULL_POWER) {

@@ -27,7 +27,7 @@
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)
 
-static int SetRxAntenna(wlan_private * priv, int Mode)
+static int Setrxantenna(wlan_private * priv, int Mode)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
@@ -48,7 +48,7 @@ static int SetRxAntenna(wlan_private * priv, int Mode)
 	return ret;
 }
 
-static int SetTxAntenna(wlan_private * priv, int Mode)
+static int Settxantenna(wlan_private * priv, int Mode)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
@@ -70,7 +70,7 @@ static int SetTxAntenna(wlan_private * priv, int Mode)
 	return ret;
 }
 
-static int GetRxAntenna(wlan_private * priv, char *buf)
+static int Getrxantenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
@@ -93,7 +93,7 @@ static int GetRxAntenna(wlan_private * priv, char *buf)
 	return sprintf(buf, "0x%04x", adapter->Rxantennamode) + 1;
 }
 
-static int GetTxAntenna(wlan_private * priv, char *buf)
+static int Gettxantenna(wlan_private * priv, char *buf)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
@@ -159,7 +159,7 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 
 	if ((int)wrq->u.data.length == 0) {
 		if (copy_to_user
-		    (wrq->u.data.pointer, &adapter->PktTxCtrl, sizeof(u32))) {
+		    (wrq->u.data.pointer, &adapter->pkttxctrl, sizeof(u32))) {
 			lbs_pr_alert("copy_to_user failed!\n");
 			return -EFAULT;
 		}
@@ -173,7 +173,7 @@ static int wlan_txcontrol(wlan_private * priv, struct iwreq *wrq)
 			return -EFAULT;
 		}
 
-		adapter->PktTxCtrl = (u32) data;
+		adapter->pkttxctrl = (u32) data;
 	}
 
 	wrq->u.data.length = 1;
@@ -533,7 +533,7 @@ static int wlan_setwpaie_ioctl(wlan_private * priv, struct ifreq *req)
 }
 
 /**
- *  @brief Set Auto Prescan
+ *  @brief Set Auto prescan
  *  @param priv                 A pointer to wlan_private structure
  *  @param wrq			A pointer to iwreq structure
  *  @return 	   		0 --success, otherwise fail
@@ -546,7 +546,7 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
 	lbs_pr_debug(1, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
-	adapter->Prescan = data;
+	adapter->prescan = data;
 
 	val = (int *)wrq->u.name;
 	*val = data;
@@ -766,7 +766,7 @@ static int wlan_subcmd_getrxantenna_ioctl(wlan_private * priv,
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	lbs_pr_debug(1, "WLAN_SUBCMD_GETRXANTENNA\n");
-	len = GetRxAntenna(priv, buf);
+	len = Getrxantenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
@@ -787,7 +787,7 @@ static int wlan_subcmd_gettxantenna_ioctl(wlan_private * priv,
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	lbs_pr_debug(1, "WLAN_SUBCMD_GETTXANTENNA\n");
-	len = GetTxAntenna(priv, buf);
+	len = Gettxantenna(priv, buf);
 
 	wrq->u.data.length = len;
 	if (wrq->u.data.pointer) {
@@ -2027,16 +2027,16 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch (subcmd) {
 		case WLAN_SUBCMD_SETRXANTENNA:	/* SETRXANTENNA */
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			ret = SetRxAntenna(priv, idata);
+			ret = Setrxantenna(priv, idata);
 			break;
 		case WLAN_SUBCMD_SETTXANTENNA:	/* SETTXANTENNA */
 			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			ret = SetTxAntenna(priv, idata);
+			ret = Settxantenna(priv, idata);
 			break;
 		case WLAN_SET_ATIM_WINDOW:
-			adapter->AtimWindow =
+			adapter->atimwindow =
 			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
-			adapter->AtimWindow = min_t(__u16, adapter->AtimWindow, 50);
+			adapter->atimwindow = min_t(__u16, adapter->atimwindow, 50);
 			break;
 		case WLANSETBCNAVG:
 			adapter->bcn_avg_factor =

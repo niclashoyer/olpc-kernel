@@ -635,7 +635,7 @@ int libertas_process_rx_command(wlan_private * priv)
 				 * libertas_execute_next_command().
 				 */
 				if (psmode->action == HostCmd_SubCmd_Enter_PS)
-					adapter->PSMode =
+					adapter->psmode =
 					    wlan802_11powermodecam;
 			}
 		} else if (psmode->action == HostCmd_SubCmd_Enter_PS) {
@@ -957,7 +957,7 @@ int libertas_process_event(wlan_private * priv)
 		}
 		adapter->psstate = PS_STATE_PRE_SLEEP;
 
-		libertas_ps_confirm_sleep(priv, (u16) adapter->PSMode);
+		libertas_ps_confirm_sleep(priv, (u16) adapter->psmode);
 
 		break;
 

@@ -247,7 +247,7 @@ struct _wlan_adapter {
 	/* command related variables protected by adapter->driver_lock */
 
 	/** Async and Sync Event variables */
-	u32 IntCounter;
+	u32 intcounter;
 	u32 eventcause;
 	u8 nodeName[16];	/* nickname */
 
@@ -328,7 +328,7 @@ struct _wlan_adapter {
 	u8 surpriseremoved;
 	u16 AtimWindow;
 
-	u16 PSMode;		/* Wlan802_11PowerModeCAM=disable
+	u16 psmode;		/* Wlan802_11PowerModeCAM=disable
 				   Wlan802_11PowerModeMAX_PSP=enable */
 	u16 multipledtim;
 	u32 psstate;

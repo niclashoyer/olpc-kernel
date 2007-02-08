@@ -1776,7 +1776,7 @@ int libertas_execute_next_command(wlan_private * priv)
 		 * check if in power save mode, if yes, put the device back
 		 * to PS mode
 		 */
-		if ((adapter->PSMode != wlan802_11powermodecam) &&
+		if ((adapter->psmode != wlan802_11powermodecam) &&
 		    (adapter->psstate == PS_STATE_FULL_POWER) &&
 		    (adapter->connect_status == libertas_connected)) {
 			if (adapter->secinfo.WPAenabled
@@ -1846,9 +1846,9 @@ static int sendconfirmsleep(wlan_private * priv, u8 * cmdptr, u16 size)
 	priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 
 	spin_lock_irqsave(&adapter->driver_lock, flags);
-	if (adapter->IntCounter || adapter->currenttxskb)
-		lbs_pr_debug(1, "SEND_SLEEPC_CMD: IntCounter=%d currenttxskb=%p\n",
-		       adapter->IntCounter, adapter->currenttxskb);
+	if (adapter->intcounter || adapter->currenttxskb)
+		lbs_pr_debug(1, "SEND_SLEEPC_CMD: intcounter=%d currenttxskb=%p\n",
+		       adapter->intcounter, adapter->currenttxskb);
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (ret) {
@@ -1856,11 +1856,11 @@ static int sendconfirmsleep(wlan_private * priv, u8 * cmdptr, u16 size)
 		       "SEND_SLEEPC_CMD: Host to Card Failed for Confirm Sleep\n");
 	} else {
 		spin_lock_irqsave(&adapter->driver_lock, flags);
-		if (!adapter->IntCounter) {
+		if (!adapter->intcounter) {
 			adapter->psstate = PS_STATE_SLEEP;
 		} else {
 			lbs_pr_debug(1, "SEND_SLEEPC_CMD: After sent,IntC=%d\n",
-			       adapter->IntCounter);
+			       adapter->intcounter);
 		}
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
@@ -1898,17 +1898,17 @@ void libertas_ps_sleep(wlan_private * priv, int wait_option)
  */
 void libertas_ps_wakeup(wlan_private * priv, int wait_option)
 {
-	enum WLAN_802_11_POWER_MODE LocalPSMode;
+	enum WLAN_802_11_POWER_MODE Localpsmode;
 
 	ENTER();
 
-	LocalPSMode = wlan802_11powermodecam;
+	Localpsmode = wlan802_11powermodecam;
 
-	lbs_pr_debug(1, "Exit_PS: LocalPSMode = %d\n", LocalPSMode);
+	lbs_pr_debug(1, "Exit_PS: Localpsmode = %d\n", Localpsmode);
 
 	libertas_prepare_and_send_command(priv, cmd_802_11_ps_mode,
 			      HostCmd_SubCmd_Exit_PS,
-			      wait_option, 0, &LocalPSMode);
+			      wait_option, 0, &Localpsmode);
 
 	LEAVE();
 	return;
@@ -1919,10 +1919,10 @@ void libertas_ps_wakeup(wlan_private * priv, int wait_option)
  *  send sleep confirm command to firmware if ok.
  *  
  *  @param priv    	A pointer to wlan_private structure
- *  @param PSMode  	Power Saving mode
+ *  @param psmode  	Power Saving mode
  *  @return 	   	n/a 
  */
-void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode)
+void libertas_ps_confirm_sleep(wlan_private * priv, u16 psmode)
 {
 	unsigned long flags =0;
 	wlan_adapter *adapter = priv->adapter;
@@ -1940,9 +1940,9 @@ void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode)
 		allowed = 0;
 		lbs_pr_debug(1, "C");
 	}
-	if (adapter->IntCounter > 0) {
+	if (adapter->intcounter > 0) {
 		allowed = 0;
-		lbs_pr_debug(1, "I%d", adapter->IntCounter);
+		lbs_pr_debug(1, "I%d", adapter->intcounter);
 	}
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 

@@ -61,7 +61,7 @@ int libertas_set_regiontable(wlan_private * priv, u8 region, u8 band);
 int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *);
 
 void libertas_ps_sleep(wlan_private * priv, int wait_option);
-void libertas_ps_confirm_sleep(wlan_private * priv, u16 PSMode);
+void libertas_ps_confirm_sleep(wlan_private * priv, u16 psmode);
 void libertas_ps_wakeup(wlan_private * priv, int wait_option);
 
 void libertas_tx_runqueue(wlan_private *priv);

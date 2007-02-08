@@ -936,7 +936,7 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 	 */
 
 	if (vwrq->disabled) {
-		adapter->PSMode = wlan802_11powermodecam;
+		adapter->psmode = wlan802_11powermodecam;
 		if (adapter->psstate != PS_STATE_FULL_POWER) {
 			libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 		}
@@ -953,11 +953,11 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 		return -EINVAL;
 	}
 
-	if (adapter->PSMode != wlan802_11powermodecam) {
+	if (adapter->psmode != wlan802_11powermodecam) {
 		return 0;
 	}
 
-	adapter->PSMode = wlan802_11powermodemax_psp;
+	adapter->psmode = wlan802_11powermodemax_psp;
 
 	if (adapter->connect_status == libertas_connected) {
 		libertas_ps_sleep(priv, cmd_option_waitforrsp);
@@ -976,7 +976,7 @@ static int wlan_get_power(struct net_device *dev, struct iw_request_info *info,
 
 	ENTER();
 
-	mode = adapter->PSMode;
+	mode = adapter->psmode;
 
 	if ((vwrq->disabled = (mode == wlan802_11powermodecam))
 	    || adapter->connect_status == libertas_disconnected) {

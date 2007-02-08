@@ -235,7 +235,7 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	adapter->Adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 
-	adapter->PSMode = wlan802_11powermodecam;
+	adapter->psmode = wlan802_11powermodecam;
 	adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
 
 	adapter->listeninterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
@@ -248,7 +248,7 @@ static void wlan_init_adapter(wlan_private * priv)
 
 	adapter->adhoc_grate_enabled = 0;
 
-	adapter->IntCounter = 0;
+	adapter->intcounter = 0;
 
 	adapter->currenttxskb = NULL;
 	adapter->PktTxCtrl = 0;

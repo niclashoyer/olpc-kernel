@@ -840,15 +840,15 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 		pAdHocJoin->bssdescriptor.cap.Privacy = AD_HOC_CAP_PRIVACY_ON;
 	}
 
-	if (adapter->PSMode == wlan802_11powermodemax_psp) {
+	if (adapter->psmode == wlan802_11powermodemax_psp) {
 		/* wake up first */
-		enum WLAN_802_11_POWER_MODE LocalPSMode;
+		enum WLAN_802_11_POWER_MODE Localpsmode;
 
-		LocalPSMode = wlan802_11powermodecam;
+		Localpsmode = wlan802_11powermodecam;
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_ps_mode,
 					    HostCmd_ACT_SET,
-					    0, 0, &LocalPSMode);
+					    0, 0, &Localpsmode);
 
 		if (ret) {
 			ret = -1;

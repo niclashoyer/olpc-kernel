@@ -712,22 +712,22 @@ static int wlan_service_main_thread(void *data)
 	init_waitqueue_entry(&wait, current);
 
 	for (;;) {
-		lbs_pr_debug(1, "main-thread 111: IntCounter=%d "
+		lbs_pr_debug(1, "main-thread 111: intcounter=%d "
 		       "currenttxskb=%p dnld_sent=%d\n",
-		       adapter->IntCounter,
+		       adapter->intcounter,
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		add_wait_queue(&thread->waitQ, &wait);
 		set_current_state(TASK_INTERRUPTIBLE);
 		spin_lock_irq(&adapter->driver_lock);
 		if ((adapter->psstate == PS_STATE_SLEEP) ||
-		    (!adapter->IntCounter
+		    (!adapter->intcounter
 		     && (priv->wlan_dev.dnld_sent || adapter->cur_cmd ||
 			 list_empty(&adapter->cmdpendingq)))) {
 			lbs_pr_debug(1,
 			       "main-thread sleeping... Conn=%d IntC=%d PS_Mode=%d PS_State=%d\n",
-			       adapter->connect_status, adapter->IntCounter,
-			       adapter->PSMode, adapter->psstate);
+			       adapter->connect_status, adapter->intcounter,
+			       adapter->psmode, adapter->psstate);
 			spin_unlock_irq(&adapter->driver_lock);
 			schedule();
 		} else
@@ -735,17 +735,17 @@ static int wlan_service_main_thread(void *data)
 
 
 		lbs_pr_debug(1,
-		       "main-thread 222 (waking up): IntCounter=%d currenttxskb=%p "
-		       "dnld_sent=%d\n", adapter->IntCounter,
+		       "main-thread 222 (waking up): intcounter=%d currenttxskb=%p "
+		       "dnld_sent=%d\n", adapter->intcounter,
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		set_current_state(TASK_RUNNING);
 		remove_wait_queue(&thread->waitQ, &wait);
 		try_to_freeze();
 
-		lbs_pr_debug(1, "main-thread 333: IntCounter=%d currenttxskb=%p "
+		lbs_pr_debug(1, "main-thread 333: intcounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n",
-		       adapter->IntCounter,
+		       adapter->intcounter,
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		if (kthread_should_stop()
@@ -758,9 +758,9 @@ static int wlan_service_main_thread(void *data)
 
 
 		spin_lock_irq(&adapter->driver_lock);
-		if (adapter->IntCounter) {
+		if (adapter->intcounter) {
 			u8 int_status;
-			adapter->IntCounter = 0;
+			adapter->intcounter = 0;
 			int_status = libertas_sbi_get_int_status(priv, &ireg);
 
 			if (int_status) {
@@ -772,9 +772,9 @@ static int wlan_service_main_thread(void *data)
 			adapter->HisRegCpy |= ireg;
 		} 
 
-		lbs_pr_debug(1, "main-thread 444: IntCounter=%d currenttxskb=%p "
+		lbs_pr_debug(1, "main-thread 444: intcounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n",
-		       adapter->IntCounter,
+		       adapter->intcounter,
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		/* command response? */
@@ -810,15 +810,15 @@ static int wlan_service_main_thread(void *data)
 				if (adapter->connect_status ==
 				    libertas_connected) {
 					lbs_pr_debug(1,
-					       "main_thread: PRE_SLEEP--IntCounter=%d currenttxskb=%p "
+					       "main_thread: PRE_SLEEP--intcounter=%d currenttxskb=%p "
 					       "dnld_sent=%d cur_cmd=%p, confirm now\n",
-					       adapter->IntCounter,
+					       adapter->intcounter,
 					       adapter->currenttxskb,
 					       priv->wlan_dev.dnld_sent,
 					       adapter->cur_cmd);
 
 					libertas_ps_confirm_sleep(priv,
-						       (u16) adapter->PSMode);
+						       (u16) adapter->psmode);
 				} else {
 					/* workaround for firmware sending 
 					 * deauth/linkloss event immediately 
@@ -1076,8 +1076,8 @@ int wlan_remove_card(void *card)
 	cancel_delayed_work(&priv->assoc_work);
 	destroy_workqueue(priv->assoc_thread);
 
-	if (adapter->PSMode == wlan802_11powermodemax_psp) {
-		adapter->PSMode = wlan802_11powermodecam;
+	if (adapter->psmode == wlan802_11powermodemax_psp) {
+		adapter->psmode = wlan802_11powermodecam;
 		libertas_ps_wakeup(priv, cmd_option_waitforrsp);
 	}
 
@@ -1195,10 +1195,10 @@ void libertas_interrupt(struct net_device *dev)
 
 	ENTER();
 
-	lbs_pr_debug(1, "libertas_interrupt: IntCounter=%d\n",
-	       priv->adapter->IntCounter);
+	lbs_pr_debug(1, "libertas_interrupt: intcounter=%d\n",
+	       priv->adapter->intcounter);
 
-	priv->adapter->IntCounter++;
+	priv->adapter->intcounter++;
 
 	if (priv->adapter->psstate == PS_STATE_SLEEP) {
 		priv->adapter->psstate = PS_STATE_AWAKE;

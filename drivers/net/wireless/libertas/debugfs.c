@@ -62,7 +62,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	size_t pos = 0;
 	const size_t len = big_buffer_len;
 	char *buf = big_buffer;
-	int numScansDone = 0, res;
+	int numscansdone = 0, res;
 
 	down(&big_buffer_sem);
 
@@ -77,15 +77,15 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	pos += snprintf(buf+pos, len-pos,
 		"---------------------------------------\n");
 
-	while (numScansDone < priv->adapter->numinscantable) {
+	while (numscansdone < priv->adapter->numinscantable) {
 		struct bss_descriptor *pbssinfo;
 		u16 cap;
 
-		pbssinfo = &priv->adapter->scantable[numScansDone];
+		pbssinfo = &priv->adapter->scantable[numscansdone];
 		memcpy(&cap, &pbssinfo->cap, sizeof(cap));
 		pos += snprintf(buf+pos, len-pos, 
 			"%02u| %03d | %03ld | %02x:%02x:%02x:%02x:%02x:%02x |",
-			numScansDone, pbssinfo->channel, pbssinfo->Rssi, 
+			numscansdone, pbssinfo->channel, pbssinfo->Rssi, 
 			pbssinfo->macaddress[0], pbssinfo->macaddress[1],
 			pbssinfo->macaddress[2], pbssinfo->macaddress[3],
 			pbssinfo->macaddress[4], pbssinfo->macaddress[5]);
@@ -96,11 +96,11 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 				pbssinfo->cap.SpectrumMgmt ? 'S' : ' ');
 		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
 		pos += snprintf(buf+pos, len-pos, " %d |", 
-			SCAN_RSSI(priv->adapter->scantable[numScansDone].Rssi));
+			SCAN_RSSI(priv->adapter->scantable[numscansdone].Rssi));
 
 		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->ssid.ssid);
 
-		numScansDone++;
+		numscansdone++;
 	}
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
@@ -1909,8 +1909,8 @@ struct debug_data {
 /* To debug any member of wlan_adapter, simply add one line here.
  */
 static struct debug_data items[] = {
-	{"IntCounter", item_size(IntCounter), item_addr(IntCounter)},
-	{"PSMode", item_size(PSMode), item_addr(PSMode)},
+	{"intcounter", item_size(intcounter), item_addr(intcounter)},
+	{"psmode", item_size(psmode), item_addr(psmode)},
 	{"psstate", item_size(psstate), item_addr(psstate)},
 };
 

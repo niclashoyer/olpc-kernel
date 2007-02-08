@@ -150,7 +150,7 @@ static int assoc_helper_mode(wlan_private *priv,
 	if (assoc_req->mode == wlan802_11infrastructure) {
 		if (adapter->psstate != PS_STATE_FULL_POWER)
 			libertas_ps_wakeup(priv, cmd_option_waitforrsp);
-		adapter->PSMode = wlan802_11powermodecam;
+		adapter->psmode = wlan802_11powermodecam;
 	}
 
 	adapter->InfrastructureMode = assoc_req->mode;

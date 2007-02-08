@@ -121,7 +121,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 
 	libertas_set_mac_packet_filter(priv);
 
-	/* Get the supported Data Rates */
+	/* Get the supported Data rates */
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
 				    HostCmd_ACT_GET_TX_RATE,
 				    cmd_option_waitforrsp, 0, NULL);
@@ -200,10 +200,10 @@ static void wlan_init_adapter(wlan_private * priv)
 		memset(&adapter->wep_keys[i], 0, sizeof(struct WLAN_802_11_KEY));
 	adapter->wep_tx_keyidx = 0;
 	adapter->secinfo.WEPstatus = wlan802_11WEPdisabled;
-	adapter->secinfo.Authenticationmode = wlan802_11authmodeopen;
+	adapter->secinfo.authmode = wlan802_11authmodeopen;
 	adapter->secinfo.Auth1XAlg = WLAN_1X_AUTH_ALG_NONE;
 	adapter->secinfo.Encryptionmode = CIPHER_NONE;
-	adapter->Infrastructuremode = wlan802_11infrastructure;
+	adapter->inframode = wlan802_11infrastructure;
 
 	adapter->assoc_req = NULL;
 

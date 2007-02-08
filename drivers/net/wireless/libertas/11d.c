@@ -560,7 +560,7 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 
 		cmd->size = cpu_to_le16(sizeof(pdomaininfo->action) +
 					     domain->header.Len +
-					     sizeof(struct MrvlIEtypesHeader) +
+					     sizeof(struct MrvlIEtypesheader) +
 					     S_DS_GEN);
 	} else {
 		cmd->size =

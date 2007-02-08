@@ -155,7 +155,7 @@ struct bss_descriptor {
 
 	u32 ATIMWindow;
 
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE Infrastructuremode;
+	enum WLAN_802_11_NETWORK_INFRASTRUCTURE inframode;
 	u8 libertas_supported_rates[WLAN_SUPPORTED_RATES];
 
 	int extra_ie;

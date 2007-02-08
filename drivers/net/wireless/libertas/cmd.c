@@ -506,7 +506,7 @@ static int wlan_cmd_802_11_radio_control(wlan_private * priv,
 
 	pradiocontrol->action = cpu_to_le16(cmd_action);
 
-	switch (adapter->Preamble) {
+	switch (adapter->preamble) {
 	case HostCmd_TYPE_SHORT_PREAMBLE:
 		pradiocontrol->control = cpu_to_le16(SET_SHORT_PREAMBLE);
 		break;
@@ -1099,8 +1099,8 @@ int libertas_set_radio_control(wlan_private * priv)
 				    HostCmd_ACT_SET,
 				    cmd_option_waitforrsp, 0, NULL);
 
-	lbs_pr_debug(1, "RADIO_SET: on or off: 0x%X, Preamble = 0x%X\n",
-	       priv->adapter->radioon, priv->adapter->Preamble);
+	lbs_pr_debug(1, "RADIO_SET: on or off: 0x%X, preamble = 0x%X\n",
+	       priv->adapter->radioon, priv->adapter->preamble);
 
 	LEAVE();
 	return ret;
@@ -1374,9 +1374,9 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 #define ACTION_NUMLED_TLVTYPE_LEN_FIELDS_LEN 8
 			cmdptr->size =
-			    cpu_to_le16(gpio->Header.Len + S_DS_GEN +
+			    cpu_to_le16(gpio->header.Len + S_DS_GEN +
 					     ACTION_NUMLED_TLVTYPE_LEN_FIELDS_LEN);
-			gpio->Header.Len = cpu_to_le16(gpio->Header.Len);
+			gpio->header.Len = cpu_to_le16(gpio->header.Len);
 
 			ret = 0;
 			break;

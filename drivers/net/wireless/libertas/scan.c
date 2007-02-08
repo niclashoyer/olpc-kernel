@@ -31,7 +31,7 @@
                              + 40)	/* 40 for WPAIE */
 
 //! Memory needed to store a max sized channel List TLV for a firmware scan
-#define CHAN_TLV_MAX_SIZE  (sizeof(struct MrvlIEtypesHeader)    \
+#define CHAN_TLV_MAX_SIZE  (sizeof(struct MrvlIEtypesheader)    \
                             + (MRVDRV_MAX_CHANNELS_PER_SCAN     \
                                * sizeof(struct ChanScanParamSet)))
 
@@ -91,7 +91,7 @@ static int IsNetworkCompatible(wlan_adapter * adapter, int index, int mode)
 {
 	ENTER();
 
-	if (adapter->scantable[index].Infrastructuremode == mode) {
+	if (adapter->scantable[index].inframode == mode) {
 		if (adapter->secinfo.WEPstatus == wlan802_11WEPdisabled
 		    && !adapter->secinfo.WPAenabled
 		    && !adapter->secinfo.WPA2enabled
@@ -507,11 +507,11 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 			pssidtlv =
 			    (struct MrvlIEtypes_ssidParamSet *) pscancfgout->
 			    tlvbuffer;
-			pssidtlv->Header.type = cpu_to_le16(TLV_TYPE_SSID);
-			pssidtlv->Header.Len = cpu_to_le16(ssidlen);
+			pssidtlv->header.type = cpu_to_le16(TLV_TYPE_SSID);
+			pssidtlv->header.Len = cpu_to_le16(ssidlen);
 			memcpy(pssidtlv->ssid, puserscanin->specificSSID,
 			       ssidlen);
-			ptlvpos += sizeof(pssidtlv->Header) + ssidlen;
+			ptlvpos += sizeof(pssidtlv->header) + ssidlen;
 		}
 
 		/*
@@ -533,16 +533,16 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 	/* If the input config or adapter has the number of Probes set, add tlv */
 	if (numprobes) {
 		pnumprobestlv = (struct MrvlIEtypes_numprobes *) ptlvpos;
-		pnumprobestlv->Header.type =
+		pnumprobestlv->header.type =
 		    cpu_to_le16(TLV_TYPE_NUMPROBES);
-		pnumprobestlv->Header.Len = sizeof(pnumprobestlv->numprobes);
+		pnumprobestlv->header.Len = sizeof(pnumprobestlv->numprobes);
 		pnumprobestlv->numprobes = cpu_to_le16(numprobes);
 
 		ptlvpos +=
-		    sizeof(pnumprobestlv->Header) + pnumprobestlv->Header.Len;
+		    sizeof(pnumprobestlv->header) + pnumprobestlv->header.Len;
 
-		pnumprobestlv->Header.Len =
-		    cpu_to_le16(pnumprobestlv->Header.Len);
+		pnumprobestlv->header.Len =
+		    cpu_to_le16(pnumprobestlv->header.Len);
 	}
 
 	/*
@@ -656,7 +656,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		return -1;
 	}
 
-	pchantlvout->Header.type = cpu_to_le16(TLV_TYPE_CHANLIST);
+	pchantlvout->header.type = cpu_to_le16(TLV_TYPE_CHANLIST);
 
 	/* Set the temp channel struct pointer to the start of the desired list */
 	ptmpchan = pscanchanlist;
@@ -668,7 +668,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	while (ptmpchan->channumber) {
 
 		tlvidx = 0;
-		pchantlvout->Header.Len = 0;
+		pchantlvout->header.Len = 0;
 		scanBand = ptmpchan->radiotype;
 		pstartchan = ptmpchan;
 		doneearly = 0;
@@ -694,7 +694,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			       ptmpchan, sizeof(pchantlvout->ChanScanParam));
 
 			/* Increment the TLV header length by the size appended */
-			pchantlvout->Header.Len +=
+			pchantlvout->header.Len +=
 			    sizeof(pchantlvout->ChanScanParam);
 
 			/*
@@ -708,8 +708,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 			/*  Add the size of the channel tlv header and the data length */
 			pscancfgout->tlvbufferlen +=
-			    (sizeof(pchantlvout->Header)
-			     + pchantlvout->Header.Len);
+			    (sizeof(pchantlvout->header)
+			     + pchantlvout->header.Len);
 
 			/* Increment the index to the channel tlv we are constructing */
 			tlvidx++;
@@ -872,9 +872,9 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * ptlv,
 	lbs_pr_debug(1, "SCAN_RESP: tlvbufsize = %d\n", tlvbufsize);
 	lbs_dbg_hex("SCAN_RESP: TLV Buf", (u8 *) ptlv, tlvbufsize);
 
-	while (tlvbufleft >= sizeof(struct MrvlIEtypesHeader)) {
-		tlvtype = le16_to_cpu(pcurrenttlv->Header.type);
-		tlvlen = le16_to_cpu(pcurrenttlv->Header.Len);
+	while (tlvbufleft >= sizeof(struct MrvlIEtypesheader)) {
+		tlvtype = le16_to_cpu(pcurrenttlv->header.type);
+		tlvlen = le16_to_cpu(pcurrenttlv->header.Len);
 
 		switch (tlvtype) {
 		case TLV_TYPE_TSFTIMESTAMP:
@@ -888,7 +888,7 @@ void wlan_ret_802_11_scan_get_tlv_ptrs(struct MrvlIEtypes_Data * ptlv,
 			return;
 		}		/* switch */
 
-		tlvbufleft -= (sizeof(ptlv->Header) + tlvlen);
+		tlvbufleft -= (sizeof(ptlv->header) + tlvlen);
 		pcurrenttlv =
 		    (struct MrvlIEtypes_Data *) (pcurrenttlv->Data + tlvlen);
 	}			/* while */
@@ -1027,9 +1027,9 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 	}
 
 	if (pcap->Ibss == 1) {
-		pBSSEntry->Infrastructuremode = wlan802_11ibss;
+		pBSSEntry->inframode = wlan802_11ibss;
 	} else {
-		pBSSEntry->Infrastructuremode = wlan802_11infrastructure;
+		pBSSEntry->inframode = wlan802_11infrastructure;
 	}
 
 	/* process variable IE */
@@ -1080,7 +1080,7 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 		case DS_PARAM_SET:
 			pDS = (struct IEEEtypes_DsParamSet *) pcurrentptr;
 
-			pBSSEntry->channel = pDS->CurrentChan;
+			pBSSEntry->channel = pDS->currentchan;
 
 			memcpy(&pBSSEntry->phyparamset.DsParamSet, pDS,
 			       sizeof(struct IEEEtypes_DsParamSet));
@@ -1098,12 +1098,12 @@ static int InterpretBSSDescriptionWithIE(struct bss_descriptor * pBSSEntry,
 			pBSSEntry->ATIMWindow =
 			    le32_to_cpu(pibss->atimwindow);
 
-			memmove(&pBSSEntry->ssparamset.IbssParamSet, pibss,
+			memmove(&pBSSEntry->ssparamset.Ibssparamset, pibss,
 				sizeof(struct ieeetypes_ibssparamset));
 
-			pBSSEntry->ssparamset.IbssParamSet.atimwindow
+			pBSSEntry->ssparamset.Ibssparamset.atimwindow
 			    =
-			    le16_to_cpu(pBSSEntry->ssparamset.IbssParamSet.
+			    le16_to_cpu(pBSSEntry->ssparamset.Ibssparamset.
 					     atimwindow);
 			break;
 
@@ -1414,7 +1414,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	preqbssid = &adapter->scantable[i];
 	memcpy(pSSID, &preqbssid->ssid,
 	       sizeof(struct WLAN_802_11_SSID));
-	*out_mode = preqbssid->Infrastructuremode;
+	*out_mode = preqbssid->inframode;
 
 	if (!pSSID->ssidlength) {
 		ret = -1;
@@ -1632,7 +1632,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 		//Add mode
 		iwe.cmd = SIOCGIWMODE;
-		iwe.u.mode = adapter->scantable[i].Infrastructuremode + 1;
+		iwe.u.mode = adapter->scantable[i].inframode + 1;
 		iwe.len = IW_EV_UINT_LEN;
 		current_ev =
 		    iwe_stream_add_event(current_ev, end_buf, &iwe, iwe.len);
@@ -1666,10 +1666,10 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			iwe.u.qual.noise =
 			    CAL_NF(adapter->NF[TYPE_BEACON][TYPE_NOAVG]);
 		}
-		if ((adapter->Infrastructuremode == wlan802_11ibss) &&
+		if ((adapter->inframode == wlan802_11ibss) &&
 		    !libertas_SSID_cmp(&adapter->curbssparams.ssid,
 			     &adapter->scantable[i].ssid)
-		    && adapter->AdhocCreate) {
+		    && adapter->adhoccreate) {
 			ret = libertas_prepare_and_send_command(priv,
 						    cmd_802_11_rssi,
 						    0,
@@ -1731,10 +1731,10 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 						 end_buf, &iwe, iwe.len);
 
 		}
-		if ((adapter->scantable[i].Infrastructuremode == wlan802_11ibss)
+		if ((adapter->scantable[i].inframode == wlan802_11ibss)
 		    && !libertas_SSID_cmp(&adapter->curbssparams.ssid,
 				&adapter->scantable[i].ssid)
-		    && adapter->AdhocCreate) {
+		    && adapter->adhoccreate) {
 			iwe.u.bitrate.value = 22 * 500000;
 		}
 		iwe.len = IW_EV_PARAM_LEN;
@@ -1864,7 +1864,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
  *      memory layout:
  *
  *     .-----------------------------------------------------------.
- *     |  Header (4 * sizeof(u16)):  Standard command response hdr |
+ *     |  header (4 * sizeof(u16)):  Standard command response hdr |
  *     .-----------------------------------------------------------.
  *     |  bufsize (u16) : sizeof the BSS Description data          |
  *     .-----------------------------------------------------------.
@@ -1872,7 +1872,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
  *     .-----------------------------------------------------------.
  *     |  BSSDescription data (variable, size given in bufsize)    |
  *     .-----------------------------------------------------------.
- *     |  TLV data (variable, size calculated using Header->size,  |
+ *     |  TLV data (variable, size calculated using header->size,  |
  *     |            bufsize and sizeof the fixed fields above)     |
  *     .-----------------------------------------------------------.
  *

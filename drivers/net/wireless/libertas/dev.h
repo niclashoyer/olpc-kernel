@@ -219,8 +219,8 @@ struct assoc_request {
 /** Wlan Adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	u32 FWReleaseNumber; 
-	u32 fwCapInfo;
+	u32 fwreleasenumber;
+	u32 fwcapinfo;
 	/* protected with big lock */
 
 	struct mutex lock;
@@ -320,8 +320,8 @@ struct _wlan_adapter {
 	/** NIC Operation characteristics */
 	u16 CurrentPacketFilter;
 	u32 MediaConnectStatus;
-	u16 RegionCode;
-	u16 RegionTableIndex;
+	u16 regioncode;
+	u16 regiontableindex;
 	u16 TxPowerLevel;
 
 	/** POWER MANAGEMENT AND PnP SUPPORT */
@@ -353,8 +353,8 @@ struct _wlan_adapter {
 
 	/** WPA Information Elements*/
 #define MAX_WPA_IE_LEN 64
-	u8 Wpa_ie[MAX_WPA_IE_LEN];
-	u8 Wpa_ie_len;
+	u8 wpa_ie[MAX_WPA_IE_LEN];
+	u8 wpa_ie_len;
 
 	u16 RxAntennaMode;
 	u16 TxAntennaMode;
@@ -401,7 +401,7 @@ struct _wlan_adapter {
 	u8 *pRdeeprom;
 	struct wlan_offset_value OffsetValue;
 
-	struct HostCmd_DS_802_11_GET_LOG LogMsg;
+	struct cmd_ds_802_11_get_log logmsg;
 	u16 ScanProbes;
 
 	u32 PktTxCtrl;

@@ -45,7 +45,7 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 	pos += snprintf(buf+pos, len-pos, "state = %s\n",
 				szStates[priv->adapter->MediaConnectStatus]);
 	pos += snprintf(buf+pos, len-pos, "region_code = %02x\n",
-				(u32) priv->adapter->RegionCode);
+				(u32) priv->adapter->regioncode);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
 
@@ -98,7 +98,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, " %d |", 
 			SCAN_RSSI(priv->adapter->ScanTable[numScansDone].Rssi));
 
-		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->Ssid.Ssid);
+		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->ssid.ssid);
 
 		numScansDone++;
 	}
@@ -204,8 +204,8 @@ static ssize_t libertas_extscan(struct file *file, const char __user *userbuf,
 		goto out_unlock;
 	}
 
-	memcpy(&extscan_ssid.Ssid, buf, strlen(buf)-1);
-	extscan_ssid.SsidLength = strlen(buf)-1;
+	memcpy(&extscan_ssid.ssid, buf, strlen(buf)-1);
+	extscan_ssid.ssidlength = strlen(buf)-1;
 
 	libertas_send_specific_SSID_scan(priv, &extscan_ssid, 1);
 
@@ -411,7 +411,7 @@ out_unlock:
 
 static int libertas_event_initcmd(wlan_private *priv, void **response_buf,
 			struct cmd_ctrl_node **cmdnode,
-			struct HostCmd_DS_COMMAND **cmd)
+			struct cmd_ds_command **cmd)
 {
 	u16 wait_option = HostCmd_OPTION_WAITFORRSP;
 
@@ -428,7 +428,7 @@ static int libertas_event_initcmd(wlan_private *priv, void **response_buf,
 	(*cmdnode)->pdata_buf = *response_buf;
 	(*cmdnode)->cmdflags |= CMD_F_HOSTCMD;
 	(*cmdnode)->cmdwaitqwoken = 0;
-	*cmd = (struct HostCmd_DS_COMMAND *)(*cmdnode)->bufvirtualaddr;
+	*cmd = (struct cmd_ds_command *)(*cmdnode)->bufvirtualaddr;
 	(*cmd)->Command = HostCmd_CMD_802_11_SUBSCRIBE_EVENT;
 	(*cmd)->SeqNum = ++priv->adapter->SeqNum;
 	(*cmd)->Result = 0;
@@ -441,8 +441,8 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -454,9 +454,9 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -464,7 +464,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pCmdPtr->Result);
@@ -480,8 +480,8 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -491,7 +491,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				LowRssi->RSSIValue,
 				LowRssi->RSSIFreq,
-				(event->Events & 0x0001)?1:0);
+				(event->events & 0x0001)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
 			break;
@@ -509,8 +509,8 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	void *response_buf;
 	int res;
 	u16 event_bitmap;
@@ -520,9 +520,9 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -530,7 +530,7 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -545,8 +545,8 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 		return 0;
 	}
 
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
-	event_bitmap = event->Events;
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
+	event_bitmap = event->events;
 	kfree(response_buf);
 	return event_bitmap;
 }
@@ -561,8 +561,8 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_RssiThreshold *rssi_threshold;
 	void *response_buf;
 	u16 event_bitmap;
@@ -587,12 +587,12 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_RssiThreshold));
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	rssi_threshold = (struct MrvlIEtypes_RssiThreshold *)(ptr);
 	rssi_threshold->Header.Type = cpu_to_le16(0x0104);
@@ -600,7 +600,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	rssi_threshold->RSSIValue = cpu_to_le16(value);
 	rssi_threshold->RSSIFreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0001 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -609,7 +609,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -636,8 +636,8 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -649,9 +649,9 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -659,7 +659,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -676,8 +676,8 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -687,7 +687,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				LowSnr->SNRValue,
 				LowSnr->SNRFreq,
-				(event->Events & 0x0002)?1:0);
+				(event->events & 0x0002)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
 			break;
@@ -711,8 +711,8 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_SnrThreshold *snr_threshold;
 	void *response_buf;
 	u16 event_bitmap;
@@ -737,11 +737,11 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_SnrThreshold));
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	snr_threshold = (struct MrvlIEtypes_SnrThreshold *)(ptr);
 	snr_threshold->Header.Type = cpu_to_le16(TLV_TYPE_SNR_LOW);
@@ -749,7 +749,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	snr_threshold->SNRValue = cpu_to_le16(value);
 	snr_threshold->SNRFreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0002 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -758,7 +758,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -786,8 +786,8 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -799,9 +799,9 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -809,7 +809,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -826,8 +826,8 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -837,7 +837,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				failcount->FailValue,
 				failcount->FailFreq,
-				(event->Events & 0x0004)?1:0);
+				(event->events & 0x0004)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_FailureCount);
 			break;
@@ -861,8 +861,8 @@ static ssize_t libertas_failcount_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_FailureCount *failcount;
 	void *response_buf;
 	u16 event_bitmap;
@@ -887,11 +887,11 @@ static ssize_t libertas_failcount_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_FailureCount));
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	failcount = (struct MrvlIEtypes_FailureCount *)(ptr);
 	failcount->Header.Type = cpu_to_le16(TLV_TYPE_FAILCOUNT);
@@ -899,7 +899,7 @@ static ssize_t libertas_failcount_write(struct file *file,
 	failcount->FailValue = cpu_to_le16(value);
 	failcount->FailFreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0004 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -908,7 +908,7 @@ static ssize_t libertas_failcount_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -935,8 +935,8 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -948,9 +948,9 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -958,7 +958,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -975,8 +975,8 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -985,7 +985,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 		bcnmiss = (struct MrvlIEtypes_BeaconsMissed *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d N/A %d\n",
 				bcnmiss->BeaconMissed,
-				(event->Events & 0x0008)?1:0);
+				(event->events & 0x0008)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_BeaconsMissed);
 			break;
@@ -1009,8 +1009,8 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_BeaconsMissed *bcnmiss;
 	void *response_buf;
 	u16 event_bitmap;
@@ -1035,18 +1035,18 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_BeaconsMissed));
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	bcnmiss = (struct MrvlIEtypes_BeaconsMissed *)(ptr);
 	bcnmiss->Header.Type = cpu_to_le16(TLV_TYPE_BCNMISS);
 	bcnmiss->Header.Len = 2;
 	bcnmiss->BeaconMissed = cpu_to_le16(value);
 	event_bitmap |= subscribed ? 0x0008 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1055,7 +1055,7 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1082,8 +1082,8 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -1095,9 +1095,9 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -1105,7 +1105,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1122,8 +1122,8 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -1133,7 +1133,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				HighRssi->RSSIValue,
 				HighRssi->RSSIFreq,
-				(event->Events & 0x0010)?1:0);
+				(event->events & 0x0010)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
 			break;
@@ -1157,8 +1157,8 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_RssiThreshold *rssi_threshold;
 	void *response_buf;
 	u16 event_bitmap;
@@ -1183,11 +1183,11 @@ static ssize_t libertas_highrssi_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_RssiThreshold));
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	rssi_threshold = (struct MrvlIEtypes_RssiThreshold *)(ptr);
 	rssi_threshold->Header.Type = cpu_to_le16(TLV_TYPE_RSSI_HIGH);
@@ -1195,7 +1195,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	rssi_threshold->RSSIValue = cpu_to_le16(value);
 	rssi_threshold->RSSIFreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0010 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1204,7 +1204,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1231,8 +1231,8 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	char *buf = big_buffer;
 	ssize_t len = big_buffer_len;
 	void *response_buf;
@@ -1244,9 +1244,9 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_GET;
+	event->action = HostCmd_ACT_GET;
 	pCmdPtr->Size =
-	cpu_to_le16(sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) + S_DS_GEN);
+	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
 
@@ -1254,7 +1254,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1271,8 +1271,8 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 
 	down(&big_buffer_sem);
 
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
-	event = (struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *)(response_buf + S_DS_GEN);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
+	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pCmdPtr->Size) {
 		struct MrvlIEtypesHeader *header = (struct MrvlIEtypesHeader *)(response_buf + cmd_len);
 		switch(header->Type) {
@@ -1282,7 +1282,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
 				HighSnr->SNRValue,
 				HighSnr->SNRFreq,
-				(event->Events & 0x0020)?1:0);
+				(event->events & 0x0020)?1:0);
 		default:
 			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
 			break;
@@ -1306,8 +1306,8 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pCmdNode;
-	struct HostCmd_DS_COMMAND *pCmdPtr;
-	struct HostCmd_DS_802_11_SUBSCRIBE_EVENT *event;
+	struct cmd_ds_command *pCmdPtr;
+	struct cmd_ds_802_11_subscribe_event *event;
 	struct MrvlIEtypes_SnrThreshold *snr_threshold;
 	void *response_buf;
 	u16 event_bitmap;
@@ -1332,11 +1332,11 @@ static ssize_t libertas_highsnr_write(struct file *file,
 		goto out_unlock;
 
 	event = &pCmdPtr->params.subscribe_event;
-	event->Action = HostCmd_ACT_SET;
+	event->action = HostCmd_ACT_SET;
 	pCmdPtr->Size = cpu_to_le16(S_DS_GEN +
-		sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT) +
+		sizeof(struct cmd_ds_802_11_subscribe_event) +
 		sizeof(struct MrvlIEtypes_SnrThreshold));
-	cmd_len = S_DS_GEN + sizeof(struct HostCmd_DS_802_11_SUBSCRIBE_EVENT);
+	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pCmdPtr+cmd_len;
 	snr_threshold = (struct MrvlIEtypes_SnrThreshold *)(ptr);
 	snr_threshold->Header.Type = cpu_to_le16(TLV_TYPE_SNR_HIGH);
@@ -1344,7 +1344,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	snr_threshold->SNRValue = cpu_to_le16(value);
 	snr_threshold->SNRFreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0020 : 0x0;
-	event->Events = event_bitmap;
+	event->events = event_bitmap;
 
 	libertas_queue_cmd(adapter, pCmdNode, 1);
 	wake_up_interruptible(&priv->MainThread.waitQ);
@@ -1353,7 +1353,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	wait_event_interruptible(pCmdNode->cmdwait_q,
 				pCmdNode->cmdwaitqwoken);
 
-	pCmdPtr = (struct HostCmd_DS_COMMAND *)response_buf;
+	pCmdPtr = (struct cmd_ds_command *)response_buf;
 
 	if (pCmdPtr->Result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,

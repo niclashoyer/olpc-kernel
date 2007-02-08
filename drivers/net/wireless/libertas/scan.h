@@ -58,7 +58,7 @@ struct wlan_scan_cmd_config {
     /**
      *  @brief Length of TLVs sent in command starting at tlvBuffer
      */
-	int tlvBufferLen;
+	int tlvbufferlen;
 
     /**
      *  @brief SSID TLV(s) and ChanList TLVs to be sent in the firmware command
@@ -66,7 +66,7 @@ struct wlan_scan_cmd_config {
      *  @sa TLV_TYPE_CHANLIST, MrvlIEtypes_ChanListParamSet_t
      *  @sa TLV_TYPE_SSID, MrvlIEtypes_SsIdParamSet_t
      */
-	u8 tlvBuffer[1];	//!< SSID TLV(s) and ChanList TLVs are stored here
+	u8 tlvbuffer[1];	//!< SSID TLV(s) and ChanList TLVs are stored here
 };
 
 /**
@@ -141,7 +141,7 @@ struct wlan_ioctl_user_scan_cfg {
 struct bss_descriptor {
 	u8 MacAddress[ETH_ALEN];
 
-	struct WLAN_802_11_SSID Ssid;
+	struct WLAN_802_11_SSID ssid;
 
 	/* WEP encryption requirement */
 	u32 Privacy;
@@ -194,11 +194,11 @@ extern int libertas_send_specific_BSSID_scan(wlan_private * priv,
 				 u8 * bssid, u8 keepPreviousScan);
 
 extern int libertas_cmd_80211_scan(wlan_private * priv,
-				struct HostCmd_DS_COMMAND *cmd,
+				struct cmd_ds_command *cmd,
 				void *pdata_buf);
 
 extern int libertas_ret_80211_scan(wlan_private * priv,
-				struct HostCmd_DS_COMMAND *resp);
+				struct cmd_ds_command *resp);
 
 int wlan_scan_networks(wlan_private * priv,
                 const struct wlan_ioctl_user_scan_cfg * pUserScanIn);

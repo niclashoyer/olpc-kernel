@@ -22,7 +22,7 @@ static int assoc_helper_essid(wlan_private *priv,
 
 	ENTER();
 
-	lbs_pr_debug(1, "New SSID requested: %s\n", assoc_req->ssid.Ssid);
+	lbs_pr_debug(1, "New SSID requested: %s\n", assoc_req->ssid.ssid);
 	if (assoc_req->mode == wlan802_11infrastructure) {
 		if (adapter->Prescan) {
 			libertas_send_specific_SSID_scan(priv, &assoc_req->ssid, 1);
@@ -42,7 +42,7 @@ static int assoc_helper_essid(wlan_private *priv,
 			}
 		} else {
 			lbs_pr_debug(1, "SSID '%s' not found; cannot associate\n",
-				assoc_req->ssid.Ssid);
+				assoc_req->ssid.ssid);
 		}
 	} else if (assoc_req->mode == wlan802_11ibss) {
 		/* Scan for the network, do not save previous results.  Stale
@@ -59,7 +59,7 @@ static int assoc_helper_essid(wlan_private *priv,
 		} else {
 			/* else send START command */
 			lbs_pr_debug(1, "SSID not found in list, so creating adhoc"
-				" with SSID '%s'\n", assoc_req->ssid.Ssid);
+				" with SSID '%s'\n", assoc_req->ssid.ssid);
 			libertas_start_adhoc_network(priv, &assoc_req->ssid);
 		}
 		memcpy(&assoc_req->bssid, &adapter->CurrentAddr, ETH_ALEN);
@@ -96,7 +96,7 @@ static int assoc_helper_bssid(wlan_private *priv,
 	} else if (assoc_req->mode == wlan802_11ibss) {
 		libertas_join_adhoc_network(priv, &adapter->ScanTable[i]);
 	}
-	memcpy(&assoc_req->ssid, &adapter->ScanTable[i].Ssid,
+	memcpy(&assoc_req->ssid, &adapter->ScanTable[i].ssid,
 		sizeof(struct WLAN_802_11_SSID));
 
 out:
@@ -275,11 +275,11 @@ static int assoc_helper_wpa_ie(wlan_private *priv,
 	ENTER();
 
 	if (assoc_req->secinfo.WPAEnabled || assoc_req->secinfo.WPA2Enabled) {
-		memcpy(&adapter->Wpa_ie, &assoc_req->wpa_ie, assoc_req->wpa_ie_len);
-		adapter->Wpa_ie_len = assoc_req->wpa_ie_len;
+		memcpy(&adapter->wpa_ie, &assoc_req->wpa_ie, assoc_req->wpa_ie_len);
+		adapter->wpa_ie_len = assoc_req->wpa_ie_len;
 	} else {
-		memset(&adapter->Wpa_ie, 0, MAX_WPA_IE_LEN);
-		adapter->Wpa_ie_len = 0;
+		memset(&adapter->wpa_ie, 0, MAX_WPA_IE_LEN);
+		adapter->wpa_ie_len = 0;
 	}
 
 	LEAVE();
@@ -330,9 +330,9 @@ static int should_stop_adhoc(wlan_adapter *adapter,
 	if (adapter->MediaConnectStatus != libertas_connected)
 		return 0;
 
-	if (adapter->CurBssParams.ssid.SsidLength != assoc_req->ssid.SsidLength)
+	if (adapter->CurBssParams.ssid.ssidlength != assoc_req->ssid.ssidlength)
 		return 1;
-	if (memcmp(adapter->CurBssParams.ssid.Ssid, assoc_req->ssid.Ssid,
+	if (memcmp(adapter->CurBssParams.ssid.ssid, assoc_req->ssid.ssid,
 			sizeof(struct WLAN_802_11_SSID)))
 		return 1;
 
@@ -371,7 +371,7 @@ void wlan_association_worker(struct work_struct *work)
 
 	/* If 'any' SSID was specified, find an SSID to associate with */
 	if (test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)
-	    && !assoc_req->ssid.SsidLength)
+	    && !assoc_req->ssid.ssidlength)
 		find_any_ssid = 1;
 
 	/* But don't use 'any' SSID if there's a valid locked BSSID to use */
@@ -490,7 +490,7 @@ lbs_pr_debug(1, "ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 		if (success) {
 			lbs_pr_debug(1, "ASSOC: association attempt successful. "
 				"Associated to '%s' (" MAC_FMT ")\n",
-				assoc_req->ssid.Ssid, MAC_ARG(assoc_req->bssid));
+				assoc_req->ssid.ssid, MAC_ARG(assoc_req->bssid));
 			libertas_prepare_and_send_command(priv,
 				HostCmd_CMD_802_11_RSSI,
 				0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
@@ -535,8 +535,8 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 	 */
 	assoc_req = adapter->assoc_req;
 	if (!test_bit(ASSOC_FLAG_SSID, &assoc_req->flags)) {
-		memcpy(&assoc_req->ssid, adapter->CurBssParams.ssid.Ssid,
-			adapter->CurBssParams.ssid.SsidLength);
+		memcpy(&assoc_req->ssid, adapter->CurBssParams.ssid.ssid,
+			adapter->CurBssParams.ssid.ssidlength);
 	}
 
 	if (!test_bit(ASSOC_FLAG_CHANNEL, &assoc_req->flags))
@@ -577,9 +577,9 @@ struct assoc_request * wlan_get_association_request(wlan_adapter *adapter)
 	}
 
 	if (!test_bit(ASSOC_FLAG_WPA_IE, &assoc_req->flags)) {
-		memcpy(&assoc_req->wpa_ie, &adapter->Wpa_ie,
+		memcpy(&assoc_req->wpa_ie, &adapter->wpa_ie,
 			MAX_WPA_IE_LEN);
-		assoc_req->wpa_ie_len = adapter->Wpa_ie_len;
+		assoc_req->wpa_ie_len = adapter->wpa_ie_len;
 	}
 
 	return assoc_req;

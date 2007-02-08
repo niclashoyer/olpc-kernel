@@ -17,7 +17,7 @@
 #define COUNTRY_CODE_LEN			3
 #define MAX_NO_OF_CHAN 				40
 
-struct HostCmd_DS_COMMAND;
+struct cmd_ds_command;
 
 /** Data structure for Country IE*/
 struct ieeetypes_subbandset {
@@ -90,13 +90,13 @@ void libertas_init_11d(wlan_private * priv);
 int libertas_set_universaltable(wlan_private * priv, u8 band);
 
 int libertas_cmd_802_11d_domain_info(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *cmd, u16 cmdno,
+				 struct cmd_ds_command *cmd, u16 cmdno,
 				 u16 CmdOption);
 
 int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 
 int libertas_ret_802_11d_domain_info(wlan_private * priv,
-				 struct HostCmd_DS_COMMAND *resp);
+				 struct cmd_ds_command *resp);
 
 int libertas_parse_dnld_countryinfo_11d(wlan_private * priv);
 

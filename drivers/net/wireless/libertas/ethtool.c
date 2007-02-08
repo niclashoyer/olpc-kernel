@@ -52,7 +52,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 	char *ptr;
 	int ret;
 
-	regctrl.Action = 0;
+	regctrl.action = 0;
 	regctrl.Offset = eeprom->offset;
 	regctrl.NOB = eeprom->len;
 
@@ -67,14 +67,14 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 		return -ENOMEM;
 	memcpy(Adapter->pRdeeprom, &regctrl, sizeof(regctrl));
 
-	/* +14 is for Action, Offset, and NOB in
+	/* +14 is for action, Offset, and NOB in
 	 * response */
-	lbs_pr_debug(1, "Action:%d Offset: %x NOB: %02x\n",
-	       regctrl.Action, regctrl.Offset, regctrl.NOB);
+	lbs_pr_debug(1, "action:%d Offset: %x NOB: %02x\n",
+	       regctrl.action, regctrl.Offset, regctrl.NOB);
 
 	ret = libertas_prepare_and_send_command(priv,
 				    HostCmd_CMD_802_11_EEPROM_ACCESS,
-				    regctrl.Action,
+				    regctrl.action,
 				    HostCmd_OPTION_WAITFORRSP, 0,
 				    &regctrl);
 
@@ -129,7 +129,7 @@ static int libertas_ethtool_get_stats_count(struct net_device * dev)
 {
 	int ret;
 	wlan_private *priv = dev->priv;
-	struct HostCmd_DS_MESH_ACCESS mesh_access;
+	struct cmd_ds_mesh_access mesh_access;
 
 	ENTER();
 	/* Get Mesh Statistics */

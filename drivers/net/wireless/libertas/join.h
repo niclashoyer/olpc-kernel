@@ -13,32 +13,32 @@
 
 #include "defs.h"
 
-struct HostCmd_DS_COMMAND;
+struct cmd_ds_command;
 extern int libertas_cmd_80211_authenticate(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *cmd,
+					struct cmd_ds_command *cmd,
 					void *pdata_buf);
 extern int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
-				       struct HostCmd_DS_COMMAND *cmd,
+				       struct cmd_ds_command *cmd,
 				       void *pdata_buf);
 extern int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
-				       struct HostCmd_DS_COMMAND *cmd);
+				       struct cmd_ds_command *cmd);
 extern int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *cmd,
+					struct cmd_ds_command *cmd,
 					void *pssid);
 extern int libertas_cmd_80211_deauthenticate(wlan_private * priv,
-					  struct HostCmd_DS_COMMAND *cmd);
+					  struct cmd_ds_command *cmd);
 extern int libertas_cmd_80211_associate(wlan_private * priv,
-				     struct HostCmd_DS_COMMAND *cmd,
+				     struct cmd_ds_command *cmd,
 				     void *pdata_buf);
 
 extern int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *resp);
+					struct cmd_ds_command *resp);
 extern int libertas_ret_80211_ad_hoc_stop(wlan_private * priv,
-				       struct HostCmd_DS_COMMAND *resp);
+				       struct cmd_ds_command *resp);
 extern int libertas_ret_80211_disassociate(wlan_private * priv,
-					struct HostCmd_DS_COMMAND *resp);
+					struct cmd_ds_command *resp);
 extern int libertas_ret_80211_associate(wlan_private * priv,
-				     struct HostCmd_DS_COMMAND *resp);
+				     struct cmd_ds_command *resp);
 
 extern int libertas_idle_on(wlan_private * priv);
 extern int libertas_idle_off(wlan_private * priv);

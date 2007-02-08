@@ -97,147 +97,147 @@
 #define cmd_get_tsf                      0x0080
 
 #define cmd_bt_access                 0x0087
-#define HostCmd_RET_BT_ACCESS                 0x8087
+#define Hostcmd_RET_BT_ACCESS                 0x8087
 
 #define cmd_fwt_access                0x0088
-#define HostCmd_RET_FWT_ACCESS                0x8088
+#define Hostcmd_RET_FWT_ACCESS                0x8088
 
 #define cmd_mesh_access               0x0090
-#define HostCmd_RET_MESH_ACCESS               0x8090
+#define Hostcmd_RET_MESH_ACCESS               0x8090
 
 /* For the IEEE Power Save */
-#define HostCmd_SubCmd_Enter_PS               0x0030
-#define HostCmd_SubCmd_Exit_PS                0x0031
-#define HostCmd_SubCmd_Sleep_Confirmed        0x0034
-#define HostCmd_SubCmd_Full_PowerDown         0x0035
-#define HostCmd_SubCmd_Full_PowerUp           0x0036
+#define Hostcmd_Subcmd_Enter_PS               0x0030
+#define Hostcmd_Subcmd_Exit_PS                0x0031
+#define Hostcmd_Subcmd_Sleep_Confirmed        0x0034
+#define Hostcmd_Subcmd_Full_PowerDown         0x0035
+#define Hostcmd_Subcmd_Full_PowerUp           0x0036
 
 /* command RET code, MSB is set to 1 */
-#define HostCmd_RET_HW_SPEC_INFO              0x8003
-#define HostCmd_RET_EEPROM_UPDATE             0x8004
-#define HostCmd_RET_802_11_RESET              0x8005
-#define HostCmd_RET_802_11_SCAN               0x8006
-#define HostCmd_RET_802_11_GET_LOG            0x800b
-#define HostCmd_RET_MAC_CONTROL               0x8028
-#define HostCmd_RET_MAC_MULTICAST_ADR         0x8010
-#define HostCmd_RET_802_11_AUTHENTICATE       0x8011
-#define HostCmd_RET_802_11_DEAUTHENTICATE     0x8024
-#define HostCmd_RET_802_11_ASSOCIATE          0x8012
-#define HostCmd_RET_802_11_REASSOCIATE        0x8025
-#define HostCmd_RET_802_11_DISASSOCIATE       0x8026
-#define HostCmd_RET_802_11_SET_WEP            0x8013
-#define HostCmd_RET_802_11_STAT               0x8014
-#define HostCmd_RET_802_3_STAT                0x8015
-#define HostCmd_RET_802_11_SNMP_MIB           0x8016
-#define HostCmd_RET_MAC_REG_MAP               0x8017
-#define HostCmd_RET_BBP_REG_MAP               0x8018
-#define HostCmd_RET_RF_REG_MAP                0x8023
-#define HostCmd_RET_MAC_REG_ACCESS            0x8019
-#define HostCmd_RET_BBP_REG_ACCESS            0x801a
-#define HostCmd_RET_RF_REG_ACCESS             0x801b
-#define HostCmd_RET_802_11_RADIO_CONTROL      0x801c
-#define HostCmd_RET_802_11_RF_CHANNEL         0x801d
-#define HostCmd_RET_802_11_RSSI               0x801f
-#define HostCmd_RET_802_11_RF_TX_POWER        0x801e
-#define HostCmd_RET_802_11_RF_ANTENNA         0x8020
-#define HostCmd_RET_802_11_PS_MODE            0x8021
-#define HostCmd_RET_802_11_DATA_RATE          0x8022
+#define Hostcmd_RET_HW_SPEC_INFO              0x8003
+#define Hostcmd_RET_EEPROM_UPDATE             0x8004
+#define Hostcmd_RET_802_11_RESET              0x8005
+#define Hostcmd_RET_802_11_SCAN               0x8006
+#define Hostcmd_RET_802_11_GET_LOG            0x800b
+#define Hostcmd_RET_MAC_CONTROL               0x8028
+#define Hostcmd_RET_MAC_MULTICAST_ADR         0x8010
+#define Hostcmd_RET_802_11_AUTHENTICATE       0x8011
+#define Hostcmd_RET_802_11_DEAUTHENTICATE     0x8024
+#define Hostcmd_RET_802_11_ASSOCIATE          0x8012
+#define Hostcmd_RET_802_11_REASSOCIATE        0x8025
+#define Hostcmd_RET_802_11_DISASSOCIATE       0x8026
+#define Hostcmd_RET_802_11_SET_WEP            0x8013
+#define Hostcmd_RET_802_11_STAT               0x8014
+#define Hostcmd_RET_802_3_STAT                0x8015
+#define Hostcmd_RET_802_11_SNMP_MIB           0x8016
+#define Hostcmd_RET_MAC_REG_MAP               0x8017
+#define Hostcmd_RET_BBP_REG_MAP               0x8018
+#define Hostcmd_RET_RF_REG_MAP                0x8023
+#define Hostcmd_RET_MAC_REG_ACCESS            0x8019
+#define Hostcmd_RET_BBP_REG_ACCESS            0x801a
+#define Hostcmd_RET_RF_REG_ACCESS             0x801b
+#define Hostcmd_RET_802_11_RADIO_CONTROL      0x801c
+#define Hostcmd_RET_802_11_RF_CHANNEL         0x801d
+#define Hostcmd_RET_802_11_RSSI               0x801f
+#define Hostcmd_RET_802_11_RF_TX_POWER        0x801e
+#define Hostcmd_RET_802_11_RF_ANTENNA         0x8020
+#define Hostcmd_RET_802_11_PS_MODE            0x8021
+#define Hostcmd_RET_802_11_DATA_RATE          0x8022
 
-#define HostCmd_RET_802_11_AD_HOC_START       0x802B
-#define HostCmd_RET_802_11_AD_HOC_JOIN        0x802C
+#define Hostcmd_RET_802_11_AD_HOC_START       0x802B
+#define Hostcmd_RET_802_11_AD_HOC_JOIN        0x802C
 
-#define HostCmd_RET_802_11_QUERY_TKIP_REPLY_CNTRS  0x802e
-#define HostCmd_RET_802_11_ENABLE_RSN              0x802f
-#define HostCmd_RET_802_11_PAIRWISE_TSC       0x8036
-#define HostCmd_RET_802_11_GROUP_TSC          0x8037
-#define HostCmd_RET_802_11_KEY_MATERIAL       0x805e
+#define Hostcmd_RET_802_11_QUERY_TKIP_REPLY_CNTRS  0x802e
+#define Hostcmd_RET_802_11_ENABLE_RSN              0x802f
+#define Hostcmd_RET_802_11_PAIRWISE_TSC       0x8036
+#define Hostcmd_RET_802_11_GROUP_TSC          0x8037
+#define Hostcmd_RET_802_11_KEY_MATERIAL       0x805e
 
-#define HostCmd_ENABLE_RSN                    0x0001
-#define HostCmd_DISABLE_RSN                   0x0000
+#define Hostcmd_ENABLE_RSN                    0x0001
+#define Hostcmd_DISABLE_RSN                   0x0000
 
-#define HostCmd_ACT_SET                       0x0001
-#define HostCmd_ACT_GET                       0x0000
+#define Hostcmd_ACT_SET                       0x0001
+#define Hostcmd_ACT_GET                       0x0000
 
-#define HostCmd_ACT_GET_AES                   (HostCmd_ACT_GET + 2)
-#define HostCmd_ACT_SET_AES                   (HostCmd_ACT_SET + 2)
-#define HostCmd_ACT_REMOVE_AES                (HostCmd_ACT_SET + 3)
+#define Hostcmd_ACT_GET_AES                   (Hostcmd_ACT_GET + 2)
+#define Hostcmd_ACT_SET_AES                   (Hostcmd_ACT_SET + 2)
+#define Hostcmd_ACT_REMOVE_AES                (Hostcmd_ACT_SET + 3)
 
-#define HostCmd_RET_802_11_SET_AFC            0x803c
-#define HostCmd_RET_802_11_GET_AFC            0x803d
+#define Hostcmd_RET_802_11_SET_AFC            0x803c
+#define Hostcmd_RET_802_11_GET_AFC            0x803d
 
-#define HostCmd_RET_802_11_AD_HOC_STOP        0x8040
+#define Hostcmd_RET_802_11_AD_HOC_STOP        0x8040
 
-#define HostCmd_RET_802_11_BEACON_STOP        0x8049
+#define Hostcmd_RET_802_11_BEACON_STOP        0x8049
 
-#define HostCmd_RET_802_11_MAC_ADDRESS        0x804D
-#define HostCmd_RET_802_11_EEPROM_ACCESS      0x8059
+#define Hostcmd_RET_802_11_MAC_ADDRESS        0x804D
+#define Hostcmd_RET_802_11_EEPROM_ACCESS      0x8059
 
-#define HostCmd_RET_802_11_BAND_CONFIG        0x8058
+#define Hostcmd_RET_802_11_BAND_CONFIG        0x8058
 
-#define HostCmd_RET_802_11_SLEEP_PARAMS          0x8066
+#define Hostcmd_RET_802_11_SLEEP_PARAMS          0x8066
 
-#define HostCmd_RET_802_11_INACTIVITY_TIMEOUT    0x8067
+#define Hostcmd_RET_802_11_INACTIVITY_TIMEOUT    0x8067
 
-#define HostCmd_RET_802_11D_DOMAIN_INFO      (0x8000 |                  \
+#define Hostcmd_RET_802_11D_DOMAIN_INFO      (0x8000 |                  \
                                               cmd_802_11d_domain_info)
 
-#define HostCmd_RET_802_11_TPC_CFG        (cmd_802_11_tpc_cfg | 0x8000)
-#define HostCmd_RET_802_11_PWR_CFG        (cmd_802_11_pwr_cfg | 0x8000)
+#define Hostcmd_RET_802_11_TPC_CFG        (cmd_802_11_tpc_cfg | 0x8000)
+#define Hostcmd_RET_802_11_PWR_CFG        (cmd_802_11_pwr_cfg | 0x8000)
 
-#define HostCmd_RET_802_11_LED_GPIO_CTRL     0x804e
+#define Hostcmd_RET_802_11_LED_GPIO_CTRL     0x804e
 
-#define HostCmd_RET_802_11_SUBSCRIBE_EVENT	(cmd_802_11_subscribe_event | 0x8000)
+#define Hostcmd_RET_802_11_SUBSCRIBE_EVENT	(cmd_802_11_subscribe_event | 0x8000)
 
-#define HostCmd_RET_802_11_RATE_ADAPT_RATESET	(cmd_802_11_rate_adapt_rateset | 0x8000)
+#define Hostcmd_RET_802_11_RATE_ADAPT_RATESET	(cmd_802_11_rate_adapt_rateset | 0x8000)
 
-#define HostCmd_RTE_802_11_TX_RATE_QUERY 	(cmd_802_11_tx_rate_query | 0x8000)
+#define Hostcmd_RTE_802_11_TX_RATE_QUERY 	(cmd_802_11_tx_rate_query | 0x8000)
 
-#define HostCmd_RET_GET_TSF             0x8080
+#define Hostcmd_RET_GET_TSF             0x8080
 
 /* Define action or option for cmd_802_11_set_wep */
-#define HostCmd_ACT_ADD                         0x0002
-#define HostCmd_ACT_REMOVE                      0x0004
-#define HostCmd_ACT_USE_DEFAULT                 0x0008
+#define Hostcmd_ACT_ADD                         0x0002
+#define Hostcmd_ACT_REMOVE                      0x0004
+#define Hostcmd_ACT_USE_DEFAULT                 0x0008
 
-#define HostCmd_TYPE_WEP_40_BIT                 0x0001
-#define HostCmd_TYPE_WEP_104_BIT                0x0002
+#define Hostcmd_TYPE_WEP_40_BIT                 0x0001
+#define Hostcmd_TYPE_WEP_104_BIT                0x0002
 
-#define HostCmd_NUM_OF_WEP_KEYS                 4
+#define Hostcmd_NUM_OF_WEP_KEYS                 4
 
-#define HostCmd_WEP_KEY_INDEX_MASK              0x3fff
+#define Hostcmd_WEP_KEY_INDEX_MASK              0x3fff
 
 /* Define action or option for cmd_802_11_reset */
-#define HostCmd_ACT_HALT                        0x0003
+#define Hostcmd_ACT_HALT                        0x0003
 
 /* Define action or option for cmd_802_11_scan */
-#define HostCmd_BSS_TYPE_BSS                    0x0001
-#define HostCmd_BSS_TYPE_IBSS                   0x0002
-#define HostCmd_BSS_TYPE_ANY                    0x0003
+#define Hostcmd_BSS_TYPE_BSS                    0x0001
+#define Hostcmd_BSS_TYPE_IBSS                   0x0002
+#define Hostcmd_BSS_TYPE_ANY                    0x0003
 
 /* Define action or option for cmd_802_11_scan */
-#define HostCmd_SCAN_TYPE_ACTIVE                0x0000
-#define HostCmd_SCAN_TYPE_PASSIVE               0x0001
+#define Hostcmd_SCAN_TYPE_ACTIVE                0x0000
+#define Hostcmd_SCAN_TYPE_PASSIVE               0x0001
 
-#define HostCmd_SCAN_RADIO_TYPE_BG		0
+#define Hostcmd_SCAN_RADIO_TYPE_BG		0
 
-#define HostCmd_SCAN_PROBE_DELAY_TIME           0
+#define Hostcmd_SCAN_PROBE_DELAY_TIME           0
 
 /* Define action or option for cmd_mac_control */
-#define HostCmd_ACT_MAC_RX_ON                   0x0001
-#define HostCmd_ACT_MAC_TX_ON                   0x0002
-#define HostCmd_ACT_MAC_LOOPBACK_ON             0x0004
-#define HostCmd_ACT_MAC_WEP_ENABLE              0x0008
-#define HostCmd_ACT_MAC_INT_ENABLE              0x0010
-#define HostCmd_ACT_MAC_MULTICAST_ENABLE        0x0020
-#define HostCmd_ACT_MAC_BROADCAST_ENABLE        0x0040
-#define HostCmd_ACT_MAC_PROMISCUOUS_ENABLE      0x0080
-#define HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE    0x0100
-#define HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE  0x0400
+#define Hostcmd_ACT_MAC_RX_ON                   0x0001
+#define Hostcmd_ACT_MAC_TX_ON                   0x0002
+#define Hostcmd_ACT_MAC_LOOPBACK_ON             0x0004
+#define Hostcmd_ACT_MAC_WEP_ENABLE              0x0008
+#define Hostcmd_ACT_MAC_INT_ENABLE              0x0010
+#define Hostcmd_ACT_MAC_MULTICAST_ENABLE        0x0020
+#define Hostcmd_ACT_MAC_BROADCAST_ENABLE        0x0040
+#define Hostcmd_ACT_MAC_PROMISCUOUS_ENABLE      0x0080
+#define Hostcmd_ACT_MAC_ALL_MULTICAST_ENABLE    0x0100
+#define Hostcmd_ACT_MAC_STRICT_PROTECTION_ENABLE  0x0400
 
 /* Define action or option for cmd_802_11_radio_control */
-#define HostCmd_TYPE_AUTO_PREAMBLE              0x0001
-#define HostCmd_TYPE_SHORT_PREAMBLE             0x0002
-#define HostCmd_TYPE_LONG_PREAMBLE              0x0003
+#define Hostcmd_TYPE_AUTO_PREAMBLE              0x0001
+#define Hostcmd_TYPE_SHORT_PREAMBLE             0x0002
+#define Hostcmd_TYPE_LONG_PREAMBLE              0x0003
 
 #define TURN_ON_RF                              0x01
 #define RADIO_ON                                0x01
@@ -248,35 +248,35 @@
 #define SET_LONG_PREAMBLE                       0x01
 
 /* Define action or option for CMD_802_11_RF_CHANNEL */
-#define HostCmd_OPT_802_11_RF_CHANNEL_GET       0x00
-#define HostCmd_OPT_802_11_RF_CHANNEL_SET       0x01
+#define Hostcmd_OPT_802_11_RF_CHANNEL_GET       0x00
+#define Hostcmd_OPT_802_11_RF_CHANNEL_SET       0x01
 
 /* Define action or option for cmd_802_11_rf_tx_power */
-#define HostCmd_ACT_TX_POWER_OPT_GET            0x0000
-#define HostCmd_ACT_TX_POWER_OPT_SET_HIGH       0x8007
-#define HostCmd_ACT_TX_POWER_OPT_SET_MID        0x8004
-#define HostCmd_ACT_TX_POWER_OPT_SET_LOW        0x8000
+#define Hostcmd_ACT_TX_POWER_OPT_GET            0x0000
+#define Hostcmd_ACT_TX_POWER_OPT_SET_HIGH       0x8007
+#define Hostcmd_ACT_TX_POWER_OPT_SET_MID        0x8004
+#define Hostcmd_ACT_TX_POWER_OPT_SET_LOW        0x8000
 
-#define HostCmd_ACT_TX_POWER_INDEX_HIGH         0x0007
-#define HostCmd_ACT_TX_POWER_INDEX_MID          0x0004
-#define HostCmd_ACT_TX_POWER_INDEX_LOW          0x0000
+#define Hostcmd_ACT_TX_POWER_INDEX_HIGH         0x0007
+#define Hostcmd_ACT_TX_POWER_INDEX_MID          0x0004
+#define Hostcmd_ACT_TX_POWER_INDEX_LOW          0x0000
 
 /* Define action or option for cmd_802_11_data_rate */
-#define HostCmd_ACT_SET_TX_AUTO                 0x0000
-#define HostCmd_ACT_SET_TX_FIX_RATE             0x0001
-#define HostCmd_ACT_GET_TX_RATE                 0x0002
+#define Hostcmd_ACT_SET_TX_AUTO                 0x0000
+#define Hostcmd_ACT_SET_TX_FIX_RATE             0x0001
+#define Hostcmd_ACT_GET_TX_RATE                 0x0002
 
-#define HostCmd_ACT_SET_RX                      0x0001
-#define HostCmd_ACT_SET_TX                      0x0002
-#define HostCmd_ACT_SET_BOTH                    0x0003
-#define HostCmd_ACT_GET_RX                      0x0004
-#define HostCmd_ACT_GET_TX                      0x0008
-#define HostCmd_ACT_GET_BOTH                    0x000c
+#define Hostcmd_ACT_SET_RX                      0x0001
+#define Hostcmd_ACT_SET_TX                      0x0002
+#define Hostcmd_ACT_SET_BOTH                    0x0003
+#define Hostcmd_ACT_GET_RX                      0x0004
+#define Hostcmd_ACT_GET_TX                      0x0008
+#define Hostcmd_ACT_GET_BOTH                    0x000c
 
 /* Define action or option for cmd_802_11_ps_mode */
-#define HostCmd_TYPE_CAM                        0x0000
-#define HostCmd_TYPE_MAX_PSP                    0x0001
-#define HostCmd_TYPE_FAST_PSP                   0x0002
+#define Hostcmd_TYPE_CAM                        0x0000
+#define Hostcmd_TYPE_MAX_PSP                    0x0001
+#define Hostcmd_TYPE_FAST_PSP                   0x0002
 
 /* Define action or option for cmd_bt_access */
 enum cmd_bt_access_OPTS {
@@ -284,32 +284,32 @@ enum cmd_bt_access_OPTS {
 	 * are mapped to 1-4.  These old commands are no longer maintained and
 	 * should not be called. 
 	 */
-	HostCmd_ACT_BT_ACCESS_ADD = 5,
-	HostCmd_ACT_BT_ACCESS_DEL,
-	HostCmd_ACT_BT_ACCESS_LIST,
-	HostCmd_ACT_BT_ACCESS_RESET
+	Hostcmd_ACT_BT_ACCESS_ADD = 5,
+	Hostcmd_ACT_BT_ACCESS_DEL,
+	Hostcmd_ACT_BT_ACCESS_LIST,
+	Hostcmd_ACT_BT_ACCESS_RESET
 };
 
 /* Define action or option for cmd_fwt_access */
 enum cmd_fwt_access_OPTS {
-	HostCmd_ACT_FWT_ACCESS_ADD = 1,
-	HostCmd_ACT_FWT_ACCESS_DEL,
-	HostCmd_ACT_FWT_ACCESS_LOOKUP,
-	HostCmd_ACT_FWT_ACCESS_LIST,
-	HostCmd_ACT_FWT_ACCESS_LIST_ROUTE,
-	HostCmd_ACT_FWT_ACCESS_LIST_NEIGHBOR,
-	HostCmd_ACT_FWT_ACCESS_RESET,
-	HostCmd_ACT_FWT_ACCESS_CLEANUP,
-	HostCmd_ACT_FWT_ACCESS_TIME,
+	Hostcmd_ACT_FWT_ACCESS_ADD = 1,
+	Hostcmd_ACT_FWT_ACCESS_DEL,
+	Hostcmd_ACT_FWT_ACCESS_LOOKUP,
+	Hostcmd_ACT_FWT_ACCESS_LIST,
+	Hostcmd_ACT_FWT_ACCESS_LIST_ROUTE,
+	Hostcmd_ACT_FWT_ACCESS_LIST_NEIGHBOR,
+	Hostcmd_ACT_FWT_ACCESS_RESET,
+	Hostcmd_ACT_FWT_ACCESS_CLEANUP,
+	Hostcmd_ACT_FWT_ACCESS_TIME,
 };
 
 /* Define action or option for cmd_mesh_access */
 enum cmd_mesh_access_OPTS {
-	HostCmd_ACT_MESH_GET_TTL = 1,
-	HostCmd_ACT_MESH_SET_TTL,
-	HostCmd_ACT_MESH_GET_STATS,
-	HostCmd_ACT_MESH_GET_MPP,
-	HostCmd_ACT_MESH_SET_MPP,
+	Hostcmd_ACT_MESH_GET_TTL = 1,
+	Hostcmd_ACT_MESH_SET_TTL,
+	Hostcmd_ACT_MESH_GET_STATS,
+	Hostcmd_ACT_MESH_GET_MPP,
+	Hostcmd_ACT_MESH_SET_MPP,
 };
 
 /** Card Event definition */

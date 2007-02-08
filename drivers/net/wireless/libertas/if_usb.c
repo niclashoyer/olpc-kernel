@@ -477,7 +477,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 	memcpy(syncfwheader, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(struct fwsyncheader));
 
-	if (!syncfwheader->Cmd) {
+	if (!syncfwheader->cmd) {
 		lbs_dev_dbg(2, &cardp->udev->dev,
 			    "FW received Blk with correct CRC\n");
 		lbs_dev_dbg(2, &cardp->udev->dev,
@@ -493,7 +493,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 	kfree_skb(skb);
 
 	if (cardp->fwfinalblk) {
-		cardp->FwDnldOver = 1;
+		cardp->fwdnldover = 1;
 		goto exit;
 	}
 
@@ -699,7 +699,7 @@ int reset_device(wlan_private *priv)
 	int ret;
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_reset,
-			   	    HostCmd_ACT_HALT, 0, 0, NULL);
+			   	    Hostcmd_ACT_HALT, 0, 0, NULL);
 	msleep_interruptible(10);
 
 	return ret;
@@ -792,7 +792,7 @@ restart:
 	cardp->totalbytes = 0;
 	cardp->fwlastblksent = 0;
 	cardp->CRC_OK = 1;
-	cardp->FwDnldOver = 0;
+	cardp->fwdnldover = 0;
 	cardp->fwseqnum = -1;
 	cardp->totalbytes = 0;
 	cardp->fwfinalblk = 0;
@@ -805,9 +805,9 @@ restart:
 		msleep_interruptible(100);
 		if (priv->adapter->surpriseremoved || i >= 20)
 			break;
-	} while (!cardp->FwDnldOver);
+	} while (!cardp->fwdnldover);
 
-	if (!cardp->FwDnldOver) {
+	if (!cardp->fwdnldover) {
 		lbs_pr_info("failed to load fw, resetting device!\n");
 		if (--reset_count >= 0) {
 			libertas_do_reset(priv);

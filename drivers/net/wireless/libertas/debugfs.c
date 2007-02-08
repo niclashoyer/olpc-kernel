@@ -85,18 +85,18 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 		memcpy(&cap, &pbssinfo->cap, sizeof(cap));
 		pos += snprintf(buf+pos, len-pos, 
 			"%02u| %03d | %03ld | %02x:%02x:%02x:%02x:%02x:%02x |",
-			numscansdone, pbssinfo->channel, pbssinfo->Rssi, 
+			numscansdone, pbssinfo->channel, pbssinfo->rssi, 
 			pbssinfo->macaddress[0], pbssinfo->macaddress[1],
 			pbssinfo->macaddress[2], pbssinfo->macaddress[3],
 			pbssinfo->macaddress[4], pbssinfo->macaddress[5]);
 		pos += snprintf(buf+pos, len-pos, " %04x-", cap);
 		pos += snprintf(buf+pos, len-pos, "%c%c%c |",
-				pbssinfo->cap.Ibss ? 'A' : 'I',
-				pbssinfo->cap.Privacy ? 'P' : ' ',
-				pbssinfo->cap.SpectrumMgmt ? 'S' : ' ');
-		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networkTSF);
+				pbssinfo->cap.ibss ? 'A' : 'I',
+				pbssinfo->cap.privacy ? 'P' : ' ',
+				pbssinfo->cap.spectrummgmt ? 'S' : ' ');
+		pos += snprintf(buf+pos, len-pos, " %08llx |", pbssinfo->networktsf);
 		pos += snprintf(buf+pos, len-pos, " %d |", 
-			SCAN_RSSI(priv->adapter->scantable[numscansdone].Rssi));
+			SCAN_RSSI(priv->adapter->scantable[numscansdone].rssi));
 
 		pos += snprintf(buf+pos, len-pos, " %s\n", pbssinfo->ssid.ssid);
 
@@ -142,7 +142,7 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 
         res = libertas_prepare_and_send_command(priv,
 				cmd_802_11_sleep_params,
-				HostCmd_ACT_SET,
+				Hostcmd_ACT_SET,
 				cmd_option_waitforrsp, 0, NULL);
 
 	if (!res)
@@ -169,7 +169,7 @@ static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf
 
         res = libertas_prepare_and_send_command(priv,
 				cmd_802_11_sleep_params,
-				HostCmd_ACT_GET,
+				Hostcmd_ACT_GET,
 				cmd_option_waitforrsp, 0, NULL);
 	if (res) {
 		res = -EFAULT;
@@ -454,7 +454,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -472,7 +472,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -483,17 +483,17 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_RssiThreshold  *LowRssi;
+		struct mrvlietypes_rssithreshold  *Lowrssi;
 		case TLV_TYPE_RSSI_LOW:
-		LowRssi = (struct MrvlIEtypes_RssiThreshold *)(response_buf + cmd_len);
+		Lowrssi = (struct mrvlietypes_rssithreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
-				LowRssi->RSSIvalue,
-				LowRssi->RSSIfreq,
+				Lowrssi->rssivalue,
+				Lowrssi->rssifreq,
 				(event->events & 0x0001)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
+			cmd_len += sizeof(struct mrvlietypes_snrthreshold);
 			break;
 		}
 	}
@@ -520,7 +520,7 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -539,7 +539,7 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -563,7 +563,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_RssiThreshold *rssi_threshold;
+	struct mrvlietypes_rssithreshold *rssi_threshold;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -587,18 +587,18 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_RssiThreshold));
+		sizeof(struct mrvlietypes_rssithreshold));
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	rssi_threshold = (struct MrvlIEtypes_RssiThreshold *)(ptr);
+	rssi_threshold = (struct mrvlietypes_rssithreshold *)(ptr);
 	rssi_threshold->header.type = cpu_to_le16(0x0104);
-	rssi_threshold->header.Len = 2;
-	rssi_threshold->RSSIvalue = cpu_to_le16(value);
-	rssi_threshold->RSSIfreq = cpu_to_le16(freq);
+	rssi_threshold->header.len = 2;
+	rssi_threshold->rssivalue = cpu_to_le16(value);
+	rssi_threshold->rssifreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0001 : 0x0;
 	event->events = event_bitmap;
 
@@ -618,7 +618,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -649,7 +649,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -668,7 +668,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -679,17 +679,17 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_SnrThreshold *LowSnr;
+		struct mrvlietypes_snrthreshold *LowSnr;
 		case TLV_TYPE_SNR_LOW:
-		LowSnr = (struct MrvlIEtypes_SnrThreshold *)(response_buf + cmd_len);
+		LowSnr = (struct mrvlietypes_snrthreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
-				LowSnr->SNRvalue,
-				LowSnr->SNRfreq,
+				LowSnr->snrvalue,
+				LowSnr->snrfreq,
 				(event->events & 0x0002)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
+			cmd_len += sizeof(struct mrvlietypes_snrthreshold);
 			break;
 		}
 	}
@@ -713,7 +713,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_SnrThreshold *snr_threshold;
+	struct mrvlietypes_snrthreshold *snr_threshold;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -737,17 +737,17 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_SnrThreshold));
+		sizeof(struct mrvlietypes_snrthreshold));
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	snr_threshold = (struct MrvlIEtypes_SnrThreshold *)(ptr);
+	snr_threshold = (struct mrvlietypes_snrthreshold *)(ptr);
 	snr_threshold->header.type = cpu_to_le16(TLV_TYPE_SNR_LOW);
-	snr_threshold->header.Len = 2;
-	snr_threshold->SNRvalue = cpu_to_le16(value);
-	snr_threshold->SNRfreq = cpu_to_le16(freq);
+	snr_threshold->header.len = 2;
+	snr_threshold->snrvalue = cpu_to_le16(value);
+	snr_threshold->snrfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0002 : 0x0;
 	event->events = event_bitmap;
 
@@ -767,7 +767,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -799,7 +799,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -818,7 +818,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -829,17 +829,17 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_FailureCount *failcount;
+		struct mrvlietypes_failurecount *failcount;
 		case TLV_TYPE_FAILCOUNT:
-		failcount = (struct MrvlIEtypes_FailureCount *)(response_buf + cmd_len);
+		failcount = (struct mrvlietypes_failurecount *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
-				failcount->Failvalue,
+				failcount->failvalue,
 				failcount->Failfreq,
 				(event->events & 0x0004)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_FailureCount);
+			cmd_len += sizeof(struct mrvlietypes_failurecount);
 			break;
 		}
 	}
@@ -863,7 +863,7 @@ static ssize_t libertas_failcount_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_FailureCount *failcount;
+	struct mrvlietypes_failurecount *failcount;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -887,16 +887,16 @@ static ssize_t libertas_failcount_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_FailureCount));
+		sizeof(struct mrvlietypes_failurecount));
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	failcount = (struct MrvlIEtypes_FailureCount *)(ptr);
+	failcount = (struct mrvlietypes_failurecount *)(ptr);
 	failcount->header.type = cpu_to_le16(TLV_TYPE_FAILCOUNT);
-	failcount->header.Len = 2;
-	failcount->Failvalue = cpu_to_le16(value);
+	failcount->header.len = 2;
+	failcount->failvalue = cpu_to_le16(value);
 	failcount->Failfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0004 : 0x0;
 	event->events = event_bitmap;
@@ -917,7 +917,7 @@ static ssize_t libertas_failcount_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -948,7 +948,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -967,7 +967,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -978,16 +978,16 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_BeaconsMissed *bcnmiss;
+		struct mrvlietypes_beaconsmissed *bcnmiss;
 		case TLV_TYPE_BCNMISS:
-		bcnmiss = (struct MrvlIEtypes_BeaconsMissed *)(response_buf + cmd_len);
+		bcnmiss = (struct mrvlietypes_beaconsmissed *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d N/A %d\n",
-				bcnmiss->BeaconMissed,
+				bcnmiss->beaconmissed,
 				(event->events & 0x0008)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_BeaconsMissed);
+			cmd_len += sizeof(struct mrvlietypes_beaconsmissed);
 			break;
 		}
 	}
@@ -1011,7 +1011,7 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_BeaconsMissed *bcnmiss;
+	struct mrvlietypes_beaconsmissed *bcnmiss;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -1035,16 +1035,16 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_BeaconsMissed));
+		sizeof(struct mrvlietypes_beaconsmissed));
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	bcnmiss = (struct MrvlIEtypes_BeaconsMissed *)(ptr);
+	bcnmiss = (struct mrvlietypes_beaconsmissed *)(ptr);
 	bcnmiss->header.type = cpu_to_le16(TLV_TYPE_BCNMISS);
-	bcnmiss->header.Len = 2;
-	bcnmiss->BeaconMissed = cpu_to_le16(value);
+	bcnmiss->header.len = 2;
+	bcnmiss->beaconmissed = cpu_to_le16(value);
 	event_bitmap |= subscribed ? 0x0008 : 0x0;
 	event->events = event_bitmap;
 
@@ -1064,7 +1064,7 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -1095,7 +1095,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -1114,7 +1114,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -1125,17 +1125,17 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_RssiThreshold  *HighRssi;
+		struct mrvlietypes_rssithreshold  *Highrssi;
 		case TLV_TYPE_RSSI_HIGH:
-		HighRssi = (struct MrvlIEtypes_RssiThreshold *)(response_buf + cmd_len);
+		Highrssi = (struct mrvlietypes_rssithreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
-				HighRssi->RSSIvalue,
-				HighRssi->RSSIfreq,
+				Highrssi->rssivalue,
+				Highrssi->rssifreq,
 				(event->events & 0x0010)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
+			cmd_len += sizeof(struct mrvlietypes_snrthreshold);
 			break;
 		}
 	}
@@ -1159,7 +1159,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_RssiThreshold *rssi_threshold;
+	struct mrvlietypes_rssithreshold *rssi_threshold;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -1183,17 +1183,17 @@ static ssize_t libertas_highrssi_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_RssiThreshold));
+		sizeof(struct mrvlietypes_rssithreshold));
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	rssi_threshold = (struct MrvlIEtypes_RssiThreshold *)(ptr);
+	rssi_threshold = (struct mrvlietypes_rssithreshold *)(ptr);
 	rssi_threshold->header.type = cpu_to_le16(TLV_TYPE_RSSI_HIGH);
-	rssi_threshold->header.Len = 2;
-	rssi_threshold->RSSIvalue = cpu_to_le16(value);
-	rssi_threshold->RSSIfreq = cpu_to_le16(freq);
+	rssi_threshold->header.len = 2;
+	rssi_threshold->rssivalue = cpu_to_le16(value);
+	rssi_threshold->rssifreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0010 : 0x0;
 	event->events = event_bitmap;
 
@@ -1213,7 +1213,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -1244,7 +1244,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		return res;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_GET;
+	event->action = Hostcmd_ACT_GET;
 	pcmdptr->size =
 	cpu_to_le16(sizeof(struct cmd_ds_802_11_subscribe_event) + S_DS_GEN);
 	libertas_queue_cmd(adapter, pcmdnode, 1);
@@ -1263,7 +1263,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;
@@ -1274,17 +1274,17 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
 	while (cmd_len < pcmdptr->size) {
-		struct MrvlIEtypesheader *header = (struct MrvlIEtypesheader *)(response_buf + cmd_len);
+		struct mrvlietypesheader *header = (struct mrvlietypesheader *)(response_buf + cmd_len);
 		switch(header->type) {
-		struct MrvlIEtypes_SnrThreshold *HighSnr;
+		struct mrvlietypes_snrthreshold *HighSnr;
 		case TLV_TYPE_SNR_HIGH:
-		HighSnr = (struct MrvlIEtypes_SnrThreshold *)(response_buf + cmd_len);
+		HighSnr = (struct mrvlietypes_snrthreshold *)(response_buf + cmd_len);
 		pos += snprintf(buf+pos, len-pos, "%d %d %d\n",
-				HighSnr->SNRvalue,
-				HighSnr->SNRfreq,
+				HighSnr->snrvalue,
+				HighSnr->snrfreq,
 				(event->events & 0x0020)?1:0);
 		default:
-			cmd_len += sizeof(struct MrvlIEtypes_SnrThreshold);
+			cmd_len += sizeof(struct mrvlietypes_snrthreshold);
 			break;
 		}
 	}
@@ -1308,7 +1308,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	struct MrvlIEtypes_SnrThreshold *snr_threshold;
+	struct mrvlietypes_snrthreshold *snr_threshold;
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
@@ -1332,17 +1332,17 @@ static ssize_t libertas_highsnr_write(struct file *file,
 		goto out_unlock;
 
 	event = &pcmdptr->params.subscribe_event;
-	event->action = HostCmd_ACT_SET;
+	event->action = Hostcmd_ACT_SET;
 	pcmdptr->size = cpu_to_le16(S_DS_GEN +
 		sizeof(struct cmd_ds_802_11_subscribe_event) +
-		sizeof(struct MrvlIEtypes_SnrThreshold));
+		sizeof(struct mrvlietypes_snrthreshold));
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	ptr = (u8*) pcmdptr+cmd_len;
-	snr_threshold = (struct MrvlIEtypes_SnrThreshold *)(ptr);
+	snr_threshold = (struct mrvlietypes_snrthreshold *)(ptr);
 	snr_threshold->header.type = cpu_to_le16(TLV_TYPE_SNR_HIGH);
-	snr_threshold->header.Len = 2;
-	snr_threshold->SNRvalue = cpu_to_le16(value);
-	snr_threshold->SNRfreq = cpu_to_le16(freq);
+	snr_threshold->header.len = 2;
+	snr_threshold->snrvalue = cpu_to_le16(value);
+	snr_threshold->snrfreq = cpu_to_le16(freq);
 	event_bitmap |= subscribed ? 0x0020 : 0x0;
 	event->events = event_bitmap;
 
@@ -1362,7 +1362,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 		return 0;
 	}
 
-	if (pcmdptr->command != HostCmd_RET_802_11_SUBSCRIBE_EVENT) {
+	if (pcmdptr->command != Hostcmd_RET_802_11_SUBSCRIBE_EVENT) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
 		return 0;

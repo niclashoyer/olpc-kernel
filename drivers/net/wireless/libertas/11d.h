@@ -41,7 +41,7 @@ struct ieeetypes_countryinfofullset {
 } __attribute__ ((packed));
 
 struct mrvlietypes_domainparamset {
-	struct MrvlIEtypesheader header;
+	struct mrvlietypesheader header;
 	u8 countrycode[COUNTRY_CODE_LEN];
 	struct ieeetypes_subbandset subband[1];
 } __attribute__ ((packed));
@@ -91,7 +91,7 @@ int libertas_set_universaltable(wlan_private * priv, u8 band);
 
 int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 				 struct cmd_ds_command *cmd, u16 cmdno,
-				 u16 CmdOption);
+				 u16 cmdOption);
 
 int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq);
 

@@ -158,7 +158,7 @@ static int updatecurrentchannel(wlan_private * priv)
 	 ** the channel in f/w could be out of sync, get the current channel
 	 */
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
-				    HostCmd_OPT_802_11_RF_CHANNEL_GET,
+				    Hostcmd_OPT_802_11_RF_CHANNEL_GET,
 				    cmd_option_waitforrsp, 0, NULL);
 
 	lbs_pr_debug(1, "Current channel = %d\n",
@@ -175,7 +175,7 @@ static int setcurrentchannel(wlan_private * priv, int channel)
 	 **  Current channel is not set to adhocchannel requested, set channel
 	 */
 	return (libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
-				      HostCmd_OPT_802_11_RF_CHANNEL_SET,
+				      Hostcmd_OPT_802_11_RF_CHANNEL_SET,
 				      cmd_option_waitforrsp, 0, &channel));
 }
 
@@ -272,7 +272,7 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_radio_control,
-					    HostCmd_ACT_SET,
+					    Hostcmd_ACT_SET,
 					    cmd_option_waitforrsp, 0, NULL);
 	}
 
@@ -490,7 +490,7 @@ static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
-				    HostCmd_ACT_SET, cmd_option_waitforrsp,
+				    Hostcmd_ACT_SET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, &rthr);
 
 	LEAVE();
@@ -508,7 +508,7 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 
 	adapter->rtsthsd = 0;
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
-				    HostCmd_ACT_GET, cmd_option_waitforrsp,
+				    Hostcmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, NULL);
 	if (ret) {
 		LEAVE();
@@ -544,7 +544,7 @@ static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 	}
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
-				    HostCmd_ACT_SET, cmd_option_waitforrsp,
+				    Hostcmd_ACT_SET, cmd_option_waitforrsp,
 				    OID_802_11_FRAGMENTATION_THRESHOLD, &fthr);
 	LEAVE();
 	return ret;
@@ -562,7 +562,7 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 	adapter->fragthsd = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
-				    HostCmd_ACT_GET, cmd_option_waitforrsp,
+				    Hostcmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_FRAGMENTATION_THRESHOLD, NULL);
 	if (ret) {
 		LEAVE();
@@ -617,7 +617,7 @@ static int wlan_get_txpow(struct net_device *dev,
 
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_rf_tx_power,
-				    HostCmd_ACT_TX_POWER_OPT_GET,
+				    Hostcmd_ACT_TX_POWER_OPT_GET,
 				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
@@ -660,7 +660,7 @@ static int wlan_set_retry(struct net_device *dev, struct iw_request_info *info,
 		adapter->txretrycount = vwrq->value + 1;
 
 		ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
-					    HostCmd_ACT_SET,
+					    Hostcmd_ACT_SET,
 					    cmd_option_waitforrsp,
 					    OID_802_11_TX_RETRYCOUNT, NULL);
 
@@ -687,7 +687,7 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	adapter->txretrycount = 0;
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_snmp_mib,
-				    HostCmd_ACT_GET, cmd_option_waitforrsp,
+				    Hostcmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_TX_RETRYCOUNT, NULL);
 	if (ret) {
 		LEAVE();
@@ -1578,7 +1578,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 					lbs_pr_debug(1, "set_freq: WEP enabled\n");
 					ret = libertas_prepare_and_send_command(priv,
 								    cmd_802_11_set_wep,
-								    HostCmd_ACT_ADD,
+								    Hostcmd_ACT_ADD,
 								    cmd_option_waitforrsp,
 								    0,
 								    NULL);
@@ -1589,7 +1589,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 					}
 
 					adapter->currentpacketfilter |=
-					    HostCmd_ACT_MAC_WEP_ENABLE;
+					    Hostcmd_ACT_MAC_WEP_ENABLE;
 
 					libertas_set_mac_packet_filter(priv);
 				}
@@ -1651,7 +1651,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 	lbs_pr_debug(1, "Vwrq->value = %d\n", vwrq->value);
 
 	if (vwrq->value == -1) {
-		action = HostCmd_ACT_SET_TX_AUTO;	// Auto
+		action = Hostcmd_ACT_SET_TX_AUTO;	// Auto
 		adapter->is_datarate_auto = 1;
 		adapter->datarate = 0;
 	} else {
@@ -1678,7 +1678,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		}
 
 		adapter->datarate = data_rate;
-		action = HostCmd_ACT_SET_TX_FIX_RATE;
+		action = Hostcmd_ACT_SET_TX_FIX_RATE;
 		adapter->is_datarate_auto = 0;
 	}
 
@@ -2366,10 +2366,10 @@ static int wlan_set_auth(struct net_device *dev,
 	case IW_AUTH_DROP_UNENCRYPTED:
 		if (dwrq->value) {
 			adapter->currentpacketfilter |=
-			    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
+			    Hostcmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
 		} else {
 			adapter->currentpacketfilter &=
-			    ~HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
+			    ~Hostcmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
 		}
 		updated = 1;
 		break;
@@ -2450,7 +2450,7 @@ static int wlan_get_auth(struct net_device *dev,
 	case IW_AUTH_DROP_UNENCRYPTED:
 		dwrq->value = 0;
 		if (adapter->currentpacketfilter &
-		    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE)
+		    Hostcmd_ACT_MAC_STRICT_PROTECTION_ENABLE)
 			dwrq->value = 1;
 		break;
 
@@ -2501,7 +2501,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 		return 0;
 	}
 
-	adapter->preamble = HostCmd_TYPE_AUTO_PREAMBLE;
+	adapter->preamble = Hostcmd_TYPE_AUTO_PREAMBLE;
 
 	wlan_radio_ioctl(priv, RADIO_ON);
 
@@ -2519,7 +2519,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 
 	ret = libertas_prepare_and_send_command(priv,
 				    cmd_802_11_rf_tx_power,
-				    HostCmd_ACT_TX_POWER_OPT_SET_LOW,
+				    Hostcmd_ACT_TX_POWER_OPT_SET_LOW,
 				    cmd_option_waitforrsp, 0, (void *)&dbm);
 
 	LEAVE();

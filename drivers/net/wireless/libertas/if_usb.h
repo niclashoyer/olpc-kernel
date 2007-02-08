@@ -64,7 +64,7 @@ struct usb_card_rec {
 	u32 lastseqnum;
 	u32 totalbytes;
 	u32 fwlastblksent;
-	u8 FwDnldOver;
+	u8 fwdnldover;
 	u8 fwfinalblk;
 
 	u32 usb_event_cause;
@@ -78,7 +78,7 @@ struct usb_card_rec {
 /** fwheader */
 struct fwheader {
 	u32 dnldcmd;
-	u32 BaseAddr;
+	u32 baseaddr;
 	u32 datalength;
 	u32 CRC;
 };
@@ -93,7 +93,7 @@ struct FWData {
 
 /** fwsyncheader */
 struct fwsyncheader {
-	u32 Cmd;
+	u32 cmd;
 	u32 seqnum;
 };
 

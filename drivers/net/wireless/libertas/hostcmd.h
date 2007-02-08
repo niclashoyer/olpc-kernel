@@ -134,7 +134,7 @@ struct WLAN_802_11_VARIABLE_IEs {
 };
 
 /* Define general data structure */
-/* HostCmd_DS_GEN */
+/* Hostcmd_DS_GEN */
 struct cmd_ds_gen {
 	u16 command;
 	u16 size;
@@ -198,9 +198,9 @@ struct cmd_ds_802_11_scan {
 	u8 BSSID[ETH_ALEN];
 	u8 tlvbuffer[1];
 #if 0
-	MrvlIEtypes_ssidParamSet_t ssidParamSet;
-	MrvlIEtypes_ChanListParamSet_t ChanListParamSet;
-	MrvlIEtypes_ratesParamSet_t OpRateSet;
+	mrvlietypes_ssidparamset_t ssidParamSet;
+	mrvlietypes_chanlistparamset_t ChanListParamSet;
+	mrvlietypes_ratesparamset_t OpRateSet;
 #endif
 };
 
@@ -256,10 +256,10 @@ struct cmd_ds_802_11_associate {
 	u8 dtimperiod;
 
 #if 0
-	MrvlIEtypes_ssidParamSet_t ssidParamSet;
-	MrvlIEtypes_phyparamset_t phyparamset;
-	MrvlIEtypes_ssparamset_t ssparamset;
-	MrvlIEtypes_ratesParamSet_t ratesParamSet;
+	mrvlietypes_ssidparamset_t ssidParamSet;
+	mrvlietypes_phyparamset_t phyparamset;
+	mrvlietypes_ssparamset_t ssparamset;
+	mrvlietypes_ratesparamset_t ratesParamSet;
 #endif
 } __attribute__ ((packed));
 
@@ -269,7 +269,7 @@ struct cmd_ds_802_11_disassociate {
 };
 
 struct cmd_ds_802_11_associate_rsp {
-	struct IEEEtypes_AssocRsp assocRsp;
+	struct ieeetypes_assocrsp assocRsp;
 };
 
 struct cmd_ds_802_11_ad_hoc_result {

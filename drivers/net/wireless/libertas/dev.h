@@ -262,7 +262,7 @@ struct _wlan_adapter {
 	struct sk_buff *tx_queue_ps[NR_TX_QUEUE];
 	unsigned int tx_queue_idx;
 
-	u8 HisRegCpy;
+	u8 hisregcpy;
 
 	/** current ssid/bssid related parameters*/
 	struct current_bss_params curbssparams;
@@ -318,7 +318,7 @@ struct _wlan_adapter {
 	u16 TxLockFlag;
 
 	/** NIC Operation characteristics */
-	u16 CurrentPacketFilter;
+	u16 currentpacketfilter;
 	u32 connect_status;
 	u16 regioncode;
 	u16 regiontableindex;

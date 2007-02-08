@@ -218,7 +218,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	/* PnP and power profile */
 	adapter->surpriseremoved = 0;
 
-	adapter->CurrentPacketFilter =
+	adapter->currentpacketfilter =
 	    HostCmd_ACT_MAC_RX_ON | HostCmd_ACT_MAC_TX_ON;
 
 	adapter->radioon = RADIO_ON;
@@ -355,7 +355,7 @@ static void command_timer_fn(unsigned long data)
 	lbs_pr_debug(1, "Re-sending same command as it timeout...!\n");
 	libertas_queue_cmd(adapter, ptempnode, 0);
 
-	wake_up_interruptible(&priv->MainThread.waitQ);
+	wake_up_interruptible(&priv->MainThread.waitq);
 
 	return;
 }

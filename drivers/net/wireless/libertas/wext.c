@@ -1588,7 +1588,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 						return ret;
 					}
 
-					adapter->CurrentPacketFilter |=
+					adapter->currentpacketfilter |=
 					    HostCmd_ACT_MAC_WEP_ENABLE;
 
 					libertas_set_mac_packet_filter(priv);
@@ -2365,10 +2365,10 @@ static int wlan_set_auth(struct net_device *dev,
 
 	case IW_AUTH_DROP_UNENCRYPTED:
 		if (dwrq->value) {
-			adapter->CurrentPacketFilter |=
+			adapter->currentpacketfilter |=
 			    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
 		} else {
-			adapter->CurrentPacketFilter &=
+			adapter->currentpacketfilter &=
 			    ~HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE;
 		}
 		updated = 1;
@@ -2449,7 +2449,7 @@ static int wlan_get_auth(struct net_device *dev,
 
 	case IW_AUTH_DROP_UNENCRYPTED:
 		dwrq->value = 0;
-		if (adapter->CurrentPacketFilter &
+		if (adapter->currentpacketfilter &
 		    HostCmd_ACT_MAC_STRICT_PROTECTION_ENABLE)
 			dwrq->value = 1;
 		break;

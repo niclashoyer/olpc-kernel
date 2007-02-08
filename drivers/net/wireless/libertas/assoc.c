@@ -197,9 +197,9 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 
 	/* enable/disable the MAC's WEP packet filter */
 	if (assoc_req->secinfo.WEPstatus == wlan802_11WEPenabled)
-		adapter->CurrentPacketFilter |= HostCmd_ACT_MAC_WEP_ENABLE;
+		adapter->currentpacketfilter |= HostCmd_ACT_MAC_WEP_ENABLE;
 	else
-		adapter->CurrentPacketFilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
+		adapter->currentpacketfilter &= ~HostCmd_ACT_MAC_WEP_ENABLE;
 	ret = libertas_set_mac_packet_filter(priv);
 	if (ret)
 		goto out;

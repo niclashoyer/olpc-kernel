@@ -73,7 +73,7 @@ static int libertas_ethtool_get_eeprom(struct net_device *dev,
 	       regctrl.action, regctrl.offset, regctrl.NOB);
 
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_EEPROM_ACCESS,
+				    cmd_802_11_eeprom_access,
 				    regctrl.action,
 				    cmd_option_waitforrsp, 0,
 				    &regctrl);
@@ -134,7 +134,7 @@ static int libertas_ethtool_get_stats_count(struct net_device * dev)
 	ENTER();
 	/* Get Mesh Statistics */
 	ret = libertas_prepare_and_send_command(priv,
-			HostCmd_CMD_MESH_ACCESS, HostCmd_ACT_MESH_GET_STATS,
+			cmd_mesh_access, HostCmd_ACT_MESH_GET_STATS,
 			cmd_option_waitforrsp, 0, &mesh_access);
 	
 	if (ret) {

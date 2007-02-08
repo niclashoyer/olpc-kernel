@@ -700,7 +700,7 @@ int reset_device(wlan_private *priv)
 {
 	int ret;
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RESET,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_reset,
 			   	    HostCmd_ACT_HALT, 0, 0, NULL);
 #ifdef CONFIG_OLPC
 	if (machine_is_olpc()) {

@@ -740,7 +740,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		}
 
 		/* Send the scan command to the firmware with the specified cfg */
-		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
+		ret = libertas_prepare_and_send_command(priv, cmd_802_11_scan, 0,
 					    0, 0, pScanCfgOut);
 	}
 
@@ -1671,7 +1671,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 			     &Adapter->ScanTable[i].ssid)
 		    && Adapter->AdhocCreate) {
 			ret = libertas_prepare_and_send_command(priv,
-						    HostCmd_CMD_802_11_RSSI,
+						    cmd_802_11_rssi,
 						    0,
 						    cmd_option_waitforrsp,
 						    0, NULL);
@@ -1844,7 +1844,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 	memcpy(pScan->BSSID, pScanCfg->specificBSSID, sizeof(pScan->BSSID));
 	memcpy(pScan->tlvbuffer, pScanCfg->tlvbuffer, pScanCfg->tlvbufferlen);
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_SCAN);
+	cmd->command = cpu_to_le16(cmd_802_11_scan);
 
 	/* size is equal to the sizeof(fixed portions) + the TLV len + header */
 	cmd->size = cpu_to_le16(sizeof(pScan->bsstype)

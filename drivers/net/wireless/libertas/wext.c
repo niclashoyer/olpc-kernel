@@ -157,7 +157,7 @@ static int Updatecurrentchannel(wlan_private * priv)
 	/*
 	 ** the channel in f/w could be out of sync, get the current channel
 	 */
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_CHANNEL,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
 				    HostCmd_OPT_802_11_RF_CHANNEL_GET,
 				    cmd_option_waitforrsp, 0, NULL);
 
@@ -174,7 +174,7 @@ static int Setcurrentchannel(wlan_private * priv, int channel)
 	/* 
 	 **  Current channel is not set to AdhocChannel requested, set channel
 	 */
-	return (libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RF_CHANNEL,
+	return (libertas_prepare_and_send_command(priv, cmd_802_11_rf_channel,
 				      HostCmd_OPT_802_11_RF_CHANNEL_SET,
 				      cmd_option_waitforrsp, 0, &channel));
 }
@@ -271,7 +271,7 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 		Adapter->RadioOn = option;
 
 		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_RADIO_CONTROL,
+					    cmd_802_11_radio_control,
 					    HostCmd_ACT_SET,
 					    cmd_option_waitforrsp, 0, NULL);
 	}
@@ -489,7 +489,7 @@ static int wlan_set_rts(struct net_device *dev, struct iw_request_info *info,
 		Adapter->RTSThsd = rthr;
 	}
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SNMP_MIB,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 				    HostCmd_ACT_SET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, &rthr);
 
@@ -507,7 +507,7 @@ static int wlan_get_rts(struct net_device *dev, struct iw_request_info *info,
 	ENTER();
 
 	Adapter->RTSThsd = 0;
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SNMP_MIB,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_RTS_THRESHOLD, NULL);
 	if (ret) {
@@ -543,7 +543,7 @@ static int wlan_set_frag(struct net_device *dev, struct iw_request_info *info,
 		Adapter->FragThsd = fthr;
 	}
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SNMP_MIB,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 				    HostCmd_ACT_SET, cmd_option_waitforrsp,
 				    OID_802_11_FRAGMENTATION_THRESHOLD, &fthr);
 	LEAVE();
@@ -561,7 +561,7 @@ static int wlan_get_frag(struct net_device *dev, struct iw_request_info *info,
 
 	Adapter->FragThsd = 0;
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_SNMP_MIB,
+				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_FRAGMENTATION_THRESHOLD, NULL);
 	if (ret) {
@@ -616,7 +616,7 @@ static int wlan_get_txpow(struct net_device *dev,
 	ENTER();
 
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_RF_TX_POWER,
+				    cmd_802_11_rf_tx_power,
 				    HostCmd_ACT_TX_POWER_OPT_GET,
 				    cmd_option_waitforrsp, 0, NULL);
 
@@ -659,7 +659,7 @@ static int wlan_set_retry(struct net_device *dev, struct iw_request_info *info,
 		/* Adding 1 to convert retry count to try count */
 		adapter->TxRetryCount = vwrq->value + 1;
 
-		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SNMP_MIB,
+		ret = libertas_prepare_and_send_command(priv, cmd_802_11_snmp_mib,
 					    HostCmd_ACT_SET,
 					    cmd_option_waitforrsp,
 					    OID_802_11_TX_RETRYCOUNT, NULL);
@@ -686,7 +686,7 @@ static int wlan_get_retry(struct net_device *dev, struct iw_request_info *info,
 	ENTER();
 	Adapter->TxRetryCount = 0;
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_SNMP_MIB,
+				    cmd_802_11_snmp_mib,
 				    HostCmd_ACT_GET, cmd_option_waitforrsp,
 				    OID_802_11_TX_RETRYCOUNT, NULL);
 	if (ret) {
@@ -1500,9 +1500,9 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	stats_valid = 1;
 
 	/* update stats asynchronously for future calls */
-	libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_RSSI, 0, 
+	libertas_prepare_and_send_command(priv, cmd_802_11_rssi, 0, 
 					0, 0, NULL);
-	libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_GET_LOG, 0,
+	libertas_prepare_and_send_command(priv, cmd_802_11_get_log, 0,
 					0, 0, NULL);
 out:
 	if (!stats_valid) {
@@ -1577,7 +1577,7 @@ static int wlan_set_freq(struct net_device *dev, struct iw_request_info *info,
 				    wlan802_11WEPenabled) {
 					lbs_pr_debug(1, "set_freq: WEP enabled\n");
 					ret = libertas_prepare_and_send_command(priv,
-								    HostCmd_CMD_802_11_SET_WEP,
+								    cmd_802_11_set_wep,
 								    HostCmd_ACT_ADD,
 								    cmd_option_waitforrsp,
 								    0,
@@ -1682,7 +1682,7 @@ static int wlan_set_rate(struct net_device *dev, struct iw_request_info *info,
 		Adapter->Is_datarate_Auto = 0;
 	}
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DATA_RATE,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_data_rate,
 				    action, cmd_option_waitforrsp, 0, NULL);
 
 	LEAVE();
@@ -2518,7 +2518,7 @@ static int wlan_set_txpow(struct net_device *dev, struct iw_request_info *info,
 	lbs_pr_debug(1, "<1>TXPOWER SET %d dbm.\n", dbm);
 
 	ret = libertas_prepare_and_send_command(priv,
-				    HostCmd_CMD_802_11_RF_TX_POWER,
+				    cmd_802_11_rf_tx_power,
 				    HostCmd_ACT_TX_POWER_OPT_SET_LOW,
 				    cmd_option_waitforrsp, 0, (void *)&dbm);
 

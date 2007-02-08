@@ -144,7 +144,7 @@ struct cmd_ds_gen {
 
 #define S_DS_GEN sizeof(struct cmd_ds_gen)
 /*
- * Define data structure for HostCmd_CMD_GET_HW_SPEC
+ * Define data structure for cmd_get_hw_spec
  * This structure defines the response for the GET_HW_SPEC command
  */
 struct cmd_ds_get_hw_spec {
@@ -191,7 +191,7 @@ struct cmd_ds_802_11_subscribe_event {
 
 /* 
  * This scan handle Country Information IE(802.11d compliant) 
- * Define data structure for HostCmd_CMD_802_11_SCAN 
+ * Define data structure for cmd_802_11_scan 
  */
 struct cmd_ds_802_11_scan {
 	u8 bsstype;

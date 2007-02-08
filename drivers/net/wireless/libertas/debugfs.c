@@ -141,7 +141,7 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 	memcpy(&priv->adapter->sp, &sp, sizeof(struct sleep_params));
 
         res = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_802_11_SLEEP_PARAMS,
+				cmd_802_11_sleep_params,
 				HostCmd_ACT_SET,
 				cmd_option_waitforrsp, 0, NULL);
 
@@ -168,7 +168,7 @@ static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf
 	down(&big_buffer_sem);
 
         res = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_802_11_SLEEP_PARAMS,
+				cmd_802_11_sleep_params,
 				HostCmd_ACT_GET,
 				cmd_option_waitforrsp, 0, NULL);
 	if (res) {
@@ -429,7 +429,7 @@ static int libertas_event_initcmd(wlan_private *priv, void **response_buf,
 	(*cmdnode)->cmdflags |= CMD_F_HOSTCMD;
 	(*cmdnode)->cmdwaitqwoken = 0;
 	*cmd = (struct cmd_ds_command *)(*cmdnode)->bufvirtualaddr;
-	(*cmd)->command = HostCmd_CMD_802_11_SUBSCRIBE_EVENT;
+	(*cmd)->command = cmd_802_11_subscribe_event;
 	(*cmd)->seqnum = ++priv->adapter->seqnum;
 	(*cmd)->result = 0;
 	return 0;
@@ -1390,7 +1390,7 @@ static ssize_t libertas_rdmac_read(struct file *file, char __user *userbuf,
 	offval.value = 0;
 
 	ret = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_MAC_REG_ACCESS, 0,
+				cmd_mac_reg_access, 0,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 	pos += snprintf(buf+pos, len-pos, "MAC[0x%x] = 0x%08x\n",
@@ -1449,7 +1449,7 @@ static ssize_t libertas_wrmac_write(struct file *file,
 	offval.offset = offset;
 	offval.value = value;
 	res = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_MAC_REG_ACCESS, 1,
+				cmd_mac_reg_access, 1,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 
@@ -1475,7 +1475,7 @@ static ssize_t libertas_rdbbp_read(struct file *file, char __user *userbuf,
 	offval.value = 0;
 
 	ret = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_BBP_REG_ACCESS, 0,
+				cmd_bbp_reg_access, 0,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 	pos += snprintf(buf+pos, len-pos, "BBP[0x%x] = 0x%08x\n",
@@ -1534,7 +1534,7 @@ static ssize_t libertas_wrbbp_write(struct file *file,
 	offval.offset = offset;
 	offval.value = value;
 	res = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_BBP_REG_ACCESS, 1,
+				cmd_bbp_reg_access, 1,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 
@@ -1560,7 +1560,7 @@ static ssize_t libertas_rdrf_read(struct file *file, char __user *userbuf,
 	offval.value = 0;
 
 	ret = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_RF_REG_ACCESS, 0,
+				cmd_rf_reg_access, 0,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 	pos += snprintf(buf+pos, len-pos, "RF[0x%x] = 0x%08x\n",
@@ -1619,7 +1619,7 @@ static ssize_t libertas_wrrf_write(struct file *file,
 	offval.offset = offset;
 	offval.value = value;
 	res = libertas_prepare_and_send_command(priv,
-				HostCmd_CMD_RF_REG_ACCESS, 1,
+				cmd_rf_reg_access, 1,
 				cmd_option_waitforrsp, 0, &offval);
 	mdelay(10);
 

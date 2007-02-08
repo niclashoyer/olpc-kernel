@@ -123,7 +123,7 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 
 	ENTER();
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AUTHENTICATE,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_authenticate,
 				    0, cmd_option_waitforrsp,
 				    0, pBSSDesc->macaddress);
 
@@ -140,7 +140,7 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pBSSDesc)
 
 	libertas_set_radio_control(priv);
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_ASSOCIATE,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_associate,
 				    0, cmd_option_waitforrsp, 0, pBSSDesc);
 
 	LEAVE();
@@ -176,7 +176,7 @@ int libertas_start_adhoc_network(wlan_private * priv, struct WLAN_802_11_SSID *A
 	       Adapter->CurBssParams.channel);
 	lbs_pr_debug(1, "CurBssParams.band = %d\n", Adapter->CurBssParams.band);
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_START,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_ad_hoc_start,
 				    0, cmd_option_waitforrsp, 0, AdhocSSID);
 
 	return ret;
@@ -235,7 +235,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 
 	Adapter->AdhocCreate = 0;
 
-	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_JOIN,
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_ad_hoc_join,
 				    0, cmd_option_waitforrsp,
 				    OID_802_11_SSID, pBSSDesc);
 
@@ -244,7 +244,7 @@ int libertas_join_adhoc_network(wlan_private * priv, struct bss_descriptor * pBS
 
 int libertas_stop_adhoc_network(wlan_private * priv)
 {
-	return libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_AD_HOC_STOP,
+	return libertas_prepare_and_send_command(priv, cmd_802_11_ad_hoc_stop,
 				     0, cmd_option_waitforrsp, 0, NULL);
 }
 
@@ -256,7 +256,7 @@ int libertas_stop_adhoc_network(wlan_private * priv)
  */
 int libertas_send_deauthentication(wlan_private * priv)
 {
-	return libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DEAUTHENTICATE,
+	return libertas_prepare_and_send_command(priv, cmd_802_11_deauthenticate,
 				     0, cmd_option_waitforrsp, 0, NULL);
 }
 
@@ -340,7 +340,7 @@ int libertas_idle_off(wlan_private * priv)
 			}
 		} else if (Adapter->InfrastructureMode == wlan802_11ibss) {
 			ret = libertas_prepare_and_send_command(priv,
-						    HostCmd_CMD_802_11_AD_HOC_START,
+						    cmd_802_11_ad_hoc_start,
 						    0,
 						    cmd_option_waitforrsp,
 						    0, &Adapter->PreviousSSID);
@@ -402,7 +402,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	    &cmd->params.auth;
 	u8 *bssid = (u8 *) pdata_buf;
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_AUTHENTICATE);
+	cmd->command = cpu_to_le16(cmd_802_11_authenticate);
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_authenticate)
 			     + S_DS_GEN);
@@ -424,7 +424,7 @@ int libertas_cmd_80211_deauthenticate(wlan_private * priv,
 
 	ENTER();
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_DEAUTHENTICATE);
+	cmd->command = cpu_to_le16(cmd_802_11_deauthenticate);
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_802_11_deauthenticate) +
 			     S_DS_GEN);
@@ -468,7 +468,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 		goto done;
 	}
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_ASSOCIATE);
+	cmd->command = cpu_to_le16(cmd_802_11_associate);
 
 	/* Save so we know which BSS Desc to use in the response handler */
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
@@ -593,7 +593,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 		goto done;
 	}
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_START);
+	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_start);
 
 	pBSSDesc = &Adapter->CurBssParams.BSSDescriptor;
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
@@ -729,7 +729,7 @@ done:
 int libertas_cmd_80211_ad_hoc_stop(wlan_private * priv,
 				struct cmd_ds_command *cmd)
 {
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_STOP);
+	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_stop);
 	cmd->size = cpu_to_le16(S_DS_GEN);
 
 	return 0;
@@ -752,7 +752,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 	Adapter->pAttemptedBSSDesc = pBSSDesc;
 
-	cmd->command = cpu_to_le16(HostCmd_CMD_802_11_AD_HOC_JOIN);
+	cmd->command = cpu_to_le16(cmd_802_11_ad_hoc_join);
 
 	pAdHocJoin->bssdescriptor.bsstype = HostCmd_BSS_TYPE_IBSS;
 
@@ -846,7 +846,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 
 		LocalPSMode = wlan802_11powermodecam;
 		ret = libertas_prepare_and_send_command(priv,
-					    HostCmd_CMD_802_11_PS_MODE,
+					    cmd_802_11_ps_mode,
 					    HostCmd_ACT_SET,
 					    0, 0, &LocalPSMode);
 

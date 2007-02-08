@@ -38,10 +38,10 @@ struct rx80211packethdr {
 static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb);
 
 /** 
- *  @brief This function computes the AvgSNR .
+ *  @brief This function computes the avgSNR .
  *  
  *  @param priv    A pointer to wlan_private structure
- *  @return 	   AvgSNR
+ *  @return 	   avgSNR
  */
 static u8 wlan_getavgsnr(wlan_private * priv)
 {
@@ -193,7 +193,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		 min_t(unsigned int, skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
-		lbs_pr_debug(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
+		lbs_pr_debug(1, "RX error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = 0;
 		goto done;
@@ -203,7 +203,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	 * Check rxpd status and update 802.3 stat,
 	 */
 	if (!(p_rx_pd->status & MRVDRV_RXPD_STATUS_OK)) {
-		lbs_pr_debug(1, "RX Error: frame received with bad status\n");
+		lbs_pr_debug(1, "RX error: frame received with bad status\n");
 		lbs_pr_alert("rxpd Not OK\n");
 		priv->stats.rx_errors++;
 		ret = 0;
@@ -263,14 +263,14 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 	/* Take the data rate from the rxpd structure 
 	 * only if the rate is auto
 	 */
-	if (adapter->Is_DataRate_Auto)
-		adapter->DataRate = libertas_index_to_data_rate(p_rx_pd->rx_rate);
+	if (adapter->Is_datarate_Auto)
+		adapter->datarate = libertas_index_to_data_rate(p_rx_pd->rx_rate);
 
 	wlan_compute_rssi(priv, p_rx_pd);
 
-	lbs_pr_debug(1, "RX Data: Size of actual packet = %d\n", skb->len);
+	lbs_pr_debug(1, "RX Data: size of actual packet = %d\n", skb->len);
 	if (libertas_upload_rx_packet(priv, skb)) {
-		lbs_pr_debug(1, "RX Error: libertas_upload_rx_packet"
+		lbs_pr_debug(1, "RX error: libertas_upload_rx_packet"
 		       " returns failure\n");
 		ret = -1;
 		goto done;
@@ -350,7 +350,7 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	// lbs_dbg_hex("RX Data: Before chop rxpd", skb->data, min(skb->len, 100));
 
 	if (skb->len < (ETH_HLEN + 8 + sizeof(struct rxpd))) {
-		lbs_pr_debug(1, "RX Error: FRAME RECEIVED WITH BAD LENGTH\n");
+		lbs_pr_debug(1, "RX error: FRAME RECEIVED WITH BAD LENGTH\n");
 		priv->stats.rx_length_errors++;
 		ret = 0;
 		goto done;
@@ -360,7 +360,7 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	 * Check rxpd status and update 802.3 stat,
 	 */
 	if (!(prxpd->status & MRVDRV_RXPD_STATUS_OK)) {
-		//lbs_pr_debug(1, "RX Error: frame received with bad status\n");
+		//lbs_pr_debug(1, "RX error: frame received with bad status\n");
 		priv->stats.rx_errors++;
 	}
 
@@ -431,16 +431,16 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	/* Take the data rate from the rxpd structure 
 	 * only if the rate is auto
 	 */
-	if (adapter->Is_DataRate_Auto) {
-		adapter->DataRate = libertas_index_to_data_rate(prxpd->rx_rate);
+	if (adapter->Is_datarate_Auto) {
+		adapter->datarate = libertas_index_to_data_rate(prxpd->rx_rate);
 	}
 
 	wlan_compute_rssi(priv, prxpd);
 
-	lbs_pr_debug(1, "RX Data: Size of actual packet = %d\n", skb->len);
+	lbs_pr_debug(1, "RX Data: size of actual packet = %d\n", skb->len);
 
 	if (libertas_upload_rx_packet(priv, skb)) {
-		lbs_pr_debug(1, "RX Error: libertas_upload_rx_packet "
+		lbs_pr_debug(1, "RX error: libertas_upload_rx_packet "
 			"returns failure\n");
 		ret = -1;
 		goto done;

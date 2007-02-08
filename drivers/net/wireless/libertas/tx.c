@@ -78,7 +78,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 			 min_t(unsigned int, skb->len, 100));
 
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
-		lbs_pr_debug(1, "Tx Error: Bad skb length %d : %d\n",
+		lbs_pr_debug(1, "Tx error: Bad skb length %d : %d\n",
 		       skb->len, MRVDRV_ETH_TX_PACKET_BUFFER_SIZE);
 		ret = -1;
 		goto done;
@@ -138,7 +138,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 			       sizeof(struct txpd));
 
 	if (ret) {
-		lbs_pr_debug(1, "Tx Error: libertas_sbi_host_to_card failed: 0x%X\n", ret);
+		lbs_pr_debug(1, "Tx error: libertas_sbi_host_to_card failed: 0x%X\n", ret);
 		goto done;
 	}
 
@@ -219,7 +219,7 @@ int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 	lbs_dbg_hex("TX Data", skb->data, min_t(unsigned int, skb->len, 100));
 
 	if (priv->wlan_dev.dnld_sent) {
-		lbs_pr_alert( "TX Error: dnld_sent = %d, not sending\n",
+		lbs_pr_alert( "TX error: dnld_sent = %d, not sending\n",
 		       priv->wlan_dev.dnld_sent);
 		goto done;
 	}

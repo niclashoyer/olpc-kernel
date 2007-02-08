@@ -41,7 +41,7 @@ static int check_fwfile_format(u8 *data, u32 totlen)
 
 	do {
 		bincmd = *data;
-		blksize = *(u32*)(data + offsetof(struct FWHeader, DataLength));
+		blksize = *(u32*)(data + offsetof(struct FWHeader, Datalength));
 		switch (bincmd) {
 		case FW_HAS_DATA_TO_RECV:
 			offset = sizeof(struct FWHeader) + blksize;
@@ -109,10 +109,10 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	/*
 	 * Read MAC address from HW
 	 */
-	memset(adapter->CurrentAddr, 0xff, ETH_ALEN);
+	memset(adapter->current_addr, 0xff, ETH_ALEN);
 
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_GET_HW_SPEC,
-				    0, HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    0, cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		ret = -1;
@@ -124,7 +124,7 @@ static int wlan_setup_station_hw(wlan_private * priv)
 	/* Get the supported Data Rates */
 	ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_DATA_RATE,
 				    HostCmd_ACT_GET_TX_RATE,
-				    HostCmd_OPTION_WAITFORRSP, 0, NULL);
+				    cmd_option_waitforrsp, 0, NULL);
 
 	if (ret) {
 		ret = -1;
@@ -140,31 +140,31 @@ done:
 
 static int wlan_allocate_adapter(wlan_private * priv)
 {
-	u32 ulBufSize;
+	u32 ulbufsize;
 	wlan_adapter *Adapter = priv->adapter;
 
 	struct bss_descriptor *pTempScanTable;
 
 	/* Allocate buffer to store the BSSID list */
-	ulBufSize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
-	if (!(pTempScanTable = kmalloc(ulBufSize, GFP_KERNEL))) {
+	ulbufsize = sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST;
+	if (!(pTempScanTable = kmalloc(ulbufsize, GFP_KERNEL))) {
 		libertas_free_adapter(priv);
 		return -1;
 	}
 
 	Adapter->ScanTable = pTempScanTable;
-	memset(Adapter->ScanTable, 0, ulBufSize);
+	memset(Adapter->ScanTable, 0, ulbufsize);
 
 	/* Allocate the command buffers */
 	libertas_allocate_cmd_buffer(priv);
 
 	memset(&Adapter->libertas_ps_confirm_sleep, 0, sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->libertas_ps_confirm_sleep.SeqNum = cpu_to_le16(++Adapter->SeqNum);
-	Adapter->libertas_ps_confirm_sleep.Command =
+	Adapter->libertas_ps_confirm_sleep.seqnum = cpu_to_le16(++Adapter->seqnum);
+	Adapter->libertas_ps_confirm_sleep.command =
 	    cpu_to_le16(HostCmd_CMD_802_11_PS_MODE);
-	Adapter->libertas_ps_confirm_sleep.Size =
+	Adapter->libertas_ps_confirm_sleep.size =
 	    cpu_to_le16(sizeof(struct PS_CMD_ConfirmSleep));
-	Adapter->libertas_ps_confirm_sleep.Result = 0;
+	Adapter->libertas_ps_confirm_sleep.result = 0;
 	Adapter->libertas_ps_confirm_sleep.action =
 	    cpu_to_le16(HostCmd_SubCmd_Sleep_Confirmed);
 
@@ -185,10 +185,10 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->AtimWindow = 0;
 
 	Adapter->MediaConnectStatus = libertas_disconnected;
-	memset(Adapter->CurrentAddr, 0xff, ETH_ALEN);
+	memset(Adapter->current_addr, 0xff, ETH_ALEN);
 
 	/* scan type */
-	Adapter->ScanType = HostCmd_SCAN_TYPE_ACTIVE;
+	Adapter->Scantype = HostCmd_SCAN_TYPE_ACTIVE;
 
 	/* scan mode */
 	Adapter->ScanMode = HostCmd_BSS_TYPE_ANY;
@@ -225,8 +225,8 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->TxAntenna = RF_ANTENNA_2;
 	Adapter->RxAntenna = RF_ANTENNA_AUTO;
 
-	Adapter->Is_DataRate_Auto = 1;
-	Adapter->BeaconPeriod = MRVDRV_BEACON_INTERVAL;
+	Adapter->Is_datarate_Auto = 1;
+	Adapter->beaconperiod = MRVDRV_BEACON_INTERVAL;
 
 	// set default value of capInfo.
 #define SHORT_PREAMBLE_ALLOWED		1
@@ -236,15 +236,15 @@ static void wlan_init_adapter(wlan_private * priv)
 	Adapter->AdhocChannel = DEFAULT_AD_HOC_CHANNEL;
 
 	Adapter->PSMode = wlan802_11powermodecam;
-	Adapter->MultipleDtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
+	Adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;
 
-	Adapter->ListenInterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
+	Adapter->listeninterval = MRVDRV_DEFAULT_LISTEN_INTERVAL;
 
 	Adapter->PSState = PS_STATE_FULL_POWER;
 	Adapter->NeedToWakeup = 0;
-	Adapter->LocalListenInterval = 0;	/* default value in firmware will be used */
+	Adapter->locallisteninterval = 0;	/* default value in firmware will be used */
 
-	Adapter->DataRate = 0;	// Initially indicate the rate as auto 
+	Adapter->datarate = 0;	// Initially indicate the rate as auto 
 
 	Adapter->adhoc_grate_enabled = 0;
 
@@ -304,10 +304,10 @@ void libertas_free_adapter(wlan_private * priv)
 		return;
 	}
 
-	lbs_pr_debug(1, "Free Command buffer\n");
+	lbs_pr_debug(1, "Free command buffer\n");
 	libertas_free_cmd_buffer(priv);
 
-	lbs_pr_debug(1, "Free CommandTimer\n");
+	lbs_pr_debug(1, "Free commandTimer\n");
 	del_timer(&Adapter->command_timer);
 
 	lbs_pr_debug(1, "Free ScanTable\n");
@@ -338,7 +338,7 @@ static void command_timer_fn(unsigned long data)
 	pTempNode = Adapter->cur_cmd;
 	cmd = (struct cmd_ds_command *)pTempNode->bufvirtualaddr;
 
-	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->Command);
+	lbs_pr_info("command_timer_fn fired (%x)\n", cmd->command);
 
 	if (!Adapter->fw_ready)
 		return;

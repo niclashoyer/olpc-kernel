@@ -46,7 +46,7 @@ struct mrvlietypes_domainparamset {
 	struct ieeetypes_subbandset subband[1];
 } __attribute__ ((packed));
 
-struct hostcmd_ds_802_11d_domain_info {
+struct cmd_ds_802_11d_domain_info {
 	u16 action;
 	struct mrvlietypes_domainparamset domain;
 } __attribute__ ((packed));

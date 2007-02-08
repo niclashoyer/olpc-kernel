@@ -39,7 +39,7 @@
  */
 struct wlan_scan_cmd_config {
     /**
-     *  @brief BSS Type to be sent in the firmware command
+     *  @brief BSS type to be sent in the firmware command
      *
      *  Field can be used to restrict the types of networks returned in the
      *    scan.  Valid settings are:
@@ -48,7 +48,7 @@ struct wlan_scan_cmd_config {
      *   - WLAN_SCAN_BSS_TYPE_IBSS (adhoc)
      *   - WLAN_SCAN_BSS_TYPE_ANY  (unrestricted, adhoc and infrastructure)
      */
-	u8 bssType;
+	u8 bsstype;
 
     /**
      *  @brief Specific BSSID used to filter scan results in the firmware
@@ -56,7 +56,7 @@ struct wlan_scan_cmd_config {
 	u8 specificBSSID[ETH_ALEN];
 
     /**
-     *  @brief Length of TLVs sent in command starting at tlvBuffer
+     *  @brief length of TLVs sent in command starting at tlvBuffer
      */
 	int tlvbufferlen;
 
@@ -77,8 +77,8 @@ struct wlan_scan_cmd_config {
  */
 struct wlan_ioctl_user_scan_chan {
 	u8 chanNumber;		//!< Channel Number to scan
-	u8 radioType;		//!< Radio type: 'B/G' Band = 0, 'A' Band = 1
-	u8 scanType;		//!< Scan type: Active = 0, Passive = 1
+	u8 radiotype;		//!< Radio type: 'B/G' Band = 0, 'A' Band = 1
+	u8 scantype;		//!< Scan type: Active = 0, Passive = 1
 	u16 scanTime;		//!< Scan duration in milliseconds; if 0 default used
 };
 
@@ -103,7 +103,7 @@ struct wlan_ioctl_user_scan_cfg {
 	u8 keepPreviousScan;	//!< Do not erase the existing scan results
 
     /**
-     *  @brief BSS Type to be sent in the firmware command
+     *  @brief BSS type to be sent in the firmware command
      *
      *  Field can be used to restrict the types of networks returned in the
      *    scan.  Valid settings are:
@@ -112,7 +112,7 @@ struct wlan_ioctl_user_scan_cfg {
      *   - WLAN_SCAN_BSS_TYPE_IBSS (adhoc)
      *   - WLAN_SCAN_BSS_TYPE_ANY  (unrestricted, adhoc and infrastructure)
      */
-	u8 bssType;
+	u8 bsstype;
 
     /**
      *  @brief Configure the number of probe requests for active chan scans
@@ -139,7 +139,7 @@ struct wlan_ioctl_user_scan_cfg {
  *  @brief Structure used to store information for each beacon/probe response
  */
 struct bss_descriptor {
-	u8 MacAddress[ETH_ALEN];
+	u8 macaddress[ETH_ALEN];
 
 	struct WLAN_802_11_SSID ssid;
 
@@ -151,7 +151,7 @@ struct bss_descriptor {
 
 	u32 Channel;
 
-	u16 BeaconPeriod;
+	u16 beaconperiod;
 
 	u32 ATIMWindow;
 
@@ -160,11 +160,11 @@ struct bss_descriptor {
 
 	int extra_ie;
 
-	u8 TimeStamp[8];	//!< TSF value included in the beacon/probe response
-	union IEEEtypes_PhyParamSet PhyParamSet;
-	union IEEEtypes_SsParamSet SsParamSet;
-	struct IEEEtypes_CapInfo Cap;
-	u8 DataRates[WLAN_SUPPORTED_RATES];
+	u8 timestamp[8];	//!< TSF value included in the beacon/probe response
+	union IEEEtypes_phyparamset phyparamset;
+	union IEEEtypes_ssparamset ssparamset;
+	struct ieeetypes_capinfo cap;
+	u8 datarates[WLAN_SUPPORTED_RATES];
 
 	__le64 networkTSF;		//!< TSF timestamp from the current firmware TSF
 

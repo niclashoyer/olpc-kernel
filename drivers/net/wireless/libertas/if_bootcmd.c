@@ -13,25 +13,25 @@
 #include "if_usb.h"
 
 /** 
- *  @brief This function issues Boot Command to the Boot2 code
- *  @param iValue   1:Boot from FW by USB-Download
+ *  @brief This function issues Boot command to the Boot2 code
+ *  @param ivalue   1:Boot from FW by USB-Download
  *                  2:Boot from FW in EEPROM
  *  @return 	   	0
  */
-int if_usb_issue_boot_command(wlan_private *priv, int iValue)
+int if_usb_issue_boot_command(wlan_private *priv, int ivalue)
 {
 	struct usb_card_rec	*cardp = priv->wlan_dev.card;
 	struct BootCMDStr	sBootCMD;
 	int i;
 
-	/* Prepare Command */
+	/* Prepare command */
 	sBootCMD.u32MagicNumber = BOOT_CMD_MAGIC_NUMBER;
-	sBootCMD.u8CMD_Tag = iValue;
+	sBootCMD.u8CMD_Tag = ivalue;
 	for (i=0; i<11; i++)
 		sBootCMD.au8Dumy[i]=0x00;
 	memcpy(cardp->bulk_out_buffer, &sBootCMD, sizeof(struct BootCMDStr));
 
-	/* Issue Command */
+	/* Issue command */
 	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct BootCMDStr));
 
 	return 0;

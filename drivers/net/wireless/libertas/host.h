@@ -10,15 +10,15 @@
 #define DEFAULT_AD_HOC_CHANNEL_A    36
 
 /** IEEE 802.11 oids */
-#define oid_802_11_SSID                       0x00008002
-#define oid_802_11_INFRASTRUCTURE_MODE        0x00008008
-#define oid_802_11_FRAGMENTATION_THRESHOLD    0x00008009
-#define oid_802_11_RTS_THRESHOLD              0x0000800A
-#define oid_802_11_TX_ANTENNA_SELECTED        0x0000800D
-#define oid_802_11_SUPPORTED_RATES            0x0000800E
-#define oid_802_11_STATISTICS                 0x00008012
-#define oid_802_11_TX_RETRYCOUNT              0x0000801D
-#define oid_802_11D_ENABLE                    0x00008020
+#define OID_802_11_SSID                       0x00008002
+#define OID_802_11_INFRASTRUCTURE_MODE        0x00008008
+#define OID_802_11_FRAGMENTATION_THRESHOLD    0x00008009
+#define OID_802_11_RTS_THRESHOLD              0x0000800A
+#define OID_802_11_TX_ANTENNA_SELECTED        0x0000800D
+#define OID_802_11_SUPPORTED_RATES            0x0000800E
+#define OID_802_11_STATISTICS                 0x00008012
+#define OID_802_11_TX_RETRYCOUNT              0x0000801D
+#define OID_802_11D_ENABLE                    0x00008020
 
 #define cmd_option_waitforrsp             0x0002
 

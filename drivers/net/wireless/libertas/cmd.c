@@ -1053,7 +1053,7 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 	cmd->command = cpu_to_le16(cmd_mac_control);
 	cmd->size =
 	    cpu_to_le16(sizeof(struct cmd_ds_mac_control) + S_DS_GEN);
-	mac->action = cpu_to_le16(priv->adapter->CurrentPacketFilter);
+	mac->action = cpu_to_le16(priv->adapter->currentpacketfilter);
 
 	lbs_pr_debug(1, "wlan_cmd_mac_control(): action=0x%X size=%d\n",
 	       mac->action, cmd->size);
@@ -1113,7 +1113,7 @@ int libertas_set_mac_packet_filter(wlan_private * priv)
 	ENTER();
 
 	lbs_pr_debug(1, "libertas_set_mac_packet_filter value = %x\n",
-	       priv->adapter->CurrentPacketFilter);
+	       priv->adapter->currentpacketfilter);
 
 	/* Send MAC control command to station */
 	ret = libertas_prepare_and_send_command(priv,
@@ -1165,7 +1165,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		lbs_pr_debug(1, "PREP_CMD: No free cmdnode\n");
 
 		/* Wake up main thread to execute next command */
-		wake_up_interruptible(&priv->MainThread.waitQ);
+		wake_up_interruptible(&priv->MainThread.waitq);
 		ret = -1;
 		goto done;
 	}
@@ -1437,7 +1437,7 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	libertas_queue_cmd(adapter, cmdnode, 1);
 	adapter->nr_cmd_pending++;
-	wake_up_interruptible(&priv->MainThread.waitQ);
+	wake_up_interruptible(&priv->MainThread.waitq);
 
 	if (wait_option & cmd_option_waitforrsp) {
 		lbs_pr_debug(1, "PREP_CMD: Wait for CMD response\n");

@@ -56,7 +56,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		priv->wlan_dev.dnld_sent = DNLD_RES_RECEIVED;
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
-			wake_up_interruptible(&priv->MainThread.waitQ);
+			wake_up_interruptible(&priv->MainThread.waitq);
 		if ((adapter->connect_status == libertas_connected))
 			netif_wake_queue(dev);
 	}
@@ -587,7 +587,7 @@ static void if_usb_receive(struct urb *urb)
 		 * data to clear the interrupt */
 		if (!priv->adapter->cur_cmd) {
 			cmdBuf = priv->wlan_dev.upld_buf;
-			priv->adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
+			priv->adapter->hisregcpy &= ~HIS_CmdUpLdRdy;
 		} else 
 			cmdBuf = priv->adapter->cur_cmd->bufvirtualaddr;
 

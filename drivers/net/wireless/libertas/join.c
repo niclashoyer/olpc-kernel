@@ -925,8 +925,8 @@ int libertas_ret_80211_associate(wlan_private * priv,
 	memcpy(&adapter->curbssparams.bssdescriptor,
 	       pbssdesc, sizeof(struct bss_descriptor));
 
-	lbs_pr_debug(1, "ASSOC_RESP: CurrentPacketFilter is %x\n",
-	       adapter->CurrentPacketFilter);
+	lbs_pr_debug(1, "ASSOC_RESP: currentpacketfilter is %x\n",
+	       adapter->currentpacketfilter);
 
 	adapter->SNR[TYPE_RXPD][TYPE_AVG] = 0;
 	adapter->NF[TYPE_RXPD][TYPE_AVG] = 0;

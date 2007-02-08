@@ -5,7 +5,7 @@
 
 struct wlan_thread {
 	struct task_struct *task;
-	wait_queue_head_t waitQ;
+	wait_queue_head_t waitq;
 	pid_t pid;
 	void *priv;
 };
@@ -16,7 +16,7 @@ static inline void wlan_activate_thread(struct wlan_thread * thr)
 	thr->pid = current->pid;
 
 	/** Initialize the wait queue */
-	init_waitqueue_head(&thr->waitQ);
+	init_waitqueue_head(&thr->waitq);
 }
 
 static inline void wlan_deactivate_thread(struct wlan_thread * thr)

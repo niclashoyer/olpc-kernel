@@ -542,7 +542,7 @@ static void wlan_tx_timeout(struct net_device *dev)
 			priv->adapter->eventcause = 0x01000000;
 			libertas_send_tx_feedback(priv);
 		} else
-			wake_up_interruptible(&priv->MainThread.waitQ);
+			wake_up_interruptible(&priv->MainThread.waitq);
 	} else if (priv->adapter->connect_status == libertas_connected)
 		netif_wake_queue(priv->wlan_dev.netdev);
 
@@ -617,44 +617,44 @@ static void wlan_set_multicast_list(struct net_device *dev)
 {
 	wlan_private *priv = dev->priv;
 	wlan_adapter *adapter = priv->adapter;
-	int OldPacketFilter;
+	int oldpacketfilter;
 
 	ENTER();
 
-	OldPacketFilter = adapter->CurrentPacketFilter;
+	oldpacketfilter = adapter->currentpacketfilter;
 
 	if (dev->flags & IFF_PROMISC) {
 		lbs_pr_debug(1, "enable Promiscuous mode\n");
-		adapter->CurrentPacketFilter |=
+		adapter->currentpacketfilter |=
 		    HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
-		adapter->CurrentPacketFilter &=
+		adapter->currentpacketfilter &=
 		    ~(HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE |
 		      HostCmd_ACT_MAC_MULTICAST_ENABLE);
 	} else {
 		/* Multicast */
-		adapter->CurrentPacketFilter &=
+		adapter->currentpacketfilter &=
 		    ~HostCmd_ACT_MAC_PROMISCUOUS_ENABLE;
 
 		if (dev->flags & IFF_ALLMULTI || dev->mc_count >
 		    MRVDRV_MAX_MULTICAST_LIST_SIZE) {
 			lbs_pr_debug(1, "Enabling All Multicast!\n");
-			adapter->CurrentPacketFilter |=
+			adapter->currentpacketfilter |=
 			    HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
-			adapter->CurrentPacketFilter &=
+			adapter->currentpacketfilter &=
 			    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
 		} else {
-			adapter->CurrentPacketFilter &=
+			adapter->currentpacketfilter &=
 			    ~HostCmd_ACT_MAC_ALL_MULTICAST_ENABLE;
 
 			if (!dev->mc_count) {
 				lbs_pr_debug(1, "No multicast addresses - "
 				       "disabling multicast!\n");
-				adapter->CurrentPacketFilter &=
+				adapter->currentpacketfilter &=
 				    ~HostCmd_ACT_MAC_MULTICAST_ENABLE;
 			} else {
 				int i;
 
-				adapter->CurrentPacketFilter |=
+				adapter->currentpacketfilter |=
 				    HostCmd_ACT_MAC_MULTICAST_ENABLE;
 
 				adapter->nr_of_multicastmacaddr =
@@ -682,7 +682,7 @@ static void wlan_set_multicast_list(struct net_device *dev)
 		}
 	}
 
-	if (adapter->CurrentPacketFilter != OldPacketFilter) {
+	if (adapter->currentpacketfilter != oldpacketfilter) {
 		libertas_set_mac_packet_filter(priv);
 	}
 
@@ -717,7 +717,7 @@ static int wlan_service_main_thread(void *data)
 		       adapter->intcounter,
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
-		add_wait_queue(&thread->waitQ, &wait);
+		add_wait_queue(&thread->waitq, &wait);
 		set_current_state(TASK_INTERRUPTIBLE);
 		spin_lock_irq(&adapter->driver_lock);
 		if ((adapter->psstate == PS_STATE_SLEEP) ||
@@ -740,7 +740,7 @@ static int wlan_service_main_thread(void *data)
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		set_current_state(TASK_RUNNING);
-		remove_wait_queue(&thread->waitQ, &wait);
+		remove_wait_queue(&thread->waitq, &wait);
 		try_to_freeze();
 
 		lbs_pr_debug(1, "main-thread 333: intcounter=%d currenttxskb=%p "
@@ -769,7 +769,7 @@ static int wlan_service_main_thread(void *data)
 				spin_unlock_irq(&adapter->driver_lock);
 				continue;
 			}
-			adapter->HisRegCpy |= ireg;
+			adapter->hisregcpy |= ireg;
 		} 
 
 		lbs_pr_debug(1, "main-thread 444: intcounter=%d currenttxskb=%p "
@@ -778,20 +778,20 @@ static int wlan_service_main_thread(void *data)
 		       adapter->currenttxskb, priv->wlan_dev.dnld_sent);
 
 		/* command response? */
-		if (adapter->HisRegCpy & HIS_CmdUpLdRdy) {
+		if (adapter->hisregcpy & HIS_CmdUpLdRdy) {
 			lbs_pr_debug(1, "main-thread: Cmd response ready.\n");
 
-			adapter->HisRegCpy &= ~HIS_CmdUpLdRdy;
+			adapter->hisregcpy &= ~HIS_CmdUpLdRdy;
 			spin_unlock_irq(&adapter->driver_lock);
 			libertas_process_rx_command(priv);
 			spin_lock_irq(&adapter->driver_lock);
 		}
 
 		/* Any Card Event */
-		if (adapter->HisRegCpy & HIS_CardEvent) {
+		if (adapter->hisregcpy & HIS_CardEvent) {
 			lbs_pr_debug(1, "main-thread: Card Event Activity.\n");
 
-			adapter->HisRegCpy &= ~HIS_CardEvent;
+			adapter->hisregcpy &= ~HIS_CardEvent;
 
 			if (libertas_sbi_read_event_cause(priv)) {
 				lbs_pr_alert(
@@ -1011,7 +1011,7 @@ err_init_fw:
 err_registerdev:
 	destroy_workqueue(priv->assoc_thread);
 	/* Stop the thread servicing the interrupts */
-	wake_up_interruptible(&priv->MainThread.waitQ);
+	wake_up_interruptible(&priv->MainThread.waitq);
 	wlan_terminate_thread(&priv->MainThread);
 	kfree(priv->adapter);
 err_kmalloc:
@@ -1205,7 +1205,7 @@ void libertas_interrupt(struct net_device *dev)
 		netif_wake_queue(dev);
 	}
 
-	wake_up_interruptible(&priv->MainThread.waitQ);
+	wake_up_interruptible(&priv->MainThread.waitq);
 
 	LEAVE();
 }

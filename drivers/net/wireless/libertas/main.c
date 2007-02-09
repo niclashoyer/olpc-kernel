@@ -567,7 +567,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	int ret = 0;
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *adapter = priv->adapter;
-	struct sockaddr *pHwAddr = addr;
+	struct sockaddr *phwaddr = addr;
 
 	ENTER();
 
@@ -576,8 +576,8 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	/* dev->dev_addr is 8 bytes */
 	lbs_dbg_hex("dev->dev_addr:", dev->dev_addr, ETH_ALEN);
 
-	lbs_dbg_hex("addr:", pHwAddr->sa_data, ETH_ALEN);
-	memcpy(adapter->current_addr, pHwAddr->sa_data, ETH_ALEN);
+	lbs_dbg_hex("addr:", phwaddr->sa_data, ETH_ALEN);
+	memcpy(adapter->current_addr, phwaddr->sa_data, ETH_ALEN);
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_mac_address,
 				    cmd_act_set,

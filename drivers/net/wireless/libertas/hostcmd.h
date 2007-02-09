@@ -480,7 +480,7 @@ struct cmd_ds_802_11_ad_hoc_start {
 	u16 beaconperiod;
 	u8 dtimperiod;
 	union IEEEtypes_ssparamset ssparamset;
-	union IEEEtypes_phyparamset phyparamset;
+	union ieeetypes_phyparamset phyparamset;
 	u16 probedelay;
 	struct ieeetypes_capinfo cap;
 	u8 datarate[G_SUPPORTED_RATES];
@@ -495,7 +495,7 @@ struct adhoc_bssdesc {
 	u8 dtimperiod;
 	u8 timestamp[8];
 	u8 localtime[8];
-	union IEEEtypes_phyparamset phyparamset;
+	union ieeetypes_phyparamset phyparamset;
 	union IEEEtypes_ssparamset ssparamset;
 	struct ieeetypes_capinfo cap;
 	u8 datarates[G_SUPPORTED_RATES];

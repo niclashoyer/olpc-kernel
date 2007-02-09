@@ -509,6 +509,67 @@ exit:
 
 }
 
+#define MRVDRV_MIN_PKT_LEN	30
+
+static inline void process_cmdtypedata(int recvlength, struct sk_buff *skb,
+				       struct usb_card_rec *cardp,
+				       wlan_private *priv)
+{
+	if (recvlength > MRVDRV_ETH_RX_PACKET_BUFFER_SIZE +
+	    MESSAGE_HEADER_LEN || recvlength < MRVDRV_MIN_PKT_LEN) {
+		lbs_dev_dbg(1, &cardp->udev->dev,
+			    "Packet length is Invalid\n");
+		kfree_skb(skb);
+		return;
+	}
+
+	skb_reserve(skb, IPFIELD_ALIGN_OFFSET);
+	skb_put(skb, recvlength);
+	skb_pull(skb, MESSAGE_HEADER_LEN);
+	libertas_process_rxed_packet(priv, skb);
+	priv->wlan_dev.upld_len = (recvlength - MESSAGE_HEADER_LEN);
+}
+
+static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
+				      struct sk_buff *skb,
+				      struct usb_card_rec *cardp,
+				      wlan_private *priv)
+{
+	u8 *cmdbuf;
+	if (recvlength > MRVDRV_SIZE_OF_CMD_BUFFER) {
+		lbs_dev_dbg(1, &cardp->udev->dev,
+			    "The receive buffer is too large\n");
+		kfree_skb(skb);
+		return;
+	}
+
+	if (!in_interrupt())
+		BUG();
+
+	spin_lock(&priv->adapter->driver_lock);
+	/* take care of cur_cmd = NULL case by reading the 
+	 * data to clear the interrupt */
+	if (!priv->adapter->cur_cmd) {
+		cmdbuf = priv->wlan_dev.upld_buf;
+		priv->adapter->hisregcpy &= ~his_cmdupldrdy;
+	} else 
+		cmdbuf = priv->adapter->cur_cmd->bufvirtualaddr;
+
+	cardp->usb_int_cause |= his_cmdupldrdy;
+	priv->wlan_dev.upld_len = (recvlength - MESSAGE_HEADER_LEN);
+	memcpy(cmdbuf, recvbuff + MESSAGE_HEADER_LEN,
+	       priv->wlan_dev.upld_len);
+
+	kfree_skb(skb);
+	libertas_interrupt(priv->wlan_dev.netdev);
+	spin_unlock(&priv->adapter->driver_lock);
+
+	lbs_dev_dbg(1, &cardp->udev->dev,
+		    "Wake up main thread to handle cmd response\n");
+
+	return;
+}
+
 /**  
  *  @brief This function reads of the packet into the upload buff, 
  *  wake up the main thread and initialise the Rx callack.
@@ -523,16 +584,13 @@ static void if_usb_receive(struct urb *urb)
 	struct sk_buff *skb = rinfo->skb;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->wlan_dev.card;
 
-	int Recvlength = urb->actual_length;
-	u8 *RecvBuff = NULL;
-	u32 Recvtype;
-	u8 *cmdBuf;
-
-#define MRVDRV_MIN_PKT_LEN	30
+	int recvlength = urb->actual_length;
+	u8 *recvbuff = NULL;
+	u32 recvtype;
 
 	ENTER();
 
-	if (Recvlength) {
+	if (recvlength) {
 		if (urb->status) {
 			lbs_dev_dbg(1, &cardp->udev->dev, 
 				    "URB status is failed\n");
@@ -540,77 +598,32 @@ static void if_usb_receive(struct urb *urb)
 			goto setup_for_next;
 		}
 
-		RecvBuff = skb->data + IPFIELD_ALIGN_OFFSET;
-		memcpy(&Recvtype, RecvBuff, sizeof(u32));
+		recvbuff = skb->data + IPFIELD_ALIGN_OFFSET;
+		memcpy(&recvtype, recvbuff, sizeof(u32));
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Recv length = 0x%x\n", Recvlength);
+			    "Recv length = 0x%x\n", recvlength);
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Receive type = 0x%X\n", Recvtype);
-		Recvtype = le32_to_cpu(Recvtype);
+			    "Receive type = 0x%X\n", recvtype);
+		recvtype = le32_to_cpu(recvtype);
 		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Receive type after = 0x%X\n", Recvtype);
+			    "Receive type after = 0x%X\n", recvtype);
 	} else if (urb->status)
 		goto rx_exit;
 
 
-	switch (Recvtype) {
+	switch (recvtype) {
 	case CMD_TYPE_DATA:
-		if (Recvlength > MRVDRV_ETH_RX_PACKET_BUFFER_SIZE +
-		    MESSAGE_HEADER_LEN || Recvlength < MRVDRV_MIN_PKT_LEN) {
-			lbs_dev_dbg(1, &cardp->udev->dev,
-				    "Packet length is Invalid\n");
-
-			kfree_skb(skb);
-
-			break;
-		}
-
-		skb_reserve(skb, IPFIELD_ALIGN_OFFSET);
-		skb_put(skb, Recvlength);
-		skb_pull(skb, MESSAGE_HEADER_LEN);
-		libertas_process_rxed_packet(priv, skb);
-
-		priv->wlan_dev.upld_len = (Recvlength - MESSAGE_HEADER_LEN);
-
+		process_cmdtypedata(recvlength, skb, cardp, priv);
 		break;
 
 	case CMD_TYPE_REQUEST:
-		if (Recvlength > MRVDRV_SIZE_OF_CMD_BUFFER) {
-			lbs_dev_dbg(1, &cardp->udev->dev,
-				    "The receive buffer is too large\n");
-			kfree_skb(skb);
-
-			break;
-		}
-		if (!in_interrupt())
-			BUG();
-		spin_lock(&priv->adapter->driver_lock);
-		/* take care of cur_cmd = NULL case by reading the 
-		 * data to clear the interrupt */
-		if (!priv->adapter->cur_cmd) {
-			cmdBuf = priv->wlan_dev.upld_buf;
-			priv->adapter->hisregcpy &= ~his_cmdupldrdy;
-		} else 
-			cmdBuf = priv->adapter->cur_cmd->bufvirtualaddr;
-
-		cardp->usb_int_cause |= his_cmdupldrdy;
-		priv->wlan_dev.upld_len = (Recvlength - MESSAGE_HEADER_LEN);
-		memcpy(cmdBuf, RecvBuff + MESSAGE_HEADER_LEN,
-		       priv->wlan_dev.upld_len);
-
-		kfree_skb(skb);
-		libertas_interrupt(priv->wlan_dev.netdev);
-		spin_unlock(&priv->adapter->driver_lock);
-
-		lbs_dev_dbg(1, &cardp->udev->dev,
-			    "Wake up main thread to handle cmd response\n");
+		process_cmdrequest(recvlength, recvbuff, skb, cardp, priv);
 		break;
 
 	case CMD_TYPE_INDICATION:
 		/* Event cause handling */
 		spin_lock(&priv->adapter->driver_lock);
-		cardp->usb_event_cause = *(u32 *) (RecvBuff + MESSAGE_HEADER_LEN);
-
+		cardp->usb_event_cause = *(u32 *) (recvbuff + MESSAGE_HEADER_LEN);
 		lbs_dev_dbg(1, &cardp->udev->dev,"**EVENT** 0x%X\n",
 			    cardp->usb_event_cause);
 		if (cardp->usb_event_cause & 0xffff0000) {
@@ -623,7 +636,6 @@ static void if_usb_receive(struct urb *urb)
 		libertas_interrupt(priv->wlan_dev.netdev);
 		spin_unlock(&priv->adapter->driver_lock);
 		goto rx_exit;
-
 	default:
 		kfree_skb(skb);
 		break;

@@ -1629,122 +1629,52 @@ out_unlock:
 	return res;
 }
 
-static struct file_operations libertas_devinfo_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = write_file_dummy,
-	.read = libertas_dev_info,
+#define FOPS(fread, fwrite) { \
+	.owner = THIS_MODULE, \
+	.open = open_file_generic, \
+	.read = (fread), \
+	.write = (fwrite), \
+}
+
+struct libertas_debugfs_files {
+	char *name;
+	int perm;
+	struct file_operations fops;
 };
 
-static struct file_operations libertas_getscantable_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = write_file_dummy,
-	.read = libertas_getscantable,
+struct libertas_debugfs_files debugfs_files[] = {
+	{ "info", 0444, FOPS(libertas_dev_info, write_file_dummy), },
+	{ "getscantable", 0444, FOPS(libertas_getscantable, 
+					write_file_dummy), },
+	{ "sleepparams", 0644, FOPS(libertas_sleepparams_read,
+				libertas_sleepparams_write), },
+	{ "extscan", 0600, FOPS(NULL, libertas_extscan), },
+	{ "setuserscan", 0600, FOPS(NULL, libertas_setuserscan), },
 };
 
-static struct file_operations libertas_sleepparams_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_sleepparams_write,
-	.read = libertas_sleepparams_read,
+struct libertas_debugfs_files debugfs_events_files[] = {
+	{"low_rssi", 0644, FOPS(libertas_lowrssi_read,
+				libertas_lowrssi_write), },
+	{"low_snr", 0644, FOPS(libertas_lowsnr_read,
+				libertas_lowsnr_write), },
+	{"failure_count", 0644, FOPS(libertas_failcount_read,
+				libertas_failcount_write), },
+	{"beacon_missed", 0644, FOPS(libertas_bcnmiss_read,
+				libertas_bcnmiss_write), },
+	{"high_rssi", 0644, FOPS(libertas_highrssi_read,
+				libertas_highrssi_write), },
+	{"high_snr", 0644, FOPS(libertas_highsnr_read,
+				libertas_highsnr_write), },
 };
 
-static struct file_operations libertas_extscan_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_extscan,
+struct libertas_debugfs_files debugfs_regs_files[] = {
+	{"rdmac", 0644, FOPS(libertas_rdmac_read, libertas_rdmac_write), },
+	{"wrmac", 0600, FOPS(NULL, libertas_wrmac_write), },
+	{"rdbbp", 0644, FOPS(libertas_rdbbp_read, libertas_rdbbp_write), },
+	{"wrbbp", 0600, FOPS(NULL, libertas_wrbbp_write), },
+	{"rdrf", 0644, FOPS(libertas_rdrf_read, libertas_rdrf_write), },
+	{"wrrf", 0600, FOPS(NULL, libertas_wrrf_write), },
 };
-
-static struct file_operations libertas_setuserscan_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_setuserscan,
-};
-
-static struct file_operations libertas_lowrssi_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_lowrssi_read,
-	.write = libertas_lowrssi_write,
-};
-
-static struct file_operations libertas_lowsnr_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_lowsnr_read,
-	.write = libertas_lowsnr_write,
-};
-
-static struct file_operations libertas_failcount_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_failcount_read,
-	.write = libertas_failcount_write,
-};
-
-static struct file_operations libertas_bcnmiss_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_bcnmiss_read,
-	.write = libertas_bcnmiss_write,
-};
-
-static struct file_operations libertas_highrssi_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_highrssi_read,
-	.write = libertas_highrssi_write,
-};
-
-static struct file_operations libertas_highsnr_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_highsnr_read,
-	.write = libertas_highsnr_write,
-};
-
-static struct file_operations libertas_rdmac_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_rdmac_read,
-	.write = libertas_rdmac_write,
-};
-
-static struct file_operations libertas_wrmac_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_wrmac_write,
-};
-
-static struct file_operations libertas_rdbbp_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_rdbbp_read,
-	.write = libertas_rdbbp_write,
-};
-
-static struct file_operations libertas_wrbbp_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_wrbbp_write,
-};
-
-static struct file_operations libertas_rdrf_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.read = libertas_rdrf_read,
-	.write = libertas_rdrf_write,
-};
-
-static struct file_operations libertas_wrrf_fops = { 
-	.owner = THIS_MODULE,
-	.open = open_file_generic,
-	.write = libertas_wrrf_write,
-};
-
-
-
 
 void libertas_debugfs_init(void)
 {
@@ -1763,6 +1693,8 @@ void libertas_debugfs_remove(void)
 
 void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 {
+	int i;
+	struct libertas_debugfs_files *files;
 	if (!libertas_dir)
 		goto exit;
 
@@ -1770,96 +1702,41 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 	if (!priv->debugfs_dir)
 		goto exit;
 
-	priv->debugfs_devinfo = debugfs_create_file("info", 0444,
-						    priv->debugfs_dir,
-						    priv,
-						    &libertas_devinfo_fops);
-
-	if (!priv->debugfs_devinfo)
-		goto exit;
-
-	priv->debugfs_getscantable = debugfs_create_file("getscantable", 0444,
-						    priv->debugfs_dir,
-						    priv,
-						    &libertas_getscantable_fops);
-
-	priv->debugfs_sleepparams = debugfs_create_file("sleepparams", 0644,
-						    priv->debugfs_dir,
-						    priv,
-						    &libertas_sleepparams_fops);
-
-	priv->debugfs_extscan = debugfs_create_file("extscan", 0600,
-						    priv->debugfs_dir,
-						    priv,
-						    &libertas_extscan_fops);
-
-	priv->debugfs_setuserscan = debugfs_create_file("setuserscan", 0600,
-						    priv->debugfs_dir,
-						    priv,
-						    &libertas_setuserscan_fops);
+	for (i=0; i<ARRAY_SIZE(debugfs_files); i++) {
+		files = &debugfs_files[i];
+		priv->debugfs_files[i] = debugfs_create_file(files->name,
+							     files->perm,
+							     priv->debugfs_dir,
+							     priv,
+							     &files->fops);
+	}
 
 	priv->events_dir = debugfs_create_dir("subscribed_events", priv->debugfs_dir);
 	if (!priv->events_dir)
 		goto exit;
 
-	priv->low_rssi = debugfs_create_file("low_rssi", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_lowrssi_fops);
-
-	priv->low_snr = debugfs_create_file("low_snr", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_lowsnr_fops);
-
-	priv->failure_count = debugfs_create_file("failure_count", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_failcount_fops);
-
-	priv->beacon_missed = debugfs_create_file("beacon_missed", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_bcnmiss_fops);
-
-	priv->high_rssi = debugfs_create_file("high_rssi", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_highrssi_fops);
-
-	priv->high_snr = debugfs_create_file("high_snr", 0644,
-					    priv->events_dir,
-					    priv,
-					    &libertas_highsnr_fops);
+	for (i=0; i<ARRAY_SIZE(debugfs_events_files); i++) {
+		files = &debugfs_events_files[i];
+		priv->debugfs_events_files[i] = debugfs_create_file(files->name,
+							     files->perm,
+							     priv->events_dir,
+							     priv,
+							     &files->fops);
+	}
 
 	priv->regs_dir = debugfs_create_dir("registers", priv->debugfs_dir);
 	if (!priv->regs_dir)
 		goto exit;
-	priv->rdmac = debugfs_create_file("rdmac", 0644,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_rdmac_fops);
-	priv->wrmac = debugfs_create_file("wrmac", 0600,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_wrmac_fops);
 
-	priv->rdbbp = debugfs_create_file("rdbbp", 0644,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_rdbbp_fops);
-	priv->wrbbp = debugfs_create_file("wrbbp", 0600,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_wrbbp_fops);
-	priv->rdrf = debugfs_create_file("rdrf", 0644,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_rdrf_fops);
-	priv->wrrf = debugfs_create_file("wrrf", 0600,
-					    priv->regs_dir,
-					    priv,
-					    &libertas_wrrf_fops);
+	for (i=0; i<ARRAY_SIZE(debugfs_regs_files); i++) {
+		files = &debugfs_regs_files[i];
+		priv->debugfs_regs_files[i] = debugfs_create_file(files->name,
+							     files->perm,
+							     priv->regs_dir,
+							     priv,
+							     &files->fops);
+	}
+	
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
 #endif
@@ -1869,30 +1746,22 @@ exit:
 
 void libertas_debugfs_remove_one(wlan_private *priv)
 {
-	debugfs_remove(priv->rdmac);
-	debugfs_remove(priv->wrmac);
-	debugfs_remove(priv->rdbbp);
-	debugfs_remove(priv->wrbbp);
-	debugfs_remove(priv->rdrf);
-	debugfs_remove(priv->wrrf);
+	int i;
+
+	for(i=0; i<ARRAY_SIZE(debugfs_regs_files); i++)
+		debugfs_remove(priv->debugfs_regs_files[i]);
+
 	debugfs_remove(priv->regs_dir);
 
-	debugfs_remove(priv->low_rssi);
-	debugfs_remove(priv->low_snr);
-	debugfs_remove(priv->failure_count);
-	debugfs_remove(priv->beacon_missed);
-	debugfs_remove(priv->high_rssi);
-	debugfs_remove(priv->high_snr);
+	for(i=0; i<ARRAY_SIZE(debugfs_files); i++)
+		debugfs_remove(priv->debugfs_events_files[i]);
+
 	debugfs_remove(priv->events_dir);
 #ifdef PROC_DEBUG
 	debugfs_remove(priv->debugfs_debug);
 #endif
-	debugfs_remove(priv->debugfs_devinfo);
-	debugfs_remove(priv->debugfs_getscantable);
-	debugfs_remove(priv->debugfs_sleepparams);
-	debugfs_remove(priv->debugfs_extscan);
-	debugfs_remove(priv->debugfs_setuserscan);
-	debugfs_remove(priv->debugfs_dir);
+	for(i=0; i<ARRAY_SIZE(debugfs_files); i++)
+		debugfs_remove(priv->debugfs_files[i]);
 }
 
 /* debug entry */

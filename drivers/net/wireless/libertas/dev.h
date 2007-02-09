@@ -9,6 +9,7 @@
 #include <linux/netdevice.h>
 #include <linux/wireless.h>
 #include <linux/ethtool.h>
+#include <linux/debugfs.h>
 
 #include "defs.h"
 #include "scan.h"
@@ -140,28 +141,14 @@ struct _wlan_private {
 	struct iw_statistics wstats;
 	struct wlan_mesh_stats mstats;
 	struct dentry *debugfs_dir;
-	struct dentry *debugfs_devinfo;
 	struct dentry *debugfs_debug;
-	struct dentry *debugfs_getscantable;
-	struct dentry *debugfs_sleepparams;
-	struct dentry *debugfs_extscan;
-	struct dentry *debugfs_setuserscan;
+	struct dentry *debugfs_files[6];
 
 	struct dentry *events_dir;
-	struct dentry *low_rssi;
-	struct dentry *low_snr;
-	struct dentry *failure_count;
-	struct dentry *beacon_missed;
-	struct dentry *high_rssi;
-	struct dentry *high_snr;
+	struct dentry *debugfs_events_files[6];
 
 	struct dentry *regs_dir;
-	struct dentry *rdmac;
-	struct dentry *wrmac;
-	struct dentry *rdbbp;
-	struct dentry *wrbbp;
-	struct dentry *rdrf;
-	struct dentry *wrrf;
+	struct dentry *debugfs_regs_files[6];
 
 	u32 mac_offset;
 	u32 bbp_offset;

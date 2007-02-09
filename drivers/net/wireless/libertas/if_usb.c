@@ -876,8 +876,8 @@ restart:
  */
 wlan_private *libertas_sbi_get_priv(void *card)
 {
-	struct usb_card_rec *cardp = (struct usb_card_rec *)card;
-	return (wlan_private *)cardp->priv;
+	struct usb_card_rec *cardp = card;
+	return cardp->priv;
 }
 
 #ifdef ENABLE_PM

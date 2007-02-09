@@ -400,7 +400,7 @@ int libertas_cmd_80211_authenticate(wlan_private * priv,
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_authenticate *pauthenticate =
 	    &cmd->params.auth;
-	u8 *bssid = (u8 *) pdata_buf;
+	u8 *bssid = pdata_buf;
 
 	cmd->command = cpu_to_le16(cmd_802_11_authenticate);
 	cmd->size =
@@ -460,7 +460,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 
 	ENTER();
 
-	pbssdesc = (struct bss_descriptor *) pdata_buf;
+	pbssdesc = pdata_buf;
 	pos = (u8 *) pAsso;
 
 	if (!adapter) {
@@ -585,6 +585,7 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 	int i;
 	u16 tmpcap;
 	struct bss_descriptor *pbssdesc;
+	struct WLAN_802_11_SSID *ssid = pssid;
 
 	ENTER();
 
@@ -612,18 +613,14 @@ int libertas_cmd_80211_ad_hoc_start(wlan_private * priv,
 
 	memset(adhs->SSID, 0, IW_ESSID_MAX_SIZE);
 
-	memcpy(adhs->SSID, ((struct WLAN_802_11_SSID *)pssid)->ssid,
-	       ((struct WLAN_802_11_SSID *)pssid)->ssidlength);
+	memcpy(adhs->SSID, ssid->ssid, ssid->ssidlength);
 
 	lbs_pr_debug(1, "ADHOC_S_CMD: SSID = %s\n", adhs->SSID);
 
 	memset(pbssdesc->ssid.ssid, 0, IW_ESSID_MAX_SIZE);
-	memcpy(pbssdesc->ssid.ssid,
-	       ((struct WLAN_802_11_SSID *)pssid)->ssid,
-	       ((struct WLAN_802_11_SSID *)pssid)->ssidlength);
+	memcpy(pbssdesc->ssid.ssid, ssid->ssid, ssid->ssidlength);
 
-	pbssdesc->ssid.ssidlength =
-	    ((struct WLAN_802_11_SSID *)pssid)->ssidlength;
+	pbssdesc->ssid.ssidlength = ssid->ssidlength;
 
 	/* set the BSS type */
 	adhs->bsstype = cmd_bss_type_ibss;
@@ -740,7 +737,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_802_11_ad_hoc_join *padhocjoin = &cmd->params.adj;
-	struct bss_descriptor *pbssdesc = (struct bss_descriptor *) pdata_buf;
+	struct bss_descriptor *pbssdesc = pdata_buf;
 	int cmdappendsize = 0;
 	int ret = 0;
 	u8 *card_rates;

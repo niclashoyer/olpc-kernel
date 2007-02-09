@@ -586,7 +586,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 	int *val;
 
 	ENTER();
-	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	data = SUBCMD_DATA(wrq);
 
 	lbs_pr_debug(1, "enable 11D: %s\n",
 	       (data == 1) ? "enable" : "Disable");

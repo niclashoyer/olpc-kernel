@@ -220,7 +220,7 @@ static struct pci_raw_ops pci_olpc_conf = {
 
 void __init pci_olpc_init(void)
 {
-	u32 rev;
+	u16 rev;
 
 	if (!machine_is_olpc())
 		return;
@@ -228,9 +228,9 @@ void __init pci_olpc_init(void)
 	outw(0xFC53, 0xAC1C);
 	outw(0x0003, 0xAC1C);
 
-	rev = inl(0xAC1E);
+	rev = inw(0xAC1E);
 
-	if (rev == 0x56534132)
+	if (rev == 0x4132)
 		return;
 
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");

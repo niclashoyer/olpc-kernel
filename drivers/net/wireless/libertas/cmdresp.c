@@ -723,9 +723,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		ret = libertas_ret_80211_scan(priv, resp);
 		break;
 
-	case cmd_ret_mac_control:
-		break;
-
 	case cmd_ret_802_11_get_log:
 		ret = wlan_ret_get_log(priv, resp);
 		break;
@@ -740,18 +737,9 @@ int libertas_process_rx_command(wlan_private * priv)
 		ret = libertas_ret_80211_disassociate(priv, resp);
 		break;
 
-	case cmd_ret_802_11_set_wep:
-		break;
-
 	case cmd_ret_802_11_ad_hoc_start:
 	case cmd_ret_802_11_ad_hoc_join:
 		ret = libertas_ret_80211_ad_hoc_start(priv, resp);
-		break;
-
-	case cmd_ret_802_11_reset:
-		break;
-
-	case cmd_ret_802_11_authenticate:
 		break;
 
 	case cmd_ret_802_11_stat:
@@ -764,9 +752,6 @@ int libertas_process_rx_command(wlan_private * priv)
 
 	case cmd_ret_802_11_rf_tx_power:
 		ret = wlan_ret_802_11_rf_tx_power(priv, resp);
-		break;
-
-	case cmd_ret_802_11_radio_control:
 		break;
 
 	case cmd_ret_802_11_set_afc:
@@ -783,6 +768,13 @@ int libertas_process_rx_command(wlan_private * priv)
 		break;
 
 	case cmd_ret_mac_multicast_adr:
+	case cmd_ret_mac_control:
+	case cmd_ret_802_11_set_wep:
+	case cmd_ret_802_11_reset:
+	case cmd_ret_802_11_authenticate:
+	case cmd_ret_802_11_radio_control:
+	case cmd_ret_802_11_beacon_stop:
+	case cmd_ret_802_11_enable_rsn:
 		break;
 
 	case cmd_ret_802_11_data_rate:
@@ -807,11 +799,6 @@ int libertas_process_rx_command(wlan_private * priv)
 		ret = libertas_ret_80211_ad_hoc_stop(priv, resp);
 		break;
 
-	case cmd_ret_802_11_beacon_stop:
-		break;
-
-	case cmd_ret_802_11_enable_rsn:
-		break;
 	case cmd_ret_802_11_key_material:
 		lbs_pr_debug(1, "CMD_RESP: KEY_MATERIAL command response\n");
 		ret = wlan_ret_802_11_key_material(priv, resp);

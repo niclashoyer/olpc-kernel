@@ -464,7 +464,7 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
@@ -530,7 +530,7 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -609,7 +609,7 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -659,7 +659,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -758,7 +758,7 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -809,7 +809,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -958,7 +958,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1055,7 +1055,7 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1105,7 +1105,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1204,7 +1204,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1254,7 +1254,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
@@ -1353,7 +1353,7 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	wait_event_interruptible(pcmdnode->cmdwait_q,
 				pcmdnode->cmdwaitqwoken);
 
-	pcmdptr = (struct cmd_ds_command *)response_buf;
+	pcmdptr = response_buf;
 
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,

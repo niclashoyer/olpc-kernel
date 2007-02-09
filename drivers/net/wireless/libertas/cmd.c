@@ -105,7 +105,7 @@ static int wlan_cmd_802_11_inactivity_timeout(wlan_private * priv,
 					      struct cmd_ds_command *cmd,
 					      u16 cmd_action, void *pdata_buf)
 {
-	u16 *timeout = (u16 *) pdata_buf;
+	u16 *timeout = pdata_buf;
 
 	cmd->command = cpu_to_le16(cmd_802_11_inactivity_timeout);
 	cmd->size =
@@ -163,7 +163,7 @@ static int wlan_cmd_802_11_set_wep(wlan_private * priv,
 	struct cmd_ds_802_11_set_wep *wep = &cmd->params.wep;
 	wlan_adapter *adapter = priv->adapter;
 	int ret = 0;
-	struct assoc_request * assoc_req = (struct assoc_request *) pdata_buf;
+	struct assoc_request * assoc_req = pdata_buf;
 
 	ENTER();
 
@@ -405,7 +405,7 @@ static int wlan_cmd_802_11_snmp_mib(wlan_private * priv,
 			if (cmd_action == cmd_act_set) {
 				pSNMPMIB->querytype = cmd_act_set;
 				pSNMPMIB->bufsize = sizeof(u16);
-				ulTemp = *(u32 *) pdata_buf;
+				ulTemp = *(u32 *)pdata_buf;
 				*((unsigned short *)(pSNMPMIB->value)) =
 				    cpu_to_le16((u16) ulTemp);
 			}

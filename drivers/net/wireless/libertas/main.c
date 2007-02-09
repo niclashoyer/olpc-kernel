@@ -567,7 +567,7 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	int ret = 0;
 	wlan_private *priv = (wlan_private *) dev->priv;
 	wlan_adapter *adapter = priv->adapter;
-	struct sockaddr *pHwAddr = (struct sockaddr *)addr;
+	struct sockaddr *pHwAddr = addr;
 
 	ENTER();
 

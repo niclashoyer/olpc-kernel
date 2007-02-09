@@ -1837,7 +1837,7 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 
 	ENTER();
 
-	pscanCfg = (struct wlan_scan_cmd_config *) pdata_buf;
+	pscanCfg = pdata_buf;
 
 	/* Set fixed field variables in scan command */
 	pscan->bsstype = pscanCfg->bsstype;

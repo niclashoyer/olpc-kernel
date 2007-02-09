@@ -85,7 +85,7 @@ struct ieeetypes_dsparamset {
 	u8 currentchan;
 } __attribute__ ((packed));
 
-union IEEEtypes_phyparamset {
+union ieeetypes_phyparamset {
 	struct ieeetypes_fhparamset fhparamset;
 	struct ieeetypes_dsparamset dsparamset;
 } __attribute__ ((packed));

@@ -1833,23 +1833,23 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 			 struct cmd_ds_command *cmd, void *pdata_buf)
 {
 	struct cmd_ds_802_11_scan *pscan = &cmd->params.scan;
-	struct wlan_scan_cmd_config *pscanCfg;
+	struct wlan_scan_cmd_config *pscancfg;
 
 	ENTER();
 
-	pscanCfg = pdata_buf;
+	pscancfg = pdata_buf;
 
 	/* Set fixed field variables in scan command */
-	pscan->bsstype = pscanCfg->bsstype;
-	memcpy(pscan->BSSID, pscanCfg->specificBSSID, sizeof(pscan->BSSID));
-	memcpy(pscan->tlvbuffer, pscanCfg->tlvbuffer, pscanCfg->tlvbufferlen);
+	pscan->bsstype = pscancfg->bsstype;
+	memcpy(pscan->BSSID, pscancfg->specificBSSID, sizeof(pscan->BSSID));
+	memcpy(pscan->tlvbuffer, pscancfg->tlvbuffer, pscancfg->tlvbufferlen);
 
 	cmd->command = cpu_to_le16(cmd_802_11_scan);
 
 	/* size is equal to the sizeof(fixed portions) + the TLV len + header */
 	cmd->size = cpu_to_le16(sizeof(pscan->bsstype)
 				     + sizeof(pscan->BSSID)
-				     + pscanCfg->tlvbufferlen + S_DS_GEN);
+				     + pscancfg->tlvbufferlen + S_DS_GEN);
 
 	lbs_pr_debug(1, "SCAN_CMD: command=%x, size=%x, seqnum=%x\n",
 	       cmd->command, cmd->size, cmd->seqnum);

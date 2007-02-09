@@ -333,7 +333,7 @@ static int wlan_get_rssi(wlan_private * priv, struct iwreq *wrq)
 	int *val;
 
 	ENTER();
-	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	data = SUBCMD_DATA(wrq);
 	if ((data == 0) || (data == 1)) {
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_rssi,
@@ -381,7 +381,7 @@ static int wlan_get_nf(wlan_private * priv, struct iwreq *wrq)
 	int data = 0;
 	int *val;
 
-	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	data = SUBCMD_DATA(wrq);
 	if ((data == 0) || (data == 1)) {
 		ret = libertas_prepare_and_send_command(priv,
 					    cmd_802_11_rssi,
@@ -544,7 +544,7 @@ static int wlan_subcmd_setprescan_ioctl(wlan_private * priv, struct iwreq *wrq)
 	wlan_adapter *adapter = priv->adapter;
 	int *val;
 
-	data = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	data = SUBCMD_DATA(wrq);
 	lbs_pr_debug(1, "WLAN_SUBCMD_SET_PRESCAN %d\n", data);
 	adapter->prescan = data;
 
@@ -562,7 +562,7 @@ static int wlan_set_multiple_dtim_ioctl(wlan_private * priv, struct ifreq *req)
 
 	ENTER();
 
-	idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	idata = SUBCMD_DATA(wrq);
 	mdtim = (u32) idata;
 	if (((mdtim >= MRVDRV_MIN_MULTIPLE_DTIM)
 	     && (mdtim <= MRVDRV_MAX_MULTIPLE_DTIM))
@@ -591,7 +591,7 @@ static int wlan_setauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	if (wrq->u.data.flags == 0) {
 		//from iwpriv subcmd
-		alg = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+		alg = SUBCMD_DATA(wrq);
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&alg, wrq->u.data.pointer, sizeof(alg))) {
@@ -631,7 +631,7 @@ static int wlan_set8021xauthalg_ioctl(wlan_private * priv, struct ifreq *req)
 
 	if (wrq->u.data.flags == 0) {
 		//from iwpriv subcmd
-		alg = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+		alg = SUBCMD_DATA(wrq);
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&alg, wrq->u.data.pointer, sizeof(int))) {
@@ -653,7 +653,7 @@ static int wlan_setencryptionmode_ioctl(wlan_private * priv, struct ifreq *req)
 
 	if (wrq->u.data.flags == 0) {
 		//from iwpriv subcmd
-		mode = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+		mode = SUBCMD_DATA(wrq);
 	} else {
 		//from wpa_supplicant subcmd
 		if (copy_from_user(&mode, wrq->u.data.pointer, sizeof(int))) {
@@ -1116,7 +1116,7 @@ static int wlan_do_set_grate_ioctl(wlan_private * priv, struct iwreq *wrq)
 
 	ENTER();
 
-	data1 = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+	data1 = SUBCMD_DATA(wrq);
 	switch (data1) {
 	case 0:
 		adapter->adhoc_grate_enabled = 0;
@@ -2026,21 +2026,19 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 		switch (subcmd) {
 		case WLAN_SUBCMD_SETRXANTENNA:	/* SETRXANTENNA */
-			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			idata = SUBCMD_DATA(wrq);
 			ret = setrxantenna(priv, idata);
 			break;
 		case WLAN_SUBCMD_SETTXANTENNA:	/* SETTXANTENNA */
-			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			idata = SUBCMD_DATA(wrq);
 			ret = settxantenna(priv, idata);
 			break;
 		case WLAN_SET_ATIM_WINDOW:
-			adapter->atimwindow =
-			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			adapter->atimwindow = SUBCMD_DATA(wrq);
 			adapter->atimwindow = min_t(__u16, adapter->atimwindow, 50);
 			break;
 		case WLANSETBCNAVG:
-			adapter->bcn_avg_factor =
-			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			adapter->bcn_avg_factor = SUBCMD_DATA(wrq);
 			if (adapter->bcn_avg_factor == 0)
 				adapter->bcn_avg_factor =
 				    DEFAULT_BCN_AVG_FACTOR;
@@ -2049,8 +2047,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    DEFAULT_BCN_AVG_FACTOR;
 			break;
 		case WLANSETDATAAVG:
-			adapter->data_avg_factor =
-			    *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			adapter->data_avg_factor = SUBCMD_DATA(wrq);
 			if (adapter->data_avg_factor == 0)
 				adapter->data_avg_factor =
 				    DEFAULT_DATA_AVG_FACTOR;
@@ -2059,12 +2056,12 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 				    DEFAULT_DATA_AVG_FACTOR;
 			break;
 		case WLANSETREGION:
-			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			idata = SUBCMD_DATA(wrq);
 			ret = wlan_set_region(priv, (u16) idata);
 			break;
 
 		case WLAN_SET_LISTEN_INTERVAL:
-			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			idata = SUBCMD_DATA(wrq);
 			adapter->listeninterval = (u16) idata;
 			break;
 
@@ -2097,7 +2094,7 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 
 		case WLAN_SUBCMD_MESH_SET_TTL:
-			idata = *((int *)(wrq->u.name + SUBCMD_OFFSET));
+			idata = SUBCMD_DATA(wrq);
 			ret = wlan_mesh_set_ttl_ioctl(priv, idata);
 			break;
 

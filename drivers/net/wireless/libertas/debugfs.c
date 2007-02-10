@@ -2,16 +2,13 @@
 #include <linux/dcache.h>
 #include <linux/debugfs.h>
 #include <linux/delay.h>
+#include <linux/mm.h>
 #include <net/iw_handler.h>
 #include "dev.h"
 #include "decl.h"
 #include "host.h"
 
 static struct dentry *libertas_dir = NULL;
-static const int big_buffer_len = 4096;
-static char big_buffer[4096];
-static DECLARE_MUTEX(big_buffer_sem);
-
 static char *szStates[] = {
 	"Connected",
 	"Disconnected"
@@ -31,16 +28,16 @@ static ssize_t write_file_dummy(struct file *file, const char __user *buf,
         return -EINVAL;
 }
 
+static const size_t len = PAGE_SIZE;
+
 static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 				  size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
 	size_t pos = 0;
-	const size_t len = big_buffer_len;
-	char *buf = big_buffer;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 	ssize_t res;
-
-	down(&big_buffer_sem);
 
 	pos += snprintf(buf+pos, len-pos, "state = %s\n",
 				szStates[priv->adapter->connect_status]);
@@ -49,8 +46,7 @@ static ssize_t libertas_dev_info(struct file *file, char __user *userbuf,
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
 
-	up(&big_buffer_sem);
-
+	free_page(addr);
 	return res;
 }
 
@@ -60,11 +56,9 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 {
 	wlan_private *priv = file->private_data;
 	size_t pos = 0;
-	const size_t len = big_buffer_len;
-	char *buf = big_buffer;
 	int numscansdone = 0, res;
-
-	down(&big_buffer_sem);
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	pos += snprintf(buf+pos, len-pos,
 			"---------------------------------------");
@@ -104,9 +98,8 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	}
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-
-	up(&big_buffer_sem);
-
+	
+	free_page(addr);
 	return res;
 }
 
@@ -115,13 +108,13 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 				loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t buf_size, res;
 	int p1, p2, p3, p4, p5, p6;
 	struct sleep_params sp;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, user_buf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -151,7 +144,7 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 		res = -EINVAL;
 
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -160,12 +153,10 @@ static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res;
 	size_t pos = 0;
-	ssize_t len = big_buffer_len;
-
-	down(&big_buffer_sem);
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
         res = libertas_prepare_and_send_command(priv,
 				cmd_802_11_sleep_params,
@@ -184,7 +175,7 @@ static ssize_t libertas_sleepparams_read(struct file *file, char __user *userbuf
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
 
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -192,13 +183,13 @@ static ssize_t libertas_extscan(struct file *file, const char __user *userbuf,
 				  size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	struct WLAN_802_11_SSID extscan_ssid;
 	union iwreq_data wrqu;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -213,8 +204,7 @@ static ssize_t libertas_extscan(struct file *file, const char __user *userbuf,
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
 
 out_unlock:
-	up(&big_buffer_sem);
-
+	free_page(addr);
 	return count;
 }
 
@@ -369,18 +359,18 @@ static ssize_t libertas_setuserscan(struct file *file,
 				    size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	struct wlan_ioctl_user_scan_cfg *scan_cfg;
 	union iwreq_data wrqu;
 	int dur;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	scan_cfg = kzalloc(sizeof(struct wlan_ioctl_user_scan_cfg), GFP_KERNEL);
 	if (!scan_cfg)
 		return -ENOMEM;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -404,7 +394,7 @@ static ssize_t libertas_setuserscan(struct file *file,
 	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
 
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	kfree(scan_cfg);
 	return count;
 }
@@ -443,15 +433,17 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -469,16 +461,16 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -499,9 +491,8 @@ static ssize_t libertas_lowrssi_read(struct file *file, char __user *userbuf,
 	}
 
 	kfree(response_buf);
-
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -557,7 +548,6 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -567,9 +557,10 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -615,18 +606,20 @@ static ssize_t libertas_lowrssi_write(struct file *file,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -638,15 +631,17 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -665,16 +660,16 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -697,7 +692,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	kfree(response_buf);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -707,7 +702,6 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -717,9 +711,10 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -764,19 +759,21 @@ static ssize_t libertas_lowsnr_write(struct file *file,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	res = count;
 
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -788,15 +785,17 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -815,16 +814,16 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -845,9 +844,8 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	}
 
 	kfree(response_buf);
-
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -857,7 +855,6 @@ static ssize_t libertas_failcount_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -867,9 +864,10 @@ static ssize_t libertas_failcount_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -914,18 +912,20 @@ static ssize_t libertas_failcount_write(struct file *file,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -937,15 +937,17 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -963,17 +965,17 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	if (pcmdptr->result) {
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
+		free_page(addr);
 		kfree(response_buf);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
+		free_page(addr);
 		kfree(response_buf);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -995,7 +997,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	kfree(response_buf);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1005,7 +1007,6 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -1015,9 +1016,10 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1061,18 +1063,20 @@ static ssize_t libertas_bcnmiss_write(struct file *file,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
+		free_page(addr);
 		kfree(response_buf);
 		return 0;
 	}
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1084,15 +1088,17 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -1111,16 +1117,16 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -1143,7 +1149,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	kfree(response_buf);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1153,7 +1159,6 @@ static ssize_t libertas_highrssi_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -1163,9 +1168,10 @@ static ssize_t libertas_highrssi_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1221,7 +1227,7 @@ static ssize_t libertas_highrssi_write(struct file *file,
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1233,15 +1239,17 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	struct cmd_ctrl_node *pcmdnode;
 	struct cmd_ds_command *pcmdptr;
 	struct cmd_ds_802_11_subscribe_event *event;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	void *response_buf;
 	int res, cmd_len;
 	ssize_t pos = 0;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
 	res = libertas_event_initcmd(priv, &response_buf, &pcmdnode, &pcmdptr);
-	if (res < 0)
+	if (res < 0) {
+		free_page(addr);
 		return res;
+	}
 
 	event = &pcmdptr->params.subscribe_event;
 	event->action = cmd_act_get;
@@ -1260,16 +1268,16 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
-
-	down(&big_buffer_sem);
 
 	cmd_len = S_DS_GEN + sizeof(struct cmd_ds_802_11_subscribe_event);
 	event = (struct cmd_ds_802_11_subscribe_event *)(response_buf + S_DS_GEN);
@@ -1292,7 +1300,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	kfree(response_buf);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1302,7 +1310,6 @@ static ssize_t libertas_highsnr_write(struct file *file,
 {
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	int value, freq, subscribed, cmd_len;
 	struct cmd_ctrl_node *pcmdnode;
@@ -1312,9 +1319,10 @@ static ssize_t libertas_highsnr_write(struct file *file,
 	void *response_buf;
 	u16 event_bitmap;
 	u8 *ptr;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1359,18 +1367,20 @@ static ssize_t libertas_highsnr_write(struct file *file,
 		lbs_pr_err("%s: fail, result=%d\n", __FUNCTION__,
 			pcmdptr->result);
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	if (pcmdptr->command != cmd_ret_802_11_subscribe_event) {
 		lbs_pr_err("command response incorrect!\n");
 		kfree(response_buf);
+		free_page(addr);
 		return 0;
 	}
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1380,12 +1390,11 @@ static ssize_t libertas_rdmac_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct wlan_offset_value offval;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	ssize_t pos = 0;
 	int ret;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
 	offval.offset = priv->mac_offset;
 	offval.value = 0;
 
@@ -1397,8 +1406,7 @@ static ssize_t libertas_rdmac_read(struct file *file, char __user *userbuf,
 				priv->mac_offset, adapter->offsetvalue.value);
 
 	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
-
+	free_page(addr);
 	return ret;
 }
 
@@ -1407,11 +1415,11 @@ static ssize_t libertas_rdmac_write(struct file *file,
 				    size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1419,7 +1427,7 @@ static ssize_t libertas_rdmac_write(struct file *file,
 	priv->mac_offset = simple_strtoul((char *)buf, NULL, 16);
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1429,13 +1437,13 @@ static ssize_t libertas_wrmac_write(struct file *file,
 {
 
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	u32 offset, value;
 	struct wlan_offset_value offval;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1455,7 +1463,7 @@ static ssize_t libertas_wrmac_write(struct file *file,
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1465,12 +1473,11 @@ static ssize_t libertas_rdbbp_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct wlan_offset_value offval;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	ssize_t pos = 0;
 	int ret;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
 	offval.offset = priv->bbp_offset;
 	offval.value = 0;
 
@@ -1482,7 +1489,7 @@ static ssize_t libertas_rdbbp_read(struct file *file, char __user *userbuf,
 				priv->bbp_offset, adapter->offsetvalue.value);
 
 	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 
 	return ret;
 }
@@ -1492,11 +1499,11 @@ static ssize_t libertas_rdbbp_write(struct file *file,
 				    size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1504,7 +1511,7 @@ static ssize_t libertas_rdbbp_write(struct file *file,
 	priv->bbp_offset = simple_strtoul((char *)buf, NULL, 16);
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1514,13 +1521,13 @@ static ssize_t libertas_wrbbp_write(struct file *file,
 {
 
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	u32 offset, value;
 	struct wlan_offset_value offval;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1540,7 +1547,7 @@ static ssize_t libertas_wrbbp_write(struct file *file,
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1550,12 +1557,11 @@ static ssize_t libertas_rdrf_read(struct file *file, char __user *userbuf,
 	wlan_private *priv = file->private_data;
 	wlan_adapter *adapter = priv->adapter;
 	struct wlan_offset_value offval;
-	char *buf = big_buffer;
-	ssize_t len = big_buffer_len;
 	ssize_t pos = 0;
 	int ret;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
 	offval.offset = priv->rf_offset;
 	offval.value = 0;
 
@@ -1567,7 +1573,7 @@ static ssize_t libertas_rdrf_read(struct file *file, char __user *userbuf,
 				priv->rf_offset, adapter->offsetvalue.value);
 
 	ret = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	up(&big_buffer_sem);
+	free_page(addr);
 
 	return ret;
 }
@@ -1577,11 +1583,11 @@ static ssize_t libertas_rdrf_write(struct file *file,
 				    size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1589,7 +1595,7 @@ static ssize_t libertas_rdrf_write(struct file *file,
 	priv->rf_offset = simple_strtoul((char *)buf, NULL, 16);
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1599,13 +1605,13 @@ static ssize_t libertas_wrrf_write(struct file *file,
 {
 
 	wlan_private *priv = file->private_data;
-	char *buf = big_buffer;
 	ssize_t res, buf_size;
 	u32 offset, value;
 	struct wlan_offset_value offval;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-	buf_size = min(count, sizeof(big_buffer) - 1);
+	buf_size = min(count, len - 1);
 	if (copy_from_user(buf, userbuf, buf_size)) {
 		res = -EFAULT;
 		goto out_unlock;
@@ -1625,7 +1631,7 @@ static ssize_t libertas_wrrf_write(struct file *file,
 
 	res = count;
 out_unlock:
-	up(&big_buffer_sem);
+	free_page(addr);
 	return res;
 }
 
@@ -1838,10 +1844,10 @@ static ssize_t wlan_debugfs_read(struct file *file, char __user *userbuf,
 	char *p;
 	int i;
 	struct debug_data *d;
+	unsigned long addr = get_zeroed_page(GFP_KERNEL);
+	char *buf = (char *)addr;
 
-	down(&big_buffer_sem);
-
-	p = big_buffer;
+	p = buf;
 
 	d = (struct debug_data *)file->private_data;
 
@@ -1858,8 +1864,7 @@ static ssize_t wlan_debugfs_read(struct file *file, char __user *userbuf,
 
 	res = simple_read_from_buffer(userbuf, count, ppos, p, pos);
 
-	up(&big_buffer_sem);
-
+	free_page(addr);
 	return res;
 }
 

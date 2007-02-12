@@ -249,11 +249,23 @@ mfgpt_setup_timer(int timer)
 static void __init
 geode_mfgpt_init(void)
 {
-	u64 val = 0xFF;
 	int count = 0, i;
 
-	/* Clear away all the MFGPT timer setup */
-	wrmsrl(0x5140002B, val);
+#ifdef CONFIG_OLPC
+	/* On the OLPC, we want to be able to use all the timers.  VSA
+         * allocates them all, so we need to use an undocumented MSR to
+         * clear them.  In the non VSA case, the timers are available, and
+         * oddly, it appears that the MSR causes them to become unusable.
+         * So - check to see if timer 1 is configured - if it is, assume
+         * VSA has been here, and run the MSR.  Otherwise, just skip it.
+         */
+
+	{
+		u64 val = 0xFF;	
+		if (geode_mfgpt_read(1, MFGPT_REG_SETUP) & (1 << 12))	
+			wrmsrl(0x5140002B, val);
+	}
+#endif
 
 	for(i = 0; i < MFGPT_MAX_TIMERS; i++)
 		count += mfgpt_setup_timer(i);

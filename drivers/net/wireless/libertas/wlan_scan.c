@@ -667,7 +667,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
 				  u8 filteredScan,
 				  struct wlan_scan_cmd_config * pScanCfgOut,
 				  struct MrvlIEtypes_ChanListParamSet * pChanTlvOut,
-				  struct ChanScanParamSet * pScanChanList)
+				  struct ChanScanParamSet * pScanChanList,
+				  const struct wlan_ioctl_user_scan_cfg * puserscanin)
 {
 	struct ChanScanParamSet *pTmpChan;
 	struct ChanScanParamSet *pStartChan;
@@ -675,6 +676,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
 	int doneEarly;
 	int tlvIdx;
 	int ret = 0;
+	int scanned = 0;
+	union iwreq_data wrqu;
 
 	ENTER();
 
@@ -688,6 +691,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 	/* Set the temp channel struct pointer to the start of the desired list */
 	pTmpChan = pScanChanList;
+	if (priv->adapter->last_scanned_channel && !puserscanin) 
+		pTmpChan += priv->adapter->last_scanned_channel;
 
 	/* Loop through the desired channel list, sending a new firmware scan
 	 *   commands for each maxChanPerScan channels (or for 1,6,11 individually
@@ -708,7 +713,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		 *    - doneEarly is set (controlling individual scanning of 1,6,11)
 		 */
 		while (tlvIdx < maxChanPerScan && pTmpChan->ChanNumber
-		       && !doneEarly) {
+		       && !doneEarly && scanned < 2) {
 
             dprintk(1,
                     "Scan: Chan(%3d), Radio(%d), Mode(%d,%d), Dur(%d)\n",
@@ -755,6 +760,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 
 			/* Increment the tmp pointer to the next channel to be scanned */
 			pTmpChan++;
+			scanned++;
 
 			/* Stop the loop if the *next* channel is in the 1,6,11 set.
 			 *  This will cause it to be the only channel scanned on the next
@@ -770,7 +776,15 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		/* Send the scan command to the firmware with the specified cfg */
 		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
 					    0, 0, pScanCfgOut);
+		if (scanned >= 2) {
+			priv->adapter->last_scanned_channel = pTmpChan->ChanNumber;
+			return 0;
+		}
 	}
+
+	priv->adapter->last_scanned_channel = pTmpChan->ChanNumber;
+	memset(&wrqu, 0, sizeof(union iwreq_data));
+	wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu, NULL);
 
 	LEAVE();
 	return ret;
@@ -829,6 +843,9 @@ int wlan_scan_networks(wlan_private * priv,
 		keepPreviousScan = pUserScanIn->keepPreviousScan;
 	}
 
+	if (Adapter->last_scanned_channel)
+		keepPreviousScan = 1;
+
 	if (!keepPreviousScan) {
 		memset(Adapter->ScanTable, 0x00,
 		       sizeof(struct bss_descriptor) * MRVDRV_MAX_BSSID_LIST);
@@ -846,7 +863,8 @@ int wlan_scan_networks(wlan_private * priv,
 				     filteredScan,
 				     scan_cfg,
 				     pChanTlvOut,
-				     scan_chan_list);
+				     scan_chan_list,
+				     pUserScanIn);
 
 	/*  Process the resulting scan table:
 	 *    - Remove any bad ssids
@@ -1470,7 +1488,6 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 {
 	wlan_private *priv = dev->priv;
 	wlan_adapter *Adapter = priv->adapter;
-	union iwreq_data wrqu;
 
 	ENTER();
 
@@ -1481,11 +1498,7 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 	}
 #endif
 
-	if (!wlan_scan_networks(priv, NULL)) {
-		memset(&wrqu, 0, sizeof(union iwreq_data));
-		wireless_send_event(priv->wlan_dev.netdev, SIOCGIWSCAN, &wrqu,
-				    NULL);
-	}
+	wlan_scan_networks(priv, NULL);
 #ifdef REASSOCIATION
 	up(&Adapter->ReassocSem);
 #endif

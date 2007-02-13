@@ -249,20 +249,23 @@ mfgpt_setup_timer(int timer)
 static void __init
 geode_mfgpt_init(void)
 {
-	u64 val = 0xFF;	
 	int count = 0, i;
 
-	/*
-	 * We want to clear away any MFGPT timer setup, if any timer
-	 * setup has been done.  This is done by setting an undocumented
-	 * MSR to clear timers.  However, if timer setup has not been
-	 * done, this causes the MSR write to hang.  So, we need to check
-	 * if timer 1 is configured; if so, timers have been set up, and
-	 * use the undocumented MSR to clear timers.
-	 */
+#ifdef CONFIG_OLPC
+	/* On the OLPC, we want to be able to use all the timers.  VSA
+         * allocates them all, so we need to use an undocumented MSR to
+         * clear them.  In the non VSA case, the timers are available, and
+         * oddly, it appears that the MSR causes them to become unusable.
+         * So - check to see if timer 1 is configured - if it is, assume
+         * VSA has been here, and run the MSR.  Otherwise, just skip it.
+         */
 
-	if (geode_mfgpt_read(1, MFGPT_REG_SETUP) & (1 << 12))	
-		wrmsrl(0x5140002B, val);
+	{
+		u64 val = 0xFF;	
+		if (geode_mfgpt_read(1, MFGPT_REG_SETUP) & (1 << 12))	
+			wrmsrl(0x5140002B, val);
+	}
+#endif
 
 	for(i = 0; i < MFGPT_MAX_TIMERS; i++)
 		count += mfgpt_setup_timer(i);

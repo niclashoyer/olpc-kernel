@@ -2,6 +2,9 @@
  * linux/drivers/leds/leds-olpc.c
  *
  * Copyright (C) 2006 Reynaldo H. Verdejo Pinochet <reynaldo@opendot.cl>
+ * Copyright (C) 2006 Andres Salomon <dilinger@laptop.org>
+ *
+ * Based upon keylight.c sample by Dave Woodhouse <dwmw2@infradead.org>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as

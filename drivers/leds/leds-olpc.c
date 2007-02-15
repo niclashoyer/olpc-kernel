@@ -109,7 +109,10 @@ static struct platform_device *olpcled_device;
 
 static int __init olpcled_init(void)
 {
-	int ret;
+	int ret = -ENODEV;
+
+	if (!machine_is_olpc())
+		goto out;
 
 	ret = platform_driver_register(&olpcled_driver);
 	if (!ret) {
@@ -120,6 +123,7 @@ static int __init olpcled_init(void)
 		}
 	}
 
+out:
 	return ret;
 }
 

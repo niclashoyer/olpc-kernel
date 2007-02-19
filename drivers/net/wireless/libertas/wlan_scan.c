@@ -668,7 +668,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
 				  struct wlan_scan_cmd_config * pScanCfgOut,
 				  struct MrvlIEtypes_ChanListParamSet * pChanTlvOut,
 				  struct ChanScanParamSet * pScanChanList,
-				  const struct wlan_ioctl_user_scan_cfg * puserscanin)
+				  const struct wlan_ioctl_user_scan_cfg * puserscanin,
+				  int full_scan)
 {
 	struct ChanScanParamSet *pTmpChan;
 	struct ChanScanParamSet *pStartChan;
@@ -776,10 +777,11 @@ static int wlan_scan_channel_list(wlan_private * priv,
 		/* Send the scan command to the firmware with the specified cfg */
 		ret = libertas_prepare_and_send_command(priv, HostCmd_CMD_802_11_SCAN, 0,
 					    0, 0, pScanCfgOut);
-		if (scanned >= 2) {
+		if (scanned >= 2 && !full_scan) {
 			priv->adapter->last_scanned_channel = pTmpChan->ChanNumber;
 			return 0;
 		}
+		scanned = 0;
 	}
 
 	priv->adapter->last_scanned_channel = pTmpChan->ChanNumber;
@@ -804,7 +806,8 @@ static int wlan_scan_channel_list(wlan_private * priv,
  *  @return              WLAN_STATUS_SUCCESS or < 0 if error
  */
 int wlan_scan_networks(wlan_private * priv,
-			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn)
+			      const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
+			      int full_scan)
 {
 	wlan_adapter *Adapter = priv->adapter;
 	struct MrvlIEtypes_ChanListParamSet *pChanTlvOut;
@@ -864,7 +867,8 @@ int wlan_scan_networks(wlan_private * priv,
 				     scan_cfg,
 				     pChanTlvOut,
 				     scan_chan_list,
-				     pUserScanIn);
+				     pUserScanIn,
+				     full_scan);
 
 	/*  Process the resulting scan table:
 	 *    - Remove any bad ssids
@@ -1448,7 +1452,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 
 	memset(pSSID, 0, sizeof(struct WLAN_802_11_SSID));
 
-	wlan_scan_networks(priv, NULL);
+	wlan_scan_networks(priv, NULL, 1);
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
@@ -1498,7 +1502,7 @@ int libertas_set_scan(struct net_device *dev, struct iw_request_info *info,
 	}
 #endif
 
-	wlan_scan_networks(priv, NULL);
+	wlan_scan_networks(priv, NULL, 0);
 #ifdef REASSOCIATION
 	up(&Adapter->ReassocSem);
 #endif
@@ -1538,7 +1542,7 @@ int libertas_send_specific_SSID_scan(wlan_private * priv,
 	       pRequestedSSID->SsidLength);
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
-	wlan_scan_networks(priv, &scanCfg);
+	wlan_scan_networks(priv, &scanCfg, 1);
 	if (Adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(Adapter->cmd_pending, !Adapter->nr_cmd_pending);
@@ -1570,7 +1574,7 @@ int libertas_send_specific_BSSID_scan(wlan_private * priv, u8 * bssid, u8 keepPr
 	memcpy(scanCfg.specificBSSID, bssid, sizeof(scanCfg.specificBSSID));
 	scanCfg.keepPreviousScan = keepPreviousScan;
 
-	wlan_scan_networks(priv, &scanCfg);
+	wlan_scan_networks(priv, &scanCfg, 1);
 	if (priv->adapter->SurpriseRemoved)
 		return WLAN_STATUS_FAILURE;
 	wait_event_interruptible(priv->adapter->cmd_pending,
@@ -1619,8 +1623,13 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 	 * if there's either commands in the queue or one being 
 	 * processed return -EAGAIN for iwlist to retry later. 
 	 */
-    if (Adapter->nr_cmd_pending)
+	if (Adapter->nr_cmd_pending)
 		return -EAGAIN;
+	if (Adapter->last_scanned_channel) {
+		wlan_scan_networks(priv, NULL, 0);
+		return -EAGAIN;
+	}
+	
 
 	if (Adapter->MediaConnectStatus == WlanMediaStateConnected)
 		dprintk(1, "Current Ssid: %32s\n",

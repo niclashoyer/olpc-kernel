@@ -228,7 +228,8 @@ extern int libertas_ret_80211_scan(wlan_private * priv,
 				struct HostCmd_DS_COMMAND *resp);
 
 int wlan_scan_networks(wlan_private * priv,
-                const struct wlan_ioctl_user_scan_cfg * pUserScanIn);
+                const struct wlan_ioctl_user_scan_cfg * pUserScanIn,
+                int full_scan);
 
 struct ifreq;
 

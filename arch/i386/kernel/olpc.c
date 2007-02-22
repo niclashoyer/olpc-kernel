@@ -155,6 +155,23 @@ ec_detect(void)
 	olpc_platform_info.ecver = do_ec_command(0x08);
 }
 
+/* Check to see if this version of the OLPC board has VSA built
+ * in, and set a flag
+ */
+
+static void __init vsa_detect(void)
+{
+	u16 rev;
+
+	outw(0xFC53, 0xAC1C);
+	outw(0x0003, 0xAC1C);
+
+	rev = inw(0xAC1E);
+
+	if (rev == 0x4132)
+		olpc_platform_info.flags |= OLPC_F_VSA;
+}
+
 static void __init
 platform_detect(void)
 {
@@ -238,6 +255,9 @@ static int __init olpc_init(void)
 
 	/* Get the EC revision */
 	ec_detect();
+
+	/* Check to see if the VSA exists */
+	vsa_detect();
 
 	printk(KERN_INFO "OLPC board revision: %s (EC=%x)\n",
 		olpc_boardrev_str[olpc_platform_info.boardrev],

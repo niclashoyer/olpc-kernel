@@ -15,6 +15,7 @@ extern struct olpc_platform_t olpc_platform_info;
 
 #define OLPC_F_PRESENT 0x01
 #define OLPC_F_DCON    0x02
+#define OLPC_F_VSA     0x04
 
 #define OLPC_REV_UNKNOWN     0x00
 #define OLPC_REV_A           0x01
@@ -31,6 +32,12 @@ static inline int
 olpc_has_dcon(void)
 {
 	return (olpc_platform_info.flags & OLPC_F_DCON) ? 1 : 0;
+}
+
+static inline int
+olpc_has_vsa(void)
+{
+	return (olpc_platform_info.flags & OLPC_F_VSA) ? 1 : 0;
 }
 
 static inline int

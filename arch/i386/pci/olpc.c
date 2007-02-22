@@ -222,15 +222,7 @@ void __init pci_olpc_init(void)
 {
 	u16 rev;
 
-	if (!machine_is_olpc())
-		return;
-
-	outw(0xFC53, 0xAC1C);
-	outw(0x0003, 0xAC1C);
-
-	rev = inw(0xAC1E);
-
-	if (rev == 0x4132)
+	if (!machine_is_olpc() || olpc_has_vsa())
 		return;
 
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");

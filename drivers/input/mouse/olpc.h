@@ -25,6 +25,7 @@ struct olpc_model_info {
 
 struct olpc_data {
 	struct input_dev *dev2;		/* Relative device */
+	struct psmouse *psmouse;
 	char name[32];			/* Name */
 	char phys[32];			/* Phys */
 	struct olpc_model_info *i; /* Info */

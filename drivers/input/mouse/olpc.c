@@ -356,7 +356,7 @@ static void olpc_disconnect(struct psmouse *psmouse)
 static void olpc_mode_switch(struct work_struct *work)
 {
 	struct olpc_data *priv = container_of(work, struct olpc_data, mode_switch);
-	struct psmouse *psmouse = container_of((void *) priv, struct psmouse, private);
+	struct psmouse *psmouse = priv->psmouse;
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	int pending_mode, ret;
 
@@ -409,6 +409,7 @@ int olpc_init(struct psmouse *psmouse)
 
 	psmouse->private = priv;
 	priv->dev2 = dev2;
+	priv->psmouse = psmouse;
 
 	psmouse_reset(psmouse);
 	if (!(priv->i = olpc_get_model(psmouse)))

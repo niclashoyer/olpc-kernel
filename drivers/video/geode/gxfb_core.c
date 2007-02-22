@@ -31,10 +31,7 @@
 #include <linux/init.h>
 #include <linux/pci.h>
 #include <asm/uaccess.h>
-
-#ifdef CONFIG_OLPC
 #include <asm/olpc.h>
-#endif
 
 #include "geodefb.h"
 #include "display_gx.h"

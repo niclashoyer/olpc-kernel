@@ -349,11 +349,10 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 
 static int dconbl_set(struct backlight_device *dev) {
 
-	int level = dev->props->brightness;
-	int power = dev->props->power;
+	int level = dev->props.brightness;
 
-	if (power != FB_BLANK_UNBLANK)
-	  level = 0;
+	if (dev->props.power != FB_BLANK_UNBLANK)
+		level = 0;
 
 	dcon_set_backlight(level);
 	return 0;
@@ -442,7 +441,6 @@ static ssize_t dcon_sleep_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
 	int output;
-	int rc = -EINVAL;
 
 	if (_strtoul(buf, count, &output))
 		return -EINVAL;
@@ -458,11 +456,9 @@ static struct device_attribute dcon_device_files[] = {
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
 };
 
-static struct backlight_properties dcon_data = {
-	.owner = THIS_MODULE,
+static struct backlight_ops dcon_bl_ops = {
 	.get_brightness = dconbl_get,
-	.update_status = dconbl_set,
-	.max_brightness = 15
+	.update_status = dconbl_set
 };
 
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
@@ -561,14 +557,19 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	dcon_client = client;
 	gxfb_ioctl_func = gxfb_dcon_ioctl;
 
-	dcon_data.brightness = dcon_get_backlight();
-	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev, NULL, &dcon_data);
-
-	/* FIXME:  Should this be a fatal error? */
+	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
+		NULL, &dcon_bl_ops);
 
 	if (IS_ERR(dcon_bl_dev)) {
 		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
 		dcon_bl_dev = NULL;
+	}
+	else {
+		dcon_bl_dev->props.max_brightness = 15;
+		dcon_bl_dev->props.power = FB_BLANK_UNBLANK;
+		dcon_bl_dev->props.brightness = dcon_get_backlight();
+
+		backlight_update_status(dcon_bl_dev);
 	}
 
 	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);

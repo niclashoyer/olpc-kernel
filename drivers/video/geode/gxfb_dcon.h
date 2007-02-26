@@ -67,7 +67,7 @@
 
 /* Sleep values */
 #define DCON_ACTIVE             0
-#define DCON_SLEEPING           1
+#define DCON_SLEEP              1
 
 /* Interrupt */
 #define DCON_IRQ                6

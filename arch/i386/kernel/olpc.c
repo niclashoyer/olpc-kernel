@@ -12,6 +12,15 @@
 #include <linux/init.h>
 #include <linux/mc146818rtc.h>
 
+#include <asm/olpc.h>
+
+/* This is our new multi-purpose structure used to contain the
+ * information about the platform that we detect
+ */
+
+struct olpc_platform_t olpc_platform_info;
+EXPORT_SYMBOL_GPL(olpc_platform_info);
+
 /*********************************************************************
  *		EC locking and access
  *********************************************************************/
@@ -39,7 +48,7 @@ void unlock_ec(void)
 }
 EXPORT_SYMBOL_GPL(unlock_ec);
 
-/* wait for either input or output buffer full, io is 1 for input, 
+/* wait for either input or output buffer full, io is 1 for input,
 0 for output */
 static int wait_bf(int io)
 {
@@ -82,9 +91,12 @@ unsigned short read_ec_word(unsigned short adr)
 }
 EXPORT_SYMBOL_GPL(read_ec_word);
 
-int write_ec_command(unsigned char command)
+/* This code actually issues the command - and returns what the EC returns */
+
+static
+int do_ec_command(unsigned char command)
 {
-	unsigned char ec_resp;
+	unsigned char resp = -EIO;
 
 	if (lock_ec())
 		return -EIO;
@@ -92,28 +104,34 @@ int write_ec_command(unsigned char command)
 	outb(command, 0x6c);
 
 	/* wait for IBF */
-	if (wait_bf(1)) {
-		unlock_ec();
-		return -EIO;
-	}
-	
+	if (wait_bf(1))
+		goto err;
+
 	/* wait for OBF */
-	if (wait_bf(0)) {
-		unlock_ec();
-		return -EIO;
-	}
-	
-	ec_resp = inb(0x68);
-	if (ec_resp) {
-		printk(KERN_ERR "EC failure: %x\n", ec_resp);
-		unlock_ec();
-		return -EIO;
-	}
+	if (wait_bf(0))
+		goto err;
 
+	resp = inb(0x68);
+
+err:
 	unlock_ec();
-
-	return 0;
+	return resp;
 }
+
+/* This function writes a command, but expects a zero response on success */
+
+int write_ec_command(unsigned char command)
+{
+	int resp = do_ec_command(command);
+
+	if (resp > 0) {
+		printk(KERN_ERR "EC failure %x\n", resp);
+		return -EIO;
+	}
+
+	return resp;
+}
+
 EXPORT_SYMBOL_GPL(write_ec_command);
 
 /*********************************************************************
@@ -131,11 +149,65 @@ static void olpc_power_off(void)
 	outb(0x00, 0x383);
 }
 
+static void __init
+ec_detect(void)
+{
+	olpc_platform_info.ecver = do_ec_command(0x08);
+}
 
-int machine_is_olpc;
-EXPORT_SYMBOL_GPL(machine_is_olpc);
+/* Check to see if this version of the OLPC board has VSA built
+ * in, and set a flag
+ */
 
-int olpc_dcon_present = -1;
+static void __init vsa_detect(void)
+{
+	u16 rev;
+
+	outw(0xFC53, 0xAC1C);
+	outw(0x0003, 0xAC1C);
+
+	rev = inw(0xAC1E);
+
+	if (rev == 0x4132)
+		olpc_platform_info.flags |= OLPC_F_VSA;
+}
+
+static void __init
+platform_detect(void)
+{
+	u64 pllval;
+	int rev,ret;
+
+	/* First, look for a A board */
+	ret = do_ec_command(0x09);
+
+	if (ret == 0x09) {
+		olpc_platform_info.boardrev = OLPC_REV_A;
+		return;
+	}
+
+	/* Get the bootstrap value */
+	rdmsrl(GX_GLCP_SYS_RSTPLL, pllval);
+
+	rev = ((pllval >> 4) & 0x07);
+
+	/* This could probably qualify for a table lookup */
+
+	switch(rev) {
+		case 0:
+			olpc_platform_info.boardrev = OLPC_REV_B2;
+			break;
+		case 5:
+		case 7:
+			olpc_platform_info.boardrev = OLPC_REV_B1;
+			break;
+		default:
+			olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
+			break;
+	}
+}
+
+static int olpc_dcon_present = -1;
 module_param(olpc_dcon_present, int, 0444);
 
 /* REV_A CMOS map:
@@ -145,12 +217,15 @@ module_param(olpc_dcon_present, int, 0444);
 #define OLPC_CMOS_DCON_OFFSET (440 / 8)
 #define OLPC_CMOS_DCON_MASK   0x01
 
+static char *olpc_boardrev_str[] = { "Unknown", "A", "B1", "B2" };
+
 static int __init olpc_init(void)
 {
 	unsigned char val;
 	unsigned char *romsig;
 
 	romsig = ioremap(0xffffffc0, 16);
+
 	if (!romsig)
 		return 0;
 
@@ -162,15 +237,31 @@ static int __init olpc_init(void)
 	}
 	printk(KERN_INFO "OLPC board with OpenFirmware: %.16s\n", romsig);
 
-	machine_is_olpc = 1;
+	olpc_platform_info.flags |= OLPC_F_PRESENT;
+
 	pm_power_off = olpc_power_off;
 
 	/* Read the DCON present bit in the CMOS and set the flag accordingly */
 	val = CMOS_READ(OLPC_CMOS_DCON_OFFSET);
+
 	if (olpc_dcon_present == -1)
 		olpc_dcon_present = (val & OLPC_CMOS_DCON_MASK);
 
-	printk(KERN_INFO "CMOS DCON_PRESENT: %d\n", olpc_dcon_present);
+	if (olpc_dcon_present)
+		olpc_platform_info.flags |= OLPC_F_DCON;
+
+	/* Get the platform revision */
+	platform_detect();
+
+	/* Get the EC revision */
+	ec_detect();
+
+	/* Check to see if the VSA exists */
+	vsa_detect();
+
+	printk(KERN_INFO "OLPC board revision: %s (EC=%x)\n",
+		olpc_boardrev_str[olpc_platform_info.boardrev],
+		olpc_platform_info.ecver);
 
  unmap:
 	iounmap(romsig);
@@ -178,5 +269,4 @@ static int __init olpc_init(void)
 	return 0;
 }
 
-subsys_initcall(olpc_init);
-EXPORT_SYMBOL_GPL(olpc_dcon_present);
+postcore_initcall(olpc_init);

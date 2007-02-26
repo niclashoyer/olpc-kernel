@@ -32,6 +32,7 @@ void (*local_flush_data_cache_page)(void * addr);
 void (*flush_data_cache_page)(unsigned long addr);
 void (*flush_icache_all)(void);
 
+EXPORT_SYMBOL_GPL(local_flush_data_cache_page);
 EXPORT_SYMBOL(flush_data_cache_page);
 
 #ifdef CONFIG_DMA_NONCOHERENT
@@ -105,8 +106,6 @@ void __update_cache(struct vm_area_struct *vma, unsigned long address,
 		ClearPageDcacheDirty(page);
 	}
 }
-
-#define __weak __attribute__((weak))
 
 static char cache_panic[] __initdata = "Yeee, unsupported cache architecture.";
 

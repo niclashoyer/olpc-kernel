@@ -11,12 +11,15 @@
  *   Free Software Foundation; either version 2 of the License, or * (at your
  *   option) any later version.
  */
+
+#include <linux/kernel.h>
 #include <linux/spinlock.h>
 #include <linux/fb.h>
 #include <linux/delay.h>
 #include <asm/io.h>
 #include <asm/div64.h>
 #include <asm/delay.h>
+#include <asm/olpc.h>
 
 #include "geodefb.h"
 #include "display_gx.h"
@@ -31,6 +34,20 @@ static inline void rmwl(u32 val, u32 *reg)
 unsigned int gx_frame_buffer_size(void)
 {
 	unsigned int val;
+
+#ifdef CONFIG_OLPC
+	if (machine_is_olpc() && !olpc_has_vsa()) {
+		u32 hi,lo;	
+		rdmsr(GLIU0_P2D_RO0, lo, hi);
+
+		/* Top page number */
+		val = ((hi & 0xff) << 12) | ((lo & 0xfff00000) >> 20);  
+
+		val -= (lo & 0x000fffff); /* Subtract bottom page number */
+		val += 1;		  /* Adjust page count */
+		return (val << 12);
+	}
+#endif
 
 	/* FB size is reported by a virtual register */
 	/* Virtual register class = 0x02 */
@@ -97,6 +114,7 @@ static void gx_set_mode(struct fb_info *info)
 
 	rmwl(((info->var.xres * info->var.bits_per_pixel/8) >> 3) + 2,
 	     par->dc_regs + DC_LINE_SIZE);
+
 
 	/* Enable graphics and video data and unmask address lines. */
 	dcfg |= DC_DCFG_GDEN | DC_DCFG_VDEN | DC_DCFG_A20M | DC_DCFG_A18M;

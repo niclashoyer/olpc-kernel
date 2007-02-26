@@ -25,18 +25,16 @@
 
 struct geode_aes_op {
 
-  void *src;
-  void *dst;
+	void *src;
+	void *dst;
 
-  u32 mode;
-  u32 dir;
-  u32 flags;
-  int len;
+	u32 mode;
+	u32 dir;
+	u32 flags;
+	int len;
 
-  u8 key[AES_KEY_LENGTH];
-  u8 iv[AES_IV_LENGTH];
+	u8 key[AES_KEY_LENGTH];
+	u8 iv[AES_IV_LENGTH];
 };
-
-unsigned int geode_aes_crypt(struct geode_aes_op *);
 
 #endif

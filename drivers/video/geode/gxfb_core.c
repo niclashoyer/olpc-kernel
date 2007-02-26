@@ -31,6 +31,7 @@
 #include <linux/init.h>
 #include <linux/pci.h>
 #include <asm/uaccess.h>
+#include <asm/olpc.h>
 
 #include "geodefb.h"
 #include "display_gx.h"
@@ -43,7 +44,6 @@ static char *mode_option;
 static int noclear;
 
 /* Modes relevant to the GX (taken from modedb.c) */
-
 static const struct fb_videomode gx_modedb[] __initdata = {
 	/* 640x480-60 VESA */
 	{ NULL, 60, 640, 480, 39682,  48, 16, 33, 10, 96, 2,
@@ -120,8 +120,6 @@ static const struct fb_videomode gx_dcon_modedb[] __initdata = {
 	{ NULL, 50, 1200, 900, 17460, 24, 8, 4, 5, 8, 3,
 	  0, FB_VMODE_NONINTERLACED, 0 }
 };
-
-extern int olpc_dcon_present;
 #endif
 
 
@@ -438,7 +436,7 @@ static int __init gxfb_probe(struct pci_dev *pdev,
 	modedb_size = ARRAY_SIZE(gx_modedb);
 
 #ifdef CONFIG_OLPC
-	if (olpc_dcon_present) {
+	if (olpc_has_dcon()) {
 		modedb_ptr = (struct fb_videomode *) gx_dcon_modedb;
 		modedb_size = ARRAY_SIZE(gx_dcon_modedb);
 	}

@@ -18,7 +18,7 @@
 #include <linux/i2c.h>
 
 
-MODULE_AUTHOR("Jonathan Corbet <corbet@lwn.net.");
+MODULE_AUTHOR("Jonathan Corbet <corbet@lwn.net>");
 MODULE_DESCRIPTION("A low-level driver for OmniVision ov7670 sensors");
 MODULE_LICENSE("GPL");
 
@@ -155,7 +155,7 @@ MODULE_LICENSE("GPL");
 #define	REG_CMATRIX_BASE 0x4f
 #define   CMATRIX_LEN 6
 #define REG_CMATRIX_SIGN 0x58
- 
+
 
 #define REG_BRIGHT	0x55	/* Brightness */
 #define REG_CONTRAS	0x56	/* Contrast control */
@@ -184,7 +184,7 @@ MODULE_LICENSE("GPL");
 struct ov7670_format_struct;  /* coming later */
 struct ov7670_info {
 	struct ov7670_format_struct *fmt;  /* Current format */
-	unsigned char sat;	       	/* Saturation value */
+	unsigned char sat;		/* Saturation value */
 	int hue;			/* Hue value */
 };
 
@@ -405,27 +405,6 @@ static int ov7670_write(struct i2c_client *c, unsigned char reg,
 	return i2c_smbus_write_byte_data(c, reg, value);
 }
 
-#if 0 /* Not currently used, but maybe should be  */
-
-static int ov7670_write_mask(struct i2c_client *c, unsigned char reg,
-		unsigned char value, unsigned char mask)
-{
-	unsigned char v;
-	int ret, tries = 0;
-
-	ret = ov7670_read(c, reg, &v);
-	if (ret < 0)
-		return ret;
-	v &= ~mask;
-	v |= (value & mask);
-	msleep(10); /* FIXME experiment */
-	do {
-		ret = ov7670_write(c, reg, v);
-	} while (ret < 0 && ++tries < 3);
-	return ret;
-}
-
-#endif
 
 /*
  * Write a list of register settings; ff/ff stops the process.
@@ -790,7 +769,7 @@ static int ov7670_s_parm(struct i2c_client *c, struct v4l2_streamparm *parms)
 		return ret;
 	if (tpf->numerator == 0 || tpf->denominator == 0)
 		div = 1;  /* Reset to full rate */
-	else 
+	else
 		div = (tpf->numerator*OV7670_FRAME_RATE)/tpf->denominator;
 	if (div == 0)
 		div = 1;
@@ -808,28 +787,6 @@ static int ov7670_s_parm(struct i2c_client *c, struct v4l2_streamparm *parms)
  * Code for dealing with controls.
  */
 
-#if 0  /* This seems unneeded after all, should probably come out */
-/*
- * Fetch and store the color matrix.
- */
-static int ov7670_get_cmatrix(struct i2c_client *client,
-	int matrix[CMATRIX_LEN])
-{
-	int i, ret;
-	unsigned char signbits;
-
-	ret = ov7670_read(client, REG_CMATRIX_SIGN, &signbits);
-	for (i = 0; i < CMATRIX_LEN; i++) {
-		unsigned char raw;
-
-		ret += ov7670_read(client, REG_CMATRIX_BASE + i, &raw);
-		matrix[i] = (int) raw;
-		if (signbits & (1 << i))
-			matrix[i] *= -1;
-	}
-	return ret;
-}
-#endif
 
 
 
@@ -981,7 +938,7 @@ static int ov7670_t_hue(struct i2c_client *client, int value)
 	ret = ov7670_store_cmatrix(client, matrix);
 	return ret;
 }
-	
+
 
 static int ov7670_q_hue(struct i2c_client *client, __s32 *value)
 {
@@ -1029,7 +986,7 @@ static int ov7670_q_brightness(struct i2c_client *client, __s32 *value)
 {
 	unsigned char v;
 	int ret = ov7670_read(client, REG_BRIGHT, &v);
-	
+
 	*value = ov7670_sm_to_abs(v);
 	return ret;
 }
@@ -1218,19 +1175,9 @@ static int ov7670_queryctrl(struct i2c_client *client,
 
 static int ov7670_g_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 {
-	struct ov7670_control *octrl;
+	struct ov7670_control *octrl = ov7670_find_control(ctrl->id);
 	int ret;
 
-	if (ctrl->id > V4L2_CID_PRIVATE_BASE) {
-		unsigned char reg = ctrl->id & 0xff;
-		unsigned char v;
-		
-		ret = ov7670_read(client, reg, &v);
-		if (ret >= 0)
-			ctrl->value = v;
-		return ret;
-	}
-	octrl = ov7670_find_control(ctrl->id);
 	if (octrl == NULL)
 		return -EINVAL;
 	ret = octrl->query(client, &ctrl->value);
@@ -1241,14 +1188,9 @@ static int ov7670_g_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 
 static int ov7670_s_ctrl(struct i2c_client *client, struct v4l2_control *ctrl)
 {
-	struct ov7670_control *octrl;
+	struct ov7670_control *octrl = ov7670_find_control(ctrl->id);
 	int ret;
 
-	if (ctrl->id > V4L2_CID_PRIVATE_BASE) {
-		unsigned char reg = ctrl->id & 0xff;
-		return ov7670_write(client, reg, ctrl->value);
-	}
-	octrl = ov7670_find_control(ctrl->id);
 	if (octrl == NULL)
 		return -EINVAL;
 	ret =  octrl->tweak(client, ctrl->value);
@@ -1272,7 +1214,7 @@ static int ov7670_attach(struct i2c_adapter *adapter)
 	int ret;
 	struct i2c_client *client;
 	struct ov7670_info *info;
-	
+
 	/*
 	 * For now: only deal with adapters we recognize.
 	 */
@@ -1297,7 +1239,7 @@ static int ov7670_attach(struct i2c_adapter *adapter)
 	info->fmt = &ov7670_formats[0];
 	info->sat = 128;	/* Review this */
 	i2c_set_clientdata(client, info);
-	
+
 	/*
 	 * Make sure it's an ov7670
 	 */

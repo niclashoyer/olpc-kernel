@@ -1,35 +1,6 @@
-/** 
-  * (c) Copyright © 2003-2006, Marvell International Ltd. 
-  * All Rights Reserved
-  *
-  * This software file (the "File") is distributed by Marvell International 
-  * Ltd. under the terms of the GNU General Public License Version 2, June 1991 
-  * (the "License").  You may use, redistribute and/or modify this File in 
-  * accordance with the terms and conditions of the License, a copy of which 
-  * is available along with the File in the license.txt file or by writing to 
-  * the Free Software Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 
-  * 02111-1307 or on the worldwide web at http://www.gnu.org/licenses/gpl.txt.
-  *
-  * THE FILE IS DISTRIBUTED AS-IS, WITHOUT WARRANTY OF ANY KIND, AND THE 
-  * IMPLIED WARRANTIES OF MERCHANTABILITY OR FITNESS FOR A PARTICULAR PURPOSE 
-  * ARE EXPRESSLY DISCLAIMED.  The License provides additional details about 
-  * this warranty disclaimer.
-  *
-  */
-
 #include <net/ieee80211_radiotap.h>
 
-struct IEEE80211_Hdr {
-	u16 FrameControl;
-	u16 DurationID;
-	u8 address1[ETH_ALEN];
-	u8 address2[ETH_ALEN];
-	u8 address3[ETH_ALEN];
-	u16 SeqControl;
-	u8 address4[ETH_ALEN];
-} __attribute__ ((packed));
-
-struct TxRadiotapHdr {
+struct tx_radiotap_hdr {
 	struct ieee80211_radiotap_header hdr;
 	u8 rate;
 	u8 txpower;
@@ -61,7 +32,7 @@ struct TxRadiotapHdr {
 #define IEEE80211_FC_FROMDS          0x0200
 #define IEEE80211_FC_DSTODS          0x0300
 
-struct RxRadiotapHdr {
+struct rx_radiotap_hdr {
 	struct ieee80211_radiotap_header hdr;
 	u8 flags;
 	u8 rate;

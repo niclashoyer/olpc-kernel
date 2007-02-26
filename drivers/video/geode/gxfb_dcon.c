@@ -75,7 +75,7 @@ static int dcon_source = DCON_SOURCE_CPU;
 static int dcon_output = DCON_OUTPUT_COLOR;
 
 /* Current sleep status (not yet implemented) */
-static int dcon_sleep = DCON_ACTIVE;
+static int dcon_sleep_val = DCON_ACTIVE;
 
 /* Shadow register for the DCON_REG_MODE register */
 static unsigned short dcon_disp_mode;
@@ -152,6 +152,32 @@ static int dcon_set_output(int arg)
 
 	dcon_write(DCON_REG_MODE, dcon_disp_mode);
 	return 0;
+}
+
+/* For now, this will be really stupid - we need to address how
+ * DCONLOAD works in a sleep and account for it accordingly
+ */
+
+static void dcon_sleep(int state)
+{
+	/* Turn off the backlight and put the DCON to sleep */
+
+	if (state == dcon_sleep_val)
+		return;
+
+	if (state == DCON_SLEEP) {
+		dcon_disp_mode &= ~MODE_BL_ENABLE;
+		dcon_disp_mode |= MODE_SLEEP;
+	}
+	else {
+		dcon_disp_mode |= MODE_BL_ENABLE;
+		dcon_disp_mode &= ~MODE_SLEEP;
+	}
+
+	dcon_sleep_val = state;
+	dcon_write(DCON_REG_MODE, dcon_disp_mode);
+
+	/* We should turn off some stuff in the framebuffer - but what? */
 }
 
 /* Set the source of the display (CPU or DCON) */
@@ -323,11 +349,10 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 
 static int dconbl_set(struct backlight_device *dev) {
 
-	int level = dev->props->brightness;
-	int power = dev->props->power;
+	int level = dev->props.brightness;
 
-	if (power != FB_BLANK_UNBLANK)
-	  level = 0;
+	if (dev->props.power != FB_BLANK_UNBLANK)
+		level = 0;
 
 	dcon_set_backlight(level);
 	return 0;
@@ -346,7 +371,7 @@ static ssize_t dcon_mode_show(struct device *dev,
 static ssize_t dcon_sleep_show(struct device *dev,
 	struct device_attribute *attr, char *buf)
 {
-	return sprintf(buf, "%d\n", dcon_sleep);
+	return sprintf(buf, "%d\n", dcon_sleep_val);
 }
 
 static ssize_t dcon_source_show(struct device *dev,
@@ -412,14 +437,10 @@ static ssize_t dcon_source_store(struct device *dev,
 	return rc;
 }
 
-#if 0
-/* FIXME:  I haven't yet implemented sleep support */
-
 static ssize_t dcon_sleep_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
 	int output;
-	int rc = -EINVAL;
 
 	if (_strtoul(buf, count, &output))
 		return -EINVAL;
@@ -427,20 +448,17 @@ static ssize_t dcon_sleep_store(struct device *dev,
 	dcon_sleep(output ? DCON_SLEEP : DCON_ACTIVE);
 	return count;
 }
-#endif
 
 static struct device_attribute dcon_device_files[] = {
 	__ATTR(mode, 0444, dcon_mode_show, NULL),
-	__ATTR(sleep, 0644, dcon_sleep_show, NULL),
+	__ATTR(sleep, 0644, dcon_sleep_show, dcon_sleep_store),
 	__ATTR(source, 0644, dcon_source_show, dcon_source_store),
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
 };
 
-static struct backlight_properties dcon_data = {
-	.owner = THIS_MODULE,
+static struct backlight_ops dcon_bl_ops = {
 	.get_brightness = dconbl_get,
-	.update_status = dconbl_set,
-	.max_brightness = 15
+	.update_status = dconbl_set
 };
 
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
@@ -539,14 +557,19 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	dcon_client = client;
 	gxfb_ioctl_func = gxfb_dcon_ioctl;
 
-	dcon_data.brightness = dcon_get_backlight();
-	dcon_bl_dev = backlight_device_register("dcon-bl", NULL, &dcon_data);
-
-	/* FIXME:  Should this be a fatal error? */
+	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
+		NULL, &dcon_bl_ops);
 
 	if (IS_ERR(dcon_bl_dev)) {
 		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
 		dcon_bl_dev = NULL;
+	}
+	else {
+		dcon_bl_dev->props.max_brightness = 15;
+		dcon_bl_dev->props.power = FB_BLANK_UNBLANK;
+		dcon_bl_dev->props.brightness = dcon_get_backlight();
+
+		backlight_update_status(dcon_bl_dev);
 	}
 
 	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);
@@ -623,6 +646,13 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 		dcon_switched = 1;
 		wake_up(&dcon_wait_queue);
 	}
+	else {
+		if (dconstat == 0)
+			printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
+		else if (dconstat == 3)
+			printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
+	}
+
 	return IRQ_HANDLED;
 }
 

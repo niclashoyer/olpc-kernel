@@ -115,14 +115,14 @@ static const u32 ehci_hdr[] = {  /* dev f function 4 - defvn = 7d */
       0x2020 ,        0x0 ,        0x0 ,        0x0 , /* (EHCI page 8) 60 SBRN (R/O), 61 FLADJ (R/W), PORTWAKECAP  */
 };
 
-static const u32 ff_loc    = ~0;
-static const u32 zero_loc  =  0;
+static const u32 ff_loc = ~0;
+static const u32 zero_loc = 0;
 
 static int bar_probing = 0;       /* Set after a write of ~0 to a BAR */
 
 #define NB_SLOT 0x1      /* Northbridge - GX chip - Device 1 */
 #define SB_SLOT 0xf      /* Southbridge - CS5536 chip - Device F */
-#define SIMULATED(bus, devfn)  ((bus == 0) && ((PCI_SLOT(devfn) == NB_SLOT) || (PCI_SLOT(devfn) == SB_SLOT)))
+#define SIMULATED(bus, devfn)  (((bus) == 0) && ((PCI_SLOT(devfn) == NB_SLOT) || (PCI_SLOT(devfn) == SB_SLOT)))
 
 static const u32 *hdr_addr(const u32 *hdr, int reg)
 {
@@ -151,7 +151,7 @@ static int pci_olpc_read(unsigned int seg, unsigned int bus,
 	const u32 *addr;
 
 	/* Use the hardware mechanism for non-simulated devices */
-	if (!SIMULATED(bus,devfn))
+	if (!SIMULATED(bus, devfn))
 		return pci_conf1_read(seg, bus, devfn, reg, len, value);
    
 	/* 
@@ -162,19 +162,41 @@ static int pci_olpc_read(unsigned int seg, unsigned int bus,
 		addr = &zero_loc;
 	else {
 		switch (devfn) {
-		case  0x8:  addr = hdr_addr(nb_hdr, reg);    break;
-		case  0x9:  addr = hdr_addr(gxfb_hdr, reg);  break;
-		case 0x78:  addr = hdr_addr(isa_hdr, reg);   break;
-		case 0x7b:  addr = hdr_addr(ac97_hdr, reg);  break;
-		case 0x7c:  addr = hdr_addr(ohci_hdr, reg);  break;
-		case 0x7d:  addr = hdr_addr(ehci_hdr, reg);  break;
-		default: addr = &ff_loc;         break;
+			case  0x8:
+				addr = hdr_addr(nb_hdr, reg);
+				break;
+			case  0x9:
+				addr = hdr_addr(gxfb_hdr, reg);
+				break;
+			case 0x78:
+				addr = hdr_addr(isa_hdr, reg);
+				break;
+			case 0x7b:
+				addr = hdr_addr(ac97_hdr, reg);
+				break;
+			case 0x7c:
+				addr = hdr_addr(ohci_hdr, reg);
+				break;
+			case 0x7d:
+				addr = hdr_addr(ehci_hdr, reg);
+				break;
+			default:
+				addr = &ff_loc;
+				break;
 		}
 	}
 	switch (len) {
-	case 1: *value = *(u8 *)addr;  break;
-	case 2:	*value = *(u16 *)addr; break;
-	case 4:	*value = *addr;        break;
+		case 1:
+			*value = *(u8 *)addr;
+			break;
+		case 2:
+			*value = *(u16 *)addr;
+			break;
+		case 4:
+			*value = *addr;
+			break;
+		default:
+			BUG();
 	}
 
 	return 0;
@@ -209,9 +231,6 @@ static int pci_olpc_write(unsigned int seg, unsigned int bus,
 
 	return 0;
 }
-#undef NB_SLOT
-#undef SB_SLOT
-#undef SIMULATED
 
 static struct pci_raw_ops pci_olpc_conf = {
 	.read =		pci_olpc_read,
@@ -220,13 +239,9 @@ static struct pci_raw_ops pci_olpc_conf = {
 
 void __init pci_olpc_init(void)
 {
-	u16 rev;
-
 	if (!machine_is_olpc() || olpc_has_vsa())
 		return;
 
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");
 	raw_pci_ops = &pci_olpc_conf;
 }
-#undef NB_DEVFN
-#undef SB_DEVFN

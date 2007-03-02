@@ -32,7 +32,7 @@ struct olpc_data {
 	int pending_mode;
 	int current_mode;
 	s64 late;
-	struct work_struct mode_switch;
+	struct delayed_work mode_switch;
 };
 
 

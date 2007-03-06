@@ -125,63 +125,21 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 	return 0;
 }
 
-/* Put the memory into self refresh and go to sleep */
-
-static inline void olpc_sleep_asm(void)
-{
-  __asm__ __volatile__( "add $0x08, %%bx\n\t"
-			"movw %%bx, %%dx\n\t"
-			"inl %%dx, %%eax\n\t"
-			"or $0x2000, %%ax\n\t"
-			"movw %%ax, %%di\n\t"
-			"wbinvd\n\t"
-			"movl $0x20000018, %%ecx\n\t"
-			"rdmsr\n\t"
-			"and $0xFF0000FF, %%eax\n\t"
-			"wrmsr\n\t"
-			"movw $0x2004, %%cx\n\t"
-			"xor %%edx, %%edx\n\t"
-			"xor %%eax, %%eax\n\t"
-			"movb $0x04, %%al\n\t"
-			"wrmsr\n\t"
-			"movw %%bx, %%dx\n\t"
-			"movzx %%di, %%eax\n\t"
-			"outl %%eax, %%dx\n\t"
-			: : "b" (acpi_base));
-}
-
-#define PM_SCLK_VAL  0x40000e00 /* [29:0] is the delay */
-#define PM_SED_VAL   0x40004601 /* [29:0] is the delay */
-#define PM_WKXD_VAL  0x040000a0 /* [19:0] is the delay */
+/* This function handles any last minute configuration that we want 
+   to do before we go to sleep.  Mainly this will involve setting 
+   wake events. This is called from do_olpc_suspend_lowlevel */
 
 int asmlinkage
-olpc_enter_sleep_state(u8 sleep_state)
+olpc_setup_sleep_state(u8 sleep_state)
 {
-	/* Set up the PMC sleep clock */
-	outl(PM_SCLK_VAL, pms_base + PM_SCLK);
-
-	/* Set up the Sleep End Delay */
-	outl(PM_SED_VAL, pms_base + PM_SED);
-
-	/* Set up the WORK_AUX delay */
-	outl(PM_WKXD_VAL, pms_base + PM_WKXD);
-
-	/* Clear PM_SSC */
-	outl(0x2FFFF, pms_base + PM_SSC);
-
-	/* Save ourselves a read by setting the SCI events again here -
-	 * we have to write the register anyway */
+	/* FIXME: Set the SCI bits we want to wake up on here */
 
 	/* FIXME:  Set any other SCI events that we might want here */
 
 	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
 
-	/* FIXME: Set any GPE events that we want here */
-	/* FIXME: Clear pending GPE events if we end up using any */
 
-	/* Actually go to sleep */
-	olpc_sleep_asm();
-
+	/* FIXME: Set the GPE0 bits we want to wake on here */
 	return 0;
 }
 
@@ -243,17 +201,6 @@ static void __init olpc_fixup_bios(void)
 	val |= (7 << 12) | (1 << 15);
 	outl(val, gpio_base + GPIO_MAP_W);
 #endif
-}
-
-void __init
-olpc_reserve_bootmem(void)
-{
-  olpc_wakeup_address = (unsigned long)alloc_bootmem_low(PAGE_SIZE);
-
-  if (!olpc_wakeup_address) {
-    printk(KERN_ERR "olpc-pm:  Could not allocate lowmem - suspend is disabled.\n");
-    return;
-  }
 }
 
 static int __init olpc_pm_init(void)

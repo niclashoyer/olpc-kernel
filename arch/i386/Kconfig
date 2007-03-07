@@ -51,10 +51,6 @@ config MMU
 	bool
 	default y
 
-config ZONE_DMA
-	bool
-	default y
-
 config SBUS
 	bool
 
@@ -588,6 +584,18 @@ config X86_PAE
 	depends on HIGHMEM64G
 	default y
 	select RESOURCES_64BIT
+
+config ZONE_DMA
+	bool "DMA zone support"
+	default y
+	help
+	  This enables support for the 16MiB DMA zone. Only disable this
+	  option if you are _absolutely_ sure that your devices contain
+	  no DMA addressing limitations.
+
+	  Note: disabling this option erroneously will cause random memory
+	  corruption.
+
 
 # Common NUMA Features
 config NUMA
@@ -1168,6 +1176,7 @@ config ISA
 config GENERIC_ISA_DMA
 	bool "ISA DMA API"
 	select ISA_DMA_API
+	select ZONE_DMA
 	default y
 	help
 	  This enables support for the ISA DMA API, which provides DMA

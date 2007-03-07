@@ -19,6 +19,7 @@ struct vm_area_struct;
 #define __GFP_DMA	((__force gfp_t)0x01u)
 #define __GFP_HIGHMEM	((__force gfp_t)0x02u)
 #define __GFP_DMA32	((__force gfp_t)0x04u)
+#define __GFP_DMA_OLPC	((__force gfp_t)0x08u)
 
 /*
  * Action modifiers - doesn't change the zoning
@@ -73,6 +74,9 @@ struct vm_area_struct;
 #define GFP_THISNODE	((__force gfp_t)0)
 #endif
 
+
+/* indicate that this buffer should use uncached memory on OLPC systems */
+#define GFP_DMA_OLPC	__GFP_DMA_OLPC
 
 /* Flag - indicates that the buffer will be suitable for DMA.  Ignored on some
    platforms, used as appropriate on others */

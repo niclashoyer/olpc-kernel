@@ -19,7 +19,7 @@
 struct cache_sizes {
 	size_t		 	cs_size;
 	struct kmem_cache	*cs_cachep;
-#ifdef CONFIG_ZONE_DMA
+#if defined(CONFIG_ZONE_DMA) || defined(CONFIG_ZONE_DMA_OLPC)
 	struct kmem_cache	*cs_dmacachep;
 #endif
 };
@@ -41,8 +41,8 @@ static inline void *kmalloc(size_t size, gfp_t flags)
 			__you_cannot_kmalloc_that_much();
 		}
 found:
-#ifdef CONFIG_ZONE_DMA
-		if (flags & GFP_DMA)
+#if defined(CONFIG_ZONE_DMA) || defined(CONFIG_ZONE_DMA_OLPC)
+		if ((flags & GFP_DMA) || (flags & GFP_DMA_OLPC))
 			return kmem_cache_alloc(malloc_sizes[i].cs_dmacachep,
 						flags);
 #endif
@@ -67,8 +67,8 @@ static inline void *kzalloc(size_t size, gfp_t flags)
 			__you_cannot_kzalloc_that_much();
 		}
 found:
-#ifdef CONFIG_ZONE_DMA
-		if (flags & GFP_DMA)
+#if defined(CONFIG_ZONE_DMA) || defined(CONFIG_ZONE_DMA_OLPC)
+		if ((flags & GFP_DMA) || (flags & GFP_DMA_OLPC))
 			return kmem_cache_zalloc(malloc_sizes[i].cs_dmacachep,
 						flags);
 #endif
@@ -96,8 +96,8 @@ static inline void *kmalloc_node(size_t size, gfp_t flags, int node)
 			__you_cannot_kmalloc_that_much();
 		}
 found:
-#ifdef CONFIG_ZONE_DMA
-		if (flags & GFP_DMA)
+#if defined(CONFIG_ZONE_DMA) || defined(CONFIG_ZONE_DMA_OLPC)
+		if ((flags & GFP_DMA) || (flags & GFP_DMA_OLPC))
 			return kmem_cache_alloc_node(malloc_sizes[i].cs_dmacachep,
 						flags, node);
 #endif

@@ -7,6 +7,12 @@
 #include <linux/mmzone.h>
 #include <asm/atomic.h>
 
+#ifdef CONFIG_ZONE_DMA_OLPC
+#define DMA_ZONE_OLPC(xx) xx##_DMA_OLPC,
+#else
+#define DMA_ZONE_OLPC(xx)
+#endif
+
 #ifdef CONFIG_ZONE_DMA
 #define DMA_ZONE(xx) xx##_DMA,
 #else
@@ -25,7 +31,7 @@
 #define HIGHMEM_ZONE(xx)
 #endif
 
-#define FOR_ALL_ZONES(xx) DMA_ZONE(xx) DMA32_ZONE(xx) xx##_NORMAL HIGHMEM_ZONE(xx)
+#define FOR_ALL_ZONES(xx) DMA_ZONE_OLPC(xx) DMA_ZONE(xx) DMA32_ZONE(xx) xx##_NORMAL HIGHMEM_ZONE(xx)
 
 enum vm_event_item { PGPGIN, PGPGOUT, PSWPIN, PSWPOUT,
 		FOR_ALL_ZONES(PGALLOC),
@@ -161,6 +167,9 @@ static inline unsigned long node_page_state(int node,
 	struct zone *zones = NODE_DATA(node)->node_zones;
 
 	return
+#ifdef CONFIG_ZONE_DMA_OLPC
+		zone_page_state(&zones[ZONE_DMA_OLPC], item) +
+#endif
 #ifdef CONFIG_ZONE_DMA
 		zone_page_state(&zones[ZONE_DMA], item) +
 #endif

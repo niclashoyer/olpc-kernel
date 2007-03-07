@@ -96,6 +96,13 @@ struct per_cpu_pageset {
 #endif
 
 enum zone_type {
+#ifdef CONFIG_ZONE_DMA_OLPC
+	/*
+	 * The first 1M of memory; this is uncached memory that we find desirable
+	 * for certain DMA transfers.
+	 */
+	ZONE_DMA_OLPC,
+#endif
 #ifdef CONFIG_ZONE_DMA
 	/*
 	 * ZONE_DMA is used when there are devices that are not able
@@ -161,6 +168,7 @@ enum zone_type {
  */
 #define __ZONE_COUNT (			\
 	  defined(CONFIG_ZONE_DMA)	\
+	+ defined(CONFIG_ZONE_DMA_OLPC) \
 	+ defined(CONFIG_ZONE_DMA32)	\
 	+ 1				\
 	+ defined(CONFIG_HIGHMEM)	\
@@ -543,6 +551,15 @@ static inline int is_dma(struct zone *zone)
 {
 #ifdef CONFIG_ZONE_DMA
 	return zone == zone->zone_pgdat->node_zones + ZONE_DMA;
+#else
+	return 0;
+#endif
+}
+
+static inline int is_dma_olpc(struct zone *zone)
+{
+#ifdef CONFIG_ZONE_DMA_OLPC
+	return zone == zone->zone_pgdat->node_zones + ZONE_DMA_OLPC;
 #else
 	return 0;
 #endif

@@ -89,6 +89,10 @@ struct vm_area_struct;
 
 static inline enum zone_type gfp_zone(gfp_t flags)
 {
+#ifdef CONFIG_ZONE_DMA_OLPC
+	if (flags & __GFP_DMA_OLPC)
+		return ZONE_DMA_OLPC;
+#endif
 #ifdef CONFIG_ZONE_DMA
 	if (flags & __GFP_DMA)
 		return ZONE_DMA;

@@ -793,8 +793,8 @@ static inline struct kmem_cache *__find_general_cachep(size_t size,
 	 * has cs_{dma,}cachep==NULL. Thus no special case
 	 * for large kmalloc calls required.
 	 */
-#ifdef CONFIG_ZONE_DMA
-	if (unlikely(gfpflags & GFP_DMA))
+#if defined(CONFIG_ZONE_DMA) || defined(CONFIG_ZONE_DMA_OLPC)
+	if (unlikely(gfpflags & GFP_DMA) || unlikely(gfpflags & GFP_DMA_OLPC))
 		return csizep->cs_dmacachep;
 #endif
 	return csizep->cs_cachep;
@@ -1501,6 +1501,14 @@ void __init kmem_cache_init(void)
 					sizes->cs_size,
 					ARCH_KMALLOC_MINALIGN,
 					ARCH_KMALLOC_FLAGS|SLAB_CACHE_DMA|
+						SLAB_PANIC,
+					NULL, NULL);
+#elif defined(CONFIG_ZONE_DMA_OLPC)
+		sizes->cs_dmacachep = kmem_cache_create(
+					names->name_dma,
+					sizes->cs_size,
+					ARCH_KMALLOC_MINALIGN,
+					ARCH_KMALLOC_FLAGS|SLAB_CACHE_DMA_OLPC|
 						SLAB_PANIC,
 					NULL, NULL);
 #endif
@@ -2327,6 +2335,10 @@ kmem_cache_create (const char *name, size_t size, size_t align,
 	cachep->gfpflags = 0;
 	if (CONFIG_ZONE_DMA_FLAG && (flags & SLAB_CACHE_DMA))
 		cachep->gfpflags |= GFP_DMA;
+#ifdef CONFIG_ZONE_DMA_OLPC
+	if (flags & SLAB_CACHE_DMA_OLPC)
+		cachep->gfpflags |= GFP_DMA_OLPC;
+#endif
 	cachep->buffer_size = size;
 	cachep->reciprocal_buffer_size = reciprocal_value(size);
 
@@ -2653,6 +2665,12 @@ static void kmem_flagcheck(struct kmem_cache *cachep, gfp_t flags)
 		else
 			BUG_ON(cachep->gfpflags & GFP_DMA);
 	}
+#ifdef CONFIG_ZONE_DMA_OLPC
+	if (flags & GFP_DMA_OLPC)
+		BUG_ON(!(cachep->gfpflags & GFP_DMA_OLPC));
+	else
+		BUG_ON(cachep->gfpflags & GFP_DMA_OLPC);
+#endif
 }
 
 static void *slab_get_obj(struct kmem_cache *cachep, struct slab *slabp,

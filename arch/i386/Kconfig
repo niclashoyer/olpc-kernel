@@ -596,6 +596,14 @@ config ZONE_DMA
 	  Note: disabling this option erroneously will cause random memory
 	  corruption.
 
+config ZONE_DMA_OLPC
+	bool "OLPC DMA support"
+	default y
+	help
+	  This enables support for the 1MiB DMA zone.  On OLPC machines,
+	  this region of memory may be uncached, and desirable for use by
+	  certain subsystems.  You almost certainly do not want this unless
+	  you are using an OLPC machine.
 
 # Common NUMA Features
 config NUMA

@@ -373,7 +373,7 @@ void __init zone_sizes_init(void)
 	memset(max_zone_pfns, 0, sizeof(max_zone_pfns));
 #ifdef CONFIG_ZONE_DMA_OLPC
 	max_zone_pfns[ZONE_DMA_OLPC] =
-		virt_to_phys((char *)0x100000) >> PAGE_SHIFT;
+		virt_to_phys((char *)PAGE_OFFSET + 0xeffff) >> PAGE_SHIFT;
 /* <Mitch_Bradley> dilinger: when you are ready, I have a recipe for uncaching the range from 0 - effff .  You can just put the commands in olpc.fth for testing.  The range from f0000 - fffff is reserved for suspend/resume.
  */
 #endif

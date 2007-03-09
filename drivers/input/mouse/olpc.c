@@ -170,9 +170,18 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		}
 		else if (priv->pending_mode != pending) {
 			priv->pending_mode = pending;
-			printk(KERN_WARNING "Scheduling mode switch to %s.\n",
-					pending == OLPC_GS ? "GS" : "PT");
-			queue_delayed_work(kpsmoused_wq, &priv->mode_switch, 0);
+			if (tpdebug)
+				printk(KERN_WARNING "Scheduling mode switch to %s.\n",
+						pending == OLPC_GS ? "GS" : "PT");
+
+			/*
+			 * Apply a de-bounce when switching from PT to GS, to allow for
+			 * spurious PT-up packets.
+			 */
+			if (priv->pending_mode == OLPC_GS)
+				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));
+			else
+				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, 0);
 		}
 	}
 }

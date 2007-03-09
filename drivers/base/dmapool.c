@@ -277,6 +277,7 @@ dma_pool_alloc (struct dma_pool *pool, gfp_t mem_flags, dma_addr_t *handle)
 	int			map, block;
 	size_t			offset;
 	void			*retval;
+	gfp_t			subf;
 
 restart:
 	spin_lock_irqsave (&pool->lock, flags);
@@ -297,7 +298,9 @@ restart:
 			}
 		}
 	}
-	if (!(page = pool_alloc_page (pool, GFP_ATOMIC))) {
+
+	subf = (mem_flags & GFP_DMA_OLPC ? GFP_DMA_OLPC : 0) | GFP_ATOMIC;
+	if (!(page = pool_alloc_page (pool, subf))) {
 		if (mem_flags & __GFP_WAIT) {
 			DECLARE_WAITQUEUE (wait, current);
 

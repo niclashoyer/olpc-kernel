@@ -32,14 +32,8 @@ ENTRY(do_olpc_suspend_lowlevel)
 	call	save_processor_state
 	call	save_registers
 	pushl	$3
-	call	olpc_setup_sleep_state
-	addl	$4, %esp
+	call	olpc_do_sleep
 
-#	We're ready to sleep - go, go, gadget sleep
-	mov     $0xf0000,%eax
-	lcall   *(%eax)
-	
-#	We are back - restore the stack
 	movl    saved_context_esp, %esp
 		
 #	Jump to the return point and restore our state

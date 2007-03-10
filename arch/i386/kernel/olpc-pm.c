@@ -32,7 +32,11 @@
 /* Enable this when the EC firmare is updated to support SCIs */
 #undef ENABLE_EC_SCI
 
-unsigned long olpc_wakeup_address;
+struct {
+	unsigned long address;
+	unsigned short segment;
+} ofw_bios_entry = { 0, __KERNEL_CS };
+
 extern char wakeup_start, wakeup_end;
 extern void do_olpc_suspend_lowlevel(void);
 extern unsigned long FASTCALL(olpc_copy_wakeup_routine(unsigned long));
@@ -108,7 +112,7 @@ olpc_pm_interrupt(int irq, void *id)
 
 static int olpc_pm_state_valid (suspend_state_t pm_state)
 {
-        if (olpc_wakeup_address && pm_state == PM_SUSPEND_MEM)
+        if (pm_state == PM_SUSPEND_MEM)
                 return 1;
 
         return 0;
@@ -117,7 +121,7 @@ static int olpc_pm_state_valid (suspend_state_t pm_state)
 static int olpc_pm_enter (suspend_state_t pm_state)
 {
         /* Only STR is supported */
-        if (olpc_wakeup_address && pm_state != PM_SUSPEND_MEM)
+        if (pm_state != PM_SUSPEND_MEM)
                 return -EINVAL;
 
         /* Save CPU state */
@@ -125,12 +129,8 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 	return 0;
 }
 
-/* This function handles any last minute configuration that we want 
-   to do before we go to sleep.  Mainly this will involve setting 
-   wake events. This is called from do_olpc_suspend_lowlevel */
-
 int asmlinkage
-olpc_setup_sleep_state(u8 sleep_state)
+olpc_do_sleep(u8 sleep_state)
 {
 	/* FIXME: Set the SCI bits we want to wake up on here */
 
@@ -140,6 +140,12 @@ olpc_setup_sleep_state(u8 sleep_state)
 
 
 	/* FIXME: Set the GPE0 bits we want to wake on here */
+
+	/* Call the OFW hole */
+
+	__asm__("call *(%%edi); cld"
+		: : "D" (&ofw_bios_entry));
+
 	return 0;
 }
 
@@ -314,6 +320,7 @@ static int __init olpc_pm_init(void)
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 
+	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	pm_set_ops(&olpc_pm_ops);
 
 	return 0;

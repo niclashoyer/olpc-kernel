@@ -1,4 +1,5 @@
-/* AMD Geode definitions
+/* 
+ * AMD Geode definitions
  * Copyright (C) 2006, Advanced Micro Devices, Inc.
  *
  * This program is free software; you can redistribute it and/or
@@ -20,10 +21,9 @@
 #define GEODE_DEV_GPIO 2
 #define GEODE_DEV_MFGPT 3
 
-/* Useful macros */
-
 extern int geode_get_dev_base(unsigned int);
 
+/* Useful macros */
 #define geode_pms_base() geode_get_dev_base(GEODE_DEV_PMS)
 #define geode_acpi_base() geode_get_dev_base(GEODE_DEV_ACPI)
 #define geode_gpio_base() geode_get_dev_base(GEODE_DEV_GPIO)
@@ -148,15 +148,13 @@ extern void geode_gpio_set_pme(unsigned int, int);
 #define MFGPT_SETUP_REVEN  (1 << 5)
 #define MFGPT_SETUP_CLKSEL (1 << 4)
 
-static inline void
-geode_mfgpt_write(int i, u16 r, u16 v)
+static inline void geode_mfgpt_write(int i, u16 r, u16 v)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
 	outw(v, base + r + (i * 8));
 }
 
-static inline u16
-geode_mfgpt_read(int i, u16 r)
+static inline u16 geode_mfgpt_read(int i, u16 r)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
 	return inw(base + r + (i * 8));
@@ -165,22 +163,22 @@ geode_mfgpt_read(int i, u16 r)
 #define geode_mfgpt_setup_irq(t,c,i) geode_mfgpt_set_irq((t),(c),(i),1)
 #define geode_mfgpt_release_irq(t,c,i) geode_mfgpt_set_irq((t),(c),(i),0)
 
-static inline int
-is_geode_gx(void) {
+static inline int is_geode_gx(void)
+{
 	return ((boot_cpu_data.x86_vendor == X86_VENDOR_NSC) &&
 		(boot_cpu_data.x86 == 5) &&
 		(boot_cpu_data.x86_model == 5));
 }
 
-static inline int
-is_geode_lx(void) {
+static inline int is_geode_lx(void)
+{
 	return ((boot_cpu_data.x86_vendor = X86_VENDOR_AMD) &&
 		(boot_cpu_data.x86 == 5) &&
 		(boot_cpu_data.x86_model == 10));
 }
 
-static inline int
-is_geode(void) {
+static inline int is_geode(void)
+{
 	return (is_geode_gx() || is_geode_lx());
 }
 

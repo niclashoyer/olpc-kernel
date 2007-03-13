@@ -1,4 +1,5 @@
-/* AMD Geode southbridge support code
+/* 
+ * AMD Geode southbridge support code
  * Copyright (C) 2006, Advanced Micro Devices, Inc.
  *
  * This program is free software; you can redistribute it and/or
@@ -26,19 +27,17 @@ static struct {
 	{ "geode-mfgpt", MSR_LBAR_MFGPT, LBAR_MFGPT_SIZE, 0 }
 };
 
-int
-geode_get_dev_base(unsigned int dev) {
+int geode_get_dev_base(unsigned int dev)
+{
 	if (dev < ARRAY_SIZE(lbars))
 		return lbars[dev].base;
 	return 0;
 }
-
 EXPORT_SYMBOL_GPL(geode_get_dev_base);
 
 /* === GPIO API === */
 
-void
-geode_gpio_set(unsigned int gpio, unsigned int reg)
+void geode_gpio_set(unsigned int gpio, unsigned int reg)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_GPIO);
 
@@ -50,11 +49,9 @@ geode_gpio_set(unsigned int gpio, unsigned int reg)
 	else
 		outl(1 << (gpio - 16), base + 0x80 + reg);
 }
-
 EXPORT_SYMBOL_GPL(geode_gpio_set);
 
-void
-geode_gpio_clear(unsigned int gpio, unsigned int reg)
+void geode_gpio_clear(unsigned int gpio, unsigned int reg)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_GPIO);
 
@@ -66,11 +63,9 @@ geode_gpio_clear(unsigned int gpio, unsigned int reg)
 	else
 		outl(1 << gpio, base + 0x80 + reg);
 }
-
 EXPORT_SYMBOL_GPL(geode_gpio_clear);
 
-int
-geode_gpio_isset(unsigned int gpio, unsigned int reg)
+int geode_gpio_isset(unsigned int gpio, unsigned int reg)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_GPIO);
 
@@ -78,15 +73,14 @@ geode_gpio_isset(unsigned int gpio, unsigned int reg)
 		return 0;
 
 	if (gpio < 16)
-		return (inl(base + reg) & (1 << gpio)) ? 1 :0;
+		return (inl(base + reg) & (1 << gpio)) ? 1 : 0;
 	else
 		return (inl(base + 0x80 + reg) & (1 << (gpio - 16))) ? 1 : 0;
 }
-
 EXPORT_SYMBOL_GPL(geode_gpio_isset);
 
-void
-geode_gpio_set_pme(unsigned int gpio, int pair) {
+void geode_gpio_set_pme(unsigned int gpio, int pair)
+{
 	u32 base = geode_get_dev_base(GEODE_DEV_GPIO);
 	u32 offset, shift, val;
 
@@ -121,8 +115,7 @@ static struct mfgpt_timer_t {
 	struct module *owner;
 } mfgpt_timers[MFGPT_MAX_TIMERS];
 
-void
-geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
+void geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
 {
 	u32 msr, mask, value, dummy;
 	int shift = (cmp == MFGPT_CMP1) ? 0 : 8;
@@ -156,11 +149,9 @@ geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
 
 	wrmsr(msr, value, dummy);
 }
-
 EXPORT_SYMBOL(geode_mfgpt_toggle_event);
 
-void
-geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
+void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
 {
 	u32 val, dummy;
 	int offset;
@@ -181,8 +172,7 @@ geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
 	wrmsr(0x51400022, val, dummy);
 }
 
-int
-geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
+int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 {
 	int i;
 	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
@@ -226,11 +216,9 @@ geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 	/* No timers available - too bad */
 	return -1;
 }
-
 EXPORT_SYMBOL(geode_mfgpt_alloc_timer);
 
-static int
-mfgpt_setup_timer(int timer)
+static int mfgpt_setup_timer(int timer)
 {
 	u16 val = geode_mfgpt_read(timer, MFGPT_REG_SETUP);
 	mfgpt_timers[timer].index = timer;
@@ -246,20 +234,19 @@ mfgpt_setup_timer(int timer)
 	return 0;
 }
 
-static void __init
-geode_mfgpt_init(void)
+static void __init geode_mfgpt_init(void)
 {
 	int count = 0, i;
 
 #ifdef CONFIG_OLPC
-	/* On the OLPC, we want to be able to use all the timers.  VSA
+	/* 
+	 * On the OLPC, we want to be able to use all the timers.  VSA
          * allocates them all, so we need to use an undocumented MSR to
          * clear them.  In the non VSA case, the timers are available, and
          * oddly, it appears that the MSR causes them to become unusable.
          * So - check to see if timer 1 is configured - if it is, assume
          * VSA has been here, and run the MSR.  Otherwise, just skip it.
          */
-
 	{
 		u64 val = 0xFF;	
 		if (geode_mfgpt_read(1, MFGPT_REG_SETUP) & (1 << 12))	
@@ -267,14 +254,14 @@ geode_mfgpt_init(void)
 	}
 #endif
 
-	for(i = 0; i < MFGPT_MAX_TIMERS; i++)
+	for (i = 0; i < MFGPT_MAX_TIMERS; i++)
 		count += mfgpt_setup_timer(i);
 
 	printk(KERN_INFO "geode-mfgpt:  %d timers available.\n", count);
 }
 
-static int __init
-geode_southbridge_init(void) {
+static int __init geode_southbridge_init(void)
+{
 
 	u32 lo, hi;
 	int i;

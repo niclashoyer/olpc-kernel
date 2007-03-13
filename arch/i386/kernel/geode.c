@@ -171,6 +171,7 @@ void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
 
 	wrmsr(0x51400022, val, dummy);
 }
+EXPORT_SYMBOL(geode_mfgpt_set_irq);
 
 int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 {

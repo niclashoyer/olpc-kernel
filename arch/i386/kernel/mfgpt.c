@@ -94,8 +94,7 @@ static void mfgpt_set_mode(enum clock_event_mode mode,
 	mfgpt_tick_mode = mode;
 }
 
-static int mfgpt_next_event(unsigned long delta,
-				struct clock_event_device *evt)
+static int mfgpt_next_event(unsigned long delta, struct clock_event_device *evt)
 {
 	mfgpt_start_timer(mfgpt_event_clock, delta);
 	return 0;
@@ -132,15 +131,12 @@ static struct irqaction mfgptirq  = {
 	.name = "mfgpt-timer"
 };
 
-static int __init
-mfgpt_timer_setup(void)
+static int __init mfgpt_timer_setup(void)
 {
-	int ret;
+	int timer, ret;
 	u16 val;
 
-	int timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY,
-	MFGPT_DOMAIN_WORKING, THIS_MODULE);
-
+	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);
 	if (timer < 0) {
 		printk(KERN_ERR "mfgpt-timer:  Could not allocate a MFPGT timer\n");
 		return -1;
@@ -164,20 +160,16 @@ mfgpt_timer_setup(void)
 	}
 
 	/* Set up the clock event */
-
 	mfgpt_clockevent.mult = div_sc(MFGPT_HZ, NSEC_PER_SEC, 32);
-	mfgpt_clockevent.min_delta_ns = clockevent_delta2ns(0xF,
-							    &mfgpt_clockevent);
-
-	mfgpt_clockevent.max_delta_ns = clockevent_delta2ns(0xFFFE,
-							    &mfgpt_clockevent);
+	mfgpt_clockevent.min_delta_ns = clockevent_delta2ns(0xF, &mfgpt_clockevent);
+	mfgpt_clockevent.max_delta_ns = clockevent_delta2ns(0xFFFE, &mfgpt_clockevent);
 
 	printk("mfgpt-timer:  registering the MFGT timer as a clock event.\n");
 	clockevents_register_device(&mfgpt_clockevent);
 
 	return 0;
 
- err:
+err:
 	geode_mfgpt_release_irq(mfgpt_event_clock, MFGPT_CMP2, irq);
 	printk(KERN_ERR "mfgpt-timer:  Unable to set up the MFGPT clock source\n");
 	return -1;

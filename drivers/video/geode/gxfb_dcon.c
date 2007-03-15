@@ -1,5 +1,5 @@
 /*
- *  Mainly by David Woodhouse, somewhat modified by Jordan Crouse
+ * Mainly by David Woodhouse, somewhat modified by Jordan Crouse
  *
  * Jordan's work is copyright (C) 2006 Advanced Micro Devices, Inc.
  *
@@ -461,215 +461,6 @@ static struct backlight_ops dcon_bl_ops = {
 	.update_status = dconbl_set
 };
 
-static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
-{
-	struct i2c_client *client;
-	struct pci_dev *dev;
-	uint16_t ver;
-	int rc, i;
-
-	dev = pci_get_device(PCI_VENDOR_ID_NS, PCI_DEVICE_ID_NS_GX_VIDEO, NULL);
-	if (!dev || (fbinfo = pci_get_drvdata(dev)) == NULL) {
-		printk(KERN_ERR "dcon:  Couldn't find the GX GPU device\n");
-		return -ENXIO;
-	}
-
-	if (adap->id != I2C_HW_SMBUS_SCX200) {
-		printk(KERN_ERR "gxfb-dcon: Invalid I2C bus (%d not %d)\n",
-		       adap->id, I2C_HW_SMBUS_SCX200);
-		return -ENXIO;
-	}
-
-	client = kzalloc(sizeof(struct i2c_client), GFP_KERNEL);
-	if (client == NULL)
-		return -ENOMEM;
-
-	strncpy(client->name, "DCON", I2C_NAME_SIZE);
-	client->addr = addr;
-	client->adapter = adap;
-	client->driver = &dcon_driver;
-
-	if ((rc = i2c_attach_client(client)) != 0) {
-		printk(KERN_ERR "gxfb-dcon: Unable to attach the I2C client.\n");
-		goto eclient;
-	}
-
-	ver = i2c_smbus_read_word_data(client, DCON_REG_ID);
-
-	if ((ver >> 8) != 0xDC) {
-		printk(KERN_ERR "gxfb-dcon: DCON ID not 0xDCxx: 0x%04x instead.\n", ver);
-		rc = -ENXIO;
-		goto ei2c;
-	}
-
-	if (ver < 0xdc02 && !noinit) {
-		/* Initialize the DCON registers */
-
-		/* Start with work-arounds for DCON ASIC */
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
-		i2c_smbus_write_word_data(client, 0x36, 0x025c);
-		i2c_smbus_write_word_data(client, 0x37, 0x025e);
-		
-		/* Initialise SDRAM */
-
-		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
-		i2c_smbus_write_word_data(client, 0x41, 0x0101);
-		i2c_smbus_write_word_data(client, 0x42, 0x0101);
-	}
-
-	/* Colour swizzle, AA, no passthrough, backlight */
-
-	dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE | MODE_CSWIZZLE;
-	if (useaa)
-		dcon_disp_mode |= MODE_COL_AA;
-	i2c_smbus_write_word_data(client, DCON_REG_MODE, dcon_disp_mode);
-
-
-	/* Set the scanline to interrupt on during resume */
-
-	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
-
-	/* Add the DCON device */
-
-	dcon_device = platform_device_alloc("dcon", -1);
-
-	if (dcon_device == NULL) {
-		printk(KERN_ERR "dcon:  Unable to create the DCON device\n");
-		rc = -ENOMEM;
-		goto ei2c;
-	}
-
-	if ((rc = platform_device_add(dcon_device))) {
-		printk(KERN_ERR "dcon:  Unable to add the DCON device\n");
-		goto edev;
-	}
-
-	for(i = 0; i < ARRAY_SIZE(dcon_device_files); i++)
-		device_create_file(&dcon_device->dev, &dcon_device_files[i]);
-
-	/* Add the backlight device for the DCON */
-
-	dcon_client = client;
-	gxfb_ioctl_func = gxfb_dcon_ioctl;
-
-	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
-		NULL, &dcon_bl_ops);
-
-	if (IS_ERR(dcon_bl_dev)) {
-		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
-		dcon_bl_dev = NULL;
-	}
-	else {
-		dcon_bl_dev->props.max_brightness = 15;
-		dcon_bl_dev->props.power = FB_BLANK_UNBLANK;
-		dcon_bl_dev->props.brightness = dcon_get_backlight();
-
-		backlight_update_status(dcon_bl_dev);
-	}
-
-	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);
-
-	return 0;
-
- edev:
-	platform_device_unregister(dcon_device);
-	dcon_device = NULL;
- ei2c:
-	i2c_detach_client(client);
- eclient:
-	kfree(client);
-
-	return rc;
-}
-
-static int dcon_attach(struct i2c_adapter *adap)
-{
-	int ret;
-
-	ret = i2c_probe(adap, &addr_data, dcon_probe);
-
-	if (dcon_client == NULL)
-		printk(KERN_ERR "gxfb-dcon: No DCON found on SMBus\n");
-
-	return ret;
-}
-
-static int dcon_detach(struct i2c_client *client)
-{
-	int rc;
-	gxfb_ioctl_func = NULL;
-	dcon_client = NULL;
-
-	if ((rc = i2c_detach_client(client)) == 0)
-		kfree(i2c_get_clientdata(client));
-
-	if (dcon_bl_dev != NULL)
-		backlight_device_unregister(dcon_bl_dev);
-
-	if (dcon_device != NULL)
-		platform_device_unregister(dcon_device);
-
-	return rc;
-}
-
-static struct i2c_driver dcon_driver = {
-	.driver = {
-		.name	= "DCON",
-	},
-	.id = I2C_DRIVERID_DCON,
-	.attach_adapter = dcon_attach,
-	.detach_client = dcon_detach,
-};
-
-
-static irqreturn_t dcon_interrupt(int irq, void *id)
-{
-	unsigned long gin = inl(gpio_base + GPIOx_READ_BACK);
-	int dconstat = (gin >> 5) & 3;
-
-	/* Clear the negative edge status for GPIO7 */
-	outl(1 << 7, gpio_base + GPIOx_NEGEDGE_STS);
-
-	if (dconstat == 2 || dconstat == 1) {
-#if 0
-		if (dconstat == 2)
-			printk("IRQ - switch to DCON mode\n");
-		else
-			printk("IRQ - switch to CPU mode\n");
-#endif
-
-		dcon_switched = 1;
-		wake_up(&dcon_wait_queue);
-	}
-	else {
-		if (dconstat == 0)
-			printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
-		else if (dconstat == 3)
-			printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
-	}
-
-	return IRQ_HANDLED;
-}
-
-int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
-{
-	if (dcon_client == NULL)
-		return 0;
-
-	/* Turn off the DCON. Entirely. */
-	dcon_write(DCON_REG_MODE, 0x39);
-	dcon_write(DCON_REG_MODE, 0x32);
-	return 0;
-}
-
-struct notifier_block dcon_nb = {
-	.notifier_call = dcon_reboot_notify,
-	.priority = -1,
-};
-
 /* List of GPIOs that we care about:
    (in)  GPIO12   -- DCONBLNK
    (in)  GPIO[56] -- DCONSTAT[01]
@@ -679,7 +470,9 @@ struct notifier_block dcon_nb = {
 #define IN_GPIOS ((1<<5) | (1<<6) | (1<<7) | (1<<12))
 #define OUT_GPIOS (1<<11)
 
-int __init gxfb_dcon_init(void)
+static irqreturn_t dcon_interrupt(int, void *);
+
+int dcon_request_irq(void)
 {
 	unsigned long lo, hi;
 	unsigned char lob;
@@ -696,7 +489,7 @@ int __init gxfb_dcon_init(void)
 	gpio_base = lo & 0x0000ff00;
 
 	/* Turn off the event enable for GPIO7 just to be safe */
-	outl(1 << (16 + 7), gpio_base + GPIOx_EVNT_EN);
+	outl(1 << (16+7), gpio_base + GPIOx_EVNT_EN);
 
 	/* Set the directions for the GPIO pins */
 	outl(OUT_GPIOS | (IN_GPIOS << 16), gpio_base + GPIOx_OUT_EN);
@@ -771,10 +564,229 @@ int __init gxfb_dcon_init(void)
 
 	/* Assert DCONLOAD - this asserts that the CPU is still in control */
 	outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+	return 0;
+}
 
-	/* Attach the I2C driver */
+static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
+{
+	struct i2c_client *client;
+	struct pci_dev *dev;
+	uint16_t ver;
+	int rc, i;
+
+	dev = pci_get_device(PCI_VENDOR_ID_NS, PCI_DEVICE_ID_NS_GX_VIDEO, NULL);
+	if (!dev || (fbinfo = pci_get_drvdata(dev)) == NULL) {
+		printk(KERN_ERR "dcon:  Couldn't find the GX GPU device\n");
+		return -ENXIO;
+	}
+
+	if (adap->id != I2C_HW_SMBUS_SCX200) {
+		printk(KERN_ERR "gxfb-dcon: Invalid I2C bus (%d not %d)\n",
+		       adap->id, I2C_HW_SMBUS_SCX200);
+		return -ENXIO;
+	}
+
+	client = kzalloc(sizeof(struct i2c_client), GFP_KERNEL);
+	if (client == NULL)
+		return -ENOMEM;
+
+	strncpy(client->name, "DCON", I2C_NAME_SIZE);
+	client->addr = addr;
+	client->adapter = adap;
+	client->driver = &dcon_driver;
+
+	if ((rc = i2c_attach_client(client)) != 0) {
+		printk(KERN_ERR "gxfb-dcon: Unable to attach the I2C client.\n");
+		goto eclient;
+	}
+
+	ver = i2c_smbus_read_word_data(client, DCON_REG_ID);
+
+	if ((ver >> 8) != 0xDC) {
+		printk(KERN_ERR "gxfb-dcon: DCON ID not 0xDCxx: 0x%04x instead.\n", ver);
+		rc = -ENXIO;
+		goto ei2c;
+	}
+
+	if ((rc = dcon_request_irq())) {
+		printk(KERN_ERR "gxfb-dcon: Unable to grab IRQ.\n");
+		goto ei2c;
+	}
+
+	if (ver < 0xdc02 && !noinit) {
+		/* Initialize the DCON registers */
+
+		/* Start with work-arounds for DCON ASIC */
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
+		i2c_smbus_write_word_data(client, 0x36, 0x025c);
+		i2c_smbus_write_word_data(client, 0x37, 0x025e);
+		
+		/* Initialise SDRAM */
+
+		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
+		i2c_smbus_write_word_data(client, 0x41, 0x0101);
+		i2c_smbus_write_word_data(client, 0x42, 0x0101);
+	}
+
+	/* Colour swizzle, AA, no passthrough, backlight */
+
+	dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE | MODE_CSWIZZLE;
+	if (useaa)
+		dcon_disp_mode |= MODE_COL_AA;
+	i2c_smbus_write_word_data(client, DCON_REG_MODE, dcon_disp_mode);
+
+
+	/* Set the scanline to interrupt on during resume */
+
+	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
+
+	/* Add the DCON device */
+
+	dcon_device = platform_device_alloc("dcon", -1);
+
+	if (dcon_device == NULL) {
+		printk(KERN_ERR "dcon:  Unable to create the DCON device\n");
+		rc = -ENOMEM;
+		goto eirq;
+	}
+
+	if ((rc = platform_device_add(dcon_device))) {
+		printk(KERN_ERR "dcon:  Unable to add the DCON device\n");
+		goto edev;
+	}
+
+	for(i = 0; i < ARRAY_SIZE(dcon_device_files); i++)
+		device_create_file(&dcon_device->dev, &dcon_device_files[i]);
+
+	/* Add the backlight device for the DCON */
+
+	dcon_client = client;
+	gxfb_ioctl_func = gxfb_dcon_ioctl;
+
+	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
+		NULL, &dcon_bl_ops);
+
+	if (IS_ERR(dcon_bl_dev)) {
+		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
+		dcon_bl_dev = NULL;
+	}
+	else {
+		dcon_bl_dev->props.max_brightness = 15;
+		dcon_bl_dev->props.power = FB_BLANK_UNBLANK;
+		dcon_bl_dev->props.brightness = dcon_get_backlight();
+
+		backlight_update_status(dcon_bl_dev);
+	}
+
+	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);
+
+	return 0;
+
+ edev:
+	platform_device_unregister(dcon_device);
+	dcon_device = NULL;
+ eirq:
+	free_irq(DCON_IRQ, &dcon_driver);
+ ei2c:
+	i2c_detach_client(client);
+ eclient:
+	kfree(client);
+
+	return rc;
+}
+
+static int dcon_attach(struct i2c_adapter *adap)
+{
+	int ret;
+
+	ret = i2c_probe(adap, &addr_data, dcon_probe);
+
+	if (dcon_client == NULL)
+		printk(KERN_ERR "gxfb-dcon: No DCON found on SMBus\n");
+
+	return ret;
+}
+
+static int dcon_detach(struct i2c_client *client)
+{
+	int rc;
+	gxfb_ioctl_func = NULL;
+	dcon_client = NULL;
+
+	free_irq(DCON_IRQ, &dcon_driver);
+
+	if ((rc = i2c_detach_client(client)) == 0)
+		kfree(i2c_get_clientdata(client));
+
+	if (dcon_bl_dev != NULL)
+		backlight_device_unregister(dcon_bl_dev);
+
+	if (dcon_device != NULL)
+		platform_device_unregister(dcon_device);
+
+	return rc;
+}
+
+static struct i2c_driver dcon_driver = {
+	.driver = {
+		.name	= "DCON",
+	},
+	.id = I2C_DRIVERID_DCON,
+	.attach_adapter = dcon_attach,
+	.detach_client = dcon_detach,
+};
+
+static irqreturn_t dcon_interrupt(int irq, void *id)
+{
+	unsigned long gin = inl(gpio_base + GPIOx_READ_BACK);
+	int dconstat = (gin >> 5) & 3;
+
+	/* Clear the negative edge status for GPIO7 */
+	outl(1 << 7, gpio_base + GPIOx_NEGEDGE_STS);
+
+	if (dconstat == 2 || dconstat == 1) {
+#if 0
+		if (dconstat == 2)
+			printk("IRQ - switch to DCON mode\n");
+		else
+			printk("IRQ - switch to CPU mode\n");
+#endif
+
+		dcon_switched = 1;
+		wake_up(&dcon_wait_queue);
+	}
+	else {
+		if (dconstat == 0)
+			printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
+		else if (dconstat == 3)
+			printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
+	}
+
+	return IRQ_HANDLED;
+}
+
+int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
+{
+	if (dcon_client == NULL)
+		return 0;
+
+	/* Turn off the DCON. Entirely. */
+	dcon_write(DCON_REG_MODE, 0x39);
+	dcon_write(DCON_REG_MODE, 0x32);
+	return 0;
+}
+
+struct notifier_block dcon_nb = {
+	.notifier_call = dcon_reboot_notify,
+	.priority = -1,
+};
+
+int __init gxfb_dcon_init(void)
+{
 	i2c_add_driver(&dcon_driver);
-
 	register_reboot_notifier(&dcon_nb);
 	return 0;
 }
@@ -782,7 +794,6 @@ int __init gxfb_dcon_init(void)
 void __exit gxfb_dcon_exit(void)
 {
 	unregister_reboot_notifier(&dcon_nb);
-	free_irq(DCON_IRQ, &dcon_driver);
 	i2c_del_driver(&dcon_driver);
 }
 

@@ -468,10 +468,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	uint16_t ver;
 	int rc, i;
 
-	dev = pci_find_device(PCI_VENDOR_ID_NS,PCI_DEVICE_ID_NS_GX_VIDEO,
-			      NULL);
-
-	if (dev == NULL || (fbinfo = pci_get_drvdata(dev)) == NULL) {
+	dev = pci_get_device(PCI_VENDOR_ID_NS, PCI_DEVICE_ID_NS_GX_VIDEO, NULL);
+	if (!dev || (fbinfo = pci_get_drvdata(dev)) == NULL) {
 		printk(KERN_ERR "dcon:  Couldn't find the GX GPU device\n");
 		return -ENXIO;
 	}

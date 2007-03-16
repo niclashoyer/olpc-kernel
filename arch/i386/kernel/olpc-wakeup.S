@@ -9,13 +9,11 @@
 # which will configure the wakeup events
 
 save_registers:
-        leal (%esp), %eax
-        movl %eax, saved_context_esp
+	
         movl %ebx, saved_context_ebx
         movl %ebp, saved_context_ebp
         movl %esi, saved_context_esi
         movl %edi, saved_context_edi
-        pushfl ; popl saved_context_eflags
         ret
 
 
@@ -24,22 +22,26 @@ restore_registers:
         movl saved_context_ebx, %ebx
         movl saved_context_esi, %esi
         movl saved_context_edi, %edi
-        pushl saved_context_eflags ; popfl
         ret
 
 	
 ENTRY(do_olpc_suspend_lowlevel)
 	call	save_processor_state
 	call	save_registers
+
+	pushfl
+	movl    %esp, saved_context_esp
+			
 	pushl	$3
 	call	olpc_do_sleep
-
-	movl    saved_context_esp, %esp
-		
+	
 #	Jump to the return point and restore our state
 	jmp	ret_point
 	.p2align 4,,7
 ret_point:
+	movl    saved_context_esp, %esp
+	popfl
+	
 	call	restore_registers
 	call	restore_processor_state
 	ret

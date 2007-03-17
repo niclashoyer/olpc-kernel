@@ -694,7 +694,7 @@ static void adjust_mtu(wlan_private * priv)
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP)
 		mtu_increment += max(sizeof(struct tx_radiotap_hdr),
 				     sizeof(struct rx_radiotap_hdr));
-	priv->wlan_dev.netdev->mtu = ETH_FRAME_LEN
+	priv->dev->mtu = ETH_FRAME_LEN
 	    - sizeof(struct ethhdr)
 	    + mtu_increment;
 }

@@ -283,4 +283,4 @@ static int __init geode_southbridge_init(void)
 	return 0;
 }
 
-subsys_initcall(geode_southbridge_init);
+postcore_initcall(geode_southbridge_init);

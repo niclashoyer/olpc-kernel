@@ -175,7 +175,7 @@ err:
 	return -1;
 }
 
-module_init(mfgpt_timer_setup);
+arch_initcall(mfgpt_timer_setup);
 
 MODULE_AUTHOR("Advanced Micro Devices, Inc");
 MODULE_DESCRIPTION("Geode MFGPT clock event source");

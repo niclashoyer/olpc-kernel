@@ -29,18 +29,21 @@
 #define CS5536_PM_PWRBTN (1 << 8)
 #define CS5536_PM_RTC    (1 << 10)
 
+#define PM_MODE_NORMAL 0
+#define PM_MODE_TEST   1
+#define PM_MODE_MAX    2
+
 /* Enable this when the EC firmare is updated to support SCIs */
 #undef ENABLE_EC_SCI
 
-struct {
+extern void do_olpc_suspend_lowlevel(void);
+
+static struct {
 	unsigned long address;
 	unsigned short segment;
 } ofw_bios_entry = { 0, __KERNEL_CS };
 
-extern char wakeup_start, wakeup_end;
-extern void do_olpc_suspend_lowlevel(void);
-extern unsigned long FASTCALL(olpc_copy_wakeup_routine(unsigned long));
-
+static int olpc_pm_mode = PM_MODE_NORMAL;
 static unsigned long acpi_base;
 static unsigned long pms_base;
 static int sci;
@@ -141,10 +144,14 @@ olpc_do_sleep(u8 sleep_state)
 
 	/* FIXME: Set the GPE0 bits we want to wake on here */
 
-	/* Call the OFW hole */
+	/* If we are in test mode, then just return (simulate a successful
+	   suspend/resume).  Otherwise, if we are doing the real thing,
+	   then go for the gusto */
 
-	__asm__("call *(%%edi); cld"
-		: : "D" (&ofw_bios_entry));
+ 	if (olpc_pm_mode != PM_MODE_TEST) {
+		__asm__("call *(%%edi); cld"
+			: : "D" (&ofw_bios_entry));
+	}
 
 	return 0;
 }
@@ -208,6 +215,60 @@ static void __init olpc_fixup_bios(void)
 	outl(val, gpio_base + GPIO_MAP_W);
 #endif
 }
+
+/* This provides a control file for setting up testing of the
+   power management system.  For now, there is just one setting:
+   "test" which means that we don't actually enter the power
+   off routine.
+*/
+
+static const char * const pm_states[] = {
+	[PM_MODE_NORMAL]  = "normal",
+	[PM_MODE_TEST]    = "test",
+};
+
+extern struct mutex pm_mutex;
+extern struct subsystem power_subsys;
+
+static ssize_t control_show(struct subsystem *subsys, char *buf)
+{
+	return sprintf(buf, "%s\n", pm_states[olpc_pm_mode]);
+}
+
+static ssize_t control_store(struct subsystem *s, const char *buf, size_t n)
+{
+	int i;
+
+	/* Grab the mutex */
+	mutex_lock(&pm_mutex);
+	
+	for(i = 0; i < PM_MODE_MAX; i++) {
+		if (!strncmp(buf, pm_states[i], n))
+			olpc_pm_mode = i;
+	}
+
+	mutex_unlock(&pm_mutex);
+
+	return (i == PM_MODE_MAX) ? -EINVAL : n;
+}
+       
+static struct subsys_attribute control_attr = {
+	.attr = {
+		.name = "olpc-pm",
+		.mode = 0644,
+	},
+	.show = control_show,
+	.store = control_store,
+};
+
+static struct attribute * olpc_attributes[] = {
+	&control_attr.attr,
+	NULL
+};
+
+static struct attribute_group olpc_attrs = {
+	.attrs = olpc_attributes,
+};
 
 static int __init olpc_pm_init(void)
 {
@@ -322,6 +383,8 @@ static int __init olpc_pm_init(void)
 
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	pm_set_ops(&olpc_pm_ops);
+
+	sysfs_create_group(&power_subsys.kset.kobj, &olpc_attrs);
 
 	return 0;
 }

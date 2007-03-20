@@ -150,16 +150,16 @@ extern void geode_gpio_set_pme(unsigned int, int);
 #define MFGPT_SETUP_REVEN  (1 << 5)
 #define MFGPT_SETUP_CLKSEL (1 << 4)
 
-static inline void geode_mfgpt_write(int i, u16 r, u16 v)
+static inline void geode_mfgpt_write(int timer, u16 reg, u16 value)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
-	outw(v, base + r + (i * 8));
+	outw(value, base + reg + (timer * 8));
 }
 
-static inline u16 geode_mfgpt_read(int i, u16 r)
+static inline u16 geode_mfgpt_read(int timer, u16 reg)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
-	return inw(base + r + (i * 8));
+	return inw(base + reg + (timer * 8));
 }
 
 extern int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable);

@@ -183,44 +183,35 @@ void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
 }
 EXPORT_SYMBOL(geode_mfgpt_set_irq);
 
+static int mfgpt_get(int timer, struct module *owner)
+{
+	mfgpt_timers[timer].flags &= ~F_AVAIL;
+	mfgpt_timers[timer].owner = owner;
+	printk(KERN_INFO "geode-mfgpt:  Registered timer %d\n", timer);
+	return timer;
+}
+
 int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 {
 	int i;
-	u32 base = geode_get_dev_base(GEODE_DEV_MFGPT);
 
-	/* If they requested a specific timer, try to honor that */
-	if (!base)
+	if (!geode_get_dev_base(GEODE_DEV_MFGPT))
 		return -ENODEV;
 
+	/* If they requested a specific timer, try to honor that */
 	if (timer != MFGPT_TIMER_ANY) {
-		if (mfgpt_timers[timer].flags & F_AVAIL) {
-			mfgpt_timers[timer].flags &= ~F_AVAIL;
-			mfgpt_timers[timer].owner = owner;
-
-			printk("geode-mfgpt:  Registered timer %d\n", timer);
-			return timer;
-		}
-		else if (mfgpt_timers[timer].owner == owner)
-			return timer;
-
-		/* Request failed - somebody else owns it */
-		return -1;
+		if (mfgpt_timers[timer].flags & F_AVAIL)
+			return mfgpt_get(timer, owner);
 	}
+	else {
+		/* Try to find an available timer */
+		for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
+			if (mfgpt_timers[i].flags & F_AVAIL)
+				return mfgpt_get(i, owner);
 
-	/* Try to find an available timer */
-
-	for(i = 0; i < MFGPT_MAX_TIMERS; i++) {
-
-		if (mfgpt_timers[i].flags & F_AVAIL) {
-			mfgpt_timers[i].flags &= ~F_AVAIL;
-			mfgpt_timers[i].owner = owner;
-
-			printk("geode-mfgpt:  Registered timer %d\n", i);
-			return i;
+			if (i == 5 && domain == MFGPT_DOMAIN_WORKING)
+				break;
 		}
-
-		if (i == 5 && domain == MFGPT_DOMAIN_WORKING)
-			break;
 	}
 
 	/* No timers available - too bad */
@@ -247,7 +238,7 @@ static void __init geode_mfgpt_init(void)
 static int __init geode_southbridge_init(void)
 {
 	if (!is_geode())
-		return -1;
+		return -ENODEV;
 
 	init_lbars();
 	geode_mfgpt_init();

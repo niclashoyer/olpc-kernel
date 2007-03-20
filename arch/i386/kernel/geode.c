@@ -121,7 +121,6 @@ void geode_gpio_set_pme(unsigned int gpio, int pair)
 #define F_AVAIL    0x01
 
 static struct mfgpt_timer_t {
-	int index;
 	int flags;
 	struct module *owner;
 } mfgpt_timers[MFGPT_MAX_TIMERS];
@@ -232,7 +231,6 @@ EXPORT_SYMBOL(geode_mfgpt_alloc_timer);
 static int mfgpt_setup_timer(int timer)
 {
 	u16 val = geode_mfgpt_read(timer, MFGPT_REG_SETUP);
-	mfgpt_timers[timer].index = timer;
 
 	if (!(val & MFGPT_SETUP_SETUP)) {
 		mfgpt_timers[timer].flags = F_AVAIL;

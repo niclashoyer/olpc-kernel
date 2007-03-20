@@ -29,9 +29,8 @@ static struct {
 
 int geode_get_dev_base(unsigned int dev)
 {
-	if (dev < ARRAY_SIZE(lbars))
-		return lbars[dev].base;
-	return 0;
+	BUG_ON(dev >= ARRAY_SIZE(lbars));
+	return lbars[dev].base;
 }
 EXPORT_SYMBOL_GPL(geode_get_dev_base);
 

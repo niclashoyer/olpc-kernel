@@ -21,7 +21,7 @@
 #define GEODE_DEV_GPIO 2
 #define GEODE_DEV_MFGPT 3
 
-extern int geode_get_dev_base(unsigned int);
+extern int geode_get_dev_base(unsigned int dev);
 
 /* Useful macros */
 #define geode_pms_base() geode_get_dev_base(GEODE_DEV_PMS)

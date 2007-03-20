@@ -160,8 +160,8 @@ static inline u16 geode_mfgpt_read(int i, u16 r)
 	return inw(base + r + (i * 8));
 }
 
-extern void geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup);
-extern void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup);
+extern int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable);
+extern int geode_mfgpt_set_irq(int timer, int cmp, int irq, int enable);
 extern int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner);
 
 #define geode_mfgpt_setup_irq(t,c,i) geode_mfgpt_set_irq((t),(c),(i),1)

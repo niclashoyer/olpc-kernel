@@ -125,10 +125,13 @@ static struct mfgpt_timer_t {
 	struct module *owner;
 } mfgpt_timers[MFGPT_MAX_TIMERS];
 
-void geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
+int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable)
 {
 	u32 msr, mask, value, dummy;
 	int shift = (cmp == MFGPT_CMP1) ? 0 : 8;
+
+	if (timer < 0 || timer >= MFGPT_MAX_TIMERS)
+		return -EIO;
 
 	/*
 	 * The register maps for these are described in sections 6.17.1.x of
@@ -154,26 +157,31 @@ void geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
 		break;
 
 	default:
-		return;
+		return -EIO;
 	}
 
 	rdmsr(msr, value, dummy);
 
-	if (setup)
+	if (enable)
 		value |= mask;
 	else
 		value &= ~mask;
 
 	wrmsr(msr, value, dummy);
+	return 0;
 }
 EXPORT_SYMBOL(geode_mfgpt_toggle_event);
 
-void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
+int geode_mfgpt_set_irq(int timer, int cmp, int irq, int enable)
 {
 	u32 val, dummy;
 	int offset;
 
-	geode_mfgpt_toggle_event(timer, cmp, MFGPT_EVENT_IRQ, setup);
+	if (timer < 0 || timer >= MFGPT_MAX_TIMERS)
+		return -EIO;
+
+	if (geode_mfgpt_toggle_event(timer, cmp, MFGPT_EVENT_IRQ, enable))
+		return -EIO;
 
 	rdmsr(0x51400022, val, dummy);
 
@@ -181,12 +189,13 @@ void geode_mfgpt_set_irq(int timer, int cmp, int irq, int setup)
 
 	val &= ~((0xF << offset) | (0xF << (offset + 16)));
 
-	if (setup) {
+	if (enable) {
 		val |= (irq & 0x0F) << (offset);
 		val |= (irq & 0x0F) << (offset + 16);
 	}
 
 	wrmsr(0x51400022, val, dummy);
+	return 0;
 }
 EXPORT_SYMBOL(geode_mfgpt_set_irq);
 

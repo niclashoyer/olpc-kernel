@@ -27,6 +27,21 @@ static struct {
 	{ "geode-mfgpt", MSR_LBAR_MFGPT, LBAR_MFGPT_SIZE, 0 }
 };
 
+static void init_lbars(void)
+{
+	u32 lo, hi;
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(lbars); i++) {
+		rdmsr(lbars[i].msr, lo, hi);
+		if (hi & 0x01) 
+			lbars[i].base = lo & 0x0000ffff;
+
+		if (lbars[i].base == 0)
+			printk(KERN_ERR "geode:  Couldn't initialize '%s'\n", lbars[i].name);
+	}
+}
+
 int geode_get_dev_base(unsigned int dev)
 {
 	BUG_ON(dev >= ARRAY_SIZE(lbars));
@@ -262,22 +277,10 @@ static void __init geode_mfgpt_init(void)
 
 static int __init geode_southbridge_init(void)
 {
-
-	u32 lo, hi;
-	int i;
-
 	if (!is_geode())
 		return -1;
 
-	for(i = 0; i < ARRAY_SIZE(lbars); i++) {
-		rdmsr(lbars[i].msr, lo, hi);
-		if (hi & 0x01) 
-			lbars[i].base = lo & 0x0000ffff;
-
-		if (lbars[i].base == 0)
-			printk(KERN_ERR "geode:  Couldn't initialize '%s'\n", lbars[i].name);
-	}
-
+	init_lbars();
 	geode_mfgpt_init();
 	return 0;
 }

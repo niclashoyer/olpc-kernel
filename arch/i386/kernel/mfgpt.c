@@ -277,7 +277,7 @@ static int __init mfgpt_timer_setup(void)
 	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);
 	if (timer < 0) {
 		printk(KERN_ERR "mfgpt-timer:  Could not allocate a MFPGT timer\n");
-		return -1;
+		return -ENODEV;
 	}
 
 	mfgpt_event_clock = timer;
@@ -287,7 +287,10 @@ static int __init mfgpt_timer_setup(void)
 	geode_mfgpt_write(mfgpt_event_clock, MFGPT_REG_SETUP, val);
 
 	/* Set up the IRQ on the MFGPT side */
-	geode_mfgpt_setup_irq(mfgpt_event_clock, MFGPT_CMP2, irq);
+	if (geode_mfgpt_setup_irq(mfgpt_event_clock, MFGPT_CMP2, irq)) {
+		printk(KERN_ERR "mfgpt-timer:  Could not set up IRQ %d\n", irq);
+		return -EIO;
+	}
 
 	/* And register it with the kernel */
         ret = setup_irq(irq, &mfgptirq);
@@ -310,7 +313,7 @@ static int __init mfgpt_timer_setup(void)
 err:
 	geode_mfgpt_release_irq(mfgpt_event_clock, MFGPT_CMP2, irq);
 	printk(KERN_ERR "mfgpt-timer:  Unable to set up the MFGPT clock source\n");
-	return -1;
+	return -EIO;
 }
 
 arch_initcall(mfgpt_timer_setup);

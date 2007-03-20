@@ -228,24 +228,18 @@ int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 }
 EXPORT_SYMBOL(geode_mfgpt_alloc_timer);
 
-static int mfgpt_setup_timer(int timer)
-{
-	u16 val = geode_mfgpt_read(timer, MFGPT_REG_SETUP);
-
-	if (!(val & MFGPT_SETUP_SETUP)) {
-		mfgpt_timers[timer].flags = F_AVAIL;
-		return 1;
-	}
-
-	return 0;
-}
-
 static void __init geode_mfgpt_init(void)
 {
 	int count = 0, i;
+	u16 val;
 
-	for (i = 0; i < MFGPT_MAX_TIMERS; i++)
-		count += mfgpt_setup_timer(i);
+	for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
+		val = geode_mfgpt_read(i, MFGPT_REG_SETUP);
+		if (!(val & MFGPT_SETUP_SETUP)) {
+			mfgpt_timers[i].flags = F_AVAIL;
+			count++;
+		}
+	}
 
 	printk(KERN_INFO "geode-mfgpt:  %d timers available.\n", count);
 }

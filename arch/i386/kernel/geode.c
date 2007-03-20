@@ -197,13 +197,10 @@ int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 
 	if (!geode_get_dev_base(GEODE_DEV_MFGPT))
 		return -ENODEV;
+	if (timer >= MFGPT_MAX_TIMERS)
+		return -EIO;
 
-	/* If they requested a specific timer, try to honor that */
-	if (timer != MFGPT_TIMER_ANY) {
-		if (mfgpt_timers[timer].flags & F_AVAIL)
-			return mfgpt_get(timer, owner);
-	}
-	else {
+	if (timer < 0) {
 		/* Try to find an available timer */
 		for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
 			if (mfgpt_timers[i].flags & F_AVAIL)
@@ -212,6 +209,11 @@ int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 			if (i == 5 && domain == MFGPT_DOMAIN_WORKING)
 				break;
 		}
+	}
+	else {
+		/* If they requested a specific timer, try to honor that */
+		if (mfgpt_timers[timer].flags & F_AVAIL)
+			return mfgpt_get(timer, owner);
 	}
 
 	/* No timers available - too bad */

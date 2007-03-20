@@ -27,7 +27,7 @@ static struct {
 	{ "geode-mfgpt", MSR_LBAR_MFGPT, LBAR_MFGPT_SIZE, 0 }
 };
 
-static void init_lbars(void)
+static void __init init_lbars(void)
 {
 	u32 lo, hi;
 	int i;

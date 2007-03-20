@@ -268,10 +268,19 @@ static void __init geode_mfgpt_init(void)
 	printk(KERN_INFO "geode-mfgpt:  %d timers available.\n", count);
 }
 
+static int disable = 0;
+module_param(disable, int, 0);
+MODULE_PARM_DESC(disable, "Disable the use of MFGPT timers (default 0)");
+
 static int __init mfgpt_timer_setup(void)
 {
 	int timer, ret;
 	u16 val;
+
+	if (disable) {
+		printk(KERN_INFO "mfgpt-timer:  Skipping MFGPT setup\n");
+		return 0;
+	}
 
 	geode_mfgpt_init();
 	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);

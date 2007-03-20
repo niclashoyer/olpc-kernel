@@ -119,9 +119,6 @@ void geode_gpio_set_pme(unsigned int gpio, int pair)
 #define MFGPT_MAX_TIMERS 7
 
 #define F_AVAIL    0x01
-#define F_RESERVED 0x02
-
-static int reserved_mask = 0x0;
 
 static struct mfgpt_timer_t {
 	int index;
@@ -215,8 +212,7 @@ int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 
 	for(i = 0; i < MFGPT_MAX_TIMERS; i++) {
 
-		if ((mfgpt_timers[i].flags & F_AVAIL) &&
-		    !(mfgpt_timers[i].flags & F_RESERVED)) {
+		if (mfgpt_timers[i].flags & F_AVAIL) {
 			mfgpt_timers[i].flags &= ~F_AVAIL;
 			mfgpt_timers[i].owner = owner;
 
@@ -237,9 +233,6 @@ static int mfgpt_setup_timer(int timer)
 {
 	u16 val = geode_mfgpt_read(timer, MFGPT_REG_SETUP);
 	mfgpt_timers[timer].index = timer;
-
-	if (reserved_mask & (1 << timer))
-		mfgpt_timers[timer].flags |= F_RESERVED;
 
 	if (!(val & MFGPT_SETUP_SETUP)) {
 		mfgpt_timers[timer].flags = F_AVAIL;

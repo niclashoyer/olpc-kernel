@@ -130,8 +130,15 @@ void geode_mfgpt_toggle_event(int timer, int cmp, int event, int setup)
 	u32 msr, mask, value, dummy;
 	int shift = (cmp == MFGPT_CMP1) ? 0 : 8;
 
+	/*
+	 * The register maps for these are described in sections 6.17.1.x of
+	 * the AMD Geode CS5536 Companion Device Data Book.
+	 */
 	switch(event) {
 	case MFGPT_EVENT_RESET:
+		/* XXX: According to the docs, we cannot reset timers above
+		 * 6; that is, resets for 7 and 8 will be ignored.  Is this
+		 *  a problem? */
 		msr = MFGPT_NR_MSR;
 		mask = 1 << (timer + 24);
 		break;

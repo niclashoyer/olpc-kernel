@@ -135,6 +135,10 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 int asmlinkage
 olpc_do_sleep(u8 sleep_state)
 {
+	void *pgd_addr = __va(read_cr3());
+	printk(KERN_ERR "olpc_do_sleep!\n"); /* this needs to remain here so
+					      * that gcc doesn't optimize
+					      * away our __va! */
 	/* FIXME: Set the SCI bits we want to wake up on here */
 
 	/* FIXME:  Set any other SCI events that we might want here */
@@ -149,6 +153,7 @@ olpc_do_sleep(u8 sleep_state)
 	   then go for the gusto */
 
  	if (olpc_pm_mode != PM_MODE_TEST) {
+		__asm__ __volatile__("movl %0,%%eax" : : "r" (pgd_addr));
 		__asm__("call *(%%edi); cld"
 			: : "D" (&ofw_bios_entry));
 	}

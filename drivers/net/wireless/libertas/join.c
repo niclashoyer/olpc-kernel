@@ -125,7 +125,7 @@ int wlan_associate(wlan_private * priv, struct bss_descriptor * pbssdesc)
 
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11_authenticate,
 				    0, cmd_option_waitforrsp,
-				    0, pbssdesc->macaddress);
+				    0, pbssdesc->bssid);
 
 	if (ret)
 		goto done;
@@ -268,85 +268,64 @@ int libertas_send_deauthentication(wlan_private * priv)
 int libertas_idle_off(wlan_private * priv)
 {
 	wlan_adapter *adapter = priv->adapter;
-	int ret = 0;
 	const u8 zeromac[] = { 0, 0, 0, 0, 0, 0 };
-	int i;
+	u8 * prev_bssid = &adapter->previousbssid[0];
+	struct WLAN_802_11_SSID * prev_ssid = &adapter->previousssid;
+	struct bss_descriptor * found;
+	int ret = 0;
 
 	lbs_deb_enter(LBS_DEB_JOIN);
 
-	if (adapter->connect_status == libertas_disconnected) {
-		if (adapter->inframode == wlan802_11infrastructure) {
-			if (memcmp(adapter->previousbssid, zeromac,
-				   sizeof(zeromac)) != 0) {
+	if (adapter->connect_status == libertas_disconnected)
+		goto out;
 
-				lbs_deb_join("Previous SSID = %s\n",
-				       adapter->previousssid.ssid);
-				lbs_deb_join("Previous BSSID = "
-				       "%02x:%02x:%02x:%02x:%02x:%02x:\n",
-				       adapter->previousbssid[0],
-				       adapter->previousbssid[1],
-				       adapter->previousbssid[2],
-				       adapter->previousbssid[3],
-				       adapter->previousbssid[4],
-				       adapter->previousbssid[5]);
-
-				i = libertas_find_SSID_in_list(adapter,
-						   &adapter->previousssid,
-						   adapter->previousbssid,
-						   adapter->inframode);
-
-				if (i < 0) {
-					libertas_send_specific_BSSID_scan(priv,
-							      adapter->
-							      previousbssid,
-							      1);
-					i = libertas_find_SSID_in_list(adapter,
-							   &adapter->
-							   previousssid,
-							   adapter->
-							   previousbssid,
-							   adapter->
-							   inframode);
-				}
-
-				if (i < 0) {
-					/* If the BSSID could not be found, try just the SSID */
-					i = libertas_find_SSID_in_list(adapter,
-							   &adapter->
-							   previousssid, NULL,
-							   adapter->
-							   inframode);
-				}
-
-				if (i < 0) {
-					libertas_send_specific_SSID_scan(priv,
-							     &adapter->
-							     previousssid,
-							     1);
-					i = libertas_find_SSID_in_list(adapter,
-							   &adapter->
-							   previousssid, NULL,
-							   adapter->
-							   inframode);
-				}
-
-				if (i >= 0) {
-					ret =
-					    wlan_associate(priv,
-							   &adapter->
-							   scantable[i]);
-				}
-			}
-		} else if (adapter->inframode == wlan802_11ibss) {
-			ret = libertas_prepare_and_send_command(priv,
-						    cmd_802_11_ad_hoc_start,
-						    0,
-						    cmd_option_waitforrsp,
-						    0, &adapter->previousssid);
-		}
+	if (adapter->inframode == wlan802_11ibss) {
+		ret = libertas_prepare_and_send_command(priv,
+					    cmd_802_11_ad_hoc_start,
+					    0,
+					    cmd_option_waitforrsp,
+					    0, prev_ssid);
+		goto out;
 	}
-	/* else it is connected */
 
+	if (adapter->inframode != wlan802_11infrastructure) {
+		lbs_deb_join("Unknown adapter mode.");
+		goto out;
+	}
+
+	if (memcmp(prev_bssid, zeromac, sizeof(zeromac)) == 0)
+		goto out;
+
+	lbs_deb_join("Previous SSID = %s\n", prev_ssid->ssid);
+	lbs_deb_join("Previous BSSID = %02x:%02x:%02x:%02x:%02x:%02x:\n",
+	       prev_bssid[0], prev_bssid[1], prev_bssid[2],
+	       prev_bssid[3], prev_bssid[4], prev_bssid[5]);
+
+	found = libertas_find_SSID_in_list(adapter, prev_ssid,
+			prev_bssid, adapter->inframode);
+	if (found == NULL) {
+		libertas_send_specific_BSSID_scan(priv, prev_bssid, 1);
+		found = libertas_find_SSID_in_list(adapter, prev_ssid,
+				prev_bssid, adapter->inframode);
+	}
+
+	if (found == NULL) {
+		/* If the BSSID could not be found, try just the SSID */
+		found = libertas_find_SSID_in_list(adapter, prev_ssid,
+				NULL, adapter->inframode);
+	}
+
+	if (found == NULL) {
+		libertas_send_specific_SSID_scan(priv, prev_ssid, 1);
+		found = libertas_find_SSID_in_list(adapter, prev_ssid,
+				NULL, adapter->inframode);
+	}
+
+	if (found) {
+		ret = wlan_associate(priv, found);
+	}
+
+out:
 	lbs_deb_join("\nwlanidle is off");
 	lbs_deb_leave_args(LBS_DEB_JOIN, "ret %d", ret);
 	return ret;
@@ -473,7 +452,7 @@ int libertas_cmd_80211_associate(wlan_private * priv,
 	adapter->pattemptedbssdesc = pbssdesc;
 
 	memcpy(passo->peerstaaddr,
-	       pbssdesc->macaddress, sizeof(passo->peerstaaddr));
+	       pbssdesc->bssid, sizeof(passo->peerstaaddr));
 	pos += sizeof(passo->peerstaaddr);
 
 	/* set the listen interval */
@@ -755,7 +734,7 @@ int libertas_cmd_80211_ad_hoc_join(wlan_private * priv,
 	padhocjoin->bssdescriptor.beaconperiod = pbssdesc->beaconperiod;
 
 	memcpy(&padhocjoin->bssdescriptor.BSSID,
-	       &pbssdesc->macaddress, ETH_ALEN);
+	       &pbssdesc->bssid, ETH_ALEN);
 
 	memcpy(&padhocjoin->bssdescriptor.SSID,
 	       &pbssdesc->ssid.ssid, pbssdesc->ssid.ssidlength);
@@ -913,7 +892,7 @@ int libertas_ret_80211_associate(wlan_private * priv,
 
 	/* Set the new BSSID (AP's MAC address) to current BSSID */
 	memcpy(adapter->curbssparams.bssid,
-	       pbssdesc->macaddress, ETH_ALEN);
+	       pbssdesc->bssid, ETH_ALEN);
 
 	/* Make a copy of current BSSID descriptor */
 	memcpy(&adapter->curbssparams.bssdescriptor,
@@ -1006,8 +985,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 
 	if (command == cmd_ret_802_11_ad_hoc_start) {
 		/* Update the created network descriptor with the new BSSID */
-		memcpy(pbssdesc->macaddress,
-		       padhocresult->BSSID, ETH_ALEN);
+		memcpy(pbssdesc->bssid, padhocresult->BSSID, ETH_ALEN);
 	} else {
 
 		/* Make a copy of current BSSID descriptor, only needed for join since
@@ -1018,8 +996,7 @@ int libertas_ret_80211_ad_hoc_start(wlan_private * priv,
 	}
 
 	/* Set the BSSID from the joined/started descriptor */
-	memcpy(&adapter->curbssparams.bssid,
-	       pbssdesc->macaddress, ETH_ALEN);
+	memcpy(&adapter->curbssparams.bssid, pbssdesc->bssid, ETH_ALEN);
 
 	/* Set the new SSID to current SSID */
 	memcpy(&adapter->curbssparams.ssid,

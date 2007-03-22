@@ -110,11 +110,6 @@ struct WLAN_802_11_SSID {
 	u8 ssid[IW_ESSID_MAX_SIZE];
 };
 
-struct WPA_SUPPLICANT {
-	u8 wpa_ie[256];
-	u8 wpa_ie_len;
-};
-
 /* wlan_offset_value */
 struct wlan_offset_value {
 	u32 offset;

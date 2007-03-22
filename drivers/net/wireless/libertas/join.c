@@ -304,7 +304,7 @@ int libertas_idle_off(wlan_private * priv)
 	found = libertas_find_SSID_in_list(adapter, prev_ssid,
 			prev_bssid, adapter->inframode);
 	if (found == NULL) {
-		libertas_send_specific_BSSID_scan(priv, prev_bssid, 1);
+		libertas_send_specific_BSSID_scan(priv, prev_bssid, 0);
 		found = libertas_find_SSID_in_list(adapter, prev_ssid,
 				prev_bssid, adapter->inframode);
 	}
@@ -316,7 +316,7 @@ int libertas_idle_off(wlan_private * priv)
 	}
 
 	if (found == NULL) {
-		libertas_send_specific_SSID_scan(priv, prev_ssid, 1);
+		libertas_send_specific_SSID_scan(priv, prev_ssid, 0);
 		found = libertas_find_SSID_in_list(adapter, prev_ssid,
 				NULL, adapter->inframode);
 	}

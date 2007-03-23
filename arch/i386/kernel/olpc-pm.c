@@ -132,6 +132,23 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 	return 0;
 }
 
+ void olpc_fixup_wakeup(void)
+ {
+       u32 base, hi, lo;
+       u16 val;
+
+       outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
+
+ //    base = geode_mfgpt_base();
+ //    val = inw(0x1806);
+ //    outw(val & ~0x8000, 0x1806);
+
+       hi = 0;
+       lo = 0xFF;
+       wrmsr(0x51400028, lo, hi);
+ }
+
+
 int asmlinkage
 olpc_do_sleep(u8 sleep_state)
 {
@@ -157,6 +174,8 @@ olpc_do_sleep(u8 sleep_state)
 		__asm__("call *(%%edi); cld"
 			: : "D" (&ofw_bios_entry));
 	}
+
+	olpc_fixup_wakeup();
 
 	return 0;
 }
@@ -248,8 +267,10 @@ static ssize_t control_store(struct subsystem *s, const char *buf, size_t n)
 	mutex_lock(&pm_mutex);
 	
 	for(i = 0; i < PM_MODE_MAX; i++) {
-		if (!strncmp(buf, pm_states[i], n))
+		if (!strncmp(buf, pm_states[i], n)) {
 			olpc_pm_mode = i;
+			break;
+		}
 	}
 
 	mutex_unlock(&pm_mutex);

@@ -245,32 +245,15 @@ static void wlan_scan_process_results(wlan_private * priv)
 	struct bss_descriptor * iter_bss;
 	int i = 0;
 
+	if (adapter->connect_status == libertas_connected)
+		return;
+
 	mutex_lock(&adapter->lock);
-
-	if (adapter->connect_status != libertas_connected)
-		goto debug_print;
-
-	/* try to find the current BSSID in the scan list */
-	list_for_each_entry (iter_bss, &adapter->network_list, list) {
-		if (libertas_SSID_cmp(&iter_bss->ssid, &adapter->curbssparams.ssid))
-			continue;
-		if (memcmp(adapter->curbssparams.bssid, iter_bss->bssid, ETH_ALEN))
-			continue;
-		/* Make a copy of current BSSID descriptor */
-		memcpy(&adapter->curbssparams.bssdescriptor, iter_bss,
-		       sizeof(struct bss_descriptor));
-		break;
-	}
-
-debug_print:
 	list_for_each_entry (iter_bss, &adapter->network_list, list) {
 		lbs_deb_scan("Scan:(%02d) " MAC_FMT ", RSSI[%03d], SSID[%s]\n",
-		       i++,
-		       iter_bss->bssid[0], iter_bss->bssid[1], iter_bss->bssid[2],
-		       iter_bss->bssid[3], iter_bss->bssid[4], iter_bss->bssid[5],
-		       (s32) iter_bss->rssi, iter_bss->ssid.ssid);
+		       i++, MAC_ARG(iter_bss->bssid), (s32) iter_bss->rssi,
+		       iter_bss->ssid.ssid);
 	}
-
 	mutex_unlock(&adapter->lock);
 }
 
@@ -1009,9 +992,7 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 	bytesleftforcurrentbeacon = beaconsize;
 
 	memcpy(bss->bssid, pcurrentptr, ETH_ALEN);
-	lbs_deb_scan("process_bss: AP BSSID " MAC_FMT "\n",
-	       bss->bssid[0], bss->bssid[1], bss->bssid[2],
-	       bss->bssid[3], bss->bssid[4], bss->bssid[5]);
+	lbs_deb_scan("process_bss: AP BSSID " MAC_FMT "\n", MAC_ARG(bss->bssid));
 
 	pcurrentptr += ETH_ALEN;
 	bytesleftforcurrentbeacon -= ETH_ALEN;
@@ -1268,7 +1249,7 @@ struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
 	 */
 	mutex_lock(&adapter->lock);
 	list_for_each_entry (iter_bss, &adapter->network_list, list) {
-		if (memcmp(iter_bss->bssid, bssid, ETH_ALEN))
+		if (compare_ether_addr(iter_bss->bssid, bssid))
 			continue; /* bssid doesn't match */
 		switch (mode) {
 		case wlan802_11infrastructure:
@@ -1314,7 +1295,7 @@ struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
 
 		if (libertas_SSID_cmp(&iter_bss->ssid, ssid) != 0)
 			continue; /* ssid doesn't match */
-		if (bssid && memcmp(iter_bss->bssid, bssid, ETH_ALEN) != 0)
+		if (bssid && compare_ether_addr(iter_bss->bssid, bssid) != 0)
 			continue; /* bssid doesn't match */
 
 		switch (mode) {

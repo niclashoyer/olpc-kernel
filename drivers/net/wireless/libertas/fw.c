@@ -188,7 +188,8 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->secinfo.Encryptionmode = CIPHER_NONE;
 	adapter->inframode = wlan802_11infrastructure;
 
-	adapter->assoc_req = NULL;
+	adapter->pending_assoc_req = NULL;
+	adapter->in_progress_assoc_req = NULL;
 
 	/* Initialize scan result lists */
 	INIT_LIST_HEAD(&adapter->network_free_list);
@@ -198,7 +199,6 @@ static void wlan_init_adapter(wlan_private * priv)
 			      &adapter->network_free_list);
 	}
 
-	adapter->pattemptedbssdesc = NULL;
 	mutex_init(&adapter->lock);
 
 	adapter->prescan = 1;
@@ -222,8 +222,6 @@ static void wlan_init_adapter(wlan_private * priv)
 #define SHORT_PREAMBLE_ALLOWED		1
 	memset(&adapter->capinfo, 0, sizeof(adapter->capinfo));
 	adapter->capinfo.shortpreamble = SHORT_PREAMBLE_ALLOWED;
-
-	adapter->adhocchannel = DEFAULT_AD_HOC_CHANNEL;
 
 	adapter->psmode = wlan802_11powermodecam;
 	adapter->multipledtim = MRVDRV_DEFAULT_MULTIPLE_DTIM;

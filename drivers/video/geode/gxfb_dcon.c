@@ -31,7 +31,7 @@
 
 /* Module definitions */
 
-int resumeline = 905;
+static int resumeline = 905;
 module_param(resumeline, int, 0444);
 
 static int noinit;
@@ -728,15 +728,6 @@ static int dcon_detach(struct i2c_client *client)
 	return rc;
 }
 
-static struct i2c_driver dcon_driver = {
-	.driver = {
-		.name	= "DCON",
-	},
-	.id = I2C_DRIVERID_DCON,
-	.attach_adapter = dcon_attach,
-	.detach_client = dcon_detach,
-};
-
 static irqreturn_t dcon_interrupt(int irq, void *id)
 {
 	int status = inl(gpio_base + GPIOx_READ_BACK) >> 5;
@@ -760,7 +751,7 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
-int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
+static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
 {
 	if (dcon_client == NULL)
 		return 0;
@@ -771,19 +762,28 @@ int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
 	return 0;
 }
 
-struct notifier_block dcon_nb = {
+static struct i2c_driver dcon_driver = {
+	.driver = {
+		.name	= "DCON",
+	},
+	.id = I2C_DRIVERID_DCON,
+	.attach_adapter = dcon_attach,
+	.detach_client = dcon_detach,
+};
+
+static struct notifier_block dcon_nb = {
 	.notifier_call = dcon_reboot_notify,
 	.priority = -1,
 };
 
-int __init gxfb_dcon_init(void)
+static int __init gxfb_dcon_init(void)
 {
 	i2c_add_driver(&dcon_driver);
 	register_reboot_notifier(&dcon_nb);
 	return 0;
 }
 
-void __exit gxfb_dcon_exit(void)
+static void __exit gxfb_dcon_exit(void)
 {
 	unregister_reboot_notifier(&dcon_nb);
 	i2c_del_driver(&dcon_driver);

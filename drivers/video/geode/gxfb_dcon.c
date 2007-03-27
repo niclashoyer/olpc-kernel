@@ -189,11 +189,10 @@ static int dcon_set_source(int arg)
 	if (dcon_source == arg)
 		return 0;
 
-	dcon_source = arg;
-
 	dcon_switched = 0;
 
-	if (arg == DCON_SOURCE_CPU) {
+	switch (arg) {
+	case DCON_SOURCE_CPU:
 
 		/* FIXME:  Set the task uninterruptable for this bit? */
 		/* Prepare to turn on the graphics engine */
@@ -218,8 +217,9 @@ static int dcon_set_source(int arg)
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
 
 		printk(KERN_INFO "dcon: The CPU has control\n");
-	}
-	else {
+		break;
+	case DCON_SOURCE_DCON:
+	{
 		int t;
 
 		add_wait_queue(&dcon_wait_queue, &wait);
@@ -245,6 +245,10 @@ static int dcon_set_source(int arg)
 		/* Turn off the graphics engine completely */
 		gxfb_powerdown(fbinfo);
 		printk(KERN_INFO "dcon: The DCON has control\n");
+		break;
+	}
+	default:
+		return -EINVAL;
 	}
 
 	dcon_source = arg;
@@ -263,16 +267,11 @@ static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
 		if (get_user(karg, (int __user *)arg))
 			return -EFAULT;
 
-		if (karg > 1 || karg < -1)
-			return -EINVAL;
-
-		if (karg > -1)
-			ret = dcon_set_source(karg);
-
-		if (ret)
+		if ((ret = dcon_set_source(karg))) {
 			karg = -1;
-		else
-			karg = dcon_source;
+			return ret;
+		}
+		karg = dcon_source;
 
 		ret = 0;
 		break;
@@ -429,10 +428,8 @@ static ssize_t dcon_source_store(struct device *dev,
 	if (_strtoul(buf, count, &output))
 		return -EINVAL;
 
-	if (output == DCON_SOURCE_CPU || output == DCON_SOURCE_DCON) {
-		dcon_set_source(output);
-		rc = count;
-	}
+	dcon_set_source(output);
+	rc = count;
 
 	return rc;
 }

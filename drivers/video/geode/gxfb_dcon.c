@@ -472,7 +472,7 @@ static struct backlight_ops dcon_bl_ops = {
 
 static irqreturn_t dcon_interrupt(int, void *);
 
-int dcon_request_irq(void)
+static int dcon_request_irq(void)
 {
 	unsigned long lo, hi;
 	unsigned char lob;
@@ -525,7 +525,8 @@ int dcon_request_irq(void)
 	outb(lob, 0x4d0);
 
 	/* Register the interupt handler */
-	request_irq(DCON_IRQ, &dcon_interrupt, 0, "DCON", &dcon_driver);
+	if (request_irq(DCON_IRQ, &dcon_interrupt, 0, "DCON", &dcon_driver))
+		return -EIO;
 
 	/* Clear INV_EN for GPIO7 (DCONIRQ) */
 	outl((1<<(16+7)), gpio_base + GPIOx_INV_EN);

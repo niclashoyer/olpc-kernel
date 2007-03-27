@@ -739,28 +739,22 @@ static struct i2c_driver dcon_driver = {
 
 static irqreturn_t dcon_interrupt(int irq, void *id)
 {
-	unsigned long gin = inl(gpio_base + GPIOx_READ_BACK);
-	int dconstat = (gin >> 5) & 3;
+	int status = inl(gpio_base + GPIOx_READ_BACK) >> 5;
 
 	/* Clear the negative edge status for GPIO7 */
 	outl(1 << 7, gpio_base + GPIOx_NEGEDGE_STS);
 
-	if (dconstat == 2 || dconstat == 1) {
-#if 0
-		if (dconstat == 2)
-			printk("IRQ - switch to DCON mode\n");
-		else
-			printk("IRQ - switch to CPU mode\n");
-#endif
-
+	switch (status & 3) {
+	case 3:
+		printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
+		break;
+	case 2:	/* switch to DCON mode */
+	case 1: /* switch to CPU mode */
 		dcon_switched = 1;
 		wake_up(&dcon_wait_queue);
-	}
-	else {
-		if (dconstat == 0)
-			printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
-		else if (dconstat == 3)
-			printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
+		break;
+	case 0:
+		printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
 	}
 
 	return IRQ_HANDLED;

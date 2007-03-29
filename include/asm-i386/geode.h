@@ -180,7 +180,7 @@ static inline int is_geode_gx(void)
 
 static inline int is_geode_lx(void)
 {
-	return ((boot_cpu_data.x86_vendor = X86_VENDOR_AMD) &&
+	return ((boot_cpu_data.x86_vendor == X86_VENDOR_AMD) &&
 		(boot_cpu_data.x86 == 5) &&
 		(boot_cpu_data.x86_model == 10));
 }

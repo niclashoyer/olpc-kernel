@@ -252,7 +252,14 @@ static struct irqaction mfgptirq  = {
 	.name = "mfgpt-timer"
 };
 
-static void __init geode_mfgpt_init(void)
+/*
+ * Check whether any MFGPTs are available for the kernel to use.  In most
+ * cases, firmware that uses AMD's VSA code will claim all timers during
+ * bootup; we certainly don't want to take them if they're already in use.
+ * In other cases (such as with VSAless OpenFirmware), the system firmware
+ * leaves timers available for us to use.
+ */
+static int __init geode_mfgpt_detect(void)
 {
 	int count = 0, i;
 	u16 val;
@@ -266,6 +273,7 @@ static void __init geode_mfgpt_init(void)
 	}
 
 	printk(KERN_INFO "geode-mfgpt:  %d timers available.\n", count);
+	return count;
 }
 
 static int disable = 0;
@@ -282,7 +290,7 @@ static int __init mfgpt_timer_setup(void)
 		return 0;
 	}
 
-	geode_mfgpt_init();
+	geode_mfgpt_detect();
 	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);
 	if (timer < 0) {
 		printk(KERN_ERR "mfgpt-timer:  Could not allocate a MFPGT timer\n");

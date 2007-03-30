@@ -121,17 +121,6 @@ static int olpc_pm_state_valid (suspend_state_t pm_state)
         return 0;
 }
 
-static int olpc_pm_enter (suspend_state_t pm_state)
-{
-        /* Only STR is supported */
-        if (pm_state != PM_SUSPEND_MEM)
-                return -EINVAL;
-
-        /* Save CPU state */
-        do_olpc_suspend_lowlevel();
-	return 0;
-}
-
 /* This is a catchall function for operations that just don't belong
  * anywhere else.  Later we will evaluate if these belong in the
  * individual device drivers or the firmware.
@@ -141,9 +130,13 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 
 extern void gxfb_flatpanel_control(int state);
 
+static u32 gpio_wakeup[2];
+static u64 zsourcesmsr;
+
 void olpc_fixup_wakeup(void)
 {
 	u32 base, hi, lo;
+	u32 gbase = geode_gpio_base();
 	u16 val;
 
 	/* This clears any pending events from the status register -
@@ -157,6 +150,13 @@ void olpc_fixup_wakeup(void)
 	   it takes ~64ms to resume.  This probably belongs in the firmware */
 
 	gxfb_flatpanel_control(1);
+
+	/* Re-enable the GPIO interrupts */
+	wrmsrl(0x51400023, zsourcesmsr);
+
+	/* Save the X and Y sources for GPIO */
+	outl(gpio_wakeup[0], gbase + GPIO_MAP_X);
+	outl(gpio_wakeup[1], gbase + GPIO_MAP_Y);
 
 	/* This handles resuming the MFGPT timer tick - this belongs
 	 * with the MFGPT code, but that is awaiting the
@@ -180,6 +180,33 @@ void olpc_fixup_wakeup(void)
 #endif
 }
 
+
+void olpc_fixup_sleep(void)
+{
+	u32 gbase = geode_gpio_base();
+
+	/* Save the X and Y sources for GPIO */
+	gpio_wakeup[0] = inl(gbase + GPIO_MAP_X);
+	gpio_wakeup[1] = inl(gbase + GPIO_MAP_Y);
+
+	/* Save the interrupt MSR */
+	rdmsrl(0x51400023, zsourcesmsr);
+}
+
+static int olpc_pm_enter (suspend_state_t pm_state)
+{
+        /* Only STR is supported */
+        if (pm_state != PM_SUSPEND_MEM)
+                return -EINVAL;
+
+	olpc_fixup_sleep();
+
+        /* Save CPU state */
+        do_olpc_suspend_lowlevel();
+
+	olpc_fixup_wakeup();
+	return 0;
+}
 
 int asmlinkage
 olpc_do_sleep(u8 sleep_state)
@@ -206,8 +233,6 @@ olpc_do_sleep(u8 sleep_state)
 		__asm__("call *(%%edi); cld"
 			: : "D" (&ofw_bios_entry));
 	}
-
-	olpc_fixup_wakeup();
 
 	return 0;
 }
@@ -293,13 +318,17 @@ static ssize_t control_show(struct subsystem *subsys, char *buf)
 
 static ssize_t control_store(struct subsystem *s, const char *buf, size_t n)
 {
-	int i;
+	int i, len;
+	char *p;
+
+	p = memchr(buf, '\n', n);
+	len = p ? p - buf : n;
 
 	/* Grab the mutex */
 	mutex_lock(&pm_mutex);
 	
 	for(i = 0; i < PM_MODE_MAX; i++) {
-		if (!strncmp(buf, pm_states[i], n)) {
+		if (!strncmp(buf, pm_states[i], len)) {
 			olpc_pm_mode = i;
 			break;
 		}

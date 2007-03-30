@@ -41,6 +41,7 @@ module_param(tpdebug, int, 0644);
 #define OLPC_PT		2	/* The PT sensor. */
 
 static struct olpc_model_info olpc_model_data[] = {
+	{ { 0x67, 0x00, 0x00 }, OLPC_GS | OLPC_PT }, /* unknown ID */
 	{ { 0x67, 0x00, 0x0a }, OLPC_GS | OLPC_PT }, /* 1st gen. */
 	{ { 0x67, 0x00, 0x14 }, OLPC_GS }, /* 2nd gen. */
 	{ { 0x67, 0x00, 0x28 }, OLPC_GS | OLPC_PT }, /* 3nd gen. */
@@ -242,6 +243,16 @@ static struct olpc_model_info *olpc_get_model(struct psmouse *psmouse)
 		if (!memcmp(param, olpc_model_data[i].signature,
 				sizeof(olpc_model_data[i].signature)))
 			return olpc_model_data + i;
+
+	/* 
+	 * ALPS creates new IDs pretty frequently; rather than listing them
+	 * all, just assume they support the defaults.  We've set aside the
+	 * first entry of olpc_model_data as the catch-all.
+	 */
+	if (!memcmp(param, olpc_model_data[0].signature, 2)) {
+		printk(KERN_INFO __FILE__ ": unknown ALPS revision %x, assuming default flags.\n", param[2]);
+		return &olpc_model_data[0];
+	}
 
 	return NULL;
 }

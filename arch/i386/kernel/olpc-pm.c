@@ -131,13 +131,12 @@ static int olpc_pm_state_valid (suspend_state_t pm_state)
 extern void gxfb_flatpanel_control(int state);
 
 static u32 gpio_wakeup[2];
-static u64 zsourcesmsr;
+static u64 irq_sources[4];
+static u64 mfgpt_irq_msr, mfgpt_nr_msr;
 
 void olpc_fixup_wakeup(void)
 {
-	u32 base, hi, lo;
-	u32 gbase = geode_gpio_base();
-	u16 val;
+	u32 base = geode_gpio_base();
 
 	/* This clears any pending events from the status register -
 	 * the firmware also does this, but its possible that it tries
@@ -151,46 +150,51 @@ void olpc_fixup_wakeup(void)
 
 	gxfb_flatpanel_control(1);
 
-	/* Re-enable the GPIO interrupts */
-	wrmsrl(0x51400023, zsourcesmsr);
+	/* Restore the interrupt sources */
+	wrmsrl(MSR_PIC_YSEL_LOW, irq_sources[0]);
+	wrmsrl(MSR_PIC_ZSEL_LOW, irq_sources[1]);
+	wrmsrl(MSR_PIC_YSEL_HIGH, irq_sources[2]);
+	wrmsrl(MSR_PIC_ZSEL_HIGH, irq_sources[3]);
 
-	/* Save the X and Y sources for GPIO */
-	outl(gpio_wakeup[0], gbase + GPIO_MAP_X);
-	outl(gpio_wakeup[1], gbase + GPIO_MAP_Y);
+	/* Restore the X and Y sources for GPIO */
+	outl(gpio_wakeup[0], base + GPIO_MAP_X);
+	outl(gpio_wakeup[1], base + GPIO_MAP_Y);
 
-	/* This handles resuming the MFGPT timer tick - this belongs
-	 * with the MFGPT code, but that is awaiting the
-	 * multiple-drivers-per-pci-device code, so we set the tick
-	 * up here
-	 */
-
-	/* OFW restores the value, but enables the timer, which may be 
-	 * bad - we disable the timer until the timekeeper code re-enables
-	 * it correctly
-	 */
-
-#ifdef NOTUSED
-	base = geode_mfgpt_base();
-	val = inw(0x1806);
-	outw(val & ~0x8000, 0x1806);
-
-	hi = 0;
-	lo = 0xFF;
-	wrmsr(0x51400028, lo, hi);
-#endif
+	/* Resture the MFGPT MSRs */
+	wrmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
+	wrmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
 }
-
 
 void olpc_fixup_sleep(void)
 {
-	u32 gbase = geode_gpio_base();
+	u32 base = geode_gpio_base();
+	int i;
 
 	/* Save the X and Y sources for GPIO */
-	gpio_wakeup[0] = inl(gbase + GPIO_MAP_X);
-	gpio_wakeup[1] = inl(gbase + GPIO_MAP_Y);
+	gpio_wakeup[0] = inl(base + GPIO_MAP_X);
+	gpio_wakeup[1] = inl(base + GPIO_MAP_Y);
 
-	/* Save the interrupt MSR */
-	rdmsrl(0x51400023, zsourcesmsr);
+	/* Save the Y and Z  unrestricted sources */
+
+	rdmsrl(MSR_PIC_YSEL_LOW, irq_sources[0]);
+	rdmsrl(MSR_PIC_ZSEL_LOW, irq_sources[1]);
+	rdmsrl(MSR_PIC_YSEL_HIGH, irq_sources[2]);
+	rdmsrl(MSR_PIC_ZSEL_HIGH, irq_sources[3]);
+
+	/* Turn off the MFGPT timers on the way down */
+
+	for(i = 0; i < 8; i++) {
+		u32 val = geode_mfgpt_read(i, MFGPT_REG_SETUP);
+
+		if (val & MFGPT_SETUP_SETUP) {
+			val &= ~MFGPT_SETUP_CNTEN;
+			geode_mfgpt_write(i, MFGPT_REG_SETUP, val);
+		}
+	}
+
+	/* Save the MFGPT MSRs */
+	rdmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
+	rdmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
 }
 
 static int olpc_pm_enter (suspend_state_t pm_state)

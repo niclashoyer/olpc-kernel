@@ -41,16 +41,6 @@ module_param(noinit, int, 0444);
 static int useaa = 1;
 module_param(useaa, int, 0444);
 
-/* ioctl() defines */
-
-#define DCONIOC_SOURCE		_IOW('d', 0, int)
-#define DCONIOC_OUTPUT		_IOW('d', 1, int)
-#define DCONIOC_SETREG		_IOW('d', 2, int)
-#define DCONIOC_DUMPREG		_IOW('d', 3, int)
-#define DCONIOC_GETREG		_IOW('d', 4, int)
-#define DCONIOC_SETBL           _IOW('d', 5, int)
-#define DCONIOC_GETBL           _IOW('d', 6, int)
-
 /* I2C structures */
 
 static struct i2c_driver dcon_driver;
@@ -88,8 +78,6 @@ static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 extern int gxfb_powerdown(struct fb_info *info);
 extern int gxfb_pre_powerup(struct fb_info *info);
 extern int gxfb_powerup(struct fb_info *info);
-
-extern int (*gxfb_ioctl_func)(struct fb_info *, unsigned int, unsigned long);
 
 static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
@@ -253,97 +241,6 @@ static int dcon_set_source(int arg)
 
 	dcon_source = arg;
 	return 0;
-}
-
-static int gxfb_dcon_ioctl(struct fb_info *info, unsigned int cmd,
-			   unsigned long arg)
-{
-	int karg;
-	int ret = 0;
-	unsigned short reg, val;
-
-	switch (cmd) {
-	case DCONIOC_SOURCE:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-
-		if ((ret = dcon_set_source(karg))) {
-			karg = -1;
-			return ret;
-		}
-		karg = dcon_source;
-
-		ret = 0;
-		break;
-
-	case DCONIOC_OUTPUT:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-
-		if (karg > 1 || karg < -1)
-			return -EINVAL;
-
-		if (karg > -1)
-			ret = dcon_set_output(karg);
-
-		if (ret)
-			return ret;
-
-		karg = dcon_output;
-		break;
-
-	case DCONIOC_SETREG:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-		reg = karg >> 16;
-		val = karg & 0xffff;
-
-		if (reg >= 128)
-			return -EINVAL;
-
-		i2c_smbus_write_word_data(dcon_client, reg, val);
-		karg = 0;
-		break;
-
-	case DCONIOC_GETREG:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-
-		if (karg >= 128)
-			return -EINVAL;
-
-		karg = i2c_smbus_read_word_data(dcon_client, karg);
-		break;
-
-	case DCONIOC_DUMPREG:
-		for (reg = 0; reg < 11; reg++) {
-			val = i2c_smbus_read_word_data(dcon_client, reg);
-			printk("Reg %d: 0x%x\n", reg, val);
-		}
-		karg = 0;
-		break;
-
-	case DCONIOC_SETBL:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-
-		dcon_set_backlight(karg);
-		karg = 0;
-		break;
-
-	case DCONIOC_GETBL:
-		if (get_user(karg, (int __user *)arg))
-			return -EFAULT;
-
-		karg = dcon_get_backlight();
-		break;
-
-	default:
-		return -ENOTTY;
-	}
-	if (put_user(karg, (int __user *)arg))
-		return -EFAULT;
-	return ret;
 }
 
 static int dconbl_set(struct backlight_device *dev) {
@@ -662,7 +559,6 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	/* Add the backlight device for the DCON */
 
 	dcon_client = client;
-	gxfb_ioctl_func = gxfb_dcon_ioctl;
 
 	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
 		NULL, &dcon_bl_ops);
@@ -711,7 +607,6 @@ static int dcon_attach(struct i2c_adapter *adap)
 static int dcon_detach(struct i2c_client *client)
 {
 	int rc;
-	gxfb_ioctl_func = NULL;
 	dcon_client = NULL;
 
 	free_irq(DCON_IRQ, &dcon_driver);

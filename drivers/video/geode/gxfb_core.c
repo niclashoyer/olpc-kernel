@@ -278,14 +278,11 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	return 0;
 }
 
-int (*gxfb_ioctl_func)(struct fb_info *, unsigned int, unsigned long);
-EXPORT_SYMBOL(gxfb_ioctl_func);
-
 static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
 		       unsigned long arg)
 {
 	unsigned int gamma[GXFB_GAMMA_DWORDS];
-	int ret = -ENOTTY;
+	int ret = -EINVAL;
 	struct geodefb_par *par = info->par;
 	int i;
 
@@ -325,11 +322,6 @@ static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
 		else
 			ret = 0;
 
-		break;
-
-	default:
-		if (gxfb_ioctl_func != NULL)
-			ret = gxfb_ioctl_func(info, cmd, arg);
 		break;
 	}
 

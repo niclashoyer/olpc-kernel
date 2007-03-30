@@ -119,8 +119,6 @@ extern void geode_gpio_clear(unsigned int, unsigned int);
 extern int geode_gpio_isset(unsigned int, unsigned int);
 extern void geode_gpio_set_pme(unsigned int, int);
 
-#ifdef CONFIG_GEODE_MFGPT_TIMER
-
 /* MFGPT */
 
 #define MFGPT_TIMER_ANY -1
@@ -170,7 +168,7 @@ extern int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner);
 #define geode_mfgpt_setup_irq(t,c,i) geode_mfgpt_set_irq((t),(c),(i),1)
 #define geode_mfgpt_release_irq(t,c,i) geode_mfgpt_set_irq((t),(c),(i),0)
 
-#endif /* CONFIG_GEODE_MFGPT_TIMER */
+/* Specific geode tests */
 
 static inline int is_geode_gx(void)
 {

@@ -57,12 +57,29 @@ static struct mfgpt_timer_t {
 #define MFGPT_HZ  (32000 / MFGPT_DIVISOR)
 #define MFGPT_PERIODIC (MFGPT_HZ / HZ)
 
-static unsigned int mfgpt_tick_mode = CLOCK_EVT_MODE_SHUTDOWN;
-static u16 mfgpt_event_clock;
+/*
+ * Check whether any MFGPTs are available for the kernel to use.  In most
+ * cases, firmware that uses AMD's VSA code will claim all timers during
+ * bootup; we certainly don't want to take them if they're already in use.
+ * In other cases (such as with VSAless OpenFirmware), the system firmware
+ * leaves timers available for us to use.
+ */
+int __init geode_mfgpt_detect(void)
+{
+	int count = 0, i;
+	u16 val;
 
-static int irq = 7;
-module_param(irq, int, 0);
-MODULE_PARM_DESC(irq, "Choose the IRQ for the tick (default 7)");
+	for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
+		val = geode_mfgpt_read(i, MFGPT_REG_SETUP);
+		if (!(val & MFGPT_SETUP_SETUP)) {
+			mfgpt_timers[i].flags = F_AVAIL;
+			count++;
+		}
+	}
+
+	return count;
+}
+EXPORT_SYMBOL(geode_mfgpt_detect);
 
 int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable)
 {
@@ -176,6 +193,19 @@ int geode_mfgpt_alloc_timer(int timer, int domain, struct module *owner)
 }
 EXPORT_SYMBOL(geode_mfgpt_alloc_timer);
 
+#ifdef CONFIG_GEODE_MFGPT_TIMER
+
+static unsigned int mfgpt_tick_mode = CLOCK_EVT_MODE_SHUTDOWN;
+static u16 mfgpt_event_clock;
+
+static int irq = 7;
+module_param(irq, int, 0);
+MODULE_PARM_DESC(irq, "Choose the IRQ for the tick (default 7)");
+
+static int disable = 0;
+module_param(disable, int, 0);
+MODULE_PARM_DESC(disable, "Disable the use of MFGPT timers (default 0)");
+
 static inline void mfgpt_disable_timer(u16 clock)
 {
 	u16 val = geode_mfgpt_read(clock, MFGPT_REG_SETUP);
@@ -252,34 +282,6 @@ static struct irqaction mfgptirq  = {
 	.name = "mfgpt-timer"
 };
 
-/*
- * Check whether any MFGPTs are available for the kernel to use.  In most
- * cases, firmware that uses AMD's VSA code will claim all timers during
- * bootup; we certainly don't want to take them if they're already in use.
- * In other cases (such as with VSAless OpenFirmware), the system firmware
- * leaves timers available for us to use.
- */
-int __init geode_mfgpt_detect(void)
-{
-	int count = 0, i;
-	u16 val;
-
-	for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
-		val = geode_mfgpt_read(i, MFGPT_REG_SETUP);
-		if (!(val & MFGPT_SETUP_SETUP)) {
-			mfgpt_timers[i].flags = F_AVAIL;
-			count++;
-		}
-	}
-
-	return count;
-}
-EXPORT_SYMBOL(geode_mfgpt_detect);
-
-static int disable = 0;
-module_param(disable, int, 0);
-MODULE_PARM_DESC(disable, "Disable the use of MFGPT timers (default 0)");
-
 static int __init mfgpt_timer_setup(void)
 {
 	int timer, ret;
@@ -337,3 +339,5 @@ arch_initcall(mfgpt_timer_setup);
 MODULE_AUTHOR("Advanced Micro Devices, Inc");
 MODULE_DESCRIPTION("Geode MFGPT clock event source");
 MODULE_LICENSE("GPL");
+
+#endif

@@ -109,7 +109,10 @@ static int suspend_prepare(suspend_state_t state)
 	resume_console();
  Thaw:
 	thaw_processes();
+
+#ifndef CONFIG_OLPC_PM
 	pm_restore_console();
+#endif
 	return error;
 }
 
@@ -148,7 +151,9 @@ static void suspend_finish(suspend_state_t state)
 	device_resume();
 	resume_console();
 	thaw_processes();
+#ifndef CONFIG_OLPC_PM
 	pm_restore_console();
+#endif
 }
 
 

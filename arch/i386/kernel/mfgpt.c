@@ -259,7 +259,7 @@ static struct irqaction mfgptirq  = {
  * In other cases (such as with VSAless OpenFirmware), the system firmware
  * leaves timers available for us to use.
  */
-static int __init geode_mfgpt_detect(void)
+int __init geode_mfgpt_detect(void)
 {
 	int count = 0, i;
 	u16 val;
@@ -272,9 +272,9 @@ static int __init geode_mfgpt_detect(void)
 		}
 	}
 
-	printk(KERN_INFO "geode-mfgpt:  %d timers available.\n", count);
 	return count;
 }
+EXPORT_SYMBOL(geode_mfgpt_detect);
 
 static int disable = 0;
 module_param(disable, int, 0);
@@ -290,7 +290,6 @@ static int __init mfgpt_timer_setup(void)
 		return 0;
 	}
 
-	geode_mfgpt_detect();
 	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);
 	if (timer < 0) {
 		printk(KERN_ERR "mfgpt-timer:  Could not allocate a MFPGT timer\n");

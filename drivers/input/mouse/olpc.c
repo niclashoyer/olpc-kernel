@@ -42,9 +42,10 @@ module_param(tpdebug, int, 0644);
 
 static struct olpc_model_info olpc_model_data[] = {
 	{ { 0x67, 0x00, 0x00 }, OLPC_GS | OLPC_PT }, /* unknown ID */
-	{ { 0x67, 0x00, 0x0a }, OLPC_GS | OLPC_PT }, /* 1st gen. */
-	{ { 0x67, 0x00, 0x14 }, OLPC_GS }, /* 2nd gen. */
-	{ { 0x67, 0x00, 0x28 }, OLPC_GS | OLPC_PT }, /* 3nd gen. */
+	{ { 0x67, 0x00, 0x0a }, OLPC_GS | OLPC_PT }, /* pre-B1 */
+	{ { 0x67, 0x00, 0x14 }, OLPC_GS }, /* B1.*/
+	{ { 0x67, 0x00, 0x28 }, OLPC_GS | OLPC_PT }, /* B2 */
+	{ { 0x67, 0x00, 0x3c }, OLPC_GS | OLPC_PT }, /* B2-2 */
 };
 
 #define OLPC_PKT_PT	0xcf

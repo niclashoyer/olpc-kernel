@@ -294,11 +294,11 @@ int libertas_idle_off(wlan_private * priv)
 
 	/* Try to use the previous BSSID in infrastructure mode */
 	found = libertas_find_SSID_in_list(adapter, prev_ssid, prev_bssid,
-			adapter->inframode);
+			adapter->inframode, -1);
 	if (found == NULL) {
 		libertas_send_specific_BSSID_scan(priv, prev_bssid, 0);
 		found = libertas_find_SSID_in_list(adapter, prev_ssid,
-				prev_bssid, adapter->inframode);
+				prev_bssid, adapter->inframode, -1);
 		if (found == NULL) {
 			/* Couldn't find the previous BSSID, so just try the
 			 * previous SSID instead.

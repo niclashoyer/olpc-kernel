@@ -76,7 +76,6 @@ static inline int match_bss_no_security(struct wlan_802_11_security * secinfo,
 	    && !secinfo->WPA2enabled
 	    && match_bss->wpa_ie[0] != WPA_IE
 	    && match_bss->rsn_ie[0] != WPA2_IE
-	    && secinfo->Encryptionmode == CIPHER_NONE
 	    && !match_bss->privacy) {
 		return 1;
 	}
@@ -133,7 +132,6 @@ static inline int match_bss_dynamic_wep(struct wlan_802_11_security * secinfo,
 	   && !secinfo->WPA2enabled
 	   && (match_bss->wpa_ie[0] != WPA_IE)
 	   && (match_bss->rsn_ie[0] != WPA2_IE)
-	   && secinfo->Encryptionmode != CIPHER_NONE
 	   && match_bss->privacy) {
 		return 1;
 	}
@@ -176,33 +174,31 @@ static int is_network_compatible(wlan_adapter * adapter,
 	} else if ((matched = match_bss_wpa(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() WPA: wpa_ie=%#x "
-		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
+		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
 		       (adapter->secinfo.WEPstatus ==
 			wlan802_11WEPenabled) ? "e" : "d",
 		       (adapter->secinfo.WPAenabled) ? "e" : "d",
 		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-		       adapter->secinfo.Encryptionmode, bss->privacy);
+		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_wpa2(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() WPA2: wpa_ie=%#x "
-		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
+		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
 		       (adapter->secinfo.WEPstatus ==
 			wlan802_11WEPenabled) ? "e" : "d",
 		       (adapter->secinfo.WPAenabled) ? "e" : "d",
 		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-		       adapter->secinfo.Encryptionmode,
 		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_dynamic_wep(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() dynamic WEP: "
-		       "wpa_ie=%#x wpa2_ie=%#x Encmode=%#x privacy=%#x\n",
+		       "wpa_ie=%#x wpa2_ie=%#x privacy=%#x\n",
 		       bss->wpa_ie[0],
 		       bss->rsn_ie[0],
-		       adapter->secinfo.Encryptionmode,
 		       bss->privacy);
 		goto done;
 	}
@@ -210,12 +206,12 @@ static int is_network_compatible(wlan_adapter * adapter,
 	/* bss security settings don't match those configured on card */
 	lbs_deb_scan(
 	       "is_network_compatible() FAILED: wpa_ie=%#x "
-	       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x privacy=%#x\n",
+	       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s privacy=%#x\n",
 	       bss->wpa_ie[0], bss->rsn_ie[0],
 	       (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) ? "e" : "d",
 	       (adapter->secinfo.WPAenabled) ? "e" : "d",
 	       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-	       adapter->secinfo.Encryptionmode, bss->privacy);
+	       bss->privacy);
 
 done:
 	lbs_deb_leave(LBS_DEB_SCAN);

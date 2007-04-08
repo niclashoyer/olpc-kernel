@@ -49,7 +49,7 @@ static void print_assoc_req(const char * extra, struct assoc_request * assoc_req
 	       "       mode:       %d\n"
 	       "       BSSID:      " MAC_FMT "\n"
 	       "       Encryption:%s%s%s\n"
-	       "       auth:         %d\n",
+	       "       auth:       %d\n",
 	       extra, assoc_req->flags,
 	       escape_essid(assoc_req->ssid.ssid, assoc_req->ssid.ssidlength),
 	       assoc_req->channel, assoc_req->band, assoc_req->mode,
@@ -129,7 +129,7 @@ static int assoc_helper_bssid(wlan_private *priv,
 	int ret = 0;
 	struct bss_descriptor * bss;
 
-	lbs_deb_enter_args(LBS_DEB_ASSOC, "BSSID" MAC_FMT "\n", 
+	lbs_deb_enter_args(LBS_DEB_ASSOC, "BSSID " MAC_FMT, 
 		MAC_ARG(assoc_req->bssid));
 
 	/* Search for index position in list for requested MAC */
@@ -624,7 +624,6 @@ lbs_deb_assoc("ASSOC(:%d) wpa_keys: ret = %d\n", __LINE__, ret);
 				cmd_802_11_get_log,
 				0, cmd_option_waitforrsp, 0, NULL);
 		} else {
-			
 			ret = -1;
 		}
 	}

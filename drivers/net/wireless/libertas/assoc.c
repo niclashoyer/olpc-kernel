@@ -48,15 +48,15 @@ static void print_assoc_req(const char * extra, struct assoc_request * assoc_req
 	       "       band:       %d\n"
 	       "       mode:       %d\n"
 	       "       BSSID:      " MAC_FMT "\n"
-	       "       WPA:        %d\n"
-	       "       WPA2:       %d\n"
-	       "       WEP status: %d\n"
-	       "       auth:       %d\n",
+	       "       Encryption:%s%s%s\n"
+	       "       auth:         %d\n",
 	       extra, assoc_req->flags,
 	       escape_essid(assoc_req->ssid.ssid, assoc_req->ssid.ssidlength),
 	       assoc_req->channel, assoc_req->band, assoc_req->mode,
-	       MAC_ARG(assoc_req->bssid), assoc_req->secinfo.WPAenabled,
-	       assoc_req->secinfo.WPA2enabled, assoc_req->secinfo.WEPstatus,
+	       MAC_ARG(assoc_req->bssid),
+	       assoc_req->secinfo.WPAenabled ? " WPA" : "",
+	       assoc_req->secinfo.WPA2enabled ? " WPA2" : "",
+	       assoc_req->secinfo.wep_enabled ? " WEP" : "",
 	       assoc_req->secinfo.auth_mode);
 }
 
@@ -259,7 +259,7 @@ static int assoc_helper_channel(wlan_private *priv,
 		goto done;
 	}
 
-	if (   (assoc_req->secinfo.WEPstatus == wlan802_11WEPenabled)
+	if (   assoc_req->secinfo.wep_enabled
 	    &&   (assoc_req->wep_keys[0].len
 	       || assoc_req->wep_keys[1].len
 	       || assoc_req->wep_keys[2].len
@@ -308,7 +308,7 @@ static int assoc_helper_wep_keys(wlan_private *priv,
 		goto out;
 
 	/* enable/disable the MAC's WEP packet filter */
-	if (assoc_req->secinfo.WEPstatus == wlan802_11WEPenabled)
+	if (assoc_req->secinfo.wep_enabled)
 		adapter->currentpacketfilter |= cmd_act_mac_wep_enable;
 	else
 		adapter->currentpacketfilter &= ~cmd_act_mac_wep_enable;

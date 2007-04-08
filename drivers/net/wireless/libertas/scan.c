@@ -71,7 +71,7 @@ static inline void clear_bss_descriptor (struct bss_descriptor * bss)
 static inline int match_bss_no_security(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
+	if (   !secinfo->wep_enabled
 	    && !secinfo->WPAenabled
 	    && !secinfo->WPA2enabled
 	    && match_bss->wpa_ie[0] != WPA_IE
@@ -85,10 +85,10 @@ static inline int match_bss_no_security(struct wlan_802_11_security * secinfo,
 static inline int match_bss_static_wep(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPenabled
-	   && !secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && match_bss->privacy) {
+	if (  secinfo->wep_enabled
+	    && !secinfo->WPAenabled
+	    && !secinfo->WPA2enabled
+	    && match_bss->privacy) {
 		return 1;
 	}
 	return 0;
@@ -97,11 +97,11 @@ static inline int match_bss_static_wep(struct wlan_802_11_security * secinfo,
 static inline int match_bss_wpa(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && (match_bss->wpa_ie[0] == WPA_IE)
-	   /* privacy bit may NOT be set in some APs like LinkSys WRT54G
+	if (  !secinfo->wep_enabled
+	    && secinfo->WPAenabled
+	    && !secinfo->WPA2enabled
+	    && (match_bss->wpa_ie[0] == WPA_IE)
+	    /* privacy bit may NOT be set in some APs like LinkSys WRT54G
 	      && bss->privacy */
 	   ) {
 		return 1;
@@ -112,11 +112,11 @@ static inline int match_bss_wpa(struct wlan_802_11_security * secinfo,
 static inline int match_bss_wpa2(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && !secinfo->WPAenabled
-	   && secinfo->WPA2enabled
-	   && (match_bss->rsn_ie[0] == WPA2_IE)
-	   /* privacy bit may NOT be set in some APs like LinkSys WRT54G
+	if (  !secinfo->wep_enabled
+	    && !secinfo->WPAenabled
+	    && secinfo->WPA2enabled
+	    && (match_bss->rsn_ie[0] == WPA2_IE)
+	    /* privacy bit may NOT be set in some APs like LinkSys WRT54G
 	      && bss->privacy */
 	   ) {
 		return 1;
@@ -127,12 +127,12 @@ static inline int match_bss_wpa2(struct wlan_802_11_security * secinfo,
 static inline int match_bss_dynamic_wep(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && !secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && (match_bss->wpa_ie[0] != WPA_IE)
-	   && (match_bss->rsn_ie[0] != WPA2_IE)
-	   && match_bss->privacy) {
+	if (  !secinfo->wep_enabled
+	    && !secinfo->WPAenabled
+	    && !secinfo->WPA2enabled
+	    && (match_bss->wpa_ie[0] != WPA_IE)
+	    && (match_bss->rsn_ie[0] != WPA2_IE)
+	    && match_bss->privacy) {
 		return 1;
 	}
 	return 0;
@@ -176,10 +176,9 @@ static int is_network_compatible(wlan_adapter * adapter,
 		       "is_network_compatible() WPA: wpa_ie=%#x "
 		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
-		       (adapter->secinfo.WEPstatus ==
-			wlan802_11WEPenabled) ? "e" : "d",
-		       (adapter->secinfo.WPAenabled) ? "e" : "d",
-		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
+		       adapter->secinfo.wep_enabled ? "e" : "d",
+		       adapter->secinfo.WPAenabled ? "e" : "d",
+		       adapter->secinfo.WPA2enabled ? "e" : "d",
 		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_wpa2(&adapter->secinfo, bss))) {
@@ -187,10 +186,9 @@ static int is_network_compatible(wlan_adapter * adapter,
 		       "is_network_compatible() WPA2: wpa_ie=%#x "
 		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
-		       (adapter->secinfo.WEPstatus ==
-			wlan802_11WEPenabled) ? "e" : "d",
-		       (adapter->secinfo.WPAenabled) ? "e" : "d",
-		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
+		       adapter->secinfo.wep_enabled ? "e" : "d",
+		       adapter->secinfo.WPAenabled ? "e" : "d",
+		       adapter->secinfo.WPA2enabled ? "e" : "d",
 		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_dynamic_wep(&adapter->secinfo, bss))) {
@@ -208,9 +206,9 @@ static int is_network_compatible(wlan_adapter * adapter,
 	       "is_network_compatible() FAILED: wpa_ie=%#x "
 	       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s privacy=%#x\n",
 	       bss->wpa_ie[0], bss->rsn_ie[0],
-	       (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) ? "e" : "d",
-	       (adapter->secinfo.WPAenabled) ? "e" : "d",
-	       (adapter->secinfo.WPA2enabled) ? "e" : "d",
+	       adapter->secinfo.wep_enabled ? "e" : "d",
+	       adapter->secinfo.WPAenabled ? "e" : "d",
+	       adapter->secinfo.WPA2enabled ? "e" : "d",
 	       bss->privacy);
 
 done:

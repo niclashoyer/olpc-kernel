@@ -158,13 +158,13 @@ static inline int match_bss_dynamic_wep(struct wlan_802_11_security * secinfo,
  *  @return        Index in scantable, or error code if negative
  */
 static int is_network_compatible(wlan_adapter * adapter,
-		struct bss_descriptor * bss, int mode)
+		struct bss_descriptor * bss, u8 mode)
 {
 	int matched = 0;
 
 	lbs_deb_enter(LBS_DEB_ASSOC);
 
-	if (bss->inframode != mode)
+	if (bss->mode != mode)
 		goto done;
 
 	if ((matched = match_bss_no_security(&adapter->secinfo, bss))) {
@@ -1041,9 +1041,9 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 	}
 
 	if (pcap->ibss == 1) {
-		bss->inframode = wlan802_11ibss;
+		bss->mode = IW_MODE_ADHOC;
 	} else {
-		bss->inframode = wlan802_11infrastructure;
+		bss->mode = IW_MODE_INFRA;
 	}
 
 	/* process variable IE */
@@ -1223,7 +1223,7 @@ int libertas_SSID_cmp(struct WLAN_802_11_SSID *ssid1, struct WLAN_802_11_SSID *s
  *  @return         index in BSSID list, or error return code (< 0)
  */
 struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
-		u8 * bssid, int mode)
+		u8 * bssid, u8 mode)
 {
 	struct bss_descriptor * iter_bss;
 	struct bss_descriptor * found_bss = NULL;
@@ -1243,8 +1243,8 @@ struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
 		if (compare_ether_addr(iter_bss->bssid, bssid))
 			continue; /* bssid doesn't match */
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 			found_bss = iter_bss;
@@ -1270,7 +1270,7 @@ struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
  *  @return         index in BSSID list
  */
 struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
-		   struct WLAN_802_11_SSID *ssid, u8 * bssid, int mode,
+		   struct WLAN_802_11_SSID *ssid, u8 * bssid, u8 mode,
 		   int channel)
 {
 	u8 bestrssi = 0;
@@ -1293,8 +1293,8 @@ struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
 			continue; /* channel doesn't match */
 
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 
@@ -1309,7 +1309,7 @@ struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
 				found_bss = iter_bss;
 			}
 			break;
-		case wlan802_11autounknown:
+		case IW_MODE_AUTO:
 		default:
 			if (SCAN_RSSI(iter_bss->rssi) > bestrssi) {
 				bestrssi = SCAN_RSSI(iter_bss->rssi);
@@ -1335,7 +1335,7 @@ out:
  *  @return         index in BSSID list
  */
 struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
-		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode)
+		u8 mode)
 {
 	u8 bestrssi = 0;
 	struct bss_descriptor * iter_bss;
@@ -1345,8 +1345,8 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
 
 	list_for_each_entry (iter_bss, &adapter->network_list, list) {
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 			if (SCAN_RSSI(iter_bss->rssi) <= bestrssi)
@@ -1354,7 +1354,7 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
 			bestrssi = SCAN_RSSI(iter_bss->rssi);
 			best_bss = iter_bss;
 			break;
-		case wlan802_11autounknown:
+		case IW_MODE_AUTO:
 		default:
 			if (SCAN_RSSI(iter_bss->rssi) <= bestrssi)
 				break;
@@ -1378,8 +1378,7 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
  */
 int libertas_find_best_network_SSID(wlan_private * priv,
                                     struct WLAN_802_11_SSID *ssid,
-                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE preferred_mode,
-                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE *out_mode)
+                                    u8 preferred_mode, u8 *out_mode)
 {
 	wlan_adapter *adapter = priv->adapter;
 	int ret = -1;
@@ -1398,7 +1397,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	found = libertas_find_best_SSID_in_list(adapter, preferred_mode);
 	if (found && (found->ssid.ssidlength > 0)) {
 		memcpy(ssid, &found->ssid, sizeof(struct WLAN_802_11_SSID));
-		*out_mode = found->inframode;
+		*out_mode = found->mode;
 		ret = 0;
 	}
 
@@ -1537,7 +1536,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 
 	/* Mode */
 	iwe.cmd = SIOCGIWMODE;
-	iwe.u.mode = bss->inframode + 1;
+	iwe.u.mode = bss->mode;
 	start = iwe_stream_add_event(start, stop, &iwe, IW_EV_UINT_LEN);
 
 	/* Frequency */
@@ -1570,7 +1569,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 	 * only station in the adhoc network; so get signal strength
 	 * from receive statistics.
 	 */
-	if (   (adapter->inframode == wlan802_11ibss)
+	if (   (adapter->mode == IW_MODE_ADHOC)
 	    && adapter->adhoccreate
 	    && !libertas_SSID_cmp(&adapter->curbssparams.ssid, &bss->ssid)) {
 		int snr, nf;
@@ -1606,7 +1605,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 		current_val = iwe_stream_add_value(start, current_val,
 					 stop, &iwe, IW_EV_PARAM_LEN);
 	}
-	if ((bss->inframode == wlan802_11ibss)
+	if ((bss->mode == IW_MODE_ADHOC)
 	    && !libertas_SSID_cmp(&adapter->curbssparams.ssid, &bss->ssid)
 	    && adapter->adhoccreate) {
 		iwe.u.bitrate.value = 22 * 500000;
@@ -1667,7 +1666,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		wlan_scan_networks(priv, NULL, 0);
 
 	/* Update RSSI if current BSS is a locally created ad-hoc BSS */
-	if ((adapter->inframode == wlan802_11ibss) && adapter->adhoccreate) {
+	if ((adapter->mode == IW_MODE_ADHOC) && adapter->adhoccreate) {
 		libertas_prepare_and_send_command(priv, cmd_802_11_rssi, 0,
 					cmd_option_waitforrsp, 0, NULL);
 	}

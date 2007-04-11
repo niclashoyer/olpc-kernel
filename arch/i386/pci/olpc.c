@@ -21,7 +21,10 @@
 #include <linux/pci.h>
 #include <linux/init.h>
 #include <asm/olpc.h>
+#include <asm/geode.h>
 #include "pci.h"
+
+static int is_lx;
 
 /*
  * In the tables below, the first two line (8 longwords) are the
@@ -34,11 +37,24 @@
  * ~0 to a base address register.
  */
 
-static const u32 nb_hdr[] = {  /* dev 1 function 0 - defvn = 8 */
+static const u32 lxnb_hdr[] = {  /* dev 1 function 0 - devfn = 8 */
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+
+    0x281022 ,  0x2200005 ,  0x6000021 ,   0x80f808 ,  /* AMD Vendor ID */
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,  /* No virtual registers, hence no BAR for them */
+         0x0 ,        0x0 ,        0x0 ,   0x28100b ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+};
+
+static const u32 gxnb_hdr[] = {  /* dev 1 function 0 - devfn = 8 */
   0xfffffffd ,        0x0 ,        0x0 ,        0x0 ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 
-    0x28100b ,  0x2200005 ,  0x6000021 ,   0x80f808 ,
+    0x28100b ,  0x2200005 ,  0x6000021 ,   0x80f808 ,  /* NSC Vendor ID */
       0xac1d ,        0x0 ,        0x0 ,        0x0 ,  /* I/O BAR - base of virtual registers */
          0x0 ,        0x0 ,        0x0 ,   0x28100b ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
@@ -47,11 +63,24 @@ static const u32 nb_hdr[] = {  /* dev 1 function 0 - defvn = 8 */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 };
 
-static const u32 gxfb_hdr[] = {  /* dev 1 function 1 - defvn = 9 */
+static const u32 lxfb_hdr[] = {  /* dev 1 function 1 - devfn = 9 */
   0xff800008 , 0xffffc000 , 0xffffc000 , 0xffffc000 ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 
-    0x30100b ,  0x2200003 ,  0x3000000 ,        0x0 ,
+  0x20811022 ,  0x2200003 ,  0x3000000 ,        0x0 , /* AMD Vendor ID */
+  0xfd000000 , 0xfe000000 , 0xfe004000 , 0xfe008000 , /* FB, GP, VG, DF */
+  0xfe00c000 ,        0x0 ,        0x0 ,   0x30100b , /* VIP */
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+       0x3d0 ,      0x3c0 ,    0xa0000 ,        0x0 , /* VG IO, VG IO, EGA FB, MONO FB */
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+};
+
+static const u32 gxfb_hdr[] = {  /* dev 1 function 1 - devfn = 9 */
+  0xff800008 , 0xffffc000 , 0xffffc000 , 0xffffc000 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+
+    0x30100b ,  0x2200003 ,  0x3000000 ,        0x0 , /* NSC Vendor ID */
   0xfd000000 , 0xfe000000 , 0xfe004000 , 0xfe008000 , /* FB, GP, VG, DF */
          0x0 ,        0x0 ,        0x0 ,   0x30100b ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
@@ -60,7 +89,21 @@ static const u32 gxfb_hdr[] = {  /* dev 1 function 1 - defvn = 9 */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 };
 
-static const u32 isa_hdr[] = {  /* dev f function 0 - defvn = 78 */
+static const u32 aes_hdr[] = {	/* dev 1 function 2 - devfn = 0xa */
+  0xffffc000 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+
+  0x20821022 ,  0x2a00006 , 0x10100000 ,        0x8 , /* NSC Vendor ID */
+  0xfe010000 ,        0x0 ,        0x0 ,        0x0 , /* AES registers */
+         0x0 ,        0x0 ,        0x0 , 0x20821022 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+};
+
+
+static const u32 isa_hdr[] = {  /* dev f function 0 - devfn = 78 */
   0xfffffff9 , 0xffffff01 , 0xffffffc1 , 0xffffffe1 ,
   0xffffff81 , 0xffffffc1 ,        0x0 ,        0x0 ,
 
@@ -73,7 +116,7 @@ static const u32 isa_hdr[] = {  /* dev f function 0 - defvn = 78 */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 };
 
-static const u32 ac97_hdr[] = {  /* dev f function 3 - defvn = 7b */
+static const u32 ac97_hdr[] = {  /* dev f function 3 - devfn = 7b */
   0xffffff81 ,        0x0 ,        0x0 ,        0x0 ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 
@@ -86,7 +129,7 @@ static const u32 ac97_hdr[] = {  /* dev f function 3 - defvn = 7b */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 };
 
-static const u32 ohci_hdr[] = {  /* dev f function 4 - defvn = 7c */
+static const u32 ohci_hdr[] = {  /* dev f function 4 - devfn = 7c */
   0xfffff000 ,        0x0 ,        0x0 ,        0x0 ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 
@@ -99,7 +142,7 @@ static const u32 ohci_hdr[] = {  /* dev f function 4 - defvn = 7c */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 };
 
-static const u32 ehci_hdr[] = {  /* dev f function 4 - defvn = 7d */
+static const u32 ehci_hdr[] = {  /* dev f function 4 - devfn = 7d */
   0xfffff000 ,        0x0 ,        0x0 ,        0x0 ,
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
 
@@ -115,8 +158,8 @@ static const u32 ehci_hdr[] = {  /* dev f function 4 - defvn = 7d */
       0x2020 ,        0x0 ,        0x0 ,        0x0 , /* (EHCI page 8) 60 SBRN (R/O), 61 FLADJ (R/W), PORTWAKECAP  */
 };
 
-static const u32 ff_loc    = ~0;
-static const u32 zero_loc  =  0;
+static u32 ff_loc    = ~0;
+static u32 zero_loc  =  0;
 
 static int bar_probing = 0;       /* Set after a write of ~0 to a BAR */
 
@@ -163,10 +206,13 @@ static int pci_olpc_read(unsigned int seg, unsigned int bus,
 	else {
 		switch (devfn) {
 			case  0x8:
-				addr = hdr_addr(nb_hdr, reg);
+				addr = hdr_addr(is_lx ? lxnb_hdr : gxnb_hdr, reg);
 				break;
 			case  0x9:
-				addr = hdr_addr(gxfb_hdr, reg);
+				addr = hdr_addr(is_lx ? lxfb_hdr : gxfb_hdr, reg);
+				break;
+			case  0xa:
+				addr = is_lx ? hdr_addr(aes_hdr, reg) : &ff_loc;
 				break;
 			case 0x78:
 				addr = hdr_addr(isa_hdr, reg);
@@ -208,7 +254,7 @@ static int pci_olpc_write(unsigned int seg, unsigned int bus,
 	/* Use the hardware mechanism for non-simulated devices */
 	if (!SIMULATED(bus, devfn))
 		return pci_conf1_write(seg, bus, devfn, reg, len, value);
-   
+
 	/* XXX we may want to extend this to simulate EHCI power management */
 
 	/*
@@ -244,4 +290,5 @@ void __init pci_olpc_init(void)
 
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");
 	raw_pci_ops = &pci_olpc_conf;
+	is_lx = is_geode_lx();
 }

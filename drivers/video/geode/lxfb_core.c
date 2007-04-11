@@ -219,7 +219,7 @@ static int __init lxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 		return ret;
 
 	info->fix.smem_start = pci_resource_start(dev, 0);
-	info->fix.smem_len = lx_framebuffer_size();
+	info->fix.smem_len = fbsize ? fbsize : lx_framebuffer_size();
 
 	info->screen_base = ioremap(info->fix.smem_start, info->fix.smem_len);
 

@@ -14,6 +14,7 @@
 
 #include <asm/uaccess.h>
 #include <asm/delay.h>
+#include <asm/olpc.h>
 
 #include "lxfb.h"
 
@@ -281,6 +282,19 @@ static void lx_graphics_enable(struct fb_info *info)
 unsigned int lx_framebuffer_size(void)
 {
 	unsigned int val;
+
+#ifdef CONFIG_OLPC
+	 if (machine_is_olpc() && !olpc_has_vsa()) {
+		u32 hi,lo;
+		rdmsr(MSR_LX_GLIU0_P2D_RO0, lo, hi);
+
+		/* Top page number */
+		val = ((hi & 0xff) << 12) | ((lo & 0xfff00000) >> 20);
+		val -= (lo & 0x000fffff); /* Subtract bottom page number */
+		val += 1;                 /* Adjust page count */
+		return (val << 12);
+	}
+#endif
 
 	/* The frame buffer size is reported by a VSM in VSA II */
 	/* Virtual Register Class    = 0x02                     */

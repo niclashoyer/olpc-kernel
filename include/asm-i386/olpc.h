@@ -17,10 +17,14 @@ extern struct olpc_platform_t olpc_platform_info;
 #define OLPC_F_DCON    0x02
 #define OLPC_F_VSA     0x04
 
-#define OLPC_REV_UNKNOWN     0x00
-#define OLPC_REV_A           0x01
-#define OLPC_REV_B1          0x02
-#define OLPC_REV_B2          0x03
+enum
+{
+	OLPC_REV_A = 0,
+	OLPC_REV_B1,
+	OLPC_REV_B2,
+	OLPC_REV_B3,
+	OLPC_REV_UNKNOWN	/* this should always come last */
+};
 
 static inline int
 machine_is_olpc(void)

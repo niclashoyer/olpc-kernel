@@ -13,6 +13,7 @@
 #include <linux/mc146818rtc.h>
 
 #include <asm/olpc.h>
+#include <asm/ofw.h>
 
 /* This is our new multi-purpose structure used to contain the
  * information about the platform that we detect
@@ -172,39 +173,40 @@ static void __init vsa_detect(void)
 		olpc_platform_info.flags |= OLPC_F_VSA;
 }
 
-static void __init
-platform_detect(void)
+/* Map OFW revisions to what OLPC_REV_* */
+static const char __initdata *olpc_boardrev_str[] = {
+	"A1",
+	"B1",
+	"B2",
+	"B3",
+};
+
+static void __init platform_detect(char *revision, size_t len)
 {
-	u64 pllval;
-	int rev,ret;
+	size_t propsize;
+	int i;
 
-	/* First, look for a A board */
-	ret = do_ec_command(0x09);
+	BUG_ON(ARRAY_SIZE(olpc_boardrev_str) != OLPC_REV_UNKNOWN);
 
-	if (ret == 0x09) {
-		olpc_platform_info.boardrev = OLPC_REV_A;
-		return;
+	if (ofw("getprop", 4, 1, NULL, "model", revision, sizeof(revision), &propsize)) {
+		printk(KERN_ERR "ofw: getprop call failed!\n");
+		goto failed;
+	}
+	if (len < propsize) {
+		printk(KERN_ERR "ofw: revision string is too long!\n");
+		goto failed;
 	}
 
-	/* Get the bootstrap value */
-	rdmsrl(GX_GLCP_SYS_RSTPLL, pllval);
-
-	rev = ((pllval >> 4) & 0x07);
-
-	/* This could probably qualify for a table lookup */
-
-	switch(rev) {
-		case 0:
-			olpc_platform_info.boardrev = OLPC_REV_B2;
-			break;
-		case 5:
-		case 7:
-			olpc_platform_info.boardrev = OLPC_REV_B1;
-			break;
-		default:
-			olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
-			break;
+	for (i=0; i < ARRAY_SIZE(olpc_boardrev_str); i++) {
+		if (strcmp(revision, olpc_boardrev_str[i]) == 0) {
+			olpc_platform_info.boardrev = i;
+			return;
+		}
 	}
+
+failed:
+	strncpy(revision, "Unknown", len);
+	olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
 }
 
 static int olpc_dcon_present = -1;
@@ -217,12 +219,11 @@ module_param(olpc_dcon_present, int, 0444);
 #define OLPC_CMOS_DCON_OFFSET (440 / 8)
 #define OLPC_CMOS_DCON_MASK   0x01
 
-static char *olpc_boardrev_str[] = { "Unknown", "A", "B1", "B2" };
-
 static int __init olpc_init(void)
 {
 	unsigned char val;
 	unsigned char *romsig;
+	char revision[10];
 
 	romsig = ioremap(0xffffffc0, 16);
 
@@ -251,7 +252,7 @@ static int __init olpc_init(void)
 		olpc_platform_info.flags |= OLPC_F_DCON;
 
 	/* Get the platform revision */
-	platform_detect();
+	platform_detect(revision, sizeof(revision));
 
 	/* Get the EC revision */
 	ec_detect();
@@ -259,9 +260,8 @@ static int __init olpc_init(void)
 	/* Check to see if the VSA exists */
 	vsa_detect();
 
-	printk(KERN_INFO "OLPC board revision: %s (EC=%x)\n",
-		olpc_boardrev_str[olpc_platform_info.boardrev],
-		olpc_platform_info.ecver);
+	printk(KERN_INFO "OLPC board revision: %s (EC=%x)\n", revision,
+			olpc_platform_info.ecver);
 
  unmap:
 	iounmap(romsig);

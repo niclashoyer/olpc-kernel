@@ -1114,6 +1114,8 @@ static int jffs2_get_inode_nodes(struct jffs2_sb_info *c, struct jffs2_inode_inf
 	spin_unlock(&c->erase_completion_lock);
 	kfree(buf);
 
+	f->highest_version = rii->highest_version;
+
 	dbg_readinode("nodes of inode #%u were read, the highest version is %u, latest_mctime %u, mctime_ver %u.\n",
 		      f->inocache->ino, rii->highest_version, rii->latest_mctime,
 		      rii->mctime_ver);

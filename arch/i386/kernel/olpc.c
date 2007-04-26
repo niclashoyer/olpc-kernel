@@ -221,7 +221,6 @@ module_param(olpc_dcon_present, int, 0444);
 
 static int __init olpc_init(void)
 {
-	unsigned char val;
 	unsigned char *romsig;
 	char revision[10];
 

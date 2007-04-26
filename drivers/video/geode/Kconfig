@@ -30,15 +30,6 @@ config FB_GEODE_GX
 
 	  If unsure, say N.
 
-config FB_OLPC_DCON
-	tristate "One Laptop Per Child Display CONtroller support"
-	depends on OLPC
-	select I2C
-	---help---
-	  Add support fo the OLPC DCON controller.  This controller is only
-	  available on OLPC platforms.   Unless you have one of these
-	  platforms,you will want to say 'N'.
-
 config FB_GEODE_GX1
 	tristate "AMD Geode GX1 framebuffer support (EXPERIMENTAL)"
 	depends on FB && FB_GEODE && EXPERIMENTAL

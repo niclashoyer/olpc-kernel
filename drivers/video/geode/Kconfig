@@ -30,9 +30,9 @@ config FB_GEODE_GX
 
 	  If unsure, say N.
 
-config FB_GEODE_GX_DCON
+config FB_OLPC_DCON
 	tristate "One Laptop Per Child Display CONtroller support"
-	depends on FB_GEODE_GX
+	depends on OLPC
 	select I2C
 	---help---
 	  Add support fo the OLPC DCON controller.  This controller is only

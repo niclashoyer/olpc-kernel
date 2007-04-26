@@ -11,8 +11,6 @@ struct olpc_platform_t {
 	int ecver;
 };
 
-extern struct olpc_platform_t olpc_platform_info;
-
 #define OLPC_F_PRESENT 0x01
 #define OLPC_F_DCON    0x02
 #define OLPC_F_VSA     0x04
@@ -25,6 +23,17 @@ enum
 	OLPC_REV_B3,
 	OLPC_REV_UNKNOWN	/* this should always come last */
 };
+
+#ifndef CONFIG_OLPC
+
+static inline int machine_is_olpc(void) { return 0; }
+static inline int olpc_has_dcon(void) { return 0; }
+static inline int olpc_has_vsa(void) { return 0; }
+static inline int olpc_get_rev(void) { return OLPC_REV_UNKNOWN; }
+
+#else
+
+extern struct olpc_platform_t olpc_platform_info;
 
 static inline int
 machine_is_olpc(void)
@@ -49,6 +58,8 @@ olpc_get_rev(void)
 {
 	return olpc_platform_info.boardrev;
 }
+
+#endif
 
 /* EC functions */
 

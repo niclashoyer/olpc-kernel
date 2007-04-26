@@ -1638,9 +1638,9 @@ config FB_OLPC_DCON
 	depends on OLPC
 	select I2C
 	---help---
-	  Add support fo the OLPC DCON controller.  This controller is only
+	  Add support for the OLPC DCON controller.  This controller is only
 	  available on OLPC platforms.   Unless you have one of these
-	  platforms,you will want to say 'N'.
+	  platforms, you will want to say 'N'.
 
 config FB_VIRTUAL
 	tristate "Virtual Frame Buffer support (ONLY FOR TESTING!)"

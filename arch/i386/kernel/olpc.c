@@ -242,17 +242,23 @@ static int __init olpc_init(void)
 
 	pm_power_off = olpc_power_off;
 
-	/* Read the DCON present bit in the CMOS and set the flag accordingly */
-	val = CMOS_READ(OLPC_CMOS_DCON_OFFSET);
+	/* Get the platform revision */
+	platform_detect(revision, sizeof(revision));
 
-	if (olpc_dcon_present == -1)
-		olpc_dcon_present = (val & OLPC_CMOS_DCON_MASK);
+	/* If olpc_dcon_present isn't set by the command line, then
+	 * "detect" it
+	 */
+
+	if (olpc_dcon_present == -1) {
+		/* B1 and greater always has a DCON */
+
+		if (olpc_platform_info.boardrev >= OLPC_REV_B1 &&
+			olpc_platform_info.boardrev != OLPC_REV_UNKNOWN)
+			olpc_dcon_present = 1;
+	}
 
 	if (olpc_dcon_present)
 		olpc_platform_info.flags |= OLPC_F_DCON;
-
-	/* Get the platform revision */
-	platform_detect(revision, sizeof(revision));
 
 	/* Get the EC revision */
 	ec_detect();

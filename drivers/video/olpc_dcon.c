@@ -25,9 +25,9 @@
 #include <linux/ctype.h>
 #include <linux/reboot.h>
 #include <asm/tsc.h>
+#include <asm/olpc.h>
 
-#include "geodefb.h"
-#include "gxfb_dcon.h"
+#include "olpc_dcon.h"
 
 /* Module definitions */
 
@@ -75,9 +75,11 @@ static int dcon_switched;
 
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
+#ifdef CONFIG_FB_GEODE_GX
 extern int gxfb_powerdown(struct fb_info *info);
 extern int gxfb_pre_powerup(struct fb_info *info);
 extern int gxfb_powerup(struct fb_info *info);
+#endif
 
 static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
@@ -86,7 +88,7 @@ I2C_CLIENT_INSMOD;
 #define dcon_read(reg) i2c_smbus_read_word_data(dcon_client,reg)
 
 /* The current backlight value - this saves us some smbus traffic */
-static int gxfb_bl_val = -1;
+static int bl_val = -1;
 
 /* ===== API functions - these are called by a variety of users ==== */
 
@@ -100,10 +102,10 @@ static int dcon_get_backlight(void)
 	if (dcon_client == NULL)
 		return 0;
 
-	if (gxfb_bl_val == -1)
-		gxfb_bl_val = dcon_read(DCON_REG_BRIGHT) & 0x0F;
+	if (bl_val == -1)
+		bl_val = dcon_read(DCON_REG_BRIGHT) & 0x0F;
 
-	return gxfb_bl_val;
+	return bl_val;
 }
 
 static void dcon_set_backlight(int level)
@@ -111,11 +113,11 @@ static void dcon_set_backlight(int level)
 	if (dcon_client == NULL)
 		return;
 
-	if (gxfb_bl_val == (level & 0x0F))
+	if (bl_val == (level & 0x0F))
 		return;
 
-	gxfb_bl_val = level & 0x0F;
-	dcon_write(DCON_REG_BRIGHT, gxfb_bl_val);
+	bl_val = level & 0x0F;
+	dcon_write(DCON_REG_BRIGHT, bl_val);
 }
 
 /* Set the output type to either color or mono */
@@ -184,7 +186,10 @@ static int dcon_set_source(int arg)
 
 		/* FIXME:  Set the task uninterruptable for this bit? */
 		/* Prepare to turn on the graphics engine */
+
+#ifdef CONFIG_FB_GEODE_GX
 		gxfb_pre_powerup(fbinfo);
+#endif
 
 		/* Enable the scanline interrupt bit */
 		dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT);
@@ -196,15 +201,17 @@ static int dcon_set_source(int arg)
 		dcon_write(DCON_REG_MODE, dcon_disp_mode);
 
 		if (!dcon_switched) {
-			printk(KERN_ERR "dcon:  Timeout entering CPU mode\n");
+			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode\n");
 			return -1;
 		}
 
 		/* Turn on the graphics engine */
+#ifdef CONFIG_FB_GEODE_GX
 		gxfb_powerup(fbinfo);
+#endif
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
 
-		printk(KERN_INFO "dcon: The CPU has control\n");
+		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;
 	case DCON_SOURCE_DCON:
 	{
@@ -223,7 +230,7 @@ static int dcon_set_source(int arg)
 		set_current_state(TASK_RUNNING);
 
 		if (!dcon_switched) {
-			printk(KERN_ERR "dcon: Timeout entering DCON mode\n");
+			printk(KERN_ERR "olpc-dcon: Timeout entering DCON mode\n");
 
 			/* Set DCONLOAD back to CPU control */
 			outl(1 << 11, gpio_base + GPIOx_OUT_VAL);
@@ -231,8 +238,10 @@ static int dcon_set_source(int arg)
 		}
 
 		/* Turn off the graphics engine completely */
+#ifdef CONFIG_FB_GEODE_GX
 		gxfb_powerdown(fbinfo);
-		printk(KERN_INFO "dcon: The DCON has control\n");
+#endif
+		printk(KERN_INFO "olpc-dcon: The DCON has control\n");
 		break;
 	}
 	default:
@@ -469,14 +478,33 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	uint16_t ver;
 	int rc, i;
 
+	if (!olpc_has_dcon()) {
+		printk("olpc-dcon:  No DCON is attached.\n");
+		return -ENODEV;
+	}
+
+#ifdef CONFIG_FB_GEODE_GX
 	dev = pci_get_device(PCI_VENDOR_ID_NS, PCI_DEVICE_ID_NS_GX_VIDEO, NULL);
-	if (!dev || (fbinfo = pci_get_drvdata(dev)) == NULL) {
-		printk(KERN_ERR "dcon:  Couldn't find the GX GPU device\n");
+	if (dev)
+		fbinfo = pci_get_drvdata(dev);
+#endif
+
+#ifdef CONFIG_FB_GEODE_LX
+	if (!fbinfo) {
+		dev = pci_get_device(PCI_VENDOR_ID_AMD,
+					PCI_DEVICE_ID_AMD_LX_VIDEO, NULL);
+		if (dev)
+			fbinfo = pci_get_drvdata(dev);
+	}
+#endif
+
+	if (!fbinfo) {
+		printk(KERN_ERR "dcon:  Couldn't find a Geode GPU device\n");
 		return -ENXIO;
 	}
 
 	if (adap->id != I2C_HW_SMBUS_SCX200) {
-		printk(KERN_ERR "gxfb-dcon: Invalid I2C bus (%d not %d)\n",
+		printk(KERN_ERR "olpc-dcon: Invalid I2C bus (%d not %d)\n",
 		       adap->id, I2C_HW_SMBUS_SCX200);
 		return -ENXIO;
 	}
@@ -485,26 +513,26 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	if (client == NULL)
 		return -ENOMEM;
 
-	strncpy(client->name, "DCON", I2C_NAME_SIZE);
+	strncpy(client->name, "OLPC-DCON", I2C_NAME_SIZE);
 	client->addr = addr;
 	client->adapter = adap;
 	client->driver = &dcon_driver;
 
 	if ((rc = i2c_attach_client(client)) != 0) {
-		printk(KERN_ERR "gxfb-dcon: Unable to attach the I2C client.\n");
+		printk(KERN_ERR "olpc-dcon: Unable to attach the I2C client.\n");
 		goto eclient;
 	}
 
 	ver = i2c_smbus_read_word_data(client, DCON_REG_ID);
 
 	if ((ver >> 8) != 0xDC) {
-		printk(KERN_ERR "gxfb-dcon: DCON ID not 0xDCxx: 0x%04x instead.\n", ver);
+		printk(KERN_ERR "olpc-dcon: DCON ID not 0xDCxx: 0x%04x instead.\n", ver);
 		rc = -ENXIO;
 		goto ei2c;
 	}
 
 	if ((rc = dcon_request_irq())) {
-		printk(KERN_ERR "gxfb-dcon: Unable to grab IRQ.\n");
+		printk(KERN_ERR "olpc-dcon: Unable to grab IRQ.\n");
 		goto ei2c;
 	}
 
@@ -575,7 +603,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		backlight_update_status(dcon_bl_dev);
 	}
 
-	printk(KERN_INFO "gxfb-dcon: Discovered DCON version %x\n", ver & 0xFF);
+	printk(KERN_INFO "olpc-dcon: Discovered DCON version %x\n", ver & 0xFF);
 
 	return 0;
 
@@ -599,7 +627,7 @@ static int dcon_attach(struct i2c_adapter *adap)
 	ret = i2c_probe(adap, &addr_data, dcon_probe);
 
 	if (dcon_client == NULL)
-		printk(KERN_ERR "gxfb-dcon: No DCON found on SMBus\n");
+		printk(KERN_ERR "olpc-dcon: No DCON found on SMBus\n");
 
 	return ret;
 }
@@ -632,7 +660,7 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 
 	switch (status & 3) {
 	case 3:
-		printk(KERN_DEBUG "gxfb-dcon: DCONLOAD_MISSED interrupt\n");
+		printk(KERN_DEBUG "olpc-dcon: DCONLOAD_MISSED interrupt\n");
 		break;
 	case 2:	/* switch to DCON mode */
 	case 1: /* switch to CPU mode */
@@ -640,7 +668,7 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 		wake_up(&dcon_wait_queue);
 		break;
 	case 0:
-		printk(KERN_DEBUG "gxfb-dcon: scanline interrupt w/CPU\n");
+		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
 	}
 
 	return IRQ_HANDLED;
@@ -659,7 +687,7 @@ static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void
 
 static struct i2c_driver dcon_driver = {
 	.driver = {
-		.name	= "DCON",
+		.name	= "OLPC-DCON",
 	},
 	.id = I2C_DRIVERID_DCON,
 	.attach_adapter = dcon_attach,
@@ -671,20 +699,20 @@ static struct notifier_block dcon_nb = {
 	.priority = -1,
 };
 
-static int __init gxfb_dcon_init(void)
+static int __init olpc_dcon_init(void)
 {
 	i2c_add_driver(&dcon_driver);
 	register_reboot_notifier(&dcon_nb);
 	return 0;
 }
 
-static void __exit gxfb_dcon_exit(void)
+static void __exit olpc_dcon_exit(void)
 {
 	unregister_reboot_notifier(&dcon_nb);
 	i2c_del_driver(&dcon_driver);
 }
 
-module_init(gxfb_dcon_init);
-module_exit(gxfb_dcon_exit);
+module_init(olpc_dcon_init);
+module_exit(olpc_dcon_exit);
 
 MODULE_LICENSE("GPL");

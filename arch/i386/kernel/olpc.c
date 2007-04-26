@@ -251,9 +251,8 @@ static int __init olpc_init(void)
 
 	if (olpc_dcon_present == -1) {
 		/* B1 and greater always has a DCON */
-
 		if (olpc_platform_info.boardrev >= OLPC_REV_B1 &&
-			olpc_platform_info.boardrev != OLPC_REV_UNKNOWN)
+				olpc_platform_info.boardrev < OLPC_REV_UNKNOWN)
 			olpc_dcon_present = 1;
 	}
 

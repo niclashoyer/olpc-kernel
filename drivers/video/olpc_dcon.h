@@ -1,5 +1,5 @@
-#ifndef GXFB_DCON_H_
-#define GXFB_DCON_H_
+#ifndef OLPC_DCON_H_
+#define OLPC_DCON_H_
 
 /* DCON registers */
 

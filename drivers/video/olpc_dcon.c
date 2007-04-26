@@ -499,7 +499,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 #endif
 
 	if (!fbinfo) {
-		printk(KERN_ERR "dcon:  Couldn't find a Geode GPU device\n");
+		printk(KERN_ERR "olpc-dcon:  Couldn't find a Geode GPU device\n");
 		return -ENXIO;
 	}
 

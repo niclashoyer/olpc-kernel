@@ -55,7 +55,6 @@ static struct backlight_device *dcon_bl_dev;
 /* Base address of the GPIO registers */
 static unsigned long gpio_base;
 
-/* fbinfo from the GX framebuffer driver */
 static struct fb_info *fbinfo;
 
 /* Current source */
@@ -74,12 +73,6 @@ static unsigned short dcon_disp_mode;
 static int dcon_switched;
 
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
-
-#ifdef CONFIG_FB_GEODE_GX
-extern int gxfb_powerdown(struct fb_info *info);
-extern int gxfb_pre_powerup(struct fb_info *info);
-extern int gxfb_powerup(struct fb_info *info);
-#endif
 
 static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
@@ -187,9 +180,7 @@ static int dcon_set_source(int arg)
 		/* FIXME:  Set the task uninterruptable for this bit? */
 		/* Prepare to turn on the graphics engine */
 
-#ifdef CONFIG_FB_GEODE_GX
-		gxfb_pre_powerup(fbinfo);
-#endif
+		fb_powerup(fbinfo);
 
 		/* Enable the scanline interrupt bit */
 		dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT);
@@ -205,10 +196,6 @@ static int dcon_set_source(int arg)
 			return -1;
 		}
 
-		/* Turn on the graphics engine */
-#ifdef CONFIG_FB_GEODE_GX
-		gxfb_powerup(fbinfo);
-#endif
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
@@ -238,9 +225,8 @@ static int dcon_set_source(int arg)
 		}
 
 		/* Turn off the graphics engine completely */
-#ifdef CONFIG_FB_GEODE_GX
-		gxfb_powerdown(fbinfo);
-#endif
+		fb_powerdown(fbinfo);
+
 		printk(KERN_INFO "olpc-dcon: The DCON has control\n");
 		break;
 	}
@@ -474,7 +460,6 @@ static int dcon_request_irq(void)
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 {
 	struct i2c_client *client;
-	struct pci_dev *dev;
 	uint16_t ver;
 	int rc, i;
 
@@ -483,25 +468,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		return -ENODEV;
 	}
 
-#ifdef CONFIG_FB_GEODE_GX
-	dev = pci_get_device(PCI_VENDOR_ID_NS, PCI_DEVICE_ID_NS_GX_VIDEO, NULL);
-	if (dev)
-		fbinfo = pci_get_drvdata(dev);
-#endif
-
-#ifdef CONFIG_FB_GEODE_LX
-	if (!fbinfo) {
-		dev = pci_get_device(PCI_VENDOR_ID_AMD,
-					PCI_DEVICE_ID_AMD_LX_VIDEO, NULL);
-		if (dev)
-			fbinfo = pci_get_drvdata(dev);
-	}
-#endif
-
-	if (!fbinfo) {
-		printk(KERN_ERR "olpc-dcon:  Couldn't find a Geode GPU device\n");
-		return -ENXIO;
-	}
+	if (num_registered_fb >= 1)
+		fbinfo = registered_fb[0];
 
 	if (adap->id != I2C_HW_SMBUS_SCX200) {
 		printk(KERN_ERR "olpc-dcon: Invalid I2C bus (%d not %d)\n",

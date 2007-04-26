@@ -372,7 +372,6 @@ int gxfb_powerdown(struct fb_info *info) {
 	writel(gx_pm_regs[VC_DCFG] & ~0x0F, par->vid_regs + GX_DCFG);
 
 	/* Turn off the flat panel unless we are attached to a DCON */
-
 	if (!olpc_has_dcon()) {
 		gx_pm_regs[VC_FP_PM] = readl(par->vid_regs + GX_FP_PM);
 		writel(gx_pm_regs[VC_FP_PM] & ~GX_FP_PM_P,
@@ -408,6 +407,7 @@ int gxfb_powerup(struct fb_info *info)
 
 	val = readl(par->vid_regs + GX_FP_PM);
 
+	/* power up the panel if it needs it; we don't always power it down */
 	if (!(val & 0x09)) {
 		writel(gx_pm_regs[VC_FP_PM], par->vid_regs + GX_FP_PM);
 		msleep(64);

@@ -744,8 +744,11 @@ fb_powerup(struct fb_info *info)
 	if (info->fbops->fb_powerup)
 		ret = info->fbops->fb_powerup(info);
 
-	if (!ret)
+	if (!ret) {
+		acquire_console_sem();
 		fb_set_suspend(info, 0);
+		release_console_sem();
+	}
 
 	return ret;
 }
@@ -759,15 +762,20 @@ fb_powerdown(struct fb_info *info)
 		return 0;
 
 	/* Tell everybody that the fbdev is going down */
+	acquire_console_sem();
 	fb_set_suspend(info, 1);
+	release_console_sem();
 
 	if (info->fbops->fb_powerdown)
 		ret = info->fbops->fb_powerdown(info);
 
 	/* If the power down failed, then un-notify */
 
-	if (ret)
+	if (ret) {
+		acquire_console_sem();
 		fb_set_suspend(info, 0);
+		release_console_sem();
+	}
 
 	return ret;
 }

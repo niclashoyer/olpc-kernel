@@ -113,7 +113,7 @@ static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata =
 	.private_value = 0
 };
 
-int __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97)
+int __init olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97)
 {
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
@@ -124,7 +124,7 @@ int __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97)
 		ac97.scaps |= AC97_SCAP_INV_EAPD;
 }
 
-int __devinit olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97)
+int __init olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97)
 {
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())

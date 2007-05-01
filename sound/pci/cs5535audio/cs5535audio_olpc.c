@@ -117,7 +117,7 @@ int __init olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97)
 {
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
-		return -1;
+		return 0;
 
 	/* If on an OLPC B3 or higher, invert EAPD. */
 	if (olpc_get_rev() >= OLPC_REV_B3)
@@ -128,7 +128,7 @@ int __init olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97)
 {
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
-		return -1;
+		return 0;
 
 	/* setup callback for mixer control that does analog input mode */	
 	return snd_ctl_add(card, snd_ctl_new1(&snd_cs5535audio_controls, 

@@ -1219,14 +1219,14 @@ config SCx200HR_TIMER
 	  other workaround is idle=poll boot option.
 
 config GEODE_MFGPT_TIMER
-	tristate "Geode MFGPT Clock Event Source"
-	depends on MGEODE_LX && GENERIC_TIME
+	tristate "Geode Multi-Function General Purpose Timer (mfgpt) Support"
+	depends on MGEODE_LX && GENERIC_TIME && GENERIC_CLOCKEVENTS
 	default y
 	help
-	  This driver offers a clock event source based on the MFGPT
-	  timer in the CS5535 and CS5536 companion chip which has a 
-	  much better resolution and maximum interval then the PIT 
-	  which makes it attractive for dynamic ticks.
+	  This driver provides a clock event source based on the MFGPT
+	  timer(s) in the CS5535 and CS5536 companion chip for the geode.
+	  MFGPTs have a better resolution and max interval than the
+	  generic PIT, and are suitable for use as high-res timers.
 
 config K8_NB
 	def_bool y

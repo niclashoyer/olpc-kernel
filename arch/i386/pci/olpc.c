@@ -70,7 +70,7 @@ static const u32 lxfb_hdr[] = {  /* dev 1 function 1 - devfn = 9 */
   0x20811022 ,  0x2200003 ,  0x3000000 ,        0x0 , /* AMD Vendor ID */
   0xfd000000 , 0xfe000000 , 0xfe004000 , 0xfe008000 , /* FB, GP, VG, DF */
   0xfe00c000 ,        0x0 ,        0x0 ,   0x30100b , /* VIP */
-         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+         0x0 ,        0x0 ,        0x0 ,      0x10e , /* INTA, IRQ14 for graphics accel */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,
        0x3d0 ,      0x3c0 ,    0xa0000 ,        0x0 , /* VG IO, VG IO, EGA FB, MONO FB */
          0x0 ,        0x0 ,        0x0 ,        0x0 ,

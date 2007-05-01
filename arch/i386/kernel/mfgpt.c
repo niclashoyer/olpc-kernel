@@ -41,7 +41,7 @@
 
 #include "do_timer.h"
 
-#define MFGPT_MAX_TIMERS 7
+#define MFGPT_MAX_TIMERS 8
 
 #define F_AVAIL    0x01
 

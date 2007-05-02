@@ -113,7 +113,7 @@ static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata =
 	.private_value = 0
 };
 
-void __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97)
+void __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97)
 {
 	int rev;
 

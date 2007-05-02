@@ -165,7 +165,7 @@ static int __devinit snd_cs5535audio_mixer(struct cs5535audio *cs5535au)
 	ac97.pci = cs5535au->pci;
 
 	/* olpc_prequirks is dummied out if not olpc */
-	olpc_prequirks(card, cs5535au->ac97);
+	olpc_prequirks(card, &ac97);
 
 	if ((err = snd_ac97_mixer(pbus, &ac97, &cs5535au->ac97)) < 0) {
 		snd_printk(KERN_ERR "mixer failed\n");

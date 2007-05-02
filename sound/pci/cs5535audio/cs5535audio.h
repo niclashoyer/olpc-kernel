@@ -132,7 +132,7 @@ int snd_cs5535audio_resume(struct pci_dev *pci);
 #endif
 
 #ifdef CONFIG_OLPC
-void olpc_prequirks(struct snd_card *card, struct snd_ac97 *ac97) __devinit;
+void olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97) __devinit;
 int olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97) __devinit;
 #else
 #define olpc_prequirks(arg,arg2)	do {} while (0)

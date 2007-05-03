@@ -51,7 +51,7 @@ static ssize_t power_supply_show_property(struct device *dev,
 	};
 	ssize_t ret;
 	struct power_supply *psy = dev_get_drvdata(dev);
-	const off_t off = attr - power_supply_attrs;
+	const ptrdiff_t off = attr - power_supply_attrs;
 	union power_supply_propval value;
 
 	ret = psy->get_property(psy, off, &value);

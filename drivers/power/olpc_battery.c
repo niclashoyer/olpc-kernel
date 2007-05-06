@@ -1,5 +1,5 @@
 /*
- * Battery driver for One Laptop Per Child ($100 laptop) board.
+ * Battery driver for One Laptop Per Child board.
  *
  *	Copyright © 2006  David Woodhouse <dwmw2@infradead.org>
  *

@@ -12,6 +12,8 @@
 #include <linux/err.h>
 #include <linux/platform_device.h>
 #include <linux/power_supply.h>
+#include <linux/jiffies.h>
+#include <linux/sched.h>
 #include <asm/io.h>
 
 #define wBAT_VOLTAGE     0xf900  /* *9.76/32,    mV   */

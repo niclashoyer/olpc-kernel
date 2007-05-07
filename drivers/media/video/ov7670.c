@@ -365,6 +365,7 @@ static struct regval_list ov7670_fmt_rgb565[] = {
 	{ 0x53, 0xa7 }, 	/* "matrix coefficient 5" */
 	{ 0x54, 0xe4 }, 	/* "matrix coefficient 6" */
 	{ REG_COM13, COM13_GAMMA|COM13_UVSAT },
+	{ REG_CLKRC, 0x1 },     /* bug workaround: rewrite clock register */
 	{ 0xff, 0xff },
 };
 
@@ -722,9 +723,6 @@ static int ov7670_s_fmt(struct i2c_client *c, struct v4l2_format *fmt)
 	ret = ov7670_try_fmt(c, fmt, &ovfmt, &wsize);
 	if (ret)
 		return ret;
-	ret = ov7670_read(c, REG_CLKRC, &clkrc);
-	if (ret)
-		return ret;
 	/*
 	 * COM7 is a pain in the ass, it doesn't like to be read then
 	 * quickly written afterward.  But we have everything we need
@@ -744,12 +742,6 @@ static int ov7670_s_fmt(struct i2c_client *c, struct v4l2_format *fmt)
 	if (wsize->regs)
 		ret = ov7670_write_array(c, wsize->regs);
 	info->fmt = ovfmt;
-	/*
-	 * HACK: the 7670 occasionally does weird things in rgb565 unless
-	 * one strokes it in just the right way by rewriting CLKRC.
-	 */
-	if (ret == 0)
-		ret = ov7670_write(c, REG_CLKRC, clkrc);
 	return ret;
 }
 

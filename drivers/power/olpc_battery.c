@@ -22,17 +22,17 @@
 #define wAMB_TEMP        0xf908  /* *256/1000,   °C  */
 #define SOC              0xf910  /* percentage        */
 #define sMBAT_STATUS     0xfaa4
-#define	sBAT_PRESENT          1
-#define	sBAT_FULL             2
-#define	sBAT_DESTROY          4  /* what is this exactly? */
-#define	sBAT_LOW             32
-#define	sBAT_DISCHG          64
+#define sBAT_PRESENT          1
+#define sBAT_FULL             2
+#define sBAT_DESTROY          4  /* what is this exactly? */
+#define sBAT_LOW             32
+#define sBAT_DISCHG          64
 #define sMCHARGE_STATUS  0xfaa5
-#define	sBAT_CHARGE           1
-#define	sBAT_OVERTEMP         4
-#define	sBAT_NiMH             8
+#define sBAT_CHARGE           1
+#define sBAT_OVERTEMP         4
+#define sBAT_NiMH             8
 #define sPOWER_FLAG      0xfa40
-#define	ADAPTER_IN            1
+#define ADAPTER_IN            1
 
 /*********************************************************************
  *		EC locking and access

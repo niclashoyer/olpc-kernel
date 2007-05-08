@@ -555,5 +555,6 @@ source "drivers/net/wireless/hostap/Kconfig"
 source "drivers/net/wireless/bcm43xx/Kconfig"
 source "drivers/net/wireless/zd1211rw/Kconfig"
 source "drivers/net/wireless/adm8211/Kconfig"
+source "drivers/net/wireless/tiacx/Kconfig"
 
 endmenu

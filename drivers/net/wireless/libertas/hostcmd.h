@@ -110,11 +110,6 @@ struct WLAN_802_11_SSID {
 	u8 ssid[IW_ESSID_MAX_SIZE];
 };
 
-struct WPA_SUPPLICANT {
-	u8 wpa_ie[256];
-	u8 wpa_ie_len;
-};
-
 /* wlan_offset_value */
 struct wlan_offset_value {
 	u32 offset;
@@ -607,25 +602,30 @@ struct cmd_ds_bt_access {
 struct cmd_ds_fwt_access {
 	u16 action;
 	u32 id;
+	u8 valid;
 	u8 da[ETH_ALEN];
 	u8 dir;
 	u8 ra[ETH_ALEN];
 	u32 ssn;
 	u32 dsn;
 	u32 metric;
+	u8 rate;
 	u8 hopcount;
 	u8 ttl;
 	u32 expiration;
 	u8 sleepmode;
 	u32 snr;
 	u32 references;
+	u8 prec[ETH_ALEN];
 } __attribute__ ((packed));
 
-#define MESH_STATS_NUM 7
 struct cmd_ds_mesh_access {
 	u16 action;
-	u32 data[MESH_STATS_NUM + 1];	/* last position reserved */
+	u32 data[32];	/* last position reserved */
 } __attribute__ ((packed));
+
+/* Number of stats counters returned by the firmware */
+#define MESH_STATS_NUM 8
 
 struct cmd_ds_command {
 	/* command header */

@@ -742,7 +742,7 @@ void put_bus(struct bus_type * bus)
 
 struct bus_type * find_bus(char * name)
 {
-	struct kobject * k = kset_find_obj(&bus_subsys.kset, name);
+	struct kobject * k = kset_find_obj(&bus_subsys, name);
 	return k ? to_bus(k) : NULL;
 }
 EXPORT_SYMBOL_GPL(find_bus);

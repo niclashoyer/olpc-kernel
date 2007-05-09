@@ -44,7 +44,6 @@ do { if ((libertas_debug & (grp)) == (grp)) \
   printk(KERN_DEBUG DRV_NAME "%s: " fmt, \
          in_interrupt() ? " (INT)" : "", ## args); } while (0)
 #else
-#warning empty
 #define LBS_DEB_LL(grp, fmt, args...) do {} while (0)
 #endif
 

@@ -132,21 +132,53 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 	return 0;
 }
 
- void olpc_fixup_wakeup(void)
- {
-       u32 base, hi, lo;
-       u16 val;
+/* This is a catchall function for operations that just don't belong
+ * anywhere else.  Later we will evaluate if these belong in the
+ * individual device drivers or the firmware.
+ * If you add something to this function, please explain yourself with
+ * a comment.
+ */
 
-       outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
+extern void gxfb_flatpanel_control(int state);
 
- //    base = geode_mfgpt_base();
- //    val = inw(0x1806);
- //    outw(val & ~0x8000, 0x1806);
+void olpc_fixup_wakeup(void)
+{
+	u32 base, hi, lo;
+	u16 val;
 
-       hi = 0;
-       lo = 0xFF;
-       wrmsr(0x51400028, lo, hi);
- }
+	/* This clears any pending events from the status register -
+	 * the firmware also does this, but its possible that it tries
+	 * it too early before the key has a chance to debounce
+	 */
+
+	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
+
+	/* Enable the flatpanel sequencing as early as possible, because
+	   it takes ~64ms to resume.  This probably belongs in the firmware */
+
+	gxfb_flatpanel_control(1);
+
+	/* This handles resuming the MFGPT timer tick - this belongs
+	 * with the MFGPT code, but that is awaiting the
+	 * multiple-drivers-per-pci-device code, so we set the tick
+	 * up here
+	 */
+
+	/* OFW restores the value, but enables the timer, which may be 
+	 * bad - we disable the timer until the timekeeper code re-enables
+	 * it correctly
+	 */
+
+#ifdef NOTUSED
+	base = geode_mfgpt_base();
+	val = inw(0x1806);
+	outw(val & ~0x8000, 0x1806);
+
+	hi = 0;
+	lo = 0xFF;
+	wrmsr(0x51400028, lo, hi);
+#endif
+}
 
 
 int asmlinkage

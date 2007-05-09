@@ -619,6 +619,30 @@ static int dcon_detach(struct i2c_client *client)
 	return rc;
 }
 
+
+#ifdef CONFIG_PM
+static int dcon_suspend(struct i2c_client *client, pm_message_t state)
+{
+	if (dcon_sleep_val != DCON_ACTIVE)
+		return 0;
+
+	/* Set up the DCON to have the source */
+	dcon_set_source(DCON_SOURCE_DCON);
+
+	return 0;
+}
+
+static int dcon_resume(struct i2c_client *client)
+{
+	if (dcon_sleep_val != DCON_ACTIVE)
+		return 0;
+
+	dcon_set_source(DCON_SOURCE_CPU);
+	return 0;
+}
+
+#endif
+
 static irqreturn_t dcon_interrupt(int irq, void *id)
 {
 	int status = inl(gpio_base + GPIOx_READ_BACK) >> 5;
@@ -660,6 +684,10 @@ static struct i2c_driver dcon_driver = {
 	.id = I2C_DRIVERID_DCON,
 	.attach_adapter = dcon_attach,
 	.detach_client = dcon_detach,
+#ifdef CONFIG_PM
+	.suspend = dcon_suspend,
+	.resume = dcon_resume,
+#endif
 };
 
 static struct notifier_block dcon_nb = {

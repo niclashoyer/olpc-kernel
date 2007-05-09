@@ -67,7 +67,9 @@ static int suspend_prepare(suspend_state_t state)
 	if (!pm_ops || !pm_ops->enter)
 		return -EPERM;
 
+#ifndef CONFIG_OLPC_PM
 	pm_prepare_console();
+#endif
 
 	if (freeze_processes()) {
 		error = -EAGAIN;

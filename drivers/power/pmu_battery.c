@@ -50,7 +50,7 @@ static enum power_supply_property pmu_ac_props[] = {
 
 static struct power_supply pmu_ac = {
 	.name = "pmu-ac",
-	.type = POWER_SUPPLY_TYPE_AC,
+	.type = POWER_SUPPLY_TYPE_MAINS,
 	.properties = pmu_ac_props,
 	.num_properties = ARRAY_SIZE(pmu_ac_props),
 	.get_property = pmu_get_ac_prop,

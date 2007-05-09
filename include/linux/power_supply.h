@@ -95,7 +95,7 @@ enum power_supply_property {
 enum power_supply_type {
 	POWER_SUPPLY_TYPE_BATTERY = 0,
 	POWER_SUPPLY_TYPE_UPS,
-	POWER_SUPPLY_TYPE_AC,
+	POWER_SUPPLY_TYPE_MAINS,
 	POWER_SUPPLY_TYPE_USB,
 };
 

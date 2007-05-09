@@ -119,7 +119,7 @@ static struct device_attribute power_supply_attrs[] = {
 static ssize_t power_supply_show_static_attrs(struct device *dev,
                                               struct device_attribute *attr,
                                               char *buf) {
-	static char *type_text[] = { "Battery", "UPS", "AC", "USB" };
+	static char *type_text[] = { "Battery", "UPS", "Mains", "USB" };
 	struct power_supply *psy = dev_get_drvdata(dev);
 
 	return sprintf(buf, "%s\n", type_text[psy->type]);

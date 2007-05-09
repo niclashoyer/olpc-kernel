@@ -39,7 +39,7 @@ static int pda_power_get_property(struct power_supply *psy,
 {
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
-		if (psy->type == POWER_SUPPLY_TYPE_AC)
+		if (psy->type == POWER_SUPPLY_TYPE_MAINS)
 			val->intval = pdata->is_ac_online ?
 			              pdata->is_ac_online() : 0;
 		else
@@ -64,7 +64,7 @@ static char *pda_power_supplied_to[] = {
 static struct power_supply pda_power_supplies[] = {
 	{
 		.name = "ac",
-		.type = POWER_SUPPLY_TYPE_AC,
+		.type = POWER_SUPPLY_TYPE_MAINS,
 		.supplied_to = pda_power_supplied_to,
 		.num_supplicants = ARRAY_SIZE(pda_power_supplied_to),
 		.properties = pda_power_props,

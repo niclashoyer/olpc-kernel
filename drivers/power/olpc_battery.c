@@ -109,7 +109,7 @@ static enum power_supply_property olpc_ac_props[] = {
 
 static struct power_supply olpc_ac = {
 	.name = "olpc-ac",
-	.type = POWER_SUPPLY_TYPE_AC,
+	.type = POWER_SUPPLY_TYPE_MAINS,
 	.properties = olpc_ac_props,
 	.num_properties = ARRAY_SIZE(olpc_ac_props),
 	.get_property = olpc_ac_get_prop,

@@ -13,10 +13,6 @@
 #include <linux/power_supply.h>
 #include <linux/apm-emulation.h>
 
-#ifdef current
-#undef current /* it expands to get_current() */
-#endif
-
 #define PSY_PROP(psy, prop, val) psy->get_property(psy, \
                          POWER_SUPPLY_PROP_##prop, val)
 
@@ -59,7 +55,7 @@ static void find_main_battery(void)
 static int calculate_time(int status)
 {
 	union power_supply_propval charge_full, charge_empty;
-	union power_supply_propval charge, current;
+	union power_supply_propval charge, I;
 
 	if (MPSY_PROP(CHARGE_FULL, &charge_full)) {
 		/* if battery can't report this property, use design value */
@@ -79,18 +75,18 @@ static int calculate_time(int status)
 			return -1;
 	}
 
-	if (MPSY_PROP(CURRENT_AVG, &current)) {
+	if (MPSY_PROP(CURRENT_AVG, &I)) {
 		/* if battery can't report average value, use momentary */
-		if (MPSY_PROP(CURRENT_NOW, &current))
+		if (MPSY_PROP(CURRENT_NOW, &I))
 			return -1;
 	}
 
 	if (status == POWER_SUPPLY_STATUS_CHARGING)
 		return ((charge.intval - charge_full.intval) * 60L) /
-		       current.intval;
+		       I.intval;
 	else
 		return -((charge.intval - charge_empty.intval) * 60L) /
-		        current.intval;
+		        I.intval;
 }
 
 static int calculate_capacity(int using_charge)

@@ -1,5 +1,5 @@
-/** 
-  * This file contains the initialization for FW and HW 
+/**
+  * This file contains the initialization for FW and HW
   */
 #include <linux/firmware.h>
 
@@ -55,11 +55,11 @@ static int check_fwfile_format(u8 *data, u32 totlen)
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function downloads firmware image, gets
  *  HW spec from firmware and set basic parameters to
  *  firmware.
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   0 or -1
  */
@@ -230,7 +230,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	adapter->needtowakeup = 0;
 	adapter->locallisteninterval = 0;	/* default value in firmware will be used */
 
-	adapter->datarate = 0;	// Initially indicate the rate as auto 
+	adapter->datarate = 0;	// Initially indicate the rate as auto
 
 	adapter->adhoc_grate_enabled = 0;
 
@@ -306,7 +306,7 @@ void libertas_free_adapter(wlan_private * priv)
 	priv->adapter = NULL;
 }
 
-/** 
+/**
  *  This function handles the timeout of command sending.
  *  It will re-send the same command again.
  */

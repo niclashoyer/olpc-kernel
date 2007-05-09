@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains definition for IOCTL call.
   */
 #ifndef	_WLAN_WEXT_H_

@@ -73,7 +73,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 		u16 cap;
 
 		memcpy(&cap, &iter_bss->cap, sizeof(cap));
-		pos += snprintf(buf+pos, len-pos, 
+		pos += snprintf(buf+pos, len-pos,
 			"%02u| %03d | %03ld | " MAC_FMT " |",
 			numscansdone, iter_bss->channel, iter_bss->rssi,
 			MAC_ARG(iter_bss->bssid));
@@ -91,7 +91,7 @@ static ssize_t libertas_getscantable(struct file *file, char __user *userbuf,
 	mutex_unlock(&priv->adapter->lock);
 
 	res = simple_read_from_buffer(userbuf, count, ppos, buf, pos);
-	
+
 	free_page(addr);
 	return res;
 }
@@ -133,7 +133,7 @@ static ssize_t libertas_sleepparams_write(struct file *file,
 
 	if (!res)
 		res = count;
-	else 
+	else
 		res = -EINVAL;
 
 out_unlock:
@@ -243,7 +243,7 @@ static void libertas_parse_bssid(char *buf, size_t count,
 {
 	char *hold;
 	unsigned int mac[ETH_ALEN];
-	
+
 	hold = strstr(buf, "bssid=");
 	if (!hold)
 		return;
@@ -270,7 +270,7 @@ static void libertas_parse_ssid(char *buf, size_t count,
 	strncpy(scan_cfg->ssid, hold, size);
 
 	return;
-}	
+}
 
 static int libertas_parse_clear(char *buf, size_t count, const char *tag)
 {
@@ -338,11 +338,11 @@ static void libertas_parse_type(char *buf, size_t count,
 		return;
 
 	scan_cfg->bsstype = val;
-	
+
 	return;
 }
 
-static ssize_t libertas_setuserscan(struct file *file, 
+static ssize_t libertas_setuserscan(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -376,7 +376,7 @@ static ssize_t libertas_setuserscan(struct file *file,
 	libertas_parse_type(buf, count, scan_cfg);
 
 	wlan_scan_networks(priv, scan_cfg, 1);
-	wait_event_interruptible(priv->adapter->cmd_pending, 
+	wait_event_interruptible(priv->adapter->cmd_pending,
 			   	 !priv->adapter->nr_cmd_pending);
 
 	memset(&wrqu, 0x00, sizeof(union iwreq_data));
@@ -531,7 +531,7 @@ static u16 libertas_get_events_bitmap(wlan_private *priv)
 	return event_bitmap;
 }
 
-static ssize_t libertas_lowrssi_write(struct file *file, 
+static ssize_t libertas_lowrssi_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -685,7 +685,7 @@ static ssize_t libertas_lowsnr_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t libertas_lowsnr_write(struct file *file, 
+static ssize_t libertas_lowsnr_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -838,7 +838,7 @@ static ssize_t libertas_failcount_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t libertas_failcount_write(struct file *file, 
+static ssize_t libertas_failcount_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -990,7 +990,7 @@ static ssize_t libertas_bcnmiss_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t libertas_bcnmiss_write(struct file *file, 
+static ssize_t libertas_bcnmiss_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1142,7 +1142,7 @@ static ssize_t libertas_highrssi_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t libertas_highrssi_write(struct file *file, 
+static ssize_t libertas_highrssi_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1293,7 +1293,7 @@ static ssize_t libertas_highsnr_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-static ssize_t libertas_highsnr_write(struct file *file, 
+static ssize_t libertas_highsnr_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1399,7 +1399,7 @@ static ssize_t libertas_rdmac_read(struct file *file, char __user *userbuf,
 	return ret;
 }
 
-static ssize_t libertas_rdmac_write(struct file *file, 
+static ssize_t libertas_rdmac_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1420,7 +1420,7 @@ out_unlock:
 	return res;
 }
 
-static ssize_t libertas_wrmac_write(struct file *file, 
+static ssize_t libertas_wrmac_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1483,7 +1483,7 @@ static ssize_t libertas_rdbbp_read(struct file *file, char __user *userbuf,
 	return ret;
 }
 
-static ssize_t libertas_rdbbp_write(struct file *file, 
+static ssize_t libertas_rdbbp_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1504,7 +1504,7 @@ out_unlock:
 	return res;
 }
 
-static ssize_t libertas_wrbbp_write(struct file *file, 
+static ssize_t libertas_wrbbp_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1567,7 +1567,7 @@ static ssize_t libertas_rdrf_read(struct file *file, char __user *userbuf,
 	return ret;
 }
 
-static ssize_t libertas_rdrf_write(struct file *file, 
+static ssize_t libertas_rdrf_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1588,7 +1588,7 @@ out_unlock:
 	return res;
 }
 
-static ssize_t libertas_wrrf_write(struct file *file, 
+static ssize_t libertas_wrrf_write(struct file *file,
 				    const char __user *userbuf,
 				    size_t count, loff_t *ppos)
 {
@@ -1639,7 +1639,7 @@ struct libertas_debugfs_files {
 
 static struct libertas_debugfs_files debugfs_files[] = {
 	{ "info", 0444, FOPS(libertas_dev_info, write_file_dummy), },
-	{ "getscantable", 0444, FOPS(libertas_getscantable, 
+	{ "getscantable", 0444, FOPS(libertas_getscantable,
 					write_file_dummy), },
 	{ "sleepparams", 0644, FOPS(libertas_sleepparams_read,
 				libertas_sleepparams_write), },
@@ -1731,7 +1731,7 @@ void libertas_debugfs_init_one(wlan_private *priv, struct net_device *dev)
 							     priv,
 							     &files->fops);
 	}
-	
+
 #ifdef PROC_DEBUG
 	libertas_debug_init(priv, dev);
 #endif
@@ -1786,7 +1786,7 @@ static struct debug_data items[] = {
 
 static int num_of_items = sizeof(items) / sizeof(items[0]);
 
-/** 
+/**
  *  @brief convert string to number
  *
  *  @param s   	   pointer to numbered string
@@ -1819,18 +1819,18 @@ static int string_to_number(char *s)
 	return r;
 }
 
-/** 
+/**
  *  @brief proc read function
  *
  *  @param page	   pointer to buffer
  *  @param s       read data starting position
  *  @param off     offset
- *  @param cnt     counter 
+ *  @param cnt     counter
  *  @param eof     end of file flag
  *  @param data    data to output
  *  @return 	   number of output data
  */
-static ssize_t wlan_debugfs_read(struct file *file, char __user *userbuf, 
+static ssize_t wlan_debugfs_read(struct file *file, char __user *userbuf,
 			size_t count, loff_t *ppos)
 {
 	int val = 0;
@@ -1863,7 +1863,7 @@ static ssize_t wlan_debugfs_read(struct file *file, char __user *userbuf,
 	return res;
 }
 
-/** 
+/**
  *  @brief proc write function
  *
  *  @param f	   file pointer
@@ -1922,14 +1922,14 @@ static int wlan_debugfs_write(struct file *f, const char __user *buf,
 	return cnt;
 }
 
-static struct file_operations libertas_debug_fops = { 
+static struct file_operations libertas_debug_fops = {
 	.owner = THIS_MODULE,
 	.open = open_file_generic,
 	.write = wlan_debugfs_write,
 	.read = wlan_debugfs_read,
 };
 
-/** 
+/**
  *  @brief create debug proc file
  *
  *  @param priv	   pointer wlan_private
@@ -1943,7 +1943,7 @@ static void libertas_debug_init(wlan_private * priv, struct net_device *dev)
 	if (!priv->debugfs_dir)
 		return;
 
-	for (i = 0; i < num_of_items; i++) 
+	for (i = 0; i < num_of_items; i++)
 		items[i].addr += (u32) priv->adapter;
 
 	priv->debugfs_debug = debugfs_create_file("debug", 0644,

@@ -1,4 +1,4 @@
-/** 
+/**
   * Functions implementing wlan scan IOCTL and firmware command APIs
   *
   * IOCTL handlers as well as command preperation and response routines
@@ -256,7 +256,7 @@ static void wlan_scan_process_results(wlan_private * priv)
  *  @param priv          A pointer to wlan_private structure
  *  @param scanchanlist  Output parameter: resulting channel list to scan
  *  @param filteredscan  Flag indicating whether or not a BSSID or SSID filter
- *                       is being sent in the command to firmware.  Used to 
+ *                       is being sent in the command to firmware.  Used to
  *                       increase the number of channels sent in a scan
  *                       command and to disable the firmware channel scan
  *                       filter.
@@ -377,7 +377,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
  *  @param pfilteredscan    Output parameter: Flag indicating whether or not
  *                          a BSSID or SSID filter is being sent in the
  *                          command to firmware.  Used to increase the number
- *                          of channels sent in a scan command and to 
+ *                          of channels sent in a scan command and to
  *                          disable the firmware channel scan filter.
  *  @param pscancurrentonly Output parameter: Flag indicating whether or not
  *                          we are only scanning our current active channel
@@ -432,7 +432,7 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 	/* Initialize the scan as un-filtered by firmware, set to TRUE below if
 	 *   a SSID or BSSID filter is sent in the command
 	 */
-	*pfilteredscan = 0; 
+	*pfilteredscan = 0;
 
 	/* Initialize the scan as not being only on the current channel.  If
 	 *   the channel list is customized, only contains one channel, and
@@ -725,7 +725,7 @@ done:
 }
 
 static void
-clear_selected_scan_list_entries(wlan_adapter * adapter, 
+clear_selected_scan_list_entries(wlan_adapter * adapter,
                                  const struct wlan_ioctl_user_scan_cfg * scan_cfg)
 {
 	struct bss_descriptor * bss;
@@ -769,7 +769,7 @@ clear_selected_scan_list_entries(wlan_adapter * adapter,
 	}
 	mutex_unlock(&adapter->lock);
 }
-                        
+
 
 /**
  *  @brief Internal function used to start a scan based on an input config
@@ -799,7 +799,7 @@ int wlan_scan_networks(wlan_private * priv,
 
 	lbs_deb_enter(LBS_DEB_ASSOC);
 
-	scan_chan_list = kzalloc(sizeof(struct chanscanparamset) * 
+	scan_chan_list = kzalloc(sizeof(struct chanscanparamset) *
 				WLAN_IOCTL_USER_SCAN_CHAN_MAX, GFP_KERNEL);
 	if (scan_chan_list == NULL) {
 		ret = -ENOMEM;

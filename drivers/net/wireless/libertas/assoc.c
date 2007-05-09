@@ -129,7 +129,7 @@ static int assoc_helper_bssid(wlan_private *priv,
 	int ret = 0;
 	struct bss_descriptor * bss;
 
-	lbs_deb_enter_args(LBS_DEB_ASSOC, "BSSID " MAC_FMT, 
+	lbs_deb_enter_args(LBS_DEB_ASSOC, "BSSID " MAC_FMT,
 		MAC_ARG(assoc_req->bssid));
 
 	/* Search for index position in list for requested MAC */
@@ -513,7 +513,7 @@ void libertas_association_worker(struct work_struct *work)
 		}
 	}
 
-	/* 
+	/*
 	 * Check if the attributes being changing require deauthentication
 	 * from the currently associated infrastructure access point.
 	 */

@@ -1,4 +1,4 @@
-/** 
+/**
   * Interface for the wlan infrastructure and adhoc join routines
   *
   * Driver interface functions and type declarations for the join module

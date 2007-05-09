@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains ioctl functions
   */
 #include <linux/ctype.h>
@@ -29,9 +29,9 @@ static u8 libertas_wlan_data_rates[WLAN_SUPPORTED_RATES] =
       0x18, 0x24, 0x30, 0x48, 0x60, 0x6C, 0x00
 };
 
-/** 
+/**
  *  @brief Convert mw value to dbm value
- *   
+ *
  *  @param mw	   the value of mw
  *  @return 	   the value of dbm
  */
@@ -75,12 +75,12 @@ static int mw_to_dbm(int mw)
 		return 21;
 }
 
-/** 
+/**
  *  @brief Find the channel frequency power info with specific channel
- *   
+ *
  *  @param adapter 	A pointer to wlan_adapter structure
  *  @param band		it can be BAND_A, BAND_G or BAND_B
- *  @param channel      the channel for looking	
+ *  @param channel      the channel for looking
  *  @return 	   	A pointer to struct chan_freq_power structure or NULL if not find.
  */
 struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * adapter,
@@ -116,12 +116,12 @@ struct chan_freq_power *libertas_find_cfp_by_band_and_channel(wlan_adapter * ada
 	return cfp;
 }
 
-/** 
+/**
  *  @brief Find the channel frequency power info with specific frequency
- *   
+ *
  *  @param adapter 	A pointer to wlan_adapter structure
  *  @param band		it can be BAND_A, BAND_G or BAND_B
- *  @param freq	        the frequency for looking	
+ *  @param freq	        the frequency for looking
  *  @return 	   	A pointer to struct chan_freq_power structure or NULL if not find.
  */
 static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
@@ -158,12 +158,12 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
 }
 
 
-/** 
+/**
  *  @brief Set Radio On/OFF
- *   
+ *
  *  @param priv                 A pointer to wlan_private structure
  *  @option 			Radio Option
- *  @return 	   		0 --success, otherwise fail 
+ *  @return 	   		0 --success, otherwise fail
  */
 int wlan_radio_ioctl(wlan_private * priv, u8 option)
 {
@@ -186,13 +186,13 @@ int wlan_radio_ioctl(wlan_private * priv, u8 option)
 	return ret;
 }
 
-/** 
+/**
  *  @brief Copy rates
- *   
+ *
  *  @param dest                 A pointer to Dest Buf
  *  @param src		        A pointer to Src Buf
  *  @param len                  The len of Src Buf
- *  @return 	   	        Number of rates copyed 
+ *  @return 	   	        Number of rates copyed
  */
 static inline int copyrates(u8 * dest, int pos, u8 * src, int len)
 {
@@ -207,9 +207,9 @@ static inline int copyrates(u8 * dest, int pos, u8 * src, int len)
 	return pos;
 }
 
-/** 
+/**
  *  @brief Get active data rates
- *   
+ *
  *  @param adapter              A pointer to wlan_adapter structure
  *  @param rate		        The buf to return the active rates
  *  @return 	   	        The number of rates
@@ -325,7 +325,7 @@ static int wlan_set_nick(struct net_device *dev, struct iw_request_info *info,
 	lbs_deb_enter(LBS_DEB_WEXT);
 
 	/*
-	 * Check the size of the string 
+	 * Check the size of the string
 	 */
 
 	if (dwrq->length > 16) {
@@ -350,7 +350,7 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	lbs_deb_enter(LBS_DEB_WEXT);
 
 	/*
-	 * Get the Nick Name saved 
+	 * Get the Nick Name saved
 	 */
 
 	mutex_lock(&adapter->lock);
@@ -360,11 +360,11 @@ static int wlan_get_nick(struct net_device *dev, struct iw_request_info *info,
 	extra[16] = '\0';
 
 	/*
-	 * If none, we may want to get the one that was set 
+	 * If none, we may want to get the one that was set
 	 */
 
 	/*
-	 * Push it out ! 
+	 * Push it out !
 	 */
 	dwrq->length = strlen(extra) + 1;
 
@@ -656,9 +656,9 @@ static inline void sort_channels(struct iw_freq *freq, int num)
    Infra 	     		    	B(4)	G(12)
    Adhoc 	      		    	B(4)	B(4)
  */
-/** 
+/**
  *  @brief Get Range Info
- *   
+ *
  *  @param dev                  A pointer to net_device structure
  *  @param info			A pointer to iw_request_info structure
  *  @param vwrq 		A pointer to iw_param structure
@@ -754,7 +754,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 
 	/*
 	 * Set an indication of the max TCP throughput in bit/s that we can
-	 * expect using this interface 
+	 * expect using this interface
 	 */
 	if (i > 2)
 		range->throughput = 5000 * 1000;
@@ -780,12 +780,12 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	range->pm_capa = IW_POWER_PERIOD | IW_POWER_TIMEOUT | IW_POWER_ALL_R;
 
 	/*
-	 * Minimum version we recommend 
+	 * Minimum version we recommend
 	 */
 	range->we_version_source = 15;
 
 	/*
-	 * Version we are compiled with 
+	 * Version we are compiled with
 	 */
 	range->we_version_compiled = WIRELESS_EXT;
 
@@ -796,7 +796,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	range->max_retry = TX_RETRY_MAX;
 
 	/*
-	 * Set the qual, level and noise range values 
+	 * Set the qual, level and noise range values
 	 */
 	range->max_qual.qual = 100;
 	range->max_qual.level = 0;
@@ -812,7 +812,7 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 	range->sensitivity = 0;
 
 	/*
-	 * Setup the supported power level ranges 
+	 * Setup the supported power level ranges
 	 */
 	memset(range->txpower, 0, sizeof(range->txpower));
 	range->txpower[0] = 5;
@@ -853,8 +853,8 @@ static int wlan_set_power(struct net_device *dev, struct iw_request_info *info,
 
 	lbs_deb_enter(LBS_DEB_WEXT);
 
-	/* PS is currently supported only in Infrastructure mode 
-	 * Remove this check if it is to be supported in IBSS mode also 
+	/* PS is currently supported only in Infrastructure mode
+	 * Remove this check if it is to be supported in IBSS mode also
 	 */
 
 	if (vwrq->disabled) {
@@ -914,7 +914,7 @@ out:
 }
 
 /*
- * iwpriv settable callbacks 
+ * iwpriv settable callbacks
  */
 
 static const iw_handler wlan_private_handler[] = {
@@ -923,7 +923,7 @@ static const iw_handler wlan_private_handler[] = {
 
 static const struct iw_priv_args wlan_private_args[] = {
 	/*
-	 * { cmd, set_args, get_args, name } 
+	 * { cmd, set_args, get_args, name }
 	 */
 	/* Using iwpriv sub-command feature */
 	{
@@ -1142,7 +1142,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	stats_valid = 1;
 
 	/* update stats asynchronously for future calls */
-	libertas_prepare_and_send_command(priv, cmd_802_11_rssi, 0, 
+	libertas_prepare_and_send_command(priv, cmd_802_11_rssi, 0,
 					0, 0, NULL);
 	libertas_prepare_and_send_command(priv, cmd_802_11_get_log, 0,
 					0, 0, NULL);
@@ -1222,11 +1222,11 @@ out:
 	return ret;
 }
 
-/** 
+/**
  *  @brief use index to get the data rate
- *   
+ *
  *  @param index                The index of data rate
- *  @return 	   		data rate or 0 
+ *  @return 	   		data rate or 0
  */
 u32 libertas_index_to_data_rate(u8 index)
 {
@@ -1236,11 +1236,11 @@ u32 libertas_index_to_data_rate(u8 index)
 	return libertas_wlan_data_rates[index];
 }
 
-/** 
+/**
  *  @brief use rate to get the index
- *   
+ *
  *  @param rate                 data rate
- *  @return 	   		index or 0 
+ *  @return 	   		index or 0
  */
 u8 libertas_data_rate_to_index(u32 rate)
 {
@@ -1365,9 +1365,9 @@ out:
 }
 
 
-/** 
+/**
  *  @brief Get Encryption key
- *   
+ *
  *  @param dev                  A pointer to net_device structure
  *  @param info			A pointer to iw_request_info structure
  *  @param vwrq 		A pointer to iw_param structure
@@ -1450,9 +1450,9 @@ static int wlan_get_encode(struct net_device *dev,
 	return 0;
 }
 
-/** 
+/**
  *  @brief Set Encryption key (internal)
- *   
+ *
  *  @param priv			A pointer to private card structure
  *  @param key_material		A pointer to key material
  *  @param key_length		length of key material
@@ -1488,7 +1488,7 @@ static int wlan_set_wep_key(struct assoc_request *assoc_req,
 	if (key_length > 0) {
 		memset(pkey, 0, sizeof(struct WLAN_802_11_KEY));
 		pkey->type = KEY_TYPE_ID_WEP;
-	
+
 		/* Standardize the key length */
 		pkey->len = (key_length > KEY_LEN_WEP_40) ?
 		                KEY_LEN_WEP_104 : KEY_LEN_WEP_40;
@@ -1569,9 +1569,9 @@ static void disable_wpa(struct assoc_request *assoc_req)
 	lbs_deb_leave(LBS_DEB_WEXT);
 }
 
-/** 
+/**
  *  @brief Set Encryption key
- *   
+ *
  *  @param dev                  A pointer to net_device structure
  *  @param info			A pointer to iw_request_info structure
  *  @param vwrq 		A pointer to iw_param structure
@@ -1602,7 +1602,7 @@ static int wlan_set_encode(struct net_device *dev,
 		disable_wpa (assoc_req);
 		goto out;
 	}
-		
+
 	ret = validate_key_index(assoc_req->wep_tx_keyidx,
 	                         (dwrq->flags & IW_ENCODE_INDEX),
 	                         &index, &is_default);
@@ -1645,9 +1645,9 @@ out:
 	return ret;
 }
 
-/** 
+/**
  *  @brief Get Extended Encryption key (WPA/802.1x and WEP)
- *   
+ *
  *  @param dev                  A pointer to net_device structure
  *  @param info			A pointer to iw_request_info structure
  *  @param vwrq 		A pointer to iw_param structure
@@ -1752,9 +1752,9 @@ out:
 	return ret;
 }
 
-/** 
+/**
  *  @brief Set Encryption key Extended (WPA/802.1x and WEP)
- *   
+ *
  *  @param dev                  A pointer to net_device structure
  *  @param info			A pointer to iw_request_info structure
  *  @param vwrq 		A pointer to iw_param structure
@@ -2156,11 +2156,11 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 
 	/*
 	 * Note : if dwrq->flags != 0, we should get the relevant SSID from
-	 * the SSID list... 
+	 * the SSID list...
 	 */
 
 	/*
-	 * Get the current SSID 
+	 * Get the current SSID
 	 */
 	if (adapter->connect_status == libertas_connected) {
 		memcpy(extra, adapter->curbssparams.ssid.ssid,
@@ -2171,7 +2171,7 @@ static int wlan_get_essid(struct net_device *dev, struct iw_request_info *info,
 		extra[adapter->curbssparams.ssid.ssidlength] = '\0';
 	}
 	/*
-	 * If none, we may want to get the one that was set 
+	 * If none, we may want to get the one that was set
 	 */
 
 	/* To make the driver backward compatible with WPA supplicant v0.2.4 */
@@ -2293,7 +2293,7 @@ static int wlan_set_wap(struct net_device *dev, struct iw_request_info *info,
 	mutex_unlock(&adapter->lock);
 
 	return ret;
-}	
+}
 
 void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 {
@@ -2302,7 +2302,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 		u8 c[4];
 	} ver;
 	char fwver[32];
-	
+
 	mutex_lock(&adapter->lock);
 	ver.l = adapter->fwreleasenumber;
 	mutex_unlock(&adapter->lock);
@@ -2318,7 +2318,7 @@ void libertas_get_fwversion(wlan_adapter * adapter, char *fwversion, int maxlen)
 
 
 /*
- * iwconfig settable callbacks 
+ * iwconfig settable callbacks
  */
 static const iw_handler wlan_handler[] = {
 	(iw_handler) NULL,	/* SIOCSIWCOMMIT */

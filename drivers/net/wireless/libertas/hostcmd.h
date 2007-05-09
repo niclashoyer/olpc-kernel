@@ -1,5 +1,5 @@
-/* 
- * This file contains the function prototypes, data structure 
+/*
+ * This file contains the function prototypes, data structure
  * and defines for all the host/station commands
  */
 #ifndef __HOSTCMD__H
@@ -184,9 +184,9 @@ struct cmd_ds_802_11_subscribe_event {
 	u16 events;
 };
 
-/* 
- * This scan handle Country Information IE(802.11d compliant) 
- * Define data structure for cmd_802_11_scan 
+/*
+ * This scan handle Country Information IE(802.11d compliant)
+ * Define data structure for cmd_802_11_scan
  */
 struct cmd_ds_802_11_scan {
 	u8 bsstype;
@@ -496,8 +496,8 @@ struct adhoc_bssdesc {
 	u8 datarates[G_SUPPORTED_RATES];
 
 	/* DO NOT ADD ANY FIELDS TO THIS STRUCTURE. It is used below in the
-	 * Adhoc join command and will cause a binary layout mismatch with 
-	 * the firmware 
+	 * Adhoc join command and will cause a binary layout mismatch with
+	 * the firmware
 	 */
 } __attribute__ ((packed));
 

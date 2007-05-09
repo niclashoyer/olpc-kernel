@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains the handling of command.
   * It prepares command and sends it to firmware when it is ready.
   */
@@ -18,10 +18,10 @@ static u16 commands_allowed_in_ps[] = {
 	cmd_802_11_rssi,
 };
 
-/** 
+/**
  *  @brief This function checks if the commans is allowed
  *  in PS mode not.
- *  
+ *
  *  @param command the command ID
  *  @return 	   TRUE or FALSE
  */
@@ -342,7 +342,7 @@ static int wlan_cmd_802_11_get_log(wlan_private * priv,
 				   struct cmd_ds_command *cmd)
 {
 	cmd->command = cpu_to_le16(cmd_802_11_get_log);
-	cmd->size = 
+	cmd->size =
 		cpu_to_le16(sizeof(struct cmd_ds_802_11_get_log) + S_DS_GEN);
 
 	return 0;
@@ -984,7 +984,7 @@ static int DownloadcommandToStation(wlan_private * priv,
 		lbs_deb_cmd("DNLD_CMD: adapter = %#x, cmdnode = %#x\n",
 		       (int)adapter, (int)cmdnode);
 		if (cmdnode) {
-			spin_lock_irqsave(&adapter->driver_lock, flags);	
+			spin_lock_irqsave(&adapter->driver_lock, flags);
 			__libertas_cleanup_and_insert_cmd(priv, cmdnode);
 			spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		}
@@ -1067,7 +1067,7 @@ static int wlan_cmd_mac_control(wlan_private * priv,
 	return 0;
 }
 
-/** 
+/**
  *  This function inserts command node to cmdfreeq
  *  after cleans it. Requires adapter->driver_lock held.
  */
@@ -1128,9 +1128,9 @@ int libertas_set_mac_packet_filter(wlan_private * priv)
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function prepare the command before send to firmware.
- *  
+ *
  *  @param priv		A pointer to wlan_private structure
  *  @param cmd_no	command number
  *  @param cmd_action	command action: GET or SET
@@ -1466,10 +1466,10 @@ done:
 }
 EXPORT_SYMBOL_GPL(libertas_prepare_and_send_command);
 
-/** 
+/**
  *  @brief This function allocates the command buffer and link
  *  it to command free queue.
- *  
+ *
  *  @param priv		A pointer to wlan_private structure
  *  @return 		0 or -1
  */
@@ -1521,9 +1521,9 @@ done:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function frees the command buffer.
- *  
+ *
  *  @param priv		A pointer to wlan_private structure
  *  @return 		0 or -1
  */
@@ -1566,10 +1566,10 @@ done:
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function gets a free command node if available in
  *  command free queue.
- *  
+ *
  *  @param priv		A pointer to wlan_private structure
  *  @return cmd_ctrl_node A pointer to cmd_ctrl_node structure or NULL
  */
@@ -1606,9 +1606,9 @@ struct cmd_ctrl_node *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 	return tempnode;
 }
 
-/** 
+/**
  *  @brief This function cleans command node.
- *  
+ *
  *  @param ptempnode	A pointer to cmdCtrlNode structure
  *  @return 		n/a
  */
@@ -1628,9 +1628,9 @@ static void cleanup_cmdnode(struct cmd_ctrl_node *ptempnode)
 	return;
 }
 
-/** 
+/**
  *  @brief This function initializes the command node.
- *  
+ *
  *  @param priv		A pointer to wlan_private structure
  *  @param ptempnode	A pointer to cmd_ctrl_node structure
  *  @param cmd_oid	cmd oid: treated as sub command
@@ -1654,11 +1654,11 @@ void libertas_set_cmd_ctrl_node(wlan_private * priv,
 	lbs_deb_leave(LBS_DEB_CMD);
 }
 
-/** 
+/**
  *  @brief This function executes next command in command
  *  pending queue. It will put fimware back to PS mode
  *  if applicable.
- *  
+ *
  *  @param priv     A pointer to wlan_private structure
  *  @return 	   0 or -1
  */
@@ -1708,13 +1708,13 @@ int libertas_execute_next_command(wlan_private * priv)
 			       cmdptr->command, adapter->psstate);
 		} else if (adapter->psstate != PS_STATE_FULL_POWER) {
 			/*
-			 * 1. Non-PS command: 
-			 * Queue it. set needtowakeup to TRUE if current state 
+			 * 1. Non-PS command:
+			 * Queue it. set needtowakeup to TRUE if current state
 			 * is SLEEP, otherwise call libertas_ps_wakeup to send Exit_PS.
-			 * 2. PS command but not Exit_PS: 
+			 * 2. PS command but not Exit_PS:
 			 * Ignore it.
 			 * 3. PS command Exit_PS:
-			 * Set needtowakeup to TRUE if current state is SLEEP, 
+			 * Set needtowakeup to TRUE if current state is SLEEP,
 			 * otherwise send this command down to firmware
 			 * immediately.
 			 */
@@ -1735,18 +1735,18 @@ int libertas_execute_next_command(wlan_private * priv)
 				goto done;
 			} else {
 				/*
-				 * PS command. Ignore it if it is not Exit_PS. 
+				 * PS command. Ignore it if it is not Exit_PS.
 				 * otherwise send it down immediately.
 				 */
 				struct cmd_ds_802_11_ps_mode *psm =
 				    &cmdptr->params.psmode;
-				
+
 				lbs_deb_cmd(
 				       "EXEC_NEXT_CMD: PS cmd- action=0x%x\n",
 				       psm->action);
 				if (psm->action !=
 				    cpu_to_le16(cmd_subcmd_exit_ps)) {
-					lbs_deb_cmd(	
+					lbs_deb_cmd(
 					       "EXEC_NEXT_CMD: Ignore Enter PS cmd\n");
 					list_del((struct list_head *)cmdnode);
 					libertas_cleanup_and_insert_cmd(priv, cmdnode);
@@ -1881,9 +1881,9 @@ void libertas_ps_sleep(wlan_private * priv, int wait_option)
 {
 	lbs_deb_enter(LBS_DEB_CMD);
 
-	/* 
-	 * PS is currently supported only in Infrastructure mode 
-	 * Remove this check if it is to be supported in IBSS mode also 
+	/*
+	 * PS is currently supported only in Infrastructure mode
+	 * Remove this check if it is to be supported in IBSS mode also
 	 */
 
 	libertas_prepare_and_send_command(priv, cmd_802_11_ps_mode,
@@ -1892,12 +1892,12 @@ void libertas_ps_sleep(wlan_private * priv, int wait_option)
 	lbs_deb_leave(LBS_DEB_CMD);
 }
 
-/** 
+/**
  *  @brief This function sends Eixt_PS command to firmware.
- *  
+ *
  *  @param priv    	A pointer to wlan_private structure
  *  @param wait_option	wait response or not
- *  @return 	   	n/a 
+ *  @return 	   	n/a
  */
 void libertas_ps_wakeup(wlan_private * priv, int wait_option)
 {
@@ -1916,13 +1916,13 @@ void libertas_ps_wakeup(wlan_private * priv, int wait_option)
 	lbs_deb_leave(LBS_DEB_CMD);
 }
 
-/** 
+/**
  *  @brief This function checks condition and prepares to
  *  send sleep confirm command to firmware if ok.
- *  
+ *
  *  @param priv    	A pointer to wlan_private structure
  *  @param psmode  	Power Saving mode
- *  @return 	   	n/a 
+ *  @return 	   	n/a
  */
 void libertas_ps_confirm_sleep(wlan_private * priv, u16 psmode)
 {

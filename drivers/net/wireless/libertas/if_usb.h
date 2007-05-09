@@ -3,7 +3,7 @@
 
 #include <linux/list.h>
 
-/** 
+/**
   * This file contains definition for USB interface.
   */
 #define CMD_TYPE_REQUEST                0xF00DFACE

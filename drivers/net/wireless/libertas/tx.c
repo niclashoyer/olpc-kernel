@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains the handling of TX in wlan driver.
   */
 #include <linux/netdevice.h>
@@ -11,7 +11,7 @@
 #include "wext.h"
 
 /**
- *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE 
+ *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE
  *  units (500 Kb/s) into Marvell WLAN format (see Table 8 in Section 3.2.1)
  *
  *  @param rate    Input rate
@@ -48,10 +48,10 @@ static u32 convert_radiotap_rate_to_mv(u8 rate)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function processes a single packet and sends
  *  to IF layer
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @param skb     A pointer to skb which includes TX packet
  *  @return 	   0 or -1
@@ -120,7 +120,7 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		memcpy(plocaltxpd->tx_dest_addr_high, p802x_hdr, ETH_ALEN);
 
 	lbs_dbg_hex("txpd", (u8 *) plocaltxpd, sizeof(struct txpd));
-	
+
 	if (IS_MESH_FRAME(skb)) {
 		plocaltxpd->tx_control |= TxPD_MESH_FRAME;
 	}
@@ -153,7 +153,7 @@ done:
 	}
 
 	if (!ret && priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
-		/* Keep the skb to echo it back once Tx feedback is 
+		/* Keep the skb to echo it back once Tx feedback is
 		   received from FW */
 		skb_orphan(skb);
 		/* stop processing outgoing pkts */
@@ -206,10 +206,10 @@ static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
 	spin_unlock(&adapter->txqueue_lock);
 }
 
-/** 
+/**
  *  @brief This function checks the conditions and sends packet to IF
  *  layer if everything is ok.
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
@@ -240,10 +240,10 @@ done:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function sends to the host the last transmitted packet,
  *  filling the radiotap headers with transmission information.
- *  
+ *
  *  @param priv     A pointer to wlan_private structure
  *  @param status   A 32 bit value containing transmission status.
  *
@@ -270,7 +270,7 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	txfail = (status >> 24);
 
 #if 0
-	/* The version of roofnet that we've tested does not use this yet 
+	/* The version of roofnet that we've tested does not use this yet
 	 * But it may be used in the future.
 	 */
 	if (txfail)

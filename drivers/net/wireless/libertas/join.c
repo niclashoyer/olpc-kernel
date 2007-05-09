@@ -1,4 +1,4 @@
-/** 
+/**
   *  Functions implementing wlan infrastructure and adhoc join routines,
   *  IOCTL handlers as well as command preperation and response routines
   *  for sending adhoc start, adhoc join, and association commands
@@ -123,7 +123,7 @@ int wlan_associate(wlan_private * priv, struct assoc_request * assoc_req)
 	/* set preamble to firmware */
 	if (adapter->capinfo.shortpreamble && assoc_req->bss.cap.shortpreamble)
 		adapter->preamble = cmd_type_short_preamble;
-	else 
+	else
 		adapter->preamble = cmd_type_long_preamble;
 
 	libertas_set_radio_control(priv);

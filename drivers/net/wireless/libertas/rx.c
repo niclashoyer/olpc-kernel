@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains the handling of RX in wlan driver.
   */
 #include <linux/etherdevice.h>
@@ -37,9 +37,9 @@ struct rx80211packethdr {
 
 static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb);
 
-/** 
+/**
  *  @brief This function computes the avgSNR .
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   avgSNR
  */
@@ -56,9 +56,9 @@ static u8 wlan_getavgsnr(wlan_private * priv)
 
 }
 
-/** 
+/**
  *  @brief This function computes the AvgNF
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   AvgNF
  */
@@ -75,9 +75,9 @@ static u8 wlan_getavgnf(wlan_private * priv)
 
 }
 
-/** 
+/**
  *  @brief This function save the raw SNR/NF to our internel buffer
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @param prxpd   A pointer to rxpd structure of received packet
  *  @return 	   n/a
@@ -95,9 +95,9 @@ static void wlan_save_rawSNRNF(wlan_private * priv, struct rxpd *p_rx_pd)
 	return;
 }
 
-/** 
+/**
  *  @brief This function computes the RSSI in received packet.
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @param prxpd   A pointer to rxpd structure of received packet
  *  @return 	   n/a
@@ -155,7 +155,7 @@ int libertas_upload_rx_packet(wlan_private * priv, struct sk_buff *skb)
 /**
  *  @brief This function processes received packet and forwards it
  *  to kernel/upper layer
- *  
+ *
  *  @param priv    A pointer to wlan_private
  *  @param skb     A pointer to skb which includes the received packet
  *  @return 	   0 or -1
@@ -184,7 +184,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 
 	p_rx_pkt = (struct rxpackethdr *) skb->data;
 	p_rx_pd = &p_rx_pkt->rx_pd;
-	if (p_rx_pd->rx_control & RxPD_MESH_FRAME) 
+	if (p_rx_pd->rx_control & RxPD_MESH_FRAME)
 		SET_MESH_FRAME(skb);
 	else
 		UNSET_MESH_FRAME(skb);
@@ -199,7 +199,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		goto done;
 	}
 
-	/* 
+	/*
 	 * Check rxpd status and update 802.3 stat,
 	 */
 	if (!(p_rx_pd->status & MRVDRV_RXPD_STATUS_OK)) {
@@ -220,8 +220,8 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 
 	if (memcmp(&p_rx_pkt->rfc1042_hdr,
 		   rfc1042_eth_hdr, sizeof(rfc1042_eth_hdr)) == 0) {
-		/* 
-		 *  Replace the 803 header and rfc1042 header (llc/snap) with an 
+		/*
+		 *  Replace the 803 header and rfc1042 header (llc/snap) with an
 		 *    EthernetII header, keep the src/dst and snap_type (ethertype)
 		 *
 		 *  The firmware only passes up SNAP frames converting
@@ -243,7 +243,7 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		       sizeof(p_ethhdr->h_dest));
 
 		/* Chop off the rxpd + the excess memory from the 802.2/llc/snap header
-		 *   that was removed 
+		 *   that was removed
 		 */
 		hdrchop = (u8 *) p_ethhdr - (u8 *) p_rx_pkt;
 	} else {
@@ -255,12 +255,12 @@ int libertas_process_rxed_packet(wlan_private * priv, struct sk_buff *skb)
 		hdrchop = (u8 *) & p_rx_pkt->eth803_hdr - (u8 *) p_rx_pkt;
 	}
 
-	/* Chop off the leading header bytes so the skb points to the start of 
+	/* Chop off the leading header bytes so the skb points to the start of
 	 *   either the reconstructed EthII frame or the 802.2/llc/snap frame
 	 */
 	skb_pull(skb, hdrchop);
 
-	/* Take the data rate from the rxpd structure 
+	/* Take the data rate from the rxpd structure
 	 * only if the rate is auto
 	 */
 	if (adapter->is_datarate_auto)
@@ -288,7 +288,7 @@ EXPORT_SYMBOL_GPL(libertas_process_rxed_packet);
 /**
  *  @brief This function converts Tx/Rx rates from the Marvell WLAN format
  *  (see Table 2 in Section 3.1) to IEEE80211_RADIOTAP_RATE units (500 Kb/s)
- *  
+ *
  *  @param rate    Input rate
  *  @return 	   Output Rate (0 if invalid)
  */
@@ -327,7 +327,7 @@ static u8 convert_mv_rate_to_radiotap(u8 rate)
 /**
  *  @brief This function processes a received 802.11 packet and forwards it
  *  to kernel/upper layer
- *  
+ *
  *  @param priv    A pointer to wlan_private
  *  @param skb     A pointer to skb which includes the received packet
  *  @return 	   0 or -1
@@ -356,7 +356,7 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 		goto done;
 	}
 
-	/* 
+	/*
 	 * Check rxpd status and update 802.3 stat,
 	 */
 	if (!(prxpd->status & MRVDRV_RXPD_STATUS_OK)) {
@@ -428,7 +428,7 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 		break;
 	}
 
-	/* Take the data rate from the rxpd structure 
+	/* Take the data rate from the rxpd structure
 	 * only if the rate is auto
 	 */
 	if (adapter->is_datarate_auto) {

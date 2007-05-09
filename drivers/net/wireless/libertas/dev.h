@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains definitions and data structures specific
   * to Marvell 802.11 NIC. It contains the Device Information
   * structure wlan_adapter.
@@ -93,7 +93,7 @@ struct wlan_mesh_stats {
 	u32	fwd_bcast_cnt;		/* Fwd: Broadcast counter */
 	u32	fwd_unicast_cnt;	/* Fwd: Unicast counter */
 	u32	fwd_drop_ttl;		/* Fwd: TTL zero */
-	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */ 
+	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */
 	u32	fwd_drop_noroute; 	/* Fwd: No route to Destination */
 	u32	fwd_drop_nobuf;		/* Fwd: Run out of internal buffers */
 	u32	drop_blind;		/* Rx:  Dropped by blinding table */
@@ -106,7 +106,7 @@ struct _wlan_private {
 	int mesh_open;
 	int infra_open;
 
-	char name[DEV_NAME_LEN];	
+	char name[DEV_NAME_LEN];
 
 	void *card;
 	wlan_adapter *adapter;
@@ -135,9 +135,9 @@ struct _wlan_private {
 	u32 upld_len;
 	/* Upload buffer */
 	u8 upld_buf[WLAN_UPLD_SIZE];
-	/* Download sent: 
-	   bit0 1/0=data_sent/data_tx_done, 
-	   bit1 1/0=cmd_sent/cmd_tx_done, 
+	/* Download sent:
+	   bit0 1/0=data_sent/data_tx_done,
+	   bit1 1/0=cmd_sent/cmd_tx_done,
 	   all other bits reserved 0 */
 	u8 dnld_sent;
 

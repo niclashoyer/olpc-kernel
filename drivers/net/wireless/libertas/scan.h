@@ -1,4 +1,4 @@
-/** 
+/**
   * Interface for the wlan network scan routines
   *
   * Driver interface functions and type declarations for the scan module

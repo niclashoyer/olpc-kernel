@@ -1,5 +1,5 @@
-/** 
-  * This file contains functions used in USB Boot command 
+/**
+  * This file contains functions used in USB Boot command
   * and Boot2/FW update
   */
 
@@ -14,7 +14,7 @@
 #include "dev.h"
 #include "if_usb.h"
 
-/** 
+/**
  *  @brief This function issues Boot command to the Boot2 code
  *  @param ivalue   1:Boot from FW by USB-Download
  *                  2:Boot from FW in EEPROM

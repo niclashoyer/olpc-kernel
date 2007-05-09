@@ -1,4 +1,4 @@
-/** 
+/**
   * This header file contains global constant/enum definitions,
   * global variable declaration.
   */
@@ -114,8 +114,8 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 
 /*	The size of SQ memory PPA, DPA are 8 DWORDs, that keep the physical
 *	addresses of TxPD buffers. Station has only 8 TxPD available, Whereas
-*	driver has more local TxPDs. Each TxPD on the host memory is associated 
-*	with a Tx control node. The driver maintains 8 RxPD descriptors for 
+*	driver has more local TxPDs. Each TxPD on the host memory is associated
+*	with a Tx control node. The driver maintains 8 RxPD descriptors for
 *	station firmware to store Rx packet information.
 *
 *	Current version of MAC has a 32x6 multicast address buffer.
@@ -193,7 +193,7 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 #define RxPD_MESH_FRAME RxPD_CONTROL_WDS_FRAME
 
 /** RSSI-related defines */
-/*	RSSI constants are used to implement 802.11 RSSI threshold 
+/*	RSSI constants are used to implement 802.11 RSSI threshold
 *	indication. if the Rx packet signal got too weak for 5 consecutive
 *	times, miniport driver (driver) will report this event to wrapper
 */
@@ -341,7 +341,7 @@ enum SNMP_MIB_INDEX_e {
 	short_retrylim_i,
 	long_retrylim_i,
 	fragthresh_i,
-	dot11d_i,	
+	dot11d_i,
 	dot11h_i,
 	manufid_i,
 	prodID_i,

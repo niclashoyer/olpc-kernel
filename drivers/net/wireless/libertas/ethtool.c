@@ -106,7 +106,7 @@ done:
         return ret;
 }
 
-static void libertas_ethtool_get_stats(struct net_device * dev, 
+static void libertas_ethtool_get_stats(struct net_device * dev,
 				struct ethtool_stats * stats, u64 * data)
 {
 	wlan_private *priv = dev->priv;
@@ -128,7 +128,7 @@ static void libertas_ethtool_get_stats(struct net_device * dev,
 	lbs_deb_enter(LBS_DEB_ETHTOOL);
 }
 
-static int libertas_ethtool_get_stats_count(struct net_device * dev) 
+static int libertas_ethtool_get_stats_count(struct net_device * dev)
 {
 	int ret;
 	wlan_private *priv = dev->priv;
@@ -140,19 +140,19 @@ static int libertas_ethtool_get_stats_count(struct net_device * dev)
 	ret = libertas_prepare_and_send_command(priv,
 			cmd_mesh_access, cmd_act_mesh_get_stats,
 			cmd_option_waitforrsp, 0, &mesh_access);
-	
+
 	if (ret) {
 		ret = 0;
 		goto done;
 	}
 
-        priv->mstats.fwd_drop_rbt = mesh_access.data[0];           
-        priv->mstats.fwd_drop_ttl = mesh_access.data[1];           
-        priv->mstats.fwd_drop_noroute = mesh_access.data[2];       
-        priv->mstats.fwd_drop_nobuf = mesh_access.data[3];         
-        priv->mstats.fwd_unicast_cnt = mesh_access.data[4];        
-        priv->mstats.fwd_bcast_cnt = mesh_access.data[5];          
-        priv->mstats.drop_blind = mesh_access.data[6];             
+        priv->mstats.fwd_drop_rbt = mesh_access.data[0];
+        priv->mstats.fwd_drop_ttl = mesh_access.data[1];
+        priv->mstats.fwd_drop_noroute = mesh_access.data[2];
+        priv->mstats.fwd_drop_nobuf = mesh_access.data[3];
+        priv->mstats.fwd_unicast_cnt = mesh_access.data[4];
+        priv->mstats.fwd_bcast_cnt = mesh_access.data[5];
+        priv->mstats.drop_blind = mesh_access.data[6];
         priv->mstats.tx_failed_cnt = mesh_access.data[7];
 
 	ret = MESH_STATS_NUM;
@@ -163,7 +163,7 @@ done:
 }
 
 static void libertas_ethtool_get_strings (struct net_device * dev,
-					  u32 stringset, 
+					  u32 stringset,
 					  u8 * s)
 {
 	int i;
@@ -190,4 +190,4 @@ struct ethtool_ops libertas_ethtool_ops = {
 	.get_ethtool_stats = libertas_ethtool_get_stats,
 	.get_strings = libertas_ethtool_get_strings,
 };
- 
+

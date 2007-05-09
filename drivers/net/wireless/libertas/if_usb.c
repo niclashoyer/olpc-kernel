@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains functions used in USB interface module.
   */
 #include <linux/delay.h>
@@ -52,7 +52,7 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 static int if_usb_get_int_status(wlan_private * priv, u8 *);
 static int if_usb_read_event_cause(wlan_private *);
 
-/** 
+/**
  *  @brief  call back function to handle the status of the URB
  *  @param urb 		pointer to urb structure
  *  @return 	   	N/A
@@ -87,7 +87,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 	return;
 }
 
-/** 
+/**
  *  @brief  free tx/rx urb, skb and rx buffer
  *  @param cardp	pointer usb_card_rec
  *  @return 	   	N/A
@@ -112,7 +112,7 @@ void if_usb_free(struct usb_card_rec *cardp)
 	lbs_deb_leave(LBS_DEB_USB);
 }
 
-/** 
+/**
  *  @brief sets the configuration values
  *  @param ifnum	interface number
  *  @param id		pointer to usb_device_id
@@ -209,7 +209,7 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	if (!(priv = libertas_add_card(cardp, &udev->dev)))
 		goto dealloc;
-	
+
 	if (libertas_add_mesh(priv, &udev->dev))
 		goto err_add_mesh;
 
@@ -242,7 +242,7 @@ error:
 	return -ENOMEM;
 }
 
-/** 
+/**
  *  @brief free resource and cleanup
  *  @param intf		USB interface structure
  *  @return 	   	N/A
@@ -255,8 +255,8 @@ static void if_usb_disconnect(struct usb_interface *intf)
 
 	adapter = priv->adapter;
 
-	/* 
-	 * Update Surprise removed to TRUE  
+	/*
+	 * Update Surprise removed to TRUE
 	 */
 	adapter->surpriseremoved = 1;
 
@@ -276,7 +276,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	return;
 }
 
-/** 
+/**
  *  @brief  This function download FW
  *  @param priv		pointer to wlan_private
  *  @return 	   	0
@@ -378,7 +378,7 @@ static int libertas_do_reset(wlan_private *priv)
 	return ret;
 }
 
-/**  
+/**
  *  @brief This function transfer the data to the device.
  *  @param priv 	pointer to wlan_private
  *  @param payload	pointer to payload data
@@ -522,7 +522,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 		kfree_skb(skb);
 		return;
 	}
-	
+
 	memcpy(syncfwheader, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(struct fwsyncheader));
 
@@ -596,12 +596,12 @@ static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
 		BUG();
 
 	spin_lock(&priv->adapter->driver_lock);
-	/* take care of cur_cmd = NULL case by reading the 
+	/* take care of cur_cmd = NULL case by reading the
 	 * data to clear the interrupt */
 	if (!priv->adapter->cur_cmd) {
 		cmdbuf = priv->upld_buf;
 		priv->adapter->hisregcpy &= ~his_cmdupldrdy;
-	} else 
+	} else
 		cmdbuf = priv->adapter->cur_cmd->bufvirtualaddr;
 
 	cardp->usb_int_cause |= his_cmdupldrdy;
@@ -619,10 +619,10 @@ static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
 	return;
 }
 
-/**  
- *  @brief This function reads of the packet into the upload buff, 
+/**
+ *  @brief This function reads of the packet into the upload buff,
  *  wake up the main thread and initialise the Rx callack.
- *  
+ *
  *  @param urb		pointer to struct urb
  *  @return 	   	N/A
  */
@@ -641,7 +641,7 @@ static void if_usb_receive(struct urb *urb)
 
 	if (recvlength) {
 		if (urb->status) {
-			lbs_deb_usbd(&cardp->udev->dev, 
+			lbs_deb_usbd(&cardp->udev->dev,
 				    "URB status is failed\n");
 			kfree_skb(skb);
 			goto setup_for_next;
@@ -696,8 +696,8 @@ rx_exit:
 	lbs_deb_leave(LBS_DEB_USB);
 }
 
-/** 
- *  @brief This function downloads data to FW  
+/**
+ *  @brief This function downloads data to FW
  *  @param priv		pointer to wlan_private structure
  *  @param type		type of data
  *  @param buf		pointer to data buffer
@@ -784,7 +784,7 @@ static int if_usb_unregister_dev(wlan_private * priv)
 }
 
 
-/** 
+/**
  *  @brief  This function register usb device and initialize parameter
  *  @param		priv pointer to wlan_private
  *  @return		0 or -1
@@ -972,7 +972,7 @@ static void if_usb_exit_module(void)
 	struct usb_card_rec *cardp, *cardp_temp;
 
 	lbs_deb_enter(LBS_DEB_MAIN);
-	
+
 	list_for_each_entry_safe(cardp, cardp_temp, &usb_devices, list)
 		if_usb_reset_device((wlan_private *) cardp->priv);
 

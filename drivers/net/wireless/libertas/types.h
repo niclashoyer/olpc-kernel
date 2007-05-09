@@ -1,4 +1,4 @@
-/** 
+/**
   * This header file contains definition for global types
   */
 #ifndef _WLAN_TYPES_

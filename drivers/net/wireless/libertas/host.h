@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains definitions of WLAN commands.
   */
 
@@ -282,7 +282,7 @@
 enum cmd_bt_access_opts {
 	/* The bt commands start at 5 instead of 1 because the old dft commands
 	 * are mapped to 1-4.  These old commands are no longer maintained and
-	 * should not be called. 
+	 * should not be called.
 	 */
 	cmd_act_bt_access_add = 5,
 	cmd_act_bt_access_del,

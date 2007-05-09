@@ -1,6 +1,6 @@
-/** 
-  * This header file contains data structures and 
-  * function declarations of 802.11d   
+/**
+  * This header file contains data structures and
+  * function declarations of 802.11d
   */
 #ifndef _WLAN_11D_
 #define _WLAN_11D_
@@ -10,7 +10,7 @@
 
 #define UNIVERSAL_REGION_CODE			0xff
 
-/** (Beaconsize(256)-5(IEId,len,contrystr(3))/3(FirstChan,NoOfChan,MaxPwr) 
+/** (Beaconsize(256)-5(IEId,len,contrystr(3))/3(FirstChan,NoOfChan,MaxPwr)
  */
 #define MRVDRV_MAX_SUBBAND_802_11D		83
 

@@ -98,20 +98,6 @@ int libertas_send_deauth(wlan_private * priv)
 	return ret;
 }
 
-int libertas_do_adhocstop_ioctl(wlan_private * priv)
-{
-	wlan_adapter *adapter = priv->adapter;
-	int ret = 0;
-
-	if (adapter->mode == IW_MODE_ADHOC &&
-	    adapter->connect_status == libertas_connected)
-		ret = libertas_stop_adhoc_network(priv);
-	else 
-		ret = -ENOTSUPP;
-
-	return ret;
-}
-
 /**
  *  @brief Associate to a specific BSS discovered in a scan
  *
@@ -257,106 +243,6 @@ int libertas_send_deauthentication(wlan_private * priv)
 {
 	return libertas_prepare_and_send_command(priv, cmd_802_11_deauthenticate,
 				     0, cmd_option_waitforrsp, 0, NULL);
-}
-
-/**
- *  @brief Set Idle Off
- *
- *  @param priv         A pointer to wlan_private structure
- *  @return             0 --success, otherwise fail
- */
-int libertas_idle_off(wlan_private * priv)
-{
-	wlan_adapter *adapter = priv->adapter;
-	const u8 zeromac[] = { 0, 0, 0, 0, 0, 0 };
-	struct assoc_request * assoc_req;
-	struct bss_descriptor * found = NULL;
-	u8 * prev_bssid = &adapter->previousbssid[0];
-	struct WLAN_802_11_SSID * prev_ssid = &adapter->previousssid;
-	int ret = 0;
-	int use_bssid = 1;
-
-	lbs_deb_enter(LBS_DEB_JOIN);
-
-	if (adapter->connect_status == libertas_disconnected)
-		goto out;
-
-	if (compare_ether_addr(prev_bssid, zeromac) == 0) {
-		/* No saved BSS to re-join */
-		goto out;
-	}
-
-	lbs_deb_join("Previous SSID = %s\n", prev_ssid->ssid);
-	lbs_deb_join("Previous BSSID = " MAC_FMT "\n", MAC_ARG(prev_bssid));
-
-	if (adapter->mode == IW_MODE_ADHOC) {
-		use_bssid = 0;
-		goto assoc;
-	}
-
-	/* Try to use the previous BSSID in infrastructure mode */
-	found = libertas_find_SSID_in_list(adapter, prev_ssid, prev_bssid,
-			adapter->mode, -1);
-	if (found == NULL) {
-		libertas_send_specific_BSSID_scan(priv, prev_bssid, 0);
-		found = libertas_find_SSID_in_list(adapter, prev_ssid,
-				prev_bssid, adapter->mode, -1);
-		if (found == NULL) {
-			/* Couldn't find the previous BSSID, so just try the
-			 * previous SSID instead.
-			 */
-			use_bssid = 0;
-		}
-	}
-
-assoc:
-	mutex_lock(&adapter->lock);
-	/* Get or create the current association request */
-	assoc_req = wlan_get_association_request(adapter);
-	if (assoc_req) {
-		if (use_bssid) {
-			memcpy(&assoc_req->bssid, &prev_bssid, ETH_ALEN);
-			set_bit(ASSOC_FLAG_BSSID, &assoc_req->flags);
-		}
-
-		memcpy(&assoc_req->ssid, &prev_ssid,
-		       sizeof(struct WLAN_802_11_SSID));
-		set_bit(ASSOC_FLAG_SSID, &assoc_req->flags);
-		wlan_postpone_association_work(priv);
-	} else {
-		ret = -ENOMEM;
-	}
-
-	mutex_unlock(&adapter->lock);
-
-out:
-	lbs_deb_join("\nwlanidle is off");
-	lbs_deb_leave_args(LBS_DEB_JOIN, "ret %d", ret);
-	return ret;
-}
-
-/**
- *  @brief Set Idle On
- *
- *  @param priv         A pointer to wlan_private structure
- *  @return             0 --success, otherwise fail
- */
-int libertas_idle_on(wlan_private * priv)
-{
-	wlan_adapter *adapter = priv->adapter;
-	int ret = 0;
-
-	if (adapter->connect_status != libertas_connected)
-		return 0;
-
-	if (adapter->mode == IW_MODE_INFRA) {
-		libertas_send_deauth(priv);
-	} else if (adapter->mode == IW_MODE_ADHOC) {
-		ret = libertas_stop_adhoc_network(priv);
-	}
-
-	lbs_deb_join("\nwlanidle is on");
-	return ret;
 }
 
 /**

@@ -38,6 +38,11 @@
 
 extern unsigned int libertas_debug;
 
+#ifdef CONFIG_LIBERTAS_DEBUG
+#define DEBUG
+#define PROC_DEBUG
+#endif
+
 #ifdef DEBUG
 #define LBS_DEB_LL(grp, fmt, args...) \
 do { if ((libertas_debug & (grp)) == (grp)) \

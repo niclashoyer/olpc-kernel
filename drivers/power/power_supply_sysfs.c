@@ -11,6 +11,7 @@
  *  You may use this code as per GPL version 2
  */
 
+#include <linux/ctype.h>
 #include <linux/power_supply.h>
 
 /*
@@ -176,12 +177,30 @@ void power_supply_remove_attrs(struct power_supply *psy)
 	return;
 }
 
+static char *kstruprdup(const char *str, gfp_t gfp)
+{
+	char *ret, *ustr;
+
+	ustr = ret = kmalloc(strlen(str) + 1, gfp);
+
+	if (!ret)
+		return NULL;
+
+	while (*str)
+		*ustr++ = toupper(*str++);
+
+	*ustr = 0;
+
+	return ret;
+}
+
 int power_supply_uevent(struct device *dev, char **envp, int num_envp,
                         char *buffer, int buffer_size)
 {
 	struct power_supply *psy = dev_get_drvdata(dev);
 	int i = 0, length = 0, ret = 0, j;
 	char *prop_buf;
+	char *attrname;
 
 	dev_dbg(dev, "uevent\n");
 
@@ -190,10 +209,10 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 		return ret;
 	}
 
-	dev_dbg(dev, "POWER_SUPPLY_name=%s\n", psy->name);
+	dev_dbg(dev, "POWER_SUPPLY_NAME=%s\n", psy->name);
 
 	ret = add_uevent_var(envp, num_envp, &i, buffer, buffer_size,
-	                     &length, "POWER_SUPPLY_name=%s", psy->name);
+	                     &length, "POWER_SUPPLY_NAME=%s", psy->name);
 	if (ret)
 		return ret;
 
@@ -207,18 +226,26 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 
 		attr = &power_supply_static_attrs[j];
 
-		if (power_supply_show_static_attrs(dev, attr, prop_buf) < 0)
+		ret = power_supply_show_static_attrs(dev, attr, prop_buf);
+		if (ret < 0)
 			goto out;
 
 		line = strchr(prop_buf, '\n');
 		if (line)
 			*line = 0;
 
-		dev_dbg(dev, "Static prop %s=%s\n", attr->attr.name, prop_buf);
+		attrname = kstruprdup(attr->attr.name, GFP_KERNEL);
+		if (!attrname) {
+			ret = -ENOMEM;
+			goto out;
+		}
+
+		dev_dbg(dev, "Static prop %s=%s\n", attrname, prop_buf);
 
 		ret = add_uevent_var(envp, num_envp, &i, buffer, buffer_size,
 		                     &length, "POWER_SUPPLY_%s=%s",
-		                     attr->attr.name, prop_buf);
+		                     attrname, prop_buf);
+		kfree(attrname);
 		if (ret)
 			goto out;
 	}
@@ -231,18 +258,26 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 
 		attr = &power_supply_attrs[psy->properties[j]];
 
-		if (power_supply_show_property(dev, attr, prop_buf) < 0)
+		ret = power_supply_show_property(dev, attr, prop_buf);
+		if (ret < 0)
 			goto out;
 
 		line = strchr(prop_buf, '\n');
 		if (line)
 			*line = 0;
 
-		dev_dbg(dev, "prop %s=%s\n", attr->attr.name, prop_buf);
+		attrname = kstruprdup(attr->attr.name, GFP_KERNEL);
+		if (!attrname) {
+			ret = -ENOMEM;
+			goto out;
+		}
+
+		dev_dbg(dev, "prop %s=%s\n", attrname, prop_buf);
 
 		ret = add_uevent_var(envp, num_envp, &i, buffer, buffer_size,
 		                     &length, "POWER_SUPPLY_%s=%s",
-		                     attr->attr.name, prop_buf);
+		                     attrname, prop_buf);
+		kfree(attrname);
 		if (ret)
 			goto out;
 	}

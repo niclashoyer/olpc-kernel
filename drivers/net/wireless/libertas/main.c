@@ -21,6 +21,12 @@
 #include "debugfs.h"
 #include "assoc.h"
 
+#define DRIVER_RELEASE_VERSION "322.p0"
+const char libertas_driver_version[] = "COMM-USB8388-" DRIVER_RELEASE_VERSION
+#ifdef CONFIG_LIBERTAS_DEBUG
+    "-dbg"
+#endif
+    "";
 
 /* Module parameters */
 unsigned int libertas_debug = 0;

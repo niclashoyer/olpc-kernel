@@ -240,10 +240,13 @@ static struct olpc_model_info *olpc_get_model(struct psmouse *psmouse)
 	pr_debug("olpc.c(%d): E7 report: %2.2x %2.2x %2.2x",
 		__LINE__, param[0], param[1], param[2]);
 
-	for (i = 0; i < ARRAY_SIZE(olpc_model_data); i++)
+	for (i = 0; i < ARRAY_SIZE(olpc_model_data); i++) {
 		if (!memcmp(param, olpc_model_data[i].signature,
-				sizeof(olpc_model_data[i].signature)))
+				sizeof(olpc_model_data[i].signature))) {
+			printk(KERN_INFO __FILE__ ": OLPC touchpad revision 0x%x.\n", param[2]);
 			return olpc_model_data + i;
+		}
+	}
 
 	/* 
 	 * ALPS creates new IDs pretty frequently; rather than listing them

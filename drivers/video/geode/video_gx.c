@@ -23,7 +23,7 @@
 #include "display_gx.h"
 
 /* This structure is used to store the saved registers during suspend */
-static struct gxregs *gx_saved_regs;
+static struct geoderegs *gx_saved_regs;
 
 /*
  * Tables of register settings for various DOTCLKs.
@@ -360,8 +360,8 @@ int gxfb_powerdown(struct fb_info *info)
 	/* Allocate space for the saved registers */
 
 	if (!gx_saved_regs) {
-		gx_saved_regs = (struct gxregs *) 
-			kmalloc(sizeof(struct gxregs), GFP_KERNEL);
+		gx_saved_regs = (struct geoderegs *) 
+			kmalloc(sizeof(struct geoderegs), GFP_KERNEL);
 
 		if (!gx_saved_regs)
 			return -1;

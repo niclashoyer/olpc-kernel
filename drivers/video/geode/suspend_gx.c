@@ -5,7 +5,7 @@
 #include "geodefb.h"
 #include "video_gx.h"
 
-void gx_set_dotpll(struct fb_info *info, struct gxregs *regs)
+void gx_set_dotpll(struct fb_info *info, struct geoderegs *regs)
 {
 	int timeout = 1000;
 
@@ -38,7 +38,7 @@ void gx_set_dotpll(struct fb_info *info, struct gxregs *regs)
 
 /* FIXME: Make sure nothing is read to clear */
 
-void gx_save_regs(struct fb_info *info, struct gxregs *regs)
+void gx_save_regs(struct fb_info *info, struct geoderegs *regs)
 {
 	struct geodefb_par *par = info->par;
 	int i;
@@ -69,7 +69,7 @@ void gx_save_regs(struct fb_info *info, struct gxregs *regs)
 		regs->gamma[i] = readl(par->vid_regs + 0x40);       	
 }
 
-void gx_restore_regs(struct fb_info *info, struct gxregs *regs)
+void gx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 {
 	struct geodefb_par *par = info->par;
 	u32 val, i;

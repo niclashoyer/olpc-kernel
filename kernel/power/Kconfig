@@ -48,6 +48,19 @@ config DISABLE_CONSOLE_SUSPEND
 	suspend/resume routines, but may itself lead to problems, for example
 	if netconsole is used.
 
+config DISABLE_SUSPEND_VT_SWITCH
+	bool "Disable the console switch prior to suspend (DANGEROUS)"
+	depends on VT_CONSOLE && PM && EXPERIMENTAL
+	default n
+	---help---
+	This option disables the automatic switch to VT console that happens
+	prior to Linux going into a suspend/sleep.  Your video card/framebuffer
+	must be able to properly restore the display (even if X is doing
+	something crazy!) in this scenario.  This is useful for saving
+	precious milliseconds during suspend and resume.
+
+	If unsure, say N.
+
 config PM_TRACE
 	bool "Suspend/resume event tracing"
 	depends on PM && PM_DEBUG && X86_32 && EXPERIMENTAL

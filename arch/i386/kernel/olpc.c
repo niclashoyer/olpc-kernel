@@ -102,7 +102,7 @@ static int wait_obf_full(unsigned int port, unsigned int msecs)
 	return !full;
 }
 
-static int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
+int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 {
 	if (wait_ibf_empty(0x66, 4))
 		goto failed;
@@ -130,6 +130,7 @@ static int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 failed:
 	return -EIO;
 }
+EXPORT_SYMBOL_GPL(ec_cmd_66);
 
 static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
 {

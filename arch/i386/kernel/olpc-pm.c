@@ -365,6 +365,19 @@ static struct attribute_group olpc_attrs = {
 	.attrs = olpc_attributes,
 };
 
+static void __init flush_sci_queue(void)
+{
+	unsigned char full = 0;
+	int ret;
+
+	do {
+		ret = ec_cmd_66(0x84, 0, &full);
+	} while (full && !ret);
+
+	if (ret)
+		printk(KERN_WARNING "Failed to clear SCI queue!\n");
+}
+
 static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
@@ -470,6 +483,7 @@ static int __init olpc_pm_init(void)
 	}
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
+	flush_sci_queue();
 
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	pm_set_ops(&olpc_pm_ops);

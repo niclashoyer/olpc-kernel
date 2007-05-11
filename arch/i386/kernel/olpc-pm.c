@@ -33,9 +33,6 @@
 #define PM_MODE_TEST   1
 #define PM_MODE_MAX    2
 
-/* Enable this when the EC firmare is updated to support SCIs */
-#undef ENABLE_EC_SCI
-
 extern void do_olpc_suspend_lowlevel(void);
 
 static struct {
@@ -51,6 +48,8 @@ static int olpc_lid_flag;
 
 static struct input_dev *pm_inputdev;
 static struct pm_ops olpc_pm_ops;
+
+static int gpio_wake_events = 0;
 
 static int
 olpc_pm_interrupt(int irq, void *id)
@@ -73,11 +72,10 @@ olpc_pm_interrupt(int irq, void *id)
 		input_sync(pm_inputdev);
 	}
 
-#ifdef ENABLE_EC_SCI
 	if (gpe & (1 << 31)) {
 		printk(KERN_WARNING "olpc-pm: Got a SCI event from the EC\n");
+		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
 	}
-#endif
 
 	if (gpe & ( 1 << 30)) {
 		/* Disable events */
@@ -205,10 +203,19 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 
 	olpc_fixup_sleep();
 
+	/* Set the GPIO wakeup bits  - only the EC */
+	outl(1 << 31, acpi_base + PM_GPE0_EN);
+	outl(1 << 31, acpi_base + PM_GPE0_STS);
+
         /* Save CPU state */
         do_olpc_suspend_lowlevel();
 
 	olpc_fixup_wakeup();
+
+	/* Restore the SCI wakeup events */
+	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
+	outl(gpio_wake_events, acpi_base + PM_GPE0_STS);
+
 	return 0;
 }
 
@@ -224,9 +231,6 @@ olpc_do_sleep(u8 sleep_state)
 	/* FIXME:  Set any other SCI events that we might want here */
 
 	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
-
-
-	/* FIXME: Set the GPE0 bits we want to wake on here */
 
 	/* If we are in test mode, then just return (simulate a successful
 	   suspend/resume).  Otherwise, if we are doing the real thing,
@@ -288,17 +292,17 @@ static void __init olpc_fixup_bios(void)
 		geode_gpio_set_pme(OLPC_GPIO_LID, 6);
 	}
 
-#ifdef ENABLE_EC_SCI
 	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_INPUT_ENABLE);
+
+	/* Clear pending events */
+
+	geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+	geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+
+	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_EN);
 	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_EVENTS_ENABLE);
 
-	/* Enable the event to fire a PME event */
-	geode_gpio_set_pme(OLPC_GPIO_LID, 7);
-
-	val = inl(gpio_base + GPIO_MAP_W);
-	val |= (7 << 12) | (1 << 15);
-	outl(val, gpio_base + GPIO_MAP_W);
-#endif
+	geode_gpio_set_pme(OLPC_GPIO_ECSCI, 7);
 }
 
 /* This provides a control file for setting up testing of the
@@ -430,12 +434,8 @@ static int __init olpc_pm_init(void)
 
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
-
-	/* Set up the GPE events */
-	val = inl(acpi_base + PM_GPE0_EN);
-
 	if (olpc_get_rev() == OLPC_REV_B2) {
-		val |= (1 << 30);
+		gpio_wake_events |= (1 << 30);
 
 		/* Get the current value of the GPIO, and set up the edges */
 		olpc_lid_flag = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
@@ -451,12 +451,11 @@ static int __init olpc_pm_init(void)
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
 
-#ifdef ENABLE_EC_SCI
-	val |= (1 << 31);
-#endif
+	/* Set up the EC SCI */
 
-	outl(val, acpi_base + PM_GPE0_EN);
-
+	gpio_wake_events |= (1 << 31);
+	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
+	outl(gpio_wake_events, acpi_base + PM_GPE0_STS);
 
 	/* Select level triggered in PIC */
 

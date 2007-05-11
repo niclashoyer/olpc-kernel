@@ -11,6 +11,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/mc146818rtc.h>
+#include <linux/delay.h>
 
 #include <asm/olpc.h>
 #include <asm/ofw.h>
@@ -26,48 +27,181 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  *		EC locking and access
  *********************************************************************/
 
+/*
+ * EC locking appears to only be supported for 0x6c access; 0x66 has no
+ * lock bit.
+ */
+
 int lock_ec(void)
 {
 	unsigned long timeo = jiffies + HZ / 20;
+	unsigned char lock = inb(0x6c) & 0x80;
 
-	while (1) {
-		unsigned char lock = inb(0x6c) & 0x80;
-		if (!lock)
-			return 0;
+	/* When the lock bit is 0, that means we've obtained the lock */
+	while (lock) {
 		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Failed to lock EC\n");
-			return 1;
+			printk(KERN_ERR "Failed to lock EC!\n");
+			break;
 		}
 		yield();
+		lock = inb(0x6c) & 0x80;
 	}
+
+	return lock;
 }
 EXPORT_SYMBOL_GPL(lock_ec);
 
 void unlock_ec(void)
 {
 	outb(0xff, 0x6c);
+	msleep(1);
 }
 EXPORT_SYMBOL_GPL(unlock_ec);
 
-/* wait for either input or output buffer full, io is 1 for input,
-0 for output */
-static int wait_bf(int io)
+static inline int ibf_status(unsigned int port)
+{
+	return !(inb(port) & 0x02);
+}
+
+static inline int obf_status(unsigned int port)
+{
+	return inb(port) & 0x01;
+}
+
+static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 {
 	unsigned long timeo = jiffies + HZ / 20;
+	int empty = ibf_status(port);
 
-	while (1) {
-		unsigned char bf = inb(0x6c);
-		if ((io == 1) && (!(bf & 0x02))) /* EC consumed */
-			return 0;
-		else if ((io == 0) && (bf & 0x01)) /* EC responded */
-			return 0;
-
+	while (!empty) {
 		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Failed to lock EC\n");
-			return 1;
+			printk(KERN_ERR "Timeout waiting for EC to empty input buffer!\n");
+			break;
 		}
-		yield();
+		msleep(msecs);
+		empty = ibf_status(port);
 	}
+
+	return !empty;
+}
+
+static int wait_obf_full(unsigned int port, unsigned int msecs)
+{
+	unsigned long timeo = jiffies + HZ / 20;
+	int full = obf_status(port);
+
+	while (!full) {
+		if (time_after(jiffies, timeo)) {
+			printk(KERN_ERR "Timeout waiting for response from EC!\n");
+			break;
+		}
+		msleep(msecs);
+		full = obf_status(port);
+	}
+
+	return !full;
+}
+
+static int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
+{
+	if (wait_ibf_empty(0x66, 4))
+		goto failed;
+	
+	outb(cmd, 0x66);
+
+	/* read/write data */
+	if (rw == 0 && data) {
+		/* read */
+		if (wait_obf_full(0x66, 1))
+			goto failed;
+		*data = inb(0x62);
+	}
+	else if (rw == 1 && data) {
+		/* write */
+		if (wait_ibf_empty(0x66, 4))
+			goto failed;
+		outb(*data, 0x62);
+	}
+
+	if (wait_ibf_empty(0x66, 4))
+		goto failed;
+
+	return 0;
+failed:
+	return -EIO;
+}
+
+static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
+{
+	unsigned char bf;
+	int ret = -EIO;
+
+do_lock:
+	if (lock_ec())
+		goto done;
+
+	/* 
+	 * If OBF = 1, we need to eat it.  this happens because unlocking
+	 * the EC (by writing 0xff to 0x6c causes a byte to end up in the OBF
+	 */
+	if (obf_status(0x6c)) {
+		bf = inb(0x68);
+		msleep(1);
+		goto do_lock;
+	}
+
+	if (wait_ibf_empty(0x6c, 4))
+		goto err;
+
+	outb(cmd, 0x6c);
+
+	if (wait_ibf_empty(0x6c, 4))
+		goto err;
+
+	if (wait_obf_full(0x6c, 1))
+		goto err;
+
+	bf = inb(0x68);
+
+	/* read/write data */
+	if (rw == 0 && data) {
+		/* read */
+		if (wait_obf_full(0x6c, 4))
+			goto err;
+		if (cmd == 0x18) /* this is so cracktastic.. */
+			outb(0x31, 0x68);
+		else
+			outb(0, 0x68);
+		if (wait_ibf_empty(0x6c, 1))
+		*data = inb(0x68);
+	}
+	else if (rw == 1 && data) {
+		/* write */
+		if (wait_ibf_empty(0x6c, 4))
+			goto err;
+		outb(*data, 0x68);
+	}
+
+	ret = old ? bf : 0;
+err:
+	unlock_ec();
+done:
+	return ret;
+
+}
+
+/*
+ * Issue an EC command using (new-style 0x6c).  If 'rw' is -1, don't pass
+ * any data; if 'rw' is 0, read a byte; if 'rw' is 1, write a byte.
+ */
+static int ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data)
+{
+	return __ec_cmd_6c(cmd, -1, NULL, 0);
+}
+
+static int ec_cmd_6c_old(unsigned char cmd)
+{
+	return __ec_cmd_6c(cmd, -1, NULL, 1);
 }
 
 unsigned char read_ec_byte(unsigned short adr)
@@ -92,38 +226,11 @@ unsigned short read_ec_word(unsigned short adr)
 }
 EXPORT_SYMBOL_GPL(read_ec_word);
 
-/* This code actually issues the command - and returns what the EC returns */
-
-static
-int do_ec_command(unsigned char command)
-{
-	unsigned char resp = -EIO;
-
-	if (lock_ec())
-		return -EIO;
-
-	outb(command, 0x6c);
-
-	/* wait for IBF */
-	if (wait_bf(1))
-		goto err;
-
-	/* wait for OBF */
-	if (wait_bf(0))
-		goto err;
-
-	resp = inb(0x68);
-
-err:
-	unlock_ec();
-	return resp;
-}
-
 /* This function writes a command, but expects a zero response on success */
 
 int write_ec_command(unsigned char command)
 {
-	int resp = do_ec_command(command);
+	int resp = ec_cmd_6c_old(command);
 
 	if (resp > 0) {
 		printk(KERN_ERR "EC failure %x\n", resp);
@@ -153,7 +260,7 @@ static void olpc_power_off(void)
 static void __init
 ec_detect(void)
 {
-	olpc_platform_info.ecver = do_ec_command(0x08);
+	olpc_platform_info.ecver = ec_cmd_6c_old(0x08);
 }
 
 /* Check to see if this version of the OLPC board has VSA built

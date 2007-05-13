@@ -32,20 +32,21 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  * lock bit.
  */
 
+#define EC_TIMEOUT 20
+
 int lock_ec(void)
 {
-	unsigned long timeo = jiffies + HZ / 20;
+	unsigned long timeo;
 	unsigned char lock = inb(0x6c) & 0x80;
 
 	/* When the lock bit is 0, that means we've obtained the lock */
-	while (lock) {
-		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Failed to lock EC!\n");
-			break;
-		}
-		yield();
+	for (timeo = EC_TIMEOUT; lock && timeo; timeo--) {
+		mdelay(4);
 		lock = inb(0x6c) & 0x80;
 	}
+
+	if (!timeo)
+		printk(KERN_ERR "Failed to lock EC!\n");
 
 	return lock;
 }
@@ -68,14 +69,12 @@ static inline int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-#define BF_TIMEOUT 20
-
 static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 {
 	unsigned int timeo;
 	int empty = ibf_status(port);
 
-	for (timeo = BF_TIMEOUT; !empty && timeo; timeo--) {
+	for (timeo = EC_TIMEOUT; !empty && timeo; timeo--) {
 		mdelay(msecs);
 		empty = ibf_status(port);
 	}
@@ -91,7 +90,7 @@ static int wait_obf_full(unsigned int port, unsigned int msecs)
 	unsigned int timeo;
 	int full = obf_status(port);
 
-	for (timeo = BF_TIMEOUT; !full && timeo; timeo--) {
+	for (timeo = EC_TIMEOUT; !full && timeo; timeo--) {
 		mdelay(msecs);
 		full = obf_status(port);
 	}

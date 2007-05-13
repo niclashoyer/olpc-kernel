@@ -51,8 +51,49 @@ static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 
-static int
-olpc_pm_interrupt(int irq, void *id)
+static void print_sci(unsigned char ev)
+{
+	char *str;
+
+	switch (ev) {
+	case EC_SCI_SRC_GAME:
+		str = "game key";
+		break;
+	case EC_SCI_SRC_BATTERY:
+		str = "battery";
+		break;
+	case EC_SCI_SRC_BATSOC:
+		str = "battery soc";
+		break;
+	case EC_SCI_SRC_BATERR:
+		str = "battery error";
+		break;
+	case EC_SCI_SRC_EBOOK:
+		str = "ebook";
+		break;
+	default:
+		str = "unknown";
+	}
+
+	printk(KERN_DEBUG "olpc-pm SCI %s (%x)\n", str, ev);
+}
+
+static void flush_sci_queue(void)
+{
+	unsigned char full = 0;
+	int ret;
+
+	do {
+		ret = ec_cmd_66(0x84, 0, &full);
+		if (ret)
+			print_sci(full);
+	} while (full && !ret);
+
+	if (ret)
+		printk(KERN_WARNING "Failed to clear SCI queue!\n");
+}
+
+static int olpc_pm_interrupt(int irq, void *id)
 {
 	uint32_t sts, gpe = 0;
 
@@ -73,7 +114,7 @@ olpc_pm_interrupt(int irq, void *id)
 	}
 
 	if (gpe & (1 << 31)) {
-		printk(KERN_WARNING "olpc-pm: Got a SCI event from the EC\n");
+		flush_sci_queue();
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
 	}
 
@@ -195,7 +236,7 @@ void olpc_fixup_sleep(void)
 	rdmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
 }
 
-static int olpc_pm_enter (suspend_state_t pm_state)
+static int olpc_pm_enter(suspend_state_t pm_state)
 {
         /* Only STR is supported */
         if (pm_state != PM_SUSPEND_MEM)
@@ -219,8 +260,7 @@ static int olpc_pm_enter (suspend_state_t pm_state)
 	return 0;
 }
 
-int asmlinkage
-olpc_do_sleep(u8 sleep_state)
+int asmlinkage olpc_do_sleep(u8 sleep_state)
 {
 	void *pgd_addr = __va(read_cr3());
 	printk(KERN_ERR "olpc_do_sleep!\n"); /* this needs to remain here so
@@ -374,19 +414,6 @@ static struct attribute * olpc_attributes[] = {
 static struct attribute_group olpc_attrs = {
 	.attrs = olpc_attributes,
 };
-
-static void __init flush_sci_queue(void)
-{
-	unsigned char full = 0;
-	int ret;
-
-	do {
-		ret = ec_cmd_66(0x84, 0, &full);
-	} while (full && !ret);
-
-	if (ret)
-		printk(KERN_WARNING "Failed to clear SCI queue!\n");
-}
 
 static int __init olpc_pm_init(void)
 {

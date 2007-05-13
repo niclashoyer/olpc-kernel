@@ -68,15 +68,16 @@ static inline int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
+#define BF_TIMEOUT 20
+
 static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 {
-	unsigned int timeo = 80 / msecs;
+	unsigned int timeo;
 	int empty = ibf_status(port);
 
-	while (!empty) {
+	for (timeo = BF_TIMEOUT; !empty && timeo; timeo--) {
 		mdelay(msecs);
 		empty = ibf_status(port);
-		timeo--;
 	}
 
 	if (!timeo)
@@ -87,13 +88,12 @@ static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 
 static int wait_obf_full(unsigned int port, unsigned int msecs)
 {
-	unsigned int timeo = 80 / msecs;
+	unsigned int timeo;
 	int full = obf_status(port);
 
-	while (!full && timeo) {
+	for (timeo = BF_TIMEOUT; !full && timeo; timeo--) {
 		mdelay(msecs);
 		full = obf_status(port);
-		timeo--;
 	}
 
 	if (!timeo)

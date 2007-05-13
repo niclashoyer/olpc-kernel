@@ -54,7 +54,7 @@ EXPORT_SYMBOL_GPL(lock_ec);
 void unlock_ec(void)
 {
 	outb(0xff, 0x6c);
-	msleep(1);
+	mdelay(1);
 }
 EXPORT_SYMBOL_GPL(unlock_ec);
 
@@ -70,34 +70,34 @@ static inline int obf_status(unsigned int port)
 
 static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 {
-	unsigned long timeo = jiffies + HZ / 20;
+	unsigned int timeo = 80 / msecs;
 	int empty = ibf_status(port);
 
 	while (!empty) {
-		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Timeout waiting for EC to empty input buffer!\n");
-			break;
-		}
-		msleep(msecs);
+		mdelay(msecs);
 		empty = ibf_status(port);
+		timeo--;
 	}
+
+	if (!timeo)
+		printk(KERN_ERR "Timeout waiting for response from EC!\n");
 
 	return !empty;
 }
 
 static int wait_obf_full(unsigned int port, unsigned int msecs)
 {
-	unsigned long timeo = jiffies + HZ / 20;
+	unsigned int timeo = 80 / msecs;
 	int full = obf_status(port);
 
-	while (!full) {
-		if (time_after(jiffies, timeo)) {
-			printk(KERN_ERR "Timeout waiting for response from EC!\n");
-			break;
-		}
-		msleep(msecs);
+	while (!full && timeo) {
+		mdelay(msecs);
 		full = obf_status(port);
+		timeo--;
 	}
+
+	if (!timeo)
+		printk(KERN_ERR "Timeout waiting for response from EC!\n");
 
 	return !full;
 }
@@ -147,7 +147,7 @@ do_lock:
 	 */
 	if (obf_status(0x6c)) {
 		bf = inb(0x68);
-		msleep(1);
+		mdelay(1);
 		goto do_lock;
 	}
 

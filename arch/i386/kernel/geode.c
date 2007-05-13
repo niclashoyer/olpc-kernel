@@ -93,7 +93,26 @@ int geode_gpio_isset(unsigned int gpio, unsigned int reg)
 }
 EXPORT_SYMBOL_GPL(geode_gpio_isset);
 
-void geode_gpio_set_pme(unsigned int gpio, int pair)
+void geode_gpio_set_irq(unsigned int group, unsigned int irq)
+{
+	u32 lo, hi;
+
+	printk("Set IRQ %d for %d\n", irq, group);
+
+	if (group > 7 || irq > 15)
+		return;
+
+	rdmsr(MSR_PIC_ZSEL_HIGH, lo, hi);
+
+	lo &= ~(0xF << (group * 4));
+	lo |= (irq & 0xF) << (group * 4);
+
+	wrmsr(MSR_PIC_ZSEL_HIGH, lo, hi);
+}
+
+EXPORT_SYMBOL_GPL(geode_gpio_set_irq);
+
+void geode_gpio_setup_event(unsigned int gpio, int pair, int pme)
 {
 	u32 base = geode_get_dev_base(GEODE_DEV_GPIO);
 	u32 offset, shift, val;
@@ -110,9 +129,23 @@ void geode_gpio_set_pme(unsigned int gpio, int pair)
 	shift = (gpio % 8) * 4;
 
 	val = inl(base + offset);
-	val |= ((pair & 7) << shift) | (1 << (shift + 3));
+
+	/* Clear whatever was there before */
+	val &= ~(0xF << shift);
+
+	/* And set the new value */
+
+	val |= ((pair & 7) << shift);
+
+	/* Set the PME bit if this is a PME event */
+
+	if (pme)
+		val |= (1 << (shift + 3));
+
 	outl(val, base + offset);
 }
+
+EXPORT_SYMBOL_GPL(geode_gpio_setup_event);
 
 static int __init geode_southbridge_init(void)
 {

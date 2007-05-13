@@ -43,7 +43,7 @@ static struct {
 static int olpc_pm_mode = PM_MODE_NORMAL;
 static unsigned long acpi_base;
 static unsigned long pms_base;
-static int sci;
+static int sci_irq;
 static int olpc_lid_flag;
 
 static struct input_dev *pm_inputdev;
@@ -59,9 +59,9 @@ olpc_pm_interrupt(int irq, void *id)
 	sts = inl(acpi_base + PM1_STS);
 	outl(sts | 0xFFFF, acpi_base + PM1_STS);
 
-	if (olpc_get_rev() == OLPC_REV_B2) {
+	if (olpc_get_rev() >= OLPC_REV_B2) {
 		gpe = inl(acpi_base + PM_GPE0_STS);
-		outl(gpe | 0xFFFFFFFF, acpi_base + PM_GPE0_STS);
+		outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 	}
 
 	if (sts & CS5536_PM_PWRBTN) {
@@ -251,29 +251,31 @@ static void __init olpc_fixup_bios(void)
 {
 	unsigned long hi, lo;
 
-	/* The VSA aggressively sets up the ACPI and PM register for
-	 * trapping - its not enough to force these values in the BIOS -
-	 * they seem to be changed during PCI init as well.
-	 */
+	if (olpc_has_vsa()) {
+		/* The VSA aggressively sets up the ACPI and PM register for
+		 * trapping - its not enough to force these values in the BIOS -
+		 * they seem to be changed during PCI init as well.
+		 */
 
-	/* Change the PM registers to decode to the DD */
+		/* Change the PM registers to decode to the DD */
 
-	hi = 0x80000001;
-	lo = 0x400fff80;
-	wrmsr(0x510100e2, lo, hi);
+		rdmsr(0x510100e2, lo, hi);
+		hi |= 0x80000000;
+		wrmsr(0x510100e2, lo, hi);
 
-	/* Change the ACPI registers to decode to the DD */
+		/* Change the ACPI registers to decode to the DD */
 
-	hi = 0x80000001;
-	lo = 0x840ffff0;
-	wrmsr(0x510100e3, lo, hi);
+		rdmsr(0x510100e3, lo, hi);
+		hi |= 0x80000000;
+		wrmsr(0x510100e3, lo, hi);
+	}
 
 	/* GPIO24 controls WORK_AUX */
 
 	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_ENABLE);
 	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_AUX1);
 
-	if (olpc_get_rev() == OLPC_REV_B2) {
+	if (olpc_get_rev() >= OLPC_REV_B2) {
 		/* GPIO10 is connected to the thermal alarm */
 		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_ENABLE);
 		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_AUX1);
@@ -286,23 +288,31 @@ static void __init olpc_fixup_bios(void)
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
 
-		geode_gpio_set_pme(OLPC_GPIO_LID, 6);
+		/* Set the LID to cause an PME event on group 6 */
+		geode_gpio_event_pme(OLPC_GPIO_LID, 6);
+
+		/* Set PME group 6 to fire the SCI interrupt */
+		geode_gpio_set_irq(6, sci_irq);
 	}
 
 	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_INPUT_ENABLE);
 
 	/* Clear pending events */
 
-	geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-	geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+	geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
+	geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_POSITIVE_EDGE_STS);
 
-	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_EN);
+	//geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_EN);
 	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_EVENTS_ENABLE);
 
-	geode_gpio_set_pme(OLPC_GPIO_ECSCI, 7);
+	/* Set the SCI to cause a PME event on group 7 */
+	geode_gpio_event_pme(OLPC_GPIO_ECSCI, 7);
+
+	/* And have group 6 also fire the SCI interrupt */
+	geode_gpio_set_irq(7, sci_irq);
 }
 
 /* This provides a control file for setting up testing of the
@@ -382,7 +392,6 @@ static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
 	int ret;
-	u32 val;
 
 	if (!machine_is_olpc())
 		return -ENODEV;
@@ -398,6 +407,19 @@ static int __init olpc_pm_init(void)
 	if (!pm_inputdev)
 		return -ENOMEM;
 
+	rdmsr(0x51400020, lo, hi);
+	sci_irq = (lo >> 20) & 15;
+
+	if (sci_irq) {
+		printk(KERN_INFO "SCI is mapped to IRQ %d\n", sci_irq);
+	} else {
+		/* Zero doesn't mean zero -- it means masked */
+		printk(KERN_INFO "SCI unmapped. Mapping to IRQ 3\n");
+		sci_irq = 3;
+		lo |= 0x00300000;
+		wrmsrl(0x51400020, lo);
+	}
+
 	olpc_fixup_bios();
 
 	lo = inl(pms_base + PM_FSD);
@@ -405,17 +427,6 @@ static int __init olpc_pm_init(void)
 	/* Lock, enable failsafe, 4 seconds */
 	outl(0xc001f400, pms_base + PM_FSD);
 
-	rdmsr(0x51400020, lo, hi);
-	sci = (lo >> 20) & 15;
-	if (sci) {
-		printk(KERN_INFO "SCI is mapped to IRQ %d\n", sci);
-	} else {
-		/* Zero doesn't mean zero -- it means masked */
-		printk(KERN_INFO "SCI unmapped. Mapping to IRQ 3\n");
-		sci = 3;
-		lo |= 0x00300000;
-		wrmsrl(0x51400020, lo);
-	}
 
 	pm_inputdev->name = "Geode PM";
 	pm_inputdev->phys = "geode_pmc/input0";
@@ -433,7 +444,7 @@ static int __init olpc_pm_init(void)
 		return ret;
 	}
 
-	ret = request_irq(sci, &olpc_pm_interrupt, 0, "SCI", &acpi_base);
+	ret = request_irq(sci_irq, &olpc_pm_interrupt, 0, "SCI", &acpi_base);
 
 	if (ret) {
 		printk(KERN_ERR "Error registering SCI: %d\n", ret);
@@ -447,7 +458,7 @@ static int __init olpc_pm_init(void)
 
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
-	if (olpc_get_rev() == OLPC_REV_B2) {
+	if (olpc_get_rev() >= OLPC_REV_B2) {
 		gpio_wake_events |= (1 << 30);
 
 		/* Get the current value of the GPIO, and set up the edges */
@@ -467,18 +478,23 @@ static int __init olpc_pm_init(void)
 	/* Set up the EC SCI */
 
 	gpio_wake_events |= (1 << 31);
+
+	printk("WRITE %x to %x + %x\n", gpio_wake_events, acpi_base, PM_GPE0_EN);
+
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(gpio_wake_events, acpi_base + PM_GPE0_STS);
 
+	printk("READBACK! %x\n", inl(acpi_base + PM_GPE0_EN));
+
 	/* Select level triggered in PIC */
 
-	if (sci < 8) {
+	if (sci_irq < 8) {
 		lo = inb(0x4d0);
-		lo |= 1 << sci;
+		lo |= 1 << sci_irq;
 		outb(lo, 0x4d0);
 	} else {
 		lo = inb(0x4d1);
-		lo |= 1 << (sci - 8);
+		lo |= 1 << (sci_irq - 8);
 		outb(lo, 0x4d1);
 	}
 	/* Clear pending interrupt */
@@ -498,7 +514,7 @@ static void olpc_pm_exit(void)
 	/* Clear any pending events, and disable them */
 	outl(0xFFFF, acpi_base+2);
 
-	free_irq(sci, &acpi_base);
+	free_irq(sci_irq, &acpi_base);
 	input_unregister_device(pm_inputdev);
 }
 

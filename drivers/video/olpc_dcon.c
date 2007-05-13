@@ -384,28 +384,13 @@ static int dcon_request_irq(void)
 	outl(OUT_GPIOS | (IN_GPIOS << 16), gpio_base + GPIOx_OUT_EN);
 	outl(IN_GPIOS | (OUT_GPIOS << 16), gpio_base + GPIOx_IN_EN);
 
-	/* Set up the interrupt mappings first, so we can collect the
-	 * first interrupt when it happens
-	 */
+	/* Set up the interrupt mappings */
 
-	hi = inl(gpio_base + GPIO_MAP_X);
-	hi &= 0x0fffffff;
-	hi |= 0x70000000;
-	outl(hi, gpio_base + GPIO_MAP_X);
+	/* Set the IRQ to pair 1 */
+	geode_gpio_event_irq(OLPC_GPIO_DCON_IRQ, 2);
 
-	/* Don't map the GPIO12 interrupt */
-
-	hi = inl(gpio_base + GPIO_MAP_Y);
-	hi &= 0xfff0ffff;
-	hi |= 0x00000000;
-	outl(hi, gpio_base + GPIO_MAP_Y);
-
-	/* Enable GPIO IRQ 7 to trigger the PIC interrupt in the Z sources */
-
-	rdmsr(0x51400023, hi, lo);
-	hi &= 0x0fffffff;
-	hi |= (DCON_IRQ << 28);
-	wrmsrl(0x51400023, hi);
+	/* Enable group 0 to trigger the DCON interrupt */
+	geode_gpio_set_irq(1, DCON_IRQ);
 
 	/* Select edge level for interrupt (in PIC) */
 

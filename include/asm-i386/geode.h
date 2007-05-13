@@ -122,7 +122,18 @@ extern int geode_get_dev_base(unsigned int dev);
 extern void geode_gpio_set(unsigned int, unsigned int);
 extern void geode_gpio_clear(unsigned int, unsigned int);
 extern int geode_gpio_isset(unsigned int, unsigned int);
-extern void geode_gpio_set_pme(unsigned int, int);
+extern void geode_gpio_setup_event(unsigned int, int, int);
+extern void geode_gpio_set_irq(unsigned int, unsigned int);
+
+static inline void geode_gpio_event_irq(unsigned int gpio, int pair)
+{
+	geode_gpio_setup_event(gpio, pair, 0);
+}
+
+static inline void geode_gpio_event_pme(unsigned int gpio, int pair)
+{
+	geode_gpio_setup_event(gpio, pair, 1);
+}
 
 /* MFGPT */
 

@@ -74,9 +74,20 @@ int write_ec_command(unsigned char command);
 
 int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data);
 
+/* EC commands and responses */
+
+/* SCI source values */
+
+#define EC_SCI_SRC_GAME    0x01
+#define EC_SCI_SRC_BATTERY 0x02
+#define EC_SCI_SRC_BATSOC  0x04
+#define EC_SCI_SRC_BATERR  0x08
+#define EC_SCI_SRC_EBOOK   0x10
+
 /* GPIO assignments */
 
 #define OLPC_GPIO_MIC_AC      1
+#define OLPC_GPIO_DCON_IRQ    7
 #define OLPC_GPIO_THRM_ALRM  10
 #define OLPC_GPIO_WORKAUX    24
 #define OLPC_GPIO_LID        26

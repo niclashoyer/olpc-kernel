@@ -386,11 +386,11 @@ static int dcon_request_irq(void)
 
 	/* Set up the interrupt mappings */
 
-	/* Set the IRQ to pair 1 */
+	/* Set the IRQ to pair 2 */
 	geode_gpio_event_irq(OLPC_GPIO_DCON_IRQ, 2);
 
-	/* Enable group 0 to trigger the DCON interrupt */
-	geode_gpio_set_irq(1, DCON_IRQ);
+	/* Enable group 2 to trigger the DCON interrupt */
+	geode_gpio_set_irq(2, DCON_IRQ);
 
 	/* Select edge level for interrupt (in PIC) */
 

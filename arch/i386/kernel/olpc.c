@@ -194,15 +194,17 @@ done:
  * Issue an EC command using (new-style 0x6c).  If 'rw' is -1, don't pass
  * any data; if 'rw' is 0, read a byte; if 'rw' is 1, write a byte.
  */
-static int ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data)
+int ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data)
 {
-	return __ec_cmd_6c(cmd, -1, NULL, 0);
+	return __ec_cmd_6c(cmd, rw, data, 0);
 }
+EXPORT_SYMBOL_GPL(ec_cmd_6c);
 
-static int ec_cmd_6c_old(unsigned char cmd)
+int ec_cmd_6c_old(unsigned char cmd)
 {
 	return __ec_cmd_6c(cmd, -1, NULL, 1);
 }
+EXPORT_SYMBOL_GPL(ec_cmd_6c_old);
 
 unsigned char read_ec_byte(unsigned short adr)
 {

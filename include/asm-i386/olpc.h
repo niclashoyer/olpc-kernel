@@ -73,6 +73,8 @@ unsigned short read_ec_word(unsigned short adr);
 int write_ec_command(unsigned char command);
 
 int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data);
+int ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data);
+int ec_cmd_6c_old(unsigned char cmd);
 
 /* EC commands and responses */
 

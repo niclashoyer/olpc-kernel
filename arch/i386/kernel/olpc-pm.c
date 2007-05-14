@@ -51,7 +51,7 @@ static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 
-static void print_sci(unsigned char ev)
+static void print_sci(unsigned char ev, unsigned char arg)
 {
 	char *str;
 
@@ -75,19 +75,117 @@ static void print_sci(unsigned char ev)
 		str = "unknown";
 	}
 
-	printk(KERN_DEBUG "olpc-pm SCI %s (%x)\n", str, ev);
+	printk(KERN_DEBUG "olpc-pm SCI %s (%x, %x)\n", str, ev, arg);
 }
+
+#define GAMEBUTTON_DATA 0xf974
 
 static void flush_sci_queue(void)
 {
-	unsigned char full = 0;
+	unsigned char data1, data2;
 	int ret;
 
+	data1 = data2 = 0;
 	do {
-		ret = ec_cmd_66(0x84, 0, &full);
-		if (!ret)
-			print_sci(full);
-	} while (full && !ret);
+		ret = ec_cmd_66(0x84, 0, &data1);
+		if (!ret) {
+			if (data1 == EC_SCI_SRC_GAME && time_before(jiffies, 2*HZ)) {
+				data2 = read_ec_byte(GAMEBUTTON_DATA);
+				printk(KERN_WARNING "gamebutton data: %x\n", data2);
+				switch (data2) {
+				case 0x8:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x65);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe5);
+					input_event(pm_inputdev, EV_KEY, 0x48, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe5);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe5);
+					input_event(pm_inputdev, EV_KEY, 0x48, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x2:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x68);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe8);
+					input_event(pm_inputdev, EV_KEY, 0x4d, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe8);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe8);
+					input_event(pm_inputdev, EV_KEY, 0x4d, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x9:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x66);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe6);
+					input_event(pm_inputdev, EV_KEY, 0x50, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe6);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe6);
+					input_event(pm_inputdev, EV_KEY, 0x50, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x1:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x67);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe7);
+					input_event(pm_inputdev, EV_KEY, 0x4b, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe7);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe7);
+					input_event(pm_inputdev, EV_KEY, 0x4b, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x5:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x67);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x67);
+					input_event(pm_inputdev, EV_KEY, 0x4b, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe7);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x67);
+					input_event(pm_inputdev, EV_KEY, 0x4b, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x6:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x68);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x68);
+					input_event(pm_inputdev, EV_KEY, 0x4d, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe8);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x68);
+					input_event(pm_inputdev, EV_KEY, 0x4d, 0);
+					input_sync(pm_inputdev);
+				case 0x3:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x65);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x65);
+					input_event(pm_inputdev, EV_KEY, 0x48, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe5);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x65);
+					input_event(pm_inputdev, EV_KEY, 0x48, 0);
+					input_sync(pm_inputdev);
+					break;
+				case 0x4:
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x66);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x66);
+					input_event(pm_inputdev, EV_KEY, 0x50, 1);
+					input_sync(pm_inputdev);
+					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe6);
+					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x66);
+					input_event(pm_inputdev, EV_KEY, 0x50, 0);
+					input_sync(pm_inputdev);
+					break;
+				}
+			}
+				
+			print_sci(data1, data2);
+		}
+	} while (data1 && !ret);
 
 	if (ret)
 		printk(KERN_WARNING "Failed to clear SCI queue!\n");

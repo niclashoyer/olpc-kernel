@@ -170,7 +170,10 @@ static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
 			outb(0x31, 0x68);
 		else
 			outb(0, 0x68);
-		if (wait_ibf_empty(0x6c, 1))
+		if (wait_ibf_empty(0x6c, 4))
+			goto err;
+		if (wait_obf_full(0x6c, 1))
+			goto err;
 		*data = inb(0x68);
 	}
 	else if (rw == 1 && data) {
@@ -178,6 +181,8 @@ static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
 		if (wait_ibf_empty(0x6c, 4))
 			goto err;
 		outb(*data, 0x68);
+		if (wait_ibf_empty(0x6c, 4))
+			goto err;
 	}
 
 	ret = old ? bf : 0;

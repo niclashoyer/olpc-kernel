@@ -133,21 +133,19 @@ EXPORT_SYMBOL_GPL(ec_cmd_66);
 
 static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
 {
+	unsigned int timeo = EC_TIMEOUT;
 	unsigned char bf;
 	int ret = -EIO;
 
-do_lock:
 	if (lock_ec())
 		goto done;
 
-	/* 
-	 * If OBF = 1, we need to eat it.  this happens because unlocking
-	 * the EC (by writing 0xff to 0x6c causes a byte to end up in the OBF
-	 */
-	if (obf_status(0x6c)) {
+	/* drain the OBF if it's not empty */
+	while (obf_status(0x6c)) {
 		bf = inb(0x68);
 		mdelay(1);
-		goto do_lock;
+		if (!timeo--)
+			break;
 	}
 
 	if (wait_ibf_empty(0x6c, 4))

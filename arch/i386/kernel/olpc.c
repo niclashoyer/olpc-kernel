@@ -80,7 +80,7 @@ static int wait_ibf_empty(unsigned int port, unsigned int msecs)
 	}
 
 	if (!timeo)
-		printk(KERN_ERR "Timeout waiting for response from EC!\n");
+		printk(KERN_ERR "Timeout waiting for EC to accept input!\n");
 
 	return !empty;
 }

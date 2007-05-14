@@ -85,7 +85,7 @@ static void flush_sci_queue(void)
 
 	do {
 		ret = ec_cmd_66(0x84, 0, &full);
-		if (ret)
+		if (!ret)
 			print_sci(full);
 	} while (full && !ret);
 

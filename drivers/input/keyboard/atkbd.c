@@ -1181,6 +1181,10 @@ static int atkbd_reconnect(struct serio *serio)
 	struct serio_driver *drv = serio->drv;
 	int retval = -1;
 
+#ifndef CONFIG_OLPC
+	return 0;
+#endif
+
 	if (!atkbd || !drv) {
 		dev_dbg(&serio->dev,
 			"reconnect request, but serio is disconnected, ignoring...\n");

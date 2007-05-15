@@ -50,6 +50,7 @@ static struct input_dev *pm_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
+static int suspended = 0;
 
 static void print_sci(unsigned char ev, unsigned char arg)
 {
@@ -89,95 +90,35 @@ static void flush_sci_queue(void)
 	do {
 		ret = ec_cmd_66(0x84, 0, &data1);
 		if (!ret) {
-			if (data1 == EC_SCI_SRC_GAME && time_before(jiffies, 2*HZ)) {
+			if (data1 == EC_SCI_SRC_GAME && suspended) {
+				int key_down = 0;
+				if (suspended == 1) {
+					key_down = 1;
+					suspended++;
+				}
+				else
+					suspended = 0;
 				data2 = read_ec_byte(GAMEBUTTON_DATA);
-				printk(KERN_WARNING "gamebutton data: %x\n", data2);
+				printk(KERN_WARNING "gamebutton data: %x %s\n", data2, key_down ? "down" : "up");
 				switch (data2) {
-				case 0x8:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x65);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe5);
-					input_event(pm_inputdev, EV_KEY, 0x48, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe5);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe5);
-					input_event(pm_inputdev, EV_KEY, 0x48, 0);
-					input_sync(pm_inputdev);
-					break;
 				case 0x2:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x68);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe8);
-					input_event(pm_inputdev, EV_KEY, 0x4d, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe8);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe8);
-					input_event(pm_inputdev, EV_KEY, 0x4d, 0);
-					input_sync(pm_inputdev);
-					break;
-				case 0x9:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x66);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe6);
-					input_event(pm_inputdev, EV_KEY, 0x50, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe6);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe6);
-					input_event(pm_inputdev, EV_KEY, 0x50, 0);
-					input_sync(pm_inputdev);
-					break;
-				case 0x1:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x67);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe7);
-					input_event(pm_inputdev, EV_KEY, 0x4b, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe0);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe7);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0xe7);
-					input_event(pm_inputdev, EV_KEY, 0x4b, 0);
-					input_sync(pm_inputdev);
-					break;
-				case 0x5:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x67);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x67);
-					input_event(pm_inputdev, EV_KEY, 0x4b, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe7);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x67);
-					input_event(pm_inputdev, EV_KEY, 0x4b, 0);
-					input_sync(pm_inputdev);
-					break;
 				case 0x6:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x68);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x68);
-					input_event(pm_inputdev, EV_KEY, 0x4d, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe8);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x68);
-					input_event(pm_inputdev, EV_KEY, 0x4d, 0);
-					input_sync(pm_inputdev);
-				case 0x3:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x65);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x65);
-					input_event(pm_inputdev, EV_KEY, 0x48, 1);
-					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe5);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x65);
-					input_event(pm_inputdev, EV_KEY, 0x48, 0);
+					input_event(pm_inputdev, EV_KEY, KEY_KP6, key_down);
 					input_sync(pm_inputdev);
 					break;
 				case 0x4:
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0x66);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x66);
-					input_event(pm_inputdev, EV_KEY, 0x50, 1);
+				case 0x9:
+					input_event(pm_inputdev, EV_KEY, KEY_KP2, key_down);
 					input_sync(pm_inputdev);
-					input_event(pm_inputdev, EV_MSC, MSC_RAW, 0xe6);
-					input_event(pm_inputdev, EV_MSC, MSC_SCAN, 0x66);
-					input_event(pm_inputdev, EV_KEY, 0x50, 0);
+					break;
+				case 0x1:
+				case 0x5:
+					input_event(pm_inputdev, EV_KEY, KEY_KP4, key_down);
+					input_sync(pm_inputdev);
+					break;
+				case 0x3:
+				case 0x8:
+					input_event(pm_inputdev, EV_KEY, KEY_KP8, key_down);
 					input_sync(pm_inputdev);
 					break;
 				}
@@ -365,6 +306,7 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 					      * that gcc doesn't optimize
 					      * away our __va! */
 	/* FIXME: Set the SCI bits we want to wake up on here */
+	suspended = 1;
 
 	/* FIXME:  Set any other SCI events that we might want here */
 
@@ -560,6 +502,10 @@ static int __init olpc_pm_init(void)
 	set_bit(EV_SW, pm_inputdev->evbit);
 
 	set_bit(KEY_POWER, pm_inputdev->keybit);
+	set_bit(KEY_KP2, pm_inputdev->keybit);
+	set_bit(KEY_KP4, pm_inputdev->keybit);
+	set_bit(KEY_KP6, pm_inputdev->keybit);
+	set_bit(KEY_KP8, pm_inputdev->keybit);
 	set_bit(SW_LID, pm_inputdev->swbit);
 
 	ret = input_register_device(pm_inputdev);

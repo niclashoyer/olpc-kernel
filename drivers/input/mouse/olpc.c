@@ -374,6 +374,11 @@ static int olpc_reconnect(struct psmouse *psmouse)
 	return 0;
 }
 
+static int olpc_noop(struct psmouse *psmouse)
+{
+	return 0;
+}
+
 static void olpc_disconnect(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
@@ -515,7 +520,7 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->protocol_handler = olpc_process_byte;
 	psmouse->poll = olpc_poll;
 	psmouse->disconnect = olpc_disconnect;
-	psmouse->reconnect = olpc_reconnect;
+	psmouse->reconnect = olpc_noop;
 	psmouse->pktsize = 6;
 
 	/* Disable the idle resync. */

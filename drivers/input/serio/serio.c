@@ -927,8 +927,10 @@ static int serio_uevent(struct device *dev, char **envp, int num_envp, char *buf
 static int serio_suspend(struct device *dev, pm_message_t state)
 {
 	if (dev->power.power_state.event != state.event) {
+#ifndef CONFIG_OLPC
 		if (state.event == PM_EVENT_SUSPEND)
 			serio_cleanup(to_serio_port(dev));
+#endif
 
 		dev->power.power_state = state;
 	}

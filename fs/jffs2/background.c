@@ -80,6 +80,7 @@ static int jffs2_garbage_collect_thread(void *_c)
 	complete(&c->gc_thread_start);
 
 	set_user_nice(current, 10);
+	current->flags |= PF_NOFREEZE;
 
 	for (;;) {
 		allow_signal(SIGHUP);

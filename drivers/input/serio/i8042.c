@@ -846,8 +846,10 @@ static long i8042_panic_blink(long count)
 static int i8042_suspend(struct platform_device *dev, pm_message_t state)
 {
 	if (dev->dev.power.power_state.event != state.event) {
+#ifndef CONFIG_OLPC
 		if (state.event == PM_EVENT_SUSPEND)
 			i8042_controller_reset();
+#endif
 
 		dev->dev.power.power_state = state;
 	}

@@ -168,7 +168,11 @@ static int olpc_pm_interrupt(int irq, void *id)
 		else
 			geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 
-		/* The line is high when the LID is open, but SW_LID 
+		/* Clear the status too */
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+
+		/* The line is high when the LID is open, but SW_LID
 		 * should be high when the LID is closed, so we pass the old
 		 * value of olpc_lid_flag
 		 */
@@ -176,7 +180,7 @@ static int olpc_pm_interrupt(int irq, void *id)
 		input_report_switch(pm_inputdev, SW_LID, olpc_lid_flag);
 		input_sync(pm_inputdev);
 
-		/* Swap the flag - should i be reading READ_BACK instead? */
+		/* Swap the status */
 		olpc_lid_flag = !olpc_lid_flag;
 
 		if (olpc_lid_flag)
@@ -226,7 +230,7 @@ void olpc_fixup_wakeup(void)
 	/* Enable the flatpanel sequencing as early as possible, because
 	   it takes ~64ms to resume.  This probably belongs in the firmware */
 
-	gxfb_flatpanel_control(1);
+	//gxfb_flatpanel_control(1);
 
 	/* Restore the interrupt sources */
 	wrmsrl(MSR_PIC_YSEL_LOW, irq_sources[0]);
@@ -368,8 +372,8 @@ static void __init olpc_fixup_bios(void)
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
 
 		/* Set the LID to cause an PME event on group 6 */
 		geode_gpio_event_pme(OLPC_GPIO_LID, 6);
@@ -382,8 +386,8 @@ static void __init olpc_fixup_bios(void)
 
 	/* Clear pending events */
 
-	geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
-	geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_POSITIVE_EDGE_STS);
+	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
+	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_POSITIVE_EDGE_STS);
 
 	//geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_EN);
 	geode_gpio_set(OLPC_GPIO_ECSCI, GPIO_EVENTS_ENABLE);
@@ -515,13 +519,6 @@ static int __init olpc_pm_init(void)
 		return ret;
 	}
 
-	ret = request_irq(sci_irq, &olpc_pm_interrupt, 0, "SCI", &acpi_base);
-
-	if (ret) {
-		printk(KERN_ERR "Error registering SCI: %d\n", ret);
-		return ret;
-	}
-
 	/* Here we set up the SCI events we're interested in during
 	 * real-time.  We have no sleep button, and the RTC doesn't make
 	 * sense, so set up the power button
@@ -550,12 +547,9 @@ static int __init olpc_pm_init(void)
 
 	gpio_wake_events |= (1 << 31);
 
-	printk("WRITE %x to %x + %x\n", gpio_wake_events, acpi_base, PM_GPE0_EN);
 
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
-	outl(gpio_wake_events, acpi_base + PM_GPE0_STS);
-
-	printk("READBACK! %x\n", inl(acpi_base + PM_GPE0_EN));
+	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 
 	/* Select level triggered in PIC */
 
@@ -571,6 +565,15 @@ static int __init olpc_pm_init(void)
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 	flush_sci_queue();
+
+	/* Enable the interrupt */
+
+	ret = request_irq(sci_irq, &olpc_pm_interrupt, 0, "SCI", &acpi_base);
+
+	if (ret) {
+		printk(KERN_ERR "Error registering SCI: %d\n", ret);
+		return ret;
+	}
 
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	pm_set_ops(&olpc_pm_ops);

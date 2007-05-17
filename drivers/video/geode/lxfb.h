@@ -198,7 +198,7 @@ void lx_set_palette_reg(struct fb_info *, unsigned int, unsigned int,
 #define DF_DEFAULT_TFT_PMTIM1 0x0
 
 #define DF_PANEL_TIM2      0x408
-#define DF_DEFAULT_TFT_PMTIM2 0x08C00000
+#define DF_DEFAULT_TFT_PMTIM2 0x08000000
 
 #define DF_FP_PM             0x410
 #define  DF_FP_PM_P          (1 << 24)

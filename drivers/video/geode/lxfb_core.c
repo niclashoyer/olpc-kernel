@@ -104,7 +104,8 @@ const struct fb_videomode geode_modedb[] __initdata = {
 const struct fb_videomode olpc_dcon_modedb[] __initdata = {
 	/* The only mode the DCON has is 1200x900 */
 	{ NULL, 50, 1200, 900, 17460, 24, 8, 4, 5, 8, 3,
-	  0, FB_VMODE_NONINTERLACED, 0 }
+	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
+	  FB_VMODE_NONINTERLACED, 0 }
 };
 #endif
 

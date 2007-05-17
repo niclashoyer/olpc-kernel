@@ -168,6 +168,13 @@ static int pda_power_probe(struct platform_device *pdev)
 		goto noirqs;
 	}
 
+	if (pdata->supplied_to) {
+		pda_power_supplies[0].supplied_to = pdata->supplied_to;
+		pda_power_supplies[1].supplied_to = pdata->supplied_to;
+		pda_power_supplies[0].num_supplicants = pdata->num_supplicants;
+		pda_power_supplies[1].num_supplicants = pdata->num_supplicants;
+	}
+
 	ret = power_supply_register(&pdev->dev, &pda_power_supplies[0]);
 	if (ret) {
 		dev_err(dev, "failed to register %s power supply\n",

@@ -26,7 +26,7 @@
 #ifdef _GEODELX_
 
 #define GP_REG_SIZE  0x7C
-#define DC_REG_SIZE  0xD0
+#define DC_REG_SIZE  0xF0
 #define VP_REG_SIZE  0x158
 #define FP_REG_SIZE  0x70
 
@@ -102,7 +102,7 @@ struct geoderegs {
 			u32 unlock;             /* 0x00 */
 			u32 gcfg;               /* 0x04 */
 			u32 dcfg;               /* 0x08 */
-			u32 rsvd1;              /* 0x0C */
+			u32 arb;                /* 0x0C */
 			u32 fb_st_offset;       /* 0x10 */
 			u32 cb_st_offset;       /* 0x14 */
 			u32 curs_st_offset;     /* 0x18 */
@@ -110,7 +110,7 @@ struct geoderegs {
 			u32 vid_y_st_offset;    /* 0x20 */
 			u32 vid_u_st_offset;    /* 0x24 */
 			u32 vid_v_st_offset;    /* 0x28 */
-			u32 rsvd7;              /* 0x2c */
+			u32 dctop;              /* 0x2c */
 			u32 line_size;          /* 0x30 */
 			u32 gfx_pitch;          /* 0x34 */
 			u32 vid_yuv_pitch;      /* 0x38 */
@@ -122,7 +122,7 @@ struct geoderegs {
 			u32 v_active_timing;    /* 0x50 */
 			u32 v_blank_timing;     /* 0x54 */
 			u32 v_sync_timing;      /* 0x58 */
-			u32 rsvd4;              /* 0x5C */
+			u32 fbactive;           /* 0x5C */
 			u32 dc_cursor_x;        /* 0x60 */
 			u32 dc_cursor_y;        /* 0x64 */
 			u32 dc_icon_x;          /* 0x68 */
@@ -154,12 +154,12 @@ struct geoderegs {
 			u32 irq;
 			u32 rsvd8;
 			u32 genlk_ctrl;
-			u32 vid_even_y_st_offset;
-			u32 vid_even_u_st_offset;
-			u32 vid_even_v_st_offset;
-			u32 v_active_even_timing;
-			u32 v_blank_even_timing;
-			u32 v_sync_even_timing;
+			u32 vid_even_y_st_offset;    /* 0xD8 */
+			u32 vid_even_u_st_offset;    /* 0xDC */
+			u32 vid_even_v_st_offset;    /* 0xE0 */
+			u32 v_active_even_timing;    /* 0xE4 */
+			u32 v_blank_even_timing;     /* 0xE8 */
+			u32 v_sync_even_timing;      /* 0xEC */
 #endif
 		} r;
 	} dc;

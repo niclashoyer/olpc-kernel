@@ -684,7 +684,7 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel(regs->dc.r.dcfg & ~0x19, par->dc_regs + 0x08);
 
 	/* Write the rest of the active registers */
-
+	writel(regs->dc.r.arb, par->dc_regs + 0x0C);
 	writel(regs->dc.r.fb_st_offset, par->dc_regs + 0x10);
 	writel(regs->dc.r.cb_st_offset, par->dc_regs + 0x14);
 	writel(regs->dc.r.curs_st_offset, par->dc_regs + 0x18);
@@ -692,6 +692,7 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel(regs->dc.r.vid_y_st_offset, par->dc_regs + 0x20);
 	writel(regs->dc.r.vid_u_st_offset, par->dc_regs + 0x24);
 	writel(regs->dc.r.vid_v_st_offset, par->dc_regs + 0x28);
+	writel(regs->dc.r.dctop, par->dc_regs + 0x2c);
 	writel(regs->dc.r.line_size, par->dc_regs + 0x30);
 	writel(regs->dc.r.gfx_pitch, par->dc_regs + 0x34);
 	writel(regs->dc.r.vid_yuv_pitch, par->dc_regs + 0x38);
@@ -701,6 +702,7 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel(regs->dc.r.v_active_timing, par->dc_regs + 0x50);
 	writel(regs->dc.r.v_blank_timing, par->dc_regs + 0x54);
 	writel(regs->dc.r.v_sync_timing, par->dc_regs + 0x58);
+	writel(regs->dc.r.fbactive, par->dc_regs + 0x5c);
 	writel(regs->dc.r.dc_cursor_x, par->dc_regs + 0x60);
 	writel(regs->dc.r.dc_cursor_y, par->dc_regs + 0x64);
 	writel(regs->dc.r.dc_icon_x, par->dc_regs + 0x68);

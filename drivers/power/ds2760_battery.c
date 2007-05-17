@@ -25,13 +25,12 @@
 #include <linux/workqueue.h>
 #include <linux/pm.h>
 #include <linux/platform_device.h>
-#include <linux/ds2760_battery.h>
+#include <linux/power_supply.h>
 
 #include "../w1/w1.h"
 #include "../w1/slaves/w1_ds2760.h"
 
 struct ds2760_device_info {
-	struct power_supply_info *bi;
 	struct device *dev;
 
 	/* DS2760 data, valid after calling ds2760_battery_read_status() */
@@ -104,9 +103,6 @@ static int ds2760_battery_read_status(struct ds2760_device_info *di)
 
 	if (di->update_time && time_before(jiffies, di->update_time +
 	                                   msecs_to_jiffies(cache_time)))
-		return 0;
-
-	if (!di->w1_dev)
 		return 0;
 
 	/* The first time we read the entire contents of SRAM/EEPROM,
@@ -266,51 +262,17 @@ static void ds2760_battery_update_status(struct ds2760_device_info *di)
 	return;
 }
 
-static int ds2760_battery_match_callback(struct device *dev, void *data)
-{
-	struct w1_slave *sl;
-
-	if (!(dev->driver && dev->driver->name &&
-	     (strcmp(dev->driver->name, "w1_slave_driver") == 0)))
-		return 0;
-
-	sl = container_of(dev, struct w1_slave, dev);
-
-	/* DS2760 w1 slave device names begin with the family number 0x30. */
-	if (strncmp(sl->name, "30-", 3) != 0)
-		return 0;
-
-	return 1;
-}
-
 static void ds2760_battery_work(struct work_struct *work)
 {
 	struct ds2760_device_info *di = container_of(work,
 		struct ds2760_device_info, monitor_work.work);
-	struct bus_type *bus;
-	int interval = HZ * 60;
+	const int interval = HZ * 60;
 
 	dev_dbg(di->dev, "%s\n", __FUNCTION__);
 
-	if (!di->w1_dev) {
-		/* Get the battery w1 slave device. */
-		bus = find_bus("w1");
-		if (bus)
-			di->w1_dev = bus_find_device(bus, NULL, NULL,
-			                   ds2760_battery_match_callback);
-
-		if (!di->w1_dev) {
-			dev_dbg(di->dev, "no w1 dev found\n");
-			interval = HZ * 10;
-			goto again_please;
-		}
-		dev_dbg(di->dev, "w1 dev found\n");
-	}
-
 	ds2760_battery_update_status(di);
-
-again_please:
 	queue_delayed_work(di->monitor_wqueue, &di->monitor_work, interval);
+
 	return;
 }
 
@@ -336,9 +298,6 @@ static int ds2760_battery_get_property(struct power_supply *psy,
 	struct ds2760_device_info *di = to_ds2760_device_info(psy);
 
 	switch (psp) {
-	case POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN:
-		val->intval = di->bi->voltage_max_design;
-		return 0;
 	case POWER_SUPPLY_PROP_STATUS:
 		val->intval = di->charge_status;
 		return 0;
@@ -379,7 +338,6 @@ static int ds2760_battery_get_property(struct power_supply *psy,
 
 static enum power_supply_property ds2760_battery_props[] = {
 	POWER_SUPPLY_PROP_STATUS,
-	POWER_SUPPLY_PROP_VOLTAGE_MAX_DESIGN,
 	POWER_SUPPLY_PROP_VOLTAGE_NOW,
 	POWER_SUPPLY_PROP_CURRENT_NOW,
 	POWER_SUPPLY_PROP_CHARGE_FULL_DESIGN,
@@ -404,10 +362,9 @@ static int ds2760_battery_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, di);
 
 	pdata = pdev->dev.platform_data;
-	di->bi = &pdata->battery_info;
-	di->dev = &pdev->dev;
-
-	di->bat.name           = di->bi->name;
+	di->dev                = &pdev->dev;
+	di->w1_dev             = pdev->dev.parent;
+	di->bat.name           = pdev->dev.bus_id;
 	di->bat.type           = POWER_SUPPLY_TYPE_BATTERY;
 	di->bat.properties     = ds2760_battery_props;
 	di->bat.num_properties = ARRAY_SIZE(ds2760_battery_props);
@@ -424,7 +381,7 @@ static int ds2760_battery_probe(struct platform_device *pdev)
 	}
 
 	INIT_DELAYED_WORK(&di->monitor_work, ds2760_battery_work);
-	di->monitor_wqueue = create_singlethread_workqueue("ds2760_mon");
+	di->monitor_wqueue = create_singlethread_workqueue(pdev->dev.bus_id);
 	if (!di->monitor_wqueue) {
 		retval = -ESRCH;
 		goto workqueue_failed;
@@ -450,8 +407,6 @@ static int ds2760_battery_remove(struct platform_device *pdev)
 	                                  &di->monitor_work);
 	destroy_workqueue(di->monitor_wqueue);
 	power_supply_unregister(&di->bat);
-	if (di->w1_dev)
-		put_device(di->w1_dev);
 
 	return 0;
 }

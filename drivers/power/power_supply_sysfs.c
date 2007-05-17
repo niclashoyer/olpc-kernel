@@ -250,7 +250,7 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 			goto out;
 	}
 
-	dev_dbg(dev, "%d dynamic props\n", psy->num_properties);
+	dev_dbg(dev, "%zd dynamic props\n", psy->num_properties);
 
 	for (j = 0; j < psy->num_properties; j++) {
 		struct device_attribute *attr;

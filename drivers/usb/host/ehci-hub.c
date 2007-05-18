@@ -109,6 +109,18 @@ static int ehci_bus_resume (struct usb_hcd *hcd)
 	struct ehci_hcd		*ehci = hcd_to_ehci (hcd);
 	u32			temp;
 	int			i;
+#ifdef CONFIG_OLPC
+	u32 lo;
+	static void __iomem *usb_ehc_addr;
+
+	rdmsrl(0x51200009, lo);
+	usb_ehc_addr = ioremap(lo, 256);
+	writel(readl(usb_ehc_addr+0x54) | 0x1000, usb_ehc_addr+0x54);
+	writel(readl(usb_ehc_addr+0x58) | 0x1000, usb_ehc_addr+0x58);
+	writel(readl(usb_ehc_addr+0x5C) | 0x1000, usb_ehc_addr+0x5C);
+	writel(readl(usb_ehc_addr+0x60) | 0x1000, usb_ehc_addr+0x60);
+	iounmap(usb_ehc_addr);
+#endif
 
 	if (time_before (jiffies, ehci->next_statechange))
 		msleep(5);

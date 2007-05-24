@@ -446,6 +446,23 @@ static int dcon_request_irq(void)
 	return 0;
 }
 
+static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
+{
+	if (dcon_client == NULL)
+		return 0;
+
+	/* Turn off the DCON. Entirely. */
+	dcon_write(DCON_REG_MODE, 0x39);
+	dcon_write(DCON_REG_MODE, 0x32);
+	return 0;
+}
+
+
+static struct notifier_block dcon_nb = {
+	.notifier_call = dcon_reboot_notify,
+	.priority = -1,
+};
+
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 {
 	struct i2c_client *client;
@@ -560,6 +577,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		backlight_update_status(dcon_bl_dev);
 	}
 
+	register_reboot_notifier(&dcon_nb);
+
 	printk(KERN_INFO "olpc-dcon: Discovered DCON version %x\n", ver & 0xFF);
 
 	return 0;
@@ -593,6 +612,8 @@ static int dcon_detach(struct i2c_client *client)
 {
 	int rc;
 	dcon_client = NULL;
+
+	unregister_reboot_notifier(&dcon_nb);
 
 	free_irq(DCON_IRQ, &dcon_driver);
 
@@ -655,17 +676,6 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
-static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
-{
-	if (dcon_client == NULL)
-		return 0;
-
-	/* Turn off the DCON. Entirely. */
-	dcon_write(DCON_REG_MODE, 0x39);
-	dcon_write(DCON_REG_MODE, 0x32);
-	return 0;
-}
-
 static struct i2c_driver dcon_driver = {
 	.driver = {
 		.name	= "OLPC-DCON",
@@ -679,21 +689,15 @@ static struct i2c_driver dcon_driver = {
 #endif
 };
 
-static struct notifier_block dcon_nb = {
-	.notifier_call = dcon_reboot_notify,
-	.priority = -1,
-};
 
 static int __init olpc_dcon_init(void)
 {
 	i2c_add_driver(&dcon_driver);
-	register_reboot_notifier(&dcon_nb);
 	return 0;
 }
 
 static void __exit olpc_dcon_exit(void)
 {
-	unregister_reboot_notifier(&dcon_nb);
 	i2c_del_driver(&dcon_driver);
 }
 

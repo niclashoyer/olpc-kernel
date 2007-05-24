@@ -57,8 +57,8 @@ static unsigned long gpio_base;
 
 static struct fb_info *fbinfo;
 
-/* Current source */
-static int dcon_source = DCON_SOURCE_CPU;
+/* Current source, initialized at probe time */
+static int dcon_source;
 
 /* Current output type */
 static int dcon_output = DCON_OUTPUT_COLOR;
@@ -437,8 +437,12 @@ static int dcon_request_irq(void)
 	/* Enable events for GPIO7 (DCONIRQ) and GPIO12 (DCONBLANK) */
 	outl((1<<(7))|(1<<12), gpio_base + GPIOx_EVNT_EN);
 
-	/* Assert DCONLOAD - this asserts that the CPU is still in control */
-	outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+	/* Determine the current state by reading the GPIO bit */
+	/* Earlier stages of the boot process have established the state */
+	dcon_source = inl(gpio_base + GPIOx_OUT_VAL) & (1<<11)
+		? DCON_SOURCE_CPU
+		: DCON_SOURCE_DCON;
+
 	return 0;
 }
 

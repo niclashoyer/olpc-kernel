@@ -16,6 +16,7 @@
 #include <linux/platform_device.h>
 #include <linux/i2c-id.h>
 #include <linux/pci.h>
+#include <linux/vt_kern.h>
 #include <linux/pci_ids.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
@@ -457,9 +458,22 @@ static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void
 	return 0;
 }
 
+static int dcon_conswitch_notify(struct notifier_block *nb,
+				 unsigned long mode, void *dummy)
+{
+	if (mode == CONSOLE_EVENT_SWITCH_TEXT)
+		dcon_sleep(DCON_ACTIVE);
+
+	return 0;
+}
 
 static struct notifier_block dcon_nb = {
 	.notifier_call = dcon_reboot_notify,
+	.priority = -1,
+};
+
+static struct notifier_block dcon_console_nb = {
+	.notifier_call = dcon_conswitch_notify,
 	.priority = -1,
 };
 
@@ -578,6 +592,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	}
 
 	register_reboot_notifier(&dcon_nb);
+	console_event_register(&dcon_console_nb);
 
 	printk(KERN_INFO "olpc-dcon: Discovered DCON version %x\n", ver & 0xFF);
 
@@ -614,6 +629,7 @@ static int dcon_detach(struct i2c_client *client)
 	dcon_client = NULL;
 
 	unregister_reboot_notifier(&dcon_nb);
+	console_event_unregister(&dcon_console_nb);
 
 	free_irq(DCON_IRQ, &dcon_driver);
 

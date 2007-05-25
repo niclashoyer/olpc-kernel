@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains definitions and data structures specific
   * to Marvell 802.11 NIC. It contains the Device Information
   * structure wlan_adapter.
@@ -57,10 +57,8 @@ struct region_channel {
 struct wlan_802_11_security {
 	u8 WPAenabled;
 	u8 WPA2enabled;
-	enum WLAN_802_11_WEP_STATUS WEPstatus;
-	enum WLAN_802_11_AUTHENTICATION_MODE authmode;
-	enum WLAN_802_1X_AUTH_ALG auth1xalg;
-	enum WLAN_802_11_ENCRYPTION_MODE Encryptionmode;
+	u8 wep_enabled;
+	u8 auth_mode;
 };
 
 /** Current Basic Service Set State Structure */
@@ -95,7 +93,7 @@ struct wlan_mesh_stats {
 	u32	fwd_bcast_cnt;		/* Fwd: Broadcast counter */
 	u32	fwd_unicast_cnt;	/* Fwd: Unicast counter */
 	u32	fwd_drop_ttl;		/* Fwd: TTL zero */
-	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */ 
+	u32	fwd_drop_rbt;		/* Fwd: Recently Broadcasted */
 	u32	fwd_drop_noroute; 	/* Fwd: No route to Destination */
 	u32	fwd_drop_nobuf;		/* Fwd: Run out of internal buffers */
 	u32	drop_blind;		/* Rx:  Dropped by blinding table */
@@ -108,7 +106,7 @@ struct _wlan_private {
 	int mesh_open;
 	int infra_open;
 
-	char name[DEV_NAME_LEN];	
+	char name[DEV_NAME_LEN];
 
 	void *card;
 	wlan_adapter *adapter;
@@ -137,9 +135,9 @@ struct _wlan_private {
 	u32 upld_len;
 	/* Upload buffer */
 	u8 upld_buf[WLAN_UPLD_SIZE];
-	/* Download sent: 
-	   bit0 1/0=data_sent/data_tx_done, 
-	   bit1 1/0=cmd_sent/cmd_tx_done, 
+	/* Download sent:
+	   bit0 1/0=data_sent/data_tx_done,
+	   bit1 1/0=cmd_sent/cmd_tx_done,
 	   all other bits reserved 0 */
 	u8 dnld_sent;
 
@@ -183,7 +181,7 @@ struct assoc_request {
 	struct WLAN_802_11_SSID ssid;
 	u8 channel;
 	u8 band;
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode;
+	u8 mode;
 	u8 bssid[ETH_ALEN];
 
 	/** WEP keys */
@@ -207,7 +205,7 @@ struct assoc_request {
 /** Wlan adapter data structure*/
 struct _wlan_adapter {
 	/** STATUS variables */
-	u32 fwreleasenumber;
+	u8 fwreleasenumber[4];
 	u32 fwcapinfo;
 	/* protected with big lock */
 
@@ -255,7 +253,8 @@ struct _wlan_adapter {
 	/** current ssid/bssid related parameters*/
 	struct current_bss_params curbssparams;
 
-	enum WLAN_802_11_NETWORK_INFRASTRUCTURE inframode;
+	/* IW_MODE_* */
+	u8 mode;
 
 	struct WLAN_802_11_SSID previousssid;
 	u8 previousbssid[ETH_ALEN];

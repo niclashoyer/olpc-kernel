@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains functions used in USB interface module.
   */
 #include <linux/delay.h>
@@ -54,7 +54,7 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 static int if_usb_get_int_status(wlan_private * priv, u8 *);
 static int if_usb_read_event_cause(wlan_private *);
 
-/** 
+/**
  *  @brief  call back function to handle the status of the URB
  *  @param urb 		pointer to urb structure
  *  @return 	   	N/A
@@ -89,7 +89,7 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 	return;
 }
 
-/** 
+/**
  *  @brief  free tx/rx urb, skb and rx buffer
  *  @param cardp	pointer usb_card_rec
  *  @return 	   	N/A
@@ -114,7 +114,7 @@ void if_usb_free(struct usb_card_rec *cardp)
 	lbs_deb_leave(LBS_DEB_USB);
 }
 
-/** 
+/**
  *  @brief sets the configuration values
  *  @param ifnum	interface number
  *  @param id		pointer to usb_device_id
@@ -143,10 +143,10 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	lbs_deb_usbd(&udev->dev, "bcdUSB = 0x%X bDeviceClass = 0x%X"
 	       " bDeviceSubClass = 0x%X, bDeviceProtocol = 0x%X\n",
-	       udev->descriptor.bcdUSB,
-	       udev->descriptor.bDeviceClass,
-	       udev->descriptor.bDeviceSubClass,
-	       udev->descriptor.bDeviceProtocol);
+		     le16_to_cpu(udev->descriptor.bcdUSB),
+		     udev->descriptor.bDeviceClass,
+		     udev->descriptor.bDeviceSubClass,
+		     udev->descriptor.bDeviceProtocol);
 
 	for (i = 0; i < iface_desc->desc.bNumEndpoints; ++i) {
 		endpoint = &iface_desc->endpoint[i].desc;
@@ -155,10 +155,8 @@ static int if_usb_probe(struct usb_interface *intf,
 			USB_ENDPOINT_XFER_BULK)) {
 			/* we found a bulk in endpoint */
 			lbs_deb_usbd(&udev->dev, "Bulk in size is %d\n",
-			       endpoint->wMaxPacketSize);
-			if (!
-			    (cardp->rx_urb =
-			     usb_alloc_urb(0, GFP_KERNEL))) {
+				     le16_to_cpu(endpoint->wMaxPacketSize));
+			if (!(cardp->rx_urb = usb_alloc_urb(0, GFP_KERNEL))) {
 				lbs_deb_usbd(&udev->dev,
 				       "Rx URB allocation failed\n");
 				goto dealloc;
@@ -166,7 +164,7 @@ static int if_usb_probe(struct usb_interface *intf,
 			cardp->rx_urb_recall = 0;
 
 			cardp->bulk_in_size =
-			    endpoint->wMaxPacketSize;
+				le16_to_cpu(endpoint->wMaxPacketSize);
 			cardp->bulk_in_endpointAddr =
 			    (endpoint->
 			     bEndpointAddress & USB_ENDPOINT_NUMBER_MASK);
@@ -180,19 +178,17 @@ static int if_usb_probe(struct usb_interface *intf,
 		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
 			USB_ENDPOINT_XFER_BULK)) {
 			/* We found bulk out endpoint */
-			if (!
-			    (cardp->tx_urb =
-			     usb_alloc_urb(0, GFP_KERNEL))) {
+			if (!(cardp->tx_urb = usb_alloc_urb(0, GFP_KERNEL))) {
 				lbs_deb_usbd(&udev->dev,
 				       "Tx URB allocation failed\n");
 				goto dealloc;
 			}
 
 			cardp->bulk_out_size =
-			    endpoint->wMaxPacketSize;
+				le16_to_cpu(endpoint->wMaxPacketSize);
 			lbs_deb_usbd(&udev->dev,
-				    "Bulk out size is %d\n",
-				    endpoint->wMaxPacketSize);
+				     "Bulk out size is %d\n",
+				     le16_to_cpu(endpoint->wMaxPacketSize));
 			cardp->bulk_out_endpointAddr =
 			    endpoint->bEndpointAddress;
 			lbs_deb_usbd(&udev->dev, "out_endpoint = %d\n",
@@ -211,7 +207,7 @@ static int if_usb_probe(struct usb_interface *intf,
 
 	if (!(priv = libertas_add_card(cardp, &udev->dev)))
 		goto dealloc;
-	
+
 	if (libertas_add_mesh(priv, &udev->dev))
 		goto err_add_mesh;
 
@@ -244,7 +240,7 @@ error:
 	return -ENOMEM;
 }
 
-/** 
+/**
  *  @brief free resource and cleanup
  *  @param intf		USB interface structure
  *  @return 	   	N/A
@@ -257,8 +253,8 @@ static void if_usb_disconnect(struct usb_interface *intf)
 
 	adapter = priv->adapter;
 
-	/* 
-	 * Update Surprise removed to TRUE  
+	/*
+	 * Update Surprise removed to TRUE
 	 */
 	adapter->surpriseremoved = 1;
 
@@ -278,7 +274,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	return;
 }
 
-/** 
+/**
  *  @brief  This function download FW
  *  @param priv		pointer to wlan_private
  *  @return 	   	0
@@ -315,22 +311,22 @@ static int if_prog_firmware(wlan_private * priv)
 
 	/* lbs_deb_usbd(&cardp->udev->dev,"Copy Data\n"); */
 	memcpy(fwdata->data, &firmware[cardp->totalbytes],
-	       fwdata->fwheader.datalength);
+	       le32_to_cpu(fwdata->fwheader.datalength));
 
 	/*
 	lbs_deb_usbd(&cardp->udev->dev,
-		    "Data length = %d\n", fwdata->fwheader.datalength);
+		    "Data length = %d\n", le32_to_cpu(fwdata->fwheader.datalength));
 	*/
 
 	cardp->fwseqnum = cardp->fwseqnum + 1;
 
-	fwdata->seqnum = cardp->fwseqnum;
-	cardp->lastseqnum = fwdata->seqnum;
-	cardp->totalbytes += fwdata->fwheader.datalength;
+	fwdata->seqnum = cpu_to_le32(cardp->fwseqnum);
+	cardp->lastseqnum = cardp->fwseqnum;
+	cardp->totalbytes += le32_to_cpu(fwdata->fwheader.datalength);
 
-	if (fwheader->dnldcmd == FW_HAS_DATA_TO_RECV) {
+	if (fwheader->dnldcmd == cpu_to_le32(FW_HAS_DATA_TO_RECV)) {
 		/*
-		lbs_deb_usbd(&cardp->udev->dev, "There is data to follow\n");
+		lbs_deb_usbd(&cardp->udev->dev, "There are data to follow\n");
 		lbs_deb_usbd(&cardp->udev->dev,
 			    "seqnum = %d totalbytes = %d\n", cardp->fwseqnum,
 			    cardp->totalbytes);
@@ -338,7 +334,7 @@ static int if_prog_firmware(wlan_private * priv)
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
 		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 
-	} else if (fwdata->fwheader.dnldcmd == FW_HAS_LAST_BLOCK) {
+	} else if (fwdata->fwheader.dnldcmd == cpu_to_le32(FW_HAS_LAST_BLOCK)) {
 		/*
 		lbs_deb_usbd(&cardp->udev->dev,
 			    "Host has finished FW downloading\n");
@@ -380,7 +376,7 @@ static int libertas_do_reset(wlan_private *priv)
 	return ret;
 }
 
-/**  
+/**
  *  @brief This function transfer the data to the device.
  *  @param priv 	pointer to wlan_private
  *  @param payload	pointer to payload data
@@ -488,7 +484,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 	if (cardp->bootcmdresp == 0) {
 		memcpy (&bootcmdresp, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(bootcmdresp));
-		if (cardp->udev->descriptor.bcdDevice < 0x3106) {
+		if (le16_to_cpu(cardp->udev->descriptor.bcdDevice) < 0x3106) {
 			kfree_skb(skb);
 			if_usb_submit_rx_urb_fwload(priv);
 			cardp->bootcmdresp = 1;
@@ -496,10 +492,10 @@ static void if_usb_receive_fwload(struct urb *urb)
 				    "Received valid boot command response\n");
 			return;
 		}
-		if (bootcmdresp.u32magicnumber != BOOT_CMD_MAGIC_NUMBER) {
+		if (bootcmdresp.u32magicnumber != cpu_to_le32(BOOT_CMD_MAGIC_NUMBER)) {
 			lbs_pr_info(
 				"boot cmd response wrong magic number (0x%x)\n",
-				bootcmdresp.u32magicnumber);
+				le32_to_cpu(bootcmdresp.u32magicnumber));
 		} else if (bootcmdresp.u8cmd_tag != BOOT_CMD_FW_BY_USB) {
 			lbs_pr_info(
 				"boot cmd response cmd_tag error (%d)\n",
@@ -524,7 +520,7 @@ static void if_usb_receive_fwload(struct urb *urb)
 		kfree_skb(skb);
 		return;
 	}
-	
+
 	memcpy(syncfwheader, skb->data + IPFIELD_ALIGN_OFFSET,
 			sizeof(struct fwsyncheader));
 
@@ -598,12 +594,12 @@ static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
 		BUG();
 
 	spin_lock(&priv->adapter->driver_lock);
-	/* take care of cur_cmd = NULL case by reading the 
+	/* take care of cur_cmd = NULL case by reading the
 	 * data to clear the interrupt */
 	if (!priv->adapter->cur_cmd) {
 		cmdbuf = priv->upld_buf;
 		priv->adapter->hisregcpy &= ~his_cmdupldrdy;
-	} else 
+	} else
 		cmdbuf = priv->adapter->cur_cmd->bufvirtualaddr;
 
 	cardp->usb_int_cause |= his_cmdupldrdy;
@@ -621,10 +617,10 @@ static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
 	return;
 }
 
-/**  
- *  @brief This function reads of the packet into the upload buff, 
+/**
+ *  @brief This function reads of the packet into the upload buff,
  *  wake up the main thread and initialise the Rx callack.
- *  
+ *
  *  @param urb		pointer to struct urb
  *  @return 	   	N/A
  */
@@ -643,7 +639,7 @@ static void if_usb_receive(struct urb *urb)
 
 	if (recvlength) {
 		if (urb->status) {
-			lbs_deb_usbd(&cardp->udev->dev, 
+			lbs_deb_usbd(&cardp->udev->dev,
 				    "URB status is failed\n");
 			kfree_skb(skb);
 			goto setup_for_next;
@@ -674,14 +670,15 @@ static void if_usb_receive(struct urb *urb)
 	case CMD_TYPE_INDICATION:
 		/* Event cause handling */
 		spin_lock(&priv->adapter->driver_lock);
-		cardp->usb_event_cause = *(u32 *) (recvbuff + MESSAGE_HEADER_LEN);
+		cardp->usb_event_cause = le32_to_cpu(*(__le32 *) (recvbuff + MESSAGE_HEADER_LEN));
 		lbs_deb_usbd(&cardp->udev->dev,"**EVENT** 0x%X\n",
 			    cardp->usb_event_cause);
 		if (cardp->usb_event_cause & 0xffff0000) {
 			libertas_send_tx_feedback(priv);
+			spin_unlock(&priv->adapter->driver_lock);
 			break;
 		}
-		cardp->usb_event_cause = le32_to_cpu(cardp->usb_event_cause) << 3;
+		cardp->usb_event_cause <<= 3;
 		cardp->usb_int_cause |= his_cardevent;
 		kfree_skb(skb);
 		libertas_interrupt(priv->dev);
@@ -698,8 +695,8 @@ rx_exit:
 	lbs_deb_leave(LBS_DEB_USB);
 }
 
-/** 
- *  @brief This function downloads data to FW  
+/**
+ *  @brief This function downloads data to FW
  *  @param priv		pointer to wlan_private structure
  *  @param type		type of data
  *  @param buf		pointer to data buffer
@@ -811,7 +808,7 @@ static int if_usb_unregister_dev(wlan_private * priv)
 }
 
 
-/** 
+/**
  *  @brief  This function register usb device and initialize parameter
  *  @param		priv pointer to wlan_private
  *  @return		0 or -1
@@ -999,7 +996,7 @@ static void if_usb_exit_module(void)
 	struct usb_card_rec *cardp, *cardp_temp;
 
 	lbs_deb_enter(LBS_DEB_MAIN);
-	
+
 	list_for_each_entry_safe(cardp, cardp_temp, &usb_devices, list)
 		if_usb_reset_device((wlan_private *) cardp->priv);
 

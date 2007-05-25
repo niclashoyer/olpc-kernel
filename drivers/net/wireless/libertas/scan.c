@@ -1,7 +1,4 @@
-/* -*- mode: C; tab-width: 4; indent-tabs-mode: nil -*- */
-/* vi: set expandtab shiftwidth=4 tabstop=4 textwidth=78: */
-
-/** 
+/**
   * Functions implementing wlan scan IOCTL and firmware command APIs
   *
   * IOCTL handlers as well as command preperation and response routines
@@ -62,8 +59,8 @@
 //! Scan time specified in the channel TLV for each channel for active scans
 #define MRVDRV_ACTIVE_SCAN_CHAN_TIME   100
 
-const u8 zeromac[ETH_ALEN] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
-const u8 bcastmac[ETH_ALEN] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
+static const u8 zeromac[ETH_ALEN] = { 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+static const u8 bcastmac[ETH_ALEN] = { 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF };
 
 static inline void clear_bss_descriptor (struct bss_descriptor * bss)
 {
@@ -74,12 +71,11 @@ static inline void clear_bss_descriptor (struct bss_descriptor * bss)
 static inline int match_bss_no_security(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
+	if (   !secinfo->wep_enabled
 	    && !secinfo->WPAenabled
 	    && !secinfo->WPA2enabled
 	    && match_bss->wpa_ie[0] != WPA_IE
 	    && match_bss->rsn_ie[0] != WPA2_IE
-	    && secinfo->Encryptionmode == CIPHER_NONE
 	    && !match_bss->privacy) {
 		return 1;
 	}
@@ -89,10 +85,10 @@ static inline int match_bss_no_security(struct wlan_802_11_security * secinfo,
 static inline int match_bss_static_wep(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPenabled
-	   && !secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && match_bss->privacy) {
+	if (  secinfo->wep_enabled
+	    && !secinfo->WPAenabled
+	    && !secinfo->WPA2enabled
+	    && match_bss->privacy) {
 		return 1;
 	}
 	return 0;
@@ -101,11 +97,10 @@ static inline int match_bss_static_wep(struct wlan_802_11_security * secinfo,
 static inline int match_bss_wpa(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && (match_bss->wpa_ie[0] == WPA_IE)
-	   /* privacy bit may NOT be set in some APs like LinkSys WRT54G
+	if (  !secinfo->wep_enabled
+	    && secinfo->WPAenabled
+	    && (match_bss->wpa_ie[0] == WPA_IE)
+	    /* privacy bit may NOT be set in some APs like LinkSys WRT54G
 	      && bss->privacy */
 	   ) {
 		return 1;
@@ -116,11 +111,10 @@ static inline int match_bss_wpa(struct wlan_802_11_security * secinfo,
 static inline int match_bss_wpa2(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && !secinfo->WPAenabled
-	   && secinfo->WPA2enabled
-	   && (match_bss->rsn_ie[0] == WPA2_IE)
-	   /* privacy bit may NOT be set in some APs like LinkSys WRT54G
+	if (  !secinfo->wep_enabled
+	    && secinfo->WPA2enabled
+	    && (match_bss->rsn_ie[0] == WPA2_IE)
+	    /* privacy bit may NOT be set in some APs like LinkSys WRT54G
 	      && bss->privacy */
 	   ) {
 		return 1;
@@ -131,13 +125,12 @@ static inline int match_bss_wpa2(struct wlan_802_11_security * secinfo,
 static inline int match_bss_dynamic_wep(struct wlan_802_11_security * secinfo,
 			struct bss_descriptor * match_bss)
 {
-	if (secinfo->WEPstatus == wlan802_11WEPdisabled
-	   && !secinfo->WPAenabled
-	   && !secinfo->WPA2enabled
-	   && (match_bss->wpa_ie[0] != WPA_IE)
-	   && (match_bss->rsn_ie[0] != WPA2_IE)
-	   && secinfo->Encryptionmode != CIPHER_NONE
-	   && match_bss->privacy) {
+	if (  !secinfo->wep_enabled
+	    && !secinfo->WPAenabled
+	    && !secinfo->WPA2enabled
+	    && (match_bss->wpa_ie[0] != WPA_IE)
+	    && (match_bss->rsn_ie[0] != WPA2_IE)
+	    && match_bss->privacy) {
 		return 1;
 	}
 	return 0;
@@ -163,13 +156,13 @@ static inline int match_bss_dynamic_wep(struct wlan_802_11_security * secinfo,
  *  @return        Index in scantable, or error code if negative
  */
 static int is_network_compatible(wlan_adapter * adapter,
-		struct bss_descriptor * bss, int mode)
+		struct bss_descriptor * bss, u8 mode)
 {
 	int matched = 0;
 
 	lbs_deb_enter(LBS_DEB_ASSOC);
 
-	if (bss->inframode != mode)
+	if (bss->mode != mode)
 		goto done;
 
 	if ((matched = match_bss_no_security(&adapter->secinfo, bss))) {
@@ -179,33 +172,29 @@ static int is_network_compatible(wlan_adapter * adapter,
 	} else if ((matched = match_bss_wpa(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() WPA: wpa_ie=%#x "
-		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
+		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
-		       (adapter->secinfo.WEPstatus ==
-			wlan802_11WEPenabled) ? "e" : "d",
-		       (adapter->secinfo.WPAenabled) ? "e" : "d",
-		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-		       adapter->secinfo.Encryptionmode, bss->privacy);
+		       adapter->secinfo.wep_enabled ? "e" : "d",
+		       adapter->secinfo.WPAenabled ? "e" : "d",
+		       adapter->secinfo.WPA2enabled ? "e" : "d",
+		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_wpa2(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() WPA2: wpa_ie=%#x "
-		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x "
+		       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s "
 		       "privacy=%#x\n", bss->wpa_ie[0], bss->rsn_ie[0],
-		       (adapter->secinfo.WEPstatus ==
-			wlan802_11WEPenabled) ? "e" : "d",
-		       (adapter->secinfo.WPAenabled) ? "e" : "d",
-		       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-		       adapter->secinfo.Encryptionmode,
+		       adapter->secinfo.wep_enabled ? "e" : "d",
+		       adapter->secinfo.WPAenabled ? "e" : "d",
+		       adapter->secinfo.WPA2enabled ? "e" : "d",
 		       bss->privacy);
 		goto done;
 	} else if ((matched = match_bss_dynamic_wep(&adapter->secinfo, bss))) {
 		lbs_deb_scan(
 		       "is_network_compatible() dynamic WEP: "
-		       "wpa_ie=%#x wpa2_ie=%#x Encmode=%#x privacy=%#x\n",
+		       "wpa_ie=%#x wpa2_ie=%#x privacy=%#x\n",
 		       bss->wpa_ie[0],
 		       bss->rsn_ie[0],
-		       adapter->secinfo.Encryptionmode,
 		       bss->privacy);
 		goto done;
 	}
@@ -213,12 +202,12 @@ static int is_network_compatible(wlan_adapter * adapter,
 	/* bss security settings don't match those configured on card */
 	lbs_deb_scan(
 	       "is_network_compatible() FAILED: wpa_ie=%#x "
-	       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s Encmode=%#x privacy=%#x\n",
+	       "wpa2_ie=%#x WEP=%s WPA=%s WPA2=%s privacy=%#x\n",
 	       bss->wpa_ie[0], bss->rsn_ie[0],
-	       (adapter->secinfo.WEPstatus == wlan802_11WEPenabled) ? "e" : "d",
-	       (adapter->secinfo.WPAenabled) ? "e" : "d",
-	       (adapter->secinfo.WPA2enabled) ? "e" : "d",
-	       adapter->secinfo.Encryptionmode, bss->privacy);
+	       adapter->secinfo.wep_enabled ? "e" : "d",
+	       adapter->secinfo.WPAenabled ? "e" : "d",
+	       adapter->secinfo.WPA2enabled ? "e" : "d",
+	       bss->privacy);
 
 done:
 	lbs_deb_leave(LBS_DEB_SCAN);
@@ -243,7 +232,6 @@ static void wlan_scan_process_results(wlan_private * priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct bss_descriptor * iter_bss;
-	int i = 0;
 
 	if (adapter->connect_status == libertas_connected)
 		return;
@@ -267,7 +255,7 @@ static void wlan_scan_process_results(wlan_private * priv)
  *  @param priv          A pointer to wlan_private structure
  *  @param scanchanlist  Output parameter: resulting channel list to scan
  *  @param filteredscan  Flag indicating whether or not a BSSID or SSID filter
- *                       is being sent in the command to firmware.  Used to 
+ *                       is being sent in the command to firmware.  Used to
  *                       increase the number of channels sent in a scan
  *                       command and to disable the firmware channel scan
  *                       filter.
@@ -335,14 +323,12 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
 
 			if (scantype == cmd_scan_type_passive) {
 				scanchanlist[chanidx].maxscantime =
-				    cpu_to_le16
-				    (MRVDRV_PASSIVE_SCAN_CHAN_TIME);
+				    cpu_to_le16(MRVDRV_PASSIVE_SCAN_CHAN_TIME);
 				scanchanlist[chanidx].chanscanmode.passivescan =
 				    1;
 			} else {
 				scanchanlist[chanidx].maxscantime =
-				    cpu_to_le16
-				    (MRVDRV_ACTIVE_SCAN_CHAN_TIME);
+				    cpu_to_le16(MRVDRV_ACTIVE_SCAN_CHAN_TIME);
 				scanchanlist[chanidx].chanscanmode.passivescan =
 				    0;
 			}
@@ -388,7 +374,7 @@ static void wlan_scan_create_channel_list(wlan_private * priv,
  *  @param pfilteredscan    Output parameter: Flag indicating whether or not
  *                          a BSSID or SSID filter is being sent in the
  *                          command to firmware.  Used to increase the number
- *                          of channels sent in a scan command and to 
+ *                          of channels sent in a scan command and to
  *                          disable the firmware channel scan filter.
  *  @param pscancurrentonly Output parameter: Flag indicating whether or not
  *                          we are only scanning our current active channel
@@ -443,7 +429,7 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 	/* Initialize the scan as un-filtered by firmware, set to TRUE below if
 	 *   a SSID or BSSID filter is sent in the command
 	 */
-	*pfilteredscan = 0; 
+	*pfilteredscan = 0;
 
 	/* Initialize the scan as not being only on the current channel.  If
 	 *   the channel list is customized, only contains one channel, and
@@ -499,16 +485,11 @@ wlan_scan_setup_scan_config(wlan_private * priv,
 	/* If the input config or adapter has the number of Probes set, add tlv */
 	if (numprobes) {
 		pnumprobestlv = (struct mrvlietypes_numprobes *) ptlvpos;
-		pnumprobestlv->header.type =
-		    cpu_to_le16(TLV_TYPE_NUMPROBES);
-		pnumprobestlv->header.len = sizeof(pnumprobestlv->numprobes);
+		pnumprobestlv->header.type = cpu_to_le16(TLV_TYPE_NUMPROBES);
+		pnumprobestlv->header.len = cpu_to_le16(2);
 		pnumprobestlv->numprobes = cpu_to_le16(numprobes);
 
-		ptlvpos +=
-		    sizeof(pnumprobestlv->header) + pnumprobestlv->header.len;
-
-		pnumprobestlv->header.len =
-		    cpu_to_le16(pnumprobestlv->header.len);
+		ptlvpos += sizeof(*pnumprobestlv);
 	}
 
 	/*
@@ -667,8 +648,11 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			       ptmpchan, sizeof(pchantlvout->chanscanparam));
 
 			/* Increment the TLV header length by the size appended */
-			pchantlvout->header.len +=
-			    sizeof(pchantlvout->chanscanparam);
+			/* Ew, it would be _so_ nice if we could just declare the 
+			   variable little-endian and let GCC handle it for us */
+			pchantlvout->header.len =
+				cpu_to_le16(le16_to_cpu(pchantlvout->header.len) +
+					    sizeof(pchantlvout->chanscanparam));
 
 			/*
 			 *  The tlv buffer length is set to the number of bytes of the
@@ -682,7 +666,7 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			/*  Add the size of the channel tlv header and the data length */
 			pscancfgout->tlvbufferlen +=
 			    (sizeof(pchantlvout->header)
-			     + pchantlvout->header.len);
+			     + le16_to_cpu(pchantlvout->header.len));
 
 			/* Increment the index to the channel tlv we are constructing */
 			tlvidx++;
@@ -736,7 +720,7 @@ done:
 }
 
 static void
-clear_selected_scan_list_entries(wlan_adapter * adapter, 
+clear_selected_scan_list_entries(wlan_adapter * adapter,
                                  const struct wlan_ioctl_user_scan_cfg * scan_cfg)
 {
 	struct bss_descriptor * bss;
@@ -780,7 +764,7 @@ clear_selected_scan_list_entries(wlan_adapter * adapter,
 	}
 	mutex_unlock(&adapter->lock);
 }
-                        
+
 
 /**
  *  @brief Internal function used to start a scan based on an input config
@@ -810,7 +794,7 @@ int wlan_scan_networks(wlan_private * priv,
 
 	lbs_deb_enter(LBS_DEB_ASSOC);
 
-	scan_chan_list = kzalloc(sizeof(struct chanscanparamset) * 
+	scan_chan_list = kzalloc(sizeof(struct chanscanparamset) *
 				WLAN_IOCTL_USER_SCAN_CHAN_MAX, GFP_KERNEL);
 	if (scan_chan_list == NULL) {
 		ret = -ENOMEM;
@@ -968,8 +952,7 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 
 	if (*bytesleft >= sizeof(beaconsize)) {
 		/* Extract & convert beacon size from the command buffer */
-		memcpy(&beaconsize, *pbeaconinfo, sizeof(beaconsize));
-		beaconsize = le16_to_cpu(beaconsize);
+		beaconsize = le16_to_cpup((void *)*pbeaconinfo);
 		*bytesleft -= sizeof(beaconsize);
 		*pbeaconinfo += sizeof(beaconsize);
 	}
@@ -1008,28 +991,25 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 	 */
 
 	/* RSSI is 1 byte long */
-	bss->rssi = le32_to_cpu((long)(*pcurrentptr));
+	bss->rssi = *pcurrentptr;
 	lbs_deb_scan("process_bss: RSSI=%02X\n", *pcurrentptr);
 	pcurrentptr += 1;
 	bytesleftforcurrentbeacon -= 1;
 
 	/* time stamp is 8 bytes long */
-	memcpy(fixedie.timestamp, pcurrentptr, 8);
-	memcpy(bss->timestamp, pcurrentptr, 8);
+	fixedie.timestamp = bss->timestamp = le64_to_cpup((void *)pcurrentptr);
 	pcurrentptr += 8;
 	bytesleftforcurrentbeacon -= 8;
 
 	/* beacon interval is 2 bytes long */
-	memcpy(&fixedie.beaconinterval, pcurrentptr, 2);
-	bss->beaconperiod = le16_to_cpu(fixedie.beaconinterval);
+	fixedie.beaconinterval = bss->beaconperiod = le16_to_cpup((void *)pcurrentptr);
 	pcurrentptr += 2;
 	bytesleftforcurrentbeacon -= 2;
 
 	/* capability information is 2 bytes long */
-	memcpy(&fixedie.capabilities, pcurrentptr, 2);
+        memcpy(&fixedie.capabilities, pcurrentptr, 2);
 	lbs_deb_scan("process_bss: fixedie.capabilities=0x%X\n",
 	       fixedie.capabilities);
-	fixedie.capabilities = le16_to_cpu(fixedie.capabilities);
 	pcap = (struct ieeetypes_capinfo *) & fixedie.capabilities;
 	memcpy(&bss->cap, pcap, sizeof(struct ieeetypes_capinfo));
 	pcurrentptr += 2;
@@ -1050,9 +1030,9 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 	}
 
 	if (pcap->ibss == 1) {
-		bss->inframode = wlan802_11ibss;
+		bss->mode = IW_MODE_ADHOC;
 	} else {
-		bss->inframode = wlan802_11infrastructure;
+		bss->mode = IW_MODE_INFRA;
 	}
 
 	/* process variable IE */
@@ -1090,8 +1070,10 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 			pFH = (struct ieeetypes_fhparamset *) pcurrentptr;
 			memmove(&bss->phyparamset.fhparamset, pFH,
 				sizeof(struct ieeetypes_fhparamset));
+#if 0 /* I think we can store these LE */
 			bss->phyparamset.fhparamset.dwelltime
 			    = le16_to_cpu(bss->phyparamset.fhparamset.dwelltime);
+#endif 
 			break;
 
 		case DS_PARAM_SET:
@@ -1112,8 +1094,10 @@ static int libertas_process_bss(struct bss_descriptor * bss,
 			bss->atimwindow = le32_to_cpu(pibss->atimwindow);
 			memmove(&bss->ssparamset.ibssparamset, pibss,
 				sizeof(struct ieeetypes_ibssparamset));
+#if 0
 			bss->ssparamset.ibssparamset.atimwindow
 			    = le16_to_cpu(bss->ssparamset.ibssparamset.atimwindow);
+#endif
 			break;
 
 			/* Handle Country Info IE */
@@ -1232,7 +1216,7 @@ int libertas_SSID_cmp(struct WLAN_802_11_SSID *ssid1, struct WLAN_802_11_SSID *s
  *  @return         index in BSSID list, or error return code (< 0)
  */
 struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
-		u8 * bssid, int mode)
+		u8 * bssid, u8 mode)
 {
 	struct bss_descriptor * iter_bss;
 	struct bss_descriptor * found_bss = NULL;
@@ -1252,8 +1236,8 @@ struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
 		if (compare_ether_addr(iter_bss->bssid, bssid))
 			continue; /* bssid doesn't match */
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 			found_bss = iter_bss;
@@ -1279,7 +1263,7 @@ struct bss_descriptor * libertas_find_BSSID_in_list(wlan_adapter * adapter,
  *  @return         index in BSSID list
  */
 struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
-		   struct WLAN_802_11_SSID *ssid, u8 * bssid, int mode,
+		   struct WLAN_802_11_SSID *ssid, u8 * bssid, u8 mode,
 		   int channel)
 {
 	u8 bestrssi = 0;
@@ -1302,8 +1286,8 @@ struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
 			continue; /* channel doesn't match */
 
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 
@@ -1318,7 +1302,7 @@ struct bss_descriptor * libertas_find_SSID_in_list(wlan_adapter * adapter,
 				found_bss = iter_bss;
 			}
 			break;
-		case wlan802_11autounknown:
+		case IW_MODE_AUTO:
 		default:
 			if (SCAN_RSSI(iter_bss->rssi) > bestrssi) {
 				bestrssi = SCAN_RSSI(iter_bss->rssi);
@@ -1344,7 +1328,7 @@ out:
  *  @return         index in BSSID list
  */
 struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
-		enum WLAN_802_11_NETWORK_INFRASTRUCTURE mode)
+		u8 mode)
 {
 	u8 bestrssi = 0;
 	struct bss_descriptor * iter_bss;
@@ -1354,8 +1338,8 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
 
 	list_for_each_entry (iter_bss, &adapter->network_list, list) {
 		switch (mode) {
-		case wlan802_11infrastructure:
-		case wlan802_11ibss:
+		case IW_MODE_INFRA:
+		case IW_MODE_ADHOC:
 			if (!is_network_compatible(adapter, iter_bss, mode))
 				break;
 			if (SCAN_RSSI(iter_bss->rssi) <= bestrssi)
@@ -1363,7 +1347,7 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
 			bestrssi = SCAN_RSSI(iter_bss->rssi);
 			best_bss = iter_bss;
 			break;
-		case wlan802_11autounknown:
+		case IW_MODE_AUTO:
 		default:
 			if (SCAN_RSSI(iter_bss->rssi) <= bestrssi)
 				break;
@@ -1387,8 +1371,7 @@ struct bss_descriptor * libertas_find_best_SSID_in_list(wlan_adapter * adapter,
  */
 int libertas_find_best_network_SSID(wlan_private * priv,
                                     struct WLAN_802_11_SSID *ssid,
-                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE preferred_mode,
-                                    enum WLAN_802_11_NETWORK_INFRASTRUCTURE *out_mode)
+                                    u8 preferred_mode, u8 *out_mode)
 {
 	wlan_adapter *adapter = priv->adapter;
 	int ret = -1;
@@ -1407,7 +1390,7 @@ int libertas_find_best_network_SSID(wlan_private * priv,
 	found = libertas_find_best_SSID_in_list(adapter, preferred_mode);
 	if (found && (found->ssid.ssidlength > 0)) {
 		memcpy(ssid, &found->ssid, sizeof(struct WLAN_802_11_SSID));
-		*out_mode = found->inframode;
+		*out_mode = found->mode;
 		ret = 0;
 	}
 
@@ -1546,7 +1529,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 
 	/* Mode */
 	iwe.cmd = SIOCGIWMODE;
-	iwe.u.mode = bss->inframode + 1;
+	iwe.u.mode = bss->mode;
 	start = iwe_stream_add_event(start, stop, &iwe, IW_EV_UINT_LEN);
 
 	/* Frequency */
@@ -1579,7 +1562,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 	 * only station in the adhoc network; so get signal strength
 	 * from receive statistics.
 	 */
-	if (   (adapter->inframode == wlan802_11ibss)
+	if (   (adapter->mode == IW_MODE_ADHOC)
 	    && adapter->adhoccreate
 	    && !libertas_SSID_cmp(&adapter->curbssparams.ssid, &bss->ssid)) {
 		int snr, nf;
@@ -1615,7 +1598,7 @@ static inline char *libertas_translate_scan(wlan_private *priv,
 		current_val = iwe_stream_add_value(start, current_val,
 					 stop, &iwe, IW_EV_PARAM_LEN);
 	}
-	if ((bss->inframode == wlan802_11ibss)
+	if ((bss->mode == IW_MODE_ADHOC)
 	    && !libertas_SSID_cmp(&adapter->curbssparams.ssid, &bss->ssid)
 	    && adapter->adhoccreate) {
 		iwe.u.bitrate.value = 22 * 500000;
@@ -1676,7 +1659,7 @@ int libertas_get_scan(struct net_device *dev, struct iw_request_info *info,
 		wlan_scan_networks(priv, NULL, 0);
 
 	/* Update RSSI if current BSS is a locally created ad-hoc BSS */
-	if ((adapter->inframode == wlan802_11ibss) && adapter->adhoccreate) {
+	if ((adapter->mode == IW_MODE_ADHOC) && adapter->adhoccreate) {
 		libertas_prepare_and_send_command(priv, cmd_802_11_rssi, 0,
 					cmd_option_waitforrsp, 0, NULL);
 	}
@@ -1758,7 +1741,8 @@ int libertas_cmd_80211_scan(wlan_private * priv,
 				     + pscancfg->tlvbufferlen + S_DS_GEN);
 
 	lbs_deb_scan("SCAN_CMD: command=%x, size=%x, seqnum=%x\n",
-	       cmd->command, cmd->size, cmd->seqnum);
+		     le16_to_cpu(cmd->command), le16_to_cpu(cmd->size),
+		     le16_to_cpu(cmd->seqnum));
 
 	lbs_deb_leave(LBS_DEB_ASSOC);
 	return 0;
@@ -1813,7 +1797,6 @@ int libertas_ret_80211_scan(wlan_private * priv, struct cmd_ds_command *resp)
 	int bytesleft;
 	int idx;
 	int tlvbufsize;
-	u64 tsfval;
 	int ret;
 
 	lbs_deb_enter(LBS_DEB_ASSOC);
@@ -1869,7 +1852,6 @@ int libertas_ret_80211_scan(wlan_private * priv, struct cmd_ds_command *resp)
 	for (idx = 0; idx < pscan->nr_sets && bytesleft; idx++) {
 		struct bss_descriptor new;
 		struct bss_descriptor * found = NULL;
-		struct bss_descriptor * iter_bss = NULL;
 		struct bss_descriptor * oldest = NULL;
 
 		/* Process the data fields and IEs returned for this BSS */
@@ -1920,9 +1902,7 @@ int libertas_ret_80211_scan(wlan_private * priv, struct cmd_ds_command *resp)
 		 *   beacon or probe response was received.
 		 */
 		if (ptsftlv) {
-			memcpy(&tsfval, &ptsftlv->tsftable[idx], sizeof(tsfval));
-			tsfval = le64_to_cpu(tsfval);
-			memcpy(&new.networktsf, &tsfval, sizeof(new.networktsf));
+			new.networktsf = le64_to_cpup(&ptsftlv->tsftable[idx]);
 		}
 
 		/* Copy the locally created newbssentry to the scan table */

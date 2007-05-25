@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains the major functions in WLAN
   * driver. It includes init, exit, open, close and main
   * thread etc..
@@ -21,6 +21,12 @@
 #include "debugfs.h"
 #include "assoc.h"
 
+#define DRIVER_RELEASE_VERSION "322.p0"
+const char libertas_driver_version[] = "COMM-USB8388-" DRIVER_RELEASE_VERSION
+#ifdef CONFIG_LIBERTAS_DEBUG
+    "-dbg"
+#endif
+    "";
 
 /* Module parameters */
 unsigned int libertas_debug = 0;
@@ -166,12 +172,12 @@ u8 libertas_adhoc_rates_b[4] = { 0x82, 0x84, 0x8b, 0x96 };
 u16 libertas_region_code_to_index[MRVDRV_MAX_REGION_CODE] =
     { 0x10, 0x20, 0x30, 0x31, 0x32, 0x40 };
 
-/** 
- * Attributes exported through sysfs 
+/**
+ * Attributes exported through sysfs
  */
 
 /**
- * @brief Get function for sysfs attribute libertas_mpp 
+ * @brief Get function for sysfs attribute libertas_mpp
  */
 static ssize_t libertas_mpp_get(struct device * dev,
 		struct device_attribute *attr, char * buf)
@@ -180,45 +186,47 @@ static ssize_t libertas_mpp_get(struct device * dev,
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
 	libertas_prepare_and_send_command(to_net_dev(dev)->priv,
-			cmd_mesh_access, 
+			cmd_mesh_access,
 			cmd_act_mesh_get_mpp,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 
-	return snprintf(buf, 3, "%d\n", mesh_access.data[0]); 
+	return snprintf(buf, 3, "%d\n", le32_to_cpu(mesh_access.data[0]));
 }
 
 /**
- * @brief Set function for sysfs attribute libertas_mpp 
+ * @brief Set function for sysfs attribute libertas_mpp
  */
 static ssize_t libertas_mpp_set(struct device * dev,
 		struct device_attribute *attr, const char * buf, size_t count)
-{ 
+{
 	struct cmd_ds_mesh_access mesh_access;
+	uint32_t datum;
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
-	sscanf(buf, "%d", &(mesh_access.data[0])); 
-	libertas_prepare_and_send_command((to_net_dev(dev))->priv, 
+	sscanf(buf, "%d", &datum);
+	mesh_access.data[0] = cpu_to_le32(datum);
+
+	libertas_prepare_and_send_command((to_net_dev(dev))->priv,
 			cmd_mesh_access,
 			cmd_act_mesh_set_mpp,
 			cmd_option_waitforrsp, 0, (void *)&mesh_access);
 	return strlen(buf);
 }
 
-/** 
+/**
  * libertas_mpp attribute to be exported per mshX interface
  * through sysfs (/sys/class/net/mshX/libertas-mpp)
  */
-static DEVICE_ATTR(libertas_mpp, 0644, libertas_mpp_get, 
-		libertas_mpp_set );
+static DEVICE_ATTR(libertas_mpp, 0644, libertas_mpp_get, libertas_mpp_set );
 
-/** 
+/**
  *  @brief Check if the device can be open and wait if necessary.
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  *
- * For USB adapter, on some systems the device open handler will be 
- * called before FW ready. Use the following flag check and wait 
+ * For USB adapter, on some systems the device open handler will be
+ * called before FW ready. Use the following flag check and wait
  * function to work around the issue.
  *
  */
@@ -240,9 +248,9 @@ static int pre_open_check(struct net_device *dev)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function opens the device
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  */
@@ -266,16 +274,16 @@ static int wlan_dev_open(struct net_device *dev)
 	lbs_deb_leave(LBS_DEB_NET);
 	return 0;
 }
-/** 
+/**
  *  @brief This function opens the mshX interface
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  */
 static int mesh_open(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv ;
-	
+
 	if (pre_open_check(dev) == -1)
 		return -1;
 	priv->mesh_open = 1 ;
@@ -285,16 +293,16 @@ static int mesh_open(struct net_device *dev)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function opens the ethX interface
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  */
 static int wlan_open(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv ;
-	
+
 	if(pre_open_check(dev) == -1)
 		return -1;
 	priv->infra_open = 1 ;
@@ -317,16 +325,16 @@ static int wlan_dev_close(struct net_device *dev)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function closes the mshX interface
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  */
 static int mesh_close(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) (dev->priv);
-	
+
 	priv->mesh_open = 0;
 	netif_stop_queue(priv->mesh_dev);
 	if (priv->infra_open == 0)
@@ -335,16 +343,16 @@ static int mesh_close(struct net_device *dev)
 		return 0;
 }
 
-/** 
+/**
  *  @brief This function closes the ethX interface
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   0
  */
 static int wlan_close(struct net_device *dev)
 {
 	wlan_private *priv = (wlan_private *) dev->priv;
-	
+
 	netif_stop_queue(dev);
 	priv->infra_open = 0;
 	if (priv->mesh_open == 0)
@@ -438,9 +446,9 @@ static void wlan_tx_timeout(struct net_device *dev)
 	lbs_deb_leave(LBS_DEB_TX);
 }
 
-/** 
+/**
  *  @brief This function returns the network statistics
- *  
+ *
  *  @param dev     A pointer to wlan_private structure
  *  @return 	   A pointer to net_device_stats structure
  */
@@ -459,6 +467,9 @@ static int wlan_set_mac_address(struct net_device *dev, void *addr)
 	struct sockaddr *phwaddr = addr;
 
 	lbs_deb_enter(LBS_DEB_NET);
+
+	/* In case it was called from the mesh device */
+	dev = priv->dev ;
 
 	memset(adapter->current_addr, 0, ETH_ALEN);
 
@@ -579,11 +590,11 @@ static void wlan_set_multicast_list(struct net_device *dev)
 	lbs_deb_leave(LBS_DEB_NET);
 }
 
-/** 
+/**
  *  @brief This function handles the major jobs in the WLAN driver.
  *  It handles all events generated by firmware, RX data received
  *  from firmware and TX data sent from kernel.
- *  
+ *
  *  @param data    A pointer to wlan_thread structure
  *  @return 	   0
  */
@@ -660,7 +671,7 @@ static int wlan_service_main_thread(void *data)
 				continue;
 			}
 			adapter->hisregcpy |= ireg;
-		} 
+		}
 
 		lbs_deb_thread("main-thread 444: intcounter=%d currenttxskb=%p "
 		       "dnld_sent=%d\n",
@@ -710,8 +721,8 @@ static int wlan_service_main_thread(void *data)
 					libertas_ps_confirm_sleep(priv,
 						       (u16) adapter->psmode);
 				} else {
-					/* workaround for firmware sending 
-					 * deauth/linkloss event immediately 
+					/* workaround for firmware sending
+					 * deauth/linkloss event immediately
 					 * after sleep request, remove this
 					 * after firmware fixes it
 					 */
@@ -733,7 +744,7 @@ static int wlan_service_main_thread(void *data)
 		if (!priv->dnld_sent && !priv->adapter->cur_cmd)
 			libertas_execute_next_command(priv);
 
-		/* Wake-up command waiters which can't sleep in 
+		/* Wake-up command waiters which can't sleep in
 		 * libertas_prepare_and_send_command
 		 */
 		if (!adapter->nr_cmd_pending)
@@ -753,8 +764,8 @@ static int wlan_service_main_thread(void *data)
 
 /**
  * @brief This function adds the card. it will probe the
- * card, allocate the wlan_priv and initialize the device. 
- *  
+ * card, allocate the wlan_priv and initialize the device.
+ *
  *  @param card    A pointer to card
  *  @return 	   A pointer to wlan_private structure
  */
@@ -841,7 +852,7 @@ int libertas_activate_card(wlan_private *priv, char *fw_name)
 	/*
 	 * Register the device. Fillup the private data structure with
 	 * relevant information from the card and request for the required
-	 * IRQ. 
+	 * IRQ.
 	 */
 	if (priv->hw_register_dev(priv) < 0) {
 		lbs_pr_err("failed to register WLAN device\n");
@@ -862,7 +873,7 @@ int libertas_activate_card(wlan_private *priv, char *fw_name)
 	lbs_pr_info("%s: Marvell WLAN 802.11 adapter\n", dev->name);
 
 	libertas_debugfs_init_one(priv, dev);
-	
+
 	ret = 0;
 	goto done;
 
@@ -882,7 +893,7 @@ EXPORT_SYMBOL_GPL(libertas_activate_card);
 
 /**
  * @brief This function adds mshX interface
- *  
+ *
  *  @param priv    A pointer to the wlan_private structure
  *  @return 	   0 if successful, -X otherwise
  */
@@ -907,16 +918,17 @@ int libertas_add_mesh(wlan_private *priv, struct device *dev)
 	mesh_dev->open = mesh_open;
 	mesh_dev->hard_start_xmit = mesh_pre_start_xmit;
 	mesh_dev->stop = mesh_close;
-	mesh_dev->do_ioctl = libertas_do_ioctl; 
-	mesh_dev->get_stats = wlan_get_stats; 
+	mesh_dev->do_ioctl = libertas_do_ioctl;
+	mesh_dev->get_stats = wlan_get_stats;
+	mesh_dev->set_mac_address = wlan_set_mac_address;
 	mesh_dev->ethtool_ops = &libertas_ethtool_ops;
-	memcpy(mesh_dev->dev_addr, priv->dev->dev_addr, 
+	memcpy(mesh_dev->dev_addr, priv->dev->dev_addr,
 			sizeof(priv->dev->dev_addr));
 
 	SET_NETDEV_DEV(priv->mesh_dev, dev);
 
 #ifdef	WIRELESS_EXT
-	mesh_dev->wireless_handlers = (struct iw_handler_def *)&libertas_handler_def;
+	mesh_dev->wireless_handlers = (struct iw_handler_def *)&mesh_handler_def;
 #endif
 #define NETIF_F_DYNALLOC 16
 
@@ -934,7 +946,7 @@ int libertas_add_mesh(wlan_private *priv, struct device *dev)
 	/* Everything successful */
 	ret = 0;
 	goto done;
-	
+
 
 err_unregister:
 	unregister_netdev(mesh_dev);
@@ -1010,7 +1022,7 @@ int libertas_remove_card(wlan_private *priv)
 
 	lbs_deb_net("free adapter\n");
 	libertas_free_adapter(priv);
-	
+
 	lbs_deb_net("unregister finish\n");
 
 	priv->dev = NULL;
@@ -1048,10 +1060,10 @@ out:
 }
 EXPORT_SYMBOL_GPL(libertas_remove_mesh);
 
-/** 
- *  @brief This function finds the CFP in 
+/**
+ *  @brief This function finds the CFP in
  *  region_cfp_table based on region and band parameter.
- *  
+ *
  *  @param region  The region code
  *  @param band	   The band
  *  @param cfp_no  A pointer to CFP number
@@ -1113,11 +1125,11 @@ out:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function handles the interrupt. it will change PS
  *  state if applicable. it will wake up main_thread to handle
  *  the interrupt event as well.
- *  
+ *
  *  @param dev     A pointer to net_device structure
  *  @return 	   n/a
  */

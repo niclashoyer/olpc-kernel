@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains the handling of TX in wlan driver.
   */
 #include <linux/netdevice.h>
@@ -11,7 +11,7 @@
 #include "wext.h"
 
 /**
- *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE 
+ *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE
  *  units (500 Kb/s) into Marvell WLAN format (see Table 8 in Section 3.2.1)
  *
  *  @param rate    Input rate
@@ -48,10 +48,10 @@ static u32 convert_radiotap_rate_to_mv(u8 rate)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function processes a single packet and sends
  *  to IF layer
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @param skb     A pointer to skb which includes TX packet
  *  @return 	   0 or -1
@@ -85,13 +85,13 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 
 	memset(plocaltxpd, 0, sizeof(struct txpd));
 
-	plocaltxpd->tx_packet_length = skb->len;
+	plocaltxpd->tx_packet_length = cpu_to_le16(skb->len);
 
 	/* offset of actual data */
-	plocaltxpd->tx_packet_location = sizeof(struct txpd);
+	plocaltxpd->tx_packet_location = cpu_to_le32(sizeof(struct txpd));
 
 	/* TxCtrl set by user or default */
-	plocaltxpd->tx_control = adapter->pkttxctrl;
+	plocaltxpd->tx_control = cpu_to_le32(adapter->pkttxctrl);
 
 	p802x_hdr = skb->data;
 	if (priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
@@ -102,15 +102,16 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		/* set txpd fields from the radiotap header */
 		new_rate = convert_radiotap_rate_to_mv(pradiotap_hdr->rate);
 		if (new_rate != 0) {
-			/* erase tx_control[4:0] */
-			plocaltxpd->tx_control &= ~0x1f;
-			/* write new tx_control[4:0] */
-			plocaltxpd->tx_control |= new_rate;
+			/* use new tx_control[4:0] */
+			new_rate |= (adapter->pkttxctrl & ~0x1f);
+			plocaltxpd->tx_control = cpu_to_le32(new_rate);
 		}
 
 		/* skip the radiotap header */
 		p802x_hdr += sizeof(struct tx_radiotap_hdr);
-		plocaltxpd->tx_packet_length -= sizeof(struct tx_radiotap_hdr);
+		plocaltxpd->tx_packet_length =
+			cpu_to_le16(le16_to_cpu(plocaltxpd->tx_packet_length)
+				    - sizeof(struct tx_radiotap_hdr));
 
 	}
 	/* copy destination address from 802.3 or 802.11 header */
@@ -120,21 +121,21 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 		memcpy(plocaltxpd->tx_dest_addr_high, p802x_hdr, ETH_ALEN);
 
 	lbs_dbg_hex("txpd", (u8 *) plocaltxpd, sizeof(struct txpd));
-	
+
 	if (IS_MESH_FRAME(skb)) {
-		plocaltxpd->tx_control |= TxPD_MESH_FRAME;
+		plocaltxpd->tx_control |= cpu_to_le32(TxPD_MESH_FRAME);
 	}
 
 	memcpy(ptr, plocaltxpd, sizeof(struct txpd));
 
 	ptr += sizeof(struct txpd);
 
-	lbs_dbg_hex("Tx Data", (u8 *) p802x_hdr, plocaltxpd->tx_packet_length);
-	memcpy(ptr, p802x_hdr, plocaltxpd->tx_packet_length);
+	lbs_dbg_hex("Tx Data", (u8 *) p802x_hdr, le16_to_cpu(plocaltxpd->tx_packet_length));
+	memcpy(ptr, p802x_hdr, le16_to_cpu(plocaltxpd->tx_packet_length));
 	ret = priv->hw_host_to_card(priv, MVMS_DAT,
-		priv->adapter->tmptxbuf,
-		plocaltxpd->tx_packet_length +
-		sizeof(struct txpd));
+				    priv->adapter->tmptxbuf,
+				    le16_to_cpu(plocaltxpd->tx_packet_length) +
+				    sizeof(struct txpd));
 
 	if (ret) {
 		lbs_deb_tx("tx err: hw_host_to_card returned 0x%X\n", ret);
@@ -153,7 +154,7 @@ done:
 	}
 
 	if (!ret && priv->adapter->radiomode == WLAN_RADIOMODE_RADIOTAP) {
-		/* Keep the skb to echo it back once Tx feedback is 
+		/* Keep the skb to echo it back once Tx feedback is
 		   received from FW */
 		skb_orphan(skb);
 		/* stop processing outgoing pkts */
@@ -206,10 +207,10 @@ static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
 	spin_unlock(&adapter->txqueue_lock);
 }
 
-/** 
+/**
  *  @brief This function checks the conditions and sends packet to IF
  *  layer if everything is ok.
- *  
+ *
  *  @param priv    A pointer to wlan_private structure
  *  @return 	   n/a
  */
@@ -240,10 +241,10 @@ done:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function sends to the host the last transmitted packet,
  *  filling the radiotap headers with transmission information.
- *  
+ *
  *  @param priv     A pointer to wlan_private structure
  *  @param status   A 32 bit value containing transmission status.
  *
@@ -270,7 +271,7 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	txfail = (status >> 24);
 
 #if 0
-	/* The version of roofnet that we've tested does not use this yet 
+	/* The version of roofnet that we've tested does not use this yet
 	 * But it may be used in the future.
 	 */
 	if (txfail)

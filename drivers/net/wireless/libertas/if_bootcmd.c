@@ -1,5 +1,5 @@
-/** 
-  * This file contains functions used in USB Boot command 
+/**
+  * This file contains functions used in USB Boot command
   * and Boot2/FW update
   */
 
@@ -14,7 +14,7 @@
 #include "dev.h"
 #include "if_usb.h"
 
-/** 
+/**
  *  @brief This function issues Boot command to the Boot2 code
  *  @param ivalue   1:Boot from FW by USB-Download
  *                  2:Boot from FW in EEPROM
@@ -27,7 +27,7 @@ int if_usb_issue_boot_command(wlan_private *priv, int ivalue)
 	int i;
 
 	/* Prepare command */
-	sbootcmd.u32magicnumber = BOOT_CMD_MAGIC_NUMBER;
+	sbootcmd.u32magicnumber = cpu_to_le32(BOOT_CMD_MAGIC_NUMBER);
 	sbootcmd.u8cmd_tag = ivalue;
 	for (i=0; i<11; i++)
 		sbootcmd.au8dumy[i]=0x00;

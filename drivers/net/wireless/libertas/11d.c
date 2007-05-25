@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains functions for 802.11D.
   */
 #include <linux/ctype.h>
@@ -75,7 +75,7 @@ static u8 *wlan_code_2_region(u8 code)
 	return (region_code_mapping[0].region);
 }
 
-/** 
+/**
  *  @brief This function finds the nrchan-th chan after the firstchan
  *  @param band       band
  *  @param firstchan  first channel number
@@ -111,7 +111,7 @@ static u8 wlan_get_chan_11d(u8 band, u8 firstchan, u8 nrchan, u8 * chan)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function Checks if chan txpwr is learned from AP/IBSS
  *  @param chan                 chan number
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
@@ -219,7 +219,7 @@ static int generate_domain_info_11d(struct parsed_region_chan_11d
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function generates parsed_region_chan from Domain Info learned from AP/IBSS
  *  @param region_chan          pointer to struct region_channel
  *  @param *parsed_region_chan  pointer to parsed_region_chan_11d
@@ -265,7 +265,7 @@ static void wlan_generate_parsed_region_chan_11d(struct region_channel * region_
 	return;
 }
 
-/** 
+/**
  *  @brief generate parsed_region_chan from Domain Info learned from AP/IBSS
  *  @param region               region ID
  *  @param band                 band
@@ -304,11 +304,11 @@ done:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function checks if chan txpwr is learned from AP/IBSS
  *  @param chan                 chan number
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
- *  @return 	                0       
+ *  @return 	                0
 */
 static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 				 countryinfo,
@@ -392,7 +392,7 @@ static int parse_domain_info_11d(struct ieeetypes_countryinfofullset*
 				idx++;
 			} else {
 				/*not supported and ignore the chan */
-				lbs_deb_11d(	
+				lbs_deb_11d(
 				       "11D:i[%d] chan[%d] unsupported in region[%x] band[%d]\n",
 				       i, curchan, region, band);
 			}
@@ -413,7 +413,7 @@ done:
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function calculates the scan type for channels
  *  @param chan                 chan number
  *  @param parsed_region_chan   pointer to parsed_region_chan_11d
@@ -457,7 +457,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 				    cmd_802_11_snmp_mib,
 				    cmd_act_set,
 				    cmd_option_waitforrsp,
-				    OID_802_11D_ENABLE, 
+				    OID_802_11D_ENABLE,
 				    &priv->adapter->enable11d);
 	if (ret)
 		lbs_deb_11d("11D: Fail to enable 11D \n");
@@ -465,7 +465,7 @@ static int wlan_enable_11d(wlan_private * priv, u8 flag)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function sets DOMAIN INFO to FW
  *  @param priv       pointer to wlan_private
  *  @return 	      0; -1
@@ -482,13 +482,13 @@ static int set_domain_info_11d(wlan_private * priv)
 	ret = libertas_prepare_and_send_command(priv, cmd_802_11d_domain_info,
 				    cmd_act_set,
 				    cmd_option_waitforrsp, 0, NULL);
-	if (ret) 
+	if (ret)
 		lbs_deb_11d("11D: Fail to dnld domain Info\n");
 
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function setups scan channels
  *  @param priv       pointer to wlan_private
  *  @param band       band
@@ -517,12 +517,12 @@ int libertas_set_universaltable(wlan_private * priv, u8 band)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function implements command CMD_802_11D_DOMAIN_INFO
  *  @param priv       pointer to wlan_private
  *  @param cmd        pointer to cmd buffer
  *  @param cmdno      cmd ID
- *  @param cmdOption  cmd action 
+ *  @param cmdOption  cmd action
  *  @return 	      0
 */
 int libertas_cmd_802_11d_domain_info(wlan_private * priv,
@@ -570,17 +570,17 @@ int libertas_cmd_802_11d_domain_info(wlan_private * priv,
 		    cpu_to_le16(sizeof(pdomaininfo->action) + S_DS_GEN);
 	}
 
-	lbs_dbg_hex("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, (int)(cmd->size));
+	lbs_dbg_hex("11D:802_11D_DOMAIN_INFO:", (u8 *) cmd, le16_to_cpu(cmd->size));
 
 done:
 	lbs_deb_enter(LBS_DEB_11D);
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function implements private cmd: enable/disable 11D
  *  @param priv    pointer to wlan_private
- *  @param wrq     pointer to user data 
+ *  @param wrq     pointer to user data
  *  @return 	   0 or -1
  */
 int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
@@ -602,7 +602,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 	return 0;
 }
 
-/** 
+/**
  *  @brief This function parses countryinfo from AP and download country info to FW
  *  @param priv    pointer to wlan_private
  *  @param resp    pointer to command response buffer
@@ -611,8 +611,7 @@ int libertas_cmd_enable_11d(wlan_private * priv, struct iwreq *wrq)
 int libertas_ret_802_11d_domain_info(wlan_private * priv,
 				 struct cmd_ds_command *resp)
 {
-	struct cmd_ds_802_11d_domain_info
-	*domaininfo = &resp->params.domaininforesp;
+	struct cmd_ds_802_11d_domain_info *domaininfo = &resp->params.domaininforesp;
 	struct mrvlietypes_domainparamset *domain = &domaininfo->domain;
 	u16 action = le16_to_cpu(domaininfo->action);
 	s16 ret = 0;
@@ -623,8 +622,8 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	lbs_dbg_hex("11D DOMAIN Info Rsp Data:", (u8 *) resp,
 		(int)le16_to_cpu(resp->size));
 
-	nr_subband = (domain->header.len - 3) / sizeof(struct ieeetypes_subbandset);
-	/* countrycode 3 bytes */
+	nr_subband = (le16_to_cpu(domain->header.len) - COUNTRY_CODE_LEN) /
+		      sizeof(struct ieeetypes_subbandset);
 
 	lbs_deb_11d("11D Domain Info Resp: nr_subband=%d\n", nr_subband);
 
@@ -649,7 +648,7 @@ int libertas_ret_802_11d_domain_info(wlan_private * priv,
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function parses countryinfo from AP and download country info to FW
  *  @param priv    pointer to wlan_private
  *  @return 	   0; -1
@@ -691,7 +690,7 @@ done:
 	return ret;
 }
 
-/** 
+/**
  *  @brief This function generates 11D info from user specified regioncode and download to FW
  *  @param priv    pointer to wlan_private
  *  @return 	   0; -1

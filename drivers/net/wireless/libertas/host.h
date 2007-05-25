@@ -1,4 +1,4 @@
-/** 
+/**
   * This file contains definitions of WLAN commands.
   */
 
@@ -282,7 +282,7 @@
 enum cmd_bt_access_opts {
 	/* The bt commands start at 5 instead of 1 because the old dft commands
 	 * are mapped to 1-4.  These old commands are no longer maintained and
-	 * should not be called. 
+	 * should not be called.
 	 */
 	cmd_act_bt_access_add = 5,
 	cmd_act_bt_access_del,
@@ -336,5 +336,6 @@ enum cmd_mesh_access_opts {
 #define MACREG_INT_CODE_MAX_FAIL		0x0000001b
 #define MACREG_INT_CODE_RSSI_HIGH		0x0000001c
 #define MACREG_INT_CODE_SNR_HIGH		0x0000001d
+#define MACREG_INT_CODE_MESH_AUTO_STARTED	0x00000023
 
 #endif				/* _HOST_H_ */

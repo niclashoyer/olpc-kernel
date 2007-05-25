@@ -160,11 +160,6 @@ static void platform_device_release(struct device *dev)
  *
  *	Create a platform device object which can have other objects attached
  *	to it, and which will have attached objects freed when it is released.
- *
- *	This device will be marked as not supporting hotpluggable drivers.  In
- *	the unusual case that the device isn't being dynamically allocated as
- *	of a legacy "probe the hardware" driver, infrastructure code should
- *	consider reversing this marking.
  */
 struct platform_device *platform_device_alloc(const char *name, unsigned int id)
 {
@@ -177,7 +172,6 @@ struct platform_device *platform_device_alloc(const char *name, unsigned int id)
 		pa->pdev.id = id;
 		device_initialize(&pa->pdev.dev);
 		pa->pdev.dev.release = platform_device_release;
-		pa->pdev.dev.is_driver_not_hotpluggable = 1;
 	}
 
 	return pa ? &pa->pdev : NULL;
@@ -355,13 +349,6 @@ EXPORT_SYMBOL_GPL(platform_device_unregister);
  *	memory allocated for the device allows drivers using such devices
  *	to be unloaded iwithout waiting for the last reference to the device
  *	to be dropped.
- *
- *	This interface is primarily intended for use with legacy drivers
- *	which probe hardware directly.  Because such drivers create device
- *	nodes themselves, rather than letting system infrastructure handle
- *	such device enumeration tasks, they don't fully conform to the Linux
- *	driver model.  In particular, when such drivers are built as modules,
- *	they can't be "hotplugged".
  */
 struct platform_device *platform_device_register_simple(char *name, unsigned int id,
 							struct resource *res, unsigned int num)
@@ -537,13 +524,6 @@ static int platform_uevent(struct device *dev, char **envp, int num_envp,
 		char *buffer, int buffer_size)
 {
 	struct platform_device	*pdev = to_platform_device(dev);
-
-	/* prevent hotplug "modprobe $(MODALIAS)" from causing trouble in
-	 * legacy probe-the-hardware drivers, which don't properly split
-	 * out enumeration logic from drivers.
-	 */
-	if (dev->is_driver_not_hotpluggable)
-		return 0;
 
 	envp[0] = buffer;
 	snprintf(buffer, buffer_size, "MODALIAS=%s", pdev->name);

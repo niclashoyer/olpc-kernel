@@ -411,14 +411,14 @@ static const char * const pm_states[] = {
 };
 
 extern struct mutex pm_mutex;
-extern struct subsystem power_subsys;
+extern struct kset power_subsys;
 
-static ssize_t control_show(struct subsystem *subsys, char *buf)
+static ssize_t control_show(struct kset *s, char *buf)
 {
 	return sprintf(buf, "%s\n", pm_states[olpc_pm_mode]);
 }
 
-static ssize_t control_store(struct subsystem *s, const char *buf, size_t n)
+static ssize_t control_store(struct kset *s, const char *buf, size_t n)
 {
 	int i, len;
 	char *p;
@@ -578,7 +578,7 @@ static int __init olpc_pm_init(void)
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	pm_set_ops(&olpc_pm_ops);
 
-	sysfs_create_group(&power_subsys.kset.kobj, &olpc_attrs);
+	sysfs_create_group(&power_subsys.kobj, &olpc_attrs);
 
 	return 0;
 }

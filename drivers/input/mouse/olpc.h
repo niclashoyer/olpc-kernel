@@ -15,9 +15,6 @@
 #ifndef _OLPC_H
 #define _OLPC_H
 
-int olpc_detect(struct psmouse *psmouse, int set_properties);
-int olpc_init(struct psmouse *psmouse);
-
 struct olpc_model_info {
 	unsigned char signature[3];
 	unsigned char flags;
@@ -35,5 +32,18 @@ struct olpc_data {
 	struct delayed_work mode_switch;
 };
 
+#ifdef CONFIG_MOUSE_PS2_OLPC
+int olpc_detect(struct psmouse *psmouse, int set_properties);
+int olpc_init(struct psmouse *psmouse);
+#else
+inline int olpc_detect(struct psmouse *psmouse, int set_properties)
+{
+	return -ENOSYS;
+}
+inline int olpc_init(struct psmouse *psmouse)
+{
+	return -ENOSYS;
+}
+#endif
 
 #endif

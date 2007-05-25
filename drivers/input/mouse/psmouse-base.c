@@ -753,12 +753,14 @@ static const struct psmouse_protocol psmouse_protocols[] = {
 		.detect		= touchkit_ps2_detect,
 	},
 #endif
+#ifdef CONFIG_MOUSE_PS2_OLPC
 	{
 		.type		= PSMOUSE_OLPC,
 		.name		= "OLPC",
 		.alias		= "olpc",
 		.detect		= olpc_detect,
 	},
+#endif
 	{
 		.type		= PSMOUSE_AUTO,
 		.name		= "auto",

@@ -112,6 +112,17 @@ static void dcon_set_backlight(int level)
 
 	bl_val = level & 0x0F;
 	dcon_write(DCON_REG_BRIGHT, bl_val);
+
+	/* Purposely turn off the backlight when we go to level 0 */
+
+	if (bl_val == 0) {
+	  dcon_disp_mode &= ~MODE_BL_ENABLE;
+	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
+	}
+	else if (!(dcon_disp_mode & MODE_BL_ENABLE)) {
+	  dcon_disp_mode |= MODE_BL_ENABLE;
+	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
+	}
 }
 
 /* Set the output type to either color or mono */
@@ -154,7 +165,11 @@ static void dcon_sleep(int state)
 		dcon_disp_mode |= MODE_SLEEP;
 	}
 	else {
-		dcon_disp_mode |= MODE_BL_ENABLE;
+		/* Only re-enable the backlight if the backlight value is set */
+
+		if (bl_val != 0)
+			dcon_disp_mode |= MODE_BL_ENABLE;
+
 		dcon_disp_mode &= ~MODE_SLEEP;
 	}
 

@@ -16,6 +16,7 @@
 
 #include "host.h"
 #include "decl.h"
+#include "defs.h"
 #include "dev.h"
 #include "wext.h"
 #include "debugfs.h"

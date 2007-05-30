@@ -878,6 +878,64 @@ static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
 	return ret;
 }
 
+static int libertas_led_gpio_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	int i, ret = 0;
+	int data[16];
+	struct cmd_ds_802_11_led_ctrl ctrl;
+	struct mrvlietypes_ledgpio *gpio = (struct mrvlietypes_ledgpio *) ctrl.data;
+	int len = wrq->u.data.length;
+
+	if ((len > MAX_LEDS * 2) || (len % 2 != 0))
+		return -ENOTSUPP;
+
+	memset(&ctrl, 0, sizeof(ctrl));
+	if (len == 0) {
+		ctrl.action = cpu_to_le16(cmd_act_get);
+	} else {
+		if (copy_from_user(data, wrq->u.data.pointer, sizeof(int) * len)) {
+			lbs_deb_ioctl("Copy from user failed\n");
+			ret = -EFAULT;
+			goto out;
+		}
+
+		ctrl.action = cpu_to_le16(cmd_act_set);
+		ctrl.numled = cpu_to_le16(0);
+		gpio->header.type = cpu_to_le16(TLV_TYPE_LED_GPIO);
+		gpio->header.len = len;
+		for (i = 0; i < len; i += 2) {
+			gpio->ledpin[i / 2].led = data[i];
+			gpio->ledpin[i / 2].pin = data[i + 1];
+		}
+	}
+
+	ret = libertas_prepare_and_send_command(priv, cmd_802_11_led_gpio_ctrl,
+			0, cmd_option_waitforrsp, 0, (void *)&ctrl);
+	if (ret) {
+		lbs_deb_ioctl("Error doing LED GPIO control: %d\n", ret);
+		goto out;
+	}
+
+	for (i = 0; i < gpio->header.len; i += 2) {
+		data[i] = gpio->ledpin[i / 2].led;
+		data[i + 1] = gpio->ledpin[i / 2].pin;
+	}
+
+	if (copy_to_user(wrq->u.data.pointer, data,
+			 sizeof(int) * gpio->header.len)) {
+		lbs_deb_ioctl("Copy to user failed\n");
+		ret = -EFAULT;
+		goto out;
+	}
+
+	wrq->u.data.length = gpio->header.len;
+
+out:
+	return ret;
+}
+
+
 /**
  *  @brief ioctl function - entry point
  *
@@ -900,18 +958,18 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 
 	lbs_deb_ioctl("libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
-	case WLAN_SETNONE_GETNONE:	/* set WPA mode on/off ioctl #20 */
+	case LIBERTAS_SETNONE_GETNONE:
 		switch (wrq->u.data.flags) {
-		case WLAN_SUBCMD_BT_RESET:	/* bt_reset */
+		case LIBERTAS_SUBCMD_BT_RESET:
 			wlan_bt_reset_ioctl(priv);
 			break;
-		case WLAN_SUBCMD_FWT_RESET:	/* fwt_reset */
+		case LIBERTAS_SUBCMD_FWT_RESET:
 			wlan_fwt_reset_ioctl(priv);
 			break;
-		}		/* End of switch */
+		}
 		break;
 
-	case WLAN_SETONEINT_GETNONE:
+	case LIBERTAS_SETONEINT_GETNONE:
 		/* The first 4 bytes of req->ifr_data is sub-ioctl number
 		 * after 4 bytes sits the payload.
 		 */
@@ -920,151 +978,86 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			subcmd = (int)wrq->u.param.value;
 
 		switch (subcmd) {
-		case WLANSETREGION:
+		case LIBERTAS_SUBCMD_SET_REGION:
 			idata = SUBCMD_DATA(wrq);
 			ret = wlan_set_region(priv, (u16) idata);
 			break;
-		case WLAN_SUBCMD_MESH_SET_TTL:
+		case LIBERTAS_SUBCMD_MESH_SET_TTL:
 			idata = SUBCMD_DATA(wrq);
 			ret = wlan_mesh_set_ttl_ioctl(priv, idata);
 			break;
 
-		case WLAN_SUBCMD_BT_SET_INVERT:
+		case LIBERTAS_SUBCMD_BT_SET_INVERT:
 			ret = wlan_bt_set_invert_ioctl(priv, req);
-			break ;
-
+			break;
 		default:
 			ret = -EOPNOTSUPP;
 			break;
 		}
-
 		break;
 
-	case WLAN_SET128CHAR_GET128CHAR:
+	case LIBERTAS_SET128CHAR_GET128CHAR:
 		switch ((int)wrq->u.data.flags) {
-		case WLAN_SUBCMD_BT_ADD:
+		case LIBERTAS_SUBCMD_BT_ADD:
 			ret = wlan_bt_add_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_BT_DEL:
+		case LIBERTAS_SUBCMD_BT_DEL:
 			ret = wlan_bt_del_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_BT_LIST:
+		case LIBERTAS_SUBCMD_BT_LIST:
 			ret = wlan_bt_list_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_ADD:
+		case LIBERTAS_SUBCMD_FWT_ADD:
 			ret = wlan_fwt_add_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_DEL:
+		case LIBERTAS_SUBCMD_FWT_DEL:
 			ret = wlan_fwt_del_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_LOOKUP:
+		case LIBERTAS_SUBCMD_FWT_LOOKUP:
 			ret = wlan_fwt_lookup_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_LIST_NEIGHBOR:
+		case LIBERTAS_SUBCMD_FWT_LIST_NEIGHBOR:
 			ret = wlan_fwt_list_neighbor_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_LIST:
+		case LIBERTAS_SUBCMD_FWT_LIST:
 			ret = wlan_fwt_list_ioctl(priv, req);
 			break;
-		case WLAN_SUBCMD_FWT_LIST_ROUTE:
+		case LIBERTAS_SUBCMD_FWT_LIST_ROUTE:
 			ret = wlan_fwt_list_route_ioctl(priv, req);
 			break;
 		}
 		break;
 
-	case WLAN_SETNONE_GETONEINT:
+	case LIBERTAS_SETNONE_GETONEINT:
 		switch (wrq->u.param.value) {
-		case WLANGETREGION:
+		case LIBERTAS_SUBCMD_GET_REGION:
 			pdata = (int *)wrq->u.name;
 			*pdata = (int)adapter->regioncode;
 			break;
-		case WLAN_SUBCMD_FWT_CLEANUP:	/* fwt_cleanup */
+		case LIBERTAS_SUBCMD_FWT_CLEANUP:
 			ret = wlan_fwt_cleanup_ioctl(priv, req);
 			break;
 
-		case WLAN_SUBCMD_FWT_TIME:	/* fwt_time */
+		case LIBERTAS_SUBCMD_FWT_TIME:
 			ret = wlan_fwt_time_ioctl(priv, req);
 			break;
 
-		case WLAN_SUBCMD_MESH_GET_TTL:
+		case LIBERTAS_SUBCMD_MESH_GET_TTL:
 			ret = wlan_mesh_get_ttl_ioctl(priv, req);
 			break;
 
-		case WLAN_SUBCMD_BT_GET_INVERT:
+		case LIBERTAS_SUBCMD_BT_GET_INVERT:
 			ret = wlan_bt_get_invert_ioctl(priv, req);
-			break ;
-
+			break;
 		default:
 			ret = -EOPNOTSUPP;
-
 		}
-
 		break;
 
-	case WLAN_SET_GET_SIXTEEN_INT:
+	case LIBERTAS_SET_GET_SIXTEEN_INT:
 		switch ((int)wrq->u.data.flags) {
-		case WLAN_LED_GPIO_CTRL:
-			{
-				int i;
-				int data[16];
-
-				struct cmd_ds_802_11_led_ctrl ctrl;
-				struct mrvlietypes_ledgpio *gpio =
-				    (struct mrvlietypes_ledgpio *) ctrl.data;
-
-				memset(&ctrl, 0, sizeof(ctrl));
-				if (wrq->u.data.length > MAX_LEDS * 2)
-					return -ENOTSUPP;
-				if ((wrq->u.data.length % 2) != 0)
-					return -ENOTSUPP;
-				if (wrq->u.data.length == 0) {
-					ctrl.action =
-					    cpu_to_le16
-					    (cmd_act_get);
-				} else {
-					if (copy_from_user
-					    (data, wrq->u.data.pointer,
-					     sizeof(int) *
-					     wrq->u.data.length)) {
-						lbs_deb_ioctl(
-						       "Copy from user failed\n");
-						return -EFAULT;
-					}
-
-					ctrl.action =
-					    cpu_to_le16
-					    (cmd_act_set);
-					ctrl.numled = cpu_to_le16(0);
-					gpio->header.type =
-					    cpu_to_le16(TLV_TYPE_LED_GPIO);
-					gpio->header.len = wrq->u.data.length;
-					for (i = 0; i < wrq->u.data.length;
-					     i += 2) {
-						gpio->ledpin[i / 2].led =
-						    data[i];
-						gpio->ledpin[i / 2].pin =
-						    data[i + 1];
-					}
-				}
-				ret =
-				    libertas_prepare_and_send_command(priv,
-							  cmd_802_11_led_gpio_ctrl,
-							  0,
-							  cmd_option_waitforrsp,
-							  0, (void *)&ctrl);
-				for (i = 0; i < gpio->header.len; i += 2) {
-					data[i] = gpio->ledpin[i / 2].led;
-					data[i + 1] = gpio->ledpin[i / 2].pin;
-				}
-				if (copy_to_user(wrq->u.data.pointer, data,
-						 sizeof(int) *
-						 gpio->header.len)) {
-					lbs_deb_ioctl("Copy to user failed\n");
-					return -EFAULT;
-				}
-
-				wrq->u.data.length = gpio->header.len;
-			}
+		case LIBERTAS_LED_GPIO_CTRL:
+			ret = libertas_led_gpio_ioctl(priv, req);
 			break;
 		}
 		break;

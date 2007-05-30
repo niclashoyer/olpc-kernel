@@ -102,14 +102,6 @@ struct IE_WPA {
 	__le16 version;
 };
 
-struct WLAN_802_11_SSID {
-	/* SSID length */
-	__le32 ssidlength;
-
-	/* SSID information field */
-	u8 ssid[IW_ESSID_MAX_SIZE];
-};
-
 /* wlan_offset_value */
 struct wlan_offset_value {
 	u32 offset;

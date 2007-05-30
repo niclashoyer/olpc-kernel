@@ -524,7 +524,7 @@ static int wlan_cmd_802_11_rf_tx_power(wlan_private * priv,
 	cmd->command = cpu_to_le16(cmd_802_11_rf_tx_power);
 	prtp->action = cpu_to_le16(cmd_action);
 
-	lbs_deb_cmd("RF_TX_POWER_CMD: size:%d cmd:0x%x Act:%d\n", 
+	lbs_deb_cmd("RF_TX_POWER_CMD: size:%d cmd:0x%x Act:%d\n",
 		    le16_to_cpu(cmd->size), le16_to_cpu(cmd->command),
 		    le16_to_cpu(prtp->action));
 
@@ -919,8 +919,8 @@ void libertas_queue_cmd(wlan_adapter * adapter, struct cmd_ctrl_node *cmdnode, u
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	lbs_deb_cmd("QUEUE_CMD: Inserted node=%p, cmd=0x%x in cmdpendingq\n",
-		    cmdnode,
-		    le16_to_cpu(((struct cmd_ds_gen*)cmdnode->bufvirtualaddr)->command));
+	       cmdnode,
+	       le16_to_cpu(((struct cmd_ds_gen*)cmdnode->bufvirtualaddr)->command));
 
 done:
 	lbs_deb_leave(LBS_DEB_CMD);
@@ -1142,8 +1142,8 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 
 	cmdptr = (struct cmd_ds_command *)cmdnode->bufvirtualaddr;
 
-	lbs_deb_cmd("PREP_CMD: Val of cmd ptr =%p, command=0x%X\n",
-		    cmdptr, cmd_no);
+	lbs_deb_cmd("PREP_CMD: Val of cmd ptr=%p, command=0x%X\n",
+	       cmdptr, cmd_no);
 
 	if (!cmdptr) {
 		lbs_deb_cmd("PREP_CMD: bufvirtualaddr of cmdnode is NULL\n");

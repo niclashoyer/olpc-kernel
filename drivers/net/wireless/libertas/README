@@ -112,6 +112,7 @@ setregioncode
 getregioncode
 	This command is used to get the region code information set in the
 	station.
+
 ledgpio
 	This command is used to set/get LEDs.
 

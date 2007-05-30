@@ -42,14 +42,6 @@
 
 extern unsigned int libertas_debug;
 
-<<<<<<< HEAD:drivers/net/wireless/libertas/defs.h
-#ifdef CONFIG_LIBERTAS_DEBUG
-#define DEBUG
-#define PROC_DEBUG
-#endif
-
-=======
->>>>>>> fce1142de24730373ab0f922896f81e225e132d7:drivers/net/wireless/libertas/defs.h
 #ifdef DEBUG
 #define LBS_DEB_LL(grp, fmt, args...) \
 do { if ((libertas_debug & (grp)) == (grp)) \

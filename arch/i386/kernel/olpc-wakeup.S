@@ -31,8 +31,6 @@ wakeup_start:
 1:	
 	ljmpl $__KERNEL_CS,$wakeup_return
 	
-saved_cr4: .long 0
-saved_cr0: .long 0
 
 .org 0x1000
 
@@ -119,4 +117,6 @@ ALIGN
 saved_gdt:     .long   0,0
 saved_idt:     .long   0,0
 saved_ldt:     .long   0
+saved_cr4:     .long   0
+saved_cr0:     .long   0
 

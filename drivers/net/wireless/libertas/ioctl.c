@@ -817,62 +817,101 @@ static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 	return 0;
 }
 
+
+static u8 data_rates[16] = {
+	1, 2, 5, 11, 0, 6, 9, 12, 18, 24, 36, 48, 54, 0, 0, 0
+};
+
+static int mbps_to_rate_index(int mbps)
+{
+	int i;
+
+	if (mbps <= 0)
+		return -1;
+	for (i = 0; i < sizeof(data_rates) / sizeof(data_rates[0]); i++) {
+		if (mbps == data_rates[i])
+			return i;
+	}
+	return -1;
+}
+
+static int rate_index_to_mbps(int idx)
+{
+	if ((idx < 0) || (idx > sizeof(data_rates) / sizeof(data_rates[0]) - 1))
+		return -1;
+	return data_rates[idx] ? data_rates[idx] : -1;
+}
+
+
 /**
- *  @brief          Gets mesh ttl from firmware
- *  @param priv     A pointer to wlan_private structure
- *  @param req      A pointer to ifreq structure
- *  @return         0 --success, otherwise fail
+ *  @brief              Manages all mesh related ioctls
+ *  @param priv         A pointer to wlan_private structure
+ *  @param req          A pointer to ifreq structure
+ *  @param cmd		The command type
+ *  @param host_subcmd  The device code for the subcommand
+ *                          0: sets a value in the firmware
+ *                          1: retrieves an int from the firmware
+ *  @return             0 --success, otherwise fail
  */
-static int wlan_mesh_get_ttl_ioctl(wlan_private * priv, struct ifreq *req)
+static int wlan_mesh_ioctl(wlan_private * priv, struct ifreq *req, 
+		int cmd, int subcmd)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	struct cmd_ds_mesh_access mesh_access;
-	int ret;
+	int parameter;
+	char str[128];
+	char *ptr = str;
+	int ret, i;
 
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
 
-	ret = libertas_prepare_and_send_command(priv, CMD_MESH_ACCESS,
-				    CMD_ACT_MESH_GET_TTL,
+	if (cmd == LIBERTAS_SETONEINT_GETNONE) {
+		parameter = SUBCMD_DATA(wrq);
+
+		/* Convert rate from Mbps -> firmware rate index */
+		if (subcmd == LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE)
+			parameter = mbps_to_rate_index(parameter);
+
+		if (parameter < 0)
+			return -EINVAL;
+		mesh_access.data[0] = parameter;
+	} else if (subcmd == CMD_ACT_MESH_SET_LINK_COSTS) {
+		if (copy_from_user(str, wrq->u.data.pointer, sizeof(str)))
+			return -EFAULT;
+
+		for (i = 0; i < COSTS_LIST_SIZE; i++) {
+			mesh_access.data[i] = cpu_to_le32(simple_strtoul(ptr, &ptr, 10));
+			if (!(ptr = next_param(ptr)) && i!= (COSTS_LIST_SIZE - 1))
+				return -EINVAL;
+		}
+	}
+
+	ret = libertas_prepare_and_send_command(priv, CMD_MESH_ACCESS, subcmd,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (void *)&mesh_access);
-
-	if (ret == 0)
-		wrq->u.param.value = le32_to_cpu(mesh_access.data[0]);
-	else
+	if (ret != 0)
 		return -EFAULT;
 
-	lbs_deb_leave(LBS_DEB_IOCTL);
-	return 0;
-}
+	if (cmd == LIBERTAS_SETNONE_GETONEINT) {
+		u32 data = le32_to_cpu(mesh_access.data[0]);
 
-/**
- *  @brief          Gets mesh ttl from firmware
- *  @param priv     A pointer to wlan_private structure
- *  @param ttl      New ttl value
- *  @return         0 --success, otherwise fail
- */
-static int wlan_mesh_set_ttl_ioctl(wlan_private * priv, int ttl)
-{
-	struct cmd_ds_mesh_access mesh_access;
-	int ret;
+		if (subcmd == LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE)
+			wrq->u.param.value = rate_index_to_mbps((int)data);
+		else
+			wrq->u.param.value = data;
+	} else if (subcmd == CMD_ACT_MESH_GET_LINK_COSTS) {
+		for (i = 0; i < COSTS_LIST_SIZE; i++)
+			ptr += sprintf (ptr, " %u", le32_to_cpu(mesh_access.data[i]));
+		wrq->u.data.length = strlen(str);
 
-	lbs_deb_enter(LBS_DEB_IOCTL);
-
-	if( (ttl > 0xff) || (ttl < 0) )
-		return -EINVAL;
-
-	memset(&mesh_access, 0, sizeof(mesh_access));
-	mesh_access.data[0] = cpu_to_le32(ttl);
-
-	ret = libertas_prepare_and_send_command(priv, CMD_MESH_ACCESS,
-						CMD_ACT_MESH_SET_TTL,
-						CMD_OPTION_WAITFORRSP, 0,
-						(void *)&mesh_access);
-
-	if (ret != 0)
-		ret = -EFAULT;
+		if (copy_to_user(wrq->u.data.pointer, (char *)str,
+				 wrq->u.data.length)) {
+			lbs_deb_ioctl("MESH_IOCTL: Copy to user failed!\n");
+			ret = -EFAULT;
+		}
+	}
 
 	lbs_deb_leave(LBS_DEB_IOCTL);
 	return ret;
@@ -983,10 +1022,21 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = wlan_set_region(priv, (u16) idata);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_TTL:
-			idata = SUBCMD_DATA(wrq);
-			ret = wlan_mesh_set_ttl_ioctl(priv, idata);
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_SET_TTL);
 			break;
-
+		case LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_SET_BCAST_RATE);
+			break;
+		case LIBERTAS_SUBCMD_MESH_SET_RREQ_DELAY:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_SET_RREQ_DELAY);
+			break;
+		case LIBERTAS_SUBCMD_MESH_SET_ROUTE_EXP:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_SET_ROUTE_EXP);
+			break;
 		case LIBERTAS_SUBCMD_BT_SET_INVERT:
 			ret = wlan_bt_set_invert_ioctl(priv, req);
 			break;
@@ -1025,6 +1075,14 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case LIBERTAS_SUBCMD_FWT_LIST_ROUTE:
 			ret = wlan_fwt_list_route_ioctl(priv, req);
 			break;
+		case LIBERTAS_SUBCMD_MESH_SET_LINK_COSTS:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_SET_LINK_COSTS);
+			break ;
+		case LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_GET_LINK_COSTS);
+			break;
 		}
 		break;
 
@@ -1037,15 +1095,25 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		case LIBERTAS_SUBCMD_FWT_CLEANUP:
 			ret = wlan_fwt_cleanup_ioctl(priv, req);
 			break;
-
 		case LIBERTAS_SUBCMD_FWT_TIME:
 			ret = wlan_fwt_time_ioctl(priv, req);
 			break;
-
 		case LIBERTAS_SUBCMD_MESH_GET_TTL:
-			ret = wlan_mesh_get_ttl_ioctl(priv, req);
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_GET_TTL);
 			break;
-
+		case LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_GET_BCAST_RATE);
+			break;
+		case LIBERTAS_SUBCMD_MESH_GET_RREQ_DELAY:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_GET_RREQ_DELAY);
+			break;
+		case LIBERTAS_SUBCMD_MESH_GET_ROUTE_EXP:
+			ret = wlan_mesh_ioctl(priv, req, cmd,
+					CMD_ACT_MESH_GET_ROUTE_EXP);
+			break;
 		case LIBERTAS_SUBCMD_BT_GET_INVERT:
 			ret = wlan_bt_get_invert_ioctl(priv, req);
 			break;

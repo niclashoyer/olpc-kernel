@@ -130,6 +130,9 @@ static int jffs2_garbage_collect_thread(void *_c)
 			default:
 				D1(printk(KERN_DEBUG "jffs2_garbage_collect_thread(): signal %ld received\n", signr));
 			}
+			/* XXX: hack */
+			if (try_to_freeze())
+				continue;
 		}
 		/* We don't want SIGHUP to interrupt us. STOP and KILL are OK though. */
 		disallow_signal(SIGHUP);

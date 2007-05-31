@@ -116,9 +116,6 @@ static unsigned int try_to_freeze_tasks(int freeze_user_space)
 	struct task_struct *g, *p;
 	unsigned long end_time;
 	unsigned int todo;
-	int curr_task_nice = task_nice(current);
-
-	set_user_nice(current, 20);	/* let other tasks run while we loop */
 
 	end_time = jiffies + TIMEOUT;
 	do {
@@ -147,8 +144,6 @@ static unsigned int try_to_freeze_tasks(int freeze_user_space)
 		if (todo && time_after(jiffies, end_time))
 			break;
 	} while (todo);
-
-	set_user_nice(current, curr_task_nice);
 
 	if (todo) {
 		/* This does not unfreeze processes that are already frozen

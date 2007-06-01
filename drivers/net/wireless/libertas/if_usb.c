@@ -19,6 +19,7 @@
 #include "defs.h"
 #include "dev.h"
 #include "if_usb.h"
+#include "decl.h"
 
 #define MESSAGE_HEADER_LEN	4
 
@@ -48,7 +49,6 @@ MODULE_DEVICE_TABLE(usb, if_usb_table);
 
 static void if_usb_receive(struct urb *urb);
 static void if_usb_receive_fwload(struct urb *urb);
-static int if_usb_reset_device(wlan_private *priv);
 static int if_usb_register_dev(wlan_private * priv);
 static int if_usb_unregister_dev(wlan_private *);
 static int if_usb_prog_firmware(wlan_private *);
@@ -81,8 +81,8 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		priv->dnld_sent = DNLD_RES_RECEIVED;
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
-			wake_up_interruptible(&priv->mainthread.waitq);
-		if ((adapter->connect_status == libertas_connected)) {
+			wake_up_interruptible(&priv->waitq);
+		if ((adapter->connect_status == LIBERTAS_CONNECTED)) {
 			netif_wake_queue(dev);
 			netif_wake_queue(priv->mesh_dev);
 		}
@@ -359,17 +359,20 @@ static int if_prog_firmware(wlan_private * priv)
 	return 0;
 }
 
-static int libertas_do_reset(wlan_private *priv)
+static int if_usb_reset_device(wlan_private *priv)
 {
 	int ret;
 	struct usb_card_rec *cardp = priv->card;
 
 	lbs_deb_enter(LBS_DEB_USB);
 
+	/* Try a USB port reset first, if that fails send the reset
+	 * command to the firmware.
+	 */
 	ret = usb_reset_device(cardp->udev);
 	if (!ret) {
 		msleep(10);
-		if_usb_reset_device(priv);
+		ret = libertas_reset_device(priv);
 		msleep(10);
 	}
 
@@ -757,44 +760,6 @@ static int if_usb_read_event_cause(wlan_private * priv)
 	return 0;
 }
 
-static int if_usb_reset_device(wlan_private *priv)
-{
-	int ret;
-
-	lbs_deb_enter(LBS_DEB_USB);
-	ret = libertas_prepare_and_send_command(priv, cmd_802_11_reset,
-			   	    cmd_act_halt, 0, 0, NULL);
-#ifdef CONFIG_OLPC
-	if (machine_is_olpc()) {
-		/* Frob the GPIO ED pin on the EC to reset the poxy thing too */
-
-		/* Set DATA low */
-		outb(0xfc, 0x381);
-		outb(0x25, 0x382);
-		outb(inb(0x383) & ~0x40, 0x383);
-
-		/* Enable output */
-		outb(0xfc, 0x381);
-		outb(0x15, 0x382);
-		outb(inb(0x383) | 0x40, 0x383); 
-		
-		printk(KERN_CRIT "Resetting OLPC wireless...\n");
-		msleep(100);
-
-		/* Disable output */
-		outb(0xfc, 0x381);
-		outb(0x15, 0x382);
-		outb(inb(0x383) & ~0x40, 0x383); 
-
-		msleep(5);
-	}
-#endif
-	msleep_interruptible(10);
-
-	lbs_deb_leave_args(LBS_DEB_USB, "ret %d", ret);
-	return ret;
-}
-
 static int if_usb_unregister_dev(wlan_private * priv)
 {
 	int ret = 0;
@@ -804,7 +769,7 @@ static int if_usb_unregister_dev(wlan_private * priv)
 	 * again.
 	 */
 	if (priv)
-		if_usb_reset_device(priv);
+		libertas_reset_device(priv);
 
 	return ret;
 }
@@ -832,6 +797,30 @@ static int if_usb_register_dev(wlan_private * priv)
 	return 0;
 }
 
+/**
+ *  @brief This function issues Boot command to the Boot2 code
+ *  @param ivalue   1:Boot from FW by USB-Download
+ *                  2:Boot from FW in EEPROM
+ *  @return 	   	0
+ */
+static int if_usb_issue_boot_command(wlan_private *priv, int ivalue)
+{
+	struct usb_card_rec	*cardp = priv->card;
+	struct bootcmdstr	sbootcmd;
+	int i;
+
+	/* Prepare command */
+	sbootcmd.u32magicnumber = cpu_to_le32(BOOT_CMD_MAGIC_NUMBER);
+	sbootcmd.u8cmd_tag = ivalue;
+	for (i=0; i<11; i++)
+		sbootcmd.au8dumy[i]=0x00;
+	memcpy(cardp->bulk_out_buffer, &sbootcmd, sizeof(struct bootcmdstr));
+
+	/* Issue command */
+	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct bootcmdstr));
+
+	return 0;
+}
 
 
 static int if_usb_prog_firmware(wlan_private * priv)
@@ -867,7 +856,7 @@ restart:
 
 	if (cardp->bootcmdresp == 0) {
 		if (--reset_count >= 0) {
-			libertas_do_reset(priv);
+			if_usb_reset_device(priv);
 			goto restart;
 		}
 		return -1;
@@ -897,7 +886,7 @@ restart:
 	if (!cardp->fwdnldover) {
 		lbs_pr_info("failed to load fw, resetting device!\n");
 		if (--reset_count >= 0) {
-			libertas_do_reset(priv);
+			if_usb_reset_device(priv);
 			goto restart;
 		}
 
@@ -1000,7 +989,7 @@ static void if_usb_exit_module(void)
 	lbs_deb_enter(LBS_DEB_MAIN);
 
 	list_for_each_entry_safe(cardp, cardp_temp, &usb_devices, list)
-		if_usb_reset_device((wlan_private *) cardp->priv);
+		libertas_reset_device((wlan_private *) cardp->priv);
 
 	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);

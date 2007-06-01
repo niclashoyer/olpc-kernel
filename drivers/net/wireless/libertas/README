@@ -93,6 +93,14 @@ MESH Commands:
 
 	iwpriv ethX mesh_get_ttl
 	iwpriv ethX mesh_set_ttl ttl
+	iwpriv ethX mesh_get_bcastr rate
+	iwpriv ethX mesh_set_bcastr rate
+	iwpriv ethX get_rreq_delay
+	iwpriv ethX set_rreq_delay delay
+	iwpriv ethX get_route_exp
+	iwpriv ethX set_route_exp time
+	iwpriv ethX get_link_costs
+	iwpriv ethX set_link_costs "cost54 cost36 cost11 cost1"
 
 DESCRIPTION
 	Those commands are used to send additional commands to the Marvell WLAN
@@ -302,6 +310,65 @@ mesh_set_ttl ttl
 	Set the ttl.  The argument must be between 0 and 255.
 
 	iwpriv ethX mesh_set_ttl <ttl>
+
+mesh_get_bcastr
+	
+	Shows the rate index used for mesh broadcast and multicast packets.
+	Rates are expressed in Mbps, with the exception that 5.5 Mbps is shown
+	as 5.
+
+	iwpriv ethX mesh_get_bcastr rate
+
+mesh_set_bcastr rate
+
+	Sets the rate index for mesh broadcast and muticast packets. Rates are
+	expressed in Mbps, with the exception that 5.5 Mbps should be given
+	as 5.
+
+	iwpriv ethX mesh_set_bcastr rate
+
+get_rreq_delay
+	
+	Shows the delay to forward a RREQ frame. This delay allows the node to
+	forward just the best route in case the same RREQ arrives to the node
+	through different routes. The argument is shown in 1/100 seconds.
+
+	iwpriv ethX get_rreq_delay
+
+set_rreq_delay delay
+
+	Sets the RREQ forward delay. The delay is interpreted as 1/100 seconds. 
+
+	iwpriv ethX set_rreq_delay delay
+
+get_route_exp
+
+	Shows the mesh route expiration time, in seconds.
+
+	iwpriv ethX get_route_exp
+
+set_route_exp time
+
+	Gets the mesh route, expiration time, in seconds.
+
+	iwpriv ethX set_route_exp time
+
+get_link_costs
+
+	Gets the mesh hop base cost for each used rate. The output gives us the
+	base cost for hops at 54Mbps, 36Mbps, 11Mbps and 1Mbps, in that order.
+	The base cost gets divided by a battery state factor to get the actual
+	cost. A cost of 0 means that rate is deactivated.
+
+	iwpriv ethX get_link_costs
+
+set_link_costs "cost54 cost36 cost11 cost1"
+
+	Sets the mesh hop base cost for the used speeds. The input parameter
+	will specify the cost for hops at 54Mbps, 36Mbps, 11Mbps and 1Mbps, in
+	that order. A cost of 0 will disable a specific rate.
+
+	iwpriv ethX set_link_costs "cost54 cost36 cost11 cost1"
 
 =========================
 ETHTOOL

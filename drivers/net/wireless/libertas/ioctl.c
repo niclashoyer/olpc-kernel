@@ -27,7 +27,7 @@
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)
 
-static int wlan_set_region(wlan_private * priv, u16 region_code)
+static int libertas_set_region(wlan_private * priv, u16 region_code)
 {
 	int i;
 	int ret = 0;
@@ -121,7 +121,7 @@ static int eth_addr2str(u8 * addr, char *ethstr)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char ethaddrs_str[18];
@@ -154,7 +154,7 @@ static int wlan_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char ethaddrs_str[18];
@@ -188,7 +188,7 @@ static int wlan_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param priv     A pointer to wlan_private structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_reset_ioctl(wlan_private * priv)
+static int libertas_bt_reset_ioctl(wlan_private * priv)
 {
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
@@ -209,7 +209,7 @@ static int wlan_bt_reset_ioctl(wlan_private * priv)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	int pos;
 	char *addr1;
@@ -267,7 +267,7 @@ static int wlan_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	int ret;
 	struct iwreq *wrq = (struct iwreq *)req;
@@ -295,7 +295,7 @@ static int wlan_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_bt_get_invert_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_bt_get_invert_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	int ret;
@@ -338,7 +338,7 @@ static char * next_param(char * ptr)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[128];
@@ -445,7 +445,7 @@ static int wlan_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -525,7 +525,7 @@ static void print_route(struct cmd_ds_fwt_access fwt_access, char *buf)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -580,7 +580,7 @@ static int wlan_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param priv     A pointer to wlan_private structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_reset_ioctl(wlan_private * priv)
+static int libertas_fwt_reset_ioctl(wlan_private * priv)
 {
 	lbs_deb_ioctl("FWT: resetting\n");
 
@@ -596,7 +596,7 @@ static int wlan_fwt_reset_ioctl(wlan_private * priv)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
@@ -652,7 +652,7 @@ out:
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -702,7 +702,7 @@ static int wlan_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
@@ -759,7 +759,7 @@ static int wlan_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	static struct cmd_ds_fwt_access fwt_access;
@@ -791,7 +791,7 @@ static int wlan_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int wlan_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
+static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	static struct cmd_ds_fwt_access fwt_access;
@@ -853,7 +853,7 @@ static int rate_index_to_mbps(int idx)
  *                          1: retrieves an int from the firmware
  *  @return             0 --success, otherwise fail
  */
-static int wlan_mesh_ioctl(wlan_private * priv, struct ifreq *req, 
+static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req, 
 		int cmd, int subcmd)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
@@ -1000,10 +1000,10 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case LIBERTAS_SETNONE_GETNONE:
 		switch (wrq->u.data.flags) {
 		case LIBERTAS_SUBCMD_BT_RESET:
-			wlan_bt_reset_ioctl(priv);
+			libertas_bt_reset_ioctl(priv);
 			break;
 		case LIBERTAS_SUBCMD_FWT_RESET:
-			wlan_fwt_reset_ioctl(priv);
+			libertas_fwt_reset_ioctl(priv);
 			break;
 		}
 		break;
@@ -1019,26 +1019,26 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch (subcmd) {
 		case LIBERTAS_SUBCMD_SET_REGION:
 			idata = SUBCMD_DATA(wrq);
-			ret = wlan_set_region(priv, (u16) idata);
+			ret = libertas_set_region(priv, (u16) idata);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_TTL:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_SET_TTL);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_SET_BCAST_RATE);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_RREQ_DELAY:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_SET_RREQ_DELAY);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_ROUTE_EXP:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_SET_ROUTE_EXP);
 			break;
 		case LIBERTAS_SUBCMD_BT_SET_INVERT:
-			ret = wlan_bt_set_invert_ioctl(priv, req);
+			ret = libertas_bt_set_invert_ioctl(priv, req);
 			break;
 		default:
 			ret = -EOPNOTSUPP;
@@ -1049,38 +1049,38 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	case LIBERTAS_SET128CHAR_GET128CHAR:
 		switch ((int)wrq->u.data.flags) {
 		case LIBERTAS_SUBCMD_BT_ADD:
-			ret = wlan_bt_add_ioctl(priv, req);
+			ret = libertas_bt_add_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_BT_DEL:
-			ret = wlan_bt_del_ioctl(priv, req);
+			ret = libertas_bt_del_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_BT_LIST:
-			ret = wlan_bt_list_ioctl(priv, req);
+			ret = libertas_bt_list_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_ADD:
-			ret = wlan_fwt_add_ioctl(priv, req);
+			ret = libertas_fwt_add_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_DEL:
-			ret = wlan_fwt_del_ioctl(priv, req);
+			ret = libertas_fwt_del_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_LOOKUP:
-			ret = wlan_fwt_lookup_ioctl(priv, req);
+			ret = libertas_fwt_lookup_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_LIST_NEIGHBOR:
-			ret = wlan_fwt_list_neighbor_ioctl(priv, req);
+			ret = libertas_fwt_list_neighbor_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_LIST:
-			ret = wlan_fwt_list_ioctl(priv, req);
+			ret = libertas_fwt_list_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_LIST_ROUTE:
-			ret = wlan_fwt_list_route_ioctl(priv, req);
+			ret = libertas_fwt_list_route_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_LINK_COSTS:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_SET_LINK_COSTS);
 			break ;
 		case LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_GET_LINK_COSTS);
 			break;
 		}
@@ -1093,29 +1093,29 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			*pdata = (int)adapter->regioncode;
 			break;
 		case LIBERTAS_SUBCMD_FWT_CLEANUP:
-			ret = wlan_fwt_cleanup_ioctl(priv, req);
+			ret = libertas_fwt_cleanup_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_FWT_TIME:
-			ret = wlan_fwt_time_ioctl(priv, req);
+			ret = libertas_fwt_time_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_TTL:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_GET_TTL);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_GET_BCAST_RATE);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_RREQ_DELAY:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_GET_RREQ_DELAY);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_ROUTE_EXP:
-			ret = wlan_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, req, cmd,
 					CMD_ACT_MESH_GET_ROUTE_EXP);
 			break;
 		case LIBERTAS_SUBCMD_BT_GET_INVERT:
-			ret = wlan_bt_get_invert_ioctl(priv, req);
+			ret = libertas_bt_get_invert_ioctl(priv, req);
 			break;
 		default:
 			ret = -EOPNOTSUPP;

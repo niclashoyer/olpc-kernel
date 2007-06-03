@@ -8,7 +8,6 @@
 #include <linux/list.h>
 #include <linux/usb.h>
 #include <asm/io.h>
-#include <asm/olpc.h>
 
 #define DRV_NAME "usb8xxx"
 

@@ -72,7 +72,7 @@ void write_ec_byte(unsigned char datum, unsigned short adr);
 unsigned short read_ec_word(unsigned short adr);
 int write_ec_command(unsigned char command);
 
-int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data);
+int ec_cmd_66(unsigned char cmd, unsigned char *inbuf, unsigned char *outbuf);
 int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 

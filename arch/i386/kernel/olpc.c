@@ -85,37 +85,45 @@ static int wait_on_obf(unsigned int port, int desired)
 	return !(state == desired);
 }
 
-int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
+int ec_cmd_66(unsigned char cmd, unsigned char *inbuf, unsigned char *outbuf)
 {
+	int ret = -EIO;
+
 	spin_lock(&ec_lock);
 
-	if (wait_on_ibf(0x66, 0))
-		goto failed;
+	if (wait_on_ibf(0x66, 0)) {
+		printk(KERN_ERR "Timeout waiting for EC to read command!\n");
+		goto err;
+	}
 	
 	outb(cmd, 0x66);
 
-	/* read/write data */
-	if (rw == 0 && data) {
-		/* read */
-		if (wait_on_obf(0x66, 1))
-			goto failed;
-		*data = inb(0x62);
+	if (outbuf) {
+		/* write data */
+		if (wait_on_ibf(0x66, 0)) {
+			printk(KERN_ERR "Timeout waiting for EC to clear input buffer!\n");
+			goto err;
+		}
+		outb(*outbuf, 0x62);
 	}
-	else if (rw == 1 && data) {
-		/* write */
-		if (wait_on_ibf(0x66, 0))
-			goto failed;
-		outb(*data, 0x62);
+	if (inbuf) {
+		/* read data */
+		if (wait_on_obf(0x66, 1)) {
+			printk(KERN_ERR "Timeout waiting for data from EC!\n");
+			goto err;
+		}
+		*inbuf = inb(0x62);
 	}
 
-	if (wait_on_ibf(0x66, 0))
-		goto failed;
+	if (wait_on_ibf(0x66, 0)) {
+		printk(KERN_ERR "Timeout waiting for EC to finish reading input!\n");
+		goto err;
+	}
 
+	ret = 0;
 	spin_unlock(&ec_lock);
-	return 0;
-failed:
-	spin_unlock(&ec_lock);
-	return -EIO;
+err:
+	return ret;
 }
 EXPORT_SYMBOL_GPL(ec_cmd_66);
 
@@ -138,7 +146,6 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		printk(KERN_ERR "Timeout waiting for EC to read command!\n");
 		goto err;
 	}
-
 
 	if (inbuf && inlen) {
 		/* read data */

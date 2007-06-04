@@ -270,8 +270,12 @@ static int pci_olpc_write(unsigned int seg, unsigned int bus,
 		if (value == ~0)
 			bar_probing = 1;
 	} else {
-		/* ROM BAR and CMD register are boring */
-		if ((reg != 0x30) && (reg != 0x04))
+		/*
+		 * No warning on writes to ROM BAR, CMD, LATENCY_TIMER,
+		 * CACHE_LINE_SIZE, or PM registers.
+		 */
+		if ((reg != 0x30) && (reg != 0x04) && (reg != 0x0d) &&
+		    (reg != 0x0c) && (reg != 0x44))
 			printk(KERN_WARNING "OLPC PCI: Config write to devfn %x reg %x value %x\n", devfn, reg, value);
 	}
 

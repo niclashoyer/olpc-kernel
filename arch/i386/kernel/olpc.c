@@ -12,6 +12,7 @@
 #include <linux/init.h>
 #include <linux/mc146818rtc.h>
 #include <linux/delay.h>
+#include <linux/spinlock.h>
 
 #include <asm/olpc.h>
 #include <asm/ofw.h>
@@ -27,35 +28,20 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  *		EC locking and access
  *********************************************************************/
 
-/*
- * EC locking appears to only be supported for 0x6c access; 0x66 has no
- * lock bit.
- */
-
 #define EC_TIMEOUT 20
+
+static DEFINE_SPINLOCK(ec_lock);
 
 int lock_ec(void)
 {
-	unsigned long timeo;
-	unsigned char lock = inb(0x6c) & 0x80;
-
-	/* When the lock bit is 0, that means we've obtained the lock */
-	for (timeo = EC_TIMEOUT; lock && timeo; timeo--) {
-		mdelay(4);
-		lock = inb(0x6c) & 0x80;
-	}
-
-	if (!timeo)
-		printk(KERN_ERR "Failed to lock EC!\n");
-
-	return lock;
+	spin_lock(&ec_lock);
+	return 0;
 }
 EXPORT_SYMBOL_GPL(lock_ec);
 
 void unlock_ec(void)
 {
-	outb(0xff, 0x6c);
-	mdelay(1);
+	spin_unlock(&ec_lock);
 }
 EXPORT_SYMBOL_GPL(unlock_ec);
 
@@ -101,6 +87,8 @@ static int wait_on_obf(unsigned int port, int desired)
 
 int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 {
+	spin_lock(&ec_lock);
+
 	if (wait_on_ibf(0x66, 0))
 		goto failed;
 	
@@ -123,8 +111,10 @@ int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 	if (wait_on_ibf(0x66, 0))
 		goto failed;
 
+	spin_unlock(&ec_lock);
 	return 0;
 failed:
+	spin_unlock(&ec_lock);
 	return -EIO;
 }
 EXPORT_SYMBOL_GPL(ec_cmd_66);
@@ -134,6 +124,8 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 {
 	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
 	int i;
+
+	spin_lock(&ec_lock);
 
 	/* 
 	 * We don't need to wait for IBF or OBF to be clear; writing the
@@ -170,6 +162,7 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	}
 
 	ret = 0;
+	spin_unlock(&ec_lock);
 err:
 	return ret;
 }
@@ -301,6 +294,8 @@ static int __init olpc_init(void)
 {
 	unsigned char *romsig;
 	char revision[10];
+
+	spin_lock_init(&ec_lock);
 
 	romsig = ioremap(0xffffffc0, 16);
 

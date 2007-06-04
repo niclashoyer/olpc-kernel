@@ -59,51 +59,49 @@ void unlock_ec(void)
 }
 EXPORT_SYMBOL_GPL(unlock_ec);
 
-static inline int ibf_status(unsigned int port)
+/*
+ * These *bf_status functions return whether the buffers are full or not.
+ */
+
+static inline unsigned int ibf_status(unsigned int port)
 {
-	return !(inb(port) & 0x02);
+	return inb(port) & 0x02;
 }
 
-static inline int obf_status(unsigned int port)
+static inline unsigned int obf_status(unsigned int port)
 {
 	return inb(port) & 0x01;
 }
 
-static int wait_ibf_empty(unsigned int port, unsigned int msecs)
+static int wait_on_ibf(unsigned int port, int desired)
 {
 	unsigned int timeo;
-	int empty = ibf_status(port);
+	int state = ibf_status(port);
 
-	for (timeo = EC_TIMEOUT; !empty && timeo; timeo--) {
-		mdelay(msecs);
-		empty = ibf_status(port);
+	for (timeo = EC_TIMEOUT; state == desired && timeo; timeo--) {
+		mdelay(1);
+		state = ibf_status(port);
 	}
 
-	if (!timeo)
-		printk(KERN_ERR "Timeout waiting for EC to accept input!\n");
-
-	return !empty;
+	return !(state == desired);
 }
 
-static int wait_obf_full(unsigned int port, unsigned int msecs)
+static int wait_on_obf(unsigned int port, int desired)
 {
 	unsigned int timeo;
-	int full = obf_status(port);
+	int state = obf_status(port);
 
-	for (timeo = EC_TIMEOUT; !full && timeo; timeo--) {
-		mdelay(msecs);
-		full = obf_status(port);
+	for (timeo = EC_TIMEOUT; state == desired && timeo; timeo--) {
+		mdelay(1);
+		state = obf_status(port);
 	}
 
-	if (!timeo)
-		printk(KERN_ERR "Timeout waiting for response from EC!\n");
-
-	return !full;
+	return !(state == desired);
 }
 
 int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 {
-	if (wait_ibf_empty(0x66, 4))
+	if (wait_on_ibf(0x66, 0))
 		goto failed;
 	
 	outb(cmd, 0x66);
@@ -111,18 +109,18 @@ int ec_cmd_66(unsigned char cmd, int rw, unsigned char *data)
 	/* read/write data */
 	if (rw == 0 && data) {
 		/* read */
-		if (wait_obf_full(0x66, 1))
+		if (wait_on_obf(0x66, 1))
 			goto failed;
 		*data = inb(0x62);
 	}
 	else if (rw == 1 && data) {
 		/* write */
-		if (wait_ibf_empty(0x66, 4))
+		if (wait_on_ibf(0x66, 0))
 			goto failed;
 		outb(*data, 0x62);
 	}
 
-	if (wait_ibf_empty(0x66, 4))
+	if (wait_on_ibf(0x66, 0))
 		goto failed;
 
 	return 0;
@@ -131,83 +129,51 @@ failed:
 }
 EXPORT_SYMBOL_GPL(ec_cmd_66);
 
-static int __ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data, int old)
+int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+		unsigned char *outbuf,  size_t outlen)
 {
-	unsigned int timeo = EC_TIMEOUT;
-	unsigned char bf;
-	int ret = -EIO;
+	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
+	int i;
 
-	if (lock_ec())
-		goto done;
-
-	/* drain the OBF if it's not empty */
-	while (obf_status(0x6c)) {
-		bf = inb(0x68);
-		mdelay(1);
-		if (!timeo--)
-			break;
-	}
-
-	if (wait_ibf_empty(0x6c, 4))
-		goto err;
+	/* 
+	 * We don't need to wait for IBF or OBF to be clear; writing the
+	 * command should reset everything to a sane state.
+	 */
 
 	outb(cmd, 0x6c);
 
-	if (wait_ibf_empty(0x6c, 4))
+	if (wait_on_ibf(0x6c, 0)) {
+		printk(KERN_ERR "Timeout waiting for EC to read command!\n");
 		goto err;
-
-	if (wait_obf_full(0x6c, 1))
-		goto err;
-
-	bf = inb(0x68);
-
-	/* read/write data */
-	if (rw == 0 && data) {
-		/* read */
-		if (wait_obf_full(0x6c, 4))
-			goto err;
-		if (cmd == 0x18) /* this is so cracktastic.. */
-			outb(0x31, 0x68);
-		else
-			outb(0, 0x68);
-		if (wait_ibf_empty(0x6c, 4))
-			goto err;
-		if (wait_obf_full(0x6c, 1))
-			goto err;
-		*data = inb(0x68);
-	}
-	else if (rw == 1 && data) {
-		/* write */
-		if (wait_ibf_empty(0x6c, 4))
-			goto err;
-		outb(*data, 0x68);
-		if (wait_ibf_empty(0x6c, 4))
-			goto err;
 	}
 
-	ret = old ? bf : 0;
+
+	if (inbuf && inlen) {
+		/* read data */
+		for (i = 0; i < inlen; i++) {
+			if (wait_on_obf(0x6c, 1)) {
+				printk(KERN_ERR "Timeout waiting for EC to provide data!\n");
+				goto err;
+			}
+			inbuf[i] = inb(0x68);
+		}
+	}
+	if (outbuf && outlen) {
+		/* write data */
+		for (i = 0; i < outlen; i++) {
+			if (wait_on_ibf(0x6c, 0)) {
+				printk(KERN_ERR "Timeout waiting for EC accept data!\n");
+				goto err;
+			}
+			outb(outbuf[i], 0x68);
+		}
+	}
+
+	ret = 0;
 err:
-	unlock_ec();
-done:
 	return ret;
-
-}
-
-/*
- * Issue an EC command using (new-style 0x6c).  If 'rw' is -1, don't pass
- * any data; if 'rw' is 0, read a byte; if 'rw' is 1, write a byte.
- */
-int ec_cmd_6c(unsigned char cmd, int rw, unsigned char *data)
-{
-	return __ec_cmd_6c(cmd, rw, data, 0);
 }
 EXPORT_SYMBOL_GPL(ec_cmd_6c);
-
-int ec_cmd_6c_old(unsigned char cmd)
-{
-	return __ec_cmd_6c(cmd, -1, NULL, 1);
-}
-EXPORT_SYMBOL_GPL(ec_cmd_6c_old);
 
 unsigned char read_ec_byte(unsigned short adr)
 {
@@ -235,7 +201,7 @@ EXPORT_SYMBOL_GPL(read_ec_word);
 
 int write_ec_command(unsigned char command)
 {
-	int resp = ec_cmd_6c_old(command);
+	int resp = ec_cmd_6c(command, NULL, 0, NULL, 0);
 
 	if (resp > 0) {
 		printk(KERN_ERR "EC failure %x\n", resp);
@@ -265,7 +231,7 @@ static void olpc_power_off(void)
 static void __init
 ec_detect(void)
 {
-	olpc_platform_info.ecver = ec_cmd_6c_old(0x08);
+	ec_cmd_6c(0x08, (unsigned char *) &olpc_platform_info.ecver, 1, NULL, 0);
 }
 
 /* Check to see if this version of the OLPC board has VSA built

@@ -314,16 +314,14 @@ mesh_set_ttl ttl
 mesh_get_bcastr
 
 	Shows the rate index used for mesh broadcast and multicast packets.
-	Rates are expressed in Mbps, with the exception that 5.5 Mbps is shown
-	as 5.
+	Rates are expressed in 2 * Mb/s, ie 11Mb/s is 22, 5.5Mb/s is 11, etc.
 
 	iwpriv ethX mesh_get_bcastr rate
 
 mesh_set_bcastr rate
 
 	Sets the rate index for mesh broadcast and muticast packets. Rates are
-	expressed in Mbps, with the exception that 5.5 Mbps should be given
-	as 5.
+	expressed in expressed in 2 * Mb/s, ie 11Mb/s is 22, 5.5Mb/s is 11, etc.
 
 	iwpriv ethX mesh_set_bcastr rate
 

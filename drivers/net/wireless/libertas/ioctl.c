@@ -818,31 +818,6 @@ static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 }
 
 
-static u8 data_rates[16] = {
-	1, 2, 5, 11, 0, 6, 9, 12, 18, 24, 36, 48, 54, 0, 0, 0
-};
-
-static int mbps_to_rate_index(int mbps)
-{
-	int i;
-
-	if (mbps <= 0)
-		return -1;
-	for (i = 0; i < sizeof(data_rates) / sizeof(data_rates[0]); i++) {
-		if (mbps == data_rates[i])
-			return i;
-	}
-	return -1;
-}
-
-static int rate_index_to_mbps(int idx)
-{
-	if ((idx < 0) || (idx > sizeof(data_rates) / sizeof(data_rates[0]) - 1))
-		return -1;
-	return data_rates[idx] ? data_rates[idx] : -1;
-}
-
-
 /**
  *  @brief              Manages all mesh related ioctls
  *  @param priv         A pointer to wlan_private structure
@@ -872,7 +847,7 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req,
 
 		/* Convert rate from Mbps -> firmware rate index */
 		if (subcmd == LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE)
-			parameter = mbps_to_rate_index(parameter);
+			parameter = libertas_data_rate_to_fw_index(parameter);
 
 		if (parameter < 0)
 			return -EINVAL;
@@ -897,8 +872,9 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req,
 	if (cmd == LIBERTAS_SETNONE_GETONEINT) {
 		u32 data = le32_to_cpu(mesh_access.data[0]);
 
+
 		if (subcmd == LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE)
-			wrq->u.param.value = rate_index_to_mbps((int)data);
+			wrq->u.param.value = libertas_fw_index_to_data_rate(data);
 		else
 			wrq->u.param.value = data;
 	} else if (subcmd == CMD_ACT_MESH_GET_LINK_COSTS) {

@@ -828,10 +828,9 @@ static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
  *                          1: retrieves an int from the firmware
  *  @return             0 --success, otherwise fail
  */
-static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req,
+static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq,
 		int cmd, int subcmd)
 {
-	struct iwreq *wrq = (struct iwreq *)req;
 	struct cmd_ds_mesh_access mesh_access;
 	int parameter;
 	char str[128];
@@ -846,7 +845,7 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req,
 		parameter = SUBCMD_DATA(wrq);
 
 		/* Convert rate from Mbps -> firmware rate index */
-		if (subcmd == LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE)
+		if (subcmd == CMD_ACT_MESH_SET_BCAST_RATE)
 			parameter = libertas_data_rate_to_fw_index(parameter);
 
 		if (parameter < 0)
@@ -873,7 +872,7 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct ifreq *req,
 		u32 data = le32_to_cpu(mesh_access.data[0]);
 
 
-		if (subcmd == LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE)
+		if (subcmd == CMD_ACT_MESH_GET_BCAST_RATE)
 			wrq->u.param.value = libertas_fw_index_to_data_rate(data);
 		else
 			wrq->u.param.value = data;
@@ -961,8 +960,6 @@ out:
  */
 int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 {
-	int subcmd = 0;
-	int idata = 0;
 	int *pdata;
 	int ret = 0;
 	wlan_private *priv = dev->priv;
@@ -985,32 +982,24 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		break;
 
 	case LIBERTAS_SETONEINT_GETNONE:
-		/* The first 4 bytes of req->ifr_data is sub-ioctl number
-		 * after 4 bytes sits the payload.
-		 */
-		subcmd = wrq->u.data.flags;
-		if (!subcmd)
-			subcmd = (int)wrq->u.param.value;
-
-		switch (subcmd) {
+		switch (wrq->u.mode) {
 		case LIBERTAS_SUBCMD_SET_REGION:
-			idata = SUBCMD_DATA(wrq);
-			ret = libertas_set_region(priv, (u16) idata);
+			ret = libertas_set_region(priv, (u16) SUBCMD_DATA(wrq));
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_TTL:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_TTL);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_BCAST_RATE);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_RREQ_DELAY:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_RREQ_DELAY);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_ROUTE_EXP:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_ROUTE_EXP);
 			break;
 		case LIBERTAS_SUBCMD_BT_SET_INVERT:
@@ -1052,18 +1041,18 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = libertas_fwt_list_route_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_MESH_SET_LINK_COSTS:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_LINK_COSTS);
 			break ;
 		case LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_LINK_COSTS);
 			break;
 		}
 		break;
 
 	case LIBERTAS_SETNONE_GETONEINT:
-		switch (wrq->u.param.value) {
+		switch (wrq->u.mode) {
 		case LIBERTAS_SUBCMD_GET_REGION:
 			pdata = (int *)wrq->u.name;
 			*pdata = (int)adapter->regioncode;
@@ -1075,19 +1064,19 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = libertas_fwt_time_ioctl(priv, req);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_TTL:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_TTL);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_BCAST_RATE);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_RREQ_DELAY:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_RREQ_DELAY);
 			break;
 		case LIBERTAS_SUBCMD_MESH_GET_ROUTE_EXP:
-			ret = libertas_mesh_ioctl(priv, req, cmd,
+			ret = libertas_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_ROUTE_EXP);
 			break;
 		case LIBERTAS_SUBCMD_BT_GET_INVERT:

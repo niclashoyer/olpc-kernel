@@ -80,6 +80,7 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 /* SCI source values */
 
+#define EC_SCI_SRC_EMPTY   0x00
 #define EC_SCI_SRC_GAME    0x01
 #define EC_SCI_SRC_BATTERY 0x02
 #define EC_SCI_SRC_BATSOC  0x04

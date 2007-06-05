@@ -50,48 +50,37 @@ static struct input_dev *pm_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
+static int ebook_state = 1; /* XXX: can we read the state from hardware? */
 
-static void print_sci(unsigned char ev, unsigned char arg)
+static void process_sci_queue(void)
 {
-	char *str;
-
-	switch (ev) {
-	case EC_SCI_SRC_GAME:
-		str = "game key";
-		break;
-	case EC_SCI_SRC_BATTERY:
-		str = "battery";
-		break;
-	case EC_SCI_SRC_BATSOC:
-		str = "battery soc";
-		break;
-	case EC_SCI_SRC_BATERR:
-		str = "battery error";
-		break;
-	case EC_SCI_SRC_EBOOK:
-		str = "ebook";
-		break;
-	case EC_SCI_SRC_WLAN:
-		str = "wlan event";
-		break;
-	default:
-		str = "unknown";
-	}
-
-	printk(KERN_DEBUG "olpc-pm SCI %s (%x, %x)\n", str, ev, arg);
-}
-
-static void flush_sci_queue(void)
-{
-	unsigned char data1, data2;
+	unsigned char data = 0;
 	int ret;
 
-	data1 = data2 = 0;
 	do {
-		ret = ec_cmd_66(0x84, &data1, NULL);
-		if (!ret)
-			print_sci(data1, data2);
-	} while (data1 && !ret);
+		ret = ec_cmd_66(0x84, &data, NULL);
+		if (!ret) {
+			switch (data) {
+			case EC_SCI_SRC_EMPTY:
+			case EC_SCI_SRC_GAME:
+			case EC_SCI_SRC_BATSOC:
+			case EC_SCI_SRC_BATTERY:
+			case EC_SCI_SRC_WLAN:
+				/* we ignore these for now */
+				break;
+			case EC_SCI_SRC_BATERR:
+				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
+				break;
+			case EC_SCI_SRC_EBOOK:
+				input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
+				input_sync(pm_inputdev);
+				ebook_state = !ebook_state;
+				break;
+			default:
+				printk(KERN_ERR "olpc-pm:  Unknown SCI event 0x%x occurred!\n", data);
+			}
+		}
+	} while (data && !ret);
 
 	if (ret)
 		printk(KERN_WARNING "Failed to clear SCI queue!\n");
@@ -118,7 +107,7 @@ static int olpc_pm_interrupt(int irq, void *id)
 	}
 
 	if (gpe & (1 << 31)) {
-		flush_sci_queue();
+		process_sci_queue();
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
 	}
 
@@ -275,7 +264,6 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 					      * that gcc doesn't optimize
 					      * away our __va! */
 	/* FIXME: Set the SCI bits we want to wake up on here */
-	suspended = 1;
 
 	/* FIXME:  Set any other SCI events that we might want here */
 
@@ -471,11 +459,8 @@ static int __init olpc_pm_init(void)
 	set_bit(EV_SW, pm_inputdev->evbit);
 
 	set_bit(KEY_POWER, pm_inputdev->keybit);
-	set_bit(KEY_KP2, pm_inputdev->keybit);
-	set_bit(KEY_KP4, pm_inputdev->keybit);
-	set_bit(KEY_KP6, pm_inputdev->keybit);
-	set_bit(KEY_KP8, pm_inputdev->keybit);
 	set_bit(SW_LID, pm_inputdev->swbit);
+	set_bit(SW_TABLET_MODE, pm_inputdev->swbit);
 
 	ret = input_register_device(pm_inputdev);
 	if (ret < 0) {
@@ -529,7 +514,7 @@ static int __init olpc_pm_init(void)
 	}
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
-	flush_sci_queue();
+	process_sci_queue();
 
 	/* Enable the interrupt */
 

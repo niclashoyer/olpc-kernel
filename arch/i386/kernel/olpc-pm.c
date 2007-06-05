@@ -72,6 +72,9 @@ static void print_sci(unsigned char ev, unsigned char arg)
 	case EC_SCI_SRC_EBOOK:
 		str = "ebook";
 		break;
+	case EC_SCI_SRC_WLAN:
+		str = "wlan event";
+		break;
 	default:
 		str = "unknown";
 	}

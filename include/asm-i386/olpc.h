@@ -85,6 +85,7 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EC_SCI_SRC_BATSOC  0x04
 #define EC_SCI_SRC_BATERR  0x08
 #define EC_SCI_SRC_EBOOK   0x10
+#define EC_SCI_SRC_WLAN    0x20
 
 /* GPIO assignments */
 

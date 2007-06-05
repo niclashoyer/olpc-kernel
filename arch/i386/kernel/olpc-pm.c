@@ -50,7 +50,6 @@ static struct input_dev *pm_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
-static int suspended = 0;
 
 static void print_sci(unsigned char ev, unsigned char arg)
 {
@@ -82,8 +81,6 @@ static void print_sci(unsigned char ev, unsigned char arg)
 	printk(KERN_DEBUG "olpc-pm SCI %s (%x, %x)\n", str, ev, arg);
 }
 
-#define GAMEBUTTON_DATA 0xf974
-
 static void flush_sci_queue(void)
 {
 	unsigned char data1, data2;
@@ -92,43 +89,8 @@ static void flush_sci_queue(void)
 	data1 = data2 = 0;
 	do {
 		ret = ec_cmd_66(0x84, 0, &data1);
-		if (!ret) {
-			if (data1 == EC_SCI_SRC_GAME && suspended) {
-				int key_down = 0;
-				if (suspended == 1) {
-					key_down = 1;
-					suspended++;
-				}
-				else
-					suspended = 0;
-				data2 = read_ec_byte(GAMEBUTTON_DATA);
-				printk(KERN_WARNING "gamebutton data: %x %s\n", data2, key_down ? "down" : "up");
-				switch (data2) {
-				case 0x2:
-				case 0x6:
-					input_event(pm_inputdev, EV_KEY, KEY_KP6, key_down);
-					input_sync(pm_inputdev);
-					break;
-				case 0x4:
-				case 0x9:
-					input_event(pm_inputdev, EV_KEY, KEY_KP2, key_down);
-					input_sync(pm_inputdev);
-					break;
-				case 0x1:
-				case 0x5:
-					input_event(pm_inputdev, EV_KEY, KEY_KP4, key_down);
-					input_sync(pm_inputdev);
-					break;
-				case 0x3:
-				case 0x8:
-					input_event(pm_inputdev, EV_KEY, KEY_KP8, key_down);
-					input_sync(pm_inputdev);
-					break;
-				}
-			}
-				
+		if (!ret)
 			print_sci(data1, data2);
-		}
 	} while (data1 && !ret);
 
 	if (ret)

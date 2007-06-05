@@ -88,7 +88,7 @@ static void flush_sci_queue(void)
 
 	data1 = data2 = 0;
 	do {
-		ret = ec_cmd_66(0x84, 0, &data1);
+		ret = ec_cmd_66(0x84, &data1, NULL);
 		if (!ret)
 			print_sci(data1, data2);
 	} while (data1 && !ret);

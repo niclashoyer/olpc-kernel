@@ -121,8 +121,8 @@ int ec_cmd_66(unsigned char cmd, unsigned char *inbuf, unsigned char *outbuf)
 	}
 
 	ret = 0;
-	spin_unlock(&ec_lock);
 err:
+	spin_unlock(&ec_lock);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(ec_cmd_66);
@@ -169,8 +169,8 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	}
 
 	ret = 0;
-	spin_unlock(&ec_lock);
 err:
+	spin_unlock(&ec_lock);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(ec_cmd_6c);

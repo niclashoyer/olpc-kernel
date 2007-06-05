@@ -64,7 +64,7 @@ static int wait_on_ibf(unsigned int port, int desired)
 	unsigned int timeo;
 	int state = ibf_status(port);
 
-	for (timeo = EC_TIMEOUT; state == desired && timeo; timeo--) {
+	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = ibf_status(port);
 	}
@@ -77,7 +77,7 @@ static int wait_on_obf(unsigned int port, int desired)
 	unsigned int timeo;
 	int state = obf_status(port);
 
-	for (timeo = EC_TIMEOUT; state == desired && timeo; timeo--) {
+	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = obf_status(port);
 	}

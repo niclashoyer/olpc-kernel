@@ -6,7 +6,8 @@
 
 #define COSTS_LIST_SIZE			4
 
-#define SUBCMD_OFFSET			4
+/* iwpriv places the subcmd number in the first u32; data buffer follows that */
+#define SUBCMD_OFFSET			sizeof(u32)
 #define SUBCMD_DATA(x)			*((int *)(x->u.name + SUBCMD_OFFSET))
 
 /** Private ioctls and ioctls subcommands */

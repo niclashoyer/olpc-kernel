@@ -243,7 +243,7 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 
 	/* Set the GPIO wakeup bits  - only the EC */
 	outl(1 << 31, acpi_base + PM_GPE0_EN);
-	outl(1 << 31, acpi_base + PM_GPE0_STS);
+	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 
         /* Save CPU state */
         do_olpc_suspend_lowlevel();
@@ -252,7 +252,6 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 
 	/* Restore the SCI wakeup events */
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
-	outl(gpio_wake_events, acpi_base + PM_GPE0_STS);
 
 	return 0;
 }

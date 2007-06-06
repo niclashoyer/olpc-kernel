@@ -266,7 +266,7 @@ static void __init platform_detect(char *revision, size_t len)
 
 	BUG_ON(ARRAY_SIZE(olpc_boardrev_str) != OLPC_REV_UNKNOWN);
 
-	if (ofw("getprop", 4, 1, NULL, "model", revision, sizeof(revision), &propsize)) {
+	if (ofw("getprop", 4, 1, NULL, "model", revision, len, &propsize)) {
 		printk(KERN_ERR "ofw: getprop call failed!\n");
 		goto failed;
 	}

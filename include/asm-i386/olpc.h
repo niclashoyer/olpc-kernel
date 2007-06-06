@@ -18,8 +18,12 @@ struct olpc_platform_t {
 enum
 {
 	OLPC_REV_A = 0,
+
+	OLPC_REV_PRE_B1,
 	OLPC_REV_B1,
+	OLPC_REV_PRE_B2,
 	OLPC_REV_B2,
+	OLPC_REV_PRE_B3,
 	OLPC_REV_B3,
 	OLPC_REV_UNKNOWN	/* this should always come last */
 };

@@ -254,8 +254,11 @@ static void __init vsa_detect(void)
 /* Map OFW revisions to what OLPC_REV_* */
 static const char __initdata *olpc_boardrev_str[] = {
 	"A1",
+	"preB1",
 	"B1",
+	"preB2",
 	"B2",
+	"preB3",
 	"B3",
 };
 

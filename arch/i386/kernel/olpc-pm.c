@@ -59,6 +59,10 @@ static void __init init_ebook_state(void)
 		ebook_state = 0;
 	}
 	ebook_state &= 1;
+
+	/* the input layer needs to know what value to default to as well */
+	input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
+	input_sync(pm_inputdev);
 }
 
 static void process_sci_queue(int propagate_events)

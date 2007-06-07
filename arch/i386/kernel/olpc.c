@@ -85,7 +85,7 @@ static int wait_on_obf(unsigned int port, int desired)
 	return !(state == desired);
 }
 
-int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf,  size_t outlen)
 {
 	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
@@ -106,23 +106,23 @@ int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	}
 
 	if (inbuf && inlen) {
-		/* read data */
+		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if (wait_on_obf(0x6c, 1)) {
-				printk(KERN_ERR "Timeout waiting for EC to provide data!\n");
-				goto err;
-			}
-			inbuf[i] = inb(0x68);
-		}
-	}
-	if (outbuf && outlen) {
-		/* write data */
-		for (i = 0; i < outlen; i++) {
 			if (wait_on_ibf(0x6c, 0)) {
 				printk(KERN_ERR "Timeout waiting for EC accept data!\n");
 				goto err;
 			}
-			outb(outbuf[i], 0x68);
+			outb(inbuf[i], 0x68);
+		}
+	}
+	if (outbuf && outlen) {
+		/* read data from EC */
+		for (i = 0; i < outlen; i++) {
+			if (wait_on_obf(0x6c, 1)) {
+				printk(KERN_ERR "Timeout waiting for EC to provide data!\n");
+				goto err;
+			}
+			outbuf[i] = inb(0x68);
 		}
 	}
 
@@ -131,7 +131,7 @@ err:
 	spin_unlock(&ec_lock);
 	return ret;
 }
-EXPORT_SYMBOL_GPL(ec_cmd_6c);
+EXPORT_SYMBOL_GPL(olpc_ec_cmd);
 
 unsigned char read_ec_byte(unsigned short adr)
 {
@@ -159,7 +159,7 @@ EXPORT_SYMBOL_GPL(read_ec_word);
 
 int write_ec_command(unsigned char command)
 {
-	int resp = ec_cmd_6c(command, NULL, 0, NULL, 0);
+	int resp = olpc_ec_cmd(command, NULL, 0, NULL, 0);
 
 	if (resp > 0) {
 		printk(KERN_ERR "EC failure %x\n", resp);
@@ -189,7 +189,7 @@ static void olpc_power_off(void)
 static void __init
 ec_detect(void)
 {
-	ec_cmd_6c(0x08, (unsigned char *) &olpc_platform_info.ecver, 1, NULL, 0);
+	olpc_ec_cmd(0x08, NULL, 0, (unsigned char *) &olpc_platform_info.ecver, 1);
 }
 
 /* Check to see if this version of the OLPC board has VSA built

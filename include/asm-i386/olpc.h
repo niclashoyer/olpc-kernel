@@ -76,7 +76,7 @@ void write_ec_byte(unsigned char datum, unsigned short adr);
 unsigned short read_ec_word(unsigned short adr);
 int write_ec_command(unsigned char command);
 
-int ec_cmd_6c(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 
 /* EC commands and responses */

@@ -58,7 +58,7 @@ static void process_sci_queue(void)
 	int ret;
 
 	do {
-		ret = ec_cmd_6c(0x84, &data, 1, NULL, 0);
+		ret = olpc_ec_cmd(0x84, NULL, 0, &data, 1);
 		if (!ret) {
 			switch (data) {
 			case EC_SCI_SRC_EMPTY:

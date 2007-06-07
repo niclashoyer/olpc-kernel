@@ -91,7 +91,6 @@ static void process_sci_queue(int propagate_events)
 						SW_TABLET_MODE, ebook_state);
 					input_sync(pm_inputdev);
 				}
-printk(KERN_WARNING "ebook_state change: %d\n", ebook_state);
 				break;
 			default:
 				printk(KERN_ERR "olpc-pm:  Unknown SCI event 0x%x occurred!\n", data);

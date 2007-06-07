@@ -50,7 +50,16 @@ static struct input_dev *pm_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
-static int ebook_state = 1; /* XXX: can we read the state from hardware? */
+static int ebook_state = -1;
+
+static void __init init_ebook_state(void)
+{
+	if (olpc_ec_cmd(0x2a, NULL, 0, (unsigned char *) &ebook_state, 1)) {
+		printk(KERN_WARNING "olpc-pm:  failed to get EBOOK state!\n");
+		ebook_state = 0;
+	}
+	ebook_state &= 1;
+}
 
 static void process_sci_queue(void)
 {
@@ -72,9 +81,10 @@ static void process_sci_queue(void)
 				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
 				break;
 			case EC_SCI_SRC_EBOOK:
+				ebook_state = !ebook_state;
 				input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
 				input_sync(pm_inputdev);
-				ebook_state = !ebook_state;
+printk(KERN_WARNING "ebook_state change: %d\n", ebook_state);
 				break;
 			default:
 				printk(KERN_ERR "olpc-pm:  Unknown SCI event 0x%x occurred!\n", data);
@@ -514,6 +524,7 @@ static int __init olpc_pm_init(void)
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 	process_sci_queue();
+	init_ebook_state();
 
 	/* Enable the interrupt */
 

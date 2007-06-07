@@ -61,7 +61,7 @@ static void __init init_ebook_state(void)
 	ebook_state &= 1;
 }
 
-static void process_sci_queue(void)
+static void process_sci_queue(int propagate_events)
 {
 	unsigned char data = 0;
 	int ret;
@@ -82,8 +82,11 @@ static void process_sci_queue(void)
 				break;
 			case EC_SCI_SRC_EBOOK:
 				ebook_state = !ebook_state;
-				input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
-				input_sync(pm_inputdev);
+				if (propagate_events) {
+					input_report_switch(pm_inputdev,
+						SW_TABLET_MODE, ebook_state);
+					input_sync(pm_inputdev);
+				}
 printk(KERN_WARNING "ebook_state change: %d\n", ebook_state);
 				break;
 			default:
@@ -117,7 +120,7 @@ static int olpc_pm_interrupt(int irq, void *id)
 	}
 
 	if (gpe & (1 << 31)) {
-		process_sci_queue();
+		process_sci_queue(1);
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
 	}
 
@@ -523,7 +526,7 @@ static int __init olpc_pm_init(void)
 	}
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
-	process_sci_queue();
+	process_sci_queue(0);	/* we just want to flush the queue here */
 	init_ebook_state();
 
 	/* Enable the interrupt */

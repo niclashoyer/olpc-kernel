@@ -93,10 +93,14 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	spin_lock(&ec_lock);
 
-	/* 
-	 * We don't need to wait for IBF or OBF to be clear; writing the
-	 * command should reset everything to a sane state.
-	 */
+	if (wait_on_ibf(0x6c, 0)) {
+		printk(KERN_ERR "Timeout waiting for EC (IBF) to quiesce!\n");
+		goto err;
+	}
+	if (wait_on_obf(0x6c, 0)) {
+		printk(KERN_ERR "Timeout waiting for EC (OBF) to quiesce!\n");
+		goto err;
+	}
 
 	outb(cmd, 0x6c);
 

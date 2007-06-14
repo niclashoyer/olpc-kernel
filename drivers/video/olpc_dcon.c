@@ -207,10 +207,8 @@ static int dcon_set_source(int arg)
 		/* Turn off the scanline interrupt */
 		dcon_write(DCON_REG_MODE, dcon_disp_mode);
 
-		if (!dcon_switched) {
-			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode\n");
-			return -1;
-		}
+		if (!dcon_switched)
+			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
 
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
 
@@ -232,13 +230,8 @@ static int dcon_set_source(int arg)
 		remove_wait_queue(&dcon_wait_queue, &wait);
 		set_current_state(TASK_RUNNING);
 
-		if (!dcon_switched) {
-			printk(KERN_ERR "olpc-dcon: Timeout entering DCON mode\n");
-
-			/* Set DCONLOAD back to CPU control */
-			outl(1 << 11, gpio_base + GPIOx_OUT_VAL);
-			return -1;
-		}
+		if (!dcon_switched)
+			printk(KERN_ERR "olpc-dcon: Timeout entering DCON mode; expect a screen glitch.\n");
 
 		/* Turn off the graphics engine completely */
 		fb_powerdown(fbinfo);

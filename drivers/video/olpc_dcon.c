@@ -183,6 +183,7 @@ static void dcon_sleep(int state)
 
 static int dcon_set_source(int arg)
 {
+	int ret = 0;
 	DECLARE_WAITQUEUE(wait, current);
 
 	if (dcon_source == arg)
@@ -196,16 +197,22 @@ static int dcon_set_source(int arg)
 		/* FIXME:  Set the task uninterruptable for this bit? */
 		/* Prepare to turn on the graphics engine */
 
-		fb_powerup(fbinfo);
+		ret = fb_powerup(fbinfo);
+		if (ret) {
+			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
+			return ret;
+		}
 
 		/* Enable the scanline interrupt bit */
-		dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT);
-
-		/* Wait up to one second for the mode to change */
-		wait_event_timeout(dcon_wait_queue, dcon_switched == 1, HZ);
-
-		/* Turn off the scanline interrupt */
-		dcon_write(DCON_REG_MODE, dcon_disp_mode);
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT))
+			printk(KERN_ERR "olpc-dcon:  couldn't enable scanline interrupt!\n");
+		else {
+			/* Wait up to one second for the mode to change */
+			wait_event_timeout(dcon_wait_queue, dcon_switched == 1, HZ);
+			/* Turn off the scanline interrupt */
+			if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
+				printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
+		}
 
 		if (!dcon_switched)
 			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
@@ -245,6 +252,7 @@ static int dcon_set_source(int arg)
 
 	dcon_source = arg;
 	return 0;
+
 }
 
 static int dconbl_set(struct backlight_device *dev) {
@@ -685,9 +693,7 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 		return 0;
 
 	/* Set up the DCON to have the source */
-	dcon_set_source(DCON_SOURCE_DCON);
-
-	return 0;
+	return dcon_set_source(DCON_SOURCE_DCON);
 }
 
 static int dcon_resume(struct i2c_client *client)
@@ -695,8 +701,7 @@ static int dcon_resume(struct i2c_client *client)
 	if (dcon_sleep_val != DCON_ACTIVE)
 		return 0;
 
-	dcon_set_source(DCON_SOURCE_CPU);
-	return 0;
+	return dcon_set_source(DCON_SOURCE_CPU);
 }
 
 #endif

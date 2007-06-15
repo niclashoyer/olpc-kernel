@@ -698,8 +698,14 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 
 static int dcon_resume(struct i2c_client *client)
 {
+	int x;
 	if (dcon_sleep_val != DCON_ACTIVE)
 		return 0;
+
+	/* HACK: ensure the bus is stable */
+	do {
+		x = dcon_read(DCON_REG_ID);
+	} while (x < 0);
 
 	return dcon_set_source(DCON_SOURCE_CPU);
 }

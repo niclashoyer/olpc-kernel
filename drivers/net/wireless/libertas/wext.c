@@ -867,55 +867,6 @@ out:
 	return 0;
 }
 
-/*
- * iwpriv settable callbacks
- */
-
-static const iw_handler wlan_private_handler[] = {
-	NULL,			/* SIOCIWFIRSTPRIV */
-};
-
-#define INT_PARAM		(IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1)
-#define INT16_PARAM		(IW_PRIV_TYPE_INT | 16)
-#define CHAR128_PARAM		(IW_PRIV_TYPE_CHAR | 128)
-
-static const struct iw_priv_args wlan_private_args[] = {
-	/* { cmd, set_args, get_args, name } */
-	{ LIBERTAS_SETNONE_GETNONE, 0, 0, "" },
-	    { LIBERTAS_SUBCMD_FWT_RESET, 0, 0, "fwt_reset"},
-	    { LIBERTAS_SUBCMD_BT_RESET, 0, 0, "bt_reset"},
-	{ LIBERTAS_SETNONE_GETONEINT, 0, INT_PARAM, ""},
-	    { LIBERTAS_SUBCMD_GET_REGION, 0, INT_PARAM, "getregioncode"},
-	    { LIBERTAS_SUBCMD_FWT_CLEANUP, 0, INT_PARAM, "fwt_cleanup"},
-	    { LIBERTAS_SUBCMD_FWT_TIME, 0, INT_PARAM, "fwt_time"},
-	    { LIBERTAS_SUBCMD_MESH_GET_TTL, 0, INT_PARAM, "mesh_get_ttl"},
-	    { LIBERTAS_SUBCMD_BT_GET_INVERT, 0, INT_PARAM, "bt_get_invert"},
-	    { LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE, 0, INT_PARAM, "mesh_get_bcastr"},
-	    { LIBERTAS_SUBCMD_MESH_GET_RREQ_DELAY, 0, INT_PARAM, "get_rreq_delay"},
-	    { LIBERTAS_SUBCMD_MESH_GET_ROUTE_EXP, 0, INT_PARAM, "get_route_exp"},
-	{ LIBERTAS_SETONEINT_GETNONE, INT_PARAM, 0, ""},
-	    { LIBERTAS_SUBCMD_SET_REGION, INT_PARAM, 0, "setregioncode"},
-	    { LIBERTAS_SUBCMD_MESH_SET_TTL, INT_PARAM, 0, "mesh_set_ttl"},
-	    { LIBERTAS_SUBCMD_BT_SET_INVERT, INT_PARAM, 0, "bt_set_invert"},
-	    { LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE, INT_PARAM, 0, "mesh_set_bcastr"},
-	    { LIBERTAS_SUBCMD_MESH_SET_RREQ_DELAY, INT_PARAM, 0, "set_rreq_delay"},
-	    { LIBERTAS_SUBCMD_MESH_SET_ROUTE_EXP, INT_PARAM, 0, "set_route_exp"},
-	{ LIBERTAS_SET128CHAR_GET128CHAR, CHAR128_PARAM, CHAR128_PARAM, ""},
-	    { LIBERTAS_SUBCMD_BT_ADD, CHAR128_PARAM, CHAR128_PARAM, "bt_add"},
-	    { LIBERTAS_SUBCMD_BT_DEL, CHAR128_PARAM, CHAR128_PARAM, "bt_del"},
-	    { LIBERTAS_SUBCMD_BT_LIST, CHAR128_PARAM, CHAR128_PARAM, "bt_list"},
-	    { LIBERTAS_SUBCMD_FWT_ADD, CHAR128_PARAM, CHAR128_PARAM, "fwt_add"},
-	    { LIBERTAS_SUBCMD_FWT_DEL, CHAR128_PARAM, CHAR128_PARAM, "fwt_del"},
-	    { LIBERTAS_SUBCMD_FWT_LOOKUP, CHAR128_PARAM, CHAR128_PARAM, "fwt_lookup"},
-	    { LIBERTAS_SUBCMD_FWT_LIST_NEIGHBOR, CHAR128_PARAM, CHAR128_PARAM, "fwt_list_neigh"},
-	    { LIBERTAS_SUBCMD_FWT_LIST, CHAR128_PARAM, CHAR128_PARAM, "fwt_list"},
-	    { LIBERTAS_SUBCMD_FWT_LIST_ROUTE, CHAR128_PARAM, CHAR128_PARAM, "fwt_list_route"},
-	    { LIBERTAS_SUBCMD_MESH_SET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "set_link_costs"},
-	    { LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "get_link_costs"},
-	{ LIBERTAS_SET_GET_SIXTEEN_INT, INT16_PARAM, INT16_PARAM, ""},
-	    { LIBERTAS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
-};
-
 static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 {
 	enum {
@@ -2268,22 +2219,12 @@ static const iw_handler mesh_wlan_handler[] = {
 };
 struct iw_handler_def libertas_handler_def = {
 	.num_standard	= sizeof(wlan_handler) / sizeof(iw_handler),
-	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
-	.num_private_args = sizeof(wlan_private_args) /
-		sizeof(struct iw_priv_args),
 	.standard	= (iw_handler *) wlan_handler,
-	.private	= (iw_handler *) wlan_private_handler,
-	.private_args	= (struct iw_priv_args *)wlan_private_args,
 	.get_wireless_stats = wlan_get_wireless_stats,
 };
 
 struct iw_handler_def mesh_handler_def = {
 	.num_standard	= sizeof(mesh_wlan_handler) / sizeof(iw_handler),
-	.num_private	= sizeof(wlan_private_handler) / sizeof(iw_handler),
-	.num_private_args = sizeof(wlan_private_args) /
-		sizeof(struct iw_priv_args),
 	.standard	= (iw_handler *) mesh_wlan_handler,
-	.private	= (iw_handler *) wlan_private_handler,
-	.private_args	= (struct iw_priv_args *)wlan_private_args,
 	.get_wireless_stats = wlan_get_wireless_stats,
 };

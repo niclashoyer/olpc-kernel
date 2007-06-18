@@ -831,7 +831,6 @@ wlan_private *libertas_add_card(void *card, struct device *dmdev)
 	dev->open = libertas_open;
 	dev->hard_start_xmit = libertas_pre_start_xmit;
 	dev->stop = libertas_close;
-	dev->do_ioctl = libertas_do_ioctl;
 	dev->set_mac_address = libertas_set_mac_address;
 	dev->tx_timeout = libertas_tx_timeout;
 	dev->get_stats = libertas_get_stats;
@@ -953,7 +952,6 @@ int libertas_add_mesh(wlan_private *priv, struct device *dev)
 	mesh_dev->open = libertas_mesh_open;
 	mesh_dev->hard_start_xmit = libertas_mesh_pre_start_xmit;
 	mesh_dev->stop = libertas_mesh_close;
-	mesh_dev->do_ioctl = libertas_do_ioctl;
 	mesh_dev->get_stats = libertas_get_stats;
 	mesh_dev->set_mac_address = libertas_set_mac_address;
 	mesh_dev->ethtool_ops = &libertas_ethtool_ops;

@@ -219,6 +219,8 @@ static const char __initdata *olpc_boardrev_str[] = {
 	"preB3",
 	"B3",
 	"B4",
+	"C1",
+	"R1",
 };
 
 static void __init platform_detect(char *revision, size_t len)

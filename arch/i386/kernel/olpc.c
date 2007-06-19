@@ -88,10 +88,11 @@ static int wait_on_obf(unsigned int port, int desired)
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf,  size_t outlen)
 {
+	unsigned long flags;
 	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
 	int i;
 
-	spin_lock(&ec_lock);
+	spin_lock_irqsave(&ec_lock, flags);
 
 	if (wait_on_ibf(0x6c, 0)) {
 		printk(KERN_ERR "Timeout waiting for EC to quiesce!\n");
@@ -128,7 +129,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	ret = 0;
 err:
-	spin_unlock(&ec_lock);
+	spin_unlock_irqrestore(&ec_lock, flags);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(olpc_ec_cmd);

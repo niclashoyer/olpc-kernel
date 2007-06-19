@@ -123,8 +123,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 	}
 
 	if (gpe & (1 << 31)) {
-		process_sci_queue(1);
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
+		process_sci_queue(1);
 	}
 
 	if (gpe & ( 1 << 30)) {

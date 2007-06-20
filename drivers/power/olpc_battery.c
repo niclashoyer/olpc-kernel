@@ -17,23 +17,36 @@
 #include <asm/io.h>
 #include <asm/olpc.h>
 
-#define wBAT_VOLTAGE     0xf900  /* *9.76/32,    mV   */
-#define wBAT_CURRENT     0xf902  /* *15.625/120, mA   */
-#define wBAT_TEMP        0xf906  /* *256/1000,   °C  */
-#define wAMB_TEMP        0xf908  /* *256/1000,   °C  */
-#define SOC              0xf910  /* percentage        */
-#define sMBAT_STATUS     0xfaa4
-#define sBAT_PRESENT          1
-#define sBAT_FULL             2
-#define sBAT_DESTROY          4  /* what is this exactly? */
-#define sBAT_LOW             32
-#define sBAT_DISCHG          64
-#define sMCHARGE_STATUS  0xfaa5
-#define sBAT_CHARGE           1
-#define sBAT_OVERTEMP         4
-#define sBAT_NiMH             8
-#define sPOWER_FLAG      0xfa40
-#define ADAPTER_IN            1
+
+#define EC_BAT_VOLTAGE	0x10	/* uint16_t,	*9.76/32,    mV   */
+#define EC_BAT_CURRENT	0x11	/* int16_t,	*15.625/120, mA   */
+#define EC_BAT_ACR	0x12
+#define EC_BAT_TEMP	0x13	/* uint16_t,	*100/256,   °C  */
+#define EC_AMB_TEMP	0x14	/* uint16_t,	*100/256,   °C  */
+#define EC_BAT_STATUS	0x15	/* uint8_t,	bitmask */
+#define EC_BAT_SOC	0x16	/* uint8_t,	percentage */
+#define EC_BAT_SERIAL	0x17	/* uint8_t[6] */
+#define EC_BAT_EEPROM	0x18	/* uint8_t adr as input, uint8_t output */
+#define EC_BAT_ERRCODE	0x1f	/* uint8_t,	bitmask */
+
+#define BAT_STAT_PRESENT	0x01
+#define BAT_STAT_FULL		0x02
+#define BAT_STAT_LOW		0x04
+#define BAT_STAT_DESTROY	0x08
+#define BAT_STAT_AC		0x10
+// TBD...
+//#define BAT_STAT_CHARGING	0x20
+//#define BAT_STAT_ERROR		0x40
+
+#define BAT_ERR_INFOFAIL	0x02
+#define BAT_ERR_OVERVOLTAGE	0x04
+#define BAT_ERR_OVERTEMP	0x05
+#define BAT_ERR_GAUGESTOP	0x06
+#define BAT_ERR_OUT_OF_CONTROL	0x07
+#define BAT_ERR_ID_FAIL		0x09
+#define BAT_ERR_ACR_FAIL	0x10
+
+#define BAT_ADDR_MFR_TYPE	0x5F
 
 /*********************************************************************
  *		Power
@@ -44,24 +57,20 @@ static int olpc_ac_get_prop(struct power_supply *psy,
                             union power_supply_propval *val)
 {
 	int ret = 0;
-
-	if (lock_ec())
-		return -EIO;
+	uint8_t status;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
-		if (!(read_ec_byte(sMBAT_STATUS) & sBAT_PRESENT)) {
-			ret = -ENODEV;
-			goto out;
-		}
-		val->intval = !!(read_ec_byte(sPOWER_FLAG) & ADAPTER_IN);
+		ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
+		if (ret)
+			return ret;
+
+		val->intval = !!(status & BAT_STAT_AC);
 		break;
 	default:
 		ret = -EINVAL;
 		break;
 	}
-out:
-	unlock_ec();
 	return ret;
 }
 
@@ -80,88 +89,163 @@ static struct power_supply olpc_ac = {
 /*********************************************************************
  *		Battery properties
  *********************************************************************/
-
 static int olpc_bat_get_property(struct power_supply *psy,
                                  enum power_supply_property psp,
                                  union power_supply_propval *val)
 {
 	int ret = 0;
+	int16_t ec_word;
+	uint8_t ec_byte;
 
-	if (lock_ec())
-		return -EIO;
+	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &ec_byte, 1);
+	if (ret)
+		return ret;
+
+	/* Theoretically there's a race here -- the battery could be 
+	   removed immediately after we check whether it's present, and
+	   then we query for some other property of the now-absent battery.
+	   It doesn't matter though -- the EC will return the last-known
+	   information, and it's as if we just ran that _little_ bit faster
+	   and managed to read it out before the battery went away. */
+	if (!(ec_byte & BAT_STAT_PRESENT) && psp != POWER_SUPPLY_PROP_PRESENT)
+		return -ENODEV;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
-		{
-			int status = POWER_SUPPLY_STATUS_UNKNOWN;
+		val->intval = 0;
 
-			val->intval = read_ec_byte(sMBAT_STATUS);
+		if (ec_byte & BAT_STAT_FULL)
+			val->intval |= POWER_SUPPLY_STATUS_FULL;
+		if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
+			val->intval |= POWER_SUPPLY_STATUS_DISCHARGING;
+		else if (!(ec_byte & BAT_STAT_FULL)) /* AC, not full */
+			val->intval |= POWER_SUPPLY_STATUS_CHARGING;
+		break;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
+		break;
 
-			if (!(val->intval & sBAT_PRESENT)) {
-				ret = -ENODEV;
-				goto out;
+	case POWER_SUPPLY_PROP_HEALTH:
+		if (ec_byte & BAT_STAT_DESTROY)
+			val->intval = POWER_SUPPLY_HEALTH_DEAD;
+		else {
+			ret = olpc_ec_cmd(EC_BAT_ERRCODE, NULL, 0, &ec_byte, 1);
+			if (ret)
+				return ret;
+
+			switch (ec_byte) {
+			case 0:
+				val->intval = POWER_SUPPLY_HEALTH_GOOD;
+				break;
+
+			case BAT_ERR_OVERTEMP:
+				val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
+				break;
+				
+			case BAT_ERR_OVERVOLTAGE:
+				val->intval = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
+				break;
+
+			case BAT_ERR_INFOFAIL:
+			case BAT_ERR_OUT_OF_CONTROL:
+			case BAT_ERR_ID_FAIL:
+			case BAT_ERR_ACR_FAIL:
+				val->intval = POWER_SUPPLY_HEALTH_UNSPEC_FAILURE;
+				break;
+
+			default:
+				/* Eep. We don't know this failure code */
+				return -EIO;
 			}
+		}
+		break;
 
-			if (val->intval & sBAT_DISCHG)
-				status = POWER_SUPPLY_STATUS_DISCHARGING;
-			else if (val->intval & sBAT_FULL)
-				status = POWER_SUPPLY_STATUS_FULL;
+	case POWER_SUPPLY_PROP_MANUFACTURER:
+		ec_byte = BAT_ADDR_MFR_TYPE;
+		ret = olpc_ec_cmd(EC_BAT_EEPROM, &ec_byte, 1, &ec_byte, 1);
+		if (ret)
+			return ret;
 
-			val->intval = read_ec_byte(sMCHARGE_STATUS);
-			if (val->intval & sBAT_CHARGE)
-				status = POWER_SUPPLY_STATUS_CHARGING;
-
-			val->intval = status;
+		switch (ec_byte >> 4) {
+		case 1:
+			val->strval = "Gold Peak";
+			break;
+		case 2:
+			val->strval = "BYD";
+			break;
+		default:
+			val->strval = "Unknown";
 			break;
 		}
-	case POWER_SUPPLY_PROP_PRESENT:
-		val->intval = !!(read_ec_byte(sMBAT_STATUS) & sBAT_PRESENT);
-		break;
-	case POWER_SUPPLY_PROP_HEALTH:
-		val->intval = read_ec_byte(sMCHARGE_STATUS);
-		if (val->intval & sBAT_OVERTEMP)
-			val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
-		else
-			val->intval = POWER_SUPPLY_HEALTH_GOOD;
 		break;
 	case POWER_SUPPLY_PROP_TECHNOLOGY:
-		val->intval = read_ec_byte(sMCHARGE_STATUS);
-		if (val->intval & sBAT_NiMH)
-			val->intval = POWER_SUPPLY_TECHNOLOGY_NIMH;
-		else
+		ec_byte = BAT_ADDR_MFR_TYPE;
+		ret = olpc_ec_cmd(EC_BAT_EEPROM, &ec_byte, 1, &ec_byte, 1);
+		if (ret)
+			return ret;
+
+		switch (ec_byte & 0xf) {
+		case 1:
+			val->intval = POWER_SUPPLY_TECHNOLOGY_NiMH;
+			break;
+		case 2:
+			val->intval = POWER_SUPPLY_TECHNOLOGY_LiFe;
+			break;
+		default:
 			val->intval = POWER_SUPPLY_TECHNOLOGY_UNKNOWN;
+			break;
+		}
 		break;
 	case POWER_SUPPLY_PROP_VOLTAGE_AVG:
-		val->intval = read_ec_byte(wBAT_VOLTAGE) * 9760L / 32;
+		ret = olpc_ec_cmd(EC_BAT_VOLTAGE, NULL, 0, (void *)&ec_word, 2);
+		if (ret)
+			return ret;
+		
+		ec_word = be16_to_cpu(ec_word);
+		val->intval = ec_word * 9760L / 32;
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_AVG:
-		val->intval = read_ec_byte(wBAT_CURRENT) * 15625L / 120;
+		ret = olpc_ec_cmd(EC_BAT_CURRENT, NULL, 0, (void *)&ec_word, 2);
+		if (ret)
+			return ret;
+		
+		ec_word = be16_to_cpu(ec_word);
+		val->intval = ec_word * 15625L / 120;
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY:
-		val->intval = read_ec_byte(SOC);
+		ret = olpc_ec_cmd(EC_BAT_SOC, NULL, 0, &ec_byte, 1);
+		if (ret)
+			return ret;
+		val->intval = ec_byte;
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:
-		val->intval = read_ec_byte(sMBAT_STATUS);
-		if (val->intval & sBAT_FULL)
+		if (ec_byte & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
-		else if (val->intval & sBAT_LOW)
+		else if (ec_byte & BAT_STAT_LOW)
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_LOW;
 		else
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
 		break;
 	case POWER_SUPPLY_PROP_TEMP:
-		val->intval = read_ec_byte(wBAT_TEMP) * 256 / 100;
+		ret = olpc_ec_cmd(EC_BAT_TEMP, NULL, 0, (void *)&ec_word, 2);
+		if (ret)
+			return ret;
+		ec_word = be16_to_cpu(ec_word);
+		val->intval = ec_word * 100 / 256;
 		break;
 	case POWER_SUPPLY_PROP_TEMP_AMBIENT:
-		val->intval = read_ec_byte(wAMB_TEMP) * 256 / 100;
+		ret = olpc_ec_cmd(EC_AMB_TEMP, NULL, 0, (void *)&ec_word, 2);
+		if (ret)
+			return ret;
+
+		ec_word = be16_to_cpu(ec_word);
+		val->intval = ec_word * 100 / 256;
 		break;
 	default:
 		ret = -EINVAL;
 		break;
 	}
 
-out:
-	unlock_ec();
 	return ret;
 }
 
@@ -176,6 +260,7 @@ static enum power_supply_property olpc_bat_props[] = {
 	POWER_SUPPLY_PROP_CAPACITY_LEVEL,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_TEMP_AMBIENT,
+	POWER_SUPPLY_PROP_MANUFACTURER,
 };
 
 /*********************************************************************
@@ -194,32 +279,24 @@ static struct power_supply olpc_bat = {
 static int __init olpc_bat_init(void)
 {
 	int ret = 0;
-	unsigned short tmp;
+	uint8_t status;
 
-	if (!request_region(0x380, 4, "olpc-battery")) {
-		ret = -EIO;
-		goto region_failed;
+	if (!olpc_platform_info.ecver)
+		return -ENXIO;
+	if (olpc_platform_info.ecver < 0x44) {
+		printk(KERN_NOTICE "OLPC EC version 0x%02x too old for battery driver.\n", olpc_platform_info.ecver);
+		return -ENXIO;
 	}
 
-	if (lock_ec()) {
-		ret = -EIO;
-		goto lock_failed;
-	}
+	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
+	if (ret)
+		return ret;
 
-	tmp = read_ec_word(0xfe92);
-	unlock_ec();
-
-	if (tmp != 0x380) {
-		/* Doesn't look like OLPC EC */
-		ret = -ENODEV;
-		goto not_olpc_ec;
-	}
+	/* Ignore the status. It doesn't actually matter */
 
 	bat_pdev = platform_device_register_simple("olpc-battery", 0, NULL, 0);
-	if (IS_ERR(bat_pdev)) {
-		ret = PTR_ERR(bat_pdev);
-		goto pdev_failed;
-	}
+	if (IS_ERR(bat_pdev))
+		return PTR_ERR(bat_pdev);
 
 	ret = power_supply_register(&bat_pdev->dev, &olpc_ac);
 	if (ret)
@@ -237,11 +314,6 @@ battery_failed:
 	power_supply_unregister(&olpc_ac);
 ac_failed:
 	platform_device_unregister(bat_pdev);
-pdev_failed:
-not_olpc_ec:
-lock_failed:
-	release_region(0x380, 4);
-region_failed:
 success:
 	return ret;
 }
@@ -251,7 +323,6 @@ static void __exit olpc_bat_exit(void)
 	power_supply_unregister(&olpc_bat);
 	power_supply_unregister(&olpc_ac);
 	platform_device_unregister(bat_pdev);
-	release_region(0x380, 4);
 	return;
 }
 
@@ -260,5 +331,4 @@ module_exit(olpc_bat_exit);
 
 MODULE_AUTHOR("David Woodhouse <dwmw2@infradead.org>");
 MODULE_LICENSE("GPL");
-MODULE_DESCRIPTION("Battery driver for One Laptop Per Child "
-                   "($100 laptop) board.");
+MODULE_DESCRIPTION("Battery driver for One Laptop Per Child 'XO' machine");

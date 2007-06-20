@@ -67,6 +67,28 @@ static void __init init_ebook_state(void)
 	input_sync(ebook_inputdev);
 }
 
+static void (*battery_callback)(void);
+
+static void battery_work_func(struct work_struct *work)
+{
+	if (battery_callback)
+		battery_callback();
+}
+static DECLARE_WORK(battery_work, &battery_work_func);
+
+void olpc_register_battery_callback(void (*f)(void))
+{
+	battery_callback = f;
+}
+EXPORT_SYMBOL_GPL(olpc_register_battery_callback);
+
+void olpc_deregister_battery_callback(void)
+{
+	battery_callback = NULL;
+	cancel_work_sync(&battery_work);
+}
+EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
+
 static void process_sci_queue(int propagate_events)
 {
 	unsigned char data = 0;
@@ -79,12 +101,13 @@ static void process_sci_queue(int propagate_events)
 			case EC_SCI_SRC_EMPTY:
 			case EC_SCI_SRC_GAME:
 			case EC_SCI_SRC_BATSOC:
-			case EC_SCI_SRC_BATTERY:
 			case EC_SCI_SRC_WLAN:
 				/* we ignore these for now */
 				break;
 			case EC_SCI_SRC_BATERR:
 				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
+			case EC_SCI_SRC_BATTERY:
+				schedule_work(&battery_work);
 				break;
 			case EC_SCI_SRC_EBOOK:
 				ebook_state = !ebook_state;

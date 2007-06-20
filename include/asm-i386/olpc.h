@@ -82,6 +82,9 @@ int write_ec_command(unsigned char command);
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 
+void olpc_register_battery_callback(void (*f)(void));
+void olpc_deregister_battery_callback(void);
+
 /* EC commands and responses */
 
 /* SCI source values */

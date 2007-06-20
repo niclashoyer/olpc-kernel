@@ -47,6 +47,8 @@ static int sci_irq;
 static int olpc_lid_flag;
 
 static struct input_dev *pm_inputdev;
+static struct input_dev *lid_inputdev;
+static struct input_dev *ebook_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
@@ -61,8 +63,8 @@ static void __init init_ebook_state(void)
 	ebook_state &= 1;
 
 	/* the input layer needs to know what value to default to as well */
-	input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
-	input_sync(pm_inputdev);
+	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
+	input_sync(ebook_inputdev);
 }
 
 static void process_sci_queue(int propagate_events)
@@ -87,9 +89,9 @@ static void process_sci_queue(int propagate_events)
 			case EC_SCI_SRC_EBOOK:
 				ebook_state = !ebook_state;
 				if (propagate_events) {
-					input_report_switch(pm_inputdev,
+					input_report_switch(ebook_inputdev,
 						SW_TABLET_MODE, ebook_state);
-					input_sync(pm_inputdev);
+					input_sync(ebook_inputdev);
 				}
 				break;
 			default:
@@ -147,8 +149,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 		 * value of olpc_lid_flag
 		 */
 
-		input_report_switch(pm_inputdev, SW_LID, olpc_lid_flag);
-		input_sync(pm_inputdev);
+		input_report_switch(lid_inputdev, SW_LID, olpc_lid_flag);
+		input_sync(lid_inputdev);
 
 		/* Swap the status */
 		olpc_lid_flag = !olpc_lid_flag;
@@ -427,6 +429,72 @@ static struct attribute_group olpc_attrs = {
 	.attrs = olpc_attributes,
 };
 
+static int __init alloc_inputdevs(void)
+{
+	int ret = -ENOMEM;
+
+	pm_inputdev = input_allocate_device();
+	if (!pm_inputdev)
+		goto err;
+
+	pm_inputdev->name = "OLPC PM";
+	pm_inputdev->phys = "olpc_pm/input0";
+	set_bit(EV_KEY, pm_inputdev->evbit);
+	set_bit(KEY_POWER, pm_inputdev->keybit);
+
+	ret = input_register_device(pm_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register PM input device: %d\n", ret);
+		goto err;
+	}
+
+	lid_inputdev = input_allocate_device();
+	if (!lid_inputdev)
+		goto err;
+
+	lid_inputdev->name = "OLPC lid switch";
+	lid_inputdev->phys = "olpc_pm/input1";
+	set_bit(EV_SW, lid_inputdev->evbit);
+	set_bit(SW_LID, lid_inputdev->swbit);
+
+	ret = input_register_device(lid_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register lid input device: %d\n", ret);
+		goto err;
+	}
+
+	ebook_inputdev = input_allocate_device();
+	if (!ebook_inputdev)
+		goto err;
+
+	ebook_inputdev->name = "OLPC ebook switch";
+	ebook_inputdev->phys = "olpc_pm/input2";
+	set_bit(EV_SW, ebook_inputdev->evbit);
+	set_bit(SW_TABLET_MODE, ebook_inputdev->swbit);
+
+	ret = input_register_device(ebook_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register ebook input device: %d\n", ret);
+		goto err;
+	}
+
+err:
+	if (ebook_inputdev) {
+		input_unregister_device(ebook_inputdev);
+		ebook_inputdev = NULL;
+	}
+	if (lid_inputdev) {
+		input_unregister_device(lid_inputdev);
+		lid_inputdev = NULL;
+	}
+	if (pm_inputdev) {
+		input_unregister_device(pm_inputdev);
+		pm_inputdev = NULL;
+	}
+
+	return ret;
+}
+
 static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
@@ -441,10 +509,9 @@ static int __init olpc_pm_init(void)
 	if (!acpi_base || !pms_base)
 	  return -ENODEV;
 
-	pm_inputdev = input_allocate_device();
-
-	if (!pm_inputdev)
-		return -ENOMEM;
+	ret = alloc_inputdevs();
+	if (ret)
+		return ret;
 
 	rdmsr(0x51400020, lo, hi);
 	sci_irq = (lo >> 20) & 15;
@@ -465,24 +532,6 @@ static int __init olpc_pm_init(void)
 
 	/* Lock, enable failsafe, 4 seconds */
 	outl(0xc001f400, pms_base + PM_FSD);
-
-
-	pm_inputdev->name = "Geode PM";
-	pm_inputdev->phys = "geode_pmc/input0";
-
-	set_bit(EV_KEY, pm_inputdev->evbit);
-	set_bit(EV_SW, pm_inputdev->evbit);
-
-	set_bit(KEY_POWER, pm_inputdev->keybit);
-	set_bit(SW_LID, pm_inputdev->swbit);
-	set_bit(SW_TABLET_MODE, pm_inputdev->swbit);
-
-	ret = input_register_device(pm_inputdev);
-	if (ret < 0) {
-		printk(KERN_ERR "Unable to register OLPC PM input device: %d\n",
-		       ret);
-		return ret;
-	}
 
 	/* Here we set up the SCI events we're interested in during
 	 * real-time.  We have no sleep button, and the RTC doesn't make
@@ -511,7 +560,6 @@ static int __init olpc_pm_init(void)
 	/* Set up the EC SCI */
 
 	gpio_wake_events |= (1 << 31);
-
 
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
@@ -556,6 +604,8 @@ static void olpc_pm_exit(void)
 
 	free_irq(sci_irq, &acpi_base);
 	input_unregister_device(pm_inputdev);
+	input_unregister_device(lid_inputdev);
+	input_unregister_device(ebook_inputdev);
 }
 
 static struct pm_ops olpc_pm_ops = {

@@ -276,6 +276,12 @@ static struct power_supply olpc_bat = {
 	.use_for_apm = 1,
 };
 
+void olpc_battery_trigger_uevent(void)
+{
+	kobject_uevent(&olpc_bat.dev->kobj, KOBJ_CHANGE);
+	kobject_uevent(&olpc_ac.dev->kobj, KOBJ_CHANGE);
+}
+
 static int __init olpc_bat_init(void)
 {
 	int ret = 0;
@@ -308,6 +314,7 @@ static int __init olpc_bat_init(void)
 	if (ret)
 		goto battery_failed;
 
+	olpc_register_battery_callback(&olpc_battery_trigger_uevent);
 	goto success;
 
 battery_failed:
@@ -320,6 +327,7 @@ success:
 
 static void __exit olpc_bat_exit(void)
 {
+	olpc_deregister_battery_callback();
 	power_supply_unregister(&olpc_bat);
 	power_supply_unregister(&olpc_ac);
 	platform_device_unregister(bat_pdev);

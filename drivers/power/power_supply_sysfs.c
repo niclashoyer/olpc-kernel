@@ -58,8 +58,9 @@ static ssize_t power_supply_show_property(struct device *dev,
 	ret = psy->get_property(psy, off, &value);
 
 	if (ret < 0) {
-		dev_err(dev, "driver failed to report `%s' property\n",
-		        attr->attr.name);
+		if (ret != -ENODEV)
+			dev_err(dev, "driver failed to report `%s' property\n",
+				attr->attr.name);
 		return ret;
 	}
 
@@ -259,6 +260,9 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 		attr = &power_supply_attrs[psy->properties[j]];
 
 		ret = power_supply_show_property(dev, attr, prop_buf);
+		if (ret == -ENODEV)
+			continue;
+
 		if (ret < 0)
 			goto out;
 

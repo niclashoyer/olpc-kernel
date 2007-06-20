@@ -478,6 +478,7 @@ static int __init alloc_inputdevs(void)
 		goto err;
 	}
 
+	return ret;
 err:
 	if (ebook_inputdev) {
 		input_unregister_device(ebook_inputdev);

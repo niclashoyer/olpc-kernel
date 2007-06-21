@@ -262,8 +262,12 @@ int power_supply_uevent(struct device *dev, char **envp, int num_envp,
 		attr = &power_supply_attrs[psy->properties[j]];
 
 		ret = power_supply_show_property(dev, attr, prop_buf);
-		if (ret == -ENODEV)
+		if (ret == -ENODEV) {
+			/* When a battery is absent, we expect -ENODEV. Don't abort;
+			   send the uevent with at least the the PRESENT=0 property */
+			ret = 0;
 			continue;
+		}
 
 		if (ret < 0)
 			goto out;

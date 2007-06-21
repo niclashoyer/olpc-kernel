@@ -100,12 +100,12 @@ static void process_sci_queue(int propagate_events)
 			switch (data) {
 			case EC_SCI_SRC_EMPTY:
 			case EC_SCI_SRC_GAME:
-			case EC_SCI_SRC_BATSOC:
 			case EC_SCI_SRC_WLAN:
 				/* we ignore these for now */
 				break;
 			case EC_SCI_SRC_BATERR:
 				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
+			case EC_SCI_SRC_BATSOC:
 			case EC_SCI_SRC_BATTERY:
 				schedule_work(&battery_work);
 				break;

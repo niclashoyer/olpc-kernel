@@ -109,7 +109,7 @@ static int jffs2_garbage_collect_thread(void *_c)
 			unsigned long signr;
 
 			if (try_to_freeze())
-				goto again:
+				goto again;
 
 			signr = dequeue_signal_lock(current, &current->blocked, &info);
 

@@ -100,7 +100,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 	if (ret)
 		return ret;
 
-	/* Theoretically there's a race here -- the battery could be 
+	/* Theoretically there's a race here -- the battery could be
 	   removed immediately after we check whether it's present, and
 	   then we query for some other property of the now-absent battery.
 	   It doesn't matter though -- the EC will return the last-known
@@ -150,7 +150,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 			case BAT_ERR_OVERTEMP:
 				val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
 				break;
-				
+
 			case BAT_ERR_OVERVOLTAGE:
 				val->intval = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
 				break;
@@ -209,7 +209,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		ret = olpc_ec_cmd(EC_BAT_VOLTAGE, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
-		
+
 		ec_word = be16_to_cpu(ec_word);
 		val->intval = ec_word * 9760L / 32;
 		break;
@@ -217,7 +217,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		ret = olpc_ec_cmd(EC_BAT_CURRENT, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
-		
+
 		ec_word = be16_to_cpu(ec_word);
 		val->intval = ec_word * 15625L / 120;
 		break;

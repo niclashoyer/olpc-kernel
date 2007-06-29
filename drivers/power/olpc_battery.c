@@ -34,9 +34,8 @@
 #define BAT_STAT_LOW		0x04
 #define BAT_STAT_DESTROY	0x08
 #define BAT_STAT_AC		0x10
-// TBD...
-//#define BAT_STAT_CHARGING	0x20
-//#define BAT_STAT_ERROR		0x40
+#define BAT_STAT_CHARGING	0x20
+#define BAT_STAT_DISCHARGING	0x40
 
 #define BAT_ERR_INFOFAIL	0x02
 #define BAT_ERR_OVERVOLTAGE	0x04
@@ -101,7 +100,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 	if (ret)
 		return ret;
 
-	/* Theoretically there's a race here -- the battery could be 
+	/* Theoretically there's a race here -- the battery could be
 	   removed immediately after we check whether it's present, and
 	   then we query for some other property of the now-absent battery.
 	   It doesn't matter though -- the EC will return the last-known
@@ -112,13 +111,25 @@ static int olpc_bat_get_property(struct power_supply *psy,
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
-		if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
-			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
-		else if (ec_byte & BAT_STAT_FULL)
-			val->intval = POWER_SUPPLY_STATUS_FULL;
-		else /* Not _necessarily_ true but EC doesn't tell all yet */
-			val->intval = POWER_SUPPLY_STATUS_CHARGING;
-		break;
+		if (olpc_platform_info.ecver > 0x44) {
+			if (ec_byte & BAT_STAT_CHARGING)
+				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+			else if (ec_byte & BAT_STAT_DISCHARGING)
+				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+			else if (ec_byte & BAT_STAT_FULL)
+				val->intval = POWER_SUPPLY_STATUS_FULL;
+			else /* er,... */
+				val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+		} else {
+			/* Older EC didn't report charge/discharge bits */
+			if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
+				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+			else if (ec_byte & BAT_STAT_FULL)
+				val->intval = POWER_SUPPLY_STATUS_FULL;
+			else /* Not _necessarily_ true but EC doesn't tell all yet */
+				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+			break;
+		}
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
 		break;
@@ -139,7 +150,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 			case BAT_ERR_OVERTEMP:
 				val->intval = POWER_SUPPLY_HEALTH_OVERHEAT;
 				break;
-				
+
 			case BAT_ERR_OVERVOLTAGE:
 				val->intval = POWER_SUPPLY_HEALTH_OVERVOLTAGE;
 				break;
@@ -198,7 +209,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		ret = olpc_ec_cmd(EC_BAT_VOLTAGE, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
-		
+
 		ec_word = be16_to_cpu(ec_word);
 		val->intval = ec_word * 9760L / 32;
 		break;
@@ -206,7 +217,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		ret = olpc_ec_cmd(EC_BAT_CURRENT, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
-		
+
 		ec_word = be16_to_cpu(ec_word);
 		val->intval = ec_word * 15625L / 120;
 		break;
@@ -274,6 +285,14 @@ static struct power_supply olpc_bat = {
 	.use_for_apm = 1,
 };
 
+void olpc_battery_trigger_uevent(unsigned long cause)
+{
+	if (cause & EC_SCI_SRC_ACPWR)
+		kobject_uevent(&olpc_ac.dev->kobj, KOBJ_CHANGE);
+	if (cause & (EC_SCI_SRC_BATERR|EC_SCI_SRC_BATSOC|EC_SCI_SRC_BATTERY))
+		kobject_uevent(&olpc_bat.dev->kobj, KOBJ_CHANGE);
+}
+
 static int __init olpc_bat_init(void)
 {
 	int ret = 0;
@@ -306,6 +325,7 @@ static int __init olpc_bat_init(void)
 	if (ret)
 		goto battery_failed;
 
+	olpc_register_battery_callback(&olpc_battery_trigger_uevent);
 	goto success;
 
 battery_failed:
@@ -318,6 +338,7 @@ success:
 
 static void __exit olpc_bat_exit(void)
 {
+	olpc_deregister_battery_callback();
 	power_supply_unregister(&olpc_bat);
 	power_supply_unregister(&olpc_ac);
 	platform_device_unregister(bat_pdev);

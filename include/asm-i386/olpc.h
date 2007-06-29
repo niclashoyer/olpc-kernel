@@ -82,7 +82,7 @@ int write_ec_command(unsigned char command);
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 
-void olpc_register_battery_callback(void (*f)(void));
+void olpc_register_battery_callback(void (*f)(unsigned long));
 void olpc_deregister_battery_callback(void);
 
 /* EC commands and responses */
@@ -96,6 +96,7 @@ void olpc_deregister_battery_callback(void);
 #define EC_SCI_SRC_BATERR  0x08
 #define EC_SCI_SRC_EBOOK   0x10
 #define EC_SCI_SRC_WLAN    0x20
+#define EC_SCI_SRC_ACPWR   0x40
 
 /* GPIO assignments */
 

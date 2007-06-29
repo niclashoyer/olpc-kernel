@@ -34,9 +34,8 @@
 #define BAT_STAT_LOW		0x04
 #define BAT_STAT_DESTROY	0x08
 #define BAT_STAT_AC		0x10
-// TBD...
-//#define BAT_STAT_CHARGING	0x20
-//#define BAT_STAT_ERROR		0x40
+#define BAT_STAT_CHARGING	0x20
+#define BAT_STAT_DISCHARGING	0x40
 
 #define BAT_ERR_INFOFAIL	0x02
 #define BAT_ERR_OVERVOLTAGE	0x04
@@ -112,15 +111,25 @@ static int olpc_bat_get_property(struct power_supply *psy,
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
-		val->intval = 0;
-
-		if (ec_byte & BAT_STAT_FULL)
-			val->intval |= POWER_SUPPLY_STATUS_FULL;
-		if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
-			val->intval |= POWER_SUPPLY_STATUS_DISCHARGING;
-		else if (!(ec_byte & BAT_STAT_FULL)) /* AC, not full */
-			val->intval |= POWER_SUPPLY_STATUS_CHARGING;
-		break;
+		if (olpc_platform_info.ecver > 0x44) {
+			if (ec_byte & BAT_STAT_CHARGING)
+				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+			else if (ec_byte & BAT_STAT_DISCHARGING)
+				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+			else if (ec_byte & BAT_STAT_FULL)
+				val->intval = POWER_SUPPLY_STATUS_FULL;
+			else /* er,... */
+				val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+		} else {
+			/* Older EC didn't report charge/discharge bits */
+			if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
+				val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
+			else if (ec_byte & BAT_STAT_FULL)
+				val->intval = POWER_SUPPLY_STATUS_FULL;
+			else /* Not _necessarily_ true but EC doesn't tell all yet */
+				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+			break;
+		}
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
 		break;
@@ -276,10 +285,12 @@ static struct power_supply olpc_bat = {
 	.use_for_apm = 1,
 };
 
-void olpc_battery_trigger_uevent(void)
+void olpc_battery_trigger_uevent(unsigned long cause)
 {
-	kobject_uevent(&olpc_bat.dev->kobj, KOBJ_CHANGE);
-	kobject_uevent(&olpc_ac.dev->kobj, KOBJ_CHANGE);
+	if (cause & EC_SCI_SRC_ACPWR)
+		kobject_uevent(&olpc_ac.dev->kobj, KOBJ_CHANGE);
+	if (cause & (EC_SCI_SRC_BATERR|EC_SCI_SRC_BATSOC|EC_SCI_SRC_BATTERY))
+		kobject_uevent(&olpc_bat.dev->kobj, KOBJ_CHANGE);
 }
 
 static int __init olpc_bat_init(void)

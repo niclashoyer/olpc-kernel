@@ -608,7 +608,7 @@ static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 	
 	writel(0, par->df_regs + 0x38);
 
-	for(i = 0; i < 0xFF; i++)
+	for(i = 0; i <= 0xFF; i++)
 		regs->gamma[i] = readl(par->df_regs + 0x40);
 }
 
@@ -752,7 +752,7 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 
 	writel(0, par->df_regs + 0x38);
 
-	for(i = 0; i < 0xFF; i++)
+	for(i = 0; i <= 0xFF; i++)
 		writel((u32) regs->gamma[i], par->df_regs + 0x40);
 
 	/* Don't enable video yet */

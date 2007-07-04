@@ -57,6 +57,12 @@ static struct mfgpt_timer_t {
 #define MFGPT_HZ  (32000 / MFGPT_DIVISOR)
 #define MFGPT_PERIODIC (MFGPT_HZ / HZ)
 
+#ifdef CONFIG_GEODE_MFGPT_TIMER
+static int __init mfgpt_timer_setup(void);
+#else
+#define mfgpt_timer_setup() (0)
+#endif
+
 /*
  * Check whether any MFGPTs are available for the kernel to use.  In most
  * cases, firmware that uses AMD's VSA code will claim all timers during
@@ -76,6 +82,9 @@ int __init geode_mfgpt_detect(void)
 			count++;
 		}
 	}
+
+	/* set up clock event device, if desired */
+	i = mfgpt_timer_setup();
 
 	return count;
 }
@@ -332,8 +341,6 @@ err:
 	printk(KERN_ERR "mfgpt-timer:  Unable to set up the MFGPT clock source\n");
 	return -EIO;
 }
-
-arch_initcall(mfgpt_timer_setup);
 
 MODULE_AUTHOR("Advanced Micro Devices, Inc");
 MODULE_DESCRIPTION("Geode MFGPT clock event source");

@@ -79,7 +79,6 @@ int __init geode_mfgpt_detect(void)
 
 	return count;
 }
-EXPORT_SYMBOL(geode_mfgpt_detect);
 
 int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable)
 {

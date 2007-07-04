@@ -207,12 +207,21 @@ static unsigned int mfgpt_tick_mode = CLOCK_EVT_MODE_SHUTDOWN;
 static u16 mfgpt_event_clock;
 
 static int irq = 7;
-module_param(irq, int, 0);
-MODULE_PARM_DESC(irq, "Choose the IRQ for the tick (default 7)");
+static int __init mfgpt_setup(char *str)
+{
+	get_option(&str, &irq);
+	return 1;
+}
+__setup("mfgpt_irq=", mfgpt_setup);
 
+/* Allow for disabling of MFGPTs */
 static int disable = 0;
-module_param(disable, int, 0);
-MODULE_PARM_DESC(disable, "Disable the use of MFGPT timers (default 0)");
+static int __init mfgpt_disable(char *s)
+{
+	disable = 1;
+	return 1;
+}
+__setup("nomfgpt", mfgpt_disable);
 
 static inline void mfgpt_disable_timer(u16 clock)
 {
@@ -341,9 +350,5 @@ err:
 	printk(KERN_ERR "mfgpt-timer:  Unable to set up the MFGPT clock source\n");
 	return -EIO;
 }
-
-MODULE_AUTHOR("Advanced Micro Devices, Inc");
-MODULE_DESCRIPTION("Geode MFGPT clock event source");
-MODULE_LICENSE("GPL");
 
 #endif

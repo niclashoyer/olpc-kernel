@@ -1208,7 +1208,7 @@ config SCx200HR_TIMER
 	  other workaround is idle=poll boot option.
 
 config GEODE_MFGPT_TIMER
-	tristate "Geode Multi-Function General Purpose Timer (mfgpt) Support"
+	bool "Geode Multi-Function General Purpose Timer (mfgpt) Support"
 	depends on MGEODE_LX && GENERIC_TIME && GENERIC_CLOCKEVENTS
 	default y
 	help

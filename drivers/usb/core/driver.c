@@ -1513,6 +1513,17 @@ static int usb_resume(struct device *dev)
 {
 	struct usb_device	*udev;
 
+	if (!strcmp(dev_driver_string(dev), "usb8xxx")) {
+		int status;
+		struct usb_driver        *udriver;
+		struct usb_device *udev = to_usb_device(dev);
+		printk(KERN_ERR "dev->type = %x\n", dev->type);
+		udriver = to_usb_driver(udev->dev.driver);
+		printk(KERN_ERR "calling resume directly!\n");
+		status = udriver->resume(to_usb_interface(dev));
+		return status;
+       }
+
 	if (!is_usb_device(dev))	/* Ignore PM for interfaces */
 		return 0;
 	udev = to_usb_device(dev);

@@ -573,7 +573,7 @@ static int hub_port_disable(struct usb_hub *hub, int port1, int set_state)
  */
 static void hub_port_logical_disconnect(struct usb_hub *hub, int port1)
 {
-	dev_dbg(hub->intfdev, "logical disconnect on port %d\n", port1);
+	printk(KERN_ERR "logical disconnect on port %d\n", port1);
 	hub_port_disable(hub, port1, 1);
 
 	/* FIXME let caller ask to power down the port:
@@ -1541,13 +1541,20 @@ static int hub_port_wait_reset(struct usb_hub *hub, int port1,
 		if (ret < 0)
 			return ret;
 
+                printk(KERN_ERR "%s: portstatus=%x portchange=%x\n",
+				 __FUNCTION__, portstatus, portchange);
+
 		/* Device went away? */
-		if (!(portstatus & USB_PORT_STAT_CONNECTION))
+		if (!(portstatus & USB_PORT_STAT_CONNECTION)) {
+			printk(KERN_ERR "%s: device went away!\n", __FUNCTION__);
 			return -ENOTCONN;
+		}
 
 		/* bomb out completely if the connection bounced */
-		if ((portchange & USB_PORT_STAT_C_CONNECTION))
+		if ((portchange & USB_PORT_STAT_C_CONNECTION)) {
+			printk(KERN_ERR "%s: connection bounced!\n", __FUNCTION__);
 			return -ENOTCONN;
+		}
 
 		/* if we`ve finished resetting, then break out of the loop */
 		if (!(portstatus & USB_PORT_STAT_RESET) &&
@@ -2921,6 +2928,27 @@ static int config_descriptors_changed(struct usb_device *udev)
 	return index != udev->descriptor.bNumConfigurations;
 }
 
+static inline void dump_usb_device_descriptor(struct usb_device_descriptor*dev)
+{
+	printk(KERN_ERR "bLength: %x\n", dev->bLength);
+	printk(KERN_ERR "bDescriptorType: %x\n", dev->bDescriptorType);
+	printk(KERN_ERR "bcdUSB: %x\n", dev->bcdUSB);
+	printk(KERN_ERR "bDeviceClass: %x\n", dev->bDeviceClass);
+	printk(KERN_ERR "bDeviceSubClass: %x\n", dev->bDeviceSubClass);
+	printk(KERN_ERR "bDeviceProtocol: %x\n", dev->bDeviceProtocol);
+	printk(KERN_ERR "bMaxPacketSize0: %x\n", dev->bMaxPacketSize0);
+	printk(KERN_ERR "idVendor: %x\n", dev->idVendor);
+	printk(KERN_ERR "idProduct: %x\n", dev->idProduct);
+
+
+	printk(KERN_ERR "bcdDevice: %x\n", dev->bcdDevice);
+	printk(KERN_ERR "iManufacturer: %x\n", dev->iManufacturer);
+	printk(KERN_ERR "iProduct: %x\n", dev->iProduct);
+	printk(KERN_ERR "iSerialNumber: %x\n", dev->iSerialNumber);
+	printk(KERN_ERR "bNumConfigurations: %x\n", dev->bNumConfigurations);
+	return;
+}
+
 /**
  * usb_reset_device - perform a USB port reset to reinitialize a device
  * @udev: device to reset (not in SUSPENDED or NOTATTACHED state)
@@ -2959,6 +2987,9 @@ int usb_reset_device(struct usb_device *udev)
 	int 				i, ret = 0;
 	int				port1 = udev->portnum;
 
+        printk(KERN_ERR "usb_reset_device!\n");
+
+
 	if (udev->state == USB_STATE_NOTATTACHED ||
 			udev->state == USB_STATE_SUSPENDED) {
 		dev_dbg(&udev->dev, "device reset not allowed in state %d\n",
@@ -2994,12 +3025,20 @@ int usb_reset_device(struct usb_device *udev)
 	if (memcmp(&udev->descriptor, &descriptor, sizeof descriptor)
 			|| config_descriptors_changed (udev)) {
 		dev_info(&udev->dev, "device firmware changed\n");
-		udev->descriptor = descriptor;	/* for disconnect() calls */
-		goto re_enumerate;
+                printk(KERN_ERR "old descriptor:\n");
+                dump_usb_device_descriptor(&descriptor);
+                printk(KERN_ERR "new descriptor:\n");
+                dump_usb_device_descriptor(&udev->descriptor);
+                udev->descriptor = descriptor;  /* for disconnect() calls */
+                usb_control_msg(udev, usb_sndctrlpipe(udev, 0),
+                       USB_REQ_SET_CONFIGURATION, 0, 0, 0,
+                       NULL, 0, USB_CTRL_SET_TIMEOUT);
   	}
   
 	if (!udev->actconfig)
 		goto done;
+
+	printk(KERN_ERR "USB_REQ_SET_CONFIGURATION!\n");
 
 	ret = usb_control_msg(udev, usb_sndctrlpipe(udev, 0),
 			USB_REQ_SET_CONFIGURATION, 0,

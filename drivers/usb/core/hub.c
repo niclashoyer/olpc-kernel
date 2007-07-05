@@ -3030,9 +3030,6 @@ int usb_reset_device(struct usb_device *udev)
                 printk(KERN_ERR "new descriptor:\n");
                 dump_usb_device_descriptor(&udev->descriptor);
                 udev->descriptor = descriptor;  /* for disconnect() calls */
-                usb_control_msg(udev, usb_sndctrlpipe(udev, 0),
-                       USB_REQ_SET_CONFIGURATION, 0, 0, 0,
-                       NULL, 0, USB_CTRL_SET_TIMEOUT);
   	}
   
 	if (!udev->actconfig)

@@ -963,8 +963,6 @@ static void reestablish_connection(wlan_private *priv)
 {
 	struct cmd_ctrl_node cmdnode;
 	struct cmd_ds_command *cmdptr;
-	char *buf;
-	wlan_adapter *adapter = priv->adapter;
 
 	cmdnode.bufvirtualaddr = kzalloc(MRVDRV_SIZE_OF_CMD_BUFFER, GFP_KERNEL);
 	cmdnode.pdata_buf = NULL;

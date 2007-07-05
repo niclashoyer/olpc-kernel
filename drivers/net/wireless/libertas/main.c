@@ -646,6 +646,8 @@ static int libertas_thread(void *data)
 
 	init_waitqueue_entry(&wait, current);
 
+	current->flags |= PF_NOFREEZE;
+
 	for (;;) {
 		lbs_deb_thread( "main-thread 111: intcounter=%d "
 		       "currenttxskb=%p dnld_sent=%d\n",

@@ -502,6 +502,13 @@ struct MrvlIEtype_keyParamSet {
 	u8 key[32];
 };
 
+struct cmd_ds_host_sleep {
+	u32 conditions;	/* wake up conditions mask */
+	s8 gpio;		/* GPIO pin to be used for waking the host */
+	u8 gap;			/* time to wait in ms between GPIO trigger and sending
+					   wakeup */
+} __attribute__ ((packed));
+
 struct cmd_ds_802_11_key_material {
 	__le16 action;
 	struct MrvlIEtype_keyParamSet keyParamSet[2];
@@ -656,6 +663,7 @@ struct cmd_ds_command {
 		struct cmd_ds_mesh_access mesh;
 		struct cmd_ds_get_tsf gettsf;
 		struct cmd_ds_802_11_subscribe_event subscribe_event;
+		struct cmd_ds_host_sleep sleep_config;
 	} params;
 } __attribute__ ((packed));
 

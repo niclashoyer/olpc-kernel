@@ -931,7 +931,7 @@ done:
  * For now - we are not performing the endian conversion the second time - but
  * for PS and DEEP_SLEEP we need to worry
  */
-static int DownloadcommandToStation(wlan_private * priv,
+int DownloadcommandToStation(wlan_private * priv,
 				    struct cmd_ctrl_node *cmdnode)
 {
 	unsigned long flags;
@@ -1009,6 +1009,7 @@ done:
 	lbs_deb_leave_args(LBS_DEB_CMD, "ret %d", ret);
 	return ret;
 }
+EXPORT_SYMBOL(DownloadcommandToStation);
 
 static int wlan_cmd_mac_control(wlan_private * priv,
 				struct cmd_ds_command *cmd)
@@ -1044,6 +1045,7 @@ void __libertas_cleanup_and_insert_cmd(wlan_private * priv, struct cmd_ctrl_node
 done:
 	return;
 }
+EXPORT_SYMBOL(__libertas_cleanup_and_insert_cmd);
 
 void libertas_cleanup_and_insert_cmd(wlan_private * priv, struct cmd_ctrl_node *ptempcmd)
 {
@@ -1346,6 +1348,21 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			ret = 0;
 			break;
 		}
+	case CMD_802_11_HOST_SLEEP_CFG:
+		cmdptr->command =
+			cpu_to_le16(CMD_802_11_HOST_SLEEP_CFG);
+		cmdptr->size =
+			cpu_to_le16(sizeof(struct cmd_ds_host_sleep) + S_DS_GEN);
+		memmove(&cmdptr->params.sleep_config, pdata_buf,
+		sizeof(struct cmd_ds_host_sleep));
+		ret = 0;
+		break;
+	case CMD_802_11_HOST_SLEEP_ACTIVATE:
+		cmdptr->command =
+			cpu_to_le16(CMD_802_11_HOST_SLEEP_ACTIVATE);
+		cmdptr->size = cpu_to_le16(S_DS_GEN);
+		ret = 0;
+		break;
 	case CMD_802_11_PWR_CFG:
 		cmdptr->command = cpu_to_le16(CMD_802_11_PWR_CFG);
 		cmdptr->size =
@@ -1562,6 +1579,7 @@ struct cmd_ctrl_node *libertas_get_free_cmd_ctrl_node(wlan_private * priv)
 
 	return tempnode;
 }
+EXPORT_SYMBOL(libertas_get_free_cmd_ctrl_node);
 
 /**
  *  @brief This function cleans command node.

@@ -174,7 +174,7 @@ static void qtd_copy_status (
 			if (QTD_CERR (token))
 				urb->status = -EPIPE;
 			else {
-				ehci_dbg (ehci, "devpath %s ep%d%s 3strikes\n",
+				printk(KERN_ERR "devpath %s ep%d%s 3strikes\n",
 					urb->dev->devpath,
 					usb_pipeendpoint (urb->pipe),
 					usb_pipein (urb->pipe) ? "in" : "out");

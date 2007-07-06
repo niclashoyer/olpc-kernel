@@ -234,6 +234,7 @@ static u64 mfgpt_irq_msr, mfgpt_nr_msr;
 void olpc_fixup_wakeup(void)
 {
 	u32 base = geode_gpio_base();
+	int i;
 
 	/* This clears any pending events from the status register -
 	 * the firmware also does this, but its possible that it tries
@@ -260,6 +261,11 @@ void olpc_fixup_wakeup(void)
 	/* Resture the MFGPT MSRs */
 	wrmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
 	wrmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
+	
+	for (i=0;i<2;i++) {
+		/* tell the wireless module to restart USB communication */
+		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
+	}
 }
 
 void olpc_fixup_sleep(void)

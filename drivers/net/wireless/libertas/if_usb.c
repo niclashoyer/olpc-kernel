@@ -911,14 +911,43 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
 	wlan_private *priv = cardp->priv;
+	struct cmd_ds_host_sleep config;
+	wlan_adapter *adapter = priv->adapter;
 
 	lbs_deb_enter(LBS_DEB_USB);
+
+	memset(&config, 0, sizeof(config));
+	config.gpio = EHS_GPIO_PIN;
+	config.gap = EHS_WAKE_GAP;
+	config.conditions = EHS_WAKE_ON_UNICAST_DATA;
 
 	if (priv->adapter->psstate != PS_STATE_FULL_POWER)
 		return -1;
 
 	netif_device_detach(cardp->eth_dev);
 	netif_device_detach(priv->mesh_dev);
+
+	libertas_prepare_and_send_command(priv,
+		CMD_802_11_HOST_SLEEP_CFG,
+		CMD_ACT_SET,
+		CMD_OPTION_WAITFORRSP, 0, (void *)&config );
+
+	libertas_prepare_and_send_command(priv,
+		CMD_802_11_HOST_SLEEP_ACTIVATE,
+		CMD_ACT_SET, 0, 0, NULL );
+
+	msleep(50);
+
+	if (adapter->cur_cmd) {
+		struct cmd_ds_command *cmdptr;
+		cmdptr = (struct cmd_ds_command *)adapter->cur_cmd->bufvirtualaddr;
+		WARN_ON(cmdptr->command != 0x45);
+		/* Clean up and Put current command back to cmdfreeq */
+		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
+		adapter->nr_cmd_pending--;
+		adapter->cur_cmd = NULL;
+		del_timer(&adapter->command_timer);
+	}
 
 	/* Unlink tx & rx urb */
 	usb_kill_urb(cardp->tx_urb);
@@ -928,6 +957,22 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 
 	lbs_deb_leave(LBS_DEB_USB);
 	return 0;
+}
+
+static void reestablish_connection(wlan_private *priv)
+{
+	struct cmd_ctrl_node cmdnode;
+	struct cmd_ds_command *cmdptr;
+
+	cmdnode.bufvirtualaddr = kzalloc(MRVDRV_SIZE_OF_CMD_BUFFER, GFP_KERNEL);
+	cmdnode.pdata_buf = NULL;
+	cmdptr = (struct cmd_ds_command *)cmdnode.bufvirtualaddr;
+	cmdptr->command = cpu_to_le16(CMD_802_11_RSSI);
+	cmdptr->size = cpu_to_le16(sizeof(struct cmd_ds_802_11_rssi) + S_DS_GEN);
+	cmdptr->params.rssi.N = cpu_to_le16(priv->adapter->bcn_avg_factor);
+
+	priv->hw_host_to_card(priv, MVMS_CMD, (u8 *) cmdptr, cmdptr->size);
+	kfree(cmdnode.bufvirtualaddr);
 }
 
 static int if_usb_resume(struct usb_interface *intf)
@@ -940,6 +985,10 @@ static int if_usb_resume(struct usb_interface *intf)
 	cardp->rx_urb_recall = 0;
 
 	if_usb_submit_rx_urb(cardp->priv);
+	
+	reestablish_connection(priv);
+	reestablish_connection(priv);
+	reestablish_connection(priv);
 
 	netif_device_attach(cardp->eth_dev);
 	netif_device_attach(priv->mesh_dev);

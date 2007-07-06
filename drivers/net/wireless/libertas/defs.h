@@ -133,6 +133,16 @@ static inline void lbs_dbg_hex(char *prompt, u8 * buf, int len)
 #define	WLAN_UPLD_SIZE			2312
 #define DEV_NAME_LEN			32
 
+/** EHS mode constants */
+
+#define EHS_GPIO_PIN			2
+#define EHS_WAKE_GAP			20
+#define EHS_WAKE_ON_BROADCAST_DATA	0x0001
+#define EHS_WAKE_ON_UNICAST_DATA	0x0002
+#define EHS_WAKE_ON_MAC_EVENT		0x0004
+#define EHS_REMOVE_WAKEUP		0xFFFFFFFF
+
+
 /** Misc constants */
 /* This section defines 802.11 specific contants */
 

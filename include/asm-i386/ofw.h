@@ -11,8 +11,6 @@
 #ifndef _OFW_H
 #define _OFW_H
 
-#ifdef __KERNEL__
 extern int ofw(char *, int, int, ...); 
-#endif
 
 #endif

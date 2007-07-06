@@ -425,13 +425,13 @@ static int process_rxed_802_11_packet(wlan_private * priv, struct sk_buff *skb)
 	lbs_deb_rx("rx data: size of actual packet %d\n", skb->len);
 	priv->stats.rx_bytes += skb->len;
 	priv->stats.rx_packets++;
+	skb->protocol = __constant_htons(0x0019);	/* ETH_P_80211_RAW */
 
 	libertas_upload_rx_packet(priv, skb);
 
 	ret = 0;
 
 done:
-	skb->protocol = __constant_htons(0x0019);	/* ETH_P_80211_RAW */
 	lbs_deb_leave_args(LBS_DEB_RX, "ret %d", ret);
 	return ret;
 }

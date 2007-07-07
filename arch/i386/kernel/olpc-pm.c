@@ -67,45 +67,15 @@ static void __init init_ebook_state(void)
 	input_sync(ebook_inputdev);
 }
 
-static DEFINE_SPINLOCK(battery_events_lock);
-static unsigned long battery_events;
 static void (*battery_callback)(unsigned long);
+static DEFINE_SPINLOCK(battery_callback_lock);
 
-static void battery_work_func(struct work_struct *work)
-{
-	unsigned long events;
-
-	spin_lock_irq(&battery_events_lock);
-	events = battery_events;
-	battery_events = 0;
-	spin_unlock_irq(&battery_events_lock);
-
-	/* Older EC versions didn't distinguish between AC and battery
-	   events */
-	if (olpc_platform_info.ecver < 0x45)
-		events = EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR;
-
-	if (battery_callback)
-		battery_callback(events);
-}
-static DECLARE_WORK(battery_work, &battery_work_func);
-
-void olpc_register_battery_callback(void (*f)(unsigned long))
-{
-	battery_callback = f;
-}
-EXPORT_SYMBOL_GPL(olpc_register_battery_callback);
-
-void olpc_deregister_battery_callback(void)
-{
-	battery_callback = NULL;
-	cancel_work_sync(&battery_work);
-}
-EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
-
-static void process_sci_queue(int propagate_events)
+/* propagate_events is non-NULL if run from workqueue,
+   NULL when called at init time to flush SCI queue */
+static void process_sci_queue(struct work_struct *propagate_events)
 {
 	unsigned char data = 0;
+	unsigned char battery_events = 0;
 	int ret;
 
 	do {
@@ -122,14 +92,7 @@ static void process_sci_queue(int propagate_events)
 			case EC_SCI_SRC_BATSOC:
 			case EC_SCI_SRC_BATTERY:
 			case EC_SCI_SRC_ACPWR:
-				if (propagate_events) {
-					unsigned long flags;
-					spin_lock_irqsave(&battery_events_lock, flags);
-					battery_events |= data;
-					spin_unlock_irqrestore(&battery_events_lock, flags);
-					
-					schedule_work(&battery_work);
-				}
+				battery_events |= data;
 				break;
 			case EC_SCI_SRC_EBOOK:
 				ebook_state = !ebook_state;
@@ -145,9 +108,44 @@ static void process_sci_queue(int propagate_events)
 		}
 	} while (data && !ret);
 
+	if (battery_events && battery_callback && propagate_events) {
+		void (*cbk)(unsigned long);
+		
+		/* Older EC versions didn't distinguish between AC and battery
+		   events */
+		if (olpc_platform_info.ecver < 0x45)
+			battery_events = EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR;
+
+		spin_lock(&battery_callback_lock);
+		cbk = battery_callback;
+		spin_unlock(&battery_callback_lock);
+
+		cbk(battery_events);
+	}
+
 	if (ret)
 		printk(KERN_WARNING "Failed to clear SCI queue!\n");
 }
+
+static DECLARE_WORK(sci_work, process_sci_queue);
+
+void olpc_register_battery_callback(void (*f)(unsigned long))
+{
+	spin_lock(&battery_callback_lock);
+	battery_callback = f;
+	spin_unlock(&battery_callback_lock);
+}
+EXPORT_SYMBOL_GPL(olpc_register_battery_callback);
+
+void olpc_deregister_battery_callback(void)
+{
+	spin_lock(&battery_callback_lock);
+	battery_callback = NULL;
+	spin_unlock(&battery_callback_lock);
+	cancel_work_sync(&sci_work);
+}
+EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
+
 
 static int olpc_pm_interrupt(int irq, void *id)
 {
@@ -171,7 +169,7 @@ static int olpc_pm_interrupt(int irq, void *id)
 
 	if (gpe & (1 << 31)) {
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
-		process_sci_queue(1);
+		schedule_work(&sci_work);
 	}
 
 	if (gpe & ( 1 << 30)) {

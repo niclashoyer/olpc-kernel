@@ -135,6 +135,9 @@ int snd_cs5535audio_resume(struct pci_dev *pci);
 #ifdef CONFIG_OLPC
 void olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97) __devinit;
 int olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97) __devinit;
+/* Extra AD1888 features specific to OLPC */
+#define AD1888_VREFOUT_EN_BIT (1 << 2)
+#define AD1888_HPF_EN_BIT (1 << 12)
 #else
 #define olpc_prequirks(arg,arg2)	do {} while (0)
 #define olpc_quirks(arg,arg2)		(0)

@@ -369,29 +369,32 @@ static int snd_cs5535audio_capture_open(struct snd_pcm_substream *substream)
 #ifdef CONFIG_OLPC
 	if (!cs5535au->ec_analog_input_mode) {
 		/* Enable the V_ref bias only while recording. */
-		err = snd_ac97_update_bits(ac97, AC97_AD_MISC, 
+		err = snd_ac97_update_bits(ac97, AC97_AD_MISC,
 				AD1888_VREFOUT_EN_BIT, 0);
 		if (err < 0)
-			snd_printk(KERN_ERR "Error updating AD_MISC %d\n", err);
+			snd_printk(KERN_ERR "error enabling V_ref: %d\n", err);
 	}
 #endif
-	return 0;
+	return err;
 }
 
 static int snd_cs5535audio_capture_close(struct snd_pcm_substream *substream)
 {
-	int err;
+	int err = 0;
+#ifdef CONFIG_OLPC
 	struct cs5535audio *cs5535au = snd_pcm_substream_chip(substream);
 	struct snd_ac97 *ac97 = cs5535au->ac97;
 
-#ifdef CONFIG_OLPC
 	if (!cs5535au->ec_analog_input_mode) {
 		/* Disable V_ref bias. */
-		err = snd_ac97_update_bits(ac97, AC97_AD_MISC, 
+		err = snd_ac97_update_bits(ac97, AC97_AD_MISC,
 				AD1888_VREFOUT_EN_BIT, AD1888_VREFOUT_EN_BIT);
+		if (err < 0)
+			snd_printk(KERN_ERR "error disabling V_ref: %d\n", err);
 	}
 #endif
-	return 0;
+
+	return err;
 }
 
 static int snd_cs5535audio_capture_prepare(struct snd_pcm_substream *substream)

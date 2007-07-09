@@ -108,6 +108,7 @@ struct cs5535audio_dma {
 	unsigned int period_bytes, periods;
 	int suspended;
 	u32 saved_prd;
+	int pcm_open_flag;
 };
 
 struct cs5535audio {

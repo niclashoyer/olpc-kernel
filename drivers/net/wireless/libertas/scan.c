@@ -665,7 +665,6 @@ static int wlan_scan_channel_list(wlan_private * priv,
 			}
 		}
 
-
 		/* Send the scan command to the firmware with the specified cfg */
 		ret = libertas_prepare_and_send_command(priv, CMD_802_11_SCAN, 0,
 					    0, 0, pscancfgout);

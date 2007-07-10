@@ -7,9 +7,6 @@
 #include <linux/netdevice.h>
 #include <linux/list.h>
 #include <linux/usb.h>
-#include <asm/io.h>
-
-#define DRV_NAME "usb8xxx"
 
 #define DRV_NAME "usb8xxx"
 

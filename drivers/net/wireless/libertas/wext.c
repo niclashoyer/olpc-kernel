@@ -608,7 +608,7 @@ static inline void sort_channels(struct iw_freq *freq, int num)
    Adhoc 	A+B(12)		A(8)	B(4)	B(4)
 
 	non-MULTI_BANDS:
-		   		 	b	b/g
+					b	b/g
    Infra 	     		    	B(4)	G(12)
    Adhoc 	      		    	B(4)	B(4)
  */
@@ -1699,7 +1699,7 @@ static int wlan_set_encodeext(struct net_device *dev,
 		}
 
 		disable_wep (assoc_req);
- 	}
+	}
 
 out:
 	if (ret == 0) {

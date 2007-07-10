@@ -171,7 +171,7 @@ void libertas_tx_runqueue(wlan_private *priv)
 
 	spin_lock(&adapter->txqueue_lock);
 	for (i = 0; i < adapter->tx_queue_idx; i++) {
-	 	struct sk_buff *skb = adapter->tx_queue_ps[i];
+		struct sk_buff *skb = adapter->tx_queue_ps[i];
 		spin_unlock(&adapter->txqueue_lock);
 		SendSinglePacket(priv, skb);
 		spin_lock(&adapter->txqueue_lock);

@@ -35,7 +35,6 @@ static int libertas_set_region(wlan_private * priv, u16 region_code)
 	for (i = 0; i < MRVDRV_MAX_REGION_CODE; i++) {
 		// use the region code to search for the index
 		if (region_code == libertas_region_code_to_index[i]) {
-			priv->adapter->regiontableindex = (u16) i;
 			priv->adapter->regioncode = region_code;
 			break;
 		}

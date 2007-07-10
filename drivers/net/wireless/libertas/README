@@ -312,7 +312,7 @@ mesh_set_ttl ttl
 	iwpriv ethX mesh_set_ttl <ttl>
 
 mesh_get_bcastr
-	
+
 	Shows the rate index used for mesh broadcast and multicast packets.
 	Rates are expressed in 2 * Mb/s, ie 11Mb/s is 22, 5.5Mb/s is 11, etc.
 
@@ -326,7 +326,7 @@ mesh_set_bcastr rate
 	iwpriv ethX mesh_set_bcastr rate
 
 get_rreq_delay
-	
+
 	Shows the delay to forward a RREQ frame. This delay allows the node to
 	forward just the best route in case the same RREQ arrives to the node
 	through different routes. The argument is shown in 1/100 seconds.
@@ -335,7 +335,7 @@ get_rreq_delay
 
 set_rreq_delay delay
 
-	Sets the RREQ forward delay. The delay is interpreted as 1/100 seconds. 
+	Sets the RREQ forward delay. The delay is interpreted as 1/100 seconds.
 
 	iwpriv ethX set_rreq_delay delay
 

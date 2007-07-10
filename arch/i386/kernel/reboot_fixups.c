@@ -5,6 +5,7 @@
  *
  * List of supported fixups:
  * geode-gx1/cs5530a - Jaya Kumar <jayalk@intworks.biz>
+ * geode-gx/lx/cs5536 - Andres Salomon <dilinger@debian.org>
  *
  */
 
@@ -24,12 +25,12 @@ static void cs5530a_warm_reset(struct pci_dev *dev)
 
 static void cs5536_warm_reset(struct pci_dev *dev)
 {
-	/* 
-	 * 02:34 < Mitch_BradleyEGG> I recommend resetting by writing 1ULL
-	 * to MSR 0x51400017
+	/*
+	 * 6.6.2.12 Soft Reset (DIVIL_SOFT_RESET)
+	 * writing 1 to the LSB of this MSR causes a hard reset.
 	 */
 	wrmsrl(0x51400017, 1ULL);
-	udelay(50);	/* shouldn't get here but be safe and spin a while */
+	udelay(50); /* shouldn't get here but be safe and spin a while */
 }
 
 struct device_fixup {

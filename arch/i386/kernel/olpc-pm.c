@@ -32,6 +32,9 @@
 #define CS5536_PM_PWRBTN (1 << 8)
 #define CS5536_PM_RTC    (1 << 10)
 
+#define GPIO_WAKEUP_EC (1 << 31)
+#define GPIO_WAKEUP_LID (1 << 30)
+
 #define PM_MODE_NORMAL 0
 #define PM_MODE_TEST   1
 #define PM_MODE_MAX    2
@@ -181,12 +184,12 @@ static int olpc_pm_interrupt(int irq, void *id)
 		input_sync(pm_inputdev);
 	}
 
-	if (gpe & (1 << 31)) {
+	if (gpe & GPIO_WAKEUP_EC) {
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
 		schedule_work(&sci_work);
 	}
 
-	if (gpe & ( 1 << 30)) {
+	if (gpe & GPIO_WAKEUP_LID) {
 		/* Disable events */
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 			
@@ -318,10 +321,13 @@ void olpc_fixup_sleep(void)
 	else
 		olpc_wakeup_mask &= ~(CS5536_PM_PWRBTN);
 
-	if (device_may_wakeup(&olpc_lid_dev.dev))
+	if (device_may_wakeup(&olpc_lid_dev.dev)) {
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-	else
+		gpio_wake_events |= GPIO_WAKEUP_LID;
+	} else {
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
+	}
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)
@@ -332,8 +338,8 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 
 	olpc_fixup_sleep();
 
-	/* Set the GPIO wakeup bits  - only the EC */
-	outl(1 << 31, acpi_base + PM_GPE0_EN);
+	/* Set the GPIO wakeup bits */
+	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 
         /* Save CPU state */
@@ -615,7 +621,7 @@ static int __init olpc_pm_init(void)
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
 	if (olpc_get_rev() >= OLPC_REV_B2) {
-		gpio_wake_events |= (1 << 30);
+		gpio_wake_events |= GPIO_WAKEUP_LID;
 
 		/* Get the current value of the GPIO, and set up the edges */
 		olpc_lid_flag = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
@@ -633,7 +639,7 @@ static int __init olpc_pm_init(void)
 
 	/* Set up the EC SCI */
 
-	gpio_wake_events |= (1 << 31);
+	gpio_wake_events |= GPIO_WAKEUP_EC;
 
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);

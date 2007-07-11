@@ -1337,6 +1337,19 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			ret = 0;
 			break;
 		}
+	case CMD_802_11_HOST_SLEEP_CFG:
+		cmdptr->command = cpu_to_le16(CMD_802_11_HOST_SLEEP_CFG);
+		cmdptr->size = cpu_to_le16(sizeof(struct cmd_ds_host_sleep) + S_DS_GEN);
+		memmove(&cmdptr->params.sleep_config, pdata_buf,
+				sizeof(struct cmd_ds_host_sleep));
+			ret = 0;
+			break;
+	case CMD_802_11_HOST_SLEEP_ACTIVATE:
+		cmdptr->command = cpu_to_le16(CMD_802_11_HOST_SLEEP_ACTIVATE);
+		cmdptr->size = cpu_to_le16(S_DS_GEN);
+		ret = 0;
+		break;
+
 	case CMD_802_11_PWR_CFG:
 		cmdptr->command = cpu_to_le16(CMD_802_11_PWR_CFG);
 		cmdptr->size =

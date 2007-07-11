@@ -1042,7 +1042,7 @@ static void reestablish_connection(wlan_private *priv)
 	cmdptr = (struct cmd_ds_command *)cmdnode.bufvirtualaddr;
 	cmdptr->command = cpu_to_le16(CMD_802_11_RSSI);
 	cmdptr->size = cpu_to_le16(sizeof(struct cmd_ds_802_11_rssi) + S_DS_GEN);
-	cmdptr->params.rssi.N = cpu_to_le16(priv->adapter->bcn_avg_factor);
+	cmdptr->params.rssi.N = cpu_to_le16(DEFAULT_BCN_AVG_FACTOR);
 
 	priv->hw_host_to_card(priv, MVMS_CMD, (u8 *) cmdptr, cmdptr->size);
 	kfree(cmdnode.bufvirtualaddr);

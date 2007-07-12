@@ -32,7 +32,7 @@
 
 /* Module definitions */
 
-static int resumeline = 905;
+static int resumeline = 898;
 module_param(resumeline, int, 0444);
 
 static int noinit;
@@ -301,6 +301,12 @@ static ssize_t dcon_output_show(struct device *dev,
 	return sprintf(buf, "%d\n", dcon_output);
 }
 
+static ssize_t dcon_resumeline_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", resumeline);
+}
+
 static int _strtoul(const char *buf, int len, unsigned int *val)
 {
 
@@ -366,6 +372,22 @@ static ssize_t dcon_freeze_store(struct device *dev,
 	return rc;
 }
 
+static ssize_t dcon_resumeline_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t count)
+{
+	int rl;
+	int rc = -EINVAL;
+
+	if (_strtoul(buf, count, &rl))
+		return rc;
+
+	resumeline = rl;
+	dcon_write(DCON_REG_SCAN_INT, resumeline);
+	rc = count;
+
+	return rc;
+}
+
 static ssize_t dcon_sleep_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
@@ -384,6 +406,7 @@ static struct device_attribute dcon_device_files[] = {
 	__ATTR(source, 0644, dcon_source_show, dcon_source_store),
 	__ATTR(freeze, 0644, dcon_freeze_show, dcon_freeze_store),
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
+	__ATTR(resumeline, 0644, dcon_resumeline_show, dcon_resumeline_store),
 };
 
 static struct backlight_ops dcon_bl_ops = {

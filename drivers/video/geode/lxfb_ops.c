@@ -829,14 +829,20 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 }
 
+static int lx_power_on = 1;
+
 int lx_shutdown(struct fb_info *info)
 {
 	struct lxfb_par *par = info->par;
+
+	if (lx_power_on == 0)
+		return 0;
 
 	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
 	lx_save_regs(info, &saved_regs);
 	lx_graphics_disable(info);
 
+	lx_power_on = 0;
 	return 0;
 }
 
@@ -844,8 +850,12 @@ int lx_powerup(struct fb_info *info)
 {
 	struct lxfb_par *par = info->par;
 
+	if (lx_power_on == 1)
+		return 0;
+
 	lx_restore_regs(info, &saved_regs);
 	writel(0, par->dc_regs + DC_UNLOCK);
 
+	lx_power_on = 1;
 	return 0;
 }

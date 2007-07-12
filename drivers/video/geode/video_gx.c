@@ -23,7 +23,7 @@
 #include "display_gx.h"
 
 /* This structure is used to store the saved registers during suspend */
-static struct geoderegs *gx_saved_regs;
+static struct geoderegs gx_saved_regs;
 
 /*
  * Tables of register settings for various DOTCLKs.
@@ -357,34 +357,24 @@ int gxfb_powerdown(struct fb_info *info)
 	if (par->state != FB_POWER_STATE_ON)
 		return 0;
 
-	/* Allocate space for the saved registers */
-
-	if (!gx_saved_regs) {
-		gx_saved_regs = (struct geoderegs *) 
-			kmalloc(sizeof(struct geoderegs), GFP_KERNEL);
-
-		if (!gx_saved_regs)
-			return -1;
-	}
-
 	/* Save the registers */
-	gx_save_regs(info, gx_saved_regs);
+	gx_save_regs(info, &gx_saved_regs);
 
 	/* Shut down the engine */
 
-	writel(gx_saved_regs->vp.r.vcfg & ~0x01, par->vid_regs + GX_VCFG);
-	writel(gx_saved_regs->vp.r.dcfg & ~0x0F, par->vid_regs + GX_DCFG);
+	writel(gx_saved_regs.vp.r.vcfg & ~0x01, par->vid_regs + GX_VCFG);
+	writel(gx_saved_regs.vp.r.dcfg & ~0x0F, par->vid_regs + GX_DCFG);
 
 	/* Turn off the flat panel unless we are attached to a DCON */
 	if (!olpc_has_dcon())
-		writel(gx_saved_regs->fp.r.pm & ~GX_FP_PM_P, par->vid_regs + GX_FP_PM);
+		writel(gx_saved_regs.fp.r.pm & ~GX_FP_PM_P, par->vid_regs + GX_FP_PM);
 
 	writel(0x4758, par->dc_regs + DC_UNLOCK);
 
-	writel(gx_saved_regs->dc.r.gcfg & ~0x0F,
+	writel(gx_saved_regs.dc.r.gcfg & ~0x0F,
 	       par->dc_regs + DC_GENERAL_CFG);
 
-	writel(gx_saved_regs->dc.r.dcfg & ~0x19,
+	writel(gx_saved_regs.dc.r.dcfg & ~0x19,
 	       par->dc_regs + DC_DISPLAY_CFG);
 	
 	par->state = FB_POWER_STATE_SUSPEND;
@@ -399,22 +389,17 @@ int gxfb_powerup(struct fb_info *info)
 
 	if (par->state == FB_POWER_STATE_SUSPEND) {
 
-		if (!gx_saved_regs) {
-			printk(KERN_ERR "gxfb:  Saved regs not available.\n");
-			return -1;
-		}
-
-		writel(gx_saved_regs->dc.r.dcfg,
+		writel(gx_saved_regs.dc.r.dcfg,
 		       par->dc_regs + DC_DISPLAY_CFG);
 
-		writel(gx_saved_regs->vp.r.vcfg, par->vid_regs + GX_VCFG);
-		writel(gx_saved_regs->vp.r.dcfg, par->vid_regs + GX_DCFG);
+		writel(gx_saved_regs.vp.r.vcfg, par->vid_regs + GX_VCFG);
+		writel(gx_saved_regs.vp.r.dcfg, par->vid_regs + GX_DCFG);
 
 		val = readl(par->vid_regs + GX_FP_PM);
 
 		/* power up the panel if it needs it; we don't always power it down */
 		if (!(val & 0x09)) {
-			writel(gx_saved_regs->fp.r.pm, par->vid_regs + GX_FP_PM);
+			writel(gx_saved_regs.fp.r.pm, par->vid_regs + GX_FP_PM);
 			msleep(64);
 		}
 	}
@@ -439,28 +424,19 @@ int gxfb_powerup(struct fb_info *info)
 	if (par->state == FB_POWER_STATE_ON)
 		return 0;
 	
-	if (!gx_saved_regs) {
-		printk(KERN_ERR "gxfb:  Saved regs not available.\n");
-		par->state = FB_POWER_STATE_ON;
-		return -1;
-	}
-	
 	switch(par->state) {
 	case FB_POWER_STATE_OFF:
-		gx_restore_regs(info, gx_saved_regs);
+		gx_restore_regs(info, &gx_saved_regs);
 		break;
 
 	case FB_POWER_STATE_SUSPEND:
 		/* Do this because it will turn on the FIFO which will
 	   	   start the line count */
-		writel(gx_saved_regs->dc.r.gcfg,
+		writel(gx_saved_regs.dc.r.gcfg,
 		       par->dc_regs + DC_GENERAL_CFG);
 		writel(0x0, par->dc_regs + DC_UNLOCK);
 		break;
 	}
-
-	kfree(gx_saved_regs);
-	gx_saved_regs = NULL;
 
 	par->state = FB_POWER_STATE_ON;
 	return 0;

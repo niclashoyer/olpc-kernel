@@ -578,7 +578,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 	return 0;
 }
 
-static struct geoderegs *saved_regs;
+static struct geoderegs saved_regs;
 
 static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 {
@@ -831,28 +831,13 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 
 int lx_shutdown(struct fb_info *info)
 {
-	if (!saved_regs) {
-		saved_regs = (struct geoderegs *)
-			kmalloc(sizeof(struct geoderegs), GFP_KERNEL);
-
-		if (!saved_regs)
-			return -1;
-	}
-
-	lx_save_regs(info, saved_regs);
+	lx_save_regs(info, &saved_regs);
 	lx_graphics_disable(info);
 	return 0;
 }
 
 int lx_powerup(struct fb_info *info)
 {
-	if (!saved_regs) {
-		printk(KERN_ERR "lxfb:  Saved regs not available.\n");
-		return -1;
-	}
-
-	lx_restore_regs(info, saved_regs);
-	kfree(saved_regs);
-	saved_regs = NULL;
+	lx_restore_regs(info, &saved_regs);
 	return 0;
 }

@@ -823,10 +823,10 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 
 	/* Turn everything on */
 
-	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 	writel(regs->dc.r.gcfg, par->dc_regs + 0x04);
 	writel((u32) regs->vp.r.vcfg, par->df_regs + 0x00);
 	writel((u32) regs->vp.r.dcfg, par->df_regs + 0x08);
+	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 }
 
 int lx_shutdown(struct fb_info *info)

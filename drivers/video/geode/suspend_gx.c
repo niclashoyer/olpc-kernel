@@ -224,10 +224,10 @@ void gx_restore_regs(struct fb_info *info, struct geoderegs *regs)
        	
 	/* Turn everything on */
 
-	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 	writel(regs->dc.r.gcfg, par->dc_regs + 0x04);
 	writel((u32) regs->vp.r.vcfg, par->vid_regs + 0x00);
 	writel((u32) regs->vp.r.dcfg, par->vid_regs + 0x08);
+	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 }
 
 

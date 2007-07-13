@@ -400,7 +400,7 @@ int gxfb_powerup(struct fb_info *info)
 		/* power up the panel if it needs it; we don't always power it down */
 		if (!(val & 0x09)) {
 			writel(gx_saved_regs.fp.r.pm, par->vid_regs + GX_FP_PM);
-			msleep(64);
+			mdelay(64);
 		}
 	}
 

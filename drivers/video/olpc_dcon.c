@@ -197,30 +197,37 @@ static void dcon_source_switch(struct work_struct *work)
 	switch (source) {
 	case DCON_SOURCE_CPU:
 
-		/* FIXME:  Set the task uninterruptable for this bit? */
-		/* Prepare to turn on the graphics engine */
+		/* Enable the scanline interrupt bit */
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT))
+			printk(KERN_ERR "olpc-dcon:  couldn't enable scanline interrupt!\n");
+		else {
+			/* Wait up to one second for the scanline interrupt */
+			wait_event_timeout(dcon_wait_queue, dcon_switched == 1, HZ);
+		}
 
+		if (!dcon_switched)
+			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
+
+		/*
+		 * Ideally we'd like to disable interrupts here so that the
+		 * fb_powerup and DCON turn on happen at a known time value;
+		 * however, we can't do that right now with fb_set_suspend
+		 * messing with semaphores.
+		 *
+		 * For now, we just hope..
+		 */
 		if (fb_powerup(fbinfo)) {
 			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
 			dcon_pending = DCON_SOURCE_DCON;
 			return;
 		}
 
-		/* Enable the scanline interrupt bit */
-		if (dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT))
-			printk(KERN_ERR "olpc-dcon:  couldn't enable scanline interrupt!\n");
-		else {
-			/* Wait up to one second for the mode to change */
-			wait_event_timeout(dcon_wait_queue, dcon_switched == 1, HZ);
-			/* Turn off the scanline interrupt */
-			if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
-				printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
-		}
-
-		if (!dcon_switched)
-			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
-
+		/* And turn off the DCON */
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+
+		/* Turn off the scanline interrupt */
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
+			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;

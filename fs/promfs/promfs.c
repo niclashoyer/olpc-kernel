@@ -73,19 +73,8 @@ static ssize_t promfs_read_file(struct file *file, char __user *data,
 		size_t len, loff_t *ppos)
 {
 	struct property *prop = (struct property *) file->private_data;
-	char *str;
-	ssize_t ret;
-
-	str = kmalloc(prop->length + 1, GFP_KERNEL);
-	if (!str)
-		return -ENOMEM;
-	memcpy(str, prop->value, prop->length);
-	str[prop->length - 1] = '\n';
-	str[prop->length] = '\0';
-	ret = simple_read_from_buffer(data, len, ppos, str, prop->length + 1);
-	kfree(str);
-
-	return ret;
+	return simple_read_from_buffer(data, len, ppos, prop->value,
+			prop->length);
 }
 
 static ssize_t promfs_write_file(struct file *file, char const __user *buf,

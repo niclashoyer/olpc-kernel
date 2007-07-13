@@ -192,7 +192,7 @@ int unshare_nsproxy_namespaces(unsigned long unshare_flags,
 
 	vxdprintk(VXD_CBIT(space, 4),
 		"unshare_nsproxy_namespaces(0x%08lx,[%p])",
-		unshare_flags, old_ns);
+		unshare_flags, current->nsproxy);
 
 	if (!(unshare_flags & (CLONE_NEWNS | CLONE_NEWUTS | CLONE_NEWIPC)))
 		return 0;

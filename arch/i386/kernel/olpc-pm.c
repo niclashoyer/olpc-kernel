@@ -98,6 +98,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 	do {
 		ret = olpc_ec_cmd(0x84, NULL, 0, &data, 1);
 		if (!ret) {
+printk(KERN_WARNING "olpm-pm:  SCI 0x%x received\n", data);
 			switch (data) {
 			case EC_SCI_SRC_EMPTY:
 			case EC_SCI_SRC_GAME:

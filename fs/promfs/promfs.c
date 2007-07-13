@@ -202,6 +202,9 @@ void promfs_populate(struct super_block *sb, struct dentry *root,
 	struct device_node *child;
 	struct property *prop;
 
+	if (!node)
+		return;
+
 	for (child = node->child; child; child = child->sibling) {
 		dentry = promfs_create_dir(sb, root, child->path_component_name);
 		promfs_populate(sb, dentry, child);

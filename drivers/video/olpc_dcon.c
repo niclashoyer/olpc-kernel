@@ -61,6 +61,9 @@ static struct fb_info *fbinfo;
 /* Current source, initialized at probe time */
 static int dcon_source;
 
+/* Desired source */
+static int dcon_pending;
+
 /* Current output type */
 static int dcon_output = DCON_OUTPUT_COLOR;
 
@@ -181,26 +184,26 @@ static void dcon_sleep(int state)
 
 /* Set the source of the display (CPU or DCON) */
 
-static int dcon_set_source(int arg)
+static void dcon_source_switch(struct work_struct *work)
 {
-	int ret = 0;
 	DECLARE_WAITQUEUE(wait, current);
+	int source = dcon_pending;
 
-	if (dcon_source == arg)
-		return 0;
+	if (dcon_source == source)
+		return;
 
 	dcon_switched = 0;
 
-	switch (arg) {
+	switch (source) {
 	case DCON_SOURCE_CPU:
 
 		/* FIXME:  Set the task uninterruptable for this bit? */
 		/* Prepare to turn on the graphics engine */
 
-		ret = fb_powerup(fbinfo);
-		if (ret) {
+		if (fb_powerup(fbinfo)) {
 			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
-			return ret;
+			dcon_pending = DCON_SOURCE_DCON;
+			return;
 		}
 
 		/* Enable the scanline interrupt bit */
@@ -247,12 +250,35 @@ static int dcon_set_source(int arg)
 		break;
 	}
 	default:
-		return -EINVAL;
+		BUG();
 	}
 
-	dcon_source = arg;
-	return 0;
+	dcon_source = source;
+}
 
+static DECLARE_WORK(dcon_work, dcon_source_switch);
+
+static int dcon_set_source(int arg)
+{
+	if (arg != DCON_SOURCE_CPU && arg != DCON_SOURCE_DCON)
+		return -EINVAL;
+
+	if (dcon_pending == arg)
+		return 0;
+
+	dcon_pending = arg;
+	if ((dcon_source != arg) && !work_pending(&dcon_work))
+		schedule_work(&dcon_work);
+
+	return 0;
+}
+
+static int dcon_set_source_sync(int arg)
+{
+	int ret = dcon_set_source(arg);
+	if (!ret)
+		flush_scheduled_work();
+	return ret;
 }
 
 static int dconbl_set(struct backlight_device *dev) {
@@ -506,6 +532,7 @@ static int dcon_request_irq(void)
 	dcon_source = inl(gpio_base + GPIOx_OUT_VAL) & (1<<11)
 		? DCON_SOURCE_CPU
 		: DCON_SOURCE_DCON;
+	dcon_pending = dcon_source;
 
 	return 0;
 }
@@ -704,6 +731,7 @@ static int dcon_detach(struct i2c_client *client)
 
 	if (dcon_device != NULL)
 		platform_device_unregister(dcon_device);
+	cancel_work_sync(&dcon_work);
 
 	return rc;
 }
@@ -716,7 +744,7 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 		return 0;
 
 	/* Set up the DCON to have the source */
-	return dcon_set_source(DCON_SOURCE_DCON);
+	return dcon_set_source_sync(DCON_SOURCE_DCON);
 }
 
 static int dcon_resume(struct i2c_client *client)

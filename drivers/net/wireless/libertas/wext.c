@@ -157,7 +157,7 @@ static struct chan_freq_power *find_cfp_by_band_and_freq(wlan_adapter * adapter,
  *  @option 			Radio Option
  *  @return 	   		0 --success, otherwise fail
  */
-int wlan_radio_ioctl(wlan_private * priv, u8 option)
+static int wlan_radio_ioctl(wlan_private * priv, u8 option)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
@@ -608,7 +608,7 @@ static inline void sort_channels(struct iw_freq *freq, int num)
    Adhoc 	A+B(12)		A(8)	B(4)	B(4)
 
 	non-MULTI_BANDS:
-		   		 	b	b/g
+					b	b/g
    Infra 	     		    	B(4)	G(12)
    Adhoc 	      		    	B(4)	B(4)
  */
@@ -998,7 +998,7 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	priv->wstats.discard.misc = le16_to_cpu(adapter->logmsg.ackfailure);
 
 	/* Calculate quality */
-	priv->wstats.qual.qual = max(quality, (u32)100);
+	priv->wstats.qual.qual = min_t(u8, quality, 100);
 	priv->wstats.qual.updated = IW_QUAL_ALL_UPDATED | IW_QUAL_DBM;
 	stats_valid = 1;
 
@@ -1699,7 +1699,7 @@ static int wlan_set_encodeext(struct net_device *dev,
 		}
 
 		disable_wep (assoc_req);
- 	}
+	}
 
 out:
 	if (ret == 0) {

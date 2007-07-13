@@ -39,7 +39,7 @@
 
 #endif
 
-#define DC_PAL_SIZE 0x104
+#define DC_PAL_SIZE 0x105
 
 struct geoderegs {
 
@@ -236,7 +236,7 @@ struct geoderegs {
 	} fp;
 
 	u32 pal[DC_PAL_SIZE];
-	u32 gamma[255];
+	u32 gamma[256];
 };
 
 #endif

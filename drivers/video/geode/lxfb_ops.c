@@ -578,7 +578,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 	return 0;
 }
 
-static struct geoderegs *saved_regs;
+static struct geoderegs saved_regs;
 
 static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 {
@@ -608,7 +608,7 @@ static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 	
 	writel(0, par->df_regs + 0x38);
 
-	for(i = 0; i < 0xFF; i++)
+	for(i = 0; i <= 0xFF; i++)
 		regs->gamma[i] = readl(par->df_regs + 0x40);
 }
 
@@ -752,7 +752,7 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 
 	writel(0, par->df_regs + 0x38);
 
-	for(i = 0; i < 0xFF; i++)
+	for(i = 0; i <= 0xFF; i++)
 		writel((u32) regs->gamma[i], par->df_regs + 0x40);
 
 	/* Don't enable video yet */
@@ -823,36 +823,39 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 
 	/* Turn everything on */
 
-	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 	writel(regs->dc.r.gcfg, par->dc_regs + 0x04);
 	writel((u32) regs->vp.r.vcfg, par->df_regs + 0x00);
 	writel((u32) regs->vp.r.dcfg, par->df_regs + 0x08);
+	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
 }
+
+static int lx_power_on = 1;
 
 int lx_shutdown(struct fb_info *info)
 {
-	if (!saved_regs) {
-		saved_regs = (struct geoderegs *)
-			kmalloc(sizeof(struct geoderegs), GFP_KERNEL);
+	struct lxfb_par *par = info->par;
 
-		if (!saved_regs)
-			return -1;
-	}
+	if (lx_power_on == 0)
+		return 0;
 
-	lx_save_regs(info, saved_regs);
+	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
+	lx_save_regs(info, &saved_regs);
 	lx_graphics_disable(info);
+
+	lx_power_on = 0;
 	return 0;
 }
 
 int lx_powerup(struct fb_info *info)
 {
-	if (!saved_regs) {
-		printk(KERN_ERR "lxfb:  Saved regs not available.\n");
-		return -1;
-	}
+	struct lxfb_par *par = info->par;
 
-	lx_restore_regs(info, saved_regs);
-	kfree(saved_regs);
-	saved_regs = NULL;
+	if (lx_power_on == 1)
+		return 0;
+
+	lx_restore_regs(info, &saved_regs);
+	writel(0, par->dc_regs + DC_UNLOCK);
+
+	lx_power_on = 1;
 	return 0;
 }

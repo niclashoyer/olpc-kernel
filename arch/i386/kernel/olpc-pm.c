@@ -11,6 +11,9 @@
 #include <linux/input.h>
 #include <linux/suspend.h>
 #include <linux/bootmem.h>
+#include <linux/platform_device.h>
+#include <linux/rtc.h>
+#include <linux/mc146818rtc.h>
 #include <asm/io.h>
 
 #include <asm/olpc.h>
@@ -28,6 +31,9 @@
 
 #define CS5536_PM_PWRBTN (1 << 8)
 #define CS5536_PM_RTC    (1 << 10)
+
+#define GPIO_WAKEUP_EC (1 << 31)
+#define GPIO_WAKEUP_LID (1 << 30)
 
 #define PM_MODE_NORMAL 0
 #define PM_MODE_TEST   1
@@ -47,10 +53,23 @@ static int sci_irq;
 static int olpc_lid_flag;
 
 static struct input_dev *pm_inputdev;
+static struct input_dev *lid_inputdev;
+static struct input_dev *ebook_inputdev;
 static struct pm_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 static int ebook_state = -1;
+static u16 olpc_wakeup_mask = 0;
+
+struct platform_device olpc_powerbutton_dev = {
+	.name = "powerbutton",
+	.id = -1,
+};
+
+struct platform_device olpc_lid_dev = {
+	.name = "lid",
+	.id = -1,
+};
 
 static void __init init_ebook_state(void)
 {
@@ -61,13 +80,19 @@ static void __init init_ebook_state(void)
 	ebook_state &= 1;
 
 	/* the input layer needs to know what value to default to as well */
-	input_report_switch(pm_inputdev, SW_TABLET_MODE, ebook_state);
-	input_sync(pm_inputdev);
+	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
+	input_sync(ebook_inputdev);
 }
 
-static void process_sci_queue(int propagate_events)
+static void (*battery_callback)(unsigned long);
+static DEFINE_SPINLOCK(battery_callback_lock);
+
+/* propagate_events is non-NULL if run from workqueue,
+   NULL when called at init time to flush SCI queue */
+static void process_sci_queue(struct work_struct *propagate_events)
 {
 	unsigned char data = 0;
+	unsigned char battery_events = 0;
 	int ret;
 
 	do {
@@ -76,20 +101,22 @@ static void process_sci_queue(int propagate_events)
 			switch (data) {
 			case EC_SCI_SRC_EMPTY:
 			case EC_SCI_SRC_GAME:
-			case EC_SCI_SRC_BATSOC:
-			case EC_SCI_SRC_BATTERY:
 			case EC_SCI_SRC_WLAN:
 				/* we ignore these for now */
 				break;
 			case EC_SCI_SRC_BATERR:
 				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
+			case EC_SCI_SRC_BATSOC:
+			case EC_SCI_SRC_BATTERY:
+			case EC_SCI_SRC_ACPWR:
+				battery_events |= data;
 				break;
 			case EC_SCI_SRC_EBOOK:
 				ebook_state = !ebook_state;
 				if (propagate_events) {
-					input_report_switch(pm_inputdev,
+					input_report_switch(ebook_inputdev,
 						SW_TABLET_MODE, ebook_state);
-					input_sync(pm_inputdev);
+					input_sync(ebook_inputdev);
 				}
 				break;
 			default:
@@ -98,9 +125,44 @@ static void process_sci_queue(int propagate_events)
 		}
 	} while (data && !ret);
 
+	if (battery_events && battery_callback && propagate_events) {
+		void (*cbk)(unsigned long);
+		
+		/* Older EC versions didn't distinguish between AC and battery
+		   events */
+		if (olpc_platform_info.ecver < 0x45)
+			battery_events = EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR;
+
+		spin_lock(&battery_callback_lock);
+		cbk = battery_callback;
+		spin_unlock(&battery_callback_lock);
+
+		cbk(battery_events);
+	}
+
 	if (ret)
 		printk(KERN_WARNING "Failed to clear SCI queue!\n");
 }
+
+static DECLARE_WORK(sci_work, process_sci_queue);
+
+void olpc_register_battery_callback(void (*f)(unsigned long))
+{
+	spin_lock(&battery_callback_lock);
+	battery_callback = f;
+	spin_unlock(&battery_callback_lock);
+}
+EXPORT_SYMBOL_GPL(olpc_register_battery_callback);
+
+void olpc_deregister_battery_callback(void)
+{
+	spin_lock(&battery_callback_lock);
+	battery_callback = NULL;
+	spin_unlock(&battery_callback_lock);
+	cancel_work_sync(&sci_work);
+}
+EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
+
 
 static int olpc_pm_interrupt(int irq, void *id)
 {
@@ -122,12 +184,12 @@ static int olpc_pm_interrupt(int irq, void *id)
 		input_sync(pm_inputdev);
 	}
 
-	if (gpe & (1 << 31)) {
-		process_sci_queue(1);
+	if (gpe & GPIO_WAKEUP_EC) {
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
+		schedule_work(&sci_work);
 	}
 
-	if (gpe & ( 1 << 30)) {
+	if (gpe & GPIO_WAKEUP_LID) {
 		/* Disable events */
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 			
@@ -147,8 +209,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 		 * value of olpc_lid_flag
 		 */
 
-		input_report_switch(pm_inputdev, SW_LID, olpc_lid_flag);
-		input_sync(pm_inputdev);
+		input_report_switch(lid_inputdev, SW_LID, olpc_lid_flag);
+		input_sync(lid_inputdev);
 
 		/* Swap the status */
 		olpc_lid_flag = !olpc_lid_flag;
@@ -189,6 +251,7 @@ static u64 mfgpt_irq_msr, mfgpt_nr_msr;
 void olpc_fixup_wakeup(void)
 {
 	u32 base = geode_gpio_base();
+	int i;
 
 	/* This clears any pending events from the status register -
 	 * the firmware also does this, but its possible that it tries
@@ -215,6 +278,11 @@ void olpc_fixup_wakeup(void)
 	/* Resture the MFGPT MSRs */
 	wrmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
 	wrmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
+	
+	for (i=0;i<2;i++) {
+		/* tell the wireless module to restart USB communication */
+		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
+	}
 }
 
 void olpc_fixup_sleep(void)
@@ -247,6 +315,19 @@ void olpc_fixup_sleep(void)
 	/* Save the MFGPT MSRs */
 	rdmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
 	rdmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
+
+	if (device_may_wakeup(&olpc_powerbutton_dev.dev))
+		olpc_wakeup_mask |= CS5536_PM_PWRBTN;
+	else
+		olpc_wakeup_mask &= ~(CS5536_PM_PWRBTN);
+
+	if (device_may_wakeup(&olpc_lid_dev.dev)) {
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		gpio_wake_events |= GPIO_WAKEUP_LID;
+	} else {
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
+	}
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)
@@ -257,8 +338,8 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 
 	olpc_fixup_sleep();
 
-	/* Set the GPIO wakeup bits  - only the EC */
-	outl(1 << 31, acpi_base + PM_GPE0_EN);
+	/* Set the GPIO wakeup bits */
+	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 
         /* Save CPU state */
@@ -282,7 +363,7 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 
 	/* FIXME:  Set any other SCI events that we might want here */
 
-	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
+	outl((olpc_wakeup_mask << 16) | 0xFFFF, acpi_base + PM1_STS);
 
 	/* If we are in test mode, then just return (simulate a successful
 	   suspend/resume).  Otherwise, if we are doing the real thing,
@@ -427,6 +508,73 @@ static struct attribute_group olpc_attrs = {
 	.attrs = olpc_attributes,
 };
 
+static int __init alloc_inputdevs(void)
+{
+	int ret = -ENOMEM;
+
+	pm_inputdev = input_allocate_device();
+	if (!pm_inputdev)
+		goto err;
+
+	pm_inputdev->name = "OLPC PM";
+	pm_inputdev->phys = "olpc_pm/input0";
+	set_bit(EV_KEY, pm_inputdev->evbit);
+	set_bit(KEY_POWER, pm_inputdev->keybit);
+
+	ret = input_register_device(pm_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register PM input device: %d\n", ret);
+		goto err;
+	}
+
+	lid_inputdev = input_allocate_device();
+	if (!lid_inputdev)
+		goto err;
+
+	lid_inputdev->name = "OLPC lid switch";
+	lid_inputdev->phys = "olpc_pm/input1";
+	set_bit(EV_SW, lid_inputdev->evbit);
+	set_bit(SW_LID, lid_inputdev->swbit);
+
+	ret = input_register_device(lid_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register lid input device: %d\n", ret);
+		goto err;
+	}
+
+	ebook_inputdev = input_allocate_device();
+	if (!ebook_inputdev)
+		goto err;
+
+	ebook_inputdev->name = "OLPC ebook switch";
+	ebook_inputdev->phys = "olpc_pm/input2";
+	set_bit(EV_SW, ebook_inputdev->evbit);
+	set_bit(SW_TABLET_MODE, ebook_inputdev->swbit);
+
+	ret = input_register_device(ebook_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register ebook input device: %d\n", ret);
+		goto err;
+	}
+
+	return ret;
+err:
+	if (ebook_inputdev) {
+		input_unregister_device(ebook_inputdev);
+		ebook_inputdev = NULL;
+	}
+	if (lid_inputdev) {
+		input_unregister_device(lid_inputdev);
+		lid_inputdev = NULL;
+	}
+	if (pm_inputdev) {
+		input_unregister_device(pm_inputdev);
+		pm_inputdev = NULL;
+	}
+
+	return ret;
+}
+
 static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
@@ -441,10 +589,9 @@ static int __init olpc_pm_init(void)
 	if (!acpi_base || !pms_base)
 	  return -ENODEV;
 
-	pm_inputdev = input_allocate_device();
-
-	if (!pm_inputdev)
-		return -ENOMEM;
+	ret = alloc_inputdevs();
+	if (ret)
+		return ret;
 
 	rdmsr(0x51400020, lo, hi);
 	sci_irq = (lo >> 20) & 15;
@@ -466,24 +613,6 @@ static int __init olpc_pm_init(void)
 	/* Lock, enable failsafe, 4 seconds */
 	outl(0xc001f400, pms_base + PM_FSD);
 
-
-	pm_inputdev->name = "Geode PM";
-	pm_inputdev->phys = "geode_pmc/input0";
-
-	set_bit(EV_KEY, pm_inputdev->evbit);
-	set_bit(EV_SW, pm_inputdev->evbit);
-
-	set_bit(KEY_POWER, pm_inputdev->keybit);
-	set_bit(SW_LID, pm_inputdev->swbit);
-	set_bit(SW_TABLET_MODE, pm_inputdev->swbit);
-
-	ret = input_register_device(pm_inputdev);
-	if (ret < 0) {
-		printk(KERN_ERR "Unable to register OLPC PM input device: %d\n",
-		       ret);
-		return ret;
-	}
-
 	/* Here we set up the SCI events we're interested in during
 	 * real-time.  We have no sleep button, and the RTC doesn't make
 	 * sense, so set up the power button
@@ -492,7 +621,7 @@ static int __init olpc_pm_init(void)
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
 	if (olpc_get_rev() >= OLPC_REV_B2) {
-		gpio_wake_events |= (1 << 30);
+		gpio_wake_events |= GPIO_WAKEUP_LID;
 
 		/* Get the current value of the GPIO, and set up the edges */
 		olpc_lid_flag = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
@@ -510,8 +639,7 @@ static int __init olpc_pm_init(void)
 
 	/* Set up the EC SCI */
 
-	gpio_wake_events |= (1 << 31);
-
+	gpio_wake_events |= GPIO_WAKEUP_EC;
 
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
@@ -549,6 +677,64 @@ static int __init olpc_pm_init(void)
 	return 0;
 }
 
+
+#if defined (CONFIG_RTC_DRV_CMOS) || defined (CONFIG_RTC_DRV_CMOS_MODULE)
+struct resource rtc_platform_resource[2] = {
+	{
+		.flags		= IORESOURCE_IO,
+		.start		= RTC_PORT(0),
+		.end		= RTC_PORT(0) + RTC_IO_EXTENT
+	},
+	{
+		.flags = IORESOURCE_IRQ,
+		.start = 8,
+		.end = 8,
+	},
+};
+
+
+static void rtc_wake_on(struct device *dev)
+{
+	olpc_wakeup_mask |= CS5536_PM_RTC;
+}
+
+static void rtc_wake_off(struct device *dev)
+{
+	olpc_wakeup_mask &= ~(CS5536_PM_RTC);
+}
+
+static struct cmos_rtc_board_info rtc_info = {
+	.rtc_day_alarm = 0,
+	.rtc_mon_alarm = 0,
+	.rtc_century = 0,
+	.wake_on = rtc_wake_on,
+	.wake_off = rtc_wake_off,
+};
+
+struct platform_device olpc_rtc_device = {
+	.name = "rtc_cmos",
+	.id = -1,
+	.num_resources = ARRAY_SIZE(rtc_platform_resource),
+	.dev.platform_data = &rtc_info,
+	.resource = rtc_platform_resource,
+};
+
+static int __init olpc_platform_init(void)
+{
+	(void)platform_device_register(&olpc_rtc_device);
+	device_init_wakeup(&olpc_rtc_device.dev, 1);
+
+	(void)platform_device_register(&olpc_powerbutton_dev);
+	device_init_wakeup(&olpc_powerbutton_dev.dev, 1);
+
+	(void)platform_device_register(&olpc_lid_dev);
+	device_init_wakeup(&olpc_lid_dev.dev, 1);
+
+	return 0;
+}
+arch_initcall(olpc_platform_init);
+#endif /* CONFIG_RTC_DRV_CMOS */
+
 static void olpc_pm_exit(void)
 {
 	/* Clear any pending events, and disable them */
@@ -556,6 +742,8 @@ static void olpc_pm_exit(void)
 
 	free_irq(sci_irq, &acpi_base);
 	input_unregister_device(pm_inputdev);
+	input_unregister_device(lid_inputdev);
+	input_unregister_device(ebook_inputdev);
 }
 
 static struct pm_ops olpc_pm_ops = {

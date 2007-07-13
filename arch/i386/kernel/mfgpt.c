@@ -57,6 +57,21 @@ static struct mfgpt_timer_t {
 #define MFGPT_HZ  (32000 / MFGPT_DIVISOR)
 #define MFGPT_PERIODIC (MFGPT_HZ / HZ)
 
+#ifdef CONFIG_GEODE_MFGPT_TIMER
+static int __init mfgpt_timer_setup(void);
+#else
+#define mfgpt_timer_setup() (0)
+#endif
+
+/* Allow for disabling of MFGPTs */
+static int disable = 0;
+static int __init mfgpt_disable(char *s)
+{
+	disable = 1;
+	return 1;
+}
+__setup("nomfgpt", mfgpt_disable);
+
 /*
  * Check whether any MFGPTs are available for the kernel to use.  In most
  * cases, firmware that uses AMD's VSA code will claim all timers during
@@ -69,6 +84,11 @@ int __init geode_mfgpt_detect(void)
 	int count = 0, i;
 	u16 val;
 
+	if (disable) {
+		printk(KERN_INFO "geode-mfgpt:  Skipping MFGPT setup\n");
+		return 0;
+	}
+
 	for (i = 0; i < MFGPT_MAX_TIMERS; i++) {
 		val = geode_mfgpt_read(i, MFGPT_REG_SETUP);
 		if (!(val & MFGPT_SETUP_SETUP)) {
@@ -77,9 +97,11 @@ int __init geode_mfgpt_detect(void)
 		}
 	}
 
+	/* set up clock event device, if desired */
+	i = mfgpt_timer_setup();
+
 	return count;
 }
-EXPORT_SYMBOL(geode_mfgpt_detect);
 
 int geode_mfgpt_toggle_event(int timer, int cmp, int event, int enable)
 {
@@ -199,12 +221,12 @@ static unsigned int mfgpt_tick_mode = CLOCK_EVT_MODE_SHUTDOWN;
 static u16 mfgpt_event_clock;
 
 static int irq = 7;
-module_param(irq, int, 0);
-MODULE_PARM_DESC(irq, "Choose the IRQ for the tick (default 7)");
-
-static int disable = 0;
-module_param(disable, int, 0);
-MODULE_PARM_DESC(disable, "Disable the use of MFGPT timers (default 0)");
+static int __init mfgpt_setup(char *str)
+{
+	get_option(&str, &irq);
+	return 1;
+}
+__setup("mfgpt_irq=", mfgpt_setup);
 
 static inline void mfgpt_disable_timer(u16 clock)
 {
@@ -287,11 +309,6 @@ static int __init mfgpt_timer_setup(void)
 	int timer, ret;
 	u16 val;
 
-	if (disable) {
-		printk(KERN_INFO "mfgpt-timer:  Skipping MFGPT setup\n");
-		return 0;
-	}
-
 	timer = geode_mfgpt_alloc_timer(MFGPT_TIMER_ANY, MFGPT_DOMAIN_WORKING, THIS_MODULE);
 	if (timer < 0) {
 		printk(KERN_ERR "mfgpt-timer:  Could not allocate a MFPGT timer\n");
@@ -333,11 +350,5 @@ err:
 	printk(KERN_ERR "mfgpt-timer:  Unable to set up the MFGPT clock source\n");
 	return -EIO;
 }
-
-arch_initcall(mfgpt_timer_setup);
-
-MODULE_AUTHOR("Advanced Micro Devices, Inc");
-MODULE_DESCRIPTION("Geode MFGPT clock event source");
-MODULE_LICENSE("GPL");
 
 #endif

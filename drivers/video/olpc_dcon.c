@@ -32,7 +32,7 @@
 
 /* Module definitions */
 
-static int resumeline = 905;
+static int resumeline = 898;
 module_param(resumeline, int, 0444);
 
 static int noinit;
@@ -60,6 +60,9 @@ static struct fb_info *fbinfo;
 
 /* Current source, initialized at probe time */
 static int dcon_source;
+
+/* Desired source */
+static int dcon_pending;
 
 /* Current output type */
 static int dcon_output = DCON_OUTPUT_COLOR;
@@ -181,43 +184,50 @@ static void dcon_sleep(int state)
 
 /* Set the source of the display (CPU or DCON) */
 
-static int dcon_set_source(int arg)
+static void dcon_source_switch(struct work_struct *work)
 {
-	int ret = 0;
 	DECLARE_WAITQUEUE(wait, current);
+	int source = dcon_pending;
 
-	if (dcon_source == arg)
-		return 0;
+	if (dcon_source == source)
+		return;
 
 	dcon_switched = 0;
 
-	switch (arg) {
+	switch (source) {
 	case DCON_SOURCE_CPU:
-
-		/* FIXME:  Set the task uninterruptable for this bit? */
-		/* Prepare to turn on the graphics engine */
-
-		ret = fb_powerup(fbinfo);
-		if (ret) {
-			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
-			return ret;
-		}
 
 		/* Enable the scanline interrupt bit */
 		if (dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT))
 			printk(KERN_ERR "olpc-dcon:  couldn't enable scanline interrupt!\n");
 		else {
-			/* Wait up to one second for the mode to change */
+			/* Wait up to one second for the scanline interrupt */
 			wait_event_timeout(dcon_wait_queue, dcon_switched == 1, HZ);
-			/* Turn off the scanline interrupt */
-			if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
-				printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
 		}
 
 		if (!dcon_switched)
 			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
 
+		/*
+		 * Ideally we'd like to disable interrupts here so that the
+		 * fb_powerup and DCON turn on happen at a known time value;
+		 * however, we can't do that right now with fb_set_suspend
+		 * messing with semaphores.
+		 *
+		 * For now, we just hope..
+		 */
+		if (fb_powerup(fbinfo)) {
+			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
+			dcon_pending = DCON_SOURCE_DCON;
+			return;
+		}
+
+		/* And turn off the DCON */
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+
+		/* Turn off the scanline interrupt */
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
+			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;
@@ -247,12 +257,35 @@ static int dcon_set_source(int arg)
 		break;
 	}
 	default:
-		return -EINVAL;
+		BUG();
 	}
 
-	dcon_source = arg;
-	return 0;
+	dcon_source = source;
+}
 
+static DECLARE_WORK(dcon_work, dcon_source_switch);
+
+static int dcon_set_source(int arg)
+{
+	if (arg != DCON_SOURCE_CPU && arg != DCON_SOURCE_DCON)
+		return -EINVAL;
+
+	if (dcon_pending == arg)
+		return 0;
+
+	dcon_pending = arg;
+	if ((dcon_source != arg) && !work_pending(&dcon_work))
+		schedule_work(&dcon_work);
+
+	return 0;
+}
+
+static int dcon_set_source_sync(int arg)
+{
+	int ret = dcon_set_source(arg);
+	if (!ret)
+		flush_scheduled_work();
+	return ret;
 }
 
 static int dconbl_set(struct backlight_device *dev) {
@@ -299,6 +332,12 @@ static ssize_t dcon_output_show(struct device *dev,
 	struct device_attribute *attr, char *buf)
 {
 	return sprintf(buf, "%d\n", dcon_output);
+}
+
+static ssize_t dcon_resumeline_show(struct device *dev,
+	struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", resumeline);
 }
 
 static int _strtoul(const char *buf, int len, unsigned int *val)
@@ -366,6 +405,22 @@ static ssize_t dcon_freeze_store(struct device *dev,
 	return rc;
 }
 
+static ssize_t dcon_resumeline_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t count)
+{
+	int rl;
+	int rc = -EINVAL;
+
+	if (_strtoul(buf, count, &rl))
+		return rc;
+
+	resumeline = rl;
+	dcon_write(DCON_REG_SCAN_INT, resumeline);
+	rc = count;
+
+	return rc;
+}
+
 static ssize_t dcon_sleep_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
@@ -384,6 +439,7 @@ static struct device_attribute dcon_device_files[] = {
 	__ATTR(source, 0644, dcon_source_show, dcon_source_store),
 	__ATTR(freeze, 0644, dcon_freeze_show, dcon_freeze_store),
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
+	__ATTR(resumeline, 0644, dcon_resumeline_show, dcon_resumeline_store),
 };
 
 static struct backlight_ops dcon_bl_ops = {
@@ -483,6 +539,7 @@ static int dcon_request_irq(void)
 	dcon_source = inl(gpio_base + GPIOx_OUT_VAL) & (1<<11)
 		? DCON_SOURCE_CPU
 		: DCON_SOURCE_DCON;
+	dcon_pending = dcon_source;
 
 	return 0;
 }
@@ -681,6 +738,7 @@ static int dcon_detach(struct i2c_client *client)
 
 	if (dcon_device != NULL)
 		platform_device_unregister(dcon_device);
+	cancel_work_sync(&dcon_work);
 
 	return rc;
 }
@@ -693,7 +751,7 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 		return 0;
 
 	/* Set up the DCON to have the source */
-	return dcon_set_source(DCON_SOURCE_DCON);
+	return dcon_set_source_sync(DCON_SOURCE_DCON);
 }
 
 static int dcon_resume(struct i2c_client *client)

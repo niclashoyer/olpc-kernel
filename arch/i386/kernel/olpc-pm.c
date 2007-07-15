@@ -180,6 +180,7 @@ static int olpc_pm_interrupt(int irq, void *id)
 	if (sts & CS5536_PM_PWRBTN) {
 		input_report_key(pm_inputdev, KEY_POWER, 1);
 		input_sync(pm_inputdev);
+printk(KERN_WARNING "olpm-pm:  PM_PWRBTN event received\n");
 		/* Do we need to delay this (and hence schedule_work)? */
 		input_report_key(pm_inputdev, KEY_POWER, 0);
 		input_sync(pm_inputdev);

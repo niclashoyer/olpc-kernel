@@ -59,7 +59,7 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-static unsigned int wait_on_ibf(unsigned int port, int desired)
+static unsigned int wait_on_ibf(unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
@@ -69,13 +69,13 @@ static unsigned int wait_on_ibf(unsigned int port, int desired)
 		state = ibf_status(port);
 
 		if (timeo && !(timeo % 5000))
-			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting...\n", __func__, timeo/1000);
+			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting for cmd 0x%x...\n", __func__, timeo/1000, cmd);
 	}
 
 	return timeo >= EC_TIMEOUT ? timeo : 0 /*!(state == desired)*/;
 }
 
-static unsigned int wait_on_obf(unsigned int port, int desired)
+static unsigned int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
@@ -85,7 +85,7 @@ static unsigned int wait_on_obf(unsigned int port, int desired)
 		state = obf_status(port);
 
 		if (timeo && !(timeo % 5000))
-			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting...\n", __func__, timeo/1000);
+			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting for cmd 0x%x...\n", __func__, timeo/1000, cmd);
 
 	}
 
@@ -102,14 +102,14 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	spin_lock_irqsave(&ec_lock, flags);
 
-	if ((x = wait_on_ibf(0x6c, 0))) {
+	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 		printk(KERN_ERR "Timeout waiting for EC to quiesce (%lu ms) during cmd 0x%x!\n", x, cmd);
 	/*	goto err; */
 	}
 
 	outb(cmd, 0x6c);
 
-	if ((x = wait_on_ibf(0x6c, 0))) {
+	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 		printk(KERN_ERR "Timeout waiting for EC to read command (%lu ms) during cmd 0x%x!\n", x, cmd);
 		/* goto err; */
 	}
@@ -117,7 +117,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	if (inbuf && inlen) {
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if ((x = wait_on_ibf(0x6c, 0))) {
+			if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 				printk(KERN_ERR "Timeout waiting for EC accept data (%lu ms) during cmd 0x%x!\n", x, cmd);
 /*				goto err; */
 			}
@@ -128,7 +128,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		/* read data from EC */
 		for (i = 0; i < outlen; i++) {
 			unsigned long x;
-			if ((x = wait_on_obf(0x6c, 1))) {
+			if ((x = wait_on_obf(0x6c, 1, cmd))) {
 				printk(KERN_ERR "Timeout waiting for EC to provide data (%lu ms) during cmd 0x%x!\n", x, cmd);
 				/*goto err;*/
 			}

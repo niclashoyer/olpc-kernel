@@ -32,19 +32,6 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
 
 static DEFINE_SPINLOCK(ec_lock);
 
-int lock_ec(void)
-{
-	spin_lock(&ec_lock);
-	return 0;
-}
-EXPORT_SYMBOL_GPL(lock_ec);
-
-void unlock_ec(void)
-{
-	spin_unlock(&ec_lock);
-}
-EXPORT_SYMBOL_GPL(unlock_ec);
-
 /*
  * These *bf_status functions return whether the buffers are full or not.
  */
@@ -142,44 +129,6 @@ err:
 	return ret;
 }
 EXPORT_SYMBOL_GPL(olpc_ec_cmd);
-
-unsigned char read_ec_byte(unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	return inb(0x383);
-}
-EXPORT_SYMBOL_GPL(read_ec_byte);
-
-void write_ec_byte(unsigned char datum, unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	outb(datum, 0x383);
-}
-EXPORT_SYMBOL_GPL(write_ec_byte);
-
-unsigned short read_ec_word(unsigned short adr)
-{
-	return (read_ec_byte(adr) << 8) | read_ec_byte(adr + 1);
-}
-EXPORT_SYMBOL_GPL(read_ec_word);
-
-/* This function writes a command, but expects a zero response on success */
-
-int write_ec_command(unsigned char command)
-{
-	int resp = olpc_ec_cmd(command, NULL, 0, NULL, 0);
-
-	if (resp > 0) {
-		printk(KERN_ERR "EC failure %x\n", resp);
-		return -EIO;
-	}
-
-	return resp;
-}
-
-EXPORT_SYMBOL_GPL(write_ec_command);
 
 /*********************************************************************
  *		DCON stuff

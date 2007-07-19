@@ -70,15 +70,6 @@ olpc_get_rev(void)
 
 /* EC functions */
 
-int lock_ec(void);
-void unlock_ec(void);
-
-unsigned char read_ec_byte(unsigned short adr);
-void write_ec_byte(unsigned char datum, unsigned short adr);
-
-unsigned short read_ec_word(unsigned short adr);
-int write_ec_command(unsigned char command);
-
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 

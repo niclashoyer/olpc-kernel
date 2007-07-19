@@ -95,12 +95,6 @@ config LEDS_COBALT
 	help
 	  This option enables support for the front LED on Cobalt Server
 
-config LEDS_OLPC
-	tristate "LED Support for the One Laptop Per Child laptops"
-	depends on LEDS_CLASS && OLPC
-	help
-	  This option enables support for the OLPC machine LEDS.
-
 comment "LED Triggers"
 
 config LEDS_TRIGGERS

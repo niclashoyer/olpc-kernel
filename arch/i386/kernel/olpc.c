@@ -52,7 +52,10 @@ static unsigned int wait_on_ibf(unsigned int port, int desired, unsigned char cm
 	int state = ibf_status(port);
 
 	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
-		mdelay(1);
+		if (in_atomic())
+			mdelay(1);
+		else
+			msleep(1);
 		state = ibf_status(port);
 
 		if (timeo && !(timeo % 5000))
@@ -68,7 +71,10 @@ static unsigned int wait_on_obf(unsigned int port, int desired, unsigned char cm
 	int state = obf_status(port);
 
 	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
-		mdelay(1);
+		if (in_atomic())
+			mdelay(1);
+		else
+			msleep(1);
 		state = obf_status(port);
 
 		if (timeo && !(timeo % 5000))

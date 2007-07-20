@@ -902,9 +902,11 @@ static int i8042_resume(struct platform_device *dev)
 	if (dev->dev.power.power_state.event == PM_EVENT_ON)
 		return 0;
 
+#ifndef CONFIG_OLPC
 	error = i8042_controller_check();
 	if (error)
 		return error;
+#endif
 
 	error = i8042_controller_selftest();
 	if (error)

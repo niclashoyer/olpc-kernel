@@ -58,8 +58,13 @@ static unsigned int wait_on_ibf(unsigned int port, int desired, unsigned char cm
 			msleep(1);
 		state = ibf_status(port);
 
-		if (timeo && !(timeo % 5000))
+		if (timeo && !(timeo % 5000)) {
 			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting for cmd 0x%x...\n", __func__, timeo/1000, cmd);
+			if (timeo > 60000) {
+				printk(KERN_WARNING "Giving up!\n");
+				break;
+			}
+		}
 	}
 
 	return timeo >= EC_TIMEOUT ? timeo : 0 /*!(state == desired)*/;
@@ -77,9 +82,13 @@ static unsigned int wait_on_obf(unsigned int port, int desired, unsigned char cm
 			msleep(1);
 		state = obf_status(port);
 
-		if (timeo && !(timeo % 5000))
+		if (timeo && !(timeo % 5000)) {
 			printk(KERN_WARNING "%s: %d seconds passed and we're still waiting for cmd 0x%x...\n", __func__, timeo/1000, cmd);
-
+			if (timeo > 60000) {
+				printk(KERN_WARNING "Giving up!\n");
+				break;
+			}
+		}
 	}
 
 	return timeo >= EC_TIMEOUT ? timeo : 0 /*!(state == desired)*/;

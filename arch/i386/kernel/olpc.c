@@ -52,10 +52,7 @@ static unsigned int wait_on_ibf(unsigned int port, int desired, unsigned char cm
 	int state = ibf_status(port);
 
 	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
-		if (in_atomic())
-			mdelay(1);
-		else
-			msleep(1);
+		mdelay(1);
 		state = ibf_status(port);
 
 		if (timeo > 200) {
@@ -73,10 +70,7 @@ static unsigned int wait_on_obf(unsigned int port, int desired, unsigned char cm
 	int state = obf_status(port);
 
 	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
-		if (in_atomic())
-			mdelay(1);
-		else
-			msleep(1);
+		mdelay(1);
 		state = obf_status(port);
 
 		if (timeo > 200) {
@@ -100,14 +94,25 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 		printk(KERN_ERR "Timeout waiting for EC to quiesce (%lu ms) during cmd 0x%x!\n", x, cmd);
-	/*	goto err; */
+		goto err;
 	}
 
+	/*
+	 * Note that if we time out during any IBF checks, that's a failure;
+	 * we have to return.  There's no way for the kernel to clear that.
+	 *
+	 * If we time out during an OBF check, we can restart the command;
+	 * reissuing it will clear the OBF flag, and we should be alright.
+	 * The OBF flag will sometimes misbehave due to what we believe
+	 * is a hardware quirk..
+	 */
+
+restart:
 	outb(cmd, 0x6c);
 
 	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 		printk(KERN_ERR "Timeout waiting for EC to read command (%lu ms) during cmd 0x%x!\n", x, cmd);
-		/* goto err; */
+		goto err;
 	}
 
 	if (inbuf && inlen) {
@@ -115,7 +120,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		for (i = 0; i < inlen; i++) {
 			if ((x = wait_on_ibf(0x6c, 0, cmd))) {
 				printk(KERN_ERR "Timeout waiting for EC accept data (%lu ms) during cmd 0x%x!\n", x, cmd);
-/*				goto err; */
+				goto err;
 			}
 			outb(inbuf[i], 0x68);
 		}
@@ -126,7 +131,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 			unsigned long x;
 			if ((x = wait_on_obf(0x6c, 1, cmd))) {
 				printk(KERN_ERR "Timeout waiting for EC to provide data (%lu ms) during cmd 0x%x!\n", x, cmd);
-				/*goto err;*/
+				goto restart;
 			}
 			outbuf[i] = inb(0x68);
 		}

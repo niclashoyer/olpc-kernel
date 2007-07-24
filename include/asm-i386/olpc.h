@@ -67,14 +67,14 @@ olpc_get_rev(void)
 }
 
 static inline int
-olpc_rev_at_least(int rev)
+olpc_rev_after(int rev)
 {
-	return olpc_platform_info.boardrev >= rev &&
+	return olpc_platform_info.boardrev > rev &&
 			olpc_platform_info.boardrev != OLPC_REV_UNKNOWN;
 }
 
 static inline int
-olpc_rev_older_than(int rev)
+olpc_rev_before(int rev)
 {
 	return olpc_platform_info.boardrev < rev ||
 			olpc_platform_info.boardrev == OLPC_REV_UNKNOWN;

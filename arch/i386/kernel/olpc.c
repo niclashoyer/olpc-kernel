@@ -28,7 +28,7 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  *		EC locking and access
  *********************************************************************/
 
-#define EC_TIMEOUT 20
+#define EC_TIMEOUT 200
 
 static DEFINE_SPINLOCK(ec_lock);
 
@@ -46,40 +46,36 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-static unsigned int wait_on_ibf(unsigned int port, int desired, unsigned char cmd)
+static int wait_on_ibf(unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
 
-	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
+	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = ibf_status(port);
-
-		if (timeo > 200) {
-			printk(KERN_WARNING "%s: 200ms passed and we're still waiting for cmd 0x%x...Giving up.\n", __func__, cmd);
-			break;
-		}
 	}
 
-	return timeo >= EC_TIMEOUT ? timeo : 0 /*!(state == desired)*/;
+	if ((state == desired) && timeo < (EC_TIMEOUT-20))
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x!\n", EC_TIMEOUT-timeo, cmd);
+
+	return !(state == desired);
 }
 
-static unsigned int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
+static int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
 
-	for (timeo = 0; state != desired /*&& timeo*/; timeo++) {
+	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = obf_status(port);
-
-		if (timeo > 200) {
-			printk(KERN_WARNING "%s: 200ms passed and we're still waiting for cmd 0x%x...Giving up.\n", __func__, cmd);
-			break;
-		}
 	}
 
-	return timeo >= EC_TIMEOUT ? timeo : 0 /*!(state == desired)*/;
+	if ((state == desired) && timeo < (EC_TIMEOUT-20))
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x!\n", EC_TIMEOUT-timeo, cmd);
+
+	return !(state == desired);
 }
 
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,

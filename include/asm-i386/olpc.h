@@ -66,6 +66,20 @@ olpc_get_rev(void)
 	return olpc_platform_info.boardrev;
 }
 
+static inline int
+olpc_rev_at_least(int rev)
+{
+	return olpc_platform_info.boardrev >= rev &&
+			olpc_platform_info.boardrev != OLPC_REV_UNKNOWN;
+}
+
+static inline int
+olpc_rev_older_than(int rev)
+{
+	return olpc_platform_info.boardrev < rev ||
+			olpc_platform_info.boardrev == OLPC_REV_UNKNOWN;
+}
+
 #endif
 
 /* EC functions */

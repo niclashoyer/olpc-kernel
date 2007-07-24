@@ -84,12 +84,11 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	unsigned long flags;
 	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
 	int i;
-	unsigned long x;
 
 	spin_lock_irqsave(&ec_lock, flags);
 
-	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce (%lu ms) during cmd 0x%x!\n", x, cmd);
+	if (wait_on_ibf(0x6c, 0, cmd)) {
+		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
@@ -106,16 +105,16 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 restart:
 	outb(cmd, 0x6c);
 
-	if ((x = wait_on_ibf(0x6c, 0, cmd))) {
-		printk(KERN_ERR "Timeout waiting for EC to read command (%lu ms) during cmd 0x%x!\n", x, cmd);
+	if (wait_on_ibf(0x6c, 0, cmd)) {
+		printk(KERN_ERR "Timeout waiting for EC to read command during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
 	if (inbuf && inlen) {
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if ((x = wait_on_ibf(0x6c, 0, cmd))) {
-				printk(KERN_ERR "Timeout waiting for EC accept data (%lu ms) during cmd 0x%x!\n", x, cmd);
+			if (wait_on_ibf(0x6c, 0, cmd)) {
+				printk(KERN_ERR "Timeout waiting for EC accept data during cmd 0x%x!\n", cmd);
 				goto err;
 			}
 			outb(inbuf[i], 0x68);
@@ -125,8 +124,8 @@ restart:
 		/* read data from EC */
 		for (i = 0; i < outlen; i++) {
 			unsigned long x;
-			if ((x = wait_on_obf(0x6c, 1, cmd))) {
-				printk(KERN_ERR "Timeout waiting for EC to provide data (%lu ms) during cmd 0x%x!\n", x, cmd);
+			if (wait_on_obf(0x6c, 1, cmd)) {
+				printk(KERN_ERR "Timeout waiting for EC to provide data during cmd 0x%x!\n", cmd);
 				goto restart;
 			}
 			outbuf[i] = inb(0x68);

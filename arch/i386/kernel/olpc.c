@@ -75,6 +75,10 @@ static int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
 	if ((state == desired) && timeo < (EC_TIMEOUT-20))
 		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x!\n", EC_TIMEOUT-timeo, cmd);
 
+	/* XXX: workaround for an EC race */
+	if (state == desired)
+		mdelay(2); /* ensure EC finishes processing before trigger irq */
+
 	return !(state == desired);
 }
 

@@ -92,8 +92,14 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	spin_lock_irqsave(&ec_lock, flags);
 
 	if (wait_on_ibf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd 0x%x!\n", cmd);
+		printk(KERN_ERR "Timeout waiting for EC to quiesce (IBF) during cmd 0x%x!\n", cmd);
 		goto err;
+	}
+
+restart:
+	if (wait_on_obf(0x6c, 0, cmd)) {
+		printk(KERN_ERR "Timeout waiting for EC to quiesce (OBF) during cmd 0x%x!\n", cmd);
+		goto restart;
 	}
 
 	/*
@@ -105,8 +111,6 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	 * The OBF flag will sometimes misbehave due to what we believe
 	 * is a hardware quirk..
 	 */
-
-restart:
 	outb(cmd, 0x6c);
 
 	if (wait_on_ibf(0x6c, 0, cmd)) {

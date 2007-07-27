@@ -92,16 +92,11 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	spin_lock_irqsave(&ec_lock, flags);
 
 	if (wait_on_ibf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce (IBF) during cmd 0x%x!\n", cmd);
+		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
 restart:
-	if (wait_on_obf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce (OBF) during cmd 0x%x!\n", cmd);
-		goto restart;
-	}
-
 	/*
 	 * Note that if we time out during any IBF checks, that's a failure;
 	 * we have to return.  There's no way for the kernel to clear that.

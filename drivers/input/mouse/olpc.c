@@ -358,6 +358,10 @@ static int olpc_reconnect(struct psmouse *psmouse)
 	struct olpc_data *priv = psmouse->private;
 	int mode;
 
+	if (olpc_rev_after(OLPC_REV_B2))
+		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
+			return 0;
+
 	psmouse_reset(psmouse);
 
 	if (!(priv->i = olpc_get_model(psmouse)))
@@ -372,11 +376,6 @@ static int olpc_reconnect(struct psmouse *psmouse)
 		return -1;
 	}
 
-	return 0;
-}
-
-static int olpc_noop(struct psmouse *psmouse)
-{
 	return 0;
 }
 
@@ -521,10 +520,7 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->protocol_handler = olpc_process_byte;
 	psmouse->poll = olpc_poll;
 	psmouse->disconnect = olpc_disconnect;
-	if (olpc_rev_after(OLPC_REV_B2))
-		psmouse->reconnect = olpc_noop;
-	else
-		psmouse->reconnect = olpc_reconnect;
+	psmouse->reconnect = olpc_reconnect;
 	psmouse->pktsize = 6;
 
 	/* Disable the idle resync. */

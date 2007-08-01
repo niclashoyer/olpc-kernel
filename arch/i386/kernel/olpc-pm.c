@@ -39,6 +39,10 @@
 #define PM_MODE_TEST   1
 #define PM_MODE_MAX    2
 
+/* These, and the battery EC commands, should be in an olpc.h. */
+#define EC_WRITE_SCI_MASK 0x1b
+#define EC_READ_SCI_MASK  0x1c
+
 extern void do_olpc_suspend_lowlevel(void);
 
 static struct {
@@ -579,6 +583,7 @@ static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
 	int ret;
+	uint8_t ec_byte;
 
 	if (!machine_is_olpc())
 		return -ENODEV;
@@ -636,6 +641,19 @@ static int __init olpc_pm_init(void)
 		/* Enable the event */
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
+
+	/* Set up the mask for wakeups the EC will generate SCIs on */
+
+	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &ec_byte, 1);
+	if (ret) 
+		printk(KERN_ERR "Error getting the EC SCI mask: %d\n", ret);
+	
+	/* Disable battery 1% charge wakeups */
+	ec_byte &= ~EC_SCI_SRC_BATSOC;
+
+	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &ec_byte, 1, NULL, 0);
+	if (ret)
+		printk(KERN_ERR "Error setting the EC SCI mask: %d\n", ret);
 
 	/* Set up the EC SCI */
 

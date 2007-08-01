@@ -1041,7 +1041,8 @@ static int atkbd_reconnect(struct serio *serio)
 
 #ifdef CONFIG_OLPC
 	if (olpc_rev_after(OLPC_REV_B2))
-		return 0;
+		if (serio->dev.power.power_state.event != PM_EVENT_ON)
+			return 0;
 #endif
 
 	if (!atkbd || !drv) {

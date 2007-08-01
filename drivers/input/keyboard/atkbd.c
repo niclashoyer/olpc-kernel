@@ -1117,7 +1117,8 @@ static int atkbd_reconnect(struct serio *serio)
 
 #ifdef CONFIG_OLPC
         if (olpc_board_at_least(olpc_board_pre(0xb3)))
-		return 0;
+		if (serio->dev.power.power_state.event != PM_EVENT_ON)
+			return 0;
 #endif
 
 	if (!atkbd || !drv) {

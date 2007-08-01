@@ -46,7 +46,9 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-static int wait_on_ibf(unsigned int port, int desired, unsigned char cmd)
+
+#define wait_on_ibf(port, desired, cmd) __wait_on_ibf(__LINE__, (port), (desired), (cmd))
+static int __wait_on_ibf(unsigned int line, unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
@@ -57,12 +59,13 @@ static int wait_on_ibf(unsigned int port, int desired, unsigned char cmd)
 	}
 
 	if ((state == desired) && timeo < (EC_TIMEOUT-20))
-		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x!\n", EC_TIMEOUT-timeo, cmd);
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x (%d)!\n", EC_TIMEOUT-timeo, cmd, line);
 
 	return !(state == desired);
 }
 
-static int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
+#define wait_on_obf(port, desired, cmd) __wait_on_obf(__LINE__, (port), (desired), (cmd))
+static int __wait_on_obf(unsigned int line, unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
@@ -73,7 +76,7 @@ static int wait_on_obf(unsigned int port, int desired, unsigned char cmd)
 	}
 
 	if ((state == desired) && timeo < (EC_TIMEOUT-20))
-		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x!\n", EC_TIMEOUT-timeo, cmd);
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x (%d)!\n", EC_TIMEOUT-timeo, cmd, line);
 
 	return !(state == desired);
 }

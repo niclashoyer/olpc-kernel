@@ -987,7 +987,6 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
 	wlan_private *priv = cardp->priv;
 	struct cmd_ds_host_sleep config;
-	wlan_adapter *adapter = priv->adapter;
 
 	lbs_deb_enter(LBS_DEB_USB);
 
@@ -1022,20 +1021,8 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 
 	libertas_prepare_and_send_command(priv,
 		CMD_802_11_HOST_SLEEP_ACTIVATE,
-		CMD_ACT_SET, 0, 0, NULL );
-
-	msleep(50);
-
-	if (adapter->cur_cmd) {
-		struct cmd_ds_command *cmdptr;
-		cmdptr = (struct cmd_ds_command *)adapter->cur_cmd->bufvirtualaddr;
-		WARN_ON(cmdptr->command != 0x45);
-		/* Clean up and Put current command back to cmdfreeq */
-		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
-		adapter->nr_cmd_pending--;
-		adapter->cur_cmd = NULL;
-		del_timer(&adapter->command_timer);
-	}
+		CMD_ACT_SET,
+		CMD_OPTION_WAITFORRSP, 0, NULL );
 
 	/* Unlink tx & rx urb */
 	usb_kill_urb(cardp->tx_urb);

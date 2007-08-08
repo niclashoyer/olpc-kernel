@@ -233,8 +233,7 @@ ia32_setup_arg_pages (struct linux_binprm *bprm, int executable_stack)
 			kmem_cache_free(vm_area_cachep, mpnt);
 			return ret;
 		}
-		vx_vmpages_sub(current->mm, current->mm->total_vm - vma_pages(mpnt));
-		current->mm->stack_vm = current->mm->total_vm;
+		current->mm->stack_vm = current->mm->total_vm = vma_pages(mpnt);
 	}
 
 	for (i = 0 ; i < MAX_ARG_PAGES ; i++) {

@@ -670,8 +670,6 @@ source "fs/Kconfig"
 
 source "arch/m68knommu/Kconfig.debug"
 
-source "kernel/vserver/Kconfig"
-
 source "security/Kconfig"
 
 source "crypto/Kconfig"

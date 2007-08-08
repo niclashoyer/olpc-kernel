@@ -124,8 +124,7 @@ static inline unsigned char dt_type(struct inode *inode)
  * both impossible due to the lock on directory.
  */
 
-static inline int do_dcache_readdir_filter(struct file *filp,
-	void *dirent, filldir_t filldir, int (*filter)(struct dentry *dentry))
+int dcache_readdir(struct file * filp, void * dirent, filldir_t filldir)
 {
 	struct dentry *dentry = filp->f_path.dentry;
 	struct dentry *cursor = filp->private_data;
@@ -158,8 +157,6 @@ static inline int do_dcache_readdir_filter(struct file *filp,
 				next = list_entry(p, struct dentry, d_u.d_child);
 				if (d_unhashed(next) || !next->d_inode)
 					continue;
-				if (filter && !filter(next))
-					continue;
 
 				spin_unlock(&dcache_lock);
 				if (filldir(dirent, next->d_name.name, 
@@ -177,18 +174,6 @@ static inline int do_dcache_readdir_filter(struct file *filp,
 	}
 	return 0;
 }
-
-int dcache_readdir(struct file *filp, void *dirent, filldir_t filldir)
-{
-	return do_dcache_readdir_filter(filp, dirent, filldir, NULL);
-}
-
-int dcache_readdir_filter(struct file *filp, void *dirent, filldir_t filldir,
-	int (*filter)(struct dentry *))
-{
-	return do_dcache_readdir_filter(filp, dirent, filldir, filter);
-}
-
 
 ssize_t generic_read_dir(struct file *filp, char __user *buf, size_t siz, loff_t *ppos)
 {
@@ -655,7 +640,6 @@ EXPORT_SYMBOL(dcache_dir_close);
 EXPORT_SYMBOL(dcache_dir_lseek);
 EXPORT_SYMBOL(dcache_dir_open);
 EXPORT_SYMBOL(dcache_readdir);
-EXPORT_SYMBOL(dcache_readdir_filter);
 EXPORT_SYMBOL(generic_read_dir);
 EXPORT_SYMBOL(get_sb_pseudo);
 EXPORT_SYMBOL(simple_commit_write);

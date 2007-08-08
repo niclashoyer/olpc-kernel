@@ -846,7 +846,7 @@ asmlinkage long compat_sys_time(compat_time_t __user * tloc)
 	compat_time_t i;
 	struct timeval tv;
 
-	vx_gettimeofday(&tv);
+	do_gettimeofday(&tv);
 	i = tv.tv_sec;
 
 	if (tloc) {
@@ -870,7 +870,7 @@ asmlinkage long compat_sys_stime(compat_time_t __user *tptr)
 	if (err)
 		return err;
 
-	vx_settimeofday(&tv);
+	do_settimeofday(&tv);
 	return 0;
 }
 

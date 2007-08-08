@@ -19,7 +19,6 @@
 #include <linux/security.h>
 #include <linux/signal.h>
 #include <linux/audit.h>
-#include <linux/vs_context.h>
 
 #include <asm/pgtable.h>
 #include <asm/uaccess.h>
@@ -146,11 +145,6 @@ static int may_attach(struct task_struct *task)
 		dumpable = task->mm->dumpable;
 	if (!dumpable && !capable(CAP_SYS_PTRACE))
 		return -EPERM;
-	if (!vx_check(task->xid, VS_ADMIN_P|VS_IDENT))
-		return -EPERM;
-	if (!vx_check(task->xid, VS_IDENT) &&
-		!task_vx_flags(task, VXF_STATE_ADMIN, 0))
-		return -EACCES;
 
 	return security_ptrace(current, task);
 }
@@ -476,10 +470,6 @@ asmlinkage long sys_ptrace(long request, long pid, long addr, long data)
 		ret = PTR_ERR(child);
 		goto out;
 	}
-
-	ret = -EPERM;
-	if (!vx_check(vx_task_xid(child), VS_WATCH_P | VS_IDENT))
-		goto out_put_task_struct;
 
 	if (request == PTRACE_ATTACH) {
 		ret = ptrace_attach(child);

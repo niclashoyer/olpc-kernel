@@ -3,7 +3,6 @@
 
 #include <asm/pgalloc.h>
 #include <asm/tlbflush.h>
-#include <linux/vs_memory.h>
 
 /*
  * TLB handling.  This allows us to remove pages from the page

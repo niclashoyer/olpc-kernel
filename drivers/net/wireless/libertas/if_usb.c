@@ -405,6 +405,8 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 					  cardp->bulk_out_endpointAddr),
 			  payload, nb, if_usb_write_bulk_callback, priv);
 
+	cardp->tx_urb->transfer_flags |= URB_ZERO_PACKET;
+
 	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
 		lbs_deb_usbd(&cardp->udev->dev, "usb_submit_urb failed\n");
@@ -441,6 +443,8 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 			  (void *) (skb->tail + (size_t) IPFIELD_ALIGN_OFFSET),
 			  MRVDRV_ETH_RX_PACKET_BUFFER_SIZE, callbackfn,
 			  rinfo);
+
+	cardp->rx_urb->transfer_flags |= URB_ZERO_PACKET;
 
 	/* lbs_deb_usbd(&cardp->udev->dev, "Pointer for rx_urb %p\n", cardp->rx_urb); */
 	if ((ret = usb_submit_urb(cardp->rx_urb, GFP_ATOMIC))) {

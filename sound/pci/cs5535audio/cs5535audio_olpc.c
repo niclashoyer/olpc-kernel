@@ -114,15 +114,12 @@ static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata =
 
 void __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97)
 {
-	int rev;
-
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
 		return;
 
 	/* If on an OLPC B3 or higher, invert EAPD. */
-	rev = olpc_get_rev();
-	if (rev >= OLPC_REV_B3 && rev < OLPC_REV_UNKNOWN)
+	if (olpc_rev_after(OLPC_REV_B2))
 		ac97->scaps |= AC97_SCAP_INV_EAPD;
 }
 

@@ -65,6 +65,8 @@ static int gpio_wake_events = 0;
 static int ebook_state = -1;
 static u16 olpc_wakeup_mask = 0;
 
+static unsigned int test_timeout = 0;
+
 struct platform_device olpc_powerbutton_dev = {
 	.name = "powerbutton",
 	.id = -1,
@@ -386,6 +388,14 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 		__asm__("call *(%%edi); cld"
 			: : "D" (&ofw_bios_entry));
 	}
+	else if (test_timeout > 0) {
+	  int t;
+
+	  /* Delay N seconds for testing purposes */
+
+	  for(t = 0; t < test_timeout; t++)
+	    mdelay(1000);
+	}
 
 	return 0;
 }
@@ -520,6 +530,19 @@ static ssize_t control_store(struct kset *s, const char *buf, size_t n)
 	return (i == PM_MODE_MAX) ? -EINVAL : n;
 }
        
+static ssize_t timeout_show(struct kset *s, char *buf) 
+{
+	return sprintf(buf, "%d\n", test_timeout);
+}
+
+static ssize_t timeout_store(struct kset *s, const char *buf, size_t n)
+{
+	unsigned int t = simple_strtoul(buf, NULL, 0);
+	test_timeout = t;
+
+	return n;
+}
+
 static struct subsys_attribute control_attr = {
 	.attr = {
 		.name = "olpc-pm",
@@ -529,8 +552,18 @@ static struct subsys_attribute control_attr = {
 	.store = control_store,
 };
 
+static struct subsys_attribute test_attr = {
+	.attr = {
+		.name = "test-timeout",
+		.mode = 0644,
+	},
+	.show = timeout_show,
+	.store = timeout_store,
+};
+
 static struct attribute * olpc_attributes[] = {
 	&control_attr.attr,
+	&test_attr.attr,
 	NULL
 };
 

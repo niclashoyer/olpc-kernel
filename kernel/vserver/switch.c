@@ -186,32 +186,48 @@ long do_vcmd(uint32_t cmd, uint32_t id,
 	case VCMD_fset_iattr:
 		return vc_fset_iattr(id, data);
 
-	case VCMD_enter_space_v0:
-		return vc_enter_space(vxi, NULL);
 	/* this is version 1 */
 	case VCMD_enter_space:
 		return vc_enter_space(vxi, data);
 
-	case VCMD_ctx_create_v0:
-		return vc_ctx_create(id, NULL);
+	/* this is version 1 */
 	case VCMD_ctx_create:
 		return vc_ctx_create(id, data);
-	case VCMD_ctx_migrate_v0:
-		return vc_ctx_migrate(vxi, NULL);
+	/* this is version 1 */
 	case VCMD_ctx_migrate:
 		return vc_ctx_migrate(vxi, data);
 
-	case VCMD_net_create_v0:
-		return vc_net_create(id, NULL);
+	/* this is version 1 */
 	case VCMD_net_create:
 		return vc_net_create(id, data);
 	case VCMD_net_migrate:
 		return vc_net_migrate(nxi, data);
+
 	case VCMD_net_add:
 		return vc_net_add(nxi, data);
 	case VCMD_net_remove:
 		return vc_net_remove(nxi, data);
 
+	case VCMD_net_add_ipv4:
+		return vc_net_add_ipv4(nxi, data);
+	case VCMD_net_remove_ipv4:
+		return vc_net_remove_ipv4(nxi, data);
+#ifdef	CONFIG_IPV6
+	case VCMD_net_add_ipv6:
+		return vc_net_add_ipv6(nxi, data);
+	case VCMD_net_remove_ipv6:
+		return vc_net_remove_ipv6(nxi, data);
+#endif
+/*	case VCMD_add_match_ipv4:
+		return vc_add_match_ipv4(nxi, data);
+	case VCMD_get_match_ipv4:
+		return vc_get_match_ipv4(nxi, data);
+#ifdef	CONFIG_IPV6
+	case VCMD_add_match_ipv6:
+		return vc_add_match_ipv6(nxi, data);
+	case VCMD_get_match_ipv6:
+		return vc_get_match_ipv6(nxi, data);
+#endif	*/
 #ifdef	CONFIG_VSERVER_HISTORY
 	case VCMD_dump_history:
 		return vc_dump_history(id);
@@ -288,14 +304,10 @@ long do_vserver(uint32_t cmd, uint32_t id, void __user *data, int compat)
 
 	/* lower admin commands */
 	__VCMD(wait_exit,	 4, VCA_VXI,	VCF_INFO);
-	__VCMD(ctx_create_v0,	 5, VCA_NONE,	0);
 	__VCMD(ctx_create,	 5, VCA_NONE,	0);
-	__VCMD(ctx_migrate_v0,	 5, VCA_VXI,	VCF_ADMIN);
 	__VCMD(ctx_migrate,	 5, VCA_VXI,	VCF_ADMIN);
-	__VCMD(enter_space_v0,	 5, VCA_VXI,	VCF_ADMIN);
 	__VCMD(enter_space,	 5, VCA_VXI,	VCF_ADMIN);
 
-	__VCMD(net_create_v0,	 5, VCA_NONE,	0);
 	__VCMD(net_create,	 5, VCA_NONE,	0);
 	__VCMD(net_migrate,	 5, VCA_NXI,	VCF_ADMIN);
 
@@ -315,7 +327,12 @@ long do_vserver(uint32_t cmd, uint32_t id, void __user *data, int compat)
 	__VCMD(set_nflags,	 7, VCA_NXI,	VCF_ARES | VCF_SETUP);
 	__VCMD(net_add,		 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
 	__VCMD(net_remove,	 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
-
+	__VCMD(net_add_ipv4,	 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
+	__VCMD(net_remove_ipv4,	 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
+#ifdef	CONFIG_IPV6
+	__VCMD(net_add_ipv6,	 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
+	__VCMD(net_remove_ipv6,	 8, VCA_NXI,	VCF_ARES | VCF_SETUP);
+#endif
 	__VCMD(set_iattr,	 7, VCA_NONE,	0);
 	__VCMD(fset_iattr,	 7, VCA_NONE,	0);
 	__VCMD(set_dlimit,	 7, VCA_NONE,	VCF_ARES);

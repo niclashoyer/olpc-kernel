@@ -1,64 +1,57 @@
 
-static inline int ip_find_src(struct nx_info *nxi, struct rtable **rp, struct flowi *fl)
+static inline
+int ip_v4_find_src(struct nx_info *nxi, struct rtable **rp, struct flowi *fl)
 {
-	int err;
-	int i, n;
-	uint32_t ipv4root;
-
-	if (!nxi)
+	if (!nxi || !NX_IPV4(nxi))
 		return 0;
 
-	ipv4root = nxi->ipv4[0];
-	if (ipv4root == 0)
-		return 0;
+	/* single IP is unconditional */
+	if (nx_info_flags(nxi, NXF_SINGLE_IP, 0) &&
+		(fl->fl4_src == INADDR_ANY))
+		fl->fl4_src = nxi->v4.ip.s_addr;
 
-	n = nxi->nbipv4;
-	if (fl->fl4_src == 0) {
-		if (n > 1) {
-			u32 foundsrc;
+	if (fl->fl4_src == INADDR_ANY) {
+		struct nx_addr_v4 *ptr;
+		__be32 found;
+		int err;
 
-			err = __ip_route_output_key(rp, fl);
-			if (err) {
-				fl->fl4_src = ipv4root;
-				err = __ip_route_output_key(rp, fl);
-			}
-			if (err)
-				return err;
-
-			foundsrc = (*rp)->rt_src;
+		err = __ip_route_output_key(rp, fl);
+		if (!err) {
+			found = (*rp)->rt_src;
 			ip_rt_put(*rp);
-
-			for (i=0; i<n; i++){
-				u32 mask = nxi->mask[i];
-				u32 ipv4 = nxi->ipv4[i];
-				u32 net4 = ipv4 & mask;
-
-				if (foundsrc == ipv4) {
-					fl->fl4_src = ipv4;
-					break;
-				}
-				if (!fl->fl4_src && (foundsrc & mask) == net4)
-					fl->fl4_src = ipv4;
-			}
+			if (v4_addr_in_nx_info(nxi, found, -1))
+				goto found;
 		}
-		if (fl->fl4_src == 0)
-			fl->fl4_src = (fl->fl4_dst == IPI_LOOPBACK)
-				? IPI_LOOPBACK : ipv4root;
+
+		for (ptr = &nxi->v4; ptr; ptr = ptr->next) {
+			fl->fl4_src = ptr->ip.s_addr;
+			err = __ip_route_output_key(rp, fl);
+			if (err)
+				continue;
+
+			found = (*rp)->rt_src;
+			ip_rt_put(*rp);
+			if (v4_addr_in_nx_info(nxi, found, -1))
+				goto found;
+		}
+		/* still no source ip? */
+		found = (fl->fl4_dst == IPI_LOOPBACK)
+			? IPI_LOOPBACK : nxi->v4_lback.s_addr;
+	found:
+		/* assign src ip to flow */
+		fl->fl4_src = found;
+
 	} else {
-		for (i=0; i<n; i++) {
-			if (nxi->ipv4[i] == fl->fl4_src)
-				break;
-		}
-		if (i == n)
+		if (!v4_addr_in_nx_info(nxi, fl->fl4_src, -1))
 			return -EPERM;
 	}
 
-	if (fl->fl4_dst == IPI_LOOPBACK && !nx_check(0, VS_ADMIN))
-		fl->fl4_dst = nxi->ipv4[0];
-#ifdef CONFIG_VSERVER_REMAP_SADDR
-	if (fl->fl4_src == IPI_LOOPBACK && !nx_check(0, VS_ADMIN))
-		fl->fl4_src = nxi->ipv4[0];
-#endif
+	if (nx_info_flags(nxi, NXF_LBACK_REMAP, 0)) {
+		if (fl->fl4_dst == IPI_LOOPBACK)
+			fl->fl4_dst = nxi->v4_lback.s_addr;
+		if (fl->fl4_src == IPI_LOOPBACK)
+			fl->fl4_src = nxi->v4_lback.s_addr;
+	}
 	return 0;
 }
 

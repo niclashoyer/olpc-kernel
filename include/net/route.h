@@ -174,7 +174,7 @@ static inline int ip_route_connect(struct rtable **rp, __be32 dst,
 		sk, nx_info, sk->sk_socket,
 		(sk->sk_socket?sk->sk_socket->flags:0));
 
-	err = ip_find_src(nx_info, rp, &fl);
+	err = ip_v4_find_src(nx_info, rp, &fl);
 	if (err)
 		return err;
 

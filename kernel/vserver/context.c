@@ -583,6 +583,21 @@ int vx_migrate_task(struct task_struct *p, struct vx_info *vxi, int unshare)
 
 		vx_mask_cap_bset(vxi, p);
 		task_unlock(p);
+
+		/* hack for *spaces to provide compatibility */
+		if (unshare) {
+			struct nsproxy *old_nsp, *new_nsp;
+
+			ret = unshare_nsproxy_namespaces(
+				CLONE_NEWUTS | CLONE_NEWIPC,
+				&new_nsp, NULL);
+			if (ret)
+				goto out;
+
+			old_nsp = xchg(&p->nsproxy, new_nsp);
+			vx_set_space(vxi, CLONE_NEWUTS | CLONE_NEWIPC);
+			put_nsproxy(old_nsp);
+		}
 	}
 out:
 	put_vx_info(old_vxi);
@@ -814,7 +829,7 @@ int vc_get_cflags(struct vx_info *vxi, void __user *data)
 	vc_data.flagword = vxi->vx_flags;
 
 	/* special STATE flag handling */
-	vc_data.mask = vs_mask_flags(~0UL, vxi->vx_flags, VXF_ONE_TIME);
+	vc_data.mask = vs_mask_flags(~0ULL, vxi->vx_flags, VXF_ONE_TIME);
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;
@@ -874,7 +889,7 @@ int vc_get_ccaps(struct vx_info *vxi, void __user *data)
 	ret = do_get_caps(vxi, NULL, &vc_data.ccaps);
 	if (ret)
 		return ret;
-	vc_data.cmask = ~0UL;
+	vc_data.cmask = ~0ULL;
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;
@@ -908,7 +923,7 @@ int vc_get_bcaps(struct vx_info *vxi, void __user *data)
 	ret = do_get_caps(vxi, &vc_data.bcaps, NULL);
 	if (ret)
 		return ret;
-	vc_data.bmask = ~0UL;
+	vc_data.bmask = ~0ULL;
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;

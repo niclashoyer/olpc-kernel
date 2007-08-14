@@ -128,6 +128,7 @@
 #include <linux/vs_socket.h>
 #include <linux/vs_limit.h>
 #include <linux/vs_context.h>
+#include <linux/vs_network.h>
 
 #ifdef CONFIG_INET
 #include <net/tcp.h>

@@ -6,16 +6,16 @@
 
 #define MAX_N_CONTEXT	65535	/* Arbitrary limit */
 
-#define NB_IPV4ROOT	16
-
 
 /* network flags */
 
 #define NXF_INFO_PRIVATE	0x00000008
 
 #define NXF_SINGLE_IP		0x00000100
+#define NXF_LBACK_REMAP		0x00000200
 
 #define NXF_HIDE_NETIF		0x02000000
+#define NXF_HIDE_LBACK		0x04000000
 
 #define NXF_STATE_SETUP		(1ULL << 32)
 #define NXF_STATE_ADMIN		(1ULL << 34)
@@ -25,7 +25,25 @@
 
 #define NXF_ONE_TIME		(0x0005ULL << 32)
 
-#define NXF_INIT_SET		(NXF_STATE_ADMIN)
+
+#define	NXF_INIT_SET		(__nxf_init_set())
+
+static inline uint64_t __nxf_init_set(void) {
+	return	  NXF_STATE_ADMIN
+#ifdef	CONFIG_VSERVER_AUTO_LBACK
+		| NXF_LBACK_REMAP
+		| NXF_HIDE_LBACK
+#endif
+#ifdef	CONFIG_VSERVER_AUTO_SINGLE
+		| NXF_SINGLE_IP
+#endif
+		| NXF_HIDE_NETIF;
+}
+
+
+/* network caps */
+
+#define NXC_RAW_ICMP		0x00000100
 
 
 /* address types */
@@ -33,14 +51,15 @@
 #define NXA_TYPE_IPV4		0x0001
 #define NXA_TYPE_IPV6		0x0002
 
+#define NXA_TYPE_NONE		0x0000
+#define NXA_TYPE_ANY		0x00FF
+
+#define NXA_TYPE_ADDR		0x0010
+#define NXA_TYPE_MASK		0x0020
+#define NXA_TYPE_RANGE		0x0040
+
 #define NXA_MOD_BCAST		0x0100
 #define NXA_MOD_LBACK		0x0200
-
-#define NXA_TYPE_ANY		((uint16_t)-1)
-
-#define NXA_TYPE_ADDR		0x0003
-#define NXA_TYPE_MASK		0x0013
-#define NXA_TYPE_RANGE		0x0023
 
 
 #ifdef	__KERNEL__
@@ -48,8 +67,26 @@
 #include <linux/list.h>
 #include <linux/spinlock.h>
 #include <linux/rcupdate.h>
+#include <linux/in.h>
+#include <linux/in6.h>
 #include <asm/atomic.h>
 
+struct nx_addr_v4 {
+	struct nx_addr_v4 *next;
+	struct in_addr ip;
+	struct in_addr mask;
+	uint16_t type;
+	uint16_t flags;
+};
+
+struct nx_addr_v6 {
+	struct nx_addr_v6 *next;
+	struct in6_addr ip;
+	struct in6_addr mask;
+	uint32_t prefix;
+	uint16_t type;
+	uint16_t flags;
+};
 
 struct nx_info {
 	struct hlist_node nx_hlist;	/* linked list of nxinfos */
@@ -61,17 +98,12 @@ struct nx_info {
 	uint64_t nx_flags;		/* network flag word */
 	uint64_t nx_ncaps;		/* network capabilities */
 
-	int nbipv4;
-	__be32 ipv4[NB_IPV4ROOT];	/* Process can only bind to these IPs */
-					/* The first one is used to connect */
-					/* and for bind any service */
-					/* The other must be used explicity */
-	__be32 mask[NB_IPV4ROOT];	/* Netmask for each ipv4 */
-					/* Used to select the proper source */
-					/* address for sockets */
-	__be32 v4_bcast;		/* Broadcast address to receive UDP  */
-	__be32 v4_lback;		/* Loopback address */
-
+	struct in_addr v4_lback;	/* Loopback address */
+	struct in_addr v4_bcast;	/* Broadcast address */
+	struct nx_addr_v4 v4;		/* First/Single ipv4 address */
+#ifdef	CONFIG_IPV6
+	struct nx_addr_v6 v6;		/* First/Single ipv6 address */
+#endif
 	char nx_name[65];		/* network context name */
 };
 
@@ -93,7 +125,13 @@ extern long vs_net_change(struct nx_info *, unsigned int);
 
 struct sock;
 
+
+#define NX_IPV4(n)	((n)->v4.type != NXA_TYPE_NONE)
+#ifdef  CONFIG_IPV6
+#define NX_IPV6(n)	((n)->v6.type != NXA_TYPE_NONE)
+#else
+#define NX_IPV6(n)	(0)
+#endif
+
 #endif	/* __KERNEL__ */
-#else	/* _VX_NETWORK_H */
-#warning duplicate inclusion
 #endif	/* _VX_NETWORK_H */

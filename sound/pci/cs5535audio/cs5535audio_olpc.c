@@ -92,7 +92,8 @@ static int snd_cs5535audio_ctl_put(struct snd_kcontrol *kcontrol,
 	else {
 		/* B1 and earlier had to write to the EC */
 
-		err = write_ec_command((value) ? 0x01 : 0x02);
+		/* FIXME!  */
+		err = 1; /* write_ec_command((value) ? 0x01 : 0x02); */
 		snd_printk(KERN_ERR "Error talking to EC %d\n", err);
 	}
 

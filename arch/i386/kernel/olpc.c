@@ -28,22 +28,9 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  *		EC locking and access
  *********************************************************************/
 
-#define EC_TIMEOUT 20
+#define EC_TIMEOUT 200
 
 static DEFINE_SPINLOCK(ec_lock);
-
-int lock_ec(void)
-{
-	spin_lock(&ec_lock);
-	return 0;
-}
-EXPORT_SYMBOL_GPL(lock_ec);
-
-void unlock_ec(void)
-{
-	spin_unlock(&ec_lock);
-}
-EXPORT_SYMBOL_GPL(unlock_ec);
 
 /*
  * These *bf_status functions return whether the buffers are full or not.
@@ -59,7 +46,9 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-static int wait_on_ibf(unsigned int port, int desired)
+
+#define wait_on_ibf(port, desired, cmd) __wait_on_ibf(__LINE__, (port), (desired), (cmd))
+static int __wait_on_ibf(unsigned int line, unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
@@ -69,10 +58,14 @@ static int wait_on_ibf(unsigned int port, int desired)
 		state = ibf_status(port);
 	}
 
+	if ((state == desired) && timeo < (EC_TIMEOUT-20))
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x (%d)!\n", EC_TIMEOUT-timeo, cmd, line);
+
 	return !(state == desired);
 }
 
-static int wait_on_obf(unsigned int port, int desired)
+#define wait_on_obf(port, desired, cmd) __wait_on_obf(__LINE__, (port), (desired), (cmd))
+static int __wait_on_obf(unsigned int line, unsigned int port, int desired, unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
@@ -81,6 +74,9 @@ static int wait_on_obf(unsigned int port, int desired)
 		mdelay(1);
 		state = obf_status(port);
 	}
+
+	if ((state == desired) && timeo < (EC_TIMEOUT-20))
+		printk(KERN_WARNING "Waited %lu ms for IBF during cmd 0x%x (%d)!\n", EC_TIMEOUT-timeo, cmd, line);
 
 	return !(state == desired);
 }
@@ -94,23 +90,33 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	spin_lock_irqsave(&ec_lock, flags);
 
-	if (wait_on_ibf(0x6c, 0)) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce!\n");
+	if (wait_on_ibf(0x6c, 0, cmd)) {
+		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
+restart:
+	/*
+	 * Note that if we time out during any IBF checks, that's a failure;
+	 * we have to return.  There's no way for the kernel to clear that.
+	 *
+	 * If we time out during an OBF check, we can restart the command;
+	 * reissuing it will clear the OBF flag, and we should be alright.
+	 * The OBF flag will sometimes misbehave due to what we believe
+	 * is a hardware quirk..
+	 */
 	outb(cmd, 0x6c);
 
-	if (wait_on_ibf(0x6c, 0)) {
-		printk(KERN_ERR "Timeout waiting for EC to read command!\n");
+	if (wait_on_ibf(0x6c, 0, cmd)) {
+		printk(KERN_ERR "Timeout waiting for EC to read command during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
 	if (inbuf && inlen) {
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if (wait_on_ibf(0x6c, 0)) {
-				printk(KERN_ERR "Timeout waiting for EC accept data!\n");
+			if (wait_on_ibf(0x6c, 0, cmd)) {
+				printk(KERN_ERR "Timeout waiting for EC accept data during cmd 0x%x!\n", cmd);
 				goto err;
 			}
 			outb(inbuf[i], 0x68);
@@ -119,9 +125,10 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	if (outbuf && outlen) {
 		/* read data from EC */
 		for (i = 0; i < outlen; i++) {
-			if (wait_on_obf(0x6c, 1)) {
-				printk(KERN_ERR "Timeout waiting for EC to provide data!\n");
-				goto err;
+			unsigned long x;
+			if (wait_on_obf(0x6c, 1, cmd)) {
+				printk(KERN_ERR "Timeout waiting for EC to provide data during cmd 0x%x!\n", cmd);
+				goto restart;
 			}
 			outbuf[i] = inb(0x68);
 		}
@@ -133,44 +140,6 @@ err:
 	return ret;
 }
 EXPORT_SYMBOL_GPL(olpc_ec_cmd);
-
-unsigned char read_ec_byte(unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	return inb(0x383);
-}
-EXPORT_SYMBOL_GPL(read_ec_byte);
-
-void write_ec_byte(unsigned char datum, unsigned short adr)
-{
-	outb(adr >> 8, 0x381);
-	outb(adr, 0x382);
-	outb(datum, 0x383);
-}
-EXPORT_SYMBOL_GPL(write_ec_byte);
-
-unsigned short read_ec_word(unsigned short adr)
-{
-	return (read_ec_byte(adr) << 8) | read_ec_byte(adr + 1);
-}
-EXPORT_SYMBOL_GPL(read_ec_word);
-
-/* This function writes a command, but expects a zero response on success */
-
-int write_ec_command(unsigned char command)
-{
-	int resp = olpc_ec_cmd(command, NULL, 0, NULL, 0);
-
-	if (resp > 0) {
-		printk(KERN_ERR "EC failure %x\n", resp);
-		return -EIO;
-	}
-
-	return resp;
-}
-
-EXPORT_SYMBOL_GPL(write_ec_command);
 
 /*********************************************************************
  *		DCON stuff

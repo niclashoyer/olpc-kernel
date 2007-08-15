@@ -90,10 +90,8 @@ static int snd_cs5535audio_ctl_put(struct snd_kcontrol *kcontrol,
 			geode_gpio_clear(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
 	}
 	else {
-		/* B1 and earlier had to write to the EC */
-
-		err = write_ec_command((value) ? 0x01 : 0x02);
-		snd_printk(KERN_ERR "Error talking to EC %d\n", err);
+		/* B1 and earlier are not supported */
+		snd_printk(KERN_ERR "Error talking to EC!\n", err);
 	}
 
 	cs5535au->ec_analog_input_mode = value;

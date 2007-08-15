@@ -1170,6 +1170,10 @@ static int atkbd_connect(struct serio *serio, struct serio_driver *drv)
 	return err;
 }
 
+#ifdef CONFIG_OLPC
+#include <asm/olpc.h>
+#endif
+
 /*
  * atkbd_reconnect() tries to restore keyboard into a sane state and is
  * most likely called on resume.
@@ -1181,7 +1185,11 @@ static int atkbd_reconnect(struct serio *serio)
 	struct serio_driver *drv = serio->drv;
 	int retval = -1;
 
-#ifndef CONFIG_OLPC
+#ifdef CONFIG_OLPC
+        if (olpc_board_at_least(olpc_board_pre(0xb3)))
+		return 0;
+#endif
+
 	if (!atkbd || !drv) {
 		dev_dbg(&serio->dev,
 			"reconnect request, but serio is disconnected, ignoring...\n");
@@ -1216,7 +1224,6 @@ static int atkbd_reconnect(struct serio *serio)
 
 	atkbd_enable(atkbd);
 	retval = 0;
-#endif
 
  out:
 	mutex_unlock(&atkbd->mutex);

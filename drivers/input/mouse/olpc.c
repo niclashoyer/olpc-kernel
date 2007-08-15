@@ -30,6 +30,7 @@
 #include <linux/serio.h>
 #include <linux/libps2.h>
 #include <linux/delay.h>
+#include <asm/olpc.h>
 
 #include "psmouse.h"
 #include "olpc.h"
@@ -520,7 +521,10 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->protocol_handler = olpc_process_byte;
 	psmouse->poll = olpc_poll;
 	psmouse->disconnect = olpc_disconnect;
-	psmouse->reconnect = olpc_noop;
+	if (olpc_rev_after(OLPC_REV_B2))
+		psmouse->reconnect = olpc_noop;
+	else
+		psmouse->reconnect = olpc_reconnect;
 	psmouse->pktsize = 6;
 
 	/* Disable the idle resync. */

@@ -50,7 +50,8 @@ const struct file_operations jffs2_file_operations =
 	.ioctl =	jffs2_ioctl,
 	.mmap =		generic_file_readonly_mmap,
 	.fsync =	jffs2_fsync,
-	.sendfile =	generic_file_sendfile
+	.sendfile =	generic_file_sendfile,
+	.sendpage =	generic_file_sendpage,
 };
 
 /* jffs2_file_inode_operations */

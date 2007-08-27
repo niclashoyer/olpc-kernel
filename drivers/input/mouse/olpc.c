@@ -47,6 +47,7 @@ static struct olpc_model_info olpc_model_data[] = {
 	{ { 0x67, 0x00, 0x14 }, OLPC_GS }, /* B1.*/
 	{ { 0x67, 0x00, 0x28 }, OLPC_GS | OLPC_PT }, /* B2 */
 	{ { 0x67, 0x00, 0x3c }, OLPC_GS | OLPC_PT }, /* B2-2 */
+	{ { 0x67, 0x00, 0x50 }, OLPC_GS | OLPC_PT }, /* C1 */
 };
 
 #define OLPC_PKT_PT	0xcf

@@ -128,8 +128,8 @@ static int olpc_bat_get_property(struct power_supply *psy,
 				val->intval = POWER_SUPPLY_STATUS_FULL;
 			else /* Not _necessarily_ true but EC doesn't tell all yet */
 				val->intval = POWER_SUPPLY_STATUS_CHARGING;
-			break;
 		}
+		break;
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
 		break;

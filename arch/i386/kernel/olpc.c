@@ -63,9 +63,8 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-#define wait_on_ibf(p, d, c) __wait_on_ibf(__LINE__, (p), (d), (c))
-static int __wait_on_ibf(unsigned int line, unsigned int port, int desired,
-		unsigned char cmd)
+#define wait_on_ibf(p, d) __wait_on_ibf(__LINE__, (p), (d))
+static int __wait_on_ibf(unsigned int line, unsigned int port, int desired)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
@@ -77,17 +76,15 @@ static int __wait_on_ibf(unsigned int line, unsigned int port, int desired,
 
 	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
 			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
-		printk(KERN_WARNING "olpc-ec:  waited %u ms for IBF during "
-				"cmd 0x%x (%d)!\n", EC_BASE_TIMEOUT-timeo,
-				cmd, line);
+		printk(KERN_WARNING "olpc-ec:  waited %u ms for IBF (%d)!\n",
+				EC_BASE_TIMEOUT-timeo, line);
 	}
 
 	return !(state == desired);
 }
 
-#define wait_on_obf(p, d, c) __wait_on_obf(__LINE__, (p), (d), (c))
-static int __wait_on_obf(unsigned int line, unsigned int port, int desired,
-		unsigned char cmd)
+#define wait_on_obf(p, d) __wait_on_obf(__LINE__, (p), (d))
+static int __wait_on_obf(unsigned int line, unsigned int port, int desired)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
@@ -99,9 +96,8 @@ static int __wait_on_obf(unsigned int line, unsigned int port, int desired,
 
 	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
 			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
-		printk(KERN_WARNING "olpc-ec:  waited %u ms for OBF during "
-				"cmd 0x%x (%d)!\n", EC_BASE_TIMEOUT-timeo,
-				cmd, line);
+		printk(KERN_WARNING "olpc-ec:  waited %u ms for OBF (%d)!\n",
+				EC_BASE_TIMEOUT-timeo, line);
 	}
 
 	return !(state == desired);
@@ -111,14 +107,14 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf,  size_t outlen)
 {
 	unsigned long flags;
-	int ret = -EIO;	/* does anyone else hear that "old mcdonald" song? */
+	int ret = -EIO;
 	int i;
 
 	spin_lock_irqsave(&ec_lock, flags);
 
-	if (wait_on_ibf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "olpc-ec:  timeout waiting for EC to quiesce "
-				"during cmd 0x%x!\n", cmd);
+	if (wait_on_ibf(0x6c, 0)) {
+		printk(KERN_ERR "olpc-ec:  timeout waiting for EC to "
+				"quiesce!\n");
 		goto err;
 	}
 
@@ -132,36 +128,39 @@ restart:
 	 * The OBF flag will sometimes misbehave due to what we believe
 	 * is a hardware quirk..
 	 */
+	printk(KERN_DEBUG "olpc-ec:  running cmd 0x%x\n", cmd);
 	outb(cmd, 0x6c);
 
-	if (wait_on_ibf(0x6c, 0, cmd)) {
+	if (wait_on_ibf(0x6c, 0)) {
 		printk(KERN_ERR "olpc-ec:  timeout waiting for EC to read "
-				"command during cmd 0x%x!\n", cmd);
+				"command!\n");
 		goto err;
 	}
 
 	if (inbuf && inlen) {
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if (wait_on_ibf(0x6c, 0, cmd)) {
+			if (wait_on_ibf(0x6c, 0)) {
 				printk(KERN_ERR "olpc-ec:  timeout waiting for"
-						" EC accept data during cmd "
-						"0x%x!\n", cmd);
+						" EC accept data!\n");
 				goto err;
 			}
+			printk(KERN_DEBUG "olpc-ec:  sending cmd arg 0x%x\n",
+					inbuf[i]);
 			outb(inbuf[i], 0x68);
 		}
 	}
 	if (outbuf && outlen) {
 		/* read data from EC */
 		for (i = 0; i < outlen; i++) {
-			if (wait_on_obf(0x6c, 1, cmd)) {
+			if (wait_on_obf(0x6c, 1)) {
 				printk(KERN_ERR "olpc-ec:  timeout waiting for"
-						" EC to provide data during "
-						"cmd 0x%x!\n", cmd);
+						" EC to provide data!\n");
 				goto restart;
 			}
 			outbuf[i] = inb(0x68);
+			printk(KERN_DEBUG "olpc-ec:  received 0x%x\n",
+					outbuf[i]);
 		}
 	}
 

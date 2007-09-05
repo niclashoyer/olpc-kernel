@@ -91,7 +91,8 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	spin_lock_irqsave(&ec_lock, flags);
 
 	if (wait_on_ibf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd 0x%x!\n", cmd);
+		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd"
+				"0x%x!\n", cmd);
 		goto err;
 	}
 
@@ -108,7 +109,8 @@ restart:
 	outb(cmd, 0x6c);
 
 	if (wait_on_ibf(0x6c, 0, cmd)) {
-		printk(KERN_ERR "Timeout waiting for EC to read command during cmd 0x%x!\n", cmd);
+		printk(KERN_ERR "Timeout waiting for EC to read command "
+				"during cmd 0x%x!\n", cmd);
 		goto err;
 	}
 
@@ -116,7 +118,9 @@ restart:
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
 			if (wait_on_ibf(0x6c, 0, cmd)) {
-				printk(KERN_ERR "Timeout waiting for EC accept data during cmd 0x%x!\n", cmd);
+				printk(KERN_ERR "Timeout waiting for EC accept"
+						" data during cmd 0x%x!\n",
+						cmd);
 				goto err;
 			}
 			outb(inbuf[i], 0x68);
@@ -127,7 +131,9 @@ restart:
 		for (i = 0; i < outlen; i++) {
 			unsigned long x;
 			if (wait_on_obf(0x6c, 1, cmd)) {
-				printk(KERN_ERR "Timeout waiting for EC to provide data during cmd 0x%x!\n", cmd);
+				printk(KERN_ERR "Timeout waiting for EC to "
+						"provide data during cmd "
+						"0x%x!\n", cmd);
 				goto restart;
 			}
 			outbuf[i] = inb(0x68);

@@ -28,9 +28,26 @@ EXPORT_SYMBOL_GPL(olpc_platform_info);
  *		EC locking and access
  *********************************************************************/
 
-#define EC_TIMEOUT 20
-
 static DEFINE_SPINLOCK(ec_lock);
+
+/* what the timeout *should* be (in ms) */
+#define EC_BASE_TIMEOUT 20
+
+/* the timeout that bugs in the EC might force us to actually use */
+static int ec_timeout = EC_BASE_TIMEOUT;
+
+static int __init olpc_ec_timeout_set(char *str)
+{
+	if (get_option(&str, &ec_timeout) != 1) {
+		ec_timeout = EC_BASE_TIMEOUT;
+		printk(KERN_ERR "olpc-ec:  invalid argument to "
+				"'olpc_ec_timeout=', ignoring!\n");
+	}
+	printk(KERN_DEBUG "olpc-ec:  using %d ms delay for EC commands.\n",
+			ec_timeout);
+	return 1;
+}
+__setup("olpc_ec_timeout=", olpc_ec_timeout_set);
 
 /*
  * These *bf_status functions return whether the buffers are full or not.
@@ -46,27 +63,45 @@ static inline unsigned int obf_status(unsigned int port)
 	return inb(port) & 0x01;
 }
 
-static int wait_on_ibf(unsigned int port, int desired)
+#define wait_on_ibf(p, d, c) __wait_on_ibf(__LINE__, (p), (d), (c))
+static int __wait_on_ibf(unsigned int line, unsigned int port, int desired,
+		unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = ibf_status(port);
 
-	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
+	for (timeo = ec_timeout; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = ibf_status(port);
+	}
+
+	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
+			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
+		printk(KERN_WARNING "olpc-ec:  waited %u ms for IBF during "
+				"cmd 0x%x (%d)!\n", EC_BASE_TIMEOUT-timeo,
+				cmd, line);
 	}
 
 	return !(state == desired);
 }
 
-static int wait_on_obf(unsigned int port, int desired)
+#define wait_on_obf(p, d, c) __wait_on_obf(__LINE__, (p), (d), (c))
+static int __wait_on_obf(unsigned int line, unsigned int port, int desired,
+		unsigned char cmd)
 {
 	unsigned int timeo;
 	int state = obf_status(port);
 
-	for (timeo = EC_TIMEOUT; state != desired && timeo; timeo--) {
+	for (timeo = ec_timeout; state != desired && timeo; timeo--) {
 		mdelay(1);
 		state = obf_status(port);
+	}
+
+	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
+			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
+		printk(KERN_WARNING "olpc-ec:  waited %u ms for OBF during "
+				"cmd 0x%x (%d)!\n", EC_BASE_TIMEOUT-timeo,
+				cmd, line);
 	}
 
 	return !(state == desired);
@@ -81,7 +116,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	spin_lock_irqsave(&ec_lock, flags);
 
-	if (wait_on_ibf(0x6c, 0)) {
+	if (wait_on_ibf(0x6c, 0, cmd)) {
 		printk(KERN_ERR "Timeout waiting for EC to quiesce during cmd"
 				"0x%x!\n", cmd);
 		goto err;
@@ -99,7 +134,7 @@ restart:
 	 */
 	outb(cmd, 0x6c);
 
-	if (wait_on_ibf(0x6c, 0)) {
+	if (wait_on_ibf(0x6c, 0, cmd)) {
 		printk(KERN_ERR "Timeout waiting for EC to read command "
 				"during cmd 0x%x!\n", cmd);
 		goto err;
@@ -108,7 +143,7 @@ restart:
 	if (inbuf && inlen) {
 		/* write data to EC */
 		for (i = 0; i < inlen; i++) {
-			if (wait_on_ibf(0x6c, 0)) {
+			if (wait_on_ibf(0x6c, 0, cmd)) {
 				printk(KERN_ERR "Timeout waiting for EC accept"
 						" data during cmd 0x%x!\n",
 						cmd);
@@ -120,7 +155,7 @@ restart:
 	if (outbuf && outlen) {
 		/* read data from EC */
 		for (i = 0; i < outlen; i++) {
-			if (wait_on_obf(0x6c, 1)) {
+			if (wait_on_obf(0x6c, 1, cmd)) {
 				printk(KERN_ERR "Timeout waiting for EC to "
 						"provide data during cmd "
 						"0x%x!\n", cmd);

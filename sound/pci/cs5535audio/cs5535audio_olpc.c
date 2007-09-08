@@ -40,7 +40,7 @@ int olpc_hpf_disable(struct snd_ac97 *ac97, u8 val)
 }
 EXPORT_SYMBOL_GPL(olpc_hpf_disable);
 
-static int snd_cs5535audio_ctl_info(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_hpf_info(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_info *uinfo)
 {
 	uinfo->type = SNDRV_CTL_ELEM_TYPE_BOOLEAN;
@@ -50,7 +50,7 @@ static int snd_cs5535audio_ctl_info(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int snd_cs5535audio_ctl_get(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_hpf_get(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
@@ -63,7 +63,7 @@ static int snd_cs5535audio_ctl_get(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int snd_cs5535audio_ctl_put(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_hpf_put(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
@@ -77,10 +77,10 @@ static int snd_cs5535audio_ctl_put(struct snd_kcontrol *kcontrol,
 static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata = 
 {
 	.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
-	.name = "Analog Input Switch",
-	.info = snd_cs5535audio_ctl_info,
-	.get = snd_cs5535audio_ctl_get,
-	.put = snd_cs5535audio_ctl_put,
+	.name = "High Pass Filter Enable",
+	.info = snd_cs5535audio_hpf_info,
+	.get = snd_cs5535audio_hpf_get,
+	.put = snd_cs5535audio_hpf_put,
 	.private_value = 0
 };
 
@@ -97,11 +97,19 @@ void __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97_template *a
 
 int __devinit olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97)
 {
+	struct snd_ctl_elem_id elem;
+
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
 		return 0;
 
-	/* setup callback for mixer control that does analog input mode */	
+	/* drop the original ad1888 HPF control */
+	memset(&elem, 0, sizeof(elem));
+	elem.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
+	strcpy(elem.name, "High Pass Filter Enable");
+	snd_ctl_remove_id(card, &elem);
+
+	/* add the override for OLPC's HPF */
 	return snd_ctl_add(card, snd_ctl_new1(&snd_cs5535audio_controls,
 			ac97->private_data));
 }

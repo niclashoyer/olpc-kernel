@@ -367,6 +367,8 @@ static int snd_cs5535audio_capture_open(struct snd_pcm_substream *substream)
 		return err;
 
 #ifdef CONFIG_OLPC
+	/* Reset HPF/Analog Input */
+	olpc_hpf_set(ac97, 1);
 	/* Enable V_ref bias while recording. */
 	snd_ac97_update_bits(ac97, AC97_AD_MISC, 1<<AC97_AD_VREFD_SHIFT, 0);
 #endif
@@ -375,17 +377,18 @@ static int snd_cs5535audio_capture_open(struct snd_pcm_substream *substream)
 
 static int snd_cs5535audio_capture_close(struct snd_pcm_substream *substream)
 {
-	int err = 0;
 #ifdef CONFIG_OLPC
 	struct cs5535audio *cs5535au = snd_pcm_substream_chip(substream);
 	struct snd_ac97 *ac97 = cs5535au->ac97;
 
+	/* Reset HPF/Analog Input */
+	olpc_hpf_set(ac97, 1);
 	/* Disable V_ref bias. */
 	snd_ac97_update_bits(ac97, AC97_AD_MISC, 1<<AC97_AD_VREFD_SHIFT,
 			1<<AC97_AD_VREFD_SHIFT);
 #endif
 
-	return err;
+	return 0;
 }
 
 static int snd_cs5535audio_capture_prepare(struct snd_pcm_substream *substream)

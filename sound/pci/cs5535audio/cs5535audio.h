@@ -102,12 +102,11 @@ int snd_cs5535audio_resume(struct pci_dev *pci);
 #ifdef CONFIG_OLPC
 void olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97) __devinit;
 int olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97) __devinit;
-/* Extra AD1888 features specific to OLPC */
-#define AD1888_VREFOUT_EN_BIT (1 << 2)
-#define AD1888_HPF_EN_BIT (1 << 12)
+int olpc_hpf_disable(struct snd_ac97 *ac97, u8 val);
 #else
 #define olpc_prequirks(arg,arg2)	do {} while (0)
 #define olpc_quirks(arg,arg2)		(0)
+#define olpc_hpf_disable(a, v) (0)
 #endif
 
 int __devinit snd_cs5535audio_pcm(struct cs5535audio *cs5535audio);

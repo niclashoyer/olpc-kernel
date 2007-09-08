@@ -80,19 +80,10 @@ static int snd_cs5535audio_ctl_put(struct snd_kcontrol *kcontrol,
 	if (err < 0)
 		snd_printk(KERN_ERR "Error updating AD_TEST2 %d\n", err);
 
-	if (olpc_get_rev() >= OLPC_REV_B2) {
-
-		/* B2 and newer writes directly to a GPIO pin */
-
-		if (value)
-			geode_gpio_set(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
-		else
-			geode_gpio_clear(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
-	}
-	else {
-		/* B1 and earlier are not supported */
-		snd_printk(KERN_ERR "Error talking to EC!\n", err);
-	}
+	if (value)
+		geode_gpio_set(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
+	else
+		geode_gpio_clear(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
 
 	cs5535au->ec_analog_input_mode = value;
 

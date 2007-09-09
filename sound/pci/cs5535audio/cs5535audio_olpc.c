@@ -13,7 +13,7 @@
  * High Pass Filter) via GPIO.  It is only supported on B2 and later models.
  */
 
-int olpc_hpf_disable(struct snd_ac97 *ac97, u8 val)
+int olpc_ai_enable(struct snd_ac97 *ac97, u8 val)
 {
 	int err;
 
@@ -37,9 +37,9 @@ int olpc_hpf_disable(struct snd_ac97 *ac97, u8 val)
 
 	return err;
 }
-EXPORT_SYMBOL_GPL(olpc_hpf_disable);
+EXPORT_SYMBOL_GPL(olpc_ai_enable);
 
-static int snd_cs5535audio_hpf_info(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_ai_info(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_info *uinfo)
 {
 	uinfo->type = SNDRV_CTL_ELEM_TYPE_BOOLEAN;
@@ -49,7 +49,7 @@ static int snd_cs5535audio_hpf_info(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int snd_cs5535audio_hpf_get(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_ai_get(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
@@ -62,13 +62,13 @@ static int snd_cs5535audio_hpf_get(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int snd_cs5535audio_hpf_put(struct snd_kcontrol *kcontrol, 
+static int snd_cs5535audio_ai_put(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_value *ucontrol)
 {
 	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
 	struct snd_ac97 *ac97 = cs5535au->ac97;
 
-	olpc_hpf_disable(ac97, ucontrol->value.integer.value[0]);
+	olpc_ai_enable(ac97, ucontrol->value.integer.value[0]);
 
 	return 1;
 }
@@ -76,10 +76,10 @@ static int snd_cs5535audio_hpf_put(struct snd_kcontrol *kcontrol,
 static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata = 
 {
 	.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
-	.name = "High Pass Filter Enable",
-	.info = snd_cs5535audio_hpf_info,
-	.get = snd_cs5535audio_hpf_get,
-	.put = snd_cs5535audio_hpf_put,
+	.name = "DC Mode Enable",
+	.info = snd_cs5535audio_ai_info,
+	.get = snd_cs5535audio_ai_get,
+	.put = snd_cs5535audio_ai_put,
 	.private_value = 0
 };
 

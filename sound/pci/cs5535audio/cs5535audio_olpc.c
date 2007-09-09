@@ -52,13 +52,8 @@ static int snd_cs5535audio_ai_info(struct snd_kcontrol *kcontrol,
 static int snd_cs5535audio_ai_get(struct snd_kcontrol *kcontrol, 
 					struct snd_ctl_elem_value *ucontrol)
 {
-	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
-	u8 val;
-
-	val = snd_ac97_read(cs5535au->ac97, AC97_AD_TEST2);
-	val >>= AC97_AD_HPFD_SHIFT;
-	ucontrol->value.integer.value[0] = val & 0x1;
-
+	ucontrol->value.integer.value[0] = geode_gpio_isset(OLPC_GPIO_MIC_AC,
+			GPIO_OUTPUT_VAL);
 	return 0;
 }
 

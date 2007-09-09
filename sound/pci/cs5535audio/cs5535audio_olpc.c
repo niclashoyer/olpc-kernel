@@ -23,12 +23,12 @@ int olpc_ai_enable(struct snd_ac97 *ac97, u8 val)
 	 */
 
 	if (val) {
-		err = snd_ac97_update_bits(ac97, AC97_AD_TEST2, 
+		err = snd_ac97_update_bits(ac97, AC97_AD_TEST2,
 				1<<AC97_AD_HPFD_SHIFT, 1<<AC97_AD_HPFD_SHIFT);
 		geode_gpio_set(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
 	}
 	else {
-		err = snd_ac97_update_bits(ac97, AC97_AD_TEST2, 
+		err = snd_ac97_update_bits(ac97, AC97_AD_TEST2,
 				1<<AC97_AD_HPFD_SHIFT, 0);
 		geode_gpio_clear(OLPC_GPIO_MIC_AC, GPIO_OUTPUT_VAL);
 	}
@@ -39,8 +39,8 @@ int olpc_ai_enable(struct snd_ac97 *ac97, u8 val)
 }
 EXPORT_SYMBOL_GPL(olpc_ai_enable);
 
-static int snd_cs5535audio_ai_info(struct snd_kcontrol *kcontrol, 
-					struct snd_ctl_elem_info *uinfo)
+static int snd_cs5535audio_ai_info(struct snd_kcontrol *kcontrol,
+		struct snd_ctl_elem_info *uinfo)
 {
 	uinfo->type = SNDRV_CTL_ELEM_TYPE_BOOLEAN;
 	uinfo->count = 1;
@@ -49,16 +49,16 @@ static int snd_cs5535audio_ai_info(struct snd_kcontrol *kcontrol,
 	return 0;
 }
 
-static int snd_cs5535audio_ai_get(struct snd_kcontrol *kcontrol, 
-					struct snd_ctl_elem_value *ucontrol)
+static int snd_cs5535audio_ai_get(struct snd_kcontrol *kcontrol,
+		struct snd_ctl_elem_value *ucontrol)
 {
 	ucontrol->value.integer.value[0] = geode_gpio_isset(OLPC_GPIO_MIC_AC,
 			GPIO_OUTPUT_VAL);
 	return 0;
 }
 
-static int snd_cs5535audio_ai_put(struct snd_kcontrol *kcontrol, 
-					struct snd_ctl_elem_value *ucontrol)
+static int snd_cs5535audio_ai_put(struct snd_kcontrol *kcontrol,
+		struct snd_ctl_elem_value *ucontrol)
 {
 	struct cs5535audio *cs5535au = snd_kcontrol_chip(kcontrol);
 	struct snd_ac97 *ac97 = cs5535au->ac97;
@@ -68,7 +68,7 @@ static int snd_cs5535audio_ai_put(struct snd_kcontrol *kcontrol,
 	return 1;
 }
 
-static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata = 
+static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata =
 {
 	.iface = SNDRV_CTL_ELEM_IFACE_MIXER,
 	.name = "DC Mode Enable",
@@ -78,7 +78,8 @@ static struct snd_kcontrol_new snd_cs5535audio_controls __devinitdata =
 	.private_value = 0
 };
 
-void __devinit olpc_prequirks(struct snd_card *card, struct snd_ac97_template *ac97)
+void __devinit olpc_prequirks(struct snd_card *card,
+		struct snd_ac97_template *ac97)
 {
 	/* Bail if this isn't an OLPC platform */
 	if (!machine_is_olpc())
@@ -107,4 +108,3 @@ int __devinit olpc_quirks(struct snd_card *card, struct snd_ac97 *ac97)
 	return snd_ctl_add(card, snd_ctl_new1(&snd_cs5535audio_controls,
 			ac97->private_data));
 }
-

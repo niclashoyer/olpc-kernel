@@ -237,9 +237,13 @@ static int olpc_pm_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
-static int olpc_pm_state_valid (suspend_state_t pm_state)
+/*
+ * For now, only support STR.  We also don't support suspending on
+ * B1s, due to difficulties with the cafe FPGA.
+ */
+static int olpc_pm_state_valid(suspend_state_t pm_state)
 {
-        if (pm_state == PM_SUSPEND_MEM)
+        if (pm_state == PM_SUSPEND_MEM && olpc_rev_after(OLPC_REV_B1))
                 return 1;
 
         return 0;

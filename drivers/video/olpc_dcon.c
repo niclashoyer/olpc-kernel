@@ -12,6 +12,7 @@
 
 #include <linux/kernel.h>
 #include <linux/fb.h>
+#include <linux/console.h>
 #include <linux/i2c.h>
 #include <linux/platform_device.h>
 #include <linux/i2c-id.h>
@@ -210,17 +211,20 @@ static void dcon_source_switch(struct work_struct *work)
 
 		/*
 		 * Ideally we'd like to disable interrupts here so that the
-		 * fb_powerup and DCON turn on happen at a known time value;
-		 * however, we can't do that right now with fb_set_suspend
+		 * fb unblanking and DCON turn on happen at a known time value;
+		 * however, we can't do that right now with fb_blank
 		 * messing with semaphores.
 		 *
 		 * For now, we just hope..
 		 */
-		if (fb_powerup(fbinfo)) {
+		acquire_console_sem();
+		if (fb_blank(fbinfo, FB_BLANK_UNBLANK)) {
+			release_console_sem();
 			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
 			dcon_pending = DCON_SOURCE_DCON;
 			return;
 		}
+		release_console_sem();
 
 		/* And turn off the DCON */
 		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
@@ -250,8 +254,10 @@ static void dcon_source_switch(struct work_struct *work)
 		if (!dcon_switched)
 			printk(KERN_ERR "olpc-dcon: Timeout entering DCON mode; expect a screen glitch.\n");
 
-		/* Turn off the graphics engine completely */
-		fb_powerdown(fbinfo);
+		acquire_console_sem();
+		if (fb_blank(fbinfo, FB_BLANK_POWERDOWN))
+			printk(KERN_ERR "olpc-dcon:  couldn't blank fb!\n");
+		release_console_sem();
 
 		printk(KERN_INFO "olpc-dcon: The DCON has control\n");
 		break;

@@ -536,6 +536,8 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 	if (blank_mode == lx_blank_mode)
 		return 0;
 
+	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
+
 	dcfg = readl(par->dc_regs + DF_DISPLAY_CFG);
 
 	/* CRT power saving modes. */
@@ -561,6 +563,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 		dcfg &= ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
 		break;
 	default:
+		writel(0, par->dc_regs + DC_UNLOCK);
 		return -EINVAL;
 	}
 
@@ -577,6 +580,8 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 		writel(fp_pm, par->df_regs + DF_FP_PM);
 	}
 
+	writel(0, par->dc_regs + DC_UNLOCK);
+
 	lx_blank_mode = blank_mode;
 	return 0;
 }
@@ -590,6 +595,9 @@ static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 
 	/* Wait for the command buffer to empty */
 	while(!(readl(par->gp_regs + 0x44) & (1 << 4)));
+
+	/* Unlock the DC */
+	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
 
 	rdmsrl(MSR_LX_DF_PADSEL, regs->msr.padsel);
 	rdmsrl(MSR_LX_GLCP_DOTPLL, regs->msr.dotpll);
@@ -830,18 +838,18 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel((u32) regs->vp.r.vcfg, par->df_regs + 0x00);
 	writel((u32) regs->vp.r.dcfg, par->df_regs + 0x08);
 	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
+
+	/* Lock the DC */
+	writel(0, par->dc_regs + DC_UNLOCK);
 }
 
 static int lx_power_on = 1;
 
 int lx_shutdown(struct fb_info *info)
 {
-	struct lxfb_par *par = info->par;
-
 	if (lx_power_on == 0)
 		return 0;
 
-	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
 	lx_save_regs(info, &saved_regs);
 	lx_graphics_disable(info);
 
@@ -851,13 +859,10 @@ int lx_shutdown(struct fb_info *info)
 
 int lx_powerup(struct fb_info *info)
 {
-	struct lxfb_par *par = info->par;
-
 	if (lx_power_on == 1)
 		return 0;
 
 	lx_restore_regs(info, &saved_regs);
-	writel(0, par->dc_regs + DC_UNLOCK);
 
 	lx_power_on = 1;
 	return 0;

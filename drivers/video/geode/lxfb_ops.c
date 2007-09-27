@@ -526,42 +526,44 @@ void lx_set_palette_reg(struct fb_info *info, unsigned regno,
 	writel(val, par->dc_regs + DC_PAL_DATA);
 }
 
+static int lx_blank_mode = FB_BLANK_UNBLANK;
+
 int lx_blank_display(struct fb_info *info, int blank_mode)
 {
 	struct lxfb_par *par = info->par;
 	u32 dcfg, fp_pm;
-	int blank, hsync, vsync;
+
+	if (blank_mode == lx_blank_mode)
+		return 0;
+
+	dcfg = readl(par->dc_regs + DF_DISPLAY_CFG);
 
 	/* CRT power saving modes. */
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
-		blank = 0; hsync = 1; vsync = 1;
+		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
+		dcfg &= ~DF_DCFG_DAC_BL_EN;
 		break;
 	case FB_BLANK_NORMAL:
-		blank = 1; hsync = 1; vsync = 1;
+		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
+		dcfg |= DF_DCFG_DAC_BL_EN;
 		break;
 	case FB_BLANK_VSYNC_SUSPEND:
-		blank = 1; hsync = 1; vsync = 0;
+		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_DAC_BL_EN;
+		dcfg &= ~DF_DCFG_VSYNC_EN;
 		break;
 	case FB_BLANK_HSYNC_SUSPEND:
-		blank = 1; hsync = 0; vsync = 1;
+		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_VSYNC_EN | DF_DCFG_DAC_BL_EN;
+		dcfg &= ~DF_DCFG_HSYNC_EN;
 		break;
 	case FB_BLANK_POWERDOWN:
-		blank = 1; hsync = 0; vsync = 0;
+		dcfg |= DF_DCFG_DAC_BL_EN;
+		dcfg &= ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
 		break;
 	default:
 		return -EINVAL;
 	}
 
-	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
-	dcfg &= ~(DF_DCFG_DAC_BL_EN
-		  | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
-	if (!blank)
-		dcfg |= DF_DCFG_DAC_BL_EN;
-	if (hsync)
-		dcfg |= DF_DCFG_HSYNC_EN;
-	if (vsync)
-		dcfg |= DF_DCFG_VSYNC_EN;
 	writel(dcfg, par->df_regs + DF_DISPLAY_CFG);
 
 	/* Power on/off flat panel */
@@ -575,6 +577,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 		writel(fp_pm, par->df_regs + DF_FP_PM);
 	}
 
+	lx_blank_mode = blank_mode;
 	return 0;
 }
 

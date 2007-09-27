@@ -531,16 +531,28 @@ static int lx_blank_mode = FB_BLANK_UNBLANK;
 int lx_blank_display(struct fb_info *info, int blank_mode)
 {
 	struct lxfb_par *par = info->par;
-	u32 dcfg, fp_pm;
+	u32 dcfg, val;
 
 	if (blank_mode == lx_blank_mode)
 		return 0;
 
 	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
 
+	if (lx_blank_mode == FB_BLANK_POWERDOWN) {
+		val = readl(par->df_regs + DF_FP_PM);
+		writel(val | DF_FP_PM_P, par->df_regs + DF_FP_PM);
+		val = readl(par->df_regs + DF_MISC) & ~DF_MISC_DAC_PWRDN;
+		writel(val, par->df_regs + DF_MISC);
+
+		val = readl(par->dc_regs + DC_GENERAL_CFG) | DC_GCFG_DFLE;
+		writel(val, par->dc_regs + DC_GENERAL_CFG);
+
+		val = readl(par->dc_regs + DC_DISPLAY_CFG) | DC_DCFG_TGEN;
+		writel(val, par->dc_regs + DC_DISPLAY_CFG);
+	}
+
 	dcfg = readl(par->dc_regs + DF_DISPLAY_CFG);
 
-	/* CRT power saving modes. */
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
@@ -569,15 +581,22 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 
 	writel(dcfg, par->df_regs + DF_DISPLAY_CFG);
 
-	/* Power on/off flat panel */
+	/* Turn off the engine when we are in power down mode */
+	if (blank_mode == FB_BLANK_POWERDOWN) {
+		val = readl(par->df_regs + DF_MISC) | DF_MISC_DAC_PWRDN;
+		writel(val, par->df_regs + DF_MISC);
 
-	if (par->output & OUTPUT_PANEL) {
-		fp_pm = readl(par->df_regs + DF_FP_PM);
-		if (blank_mode == FB_BLANK_POWERDOWN)
-			fp_pm &= ~DF_FP_PM_P;
-		else
-			fp_pm |= DF_FP_PM_P;
-		writel(fp_pm, par->df_regs + DF_FP_PM);
+		val = readl(par->dc_regs + DC_DISPLAY_CFG);
+		val &= ~DC_DCFG_TGEN;
+		writel(val, par->dc_regs + DC_DISPLAY_CFG);
+
+		udelay(1000);
+
+		val = readl(par->dc_regs + DC_GENERAL_CFG) & ~DC_GCFG_DFLE;
+		writel(val, par->dc_regs + DC_GENERAL_CFG);
+
+		val = readl(par->df_regs + DF_FP_PM);
+		writel(val & ~DF_FP_PM_P, par->df_regs + DF_FP_PM);
 	}
 
 	writel(0, par->dc_regs + DC_UNLOCK);

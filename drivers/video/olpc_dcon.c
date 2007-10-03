@@ -261,26 +261,38 @@ static int dcon_set_output(int arg)
 
 static void dcon_sleep(int state)
 {
+	int x;
+
 	/* Turn off the backlight and put the DCON to sleep */
 
 	if (state == dcon_sleep_val)
 		return;
 
 	if (state == DCON_SLEEP) {
-		dcon_disp_mode &= ~MODE_BL_ENABLE;
-		dcon_disp_mode |= MODE_SLEEP;
+		x = 0;
+		if ((x = olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0)))
+			printk(KERN_WARNING "olpc-dcon:  unable to force dcon "
+					"to power down: %d!\n", x);
+		}
+		else
+			dcon_sleep_val = state;
 	}
 	else {
-		/* Only re-enable the backlight if the backlight value is set */
+		if (dcon_bus_stabilize(1)) {
+			/* oh shit, what now? */
+			return;
+		}
 
+		/* Only re-enable the backlight if the backlight value is set */
 		if (bl_val != 0)
 			dcon_disp_mode |= MODE_BL_ENABLE;
 
-		dcon_disp_mode &= ~MODE_SLEEP;
+		if ((x = dcon_hw_init(dcon_client, 0)))
+			printk(KERN_WARNING "olpc-dcon:  unable to reinit dcon"
+					" hardware: %d!\n", x);
+		else
+			dcon_sleep_val = state;
 	}
-
-	dcon_sleep_val = state;
-	dcon_write(DCON_REG_MODE, dcon_disp_mode);
 
 	/* We should turn off some stuff in the framebuffer - but what? */
 }

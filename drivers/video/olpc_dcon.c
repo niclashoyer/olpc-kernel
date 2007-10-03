@@ -90,6 +90,108 @@ static int bl_val = -1;
 
 /* ===== API functions - these are called by a variety of users ==== */
 
+static int dcon_request_irq(void);
+
+/*
+ * The smbus doesn't always come back due to what is believed to be
+ * hardware (power rail) bugs.  For older models where this is known to
+ * occur, our solution is to attempt to wait for the bus to stabilize;
+ * if it doesn't happen, cut power to the dcon, repower it, and wait
+ * for the bus to stabilize.  Rinse, repeat until we have a working
+ * smbus.  For newer models, we simply BUG(); we want to know if this
+ * still happens despite the power fixes that have been made!
+ */
+static int dcon_bus_stabilize(int is_powered_down)
+{
+	unsigned long timeout;
+	int x;
+
+power_up:
+	if (is_powered_down) {
+		x = 1;
+		if ((x = olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0))) {
+			printk(KERN_WARNING "olpc-dcon:  unable to force dcon "
+					"to power up: %d!\n", x);
+			return x;
+		}
+	}
+
+	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
+		msleep(1);
+		x = dcon_read(DCON_REG_ID);
+	}
+	if (x < 0) {
+		printk(KERN_ERR "olpc-dcon:  unable to stabilize dcon's "
+				"smbus, reasserting power and praying.\n");
+		if (olpc_rev_after(OLPC_REV_B4))
+			BUG();	/* shouldn't happen! */
+		x = 0;
+		olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0);
+		msleep(100);
+		is_powered_down = 1;
+		goto power_up;	/* argh, stupid hardware.. */
+	}
+
+	return 0;
+}
+
+static int dcon_hw_init(struct i2c_client *client, int is_init)
+{
+	uint16_t ver;
+	int rc = 0;
+
+	ver = i2c_smbus_read_word_data(client, DCON_REG_ID);
+	if ((ver >> 8) != 0xDC) {
+		printk(KERN_ERR "olpc-dcon:  DCON ID not 0xDCxx: 0x%04x "
+				"instead.\n", ver);
+		rc = -ENXIO;
+		goto err;
+	}
+
+	if (is_init) {
+		printk(KERN_INFO "olpc-dcon:  Discovered DCON version %x\n",
+				ver & 0xFF);
+		if ((rc = dcon_request_irq())) {
+			printk(KERN_ERR "olpc-dcon:  Unable to grab IRQ.\n");
+			goto err;
+		}
+	}
+
+	if (ver < 0xdc02 && !noinit) {
+		/* Initialize the DCON registers */
+
+		/* Start with work-arounds for DCON ASIC */
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
+		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
+		i2c_smbus_write_word_data(client, 0x36, 0x025c);
+		i2c_smbus_write_word_data(client, 0x37, 0x025e);
+		
+		/* Initialise SDRAM */
+
+		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
+		i2c_smbus_write_word_data(client, 0x41, 0x0101);
+		i2c_smbus_write_word_data(client, 0x42, 0x0101);
+	}
+
+	/* Colour swizzle, AA, no passthrough, backlight */
+	if (is_init) {
+		dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE | MODE_CSWIZZLE;
+		if (useaa)
+			dcon_disp_mode |= MODE_COL_AA;
+	}
+	i2c_smbus_write_word_data(client, DCON_REG_MODE, dcon_disp_mode);
+
+
+	/* Set the scanline to interrupt on during resume */
+
+	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
+
+err:
+	return rc;
+}
+
 /* Backlight notes - turning off the backlight enable bit in the DCON
  * doesn't save us any power over just pushing the BL to zero, so we
  * don't use that bit in this code.
@@ -583,7 +685,6 @@ static struct notifier_block dcon_console_nb = {
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 {
 	struct i2c_client *client;
-	uint16_t ver;
 	int rc, i;
 
 	if (!olpc_has_dcon()) {
@@ -614,48 +715,9 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		goto eclient;
 	}
 
-	ver = i2c_smbus_read_word_data(client, DCON_REG_ID);
-
-	if ((ver >> 8) != 0xDC) {
-		printk(KERN_ERR "olpc-dcon: DCON ID not 0xDCxx: 0x%04x instead.\n", ver);
-		rc = -ENXIO;
+	rc = dcon_hw_init(client, 1);
+	if (rc)
 		goto ei2c;
-	}
-
-	if ((rc = dcon_request_irq())) {
-		printk(KERN_ERR "olpc-dcon: Unable to grab IRQ.\n");
-		goto ei2c;
-	}
-
-	if (ver < 0xdc02 && !noinit) {
-		/* Initialize the DCON registers */
-
-		/* Start with work-arounds for DCON ASIC */
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x4b, 0x00cc);
-		i2c_smbus_write_word_data(client, 0x0b, 0x007a);
-		i2c_smbus_write_word_data(client, 0x36, 0x025c);
-		i2c_smbus_write_word_data(client, 0x37, 0x025e);
-		
-		/* Initialise SDRAM */
-
-		i2c_smbus_write_word_data(client, 0x3b, 0x002b);
-		i2c_smbus_write_word_data(client, 0x41, 0x0101);
-		i2c_smbus_write_word_data(client, 0x42, 0x0101);
-	}
-
-	/* Colour swizzle, AA, no passthrough, backlight */
-
-	dcon_disp_mode = MODE_PASSTHRU | MODE_BL_ENABLE | MODE_CSWIZZLE;
-	if (useaa)
-		dcon_disp_mode |= MODE_COL_AA;
-	i2c_smbus_write_word_data(client, DCON_REG_MODE, dcon_disp_mode);
-
-
-	/* Set the scanline to interrupt on during resume */
-
-	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
 
 	/* Add the DCON device */
 
@@ -696,8 +758,6 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 
 	register_reboot_notifier(&dcon_nb);
 	console_event_register(&dcon_console_nb);
-
-	printk(KERN_INFO "olpc-dcon: Discovered DCON version %x\n", ver & 0xFF);
 
 	return 0;
 
@@ -762,14 +822,10 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 
 static int dcon_resume(struct i2c_client *client)
 {
-	int x;
 	if (dcon_sleep_val != DCON_ACTIVE)
 		return 0;
 
-	/* HACK: ensure the bus is stable */
-	do {
-		x = dcon_read(DCON_REG_ID);
-	} while (x < 0);
+	dcon_bus_stabilize(0);
 
 	return dcon_set_source(DCON_SOURCE_CPU);
 }

@@ -1280,7 +1280,7 @@ config JFFS2_FS_XATTR
 config JFFS2_FS_POSIX_ACL
 	bool "JFFS2 POSIX Access Control Lists"
 	depends on JFFS2_FS_XATTR
-	default y
+	default n
 	select FS_POSIX_ACL
 	help
 	  Posix Access Control Lists (ACLs) support permissions for users and
@@ -1294,7 +1294,7 @@ config JFFS2_FS_POSIX_ACL
 config JFFS2_FS_SECURITY
 	bool "JFFS2 Security Labels"
 	depends on JFFS2_FS_XATTR
-	default y
+	default n
 	help
 	  Security labels support alternative access control models
 	  implemented by security modules like SELinux.  This option

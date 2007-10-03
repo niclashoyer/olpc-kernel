@@ -2749,6 +2749,14 @@ int vfs_follow_link(struct nameidata *nd, const char *link)
 
 #include <linux/file.h>
 
+static inline
+long do_cow_splice(struct file *in, struct file *out, size_t len)
+{
+	loff_t ppos = 0;
+
+	return do_splice_direct(in, &ppos, out, len, 0);
+}
+
 struct dentry *cow_break_link(const char *pathname)
 {
 	int ret, mode, pathlen;
@@ -2763,9 +2771,14 @@ struct dentry *cow_break_link(const char *pathname)
 
 	vxdprintk(VXD_CBIT(misc, 1), "cow_break_link(»%s«)", pathname);
 	path = kmalloc(PATH_MAX, GFP_KERNEL);
+	if (!path)
+		goto out;
 
 	ret = path_lookup(pathname, LOOKUP_FOLLOW, &old_nd);
 	vxdprintk(VXD_CBIT(misc, 2), "path_lookup(old): %d", ret);
+	if (ret < 0)
+		goto out_free_path;
+
 	old_dentry = old_nd.dentry;
 	old_mnt = old_nd.mnt;
 	mode = old_dentry->d_inode->i_mode;
@@ -2792,7 +2805,7 @@ retry:
 	new_dentry = lookup_create(&dir_nd, 0);
 	vxdprintk(VXD_CBIT(misc, 2),
 		"lookup_create(new): %p", new_dentry);
-	if (!new_dentry) {
+	if (!new_dentry || IS_ERR(new_dentry)) {
 		path_release(&dir_nd);
 		goto retry;
 	}
@@ -2819,8 +2832,10 @@ retry:
 	old_file = dentry_open(old_dentry, old_mnt, O_RDONLY);
 	vxdprintk(VXD_CBIT(misc, 2),
 		"dentry_open(old): %p", old_file);
-	if (!old_file)
+	if (!old_file || IS_ERR(old_file)) {
+		res = IS_ERR(old_file) ? (void *) old_file : res;
 		goto out_rel_both;
+	}
 
 	dget(new_dentry);
 	mntget(new_mnt);
@@ -2828,15 +2843,31 @@ retry:
 	new_file = dentry_open(new_dentry, new_mnt, O_WRONLY);
 	vxdprintk(VXD_CBIT(misc, 2),
 		"dentry_open(new): %p", new_file);
-	if (!new_file)
+	if (!new_file || IS_ERR(new_file)) {
+		res = IS_ERR(new_file) ? (void *) new_file : res;
 		goto out_fput_old;
+	}
 
 	size = i_size_read(old_file->f_dentry->d_inode);
-	ret = vfs_sendfile(new_file, old_file, NULL, size, 0);
-	vxdprintk(VXD_CBIT(misc, 2), "vfs_sendfile: %d", ret);
-
-	if (ret < 0)
+	ret = do_cow_splice(old_file, new_file, size);
+	vxdprintk(VXD_CBIT(misc, 2), "do_splice_direct: %d", ret);
+	if (ret < 0) {
+		res = ERR_PTR(ret);
 		goto out_fput_both;
+	} else if (ret < size) {
+		res = ERR_PTR(-ENOSPC);
+		goto out_fput_both;
+	} else {
+		struct inode *old_inode = old_dentry->d_inode;
+		struct inode *new_inode = new_dentry->d_inode;
+		struct iattr attr = {
+			.ia_uid = old_inode->i_uid,
+			.ia_gid = old_inode->i_gid,
+			.ia_valid = ATTR_UID | ATTR_GID
+			};
+
+		inode_setattr(new_inode, &attr);
+	}
 
 	ret = vfs_rename(dir_nd.dentry->d_inode, new_dentry,
 		old_nd.dentry->d_parent->d_inode, old_dentry);
@@ -2845,6 +2876,8 @@ retry:
 		res = new_dentry;
 		dget(new_dentry);
 	}
+	else
+		res = ERR_PTR(ret);
 
 out_fput_both:
 	vxdprintk(VXD_CBIT(misc, 3),
@@ -2860,12 +2893,16 @@ out_fput_old:
 
 out_rel_both:
 	mutex_unlock(&dir_nd.dentry->d_inode->i_mutex);
+	if (IS_ERR(res))
+		vfs_unlink(dir_nd.dentry->d_inode, new_dentry, &dir_nd);
 	dput(new_dentry);
 
 	path_release(&dir_nd);
 out_rel_old:
 	path_release(&old_nd);
+out_free_path:
 	kfree(path);
+out:
 	return res;
 }
 

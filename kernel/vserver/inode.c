@@ -6,23 +6,20 @@
  *  Copyright (C) 2004-2007  Herbert Pötzl
  *
  *  V0.01  separated from vcontext V0.05
+ *  V0.02  moved to tag (instead of xid)
  *
  */
 
-#include <linux/sched.h>
+#include <linux/tty.h>
 #include <linux/proc_fs.h>
 #include <linux/devpts_fs.h>
-#include <linux/namei.h>
-#include <linux/mount.h>
-#include <linux/parser.h>
+#include <linux/fs.h>
 #include <linux/file.h>
-#include <linux/compat.h>
 #include <linux/vserver/inode.h>
 #include <linux/vserver/inode_cmd.h>
 #include <linux/vs_base.h>
 #include <linux/vs_tag.h>
 
-#include <asm/errno.h>
 #include <asm/uaccess.h>
 
 
@@ -74,7 +71,7 @@ static int __vc_get_iattr(struct inode *in, uint32_t *tag, uint32_t *flags, uint
 int vc_get_iattr(void __user *data)
 {
 	struct nameidata nd;
-	struct vcmd_ctx_iattr_v1 vc_data = { .xid = -1 };
+	struct vcmd_ctx_iattr_v1 vc_data = { .tag = -1 };
 	int ret;
 
 	if (copy_from_user(&vc_data, data, sizeof(vc_data)))
@@ -83,7 +80,7 @@ int vc_get_iattr(void __user *data)
 	ret = user_path_walk_link(vc_data.name, &nd);
 	if (!ret) {
 		ret = __vc_get_iattr(nd.dentry->d_inode,
-			&vc_data.xid, &vc_data.flags, &vc_data.mask);
+			&vc_data.tag, &vc_data.flags, &vc_data.mask);
 		path_release(&nd);
 	}
 	if (ret)
@@ -99,7 +96,7 @@ int vc_get_iattr(void __user *data)
 int vc_get_iattr_x32(void __user *data)
 {
 	struct nameidata nd;
-	struct vcmd_ctx_iattr_v1_x32 vc_data = { .xid = -1 };
+	struct vcmd_ctx_iattr_v1_x32 vc_data = { .tag = -1 };
 	int ret;
 
 	if (copy_from_user(&vc_data, data, sizeof(vc_data)))
@@ -108,7 +105,7 @@ int vc_get_iattr_x32(void __user *data)
 	ret = user_path_walk_link(compat_ptr(vc_data.name_ptr), &nd);
 	if (!ret) {
 		ret = __vc_get_iattr(nd.dentry->d_inode,
-			&vc_data.xid, &vc_data.flags, &vc_data.mask);
+			&vc_data.tag, &vc_data.flags, &vc_data.mask);
 		path_release(&nd);
 	}
 	if (ret)
@@ -125,7 +122,7 @@ int vc_get_iattr_x32(void __user *data)
 int vc_fget_iattr(uint32_t fd, void __user *data)
 {
 	struct file *filp;
-	struct vcmd_ctx_fiattr_v0 vc_data = { .xid = -1 };
+	struct vcmd_ctx_fiattr_v0 vc_data = { .tag = -1 };
 	int ret;
 
 	if (copy_from_user(&vc_data, data, sizeof(vc_data)))
@@ -136,7 +133,7 @@ int vc_fget_iattr(uint32_t fd, void __user *data)
 		return -EBADF;
 
 	ret = __vc_get_iattr(filp->f_dentry->d_inode,
-		&vc_data.xid, &vc_data.flags, &vc_data.mask);
+		&vc_data.tag, &vc_data.flags, &vc_data.mask);
 
 	fput(filp);
 
@@ -236,7 +233,7 @@ int vc_set_iattr(void __user *data)
 	ret = user_path_walk_link(vc_data.name, &nd);
 	if (!ret) {
 		ret = __vc_set_iattr(nd.dentry,
-			&vc_data.xid, &vc_data.flags, &vc_data.mask);
+			&vc_data.tag, &vc_data.flags, &vc_data.mask);
 		path_release(&nd);
 	}
 
@@ -261,7 +258,7 @@ int vc_set_iattr_x32(void __user *data)
 	ret = user_path_walk_link(compat_ptr(vc_data.name_ptr), &nd);
 	if (!ret) {
 		ret = __vc_set_iattr(nd.dentry,
-			&vc_data.xid, &vc_data.flags, &vc_data.mask);
+			&vc_data.tag, &vc_data.flags, &vc_data.mask);
 		path_release(&nd);
 	}
 
@@ -287,7 +284,7 @@ int vc_fset_iattr(uint32_t fd, void __user *data)
 	if (!filp || !filp->f_dentry || !filp->f_dentry->d_inode)
 		return -EBADF;
 
-	ret = __vc_set_iattr(filp->f_dentry, &vc_data.xid,
+	ret = __vc_set_iattr(filp->f_dentry, &vc_data.tag,
 		&vc_data.flags, &vc_data.mask);
 
 	fput(filp);

@@ -15,13 +15,11 @@
  *
  */
 
+#include <linux/err.h>
 #include <linux/slab.h>
 #include <linux/rcupdate.h>
-#include <net/tcp.h>
 
-#include <asm/errno.h>
 #include <linux/vs_network.h>
-#include <linux/vserver/base.h>
 #include <linux/vserver/network_cmd.h>
 
 
@@ -346,7 +344,6 @@ void unhash_nx_info(struct nx_info *nxi)
 	spin_unlock(&nx_info_hash_lock);
 }
 
-
 /*	lookup_nx_info()
 
 	* search for a nx_info and get() it
@@ -512,15 +509,12 @@ void nx_update_persistent(struct nx_info *nxi)
 #include <asm/uaccess.h>
 
 
-int vc_task_nid(uint32_t id, void __user *data)
+int vc_task_nid(uint32_t id)
 {
 	nid_t nid;
 
 	if (id) {
 		struct task_struct *tsk;
-
-		if (!nx_check(0, VS_ADMIN | VS_WATCH))
-			return -EPERM;
 
 		read_lock(&tasklist_lock);
 		tsk = find_task_by_real_pid(id);
@@ -593,7 +587,7 @@ int vc_net_migrate(struct nx_info *nxi, void __user *data)
 
 
 
-int do_add_v4_addr(struct nx_info *nxi, __be32 ip, __be32 mask,
+int do_add_v4_addr(struct nx_info *nxi, __be32 ip, __be32 ip2, __be32 mask,
 	uint16_t type, uint16_t flags)
 {
 	struct nx_addr_v4 *nxa = &nxi->v4;
@@ -612,7 +606,8 @@ int do_add_v4_addr(struct nx_info *nxi, __be32 ip, __be32 mask,
 		/* remove single ip for ip list */
 		nxi->nx_flags &= ~NXF_SINGLE_IP;
 
-	nxa->ip.s_addr = ip;
+	nxa->ip[0].s_addr = ip;
+	nxa->ip[1].s_addr = ip2;
 	nxa->mask.s_addr = mask;
 	nxa->type = type;
 	nxa->flags = flags;
@@ -635,7 +630,7 @@ int vc_net_add(struct nx_info *nxi, void __user *data)
 
 		index = 0;
 		while (index < vc_data.count) {
-			ret = do_add_v4_addr(nxi, vc_data.ip[index].s_addr,
+			ret = do_add_v4_addr(nxi, vc_data.ip[index].s_addr, 0,
 				vc_data.mask[index].s_addr, NXA_TYPE_ADDR, 0);
 			if (ret)
 				return ret;
@@ -692,8 +687,8 @@ int vc_net_add_ipv4(struct nx_info *nxi, void __user *data)
 	case NXA_TYPE_ADDR:
 	case NXA_TYPE_RANGE:
 	case NXA_TYPE_MASK:
-		return do_add_v4_addr(nxi, vc_data.ip.s_addr, vc_data.mask.s_addr,
-			vc_data.type, vc_data.flags);
+		return do_add_v4_addr(nxi, vc_data.ip.s_addr, 0, 
+			vc_data.mask.s_addr, vc_data.type, vc_data.flags);
 
 	case NXA_TYPE_ADDR | NXA_MOD_BCAST:
 		nxi->v4_bcast = vc_data.ip;

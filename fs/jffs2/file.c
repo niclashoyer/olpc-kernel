@@ -51,7 +51,6 @@ const struct file_operations jffs2_file_operations =
 	.mmap =		generic_file_readonly_mmap,
 	.fsync =	jffs2_fsync,
 	.sendfile =	generic_file_sendfile,
-	.sendpage =	generic_file_sendpage,
 	.splice_read =	generic_file_splice_read,
 	.splice_write =	generic_file_splice_write
 };

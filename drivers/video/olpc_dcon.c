@@ -1,12 +1,12 @@
 /*
  * Mainly by David Woodhouse, somewhat modified by Jordan Crouse
  *
- * Jordan's work is copyright (C) 2006 Advanced Micro Devices, Inc.
- *
+ * Copyright © 2006-2007  Red Hat, Inc.
+ * Copyright © 2006-2007  Advanced Micro Devices, Inc.
+ * 
  * This program is free software.  You can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation: either version 1 or
- * (at your option) any later version.
+ * modify it under the terms of version 2 of the GNU General Public
+ * License as published by the Free Software Foundation.
  */
 
 

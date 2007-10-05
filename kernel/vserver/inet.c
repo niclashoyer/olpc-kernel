@@ -1,8 +1,9 @@
 
+#include <linux/inetdevice.h>
+#include <linux/vs_inet6.h>
+#include <linux/vserver/debug.h>
 #include <net/route.h>
 #include <net/addrconf.h>
-#include <linux/vserver/debug.h>
-#include <linux/vs_inet6.h>
 
 
 int nx_v4_addr_conflict(struct nx_info *nxi1, struct nx_info *nxi2)
@@ -136,8 +137,12 @@ out:
 
 int ip_v4_find_src(struct nx_info *nxi, struct rtable **rp, struct flowi *fl)
 {
-	if (!nxi || !NX_IPV4(nxi))
+	if (!nxi)
 		return 0;
+
+	/* FIXME: handle lback only case */
+	if (!NX_IPV4(nxi))
+		return -EPERM;
 
 	vxdprintk(VXD_CBIT(net, 4),
 		"ip_v4_find_src(%p[#%u]) " NIPQUAD_FMT " -> " NIPQUAD_FMT,	

@@ -551,7 +551,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 		writel(val, par->dc_regs + DC_DISPLAY_CFG);
 	}
 
-	dcfg = readl(par->dc_regs + DF_DISPLAY_CFG);
+	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
 
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:

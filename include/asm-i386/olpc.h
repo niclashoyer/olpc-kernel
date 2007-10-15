@@ -105,12 +105,12 @@ void olpc_deregister_battery_callback(void);
 
 /* GPIO assignments */
 
-#define OLPC_GPIO_MIC_AC      1
-#define OLPC_GPIO_DCON_IRQ    7
-#define OLPC_GPIO_THRM_ALRM  10
-#define OLPC_GPIO_WORKAUX    24
-#define OLPC_GPIO_LID        26
-#define OLPC_GPIO_ECSCI      27
+#define OLPC_GPIO_MIC_AC     geode_gpio(1)
+#define OLPC_GPIO_DCON_IRQ   geode_gpio(7)
+#define OLPC_GPIO_THRM_ALRM  geode_gpio(10)
+#define OLPC_GPIO_WORKAUX    geode_gpio(24)
+#define OLPC_GPIO_LID        geode_gpio(26)
+#define OLPC_GPIO_ECSCI      geode_gpio(27)
 
 #endif
 

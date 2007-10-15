@@ -115,6 +115,33 @@ power_up:
 			return x;
 		}
 	}
+	
+	/*
+	 * According to HiMax, when powering the DCON up we should hold
+	 * SMB_DATA high for 8 SMB_CLK cycles.  This will force the DCON
+	 * state machine to reset to a (sane) initial state.  Mitch Bradley
+	 * did some testing and discovered that holding for 16 SMB_CLK cycles 
+	 * worked a lot more reliably, so that's what we do here.
+	 *
+	 * According to the cs5536 spec, setting AUX1 IN/OUT to GPIO14
+	 * simultaneously will set it to SMB_CLK, and AUX1 IN/OUT to GPIO15
+	 * simultaneously will set it to SMB_DATA.
+ 	 */
+	outl(0xc000, gpio_base + GPIO_OUTPUT_VAL);
+	outl(0xc000, gpio_base + GPIO_OUTPUT_ENABLE);
+	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX1);
+	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX2);
+	outl(0xc000 << 16, gpio_base + GPIO_INPUT_AUX1);
+
+	for (x = 0; x < 16; x++) {
+		udelay(5);
+		outl(0x4000 << 16, gpio_base + GPIO_OUTPUT_VAL);
+		udelay(5);
+		outl(0x4000, gpio_base + GPIO_OUTPUT_VAL);
+	}
+	udelay(5);
+	outl(0xc000, gpio_base + GPIO_OUTPUT_AUX1);
+	outl(0xc000, gpio_base + GPIO_INPUT_AUX1);
 
 	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
 		msleep(1);

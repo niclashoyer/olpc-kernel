@@ -3,7 +3,7 @@
  *
  * Copyright © 2006-2007  Red Hat, Inc.
  * Copyright © 2006-2007  Advanced Micro Devices, Inc.
- * 
+ *
  * This program is free software.  You can redistribute it and/or
  * modify it under the terms of version 2 of the GNU General Public
  * License as published by the Free Software Foundation.
@@ -23,6 +23,7 @@
 #include <linux/delay.h>
 #include <linux/backlight.h>
 #include <linux/device.h>
+#include <linux/notifier.h>
 #include <asm/uaccess.h>
 #include <linux/ctype.h>
 #include <linux/reboot.h>
@@ -120,7 +121,7 @@ power_up:
 	 * According to HiMax, when powering the DCON up we should hold
 	 * SMB_DATA high for 8 SMB_CLK cycles.  This will force the DCON
 	 * state machine to reset to a (sane) initial state.  Mitch Bradley
-	 * did some testing and discovered that holding for 16 SMB_CLK cycles 
+	 * did some testing and discovered that holding for 16 SMB_CLK cycles
 	 * worked a lot more reliably, so that's what we do here.
 	 *
 	 * According to the cs5536 spec, to set GPIO14 to SMB_CLK we must
@@ -729,6 +730,16 @@ static struct notifier_block dcon_console_nb = {
 	.priority = -1,
 };
 
+static int unfreeze_on_panic(struct notifier_block *nb, unsigned long e, void *p)
+{
+	outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block dcon_panic_nb = {
+	.notifier_call = unfreeze_on_panic,
+};
+
 static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 {
 	struct i2c_client *client;
@@ -805,6 +816,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 
 	register_reboot_notifier(&dcon_nb);
 	console_event_register(&dcon_console_nb);
+	atomic_notifier_chain_register(&panic_notifier_list, &dcon_panic_nb);
 
 	return 0;
 
@@ -840,6 +852,7 @@ static int dcon_detach(struct i2c_client *client)
 
 	unregister_reboot_notifier(&dcon_nb);
 	console_event_unregister(&dcon_console_nb);
+	atomic_notifier_chain_unregister(&panic_notifier_list, &dcon_panic_nb);
 
 	free_irq(DCON_IRQ, &dcon_driver);
 

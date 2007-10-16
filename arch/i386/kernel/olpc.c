@@ -175,17 +175,6 @@ EXPORT_SYMBOL_GPL(olpc_ec_cmd);
  *		DCON stuff
  *********************************************************************/
 
-static void olpc_power_off(void)
-{
-	printk(KERN_INFO "OLPC power off sequence...\n");
-	outb(0xff, 0x381);
-	outb(0x14, 0x382);
-	outb(0x01, 0x383);
-	outb(0xff, 0x381);
-	outb(0x14, 0x382);
-	outb(0x00, 0x383);
-}
-
 static void __init
 ec_detect(void)
 {
@@ -282,8 +271,6 @@ static int __init olpc_init(void)
 	printk(KERN_INFO "OLPC board with OpenFirmware: %.16s\n", romsig);
 
 	olpc_platform_info.flags |= OLPC_F_PRESENT;
-
-	pm_power_off = olpc_power_off;
 
 	/* Get the platform revision */
 	platform_detect(revision, sizeof(revision));

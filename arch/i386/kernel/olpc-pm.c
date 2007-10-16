@@ -400,6 +400,24 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 	return 0;
 }
 
+static void olpc_power_off(void)
+{
+	printk(KERN_INFO "OLPC power off sequence...\n");
+
+	/* Enable all of these controls with 0 delay */
+	outl(0x40000000, pms_base + PM_SCLK);
+	outl(0x40000000, pms_base + PM_IN_SLPCTL);
+	outl(0x40000000, pms_base + PM_WKXD);
+	outl(0x40000000, pms_base + PM_WKD);
+
+	/* Clear status bits (possibly unnecessary) */
+	outl(0x0002ffff, pms_base  + PM_SSC);
+	outl(0xffffffff, acpi_base + PM_GPE0_STS);
+
+	/* Write SLP_EN bit to start the machinery */
+	outl(0x00002000, acpi_base + PM1_CNT);
+}
+
 /* This code will slowly disappear as we fixup the issues in the BIOS */
 
 static void __init olpc_fixup_bios(void)
@@ -634,6 +652,8 @@ static int __init olpc_pm_init(void)
 
 	if (!acpi_base || !pms_base)
 	  return -ENODEV;
+
+	pm_power_off = olpc_power_off;
 
 	ret = alloc_inputdevs();
 	if (ret)

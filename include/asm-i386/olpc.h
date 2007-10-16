@@ -108,6 +108,8 @@ void olpc_deregister_battery_callback(void);
 #define OLPC_GPIO_MIC_AC     geode_gpio(1)
 #define OLPC_GPIO_DCON_IRQ   geode_gpio(7)
 #define OLPC_GPIO_THRM_ALRM  geode_gpio(10)
+#define OLPC_GPIO_SMB_CLK    geode_gpio(14)
+#define OLPC_GPIO_SMB_DATA   geode_gpio(15)
 #define OLPC_GPIO_WORKAUX    geode_gpio(24)
 #define OLPC_GPIO_LID        geode_gpio(26)
 #define OLPC_GPIO_ECSCI      geode_gpio(27)

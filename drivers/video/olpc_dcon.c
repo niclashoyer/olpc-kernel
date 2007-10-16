@@ -123,25 +123,25 @@ power_up:
 	 * did some testing and discovered that holding for 16 SMB_CLK cycles 
 	 * worked a lot more reliably, so that's what we do here.
 	 *
-	 * According to the cs5536 spec, setting AUX1 IN/OUT to GPIO14
-	 * simultaneously will set it to SMB_CLK, and AUX1 IN/OUT to GPIO15
-	 * simultaneously will set it to SMB_DATA.
+	 * According to the cs5536 spec, to set GPIO14 to SMB_CLK we must
+	 * simultaneously set AUX1 IN/OUT to GPIO14; ditto for SMB_DATA and
+	 * GPIO15.
  	 */
-	outl(0xc000, gpio_base + GPIO_OUTPUT_VAL);
-	outl(0xc000, gpio_base + GPIO_OUTPUT_ENABLE);
-	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX1);
-	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX2);
-	outl(0xc000 << 16, gpio_base + GPIO_INPUT_AUX1);
+	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_VAL);
+	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_ENABLE);
+	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX1);
+	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX2);
+	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_INPUT_AUX1);
 
 	for (x = 0; x < 16; x++) {
 		udelay(5);
-		outl(0x4000 << 16, gpio_base + GPIO_OUTPUT_VAL);
+		geode_gpio_clear(OLPC_GPIO_SMB_CLK, GPIO_OUTPUT_VAL);
 		udelay(5);
-		outl(0x4000, gpio_base + GPIO_OUTPUT_VAL);
+		geode_gpio_set(OLPC_GPIO_SMB_CLK, GPIO_OUTPUT_VAL);
 	}
 	udelay(5);
-	outl(0xc000, gpio_base + GPIO_OUTPUT_AUX1);
-	outl(0xc000, gpio_base + GPIO_INPUT_AUX1);
+	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX1);
+	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_INPUT_AUX1);
 
 	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
 		msleep(1);

@@ -66,6 +66,7 @@ static int ebook_state = -1;
 static u16 olpc_wakeup_mask = 0;
 
 static unsigned int test_timeout = 0;
+static char *wackup_source = "none";
 
 struct platform_device olpc_powerbutton_dev = {
 	.name = "powerbutton",
@@ -107,29 +108,52 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			printk(KERN_DEBUG "olpc-pm:  SCI 0x%x received\n",
 					data);
 
-			switch (data) {
-			case EC_SCI_SRC_EMPTY:
-			case EC_SCI_SRC_GAME:
-			case EC_SCI_SRC_WLAN:
-				/* we ignore these for now */
-				break;
-			case EC_SCI_SRC_BATERR:
-				printk(KERN_ERR "olpc-pm:  Battery Management System detected an error!  Remove turnip from battery slot.\n");
-			case EC_SCI_SRC_BATSOC:
-			case EC_SCI_SRC_BATTERY:
-			case EC_SCI_SRC_ACPWR:
+			if (wackup_source && !strcmp(wackup_source, "sci")) {
+				/*
+				 * XXX: in order for this to not be racy, we
+				 * need assurance that we will never get
+				 * preempted by olpc_do_sleep here!
+				 */
+				switch (data) {
+				case EC_SCI_SRC_EMPTY:
+					wackup_source = "empty sci";
+					break;
+				case EC_SCI_SRC_GAME:
+					wackup_source = "key press";
+					break;
+				case EC_SCI_SRC_BATTERY:
+					wackup_source = "battery";
+					break;
+				case EC_SCI_SRC_BATSOC:
+					wackup_source = "battery state change";
+					break;
+				case EC_SCI_SRC_BATERR:
+					wackup_source = "battery error";
+					break;
+				case EC_SCI_SRC_EBOOK:
+					wackup_source = "ebook";
+					break;
+				case EC_SCI_SRC_WLAN:
+					wackup_source = "wlan packet";
+					break;
+				case EC_SCI_SRC_ACPWR:
+					wackup_source = "ac power";
+					break;
+				default:
+					wackup_source = "unknown";
+				}
+			}
+
+			if (data & (EC_SCI_SRC_BATERR | EC_SCI_SRC_BATSOC |
+					EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR))
 				battery_events |= data;
-				break;
-			case EC_SCI_SRC_EBOOK:
+			else if (data == EC_SCI_SRC_EBOOK) {
 				ebook_state = !ebook_state;
 				if (propagate_events) {
 					input_report_switch(ebook_inputdev,
 						SW_TABLET_MODE, ebook_state);
 					input_sync(ebook_inputdev);
 				}
-				break;
-			default:
-				printk(KERN_ERR "olpc-pm:  Unknown SCI event 0x%x occurred!\n", data);
 			}
 		}
 	} while (data && !ret);
@@ -188,6 +212,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 	if (sts & CS5536_PM_PWRBTN) {
 		input_report_key(pm_inputdev, KEY_POWER, 1);
 		input_sync(pm_inputdev);
+		if (!wackup_source)
+			wackup_source = "power button";
 		printk(KERN_DEBUG "olpm-pm:  PM_PWRBTN event received\n");
 		/* Do we need to delay this (and hence schedule_work)? */
 		input_report_key(pm_inputdev, KEY_POWER, 0);
@@ -196,6 +222,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 
 	if (gpe & GPIO_WAKEUP_EC) {
 		geode_gpio_clear(OLPC_GPIO_ECSCI, GPIO_NEGATIVE_EDGE_STS);
+		if (!wackup_source)
+			wackup_source = "sci";
 		schedule_work(&sci_work);
 	}
 
@@ -221,6 +249,8 @@ static int olpc_pm_interrupt(int irq, void *id)
 
 		input_report_switch(lid_inputdev, SW_LID, olpc_lid_flag);
 		input_sync(lid_inputdev);
+		if (!wackup_source)
+			wackup_source = "lid";
 
 		/* Swap the status */
 		olpc_lid_flag = !olpc_lid_flag;
@@ -378,6 +408,8 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 	/* FIXME:  Set any other SCI events that we might want here */
 
 	outl((olpc_wakeup_mask << 16) | 0xFFFF, acpi_base + PM1_STS);
+
+	wackup_source = NULL;
 
 	/* If we are in test mode, then just return (simulate a successful
 	   suspend/resume).  Otherwise, if we are doing the real thing,
@@ -543,6 +575,11 @@ static ssize_t timeout_store(struct kset *s, const char *buf, size_t n)
 	return n;
 }
 
+static ssize_t wackup_show(struct kset *s, char *buf)
+{
+	return sprintf(buf, "%s\n", wackup_source ? wackup_source : "none");
+}
+
 static struct subsys_attribute control_attr = {
 	.attr = {
 		.name = "olpc-pm",
@@ -561,9 +598,18 @@ static struct subsys_attribute test_attr = {
 	.store = timeout_store,
 };
 
+static struct subsys_attribute wackup_attr = {
+	.attr = {
+		.name = "wakeup-source",
+		.mode = 0400,
+	},
+	.show = wackup_show,
+};
+
 static struct attribute * olpc_attributes[] = {
 	&control_attr.attr,
 	&test_attr.attr,
+	&wackup_attr.attr,
 	NULL
 };
 

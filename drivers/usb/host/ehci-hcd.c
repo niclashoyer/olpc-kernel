@@ -640,9 +640,14 @@ static irqreturn_t ehci_irq (struct usb_hcd *hcd)
 
 	/* complete the unlinking of some qh [4.15.2.3] */
 	if (status & STS_IAA) {
-		COUNT (ehci->stats.reclaim);
-		ehci->reclaim_ready = 1;
-		bh = 1;
+		if (!ehci->reclaim) {
+			printk(KERN_WARNING "%s would set reclaim_ready with nothing to reclaim!\n", __func__);
+			WARN_ON(1);
+		} else {
+			COUNT (ehci->stats.reclaim);
+			ehci->reclaim_ready = 1;
+			bh = 1;
+		}
 	}
 
 	/* remote wakeup [4.3.1] */

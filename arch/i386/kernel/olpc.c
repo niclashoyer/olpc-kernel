@@ -209,6 +209,7 @@ static const char __initdata *olpc_boardrev_str[] = {
 	"B3",
 	"B4",
 	"C1",
+	"C2",
 	"R1",
 };
 

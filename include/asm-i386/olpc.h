@@ -27,6 +27,7 @@ enum
 	OLPC_REV_B3,
 	OLPC_REV_B4,
 	OLPC_REV_C1,
+	OLPC_REV_C2,
 	OLPC_REV_R1,
 	OLPC_REV_UNKNOWN	/* this should always come last */
 };

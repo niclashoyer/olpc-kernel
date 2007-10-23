@@ -968,6 +968,11 @@ static void end_unlink_async (struct ehci_hcd *ehci)
 	struct ehci_qh		*qh = ehci->reclaim;
 	struct ehci_qh		*next;
 
+	if (!qh) {
+		printk(KERN_CRIT "%s with ehci->reclaim == NULL!\n", __func__);
+		WARN_ON(1);
+		return;
+	}
 	timer_action_done (ehci, TIMER_IAA_WATCHDOG);
 
 	// qh->hw_next = cpu_to_le32 (qh->qh_dma);

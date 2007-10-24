@@ -642,6 +642,8 @@ static irqreturn_t ehci_irq (struct usb_hcd *hcd)
 	if (status & STS_IAA) {
 		if (!ehci->reclaim) {
 			printk(KERN_WARNING "%s would set reclaim_ready with nothing to reclaim!\n", __func__);
+printk(KERN_DEBUG "%s: USBCMD: 0x%x\n", __func__, ehci_readl(ehci, &ehci->regs->command));
+printk(KERN_DEBUG "%s: USBSTS: 0x%x\n", __func__, ehci_readl(ehci, &ehci->regs->status));
 			WARN_ON(1);
 		} else {
 			COUNT (ehci->stats.reclaim);

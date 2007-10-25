@@ -198,47 +198,17 @@ static void __init vsa_detect(void)
 		olpc_platform_info.flags |= OLPC_F_VSA;
 }
 
-/* Map OFW revisions to what OLPC_REV_* */
-static const char __initdata *olpc_boardrev_str[] = {
-	"A1",
-	"preB1",
-	"B1",
-	"preB2",
-	"B2",
-	"preB3",
-	"B3",
-	"B4",
-	"C1",
-	"C2",
-	"R1",
-};
-
-static void __init platform_detect(char *revision, size_t len)
+static void __init platform_detect(void)
 {
 	size_t propsize;
-	int i;
+	u32 rev;
 
-	BUG_ON(ARRAY_SIZE(olpc_boardrev_str) != OLPC_REV_UNKNOWN);
-
-	if (ofw("getprop", 4, 1, NULL, "model", revision, len, &propsize)) {
+	if (ofw("getprop", 4, 1, NULL, "board-revision-int", &rev, 4,
+			&propsize) || propsize != 4) {
 		printk(KERN_ERR "ofw: getprop call failed!\n");
-		goto failed;
+		rev = 0;
 	}
-	if (len < propsize) {
-		printk(KERN_ERR "ofw: revision string is too long!\n");
-		goto failed;
-	}
-
-	for (i=0; i < ARRAY_SIZE(olpc_boardrev_str); i++) {
-		if (strcmp(revision, olpc_boardrev_str[i]) == 0) {
-			olpc_platform_info.boardrev = i;
-			return;
-		}
-	}
-
-failed:
-	strncpy(revision, "Unknown", len);
-	olpc_platform_info.boardrev = OLPC_REV_UNKNOWN;
+	olpc_platform_info.boardrev = be32_to_cpu(rev);
 }
 
 static int olpc_dcon_present = -1;
@@ -254,7 +224,6 @@ module_param(olpc_dcon_present, int, 0444);
 static int __init olpc_init(void)
 {
 	unsigned char *romsig;
-	char revision[10];
 
 	spin_lock_init(&ec_lock);
 
@@ -274,7 +243,7 @@ static int __init olpc_init(void)
 	olpc_platform_info.flags |= OLPC_F_PRESENT;
 
 	/* Get the platform revision */
-	platform_detect(revision, sizeof(revision));
+	platform_detect();
 
 	/* If olpc_dcon_present isn't set by the command line, then
 	 * "detect" it
@@ -282,8 +251,7 @@ static int __init olpc_init(void)
 
 	if (olpc_dcon_present == -1) {
 		/* B1 and greater always has a DCON */
-		if (olpc_platform_info.boardrev >= OLPC_REV_B1 &&
-				olpc_platform_info.boardrev < OLPC_REV_UNKNOWN)
+		if (olpc_platform_info.boardrev >= olpc_board(0Xb1))
 			olpc_dcon_present = 1;
 	}
 
@@ -296,7 +264,9 @@ static int __init olpc_init(void)
 	/* Check to see if the VSA exists */
 	vsa_detect();
 
-	printk(KERN_INFO "OLPC board revision: %s (EC=%x)\n", revision,
+	printk(KERN_INFO "OLPC board revision: %s%X (EC=%x)\n",
+			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
+			olpc_platform_info.boardrev >> 4,
 			olpc_platform_info.ecver);
 
  unmap:

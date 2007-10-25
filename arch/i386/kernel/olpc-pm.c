@@ -31,6 +31,7 @@
 
 #define CS5536_PM_PWRBTN (1 << 8)
 #define CS5536_PM_RTC    (1 << 10)
+#define CS5536_PM_WAK    (1 << 15)
 
 #define GPIO_WAKEUP_EC (1 << 31)
 #define GPIO_WAKEUP_LID (1 << 30)
@@ -210,14 +211,17 @@ static int olpc_pm_interrupt(int irq, void *id)
 	}
 
 	if (sts & CS5536_PM_PWRBTN) {
-		input_report_key(pm_inputdev, KEY_POWER, 1);
-		input_sync(pm_inputdev);
 		if (!wackup_source)
 			wackup_source = "power button";
-		printk(KERN_DEBUG "olpm-pm:  PM_PWRBTN event received\n");
-		/* Do we need to delay this (and hence schedule_work)? */
-		input_report_key(pm_inputdev, KEY_POWER, 0);
-		input_sync(pm_inputdev);
+		printk(KERN_DEBUG "olpm-pm:  PM_PWRBTN %sevent received\n",
+				sts & CS5536_PM_WAK ? "wakeup " : "");
+		if (!(sts & CS5536_PM_WAK)) {
+			input_report_key(pm_inputdev, KEY_POWER, 1);
+			input_sync(pm_inputdev);
+			/* Do we need to delay this? */
+			input_report_key(pm_inputdev, KEY_POWER, 0);
+			input_sync(pm_inputdev);
+		}
 	}
 
 	if (gpe & GPIO_WAKEUP_EC) {
@@ -406,8 +410,6 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 	/* FIXME: Set the SCI bits we want to wake up on here */
 
 	/* FIXME:  Set any other SCI events that we might want here */
-
-	outl((olpc_wakeup_mask << 16) | 0xFFFF, acpi_base + PM1_STS);
 
 	wackup_source = NULL;
 

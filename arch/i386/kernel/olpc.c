@@ -251,7 +251,7 @@ static int __init olpc_init(void)
 
 	if (olpc_dcon_present == -1) {
 		/* B1 and greater always has a DCON */
-		if (olpc_platform_info.boardrev >= olpc_board(0Xb1))
+		if (olpc_board_at_least(olpc_board(0xb1)))
 			olpc_dcon_present = 1;
 	}
 

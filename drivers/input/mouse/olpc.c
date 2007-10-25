@@ -359,7 +359,7 @@ static int olpc_reconnect(struct psmouse *psmouse)
 	struct olpc_data *priv = psmouse->private;
 	int mode;
 
-	if (olpc_rev_after(OLPC_REV_B2))
+	if (olpc_board_at_least(olpc_board(0xb2)))
 		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
 			return 0;
 

@@ -32,27 +32,11 @@ static inline u32 olpc_board_pre(u8 id)
 	return id << 4;
 }
 
-enum
-{
-	OLPC_REV_A = 0x0a8,
-
-	OLPC_REV_PRE_B1 = 0xb10,
-	OLPC_REV_B1 = 0xb18,
-	OLPC_REV_PRE_B2 = 0xb20,
-	OLPC_REV_B2 = 0xb28,
-	OLPC_REV_PRE_B3 = 0xb30,
-	OLPC_REV_B3 = 0xb38,
-	OLPC_REV_B4 = 0xb48,
-	OLPC_REV_C1 = 0xc18,
-	OLPC_REV_C2 = 0xc28,
-};
-
 #ifndef CONFIG_OLPC
 
 static inline int machine_is_olpc(void) { return 0; }
 static inline int olpc_has_dcon(void) { return 0; }
 static inline int olpc_has_vsa(void) { return 0; }
-static inline int olpc_get_rev(void) { return OLPC_REV_UNKNOWN; }
 
 #else
 
@@ -76,22 +60,9 @@ olpc_has_vsa(void)
 	return (olpc_platform_info.flags & OLPC_F_VSA) ? 1 : 0;
 }
 
-static inline int
-olpc_get_rev(void)
+static inline int olpc_board_at_least(u32 rev)
 {
-	return olpc_platform_info.boardrev;
-}
-
-static inline int
-olpc_rev_after(u32 rev)
-{
-	return olpc_platform_info.boardrev > rev;
-}
-
-static inline int
-olpc_rev_before(u32 rev)
-{
-	return olpc_platform_info.boardrev < rev;
+	return olpc_platform_info.boardrev >= rev;
 }
 
 #endif

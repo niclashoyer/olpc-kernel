@@ -152,7 +152,7 @@ power_up:
 		printk(KERN_ERR "olpc-dcon:  unable to stabilize dcon's "
 				"smbus, reasserting power and praying.\n");
 #if 0
-		if (olpc_rev_after(OLPC_REV_B4))
+		if (olpc_board_at_least(olpc_board(0xc1)))
 			BUG();	/* shouldn't happen! */
 #endif
 		x = 0;

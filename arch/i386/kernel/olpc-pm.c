@@ -359,11 +359,14 @@ void olpc_fixup_wakeup(void)
 	/* Resture the MFGPT MSRs */
 	wrmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
 	wrmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
-	
+
 	for (i=0;i<2;i++) {
 		/* tell the wireless module to restart USB communication */
 		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
 	}
+
+	/* Turn 1% battery changes back on */
+	olpc_ec_mask_set(EC_SCI_SRC_BATSOC);
 }
 
 void olpc_fixup_sleep(void)
@@ -409,6 +412,9 @@ void olpc_fixup_sleep(void)
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
 	}
+
+	/* We don't want to wake up on 1% battery changes */
+	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)
@@ -784,9 +790,6 @@ static int __init olpc_pm_init(void)
 		/* Enable the event */
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
-
-	/* Set up the mask for wakeups the EC will generate SCIs on */
-	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
 
 	/* Set up the EC SCI */
 

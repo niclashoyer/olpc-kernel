@@ -7,7 +7,7 @@
 
 struct olpc_platform_t {
 	int flags;
-	int boardrev;
+	u32 boardrev;
 	int ecver;
 };
 
@@ -15,21 +15,36 @@ struct olpc_platform_t {
 #define OLPC_F_DCON    0x02
 #define OLPC_F_VSA     0x04
 
+/*
+ * OLPC board IDs contain the major build number within the mask 0x0ff0,
+ * and the minor build number withing 0x000f.  Pre-builds have a minor
+ * number less than 8, and normal builds start at 8.  For example, 0x0B10
+ * is a PreB1, and 0x0C18 is a C1.
+ */
+
+static inline u32 olpc_board(u8 id)
+{
+	return (id << 4) | 0x8;
+}
+
+static inline u32 olpc_board_pre(u8 id)
+{
+	return id << 4;
+}
+
 enum
 {
-	OLPC_REV_A = 0,
+	OLPC_REV_A = 0x0a8,
 
-	OLPC_REV_PRE_B1,
-	OLPC_REV_B1,
-	OLPC_REV_PRE_B2,
-	OLPC_REV_B2,
-	OLPC_REV_PRE_B3,
-	OLPC_REV_B3,
-	OLPC_REV_B4,
-	OLPC_REV_C1,
-	OLPC_REV_C2,
-	OLPC_REV_R1,
-	OLPC_REV_UNKNOWN	/* this should always come last */
+	OLPC_REV_PRE_B1 = 0xb10,
+	OLPC_REV_B1 = 0xb18,
+	OLPC_REV_PRE_B2 = 0xb20,
+	OLPC_REV_B2 = 0xb28,
+	OLPC_REV_PRE_B3 = 0xb30,
+	OLPC_REV_B3 = 0xb38,
+	OLPC_REV_B4 = 0xb48,
+	OLPC_REV_C1 = 0xc18,
+	OLPC_REV_C2 = 0xc28,
 };
 
 #ifndef CONFIG_OLPC
@@ -68,17 +83,15 @@ olpc_get_rev(void)
 }
 
 static inline int
-olpc_rev_after(int rev)
+olpc_rev_after(u32 rev)
 {
-	return olpc_platform_info.boardrev > rev &&
-			olpc_platform_info.boardrev != OLPC_REV_UNKNOWN;
+	return olpc_platform_info.boardrev > rev;
 }
 
 static inline int
-olpc_rev_before(int rev)
+olpc_rev_before(u32 rev)
 {
-	return olpc_platform_info.boardrev < rev ||
-			olpc_platform_info.boardrev == OLPC_REV_UNKNOWN;
+	return olpc_platform_info.boardrev < rev;
 }
 
 #endif

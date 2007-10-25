@@ -301,13 +301,6 @@ void olpc_fixup_wakeup(void)
 	u32 base = geode_gpio_base();
 	int i;
 
-	/* This clears any pending events from the status register -
-	 * the firmware also does this, but its possible that it tries
-	 * it too early before the key has a chance to debounce
-	 */
-
-	outl((CS5536_PM_PWRBTN << 16) | 0xFFFF, acpi_base + PM1_STS);
-
 	/* Enable the flatpanel sequencing as early as possible, because
 	   it takes ~64ms to resume.  This probably belongs in the firmware */
 
@@ -410,6 +403,8 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 	/* FIXME: Set the SCI bits we want to wake up on here */
 
 	/* FIXME:  Set any other SCI events that we might want here */
+
+	outl((olpc_wakeup_mask << 16) | 0xFFFF, acpi_base + PM1_STS);
 
 	wackup_source = NULL;
 

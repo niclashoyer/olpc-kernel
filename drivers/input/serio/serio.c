@@ -924,7 +924,7 @@ static int serio_suspend(struct device *dev, pm_message_t state)
 {
 	if (dev->power.power_state.event != state.event) {
 #ifdef CONFIG_OLPC
-		if (olpc_rev_before(OLPC_REV_PRE_B3)) {
+		if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
 #endif
 		if (state.event == PM_EVENT_SUSPEND)
 			serio_cleanup(to_serio_port(dev));

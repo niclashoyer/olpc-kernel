@@ -271,6 +271,46 @@ static int olpc_pm_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
+int olpc_ec_mask_set(u8 bits)
+{
+	int ret;
+	u8 byte;
+
+	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
+	if (ret) { 
+		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
+		return ret;
+	}
+
+	byte |= bits;
+	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
+	if (ret)
+		printk(KERN_ERR "olpc-pm:  error setting SCI mask: %d\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(olpc_ec_mask_set);
+
+int olpc_ec_mask_unset(u8 bits)
+{
+	int ret;
+	u8 byte;
+
+	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
+	if (ret) { 
+		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
+		return ret;
+	}
+
+	byte &= ~bits;
+	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
+	if (ret)
+		printk(KERN_ERR "olpc-pm:  error setting SCI mask: %d\n", ret);
+
+	return ret;
+}
+EXPORT_SYMBOL_GPL(olpc_ec_mask_unset);
+
 /*
  * For now, only support STR.  We also don't support suspending on
  * B1s, due to difficulties with the cafe FPGA.
@@ -685,7 +725,6 @@ static int __init olpc_pm_init(void)
 {
 	uint32_t lo, hi;
 	int ret;
-	uint8_t ec_byte;
 
 	if (!machine_is_olpc())
 		return -ENODEV;
@@ -747,17 +786,7 @@ static int __init olpc_pm_init(void)
 	}
 
 	/* Set up the mask for wakeups the EC will generate SCIs on */
-
-	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &ec_byte, 1);
-	if (ret) 
-		printk(KERN_ERR "Error getting the EC SCI mask: %d\n", ret);
-	
-	/* Disable battery 1% charge wakeups */
-	ec_byte &= ~EC_SCI_SRC_BATSOC;
-
-	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &ec_byte, 1, NULL, 0);
-	if (ret)
-		printk(KERN_ERR "Error setting the EC SCI mask: %d\n", ret);
+	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
 
 	/* Set up the EC SCI */
 

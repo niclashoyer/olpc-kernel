@@ -88,6 +88,9 @@ void olpc_deregister_battery_callback(void);
 #define EC_SCI_SRC_WLAN    0x20
 #define EC_SCI_SRC_ACPWR   0x40
 
+int olpc_ec_mask_set(u8 bits);
+int olpc_ec_mask_unset(u8 bits);
+
 /* GPIO assignments */
 
 #define OLPC_GPIO_MIC_AC     geode_gpio(1)

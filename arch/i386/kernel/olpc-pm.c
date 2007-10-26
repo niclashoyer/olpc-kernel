@@ -415,6 +415,16 @@ void olpc_fixup_sleep(void)
 
 	/* We don't want to wake up on 1% battery changes */
 	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
+
+	/* 
+	 * XXX: HACK!
+	 * If we run EC write commands too soon before entering a suspend
+	 * state, the EC gets its IBF/OBF flags confuzzled and all future
+	 * EC communication (after resuming) fails.  Running an EC read
+	 * command prior to suspend appears to fix that.  Tested w/ OFW
+	 * release Q2D02.
+	 */
+	olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, (u8 *) &i, 1);
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)

@@ -164,7 +164,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 		
 		/* Older EC versions didn't distinguish between AC and battery
 		   events */
-		if (olpc_platform_info.ecver < 0x45)
+		if (olpc_platform_info.ecver < 0x51)
 			battery_events = EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR;
 
 		spin_lock(&battery_callback_lock);

@@ -273,10 +273,13 @@ void libertas_send_tx_feedback(wlan_private * priv)
 	libertas_upload_rx_packet(priv, adapter->currenttxskb);
 	adapter->currenttxskb = NULL;
 	priv->adapter->TxLockFlag = 0;
-	if (priv->adapter->connect_status == LIBERTAS_CONNECTED) {
+
+	if (priv->adapter->connect_status == LIBERTAS_CONNECTED) 
 		netif_wake_queue(priv->dev);
-		if (priv->mesh_dev)
-			netif_wake_queue(priv->mesh_dev);
-	}
+	
+	if (priv->adapter->mesh_connect_status == LIBERTAS_CONNECTED) 
+		netif_wake_queue(priv->mesh_dev);
+
+
 }
 EXPORT_SYMBOL_GPL(libertas_send_tx_feedback);

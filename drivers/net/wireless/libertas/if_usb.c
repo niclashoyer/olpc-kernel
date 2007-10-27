@@ -80,7 +80,8 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
 			wake_up_interruptible(&priv->waitq);
-		if ((adapter->connect_status == LIBERTAS_CONNECTED)) {
+		if (	(adapter->connect_status == LIBERTAS_CONNECTED)	||
+			(adapter->mesh_connect_status == LIBERTAS_CONNECTED)	) {
 			netif_wake_queue(dev);
 			netif_wake_queue(priv->mesh_dev);
 		}

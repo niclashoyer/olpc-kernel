@@ -410,12 +410,16 @@ static int libertas_dev_open(struct net_device *dev)
 
 	if (adapter->connect_status == LIBERTAS_CONNECTED) {
 		netif_carrier_on(priv->dev);
-		if (priv->mesh_dev)
-			netif_carrier_on(priv->mesh_dev);
-	} else {
+	} 
+	else {
 		netif_carrier_off(priv->dev);
-		if (priv->mesh_dev)
-			netif_carrier_off(priv->mesh_dev);
+	}
+
+	if (adapter->mesh_connect_status == LIBERTAS_CONNECTED) {
+		netif_carrier_on(priv->mesh_dev);
+	} 
+	else {
+		netif_carrier_off(priv->mesh_dev);
 	}
 
 	lbs_deb_leave(LBS_DEB_NET);
@@ -434,6 +438,11 @@ static int libertas_mesh_open(struct net_device *dev)
 	if (pre_open_check(dev) == -1)
 		return -1;
 	priv->mesh_open = 1 ;
+	netif_wake_queue(priv->mesh_dev);
+
+        priv->adapter->mesh_connect_status = LIBERTAS_CONNECTED;
+
+	netif_carrier_on(priv->mesh_dev);
 	netif_wake_queue(priv->mesh_dev);
 	if (priv->infra_open == 0)
 		return libertas_dev_open(priv->dev) ;
@@ -550,7 +559,8 @@ static int libertas_mesh_pre_start_xmit(struct sk_buff *skb,
 
 	SET_MESH_FRAME(skb);
 
-	ret = libertas_hard_start_xmit(skb, priv->dev);
+
+	ret = libertas_hard_start_xmit(skb, priv->mesh_dev);
 	lbs_deb_leave_args(LBS_DEB_MESH, "ret %d", ret);
 	return ret;
 }
@@ -597,10 +607,16 @@ static void libertas_tx_timeout(struct net_device *dev)
 			libertas_send_tx_feedback(priv);
 		} else
 			wake_up_interruptible(&priv->waitq);
-	} else if (priv->adapter->connect_status == LIBERTAS_CONNECTED) {
+	} else if(dev == priv->dev){ 
+
+		if (priv->adapter->connect_status == LIBERTAS_CONNECTED) 
 		netif_wake_queue(priv->dev);
-		if (priv->mesh_dev)
-			netif_wake_queue(priv->mesh_dev);
+
+	}else if(dev == priv->mesh_dev){
+
+		if (priv->adapter->mesh_connect_status == LIBERTAS_CONNECTED) 
+		netif_wake_queue(priv->mesh_dev);
+
 	}
 
 	lbs_deb_leave(LBS_DEB_TX);
@@ -1099,6 +1115,7 @@ static void wlan_init_adapter(wlan_private * priv)
 	int i;
 
 	adapter->connect_status = LIBERTAS_DISCONNECTED;
+	adapter->mesh_connect_status = LIBERTAS_DISCONNECTED;
 	memset(adapter->current_addr, 0xff, ETH_ALEN);
 
 	/* 802.11 specific */

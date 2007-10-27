@@ -479,20 +479,22 @@ int olpc_init(struct psmouse *psmouse)
 	}
 
 	/*
-	 * Unset some of the default bits for things we don't have.
+	 * Unset some of the default bits for things we don't have (set by
+	 * psmouse2-base).
 	 */
-	dev->evbit[LONG(EV_REL)] &= ~BIT(EV_REL);
-	dev->relbit[LONG(REL_X)] &= ~(BIT(REL_X) | BIT(REL_Y));
-	dev->keybit[LONG(BTN_MIDDLE)] &= ~BIT(BTN_MIDDLE);
+	dev->evbit[0] &= ~BIT(EV_REL);
+	dev->keybit[LONG(BTN_MOUSE)] &= ~BIT(BTN_MIDDLE);
+	dev->relbit[0] &= ~(BIT(REL_X) | BIT(REL_Y));
 
-	dev->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	dev->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	dev->keybit[LONG(BTN_TOOL_PEN)] |= BIT(BTN_TOOL_PEN);
-	dev->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	/* Set some of the things we *do* have */
+	dev->evbit[0] |= BIT(EV_KEY) | BIT(EV_ABS);
+	dev->keybit[LONG(BTN_MOUSE)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	dev->keybit[LONG(BTN_TOOL_PEN)] |= BIT(BTN_TOOL_PEN) | BIT(BTN_TOUCH);
+	dev->absbit[0] |= BIT(ABS_X) | BIT(ABS_Y) | BIT(ABS_PRESSURE);
 
-	dev->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
 	input_set_abs_params(dev, ABS_X, 2, 1000, 0, 0);
 	input_set_abs_params(dev, ABS_Y, 0, 717, 0, 0);
+	input_set_abs_params(dev, ABS_PRESSURE, 0, 63, 0, 0);
 
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
@@ -503,12 +505,12 @@ int olpc_init(struct psmouse *psmouse)
 	dev2->id.product = PSMOUSE_OLPC;
 	dev2->id.version = 0x0000;
 
-	dev2->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	dev2->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	dev2->keybit[LONG(BTN_TOOL_FINGER)] |= BIT(BTN_TOOL_FINGER);
-	dev2->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	dev2->evbit[0] |= BIT(EV_KEY) | BIT(EV_ABS);
+	dev2->keybit[LONG(BTN_MOUSE)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	dev2->keybit[LONG(BTN_TOOL_FINGER)] |= BIT(BTN_TOOL_FINGER) |
+			BIT(BTN_TOUCH);
+	dev2->absbit[0] |= BIT(ABS_X) | BIT(ABS_Y) | BIT(ABS_PRESSURE);
 
-	dev2->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
 	input_set_abs_params(dev2, ABS_X, 350, 512, 0, 0);
 	input_set_abs_params(dev2, ABS_Y, 70, 325, 0, 0);
 	input_set_abs_params(dev2, ABS_PRESSURE, 0, 63, 0, 0);

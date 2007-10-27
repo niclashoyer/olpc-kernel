@@ -994,7 +994,7 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	memset(&config, 0, sizeof(config));
 	config.gpio = EHS_GPIO_PIN;
 	config.gap = EHS_WAKE_GAP;
-	config.conditions = EHS_WAKE_ON_UNICAST_DATA;
+	config.conditions = EHS_WAKE_ON_UNICAST_DATA | EHS_WAKE_ON_BROADCAST_DATA;
 
 	if (priv->adapter->psstate != PS_STATE_FULL_POWER)
 		return -1;

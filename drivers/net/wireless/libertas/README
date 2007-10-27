@@ -143,6 +143,26 @@ ledgpio
 	Note: LED0 is invalid
 	Note: Maximum Number of LEDs are 16.
 
+bcn_control
+	This command is used to enable disable beacons. This can also be used
+	to set beacon interval.
+
+	Usage:
+		iwpriv ethX bcn_control [enable] [beacon_interval]
+
+		enable: 0 to disable beacon. 1 to enable beacon.
+		beacon_interval: 20 - 1000ms.
+
+	Examples:
+		1. iwpriv ethX bcn_control
+		   Returns (x, y), where x if 1, indicates beacon is enabled, y 
+		   beacon period.
+		2. iwpriv ethX bcn_control 0
+		   Turns off beacon transmission.
+		3. iwpriv ethX bcn_control 1 500
+		   Enable beacon with beacon interval 500ms.
+		
+
 fwt_add
 	This command is used to insert an entry into the FWT table. The list of
 	parameters must follow the following structure:

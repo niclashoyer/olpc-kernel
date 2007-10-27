@@ -891,6 +891,57 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq,
 	return ret;
 }
 
+/**
+ *  @brief Control Beacon transmissions
+ *  @param priv                 A pointer to wlan_private structure
+ *  @param wrq			A pointer to iwreq structure
+ *  @return 	   		0 --success, otherwise fail
+ */
+static int libertas_bcn_ioctl(wlan_private * priv, struct iwreq *wrq)
+{
+	int ret;
+	wlan_adapter *adapter = priv->adapter;
+	int data[2];
+
+	memset(data, 0, sizeof(data));
+	if (!wrq->u.data.length) {
+		lbs_deb_ioctl("Get Beacon control\n");
+		ret = libertas_prepare_and_send_command(priv,
+					    CMD_802_11_BEACON_CTRL,
+					    CMD_ACT_GET,
+					    CMD_OPTION_WAITFORRSP, 0, NULL);
+		data[0] = adapter->beacon_enable;
+		data[1] = adapter->beacon_period;
+		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
+			lbs_deb_ioctl("Copy to user failed\n");
+			return -EFAULT;
+		}
+#define GET_TWO_INT	2
+		wrq->u.data.length = GET_TWO_INT;
+	} else {
+		lbs_deb_ioctl("Set beacon control\n");
+		if (wrq->u.data.length > 2)
+			return -EINVAL;
+		if (copy_from_user (data, wrq->u.data.pointer,
+		     sizeof(int) * wrq->u.data.length)) {
+			lbs_deb_ioctl("Copy from user failed\n");
+			return -EFAULT;
+		}
+		adapter->beacon_enable = data[0];
+		if (wrq->u.data.length > 1) {
+		if ((data[1] > MRVDRV_MAX_BEACON_INTERVAL)
+		    || (data[1] < MRVDRV_MIN_BEACON_INTERVAL))
+			return -ENOTSUPP;
+		adapter->beacon_period= data[1];
+		}
+		ret = libertas_prepare_and_send_command(priv,
+					    CMD_802_11_BEACON_CTRL,
+					    CMD_ACT_SET,
+					    CMD_OPTION_WAITFORRSP, 0, NULL);
+	}
+	return ret;
+}
+
 static int libertas_led_gpio_ioctl(wlan_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
@@ -1090,6 +1141,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		switch ((int)wrq->u.data.flags) {
 		case LIBERTAS_LED_GPIO_CTRL:
 			ret = libertas_led_gpio_ioctl(priv, req);
+			break;
+		case LIBERTAS_BCN_CTRL:
+			ret = libertas_bcn_ioctl(priv,wrq);
 			break;
 		}
 		break;

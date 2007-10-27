@@ -48,7 +48,8 @@
 
 #define LIBERTAS_SET_GET_SIXTEEN_INT		(SIOCIWFIRSTPRIV + 29)
 #define LIBERTAS_LED_GPIO_CTRL			5
-#define LIBERTAS_BCN_CTRL               6
+#define LIBERTAS_BCN_CTRL               	6
+#define LIBERTAS_LED_BEHAVIOR_CTRL		7
 
 /** wlan_ioctl_regrdwr */
 struct wlan_ioctl_regrdwr {

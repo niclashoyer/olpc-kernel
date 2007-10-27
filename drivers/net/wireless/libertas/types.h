@@ -250,4 +250,18 @@ struct mrvlietypes_ledgpio {
 	struct led_pin ledpin[1];
 } __attribute__ ((packed));
 
+struct led_bhv {
+    u8  firmwarestate;
+    u8  led;
+    u8  ledstate;
+    u8  ledarg;
+} __attribute__ ((packed));
+
+
+struct mrvlietypes_ledbhv {
+	struct mrvlietypesheader header;
+	struct led_bhv ledbhv[1];
+} __attribute__ ((packed));
+
+
 #endif				/* _WLAN_TYPES_ */

@@ -551,7 +551,7 @@ struct cmd_ds_802_11_tpc_cfg {
 struct cmd_ds_802_11_led_ctrl {
 	__le16 action;
 	__le16 numled;
-	u8 data[256];
+	u8 data[288];
 } __attribute__ ((packed));
 
 struct cmd_ds_802_11_pwr_cfg {

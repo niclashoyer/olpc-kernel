@@ -798,8 +798,6 @@ static int cafe_cam_configure(struct cafe_camera *cam)
 	struct v4l2_format fmt;
 	int ret;
 
-	if (cam->state != S_IDLE)
-		return -EINVAL;
 	fmt.fmt.pix = cam->pix_format;
 	ret = sensor_call(cam, core, init, 0);
 	if (ret == 0)
@@ -2037,14 +2035,18 @@ static int cafe_pci_suspend(struct pci_dev *pdev, pm_message_t state)
 	int ret;
 	enum cafe_state cstate;
 
+	mutex_lock(&cam->s_mutex);
 	ret = pci_save_state(pdev);
-	if (ret)
+	if (ret) {
+		cam_warn(cam, "Unable to save PCI state\n");
 		return ret;
+	}
 	cstate = cam->state; /* HACK - stop_dma sets to idle */
 	cafe_ctlr_stop_dma(cam);
 	cafe_ctlr_power_down(cam);
 	pci_disable_device(pdev);
 	cam->state = cstate;
+	/* hold mutex until restore */
 	return 0;
 }
 
@@ -2064,16 +2066,17 @@ static int cafe_pci_resume(struct pci_dev *pdev)
 		cam_warn(cam, "Unable to re-enable device on resume!\n");
 		return ret;
 	}
+	/* we're still holding mutex from suspend */
 	cafe_ctlr_init(cam);
-	cafe_ctlr_power_down(cam);
 
-	mutex_lock(&cam->s_mutex);
 	if (cam->users > 0) {
 		cafe_ctlr_power_up(cam);
 		__cafe_cam_reset(cam);
 	}
-	mutex_unlock(&cam->s_mutex);
-
+	else
+		cafe_ctlr_power_down(cam);
+ 	mutex_unlock(&cam->s_mutex);
+ 
 	set_bit(CF_CONFIG_NEEDED, &cam->flags);
 	if (cam->state == S_SPECREAD)
 		cam->state = S_IDLE;  /* Don't bother restarting */

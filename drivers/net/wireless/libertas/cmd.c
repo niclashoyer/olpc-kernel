@@ -1794,7 +1794,8 @@ int libertas_execute_next_command(wlan_private * priv)
 		 */
 		if ((adapter->psmode != WLAN802_11POWERMODECAM) &&
 		    (adapter->psstate == PS_STATE_FULL_POWER) &&
-		    (adapter->connect_status == LIBERTAS_CONNECTED)) {
+		    ((adapter->connect_status == LIBERTAS_CONNECTED) ||
+		    (adapter->mesh_connect_status == LIBERTAS_CONNECTED)) ) {
 			if (adapter->secinfo.WPAenabled ||
 			    adapter->secinfo.WPA2enabled) {
 				/* check for valid WPA group keys */

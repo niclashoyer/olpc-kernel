@@ -862,6 +862,7 @@ static const struct iw_priv_args wlan_private_args[] = {
 	{ LIBERTAS_SET_GET_SIXTEEN_INT, INT16_PARAM, INT16_PARAM, ""},
 	    { LIBERTAS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
 	    { LIBERTAS_BCN_CTRL, INT16_PARAM, INT16_PARAM, "bcn_control"},
+ 	    { LIBERTAS_LED_BEHAVIOR_CTRL, INT16_PARAM, INT16_PARAM, "ledbhv"},
 };
 
 static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)

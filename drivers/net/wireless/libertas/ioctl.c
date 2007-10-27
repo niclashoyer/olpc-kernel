@@ -1000,6 +1000,92 @@ out:
 }
 
 
+static int libertas_led_bhv_ioctl(wlan_private * priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	int i, ret = 0;
+	int data[MAX_LEDS*4];
+	int firmwarestate = 0;
+	struct cmd_ds_802_11_led_ctrl ctrl;
+	struct mrvlietypes_ledbhv *bhv = (struct mrvlietypes_ledbhv *) ctrl.data;
+	int len = wrq->u.data.length;
+
+	if ((len > MAX_LEDS * 4) ||(len == 0)  )
+		return -ENOTSUPP;
+
+	memset(&ctrl, 0, sizeof(ctrl));
+	if (copy_from_user(data, wrq->u.data.pointer, sizeof(int) * len)) {
+			lbs_deb_ioctl("Copy from user failed\n");
+			ret = -EFAULT;
+			goto out;
+	}
+	if (len == 1) {
+		ctrl.action = cpu_to_le16(CMD_ACT_GET);
+		firmwarestate = data[0];
+	} else {
+		
+		if (len % 4 != 0 )
+			return -ENOTSUPP;
+
+		bhv->header.type = cpu_to_le16(TLV_TYPE_LEDBEHAVIOR);
+		bhv->header.len = len;
+		ctrl.action = cpu_to_le16(CMD_ACT_SET);
+		ctrl.numled = cpu_to_le16(0);
+		for (i = 0; i < len; i += 4) {
+			bhv->ledbhv[i / 4].firmwarestate = data[i];
+			bhv->ledbhv[i / 4].led = data[i + 1];
+			bhv->ledbhv[i / 4].ledstate = data[i + 2];
+			bhv->ledbhv[i / 4].ledarg = data[i + 3];
+		}
+	}
+
+	ret = libertas_prepare_and_send_command(priv, CMD_802_11_LED_GPIO_CTRL,
+			0, CMD_OPTION_WAITFORRSP, 0, (void *)&ctrl);
+	if (ret) {
+		lbs_deb_ioctl("Error doing LED GPIO control: %d\n", ret);
+		goto out;
+	}
+
+	/* Get LED behavior IE, we have received gpio control as well when len 
+          is equal to 1. */
+	if (len ==1 ) {
+		bhv = (struct mrvlietypes_ledbhv *) 
+		  ((unsigned char *)bhv->ledbhv + bhv->header.len);
+		i = 0;
+		while ( i < (MAX_LEDS*4) &&
+		  (bhv->header.type != MRVL_TERMINATE_TLV_ID) ) {
+			if (bhv->ledbhv[0].firmwarestate == firmwarestate) {
+				data[i++] = bhv->ledbhv[0].firmwarestate;
+				data[i++] = bhv->ledbhv[0].led;
+				data[i++] = bhv->ledbhv[0].ledstate;
+				data[i++] = bhv->ledbhv[0].ledarg;
+			}
+			bhv++;
+		}
+		len = i;
+	} else {
+		for (i = 0; i < bhv->header.len; i += 4) {
+			data[i] = bhv->ledbhv[i / 4].firmwarestate;
+			data[i + 1] = bhv->ledbhv[i / 4].led;
+			data[i + 2] = bhv->ledbhv[i / 4].ledstate;
+			data[i + 3] = bhv->ledbhv[i / 4].ledarg;
+		}
+		len = bhv->header.len;
+	}
+
+	if (copy_to_user(wrq->u.data.pointer, data,
+			 sizeof(int) * len)) {
+		lbs_deb_ioctl("Copy to user failed\n");
+		ret = -EFAULT;
+		goto out;
+	}
+
+	wrq->u.data.length = len;
+
+out:
+	return ret;
+}
+
 /**
  *  @brief ioctl function - entry point
  *
@@ -1144,6 +1230,9 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case LIBERTAS_BCN_CTRL:
 			ret = libertas_bcn_ioctl(priv,wrq);
+			break;
+		case LIBERTAS_LED_BEHAVIOR_CTRL:
+			ret = libertas_led_bhv_ioctl(priv, req);
 			break;
 		}
 		break;

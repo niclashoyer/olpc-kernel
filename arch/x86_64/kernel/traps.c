@@ -413,9 +413,8 @@ void show_registers(struct pt_regs *regs)
 	rsp = regs->rsp;
 	printk("CPU %d ", cpu);
 	__show_regs(regs);
-	printk("Process %s (pid: %d[#%u], threadinfo %p, task %p)\n",
-		cur->comm, cur->pid, cur->xid,
-		task_thread_info(cur), cur);
+	printk("Process %s (pid: %d, threadinfo %p, task %p)\n",
+		cur->comm, cur->pid, task_thread_info(cur), cur);
 
 	/*
 	 * When in-kernel, we also print out the stack and code at the
@@ -581,8 +580,8 @@ static void __kprobes do_trap(int trapnr, int signr, char *str,
 
 		if (exception_trace && unhandled_signal(tsk, signr))
 			printk(KERN_INFO
-			       "%s[%d:#%u] trap %s rip:%lx rsp:%lx error:%lx\n",
-			       tsk->comm, tsk->pid, tsk->xid, str,
+			       "%s[%d] trap %s rip:%lx rsp:%lx error:%lx\n",
+			       tsk->comm, tsk->pid, str,
 			       regs->rip, regs->rsp, error_code); 
 
 		if (info)
@@ -685,8 +684,8 @@ asmlinkage void __kprobes do_general_protection(struct pt_regs * regs,
 
 		if (exception_trace && unhandled_signal(tsk, SIGSEGV))
 			printk(KERN_INFO
-		       "%s[%d:#%u] general protection rip:%lx rsp:%lx error:%lx\n",
-			       tsk->comm, tsk->pid, tsk->xid,
+		       "%s[%d] general protection rip:%lx rsp:%lx error:%lx\n",
+			       tsk->comm, tsk->pid,
 			       regs->rip, regs->rsp, error_code); 
 
 		force_sig(SIGSEGV, tsk);

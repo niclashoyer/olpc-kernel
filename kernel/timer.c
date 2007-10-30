@@ -36,10 +36,6 @@
 #include <linux/delay.h>
 #include <linux/tick.h>
 #include <linux/kallsyms.h>
-#include <linux/vs_base.h>
-#include <linux/vs_cvirt.h>
-#include <linux/vs_pid.h>
-#include <linux/vserver/sched.h>
 
 #include <asm/uaccess.h>
 #include <asm/unistd.h>
@@ -925,6 +921,12 @@ asmlinkage unsigned long sys_alarm(unsigned int seconds)
 
 #endif
 
+#ifndef __alpha__
+
+/*
+ * The Alpha uses getxpid, getxuid, and getxgid instead.  Maybe this
+ * should be moved into arch/i386 instead?
+ */
 
 /**
  * sys_getpid - return the thread group id of the current process
@@ -937,7 +939,7 @@ asmlinkage unsigned long sys_alarm(unsigned int seconds)
  */
 asmlinkage long sys_getpid(void)
 {
-	return vx_map_tgid(current->tgid);
+	return current->tgid;
 }
 
 /*
@@ -953,22 +955,9 @@ asmlinkage long sys_getppid(void)
 	rcu_read_lock();
 	pid = rcu_dereference(current->real_parent)->tgid;
 	rcu_read_unlock();
-	return vx_map_pid(pid);
+
+	return pid;
 }
-
-#ifdef __alpha__
-
-/*
- * The Alpha uses getxpid, getxuid, and getxgid instead.
- */
-
-asmlinkage long do_getxpid(long *ppid)
-{
-	*ppid = sys_getppid();
-	return sys_getpid();
-}
-
-#else /* _alpha_ */
 
 asmlinkage long sys_getuid(void)
 {
@@ -1129,8 +1118,6 @@ int do_sysinfo(struct sysinfo *info)
 			tp.tv_nsec = tp.tv_nsec - NSEC_PER_SEC;
 			tp.tv_sec++;
 		}
-		if (vx_flags(VXF_VIRT_UPTIME, 0))
-			vx_vsi_uptime(&tp, NULL);
 		info->uptime = tp.tv_sec + (tp.tv_nsec ? 1 : 0);
 
 		info->loads[0] = avenrun[0] << (SI_LOAD_SHIFT - FSHIFT);

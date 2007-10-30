@@ -43,26 +43,32 @@ struct	vcmd_net_addr_v0 {
 	uint16_t count;
 	struct in_addr ip[4];
 	struct in_addr mask[4];
+	/* more to come */
 };
 
-#define VCMD_net_add_ipv4	VC_CMD(NETALT, 1, 1)
-#define VCMD_net_remove_ipv4	VC_CMD(NETALT, 2, 1)
+#define VCMD_add_match_ipv4	VC_CMD(NETALT, 4, 0)
+#define VCMD_get_match_ipv4	VC_CMD(NETALT, 5, 0)
 
-struct	vcmd_net_addr_ipv4_v1 {
+struct	vcmd_match_ipv4_v0 {
 	uint16_t type;
 	uint16_t flags;
+	uint32_t parent;
+	uint32_t prefix;
 	struct in_addr ip;
+	struct in_addr ip2;
 	struct in_addr mask;
 };
 
-#define VCMD_net_add_ipv6	VC_CMD(NETALT, 3, 1)
-#define VCMD_net_remove_ipv6	VC_CMD(NETALT, 4, 1)
+#define VCMD_add_match_ipv6	VC_CMD(NETALT, 6, 0)
+#define VCMD_get_match_ipv6	VC_CMD(NETALT, 7, 0)
 
-struct	vcmd_net_addr_ipv6_v1 {
+struct	vcmd_match_ipv6_v0 {
 	uint16_t type;
 	uint16_t flags;
+	uint32_t parent;
 	uint32_t prefix;
 	struct in6_addr ip;
+	struct in6_addr ip2;
 	struct in6_addr mask;
 };
 
@@ -73,12 +79,6 @@ extern int vc_net_migrate(struct nx_info *, void __user *);
 
 extern int vc_net_add(struct nx_info *, void __user *);
 extern int vc_net_remove(struct nx_info *, void __user *);
-
-extern int vc_net_add_ipv4(struct nx_info *, void __user *);
-extern int vc_net_remove_ipv4(struct nx_info *, void __user *);
-
-extern int vc_net_add_ipv6(struct nx_info *, void __user *);
-extern int vc_net_remove_ipv6(struct nx_info *, void __user *);
 
 extern int vc_add_match_ipv4(struct nx_info *, void __user *);
 extern int vc_get_match_ipv4(struct nx_info *, void __user *);

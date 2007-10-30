@@ -1,11 +1,12 @@
 
 /*  interface version */
 
-#define VCI_VERSION		0x00020301
+#define VCI_VERSION		0x00020300
 
 
 enum {
 	VCI_KCBIT_NO_DYNAMIC = 0,
+	VCI_KCBIT_NGNET = 3,
 
 	VCI_KCBIT_PROC_SECURE = 4,
 	VCI_KCBIT_HARDCPU = 5,
@@ -15,7 +16,6 @@ enum {
 	VCI_KCBIT_COWBL = 8,
 	VCI_KCBIT_FULLCOWBL = 9,
 	VCI_KCBIT_SPACES = 10,
-	VCI_KCBIT_NETV2 = 11,
 
 	VCI_KCBIT_DEBUG = 16,
 	VCI_KCBIT_HISTORY = 20,
@@ -27,6 +27,7 @@ static inline uint32_t vci_kernel_config(void)
 {
 	return
 	(1 << VCI_KCBIT_NO_DYNAMIC) |
+	(1 << VCI_KCBIT_NGNET) |
 
 	/* configured features */
 #ifdef	CONFIG_VSERVER_PROC_SECURE
@@ -46,7 +47,6 @@ static inline uint32_t vci_kernel_config(void)
 	(1 << VCI_KCBIT_FULLCOWBL) |
 #endif
 	(1 << VCI_KCBIT_SPACES) |
-	(1 << VCI_KCBIT_NETV2) |
 
 	/* debug options */
 #ifdef	CONFIG_VSERVER_DEBUG

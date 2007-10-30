@@ -20,94 +20,12 @@
 #include <net/tcp.h>
 
 #include <asm/errno.h>
-#include <linux/vs_network.h>
 #include <linux/vserver/base.h>
 #include <linux/vserver/network_cmd.h>
 
 
 atomic_t nx_global_ctotal	= ATOMIC_INIT(0);
 atomic_t nx_global_cactive	= ATOMIC_INIT(0);
-
-static struct kmem_cache *nx_addr_v4_cachep = NULL;
-static struct kmem_cache *nx_addr_v6_cachep = NULL;
-
-
-static int __init init_network(void)
-{
-	nx_addr_v4_cachep = kmem_cache_create("nx_v4_addr_cache",
-		sizeof(struct nx_addr_v4), 0, SLAB_PANIC, NULL, NULL);
-	nx_addr_v6_cachep = kmem_cache_create("nx_v6_addr_cache",
-		sizeof(struct nx_addr_v6), 0, SLAB_PANIC, NULL, NULL);
-	return 0;
-}
-
-
-/*	__alloc_nx_addr_v4()					*/
-
-static inline struct nx_addr_v4 *__alloc_nx_addr_v4(void)
-{
-	struct nx_addr_v4 *nxa = kmem_cache_alloc(
-		nx_addr_v4_cachep, GFP_KERNEL);
-
-	if (!IS_ERR(nxa))
-		memset(nxa, 0, sizeof(*nxa));
-	return nxa;
-}
-
-/*	__dealloc_nx_addr_v4()					*/
-
-static inline void __dealloc_nx_addr_v4(struct nx_addr_v4 *nxa)
-{
-	kmem_cache_free(nx_addr_v4_cachep, nxa);
-}
-
-/*	__dealloc_nx_addr_v4_all()				*/
-
-static inline void __dealloc_nx_addr_v4_all(struct nx_addr_v4 *nxa)
-{
-	while (nxa) {
-		struct nx_addr_v4 *next = nxa->next;
-
-		__dealloc_nx_addr_v4(nxa);
-		nxa = next;
-	}
-}
-
-
-#ifdef CONFIG_IPV6
-
-/*	__alloc_nx_addr_v6()					*/
-
-static inline struct nx_addr_v6 *__alloc_nx_addr_v6(void)
-{
-	struct nx_addr_v6 *nxa = kmem_cache_alloc(
-		nx_addr_v6_cachep, GFP_KERNEL);
-
-	if (!IS_ERR(nxa))
-		memset(nxa, 0, sizeof(*nxa));
-	return nxa;
-}
-
-/*	__dealloc_nx_addr_v6()					*/
-
-static inline void __dealloc_nx_addr_v6(struct nx_addr_v6 *nxa)
-{
-	kmem_cache_free(nx_addr_v6_cachep, nxa);
-}
-
-/*	__dealloc_nx_addr_v6_all()				*/
-
-static inline void __dealloc_nx_addr_v6_all(struct nx_addr_v6 *nxa)
-{
-	while (nxa) {
-		struct nx_addr_v6 *next = nxa->next;
-
-		__dealloc_nx_addr_v6(nxa);
-		nxa = next;
-	}
-}
-
-#endif	/* CONFIG_IPV6 */
 
 
 /*	__alloc_nx_info()
@@ -137,9 +55,6 @@ static struct nx_info *__alloc_nx_info(nid_t nid)
 
 	/* rest of init goes here */
 
-	new->v4_lback.s_addr = htonl(INADDR_LOOPBACK);
-	new->v4_bcast.s_addr = htonl(INADDR_BROADCAST);
-
 	vxdprintk(VXD_CBIT(nid, 0),
 		"alloc_nx_info(%d) = %p", nid, new);
 	atomic_inc(&nx_global_ctotal);
@@ -160,8 +75,6 @@ static void __dealloc_nx_info(struct nx_info *nxi)
 
 	BUG_ON(atomic_read(&nxi->nx_usecnt));
 	BUG_ON(atomic_read(&nxi->nx_tasks));
-
-	__dealloc_nx_addr_v4_all(nxi->v4.next);
 
 	nxi->nx_state |= NXS_RELEASED;
 	kfree(nxi);
@@ -194,13 +107,10 @@ void free_nx_info(struct nx_info *nxi)
 void __nx_set_lback(struct nx_info *nxi)
 {
 	int nid = nxi->nx_id;
-	__be32 lback = htonl(INADDR_LOOPBACK ^ ((nid & 0xFFFF) << 8));
+	uint32_t lback = htonl(INADDR_LOOPBACK ^ ((nid & 0xFFFF) << 8));
 
-	nxi->v4_lback.s_addr = lback;
+	nxi->v4_lback = lback;
 }
-
-extern int __nx_inet_add_lback(__be32 addr);
-extern int __nx_inet_del_lback(__be32 addr);
 
 
 /*	hash table for nx_info hash */
@@ -322,7 +232,6 @@ static struct nx_info *__create_nx_info(int id)
 	vxdprintk(VXD_CBIT(nid, 0),
 		"create_nx_info(%d) = %p (new)", id, new);
 	claim_nx_info(new, NULL);
-	__nx_set_lback(new);
 	__hash_nx_info(get_nx_info(new));
 	nxi = new, new = NULL;
 
@@ -591,39 +500,10 @@ int vc_net_migrate(struct nx_info *nxi, void __user *data)
 	return nx_migrate_task(current, nxi);
 }
 
-
-
-int do_add_v4_addr(struct nx_info *nxi, __be32 ip, __be32 mask,
-	uint16_t type, uint16_t flags)
-{
-	struct nx_addr_v4 *nxa = &nxi->v4;
-
-	if (NX_IPV4(nxi)) {
-		/* locate last entry */
-		for (; nxa->next; nxa = nxa->next);
-		nxa->next = __alloc_nx_addr_v4();
-		nxa = nxa->next;
-
-		if (IS_ERR(nxa))
-			return PTR_ERR(nxa);
-	}
-
-	if (nxi->v4.next)
-		/* remove single ip for ip list */
-		nxi->nx_flags &= ~NXF_SINGLE_IP;
-
-	nxa->ip.s_addr = ip;
-	nxa->mask.s_addr = mask;
-	nxa->type = type;
-	nxa->flags = flags;
-	return 0;
-}
-
-
 int vc_net_add(struct nx_info *nxi, void __user *data)
 {
 	struct vcmd_net_addr_v0 vc_data;
-	int index, ret = 0;
+	int index, pos, ret = 0;
 
 	if (data && copy_from_user(&vc_data, data, sizeof(vc_data)))
 		return -EFAULT;
@@ -632,25 +512,32 @@ int vc_net_add(struct nx_info *nxi, void __user *data)
 	case NXA_TYPE_IPV4:
 		if ((vc_data.count < 1) || (vc_data.count > 4))
 			return -EINVAL;
+		break;
 
+	default:
+		break;
+	}
+
+	switch (vc_data.type) {
+	case NXA_TYPE_IPV4:
 		index = 0;
-		while (index < vc_data.count) {
-			ret = do_add_v4_addr(nxi, vc_data.ip[index].s_addr,
-				vc_data.mask[index].s_addr, NXA_TYPE_ADDR, 0);
-			if (ret)
-				return ret;
+		while ((index < vc_data.count) &&
+			((pos = nxi->nbipv4) < NB_IPV4ROOT)) {
+			nxi->ipv4[pos] = vc_data.ip[index].s_addr;
+			nxi->mask[pos] = vc_data.mask[index].s_addr;
 			index++;
+			nxi->nbipv4++;
 		}
 		ret = index;
 		break;
 
 	case NXA_TYPE_IPV4|NXA_MOD_BCAST:
-		nxi->v4_bcast = vc_data.ip[0];
+		nxi->v4_bcast = vc_data.ip[0].s_addr;
 		ret = 1;
 		break;
 
 	case NXA_TYPE_IPV4|NXA_MOD_LBACK:
-		nxi->v4_lback = vc_data.ip[0];
+		nxi->v4_lback = vc_data.ip[0].s_addr;
 		ret = 1;
 		break;
 
@@ -670,8 +557,7 @@ int vc_net_remove(struct nx_info *nxi, void __user *data)
 
 	switch (vc_data.type) {
 	case NXA_TYPE_ANY:
-		__dealloc_nx_addr_v4_all(xchg(&nxi->v4.next, NULL));
-		memset(&nxi->v4, 0, sizeof(nxi->v4));
+		nxi->nbipv4 = 0;
 		break;
 
 	default:
@@ -679,125 +565,6 @@ int vc_net_remove(struct nx_info *nxi, void __user *data)
 	}
 	return 0;
 }
-
-
-int vc_net_add_ipv4(struct nx_info *nxi, void __user *data)
-{
-	struct vcmd_net_addr_ipv4_v1 vc_data;
-
-	if (data && copy_from_user(&vc_data, data, sizeof(vc_data)))
-		return -EFAULT;
-
-	switch (vc_data.type) {
-	case NXA_TYPE_ADDR:
-	case NXA_TYPE_RANGE:
-	case NXA_TYPE_MASK:
-		return do_add_v4_addr(nxi, vc_data.ip.s_addr, vc_data.mask.s_addr,
-			vc_data.type, vc_data.flags);
-
-	case NXA_TYPE_ADDR | NXA_MOD_BCAST:
-		nxi->v4_bcast = vc_data.ip;
-		break;
-
-	case NXA_TYPE_ADDR | NXA_MOD_LBACK:
-		nxi->v4_lback = vc_data.ip;
-		break;
-
-	default:
-		return -EINVAL;
-	}
-	return 0;
-}
-
-int vc_net_remove_ipv4(struct nx_info *nxi, void __user *data)
-{
-	struct vcmd_net_addr_ipv4_v1 vc_data;
-
-	if (data && copy_from_user(&vc_data, data, sizeof(vc_data)))
-		return -EFAULT;
-
-	switch (vc_data.type) {
-/*	case NXA_TYPE_ADDR:
-		break;		*/
-
-	case NXA_TYPE_ANY:
-		__dealloc_nx_addr_v4_all(xchg(&nxi->v4.next, NULL));
-		memset(&nxi->v4, 0, sizeof(nxi->v4));
-		break;
-
-	default:
-		return -EINVAL;
-	}
-	return 0;
-}
-
-
-#ifdef CONFIG_IPV6
-
-int do_add_v6_addr(struct nx_info *nxi,
-	struct in6_addr *ip, struct in6_addr *mask,
-	uint32_t prefix, uint16_t type, uint16_t flags)
-{
-	struct nx_addr_v6 *nxa = &nxi->v6;
-
-	if (NX_IPV6(nxi)) {
-		/* locate last entry */
-		for (; nxa->next; nxa = nxa->next);
-		nxa->next = __alloc_nx_addr_v6();
-		nxa = nxa->next;
-
-		if (IS_ERR(nxa))
-			return PTR_ERR(nxa);
-	}
-
-	nxa->ip = *ip;
-	nxa->mask = *mask;
-	nxa->prefix = prefix;
-	nxa->type = type;
-	nxa->flags = flags;
-	return 0;
-}
-
-
-int vc_net_add_ipv6(struct nx_info *nxi, void __user *data)
-{
-	struct vcmd_net_addr_ipv6_v1 vc_data;
-
-	if (data && copy_from_user(&vc_data, data, sizeof(vc_data)))
-		return -EFAULT;
-
-	switch (vc_data.type) {
-	case NXA_TYPE_ADDR:
-	case NXA_TYPE_MASK:
-		return do_add_v6_addr(nxi, &vc_data.ip, &vc_data.mask,
-			vc_data.prefix, vc_data.type, vc_data.flags);
-	default:
-		return -EINVAL;
-	}
-	return 0;
-}
-
-int vc_net_remove_ipv6(struct nx_info *nxi, void __user *data)
-{
-	struct vcmd_net_addr_ipv6_v1 vc_data;
-
-	if (data && copy_from_user(&vc_data, data, sizeof(vc_data)))
-		return -EFAULT;
-
-	switch (vc_data.type) {
-	case NXA_TYPE_ANY:
-		__dealloc_nx_addr_v6_all(xchg(&nxi->v6.next, NULL));
-		memset(&nxi->v6, 0, sizeof(nxi->v6));
-		break;
-
-	default:
-		return -EINVAL;
-	}
-	return 0;
-}
-
-#endif	/* CONFIG_IPV6 */
-
 
 int vc_get_nflags(struct nx_info *nxi, void __user *data)
 {
@@ -859,8 +626,6 @@ int vc_set_ncaps(struct nx_info *nxi, void __user *data)
 
 
 #include <linux/module.h>
-
-module_init(init_network);
 
 EXPORT_SYMBOL_GPL(free_nx_info);
 EXPORT_SYMBOL_GPL(unhash_nx_info);

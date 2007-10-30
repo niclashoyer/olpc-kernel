@@ -22,8 +22,6 @@
 #include <linux/vs_context.h>
 #include <linux/vs_network.h>
 #include <linux/vs_cvirt.h>
-#include <linux/vs_inet.h>
-#include <linux/vs_inet6.h>
 
 #include <linux/vserver/switch.h>
 #include <linux/vserver/global.h>
@@ -171,36 +169,18 @@ static int proc_virtnet_status(char *buffer)
 
 int proc_nxi_info(struct nx_info *nxi, char *buffer)
 {
-	struct nx_addr_v4 *v4a;
-#ifdef	CONFIG_IPV6
-	struct nx_addr_v6 *v6a;
-#endif
 	int length, i;
 
 	length = sprintf(buffer,
 		"ID:\t%d\n"
-		"Info:\t%p\n"
-		"Bcast:\t" NIPQUAD_FMT "\n"
-		"Lback:\t" NIPQUAD_FMT "\n",
+		"Info:\t%p\n",
 		nxi->nx_id,
-		nxi,
-		NIPQUAD(nxi->v4_bcast.s_addr),
-		NIPQUAD(nxi->v4_lback.s_addr));
-
-	if (!NX_IPV4(nxi))
-		goto skip_v4;
-	for (i = 0, v4a = &nxi->v4; v4a; i++, v4a = v4a->next)
-		length += sprintf(buffer + length, "%d:\t" NXAV4_FMT "\n",
-			i, NXAV4(v4a));
-skip_v4:
-#ifdef	CONFIG_IPV6
-	if (!NX_IPV6(nxi))
-		goto skip_v6;
-	for (i = 0, v6a = &nxi->v6; v6a; i++, v6a = v6a->next)
-		length += sprintf(buffer + length, "%d:\t" NXAV6_FMT "\n",
-			i, NXAV6(v6a));
-skip_v6:
-#endif
+		nxi);
+	for (i = 0; i < nxi->nbipv4; i++) {
+		length += sprintf(buffer + length,
+			"%d:\t" NIPQUAD_FMT "/" NIPQUAD_FMT "\n", i,
+			NIPQUAD(nxi->ipv4[i]), NIPQUAD(nxi->mask[i]));
+	}
 	return length;
 }
 
@@ -1022,10 +1002,6 @@ out:
 int proc_pid_nx_info(struct task_struct *p, char *buffer)
 {
 	struct nx_info *nxi;
-	struct nx_addr_v4 *v4a;
-#ifdef	CONFIG_IPV6
-	struct nx_addr_v6 *v6a;
-#endif
 	char *orig = buffer;
 	int i;
 
@@ -1040,26 +1016,19 @@ int proc_pid_nx_info(struct task_struct *p, char *buffer)
 	buffer += sprintf(buffer, "NFlags:\t%016llx\n",
 		(unsigned long long)nxi->nx_flags);
 
+	for (i = 0; i < nxi->nbipv4; i++){
+		buffer += sprintf(buffer,
+			"V4Root[%d]:\t" NIPQUAD_FMT "/" NIPQUAD_FMT "\n", i,
+			NIPQUAD(nxi->ipv4[i]),
+			NIPQUAD(nxi->mask[i]));
+	}
 	buffer += sprintf(buffer,
 		"V4Root[bcast]:\t" NIPQUAD_FMT "\n",
-		NIPQUAD(nxi->v4_bcast.s_addr));
+		NIPQUAD(nxi->v4_bcast));
 	buffer += sprintf (buffer,
 		"V4Root[lback]:\t" NIPQUAD_FMT "\n",
-		NIPQUAD(nxi->v4_lback.s_addr));
-	if (!NX_IPV4(nxi))
-		goto skip_v4;
-	for (i = 0, v4a = &nxi->v4; v4a; i++, v4a = v4a->next)
-		buffer += sprintf(buffer, "V4Root[%d]:\t" NXAV4_FMT "\n",
-			i, NXAV4(v4a));
-skip_v4:
-#ifdef	CONFIG_IPV6
-	if (!NX_IPV4(nxi))
-		goto skip_v6;
-	for (i = 0, v6a = &nxi->v6; v6a; i++, v6a = v6a->next)
-		buffer += sprintf(buffer, "V6Root[%d]:\t" NXAV6_FMT "\n",
-			i, NXAV6(v6a));
-skip_v6:
-#endif
+		NIPQUAD(nxi->v4_lback));
+
 	put_nx_info(nxi);
 out:
 	return buffer - orig;

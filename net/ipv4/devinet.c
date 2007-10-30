@@ -686,7 +686,7 @@ int devinet_ioctl(unsigned int cmd, void __user *arg)
 			   This is checked above. */
 			for (ifap = &in_dev->ifa_list; (ifa = *ifap) != NULL;
 			     ifap = &ifa->ifa_next) {
-				if (!nx_v4_ifa_visible(nxi, ifa))
+				if (!nx_ifa_visible(nxi, ifa))
 					continue;
 				if (!strcmp(ifr.ifr_name, ifa->ifa_label) &&
 				    sin_orig.sin_addr.s_addr ==
@@ -701,7 +701,7 @@ int devinet_ioctl(unsigned int cmd, void __user *arg)
 		if (!ifa) {
 			for (ifap = &in_dev->ifa_list; (ifa = *ifap) != NULL;
 			     ifap = &ifa->ifa_next) {
-				if (!nx_v4_ifa_visible(nxi, ifa))
+				if (!nx_ifa_visible(nxi, ifa))
 					continue;
 				if (!strcmp(ifr.ifr_name, ifa->ifa_label))
 					break;
@@ -856,7 +856,7 @@ static int inet_gifconf(struct net_device *dev, char __user *buf, int len)
 		goto out;
 
 	for (; ifa; ifa = ifa->ifa_next) {
-		if (!nx_v4_ifa_visible(current->nx_info, ifa))
+		if (!nx_ifa_visible(current->nx_info, ifa))
 			continue;
 		if (!buf) {
 			done += sizeof(ifr);
@@ -1203,7 +1203,7 @@ static int inet_dump_ifaddr(struct sk_buff *skb, struct netlink_callback *cb)
 
 		for (ifa = in_dev->ifa_list, ip_idx = 0; ifa;
 		     ifa = ifa->ifa_next, ip_idx++) {
-			if (sk && !nx_v4_ifa_visible(sk->sk_nx_info, ifa))
+			if (sk && !nx_ifa_visible(sk->sk_nx_info, ifa))
 				continue;
 			if (ip_idx < s_ip_idx)
 				goto cont;

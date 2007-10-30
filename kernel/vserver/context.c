@@ -513,14 +513,9 @@ static int vx_openfd_task(struct task_struct *tsk)
 }
 
 
-/* 	for *space compatibility */
-
-asmlinkage long sys_unshare(unsigned long);
-
 /*
  *	migrate task to new context
  *	gets vxi, puts old_vxi on change
- *	optionally unshares namespaces (hack)
  */
 
 int vx_migrate_task(struct task_struct *p, struct vx_info *vxi, int unshare)
@@ -583,21 +578,6 @@ int vx_migrate_task(struct task_struct *p, struct vx_info *vxi, int unshare)
 
 		vx_mask_cap_bset(vxi, p);
 		task_unlock(p);
-
-		/* hack for *spaces to provide compatibility */
-		if (unshare) {
-			struct nsproxy *old_nsp, *new_nsp;
-
-			ret = unshare_nsproxy_namespaces(
-				CLONE_NEWUTS | CLONE_NEWIPC,
-				&new_nsp, NULL);
-			if (ret)
-				goto out;
-
-			old_nsp = xchg(&p->nsproxy, new_nsp);
-			vx_set_space(vxi, CLONE_NEWUTS | CLONE_NEWIPC);
-			put_nsproxy(old_nsp);
-		}
 	}
 out:
 	put_vx_info(old_vxi);

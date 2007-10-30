@@ -307,7 +307,6 @@ static void dcon_sleep(int state)
 		if ((x = olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0)))
 			printk(KERN_WARNING "olpc-dcon:  unable to force dcon "
 					"to power down: %d!\n", x);
-		}
 		else
 			dcon_sleep_val = state;
 	}

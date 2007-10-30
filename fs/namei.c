@@ -2866,11 +2866,7 @@ retry:
 			.ia_valid = ATTR_UID | ATTR_GID
 			};
 
-		ret = inode_setattr(new_inode, &attr);
-		if (ret) {
-			res = ERR_PTR(ret);
-			goto out_fput_both;	
-		}
+		inode_setattr(new_inode, &attr);
 	}
 
 	ret = vfs_rename(dir_nd.dentry->d_inode, new_dentry,

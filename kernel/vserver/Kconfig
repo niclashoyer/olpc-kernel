@@ -133,6 +133,14 @@ config	TAGGING_INTERN
 
 endchoice
 
+config	TAG_NFSD
+	bool	"Tag NFSD User Auth and Files"
+	default n
+	help
+	  Enable this if you do want the in-kernel NFS
+	  Server to use the tagging specified above.
+	  (will require patched clients too)
+
 config	VSERVER_PRIVACY
 	bool	"Honor Privacy Aspects of Guests"
 	default n

@@ -62,6 +62,19 @@ static int jffs2_sync_fs(struct super_block *sb, int wait)
 	return 0;
 }
 
+static const struct super_operations jffs2_super_operations =
+{
+	.alloc_inode =	jffs2_alloc_inode,
+	.destroy_inode =jffs2_destroy_inode,
+	.read_inode =	jffs2_read_inode,
+	.put_super =	jffs2_put_super,
+	.write_super =	jffs2_write_super,
+	.statfs =	jffs2_statfs,
+	.remount_fs =	jffs2_remount_fs,
+	.clear_inode =	jffs2_clear_inode,
+	.dirty_inode =	jffs2_dirty_inode,
+	.sync_fs =	jffs2_sync_fs,
+};
 
 enum {
 	Opt_tag, Opt_notag, Opt_ignore, Opt_err
@@ -73,7 +86,8 @@ static match_table_t tokens = {
 	{Opt_err, NULL}
 };
 
-static int parse_options(char * options, struct jffs2_sb_info *sbi)
+static int parse_options (char * options,
+			  struct jffs2_sb_info *sbi)
 {
 	char * p;
 	substring_t args[MAX_OPT_ARGS];
@@ -104,58 +118,6 @@ static int parse_options(char * options, struct jffs2_sb_info *sbi)
 	}
 	return 1;
 }
-
-
-static int jffs2_remount_fs (struct super_block *sb, int *flags, char *data)
-{
-	struct jffs2_sb_info *c = JFFS2_SB_INFO(sb);
-
-	if (c->flags & JFFS2_SB_FLAG_RO && !(sb->s_flags & MS_RDONLY))
-		return -EROFS;
-
-	if (!parse_options(data, c))
-		return -EINVAL;
-
-	if ((c->s_mount_opt & JFFS2_MOUNT_TAGGED) &&
-		!(sb->s_flags & MS_TAGGED)) {
-		printk("JFFS2-fs: %s: tagging not permitted on remount.\n",
-			sb->s_id);
-		return -EINVAL;
-	}
-
-	/* We stop if it was running, then restart if it needs to.
-	   This also catches the case where it was stopped and this
-	   is just a remount to restart it.
-	   Flush the writebuffer, if neccecary, else we loose it */
-	if (!(sb->s_flags & MS_RDONLY)) {
-		jffs2_stop_garbage_collect_thread(c);
-		down(&c->alloc_sem);
-		jffs2_flush_wbuf_pad(c);
-		up(&c->alloc_sem);
-	}
-
-	if (!(*flags & MS_RDONLY))
-		jffs2_start_garbage_collect_thread(c);
-
-	*flags |= MS_NOATIME;
-
-	return 0;
-}
-
-
-static const struct super_operations jffs2_super_operations =
-{
-	.alloc_inode =	jffs2_alloc_inode,
-	.destroy_inode =jffs2_destroy_inode,
-	.read_inode =	jffs2_read_inode,
-	.put_super =	jffs2_put_super,
-	.write_super =	jffs2_write_super,
-	.statfs =	jffs2_statfs,
-	.remount_fs =	jffs2_remount_fs,
-	.clear_inode =	jffs2_clear_inode,
-	.dirty_inode =	jffs2_dirty_inode,
-	.sync_fs =	jffs2_sync_fs,
-};
 
 /*
  * fill in the superblock

@@ -513,9 +513,14 @@ static int vx_openfd_task(struct task_struct *tsk)
 }
 
 
+/* 	for *space compatibility */
+
+asmlinkage long sys_unshare(unsigned long);
+
 /*
  *	migrate task to new context
  *	gets vxi, puts old_vxi on change
+ *	optionally unshares namespaces (hack)
  */
 
 int vx_migrate_task(struct task_struct *p, struct vx_info *vxi, int unshare)
@@ -809,7 +814,7 @@ int vc_get_cflags(struct vx_info *vxi, void __user *data)
 	vc_data.flagword = vxi->vx_flags;
 
 	/* special STATE flag handling */
-	vc_data.mask = vs_mask_flags(~0ULL, vxi->vx_flags, VXF_ONE_TIME);
+	vc_data.mask = vs_mask_flags(~0UL, vxi->vx_flags, VXF_ONE_TIME);
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;
@@ -869,7 +874,7 @@ int vc_get_ccaps(struct vx_info *vxi, void __user *data)
 	ret = do_get_caps(vxi, NULL, &vc_data.ccaps);
 	if (ret)
 		return ret;
-	vc_data.cmask = ~0ULL;
+	vc_data.cmask = ~0UL;
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;
@@ -903,7 +908,7 @@ int vc_get_bcaps(struct vx_info *vxi, void __user *data)
 	ret = do_get_caps(vxi, &vc_data.bcaps, NULL);
 	if (ret)
 		return ret;
-	vc_data.bmask = ~0ULL;
+	vc_data.bmask = ~0UL;
 
 	if (copy_to_user(data, &vc_data, sizeof(vc_data)))
 		return -EFAULT;

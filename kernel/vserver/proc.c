@@ -16,16 +16,20 @@
  *
  */
 
+#include <linux/errno.h>
 #include <linux/proc_fs.h>
-#include <asm/unistd.h>
-
+#include <linux/sched.h>
 #include <linux/vs_context.h>
 #include <linux/vs_network.h>
 #include <linux/vs_cvirt.h>
 #include <linux/vs_inet.h>
 #include <linux/vs_inet6.h>
 
+#include <linux/vserver/switch.h>
 #include <linux/vserver/global.h>
+
+#include <asm/uaccess.h>
+#include <asm/unistd.h>
 
 #include "cvirt_proc.h"
 #include "cacct_proc.h"
@@ -81,12 +85,10 @@ int proc_vxi_info(struct vx_info *vxi, char *buffer)
 	length = sprintf(buffer,
 		"ID:\t%d\n"
 		"Info:\t%p\n"
-		"Init:\t%d\n"
-		"OOM:\t%lld\n",
+		"Init:\t%d\n",
 		vxi->vx_id,
 		vxi,
-		vxi->vx_initpid,
-		vxi->vx_badness_bias);
+		vxi->vx_initpid);
 	return length;
 }
 
@@ -1055,7 +1057,7 @@ skip_v4:
 		goto skip_v6;
 	for (i = 0, v6a = &nxi->v6; v6a; i++, v6a = v6a->next)
 		buffer += sprintf(buffer, "V6Root[%d]:\t" NXAV6_FMT "\n",
-			i, NXAV6(v6a));	
+			i, NXAV6(v6a));
 skip_v6:
 #endif
 	put_nx_info(nxi);

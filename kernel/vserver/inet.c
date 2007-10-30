@@ -1,62 +1,35 @@
 
-#include <net/route.h>
-#include <net/addrconf.h>
+#include <linux/sched.h>
 #include <linux/vserver/debug.h>
+#include <linux/vs_inet.h>
 #include <linux/vs_inet6.h>
+#include <net/addrconf.h>
 
 
-int nx_v4_addr_conflict(struct nx_info *nxi1, struct nx_info *nxi2)
+int nx_v4_addr_conflict(struct nx_info *nxi, __be32 addr, const struct sock *sk)
 {
-	int ret = 0;
+	vxdprintk(VXD_CBIT(net, 2),
+		"nx_v4_addr_conflict(%p,%p) " NIPQUAD_FMT,
+		nxi, sk, NIPQUAD(addr));
 
-	if (!nxi1 || !nxi2 || nxi1 == nxi2)
-		ret = 1;
-	else {
+	if (addr) {		/* check real address */
+		struct nx_addr_v4 v4a = {
+			.type = NXA_TYPE_ADDR,
+			.ip.s_addr = addr };
+
+		return __v4_addr_match_socket(sk, &v4a);
+	} else if (nxi) {	/* check against nx_info */
 		struct nx_addr_v4 *ptr;
 
-		for (ptr = &nxi1->v4; ptr; ptr = ptr->next) {
-			if (v4_nx_addr_in_nx_info(nxi2, ptr, -1)) {
-				ret = 1;
-				break;
-			}
-		}
+		for (ptr = &nxi->v4; ptr; ptr = ptr->next)
+			if (__v4_addr_match_socket(sk, ptr))
+				return 1;
+		return 0;
+	} else {		/* check against any */
+		return 1;
 	}
-
-	vxdprintk(VXD_CBIT(net, 2),
-		"nx_v4_addr_conflict(%p,%p): %d",
-		nxi1, nxi2, ret);
-
-	return ret;
 }
 
-
-#ifdef	CONFIG_IPV6
-
-int nx_v6_addr_conflict(struct nx_info *nxi1, struct nx_info *nxi2)
-{
-	int ret = 0;
-
-	if (!nxi1 || !nxi2 || nxi1 == nxi2)
-		ret = 1;
-	else {
-		struct nx_addr_v6 *ptr;
-
-		for (ptr = &nxi1->v6; ptr; ptr = ptr->next) {
-			if (v6_nx_addr_in_nx_info(nxi2, ptr, -1)) {
-				ret = 1;
-				break;
-			}
-		}
-	}
-
-	vxdprintk(VXD_CBIT(net, 2),
-		"nx_v6_addr_conflict(%p,%p): %d",
-		nxi1, nxi2, ret);
-
-	return ret;
-}
-
-#endif
 
 int v4_dev_in_nx_info(struct net_device *dev, struct nx_info *nxi)
 {
@@ -133,82 +106,4 @@ out:
 		dev, nxi, nxi ? nxi->nx_id : 0, ret);
 	return ret;
 }
-
-int ip_v4_find_src(struct nx_info *nxi, struct rtable **rp, struct flowi *fl)
-{
-	if (!nxi || !NX_IPV4(nxi))
-		return 0;
-
-	vxdprintk(VXD_CBIT(net, 4),
-		"ip_v4_find_src(%p[#%u]) " NIPQUAD_FMT " -> " NIPQUAD_FMT,	
-		nxi, nxi ? nxi->nx_id : 0,
-		NIPQUAD(fl->fl4_src), NIPQUAD(fl->fl4_dst));
-
-	/* single IP is unconditional */
-	if (nx_info_flags(nxi, NXF_SINGLE_IP, 0) &&
-		(fl->fl4_src == INADDR_ANY))
-		fl->fl4_src = nxi->v4.ip[0].s_addr;
-
-	if (fl->fl4_src == INADDR_ANY) {
-		struct nx_addr_v4 *ptr;
-		__be32 found;
-		int err;
-
-		err = __ip_route_output_key(rp, fl);
-		if (!err) {
-			found = (*rp)->rt_src;
-			ip_rt_put(*rp);	
-			vxdprintk(VXD_CBIT(net, 4),
-				"ip_v4_find_src(%p[#%u]) rok[%u]: " NIPQUAD_FMT,
-				nxi, nxi ? nxi->nx_id : 0, fl->oif, NIPQUAD(found));
-			if (v4_addr_in_nx_info(nxi, found, -1))
-				goto found;
-		}
-
-		for (ptr = &nxi->v4; ptr; ptr = ptr->next) {
-			__be32 primary = ptr->ip[0].s_addr;
-			__be32 mask = ptr->mask.s_addr;
-			__be32 net = primary & mask;
-
-			vxdprintk(VXD_CBIT(net, 4), "ip_v4_find_src(%p[#%u]) chk: "
-				NIPQUAD_FMT "/" NIPQUAD_FMT "/" NIPQUAD_FMT,
-				nxi, nxi ? nxi->nx_id : 0, NIPQUAD(primary),
-				NIPQUAD(mask), NIPQUAD(net));
-			if ((found & mask) != net)
-				continue;
-
-			fl->fl4_src = primary;
-			err = __ip_route_output_key(rp, fl);
-			vxdprintk(VXD_CBIT(net, 4),
-				"ip_v4_find_src(%p[#%u]) rok[%u]: " NIPQUAD_FMT,
-				nxi, nxi ? nxi->nx_id : 0, fl->oif, NIPQUAD(primary));
-			if (!err) {
-				found = (*rp)->rt_src;
-				ip_rt_put(*rp);	
-				if (found == primary)
-					goto found;
-			}
-		}
-		/* still no source ip? */
-		found = (fl->fl4_dst == IPI_LOOPBACK)
-			? IPI_LOOPBACK : nxi->v4_lback.s_addr;
-	found:
-		/* assign src ip to flow */
-		fl->fl4_src = found;
-		
-	} else {
-		if (!v4_addr_in_nx_info(nxi, fl->fl4_src, -1))
-			return -EPERM;
-	}
-
-	if (nx_info_flags(nxi, NXF_LBACK_REMAP, 0)) {
-		if (fl->fl4_dst == IPI_LOOPBACK)
-			fl->fl4_dst = nxi->v4_lback.s_addr;
-		if (fl->fl4_src == IPI_LOOPBACK)
-			fl->fl4_src = nxi->v4_lback.s_addr;
-	}
-	return 0;
-}
-
-EXPORT_SYMBOL_GPL(ip_v4_find_src);
 

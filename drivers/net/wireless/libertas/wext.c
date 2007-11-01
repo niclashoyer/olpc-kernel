@@ -142,7 +142,8 @@ static void copy_active_data_rates(wlan_adapter * adapter, u8 * rates)
 {
 	lbs_deb_enter(LBS_DEB_WEXT);
 
-	if (adapter->connect_status != LIBERTAS_CONNECTED)
+	if ((adapter->connect_status != LIBERTAS_CONNECTED) &&
+		(adapter->mesh_connect_status != LIBERTAS_CONNECTED))
 		memcpy(rates, libertas_bg_rates, MAX_RATES);
 	else
 		memcpy(rates, adapter->curbssparams.rates, MAX_RATES);
@@ -283,7 +284,7 @@ static int mesh_get_nick(struct net_device *dev, struct iw_request_info *info,
 
 	/* Use nickname to indicate that mesh is on */
 
-	if (adapter->connect_status == LIBERTAS_CONNECTED) {
+	if (adapter->mesh_connect_status == LIBERTAS_CONNECTED) {
 		strncpy(extra, "Mesh", 12);
 		extra[12] = '\0';
 		dwrq->length = strlen(extra);
@@ -597,7 +598,8 @@ static int wlan_get_range(struct net_device *dev, struct iw_request_info *info,
 
 	range->num_frequency = 0;
 	if (priv->adapter->enable11d &&
-	    adapter->connect_status == LIBERTAS_CONNECTED) {
+	    (adapter->connect_status == LIBERTAS_CONNECTED ||
+	    adapter->mesh_connect_status == LIBERTAS_CONNECTED)) {
 		u8 chan_no;
 		u8 band;
 
@@ -859,6 +861,7 @@ static const struct iw_priv_args wlan_private_args[] = {
 	    { LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "get_link_costs"},
 	{ LIBERTAS_SET_GET_SIXTEEN_INT, INT16_PARAM, INT16_PARAM, ""},
 	    { LIBERTAS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
+	    { LIBERTAS_BCN_CTRL, INT16_PARAM, INT16_PARAM, "bcn_control"},
 };
 
 static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
@@ -885,7 +888,8 @@ static struct iw_statistics *wlan_get_wireless_stats(struct net_device *dev)
 	priv->wstats.status = adapter->mode;
 
 	/* If we're not associated, all quality values are meaningless */
-	if (adapter->connect_status != LIBERTAS_CONNECTED)
+	if( (adapter->connect_status != LIBERTAS_CONNECTED)&&
+	    (adapter->mesh_connect_status != LIBERTAS_CONNECTED))
 		goto out;
 
 	/* Quality by RSSI */

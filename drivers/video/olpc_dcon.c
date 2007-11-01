@@ -129,7 +129,7 @@ power_up:
 #endif
 		x = 0;
 		olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0);
-		msleep(100);
+		msleep(1000);
 		is_powered_down = 1;
 		goto power_up;	/* argh, stupid hardware.. */
 	}

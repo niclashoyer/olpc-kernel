@@ -179,6 +179,7 @@ power_up:
 					"to power up: %d!\n", x);
 			return x;
 		}
+		msleep(10); /* we'll be conservative */
 	}
 	
 	/*

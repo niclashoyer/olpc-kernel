@@ -92,79 +92,6 @@ static int bl_val = -1;
 
 static int dcon_request_irq(void);
 
-/*
- * The smbus doesn't always come back due to what is believed to be
- * hardware (power rail) bugs.  For older models where this is known to
- * occur, our solution is to attempt to wait for the bus to stabilize;
- * if it doesn't happen, cut power to the dcon, repower it, and wait
- * for the bus to stabilize.  Rinse, repeat until we have a working
- * smbus.  For newer models, we simply BUG(); we want to know if this
- * still happens despite the power fixes that have been made!
- */
-static int dcon_bus_stabilize(int is_powered_down)
-{
-	unsigned long timeout;
-	int x;
-
-power_up:
-	if (is_powered_down) {
-		x = 1;
-		if ((x = olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0))) {
-			printk(KERN_WARNING "olpc-dcon:  unable to force dcon "
-					"to power up: %d!\n", x);
-			return x;
-		}
-		msleep(10);	/* we'll be conservative */
-	}
-	
-	/*
-	 * According to HiMax, when powering the DCON up we should hold
-	 * SMB_DATA high for 8 SMB_CLK cycles.  This will force the DCON
-	 * state machine to reset to a (sane) initial state.  Mitch Bradley
-	 * did some testing and discovered that holding for 16 SMB_CLK cycles 
-	 * worked a lot more reliably, so that's what we do here.
-	 *
-	 * According to the cs5536 spec, setting AUX1 IN/OUT to GPIO14
-	 * simultaneously will set it to SMB_CLK, and AUX1 IN/OUT to GPIO15
-	 * simultaneously will set it to SMB_DATA.
- 	 */
-	outl(0xc000, gpio_base + GPIO_OUTPUT_VAL);
-	outl(0xc000, gpio_base + GPIO_OUTPUT_ENABLE);
-	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX1);
-	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX2);
-	outl(0xc000 << 16, gpio_base + GPIO_INPUT_AUX1);
-
-	for (x = 0; x < 16; x++) {
-		udelay(5);
-		outl(0x4000 << 16, gpio_base + GPIO_OUTPUT_VAL);
-		udelay(5);
-		outl(0x4000, gpio_base + GPIO_OUTPUT_VAL);
-	}
-	udelay(5);
-	outl(0xc000, gpio_base + GPIO_OUTPUT_AUX1);
-	outl(0xc000, gpio_base + GPIO_INPUT_AUX1);
-
-	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
-		msleep(1);
-		x = dcon_read(DCON_REG_ID);
-	}
-	if (x < 0) {
-		printk(KERN_ERR "olpc-dcon:  unable to stabilize dcon's "
-				"smbus, reasserting power and praying.\n");
-#if 0
-		if (olpc_rev_after(OLPC_REV_B4))
-			BUG();	/* shouldn't happen! */
-#endif
-		x = 0;
-		olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0);
-		msleep(1000);
-		is_powered_down = 1;
-		goto power_up;	/* argh, stupid hardware.. */
-	}
-
-	return 0;
-}
-
 static int dcon_hw_init(struct i2c_client *client, int is_init)
 {
 	uint16_t ver;
@@ -228,6 +155,82 @@ static int dcon_hw_init(struct i2c_client *client, int is_init)
 err:
 	return rc;
 }
+
+/*
+ * The smbus doesn't always come back due to what is believed to be
+ * hardware (power rail) bugs.  For older models where this is known to
+ * occur, our solution is to attempt to wait for the bus to stabilize;
+ * if it doesn't happen, cut power to the dcon, repower it, and wait
+ * for the bus to stabilize.  Rinse, repeat until we have a working
+ * smbus.  For newer models, we simply BUG(); we want to know if this
+ * still happens despite the power fixes that have been made!
+ */
+static int dcon_bus_stabilize(struct i2c_client *client, int is_powered_down)
+{
+	unsigned long timeout;
+	int x;
+
+power_up:
+	if (is_powered_down) {
+		x = 1;
+		if ((x = olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0))) {
+			printk(KERN_WARNING "olpc-dcon:  unable to force dcon "
+					"to power up: %d!\n", x);
+			return x;
+		}
+		msleep(10);	/* we'll be conservative */
+	}
+	
+	/*
+	 * According to HiMax, when powering the DCON up we should hold
+	 * SMB_DATA high for 8 SMB_CLK cycles.  This will force the DCON
+	 * state machine to reset to a (sane) initial state.  Mitch Bradley
+	 * did some testing and discovered that holding for 16 SMB_CLK cycles 
+	 * worked a lot more reliably, so that's what we do here.
+	 *
+	 * According to the cs5536 spec, setting AUX1 IN/OUT to GPIO14
+	 * simultaneously will set it to SMB_CLK, and AUX1 IN/OUT to GPIO15
+	 * simultaneously will set it to SMB_DATA.
+ 	 */
+	outl(0xc000, gpio_base + GPIO_OUTPUT_VAL);
+	outl(0xc000, gpio_base + GPIO_OUTPUT_ENABLE);
+	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX1);
+	outl(0xc000 << 16, gpio_base + GPIO_OUTPUT_AUX2);
+	outl(0xc000 << 16, gpio_base + GPIO_INPUT_AUX1);
+
+	for (x = 0; x < 16; x++) {
+		udelay(5);
+		outl(0x4000 << 16, gpio_base + GPIO_OUTPUT_VAL);
+		udelay(5);
+		outl(0x4000, gpio_base + GPIO_OUTPUT_VAL);
+	}
+	udelay(5);
+	outl(0xc000, gpio_base + GPIO_OUTPUT_AUX1);
+	outl(0xc000, gpio_base + GPIO_INPUT_AUX1);
+
+	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
+		msleep(1);
+		x = dcon_read(DCON_REG_ID);
+	}
+	if (x < 0) {
+		printk(KERN_ERR "olpc-dcon:  unable to stabilize dcon's "
+				"smbus, reasserting power and praying.\n");
+#if 0
+		if (olpc_rev_after(OLPC_REV_B4))
+			BUG();	/* shouldn't happen! */
+#endif
+		x = 0;
+		olpc_ec_cmd(0x26, (unsigned char *) &x, 1, NULL, 0);
+		msleep(1000);
+		is_powered_down = 1;
+		goto power_up;	/* argh, stupid hardware.. */
+	}
+
+	if (is_powered_down)
+		return dcon_hw_init(client, 0);
+	return 0;
+}
+
 
 /* Backlight notes - turning off the backlight enable bit in the DCON
  * doesn't save us any power over just pushing the BL to zero, so we
@@ -862,7 +865,7 @@ static int dcon_resume(struct i2c_client *client)
 	if (dcon_sleep_val != DCON_ACTIVE)
 		return 0;
 
-	dcon_bus_stabilize(0);
+	dcon_bus_stabilize(client, 0);
 
 	return dcon_set_source(DCON_SOURCE_CPU);
 }

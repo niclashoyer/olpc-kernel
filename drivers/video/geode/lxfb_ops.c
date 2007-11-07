@@ -798,8 +798,11 @@ static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
 	writel((u32) regs->vp.r.vs, par->df_regs + 0x20);
 	writel((u32) regs->vp.r.vck, par->df_regs + 0x28);
 	writel((u32) regs->vp.r.vcm, par->df_regs + 0x30);
+	writel((u32) regs->vp.r.slr, par->df_regs + 0x48);
 	writel((u32) regs->vp.r.misc, par->df_regs + 0x50);
 	writel((u32) regs->vp.r.ccs, par->df_regs + 0x58);
+	writel((u32) regs->vp.r.vys, par->df_regs + 0x60);
+	writel((u32) regs->vp.r.vxs, par->df_regs + 0x68);
 	writel((u32) regs->vp.r.vdc, par->df_regs + 0x78);
 	writel((u32) regs->vp.r.vco, par->df_regs + 0x80);
 	writel((u32) regs->vp.r.crc, par->df_regs + 0x88);

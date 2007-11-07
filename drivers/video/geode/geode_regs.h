@@ -177,10 +177,12 @@ struct geoderegs {
 			u64 vcm;                /* 0x30 */
 			u64 rsvd1;              /* 0x38 - Gamma address*/
 			u64 rsvd2;              /* 0x40 - Gamma data*/
-			u64 rsvd3;              /* 0x48 */
+			u64 slr;                /* 0x48 - LX only*/
 			u64 misc;               /* 0x50 */
 			u64 ccs;                /* 0x58 */
-			u64 rsvd4[3];           /* 0x60-0x70 */
+			u64 vys;		/* 0x60 */
+			u64 vxs;		/* 0x68 */
+			u64 rsvd4;              /* 0x70 */
 			u64 vdc;                /* 0x78 */
 			u64 vco;                /* 0x80 */
 			u64 crc;                /* 0x88 */

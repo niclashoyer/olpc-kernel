@@ -1620,27 +1620,8 @@ int libertas_reset_device(wlan_private *priv)
 				    CMD_ACT_HALT, 0, 0, NULL);
 #ifdef CONFIG_OLPC
 	if (machine_is_olpc()) {
-		/* Frob the GPIO ED pin on the EC to reset the poxy thing too */
-
-		/* Set DATA low */
-		outb(0xfc, 0x381);
-		outb(0x25, 0x382);
-		outb(inb(0x383) & ~0x40, 0x383);
-
-		/* Enable output */
-		outb(0xfc, 0x381);
-		outb(0x15, 0x382);
-		outb(inb(0x383) | 0x40, 0x383); 
-		
-		printk(KERN_CRIT "Resetting OLPC wireless...\n");
-		msleep(100);
-
-		/* Disable output */
-		outb(0xfc, 0x381);
-		outb(0x15, 0x382);
-		outb(inb(0x383) & ~0x40, 0x383); 
-
-		msleep(5);
+		printk(KERN_CRIT "Resetting OLPC wireless via EC...\n");
+		olpc_ec_cmd(0x25, NULL, 0, NULL, 0);
 	}
 #endif
 	msleep_interruptible(10);

@@ -47,7 +47,7 @@ struct usb_card_rec {
 	struct list_head list;
 	struct net_device *eth_dev;
 	struct usb_device *udev;
-	struct urb *rx_urb, *tx_urb;
+	struct urb *rx_urb, *tx_urb_cmd, *tx_urb_data;
 	void *priv;
 	struct read_cb_info rinfo;
 

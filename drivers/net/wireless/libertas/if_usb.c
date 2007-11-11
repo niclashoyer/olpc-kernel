@@ -51,7 +51,7 @@ static int if_usb_prog_firmware(wlan_private *);
 static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 nb);
 static int if_usb_get_int_status(wlan_private * priv, u8 *);
 static int if_usb_read_event_cause(wlan_private *);
-static int usb_tx_block(wlan_private *priv, u8 *payload, u16 nb);
+static int usb_tx_block(wlan_private *priv, struct urb *, u8 *payload, u16 nb);
 static void if_usb_free(struct usb_card_rec *cardp);
 
 /**
@@ -84,7 +84,6 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 			netif_wake_queue(dev);
 		if (adapter->mesh_connect_status == LIBERTAS_CONNECTED)
 			netif_wake_queue(priv->mesh_dev);
-
 	}
 
 	return;
@@ -100,11 +99,14 @@ static void if_usb_free(struct usb_card_rec *cardp)
 	lbs_deb_enter(LBS_DEB_USB);
 
 	/* Unlink tx & rx urb */
-	usb_kill_urb(cardp->tx_urb);
+	usb_kill_urb(cardp->tx_urb_data);
+	usb_kill_urb(cardp->tx_urb_cmd);
 	usb_kill_urb(cardp->rx_urb);
 
-	usb_free_urb(cardp->tx_urb);
-	cardp->tx_urb = NULL;
+	usb_free_urb(cardp->tx_urb_data);
+	cardp->tx_urb_data = NULL;
+	usb_free_urb(cardp->tx_urb_cmd);
+	cardp->tx_urb_cmd = NULL;
 
 	usb_free_urb(cardp->rx_urb);
 	cardp->rx_urb = NULL;
@@ -179,9 +181,14 @@ static int if_usb_probe(struct usb_interface *intf,
 		    && ((endpoint->bmAttributes & USB_ENDPOINT_XFERTYPE_MASK) ==
 			USB_ENDPOINT_XFER_BULK)) {
 			/* We found bulk out endpoint */
-			if (!(cardp->tx_urb = usb_alloc_urb(0, GFP_KERNEL))) {
+			if (!(cardp->tx_urb_cmd = usb_alloc_urb(0, GFP_KERNEL))) {
 				lbs_deb_usbd(&udev->dev,
-				       "Tx URB allocation failed\n");
+				       "Command Tx URB allocation failed\n");
+				goto dealloc;
+			}
+			if (!(cardp->tx_urb_data = usb_alloc_urb(0, GFP_KERNEL))) {
+				lbs_deb_usbd(&udev->dev,
+				       "Data Tx URB allocation failed\n");
 				goto dealloc;
 			}
 
@@ -336,7 +343,7 @@ static int if_prog_firmware(wlan_private * priv)
 			    cardp->totalbytes);
 		*/
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
-		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
+		usb_tx_block(priv, cardp->tx_urb_data, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 
 	} else if (fwdata->fwheader.dnldcmd == cpu_to_le32(FW_HAS_LAST_BLOCK)) {
 		/*
@@ -346,7 +353,7 @@ static int if_prog_firmware(wlan_private * priv)
 			    "Donwloading FW JUMP BLOCK\n");
 		*/
 		memcpy(cardp->bulk_out_buffer, fwheader, FW_DATA_XMIT_SIZE);
-		usb_tx_block(priv, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
+		usb_tx_block(priv, cardp->tx_urb_data, cardp->bulk_out_buffer, FW_DATA_XMIT_SIZE);
 		cardp->fwfinalblk = 1;
 	}
 
@@ -390,7 +397,8 @@ static int if_usb_reset_device(wlan_private *priv)
  *  @param nb		data length
  *  @return 	   	0 or -1
  */
-static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
+static int usb_tx_block(wlan_private * priv, struct urb *tx_urb,
+			u8 * payload, u16 nb)
 {
 	/* pointer to card structure */
 	struct usb_card_rec *cardp = priv->card;
@@ -402,14 +410,14 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 		goto tx_ret;
 	}
 
-	usb_fill_bulk_urb(cardp->tx_urb, cardp->udev,
+	usb_fill_bulk_urb(tx_urb, cardp->udev,
 			  usb_sndbulkpipe(cardp->udev,
 					  cardp->bulk_out_endpointAddr),
 			  payload, nb, if_usb_write_bulk_callback, priv);
 
-	cardp->tx_urb->transfer_flags |= URB_ZERO_PACKET;
+	tx_urb->transfer_flags |= URB_ZERO_PACKET;
 
-	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
+	if ((ret = usb_submit_urb(tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
 		lbs_deb_usbd(&cardp->udev->dev, "usb_submit_urb failed\n");
 		ret = -1;
@@ -715,6 +723,7 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 	int ret = -1;
 	u32 tmp;
 	struct usb_card_rec *cardp = (struct usb_card_rec *)priv->card;
+	struct urb *tx_urb;
 
 	lbs_deb_usbd(&cardp->udev->dev,"*** type = %u\n", type);
 	lbs_deb_usbd(&cardp->udev->dev,"size after = %d\n", nb);
@@ -724,18 +733,19 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 		priv->dnld_sent = DNLD_CMD_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
-
+		tx_urb = cardp->tx_urb_cmd;
 	} else {
 		tmp = cpu_to_le32(CMD_TYPE_DATA);
 		priv->dnld_sent = DNLD_DATA_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
+		tx_urb = cardp->tx_urb_data;
 	}
 
 	memcpy((cardp->bulk_out_buffer + MESSAGE_HEADER_LEN), payload, nb);
 
 	ret =
-	    usb_tx_block(priv, cardp->bulk_out_buffer, nb + MESSAGE_HEADER_LEN);
+		usb_tx_block(priv, tx_urb, cardp->bulk_out_buffer, nb + MESSAGE_HEADER_LEN);
 
 	return ret;
 }
@@ -819,7 +829,7 @@ static int if_usb_issue_boot_command(wlan_private *priv, int ivalue)
 	memcpy(cardp->bulk_out_buffer, &sbootcmd, sizeof(struct bootcmdstr));
 
 	/* Issue command */
-	usb_tx_block(priv, cardp->bulk_out_buffer, sizeof(struct bootcmdstr));
+	usb_tx_block(priv, cardp->tx_urb_data, cardp->bulk_out_buffer, sizeof(struct bootcmdstr));
 
 	return 0;
 }
@@ -1027,7 +1037,8 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 		CMD_OPTION_WAITFORRSP, 0, NULL );
 
 	/* Unlink tx & rx urb */
-	usb_kill_urb(cardp->tx_urb);
+	usb_kill_urb(cardp->tx_urb_data);
+	usb_kill_urb(cardp->tx_urb_cmd);
 	usb_kill_urb(cardp->rx_urb);
 
 	cardp->rx_urb_recall = 1;

@@ -1123,6 +1123,7 @@ static int if_usb_init_module(void)
 static void if_usb_exit_module(void)
 {
 	struct usb_card_rec *cardp, *cardp_temp;
+	int i = 0;
 
 	lbs_deb_enter(LBS_DEB_MAIN);
 
@@ -1131,6 +1132,21 @@ static void if_usb_exit_module(void)
 
 	/* API unregisters the driver from USB subsystem */
 	usb_deregister(&if_usb_driver);
+
+	/* OK, this is evil, but there are other things to be fixing
+	   right now and not being able to unload/reload the driver
+	   without it crashing is really getting on my tits. Because
+	   of the reset above, the device falls off the USB bus, and
+	   khubd is scheduled to come along and call device_detach()
+	   for it. But we steal the driver away before it can do that,
+	   despite the fact that the driver is refcounted. And then
+	   khubd oopses when it calls our ->disconnect function after
+	   the module is gone.				-- dwmw2 */
+	while (i < 10 && atomic_read(&if_usb_driver.drvwrap.driver.kobj.kref.refcount)) {
+		printk(KERN_CRIT "EVIL LIBERTAS DRIVER UNLOAD HACK TRIGGERED. Refcount %d\n", atomic_read(&if_usb_driver.drvwrap.driver.kobj.kref.refcount));
+		msleep(1000);
+		i++;
+	}		       
 
 	lbs_deb_leave(LBS_DEB_MAIN);
 }

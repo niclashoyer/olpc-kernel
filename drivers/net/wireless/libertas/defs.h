@@ -166,7 +166,7 @@ static inline void lbs_deb_hex(unsigned int grp, const char *prompt, u8 *buf, in
 #define	MRVDRV_MAX_CHANNELS_PER_SCAN		14
 
 #define MRVDRV_MIN_BEACON_INTERVAL		20
-#define MRVDRV_MAX_BEACON_INTERVAL		1000
+#define MRVDRV_MAX_BEACON_INTERVAL		10000
 #define MRVDRV_BEACON_INTERVAL			100
 
 #define MARVELL_MESH_IE_LENGTH		9

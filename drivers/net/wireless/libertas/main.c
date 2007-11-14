@@ -522,17 +522,24 @@ static int libertas_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 {
 	int ret = 0;
 	wlan_private *priv = dev->priv;
+	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_NET);
-
-	if (priv->dnld_sent || priv->adapter->TxLockFlag) {
-		priv->stats.tx_dropped++;
-		goto done;
-	}
 
 	netif_stop_queue(priv->dev);
 	if (priv->mesh_dev)
 		netif_stop_queue(priv->mesh_dev);
+
+	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+	if (priv->dnld_sent || priv->adapter->TxLockFlag) {
+		priv->stats.tx_dropped++;
+		ret = NETDEV_TX_BUSY;
+	} else 
+		priv->dnld_sent = DNLD_DATA_SENT;
+	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
+
+	if (ret)
+		goto done;
 
 	if (libertas_process_tx(priv, skb) == 0)
 		dev->trans_start = jiffies;

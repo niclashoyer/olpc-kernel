@@ -1008,6 +1008,7 @@ int DownloadcommandToStation(wlan_private * priv,
 	if (!cmdptr || !cmdptr->size) {
 		lbs_deb_host("DNLD_CMD: cmdptr is NULL or zero\n");
 		__libertas_cleanup_and_insert_cmd(priv, cmdnode);
+		priv->dnld_sent = 0;
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		goto done;
 	}
@@ -1035,6 +1036,7 @@ int DownloadcommandToStation(wlan_private * priv,
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
 		adapter->nr_cmd_pending--;
 		adapter->cur_cmd = NULL;
+		priv->dnld_sent = 0;
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		goto done;
 	}
@@ -1668,15 +1670,14 @@ void libertas_set_cmd_ctrl_node(wlan_private * priv,
  *  if applicable.
  *
  *  @param priv     A pointer to wlan_private structure
- *  @return 	   0 or -1
  */
-int libertas_execute_next_command(wlan_private * priv)
+void libertas_execute_next_command(wlan_private * priv)
 {
 	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ctrl_node *cmdnode = NULL;
 	struct cmd_ds_command *cmdptr;
 	unsigned long flags;
-	int ret = 0;
+	int download = 0;
 
 	// Debug group is LBS_DEB_THREAD and not LBS_DEB_HOST, because the
 	// only caller to us is libertas_thread() and we get even when a
@@ -1684,19 +1685,24 @@ int libertas_execute_next_command(wlan_private * priv)
 	lbs_deb_enter(LBS_DEB_THREAD);
 
 	spin_lock_irqsave(&adapter->driver_lock, flags);
-
 	if (adapter->cur_cmd) {
-		lbs_pr_alert( "EXEC_NEXT_CMD: already processing command!\n");
 		spin_unlock_irqrestore(&adapter->driver_lock, flags);
-		ret = -1;
+		lbs_pr_alert( "EXEC_NEXT_CMD: already processing command!\n");
 		goto done;
 	}
 
+	if (priv->dnld_sent) {
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
+		lbs_pr_alert ( "EXEC_NEXT_CMD: pending data in-flight!\n");
+		goto done;
+	}
+
+	priv->dnld_sent = DNLD_DATA_SENT;
+		
 	if (!list_empty(&adapter->cmdpendingq)) {
 		cmdnode = (struct cmd_ctrl_node *)
 		    adapter->cmdpendingq.next;
 	}
-
 	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	if (cmdnode) {
@@ -1709,7 +1715,6 @@ int libertas_execute_next_command(wlan_private * priv)
 				       "EXEC_NEXT_CMD: cannot send cmd 0x%04x in psstate %d\n",
 				       le16_to_cpu(cmdptr->command),
 				       adapter->psstate);
-				ret = -1;
 				goto done;
 			}
 			lbs_deb_host("EXEC_NEXT_CMD: OK to send command "
@@ -1741,7 +1746,6 @@ int libertas_execute_next_command(wlan_private * priv)
 				} else
 					libertas_ps_wakeup(priv, 0);
 
-				ret = 0;
 				goto done;
 			} else {
 				/*
@@ -1761,7 +1765,6 @@ int libertas_execute_next_command(wlan_private * priv)
 					list_del((struct list_head *)cmdnode);
 					libertas_cleanup_and_insert_cmd(priv, cmdnode);
 
-					ret = 0;
 					goto done;
 				}
 
@@ -1773,7 +1776,6 @@ int libertas_execute_next_command(wlan_private * priv)
 					libertas_cleanup_and_insert_cmd(priv, cmdnode);
 					adapter->needtowakeup = 1;
 
-					ret = 0;
 					goto done;
 				}
 
@@ -1785,6 +1787,7 @@ int libertas_execute_next_command(wlan_private * priv)
 		lbs_deb_host("EXEC_NEXT_CMD: sending command 0x%04x\n",
 			    le16_to_cpu(cmdptr->command));
 		DownloadcommandToStation(priv, cmdnode);
+		download = 1;
 	} else {
 		/*
 		 * check if in power save mode, if yes, put the device back
@@ -1813,10 +1816,15 @@ int libertas_execute_next_command(wlan_private * priv)
 		}
 	}
 
-	ret = 0;
 done:
+	if (!download) {
+		spin_lock_irqsave(&adapter->driver_lock, flags);
+		priv->dnld_sent = 0;
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
+	}
+		
 	lbs_deb_leave(LBS_DEB_THREAD);
-	return ret;
+	return;
 }
 
 void libertas_send_iwevcustom_event(wlan_private * priv, s8 * str)

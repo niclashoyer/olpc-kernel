@@ -65,11 +65,14 @@ static int SendSinglePacket(wlan_private * priv, struct sk_buff *skb)
 	struct tx_radiotap_hdr *pradiotap_hdr;
 	u32 new_rate;
 	u8 *ptr = priv->adapter->tmptxbuf;
+	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_TX);
 
-	if (priv->adapter->surpriseremoved)
-		return -1;
+	if (priv->adapter->surpriseremoved) {
+		ret = -1;
+		goto done;
+	}
 
 	if (!skb->len || (skb->len > MRVDRV_ETH_TX_PACKET_BUFFER_SIZE)) {
 		lbs_deb_tx("tx err: skb length %d 0 or > %zd\n",
@@ -159,6 +162,12 @@ done:
 		priv->adapter->currenttxskb = NULL;
 	}
 
+	if (!ret) {
+		spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+		priv->dnld_sent = 0;
+		spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
+	}
+
 	lbs_deb_leave_args(LBS_DEB_TX, "ret %d", ret);
 	return ret;
 }
@@ -211,26 +220,24 @@ static void wlan_tx_queue(wlan_private *priv, struct sk_buff *skb)
 int libertas_process_tx(wlan_private * priv, struct sk_buff *skb)
 {
 	int ret = -1;
+	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_TX);
 	lbs_deb_hex(LBS_DEB_TX, "TX Data", skb->data, min_t(unsigned int, skb->len, 100));
 
-	if (priv->dnld_sent) {
-		lbs_pr_alert( "TX error: dnld_sent = %d, not sending\n",
-		       priv->dnld_sent);
-		goto done;
-	}
-
 	if ((priv->adapter->psstate == PS_STATE_SLEEP) ||
 	    (priv->adapter->psstate == PS_STATE_PRE_SLEEP)) {
 		wlan_tx_queue(priv, skb);
+		spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+		priv->dnld_sent = 0;
+		spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
 		return ret;
 	}
 
 	priv->adapter->currenttxskb = skb;
 
 	ret = SendSinglePacket(priv, skb);
-done:
+
 	lbs_deb_leave_args(LBS_DEB_TX, "ret %d", ret);
 	return ret;
 }

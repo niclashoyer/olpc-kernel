@@ -472,6 +472,11 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 		__asm__ __volatile__("movl %0,%%eax" : : "r" (pgd_addr));
 		__asm__("call *(%%edi); cld"
 			: : "D" (&ofw_bios_entry));
+		__asm__ __volatile__("movb $0x34, %al\n\t"
+				     "outb %al, $0x70\n\t"
+				     "movb $0x30, %al\n\t"
+				     "outb %al, $0x71\n\t");
+
 	}
 	else if (test_timeout > 0) {
 	  int t;

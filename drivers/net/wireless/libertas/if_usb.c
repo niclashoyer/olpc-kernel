@@ -994,6 +994,9 @@ done:
 
 
 #ifdef CONFIG_PM
+static int wakeup = EHS_WAKE_ON_UNICAST_DATA;
+module_param(wakeup, int, 0644);
+
 static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
@@ -1005,7 +1008,7 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	memset(&config, 0, sizeof(config));
 	config.gpio = EHS_GPIO_PIN;
 	config.gap = EHS_WAKE_GAP;
-	config.conditions = EHS_WAKE_ON_UNICAST_DATA;
+	config.conditions = wakeup & 7;
 
 	if (priv->adapter->psstate != PS_STATE_FULL_POWER)
 		return -1;

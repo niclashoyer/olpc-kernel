@@ -417,6 +417,11 @@ static int usb_tx_block(wlan_private * priv, struct urb *tx_urb,
 
 	tx_urb->transfer_flags |= URB_ZERO_PACKET;
 
+	if (tx_urb->hcpriv) {
+		printk(KERN_CRIT "%s using URB already in flight.\n", __func__);
+		WARN_ON(1);
+	}
+
 	if ((ret = usb_submit_urb(tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */
 		lbs_deb_usbd(&cardp->udev->dev, "usb_submit_urb failed\n");
@@ -727,6 +732,12 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 
 	lbs_deb_usbd(&cardp->udev->dev,"*** type = %u\n", type);
 	lbs_deb_usbd(&cardp->udev->dev,"size after = %d\n", nb);
+
+	if (priv->dnld_sent) {
+		printk(KERN_CRIT "%s, dnld_sent %d\n", __func__, priv->dnld_sent);
+		WARN_ON(1);
+		return -1;
+	}
 
 	if (type == MVMS_CMD) {
 		tmp = cpu_to_le32(CMD_TYPE_REQUEST);

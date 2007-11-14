@@ -76,10 +76,12 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		lbs_deb_usbd(&urb->dev->dev, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		*/
+		spin_lock(&adapter->driver_lock);
 		priv->dnld_sent = DNLD_RES_RECEIVED;
 		/* Wake main thread if commands are pending */
 		if (!adapter->cur_cmd)
 			wake_up_interruptible(&priv->waitq);
+		spin_unlock(&adapter->driver_lock);
 		if (adapter->connect_status == LIBERTAS_CONNECTED)
 			netif_wake_queue(dev);
 		if (adapter->mesh_connect_status == LIBERTAS_CONNECTED)
@@ -733,21 +735,13 @@ static int if_usb_host_to_card(wlan_private * priv, u8 type, u8 * payload, u16 n
 	lbs_deb_usbd(&cardp->udev->dev,"*** type = %u\n", type);
 	lbs_deb_usbd(&cardp->udev->dev,"size after = %d\n", nb);
 
-	if (priv->dnld_sent) {
-		printk(KERN_CRIT "%s, dnld_sent %d\n", __func__, priv->dnld_sent);
-		WARN_ON(1);
-		return -1;
-	}
-
 	if (type == MVMS_CMD) {
 		tmp = cpu_to_le32(CMD_TYPE_REQUEST);
-		priv->dnld_sent = DNLD_CMD_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
 		tx_urb = cardp->tx_urb_cmd;
 	} else {
 		tmp = cpu_to_le32(CMD_TYPE_DATA);
-		priv->dnld_sent = DNLD_DATA_SENT;
 		memcpy(cardp->bulk_out_buffer, (u8 *) & tmp,
 		       MESSAGE_HEADER_LEN);
 		tx_urb = cardp->tx_urb_data;

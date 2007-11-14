@@ -3,6 +3,13 @@
 #include <asm/segment.h>
 #include <asm/page.h>
 
+	.macro writepost,value
+		movb $0x34, %al
+		outb %al, $0x70
+		movb $\value, %al
+		outb %al, $0x71
+	.endm
+	
 ALIGN
 	.align 4096
 
@@ -17,6 +24,8 @@ wakeup_start:
 	pushl $0
 	popfl
 		
+	writepost 0x31
+
 	# Set up %cr3
 	movl $swsusp_pg_dir - __PAGE_OFFSET, %eax
 	movl %eax, %cr3
@@ -106,6 +115,8 @@ ENTRY(do_olpc_suspend_lowlevel)
 	.p2align 4,,7
 ret_point:
 	movl    saved_context_esp, %esp
+
+	writepost 0x32
 
 	call	restore_registers
 	call	restore_processor_state

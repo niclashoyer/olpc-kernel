@@ -411,7 +411,7 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 
 	cardp->tx_urb->transfer_flags |= URB_ZERO_PACKET;
 
-	if (tx_urb->hcpriv) {
+	if (cardp->tx_urb->hcpriv) {
 		printk(KERN_CRIT "%s using URB already in flight.\n", __func__);
 		WARN_ON(1);
 	}

@@ -927,17 +927,10 @@ static int libertas_thread(void *data)
 		if (!priv->dnld_sent && !priv->adapter->cur_cmd)
 			libertas_execute_next_command(priv);
 
-		/* Wake-up command waiters which can't sleep in
-		 * libertas_prepare_and_send_command
-		 */
-		if (!adapter->nr_cmd_pending)
-			wake_up_all(&adapter->cmd_pending);
-
 		libertas_tx_runqueue(priv);
 	}
 
 	del_timer(&adapter->command_timer);
-	adapter->nr_cmd_pending = 0;
 	wake_up_all(&adapter->cmd_pending);
 
 	lbs_deb_leave(LBS_DEB_THREAD);
@@ -1272,7 +1265,6 @@ wlan_private *libertas_add_card(void *card, struct device *dmdev)
 
 	spin_lock_init(&priv->adapter->driver_lock);
 	init_waitqueue_head(&priv->adapter->cmd_pending);
-	priv->adapter->nr_cmd_pending = 0;
 	priv->rtap_net_dev = NULL;
 	if (device_create_file(dmdev, &dev_attr_libertas_rtap))
 		goto err_kzalloc;
@@ -1420,17 +1412,21 @@ EXPORT_SYMBOL_GPL(libertas_add_mesh);
 
 static void wake_pending_cmdnodes(wlan_private *priv)
 {
-	struct cmd_ctrl_node *cmdnode;
+	struct cmd_ctrl_node *cmdnode, *temp;
+	wlan_adapter *adapter = priv->adapter;
 	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_HOST);
 
-	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
-	list_for_each_entry(cmdnode, &priv->adapter->cmdpendingq, list) {
+	spin_lock_irqsave(&adapter->driver_lock, flags);
+	list_for_each_entry_safe(cmdnode, temp, &adapter->cmdpendingq, list) {
 		cmdnode->cmdwaitqwoken = 1;
 		wake_up_interruptible(&cmdnode->cmdwait_q);
+		list_del((struct list_head *)cmdnode);
 	}
-	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
+	adapter->cur_cmd = NULL;
+	wake_up_all(&adapter->cmd_pending);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 }
 
 

@@ -750,7 +750,6 @@ int libertas_process_rx_command(wlan_private * priv)
 	if (!adapter->cur_cmd) {
 		lbs_deb_host("CMD_RESP: cur_cmd is NULL\n");
 		ret = -1;
-		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		goto done;
 	}
 	resp = (struct cmd_ds_command *)(adapter->cur_cmd->bufvirtualaddr);
@@ -767,9 +766,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		lbs_deb_host("invalid response!\n");
 		adapter->cur_cmd_retcode = -1;
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
-		adapter->nr_cmd_pending--;
 		adapter->cur_cmd = NULL;
-		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 		ret = -1;
 		goto done;
 	}
@@ -824,9 +821,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		}
 
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
-		adapter->nr_cmd_pending--;
 		adapter->cur_cmd = NULL;
-		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 		ret = 0;
 		goto done;
@@ -855,9 +850,7 @@ int libertas_process_rx_command(wlan_private * priv)
 		}
 
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
-		adapter->nr_cmd_pending--;
 		adapter->cur_cmd = NULL;
-		spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 		ret = -1;
 		goto done;
@@ -871,13 +864,14 @@ int libertas_process_rx_command(wlan_private * priv)
 	if (adapter->cur_cmd) {
 		/* Clean up and Put current command back to cmdfreeq */
 		__libertas_cleanup_and_insert_cmd(priv, adapter->cur_cmd);
-		adapter->nr_cmd_pending--;
-		WARN_ON(adapter->nr_cmd_pending > 128);
 		adapter->cur_cmd = NULL;
 	}
-	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 done:
+	if (list_empty(&adapter->cmdpendingq))
+		wake_up_all(&adapter->cmd_pending);
+
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 	mutex_unlock(&adapter->lock);
 	lbs_deb_leave_args(LBS_DEB_HOST, "ret %d", ret);
 	return ret;

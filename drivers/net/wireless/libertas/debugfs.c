@@ -340,6 +340,7 @@ static ssize_t libertas_setuserscan(struct file *file,
 				    size_t count, loff_t *ppos)
 {
 	wlan_private *priv = file->private_data;
+	wlan_adapter *adapter = priv->adapter;
 	ssize_t res, buf_size;
 	struct wlan_ioctl_user_scan_cfg *scan_cfg;
 	union iwreq_data wrqu;
@@ -369,8 +370,9 @@ static ssize_t libertas_setuserscan(struct file *file,
 	libertas_parse_type(buf, count, scan_cfg);
 
 	wlan_scan_networks(priv, scan_cfg, 1);
-	wait_event_interruptible(priv->adapter->cmd_pending,
-				 !priv->adapter->nr_cmd_pending);
+	wait_event_interruptible(adapter->cmd_pending,
+					(!adapter->cur_cmd &&
+					 list_empty(&adapter->cmdpendingq)));
 
 	memset(&wrqu, 0x00, sizeof(union iwreq_data));
 	wireless_send_event(priv->dev, SIOCGIWSCAN, &wrqu, NULL);

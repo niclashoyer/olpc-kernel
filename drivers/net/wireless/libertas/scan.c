@@ -1281,7 +1281,9 @@ int libertas_find_best_network_ssid(wlan_private * priv,
 	if (adapter->surpriseremoved)
 		return -1;
 
-	wait_event_interruptible(adapter->cmd_pending, !adapter->nr_cmd_pending);
+	wait_event_interruptible(adapter->cmd_pending, 
+				(!adapter->cur_cmd &&
+				 list_empty(&adapter->cmdpendingq)));
 
 	found = libertas_find_best_ssid_in_list(adapter, preferred_mode);
 	if (found && (found->ssid_len > 0)) {
@@ -1354,7 +1356,10 @@ int libertas_send_specific_ssid_scan(wlan_private * priv,
 	wlan_scan_networks(priv, &scancfg, 1);
 	if (adapter->surpriseremoved)
 		return -1;
-	wait_event_interruptible(adapter->cmd_pending, !adapter->nr_cmd_pending);
+
+	wait_event_interruptible(adapter->cmd_pending, 
+				(!adapter->cur_cmd &&
+				 list_empty(&adapter->cmdpendingq)));
 
 out:
 	lbs_deb_leave(LBS_DEB_ASSOC);

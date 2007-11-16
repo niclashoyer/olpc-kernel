@@ -20,9 +20,8 @@
 #define MESSAGE_HEADER_LEN	4
 
 static const char usbdriver_name[] = "usb8xxx";
-static u8 *default_fw_name = "usb8388.bin";
 
-static char *libertas_fw_name = NULL;
+static char *libertas_fw_name = "usb8388.bin";
 module_param_named(fw_name, libertas_fw_name, charp, 0644);
 
 /*
@@ -1117,10 +1116,6 @@ static int if_usb_init_module(void)
 	int ret = 0;
 
 	lbs_deb_enter(LBS_DEB_MAIN);
-
-	if (libertas_fw_name == NULL) {
-		libertas_fw_name = default_fw_name;
-	}
 
 	ret = usb_register(&if_usb_driver);
 

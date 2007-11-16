@@ -1638,7 +1638,7 @@ int libertas_reset_device(wlan_private *priv)
 }
 EXPORT_SYMBOL_GPL(libertas_reset_device);
 
-static int libertas_init_module(void)
+static int __init libertas_init_module(void)
 {
 	lbs_deb_enter(LBS_DEB_MAIN);
 	libertas_debugfs_init();
@@ -1646,7 +1646,7 @@ static int libertas_init_module(void)
 	return 0;
 }
 
-static void libertas_exit_module(void)
+static void __exit libertas_exit_module(void)
 {
 	lbs_deb_enter(LBS_DEB_MAIN);
 

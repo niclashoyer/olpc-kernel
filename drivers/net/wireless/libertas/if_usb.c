@@ -1047,22 +1047,6 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	return 0;
 }
 
-static void reestablish_connection(wlan_private *priv)
-{
-	struct cmd_ctrl_node cmdnode;
-	struct cmd_ds_command *cmdptr;
-
-	cmdnode.bufvirtualaddr = kzalloc(MRVDRV_SIZE_OF_CMD_BUFFER, GFP_KERNEL);
-	cmdnode.pdata_buf = NULL;
-	cmdptr = (struct cmd_ds_command *)cmdnode.bufvirtualaddr;
-	cmdptr->command = cpu_to_le16(CMD_802_11_RSSI);
-	cmdptr->size = cpu_to_le16(sizeof(struct cmd_ds_802_11_rssi) + S_DS_GEN);
-	cmdptr->params.rssi.N = cpu_to_le16(DEFAULT_BCN_AVG_FACTOR);
-
-	priv->hw_host_to_card(priv, MVMS_CMD, (u8 *) cmdptr, cmdptr->size);
-	kfree(cmdnode.bufvirtualaddr);
-}
-
 static int if_usb_resume(struct usb_interface *intf)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
@@ -1074,10 +1058,6 @@ static int if_usb_resume(struct usb_interface *intf)
 
 	if_usb_submit_rx_urb(cardp->priv);
 	
-	reestablish_connection(priv);
-	reestablish_connection(priv);
-	reestablish_connection(priv);
-
 	netif_device_attach(cardp->eth_dev);
 	netif_device_attach(priv->mesh_dev);
 	

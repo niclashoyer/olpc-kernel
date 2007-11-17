@@ -58,8 +58,8 @@ static void if_usb_write_bulk_callback(struct urb *urb)
 		/* print the failure status number for debug */
 		lbs_pr_info("URB in failure status: %d\n", urb->status);
 	} else {
-		/*
 		lbs_deb_usbd(&urb->dev->dev, "URB status is successfull\n");
+		/* 
 		lbs_deb_usbd(&urb->dev->dev, "Actual length transmitted %d\n",
 		       urb->actual_length);
 		*/
@@ -383,6 +383,7 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 	/* pointer to card structure */
 	struct usb_card_rec *cardp = priv->card;
 	int ret = -1;
+	static int tx_failures = 0;
 
 	/* check if device is removed */
 	if (priv->adapter->surpriseremoved) {
@@ -400,7 +401,19 @@ static int usb_tx_block(wlan_private * priv, u8 * payload, u16 nb)
 	if (cardp->tx_urb->hcpriv) {
 		printk(KERN_CRIT "%s using URB already in flight.\n", __func__);
 		WARN_ON(1);
-	}
+		if (tx_failures++ == 10) {
+#if 1 /* This doesn't suffice */
+			printk(KERN_CRIT "Killing tx_urb\n");
+			usb_kill_urb(cardp->tx_urb);
+			tx_failures = 0;
+#else
+			printk(KERN_CRIT "Wireless AWOL. Kicking\n");
+			olpc_ec_cmd(0x25, NULL, 0, NULL, 0);
+			return -1;
+#endif
+		}
+	} else
+		tx_failures = 0;
 
 	if ((ret = usb_submit_urb(cardp->tx_urb, GFP_ATOMIC))) {
 		/*  transfer failed */

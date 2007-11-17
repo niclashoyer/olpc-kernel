@@ -251,8 +251,7 @@ static void if_usb_disconnect(struct usb_interface *intf)
 
 	/* Force any pending commands to complete, new commands won't be 
 	   submitted because the main thread sees surpriseremoved = 1 */
-	usb_kill_urb(cardp->tx_urb_data);
-	usb_kill_urb(cardp->tx_urb_cmd);
+	usb_kill_urb(cardp->tx_urb);
 
 	/* card is removed and we can call wlan_remove_card */
 	lbs_deb_usbd(&cardp->udev->dev, "call remove card\n");

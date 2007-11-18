@@ -693,6 +693,7 @@ static void if_usb_receive(struct urb *urb)
 		if (cardp->usb_event_cause & 0xffff0000) {
 			libertas_send_tx_feedback(priv);
 			spin_unlock(&priv->adapter->driver_lock);
+			kfree_skb(skb);
 			break;
 		}
 		cardp->usb_event_cause <<= 3;

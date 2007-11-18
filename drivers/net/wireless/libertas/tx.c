@@ -162,7 +162,7 @@ done:
 		priv->adapter->currenttxskb = NULL;
 	}
 
-	if (!ret) {
+	if (ret) {
 		spin_lock_irqsave(&priv->adapter->driver_lock, flags);
 		priv->dnld_sent = 0;
 		spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);

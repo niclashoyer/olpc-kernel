@@ -1695,7 +1695,7 @@ void libertas_execute_next_command(wlan_private * priv)
 		goto done;
 	}
 
-	priv->dnld_sent = DNLD_DATA_SENT;
+	priv->dnld_sent = DNLD_CMD_SENT;
 		
 	if (!list_empty(&adapter->cmdpendingq)) {
 		cmdnode = (struct cmd_ctrl_node *)

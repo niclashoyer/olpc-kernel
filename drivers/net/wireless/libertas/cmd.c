@@ -1132,27 +1132,62 @@ int libertas_set_mac_packet_filter(wlan_private * priv)
 	return ret;
 }
 
-/**
- *  @brief This function prepare the command before send to firmware.
- *
- *  @param priv		A pointer to wlan_private structure
- *  @param cmd_no	command number
- *  @param cmd_action	command action: GET or SET
- *  @param wait_option	wait option: wait response or not
- *  @param cmd_oid	cmd oid: treated as sub command
- *  @param pdata_buf	A pointer to informaion buffer
- *  @return 		0 or -1
+/*
+ * Used to send commands when the command queue is stopped (during 
+ * suspend/resume). dnld_sent management is not necessary.
  */
-int libertas_prepare_and_send_command(wlan_private * priv,
-			  u16 cmd_no,
-			  u16 cmd_action,
-			  u16 wait_option, u32 cmd_oid, void *pdata_buf)
+int libertas_download_command(wlan_private *priv,
+			u16 cmd_no,
+			u16 cmd_action,
+			void *pdata_buf)
+{
+	struct cmd_ctrl_node *cmdnode;
+	struct cmd_ds_command *cmdptr;
+	int ret = -1;
+
+	cmdnode = libertas_prepare_command(priv, cmd_no, cmd_action, 1,
+					   0, pdata_buf);
+	if (!cmdnode) 
+		return ret;
+
+	cmdptr = (struct cmd_ds_command *)cmdnode->bufvirtualaddr;
+
+	priv->adapter->cmd_done = 0;
+	priv->adapter->cur_cmd = cmdnode;
+	priv->adapter->cur_cmd_retcode = 0;
+
+	ret = priv->hw_host_to_card(priv, MVMS_CMD, (u8 *)cmdptr, cmdptr->size);
+	if (ret != 0) {
+		printk(KERN_ERR "%s: hw_host_to_card failed\n", __func__);
+		libertas_cleanup_and_insert_cmd(priv, cmdnode);
+		return ret;
+	}
+
+	wait_event(priv->adapter->cmd_done_wq, priv->adapter->cmd_done);
+
+	if (priv->adapter->cur_cmd_retcode) {
+		printk(KERN_ERR "%s: command %d failed with retcode %d\n",
+			__func__, cmd_no, cmd_action);
+		ret = -1;
+	}
+
+	priv->adapter->cur_cmd = NULL;
+
+	libertas_cleanup_and_insert_cmd(priv, cmdnode);
+	return ret;
+}
+EXPORT_SYMBOL(libertas_download_command);
+
+struct cmd_ctrl_node *libertas_prepare_command(wlan_private * priv,
+			u16 cmd_no,
+			u16 cmd_action,
+			u16 wait_option,
+			u32 cmd_oid, void *pdata_buf)
 {
 	int ret = 0;
 	wlan_adapter *adapter = priv->adapter;
-	struct cmd_ctrl_node *cmdnode;
+	struct cmd_ctrl_node *cmdnode = NULL;
 	struct cmd_ds_command *cmdptr;
-	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_HOST);
 
@@ -1180,7 +1215,6 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 	}
 
 	libertas_set_cmd_ctrl_node(priv, cmdnode, cmd_oid, wait_option, pdata_buf);
-
 	cmdptr = (struct cmd_ds_command *)cmdnode->bufvirtualaddr;
 
 	lbs_deb_host("PREP_CMD: command 0x%04x\n", cmd_no);
@@ -1442,10 +1476,43 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 		break;
 	}
 
-	/* return error, since the command preparation failed */
+done:
 	if (ret != 0) {
 		lbs_deb_host("PREP_CMD: command preparation failed\n");
 		libertas_cleanup_and_insert_cmd(priv, cmdnode);
+		cmdnode = NULL;
+	}
+
+	lbs_deb_enter(LBS_DEB_HOST);
+	return cmdnode;
+}
+
+/**
+ *  @brief This function prepare the command before send to firmware.
+ *
+ *  @param priv		A pointer to wlan_private structure
+ *  @param cmd_no	command number
+ *  @param cmd_action	command action: GET or SET
+ *  @param wait_option	wait option: wait response or not
+ *  @param cmd_oid	cmd oid: treated as sub command
+ *  @param pdata_buf	A pointer to informaion buffer
+ *  @return 		0 or -1
+ */
+int libertas_prepare_and_send_command(wlan_private * priv,
+			  u16 cmd_no,
+			  u16 cmd_action,
+			  u16 wait_option, u32 cmd_oid, void *pdata_buf)
+{
+	int ret = 0;
+	wlan_adapter *adapter = priv->adapter;
+	struct cmd_ctrl_node *cmdnode;
+	unsigned long flags;
+
+	lbs_deb_enter(LBS_DEB_HOST);
+
+	cmdnode = libertas_prepare_command(priv, cmd_no, cmd_action,
+					   wait_option, cmd_oid, pdata_buf);
+	if (!cmdnode) {
 		ret = -1;
 		goto done;
 	}

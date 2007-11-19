@@ -32,6 +32,16 @@ int libertas_prepare_and_send_command(wlan_private * priv,
 			  u16 cmd_action,
 			  u16 wait_option, u32 cmd_oid, void *pdata_buf);
 
+struct cmd_ctrl_node *libertas_prepare_command(wlan_private * priv,
+			  u16 cmd_no,
+			  u16 cmd_action,
+			  u16 wait_option, u32 cmd_oid, void *pdata_buf);
+
+int libertas_download_command(wlan_private *priv,
+			u16 cmd_no,
+			u16 cmd_action,
+			void *pdata_buf);
+
 void libertas_queue_cmd(wlan_adapter * adapter, struct cmd_ctrl_node *cmdnode, u8 addtail);
 
 int libertas_allocate_cmd_buffer(wlan_private * priv);

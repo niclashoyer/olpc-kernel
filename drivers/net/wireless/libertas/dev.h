@@ -233,8 +233,10 @@ struct _wlan_adapter {
 	struct list_head cmdfreeq;
 	/** Pending command buffers */
 	struct list_head cmdpendingq;
-
 	wait_queue_head_t cmd_pending;
+	wait_queue_head_t cmd_done_wq;
+	int cmd_done;
+
 	/* command related variables protected by adapter->driver_lock */
 
 	/** Async and Sync Event variables */

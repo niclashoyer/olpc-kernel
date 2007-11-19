@@ -628,6 +628,12 @@ static inline void process_cmdrequest(int recvlength, u8 *recvbuff,
 	libertas_interrupt(priv->dev);
 	spin_unlock(&priv->adapter->driver_lock);
 
+	/* used for commands sent directly (not via the command queue),
+	 * only suspend/resume paths at the moment.
+	 */
+	priv->adapter->cmd_done = 1;
+	wake_up(&priv->adapter->cmd_done_wq);
+
 	lbs_deb_usbd(&cardp->udev->dev,
 		    "Wake up main thread to handle cmd response\n");
 
@@ -996,6 +1002,11 @@ done:
 static int wakeup = EHS_WAKE_ON_UNICAST_DATA;
 module_param(wakeup, int, 0644);
 
+/*
+ * Requires normal command dispatching to be stopped, otherwise
+ * submission can happen while either the device or the USB controller
+ * is suspended. This is guaranteed by the freezer.
+ */
 static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
@@ -1013,19 +1024,6 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	if (priv->adapter->psstate != PS_STATE_FULL_POWER)
 		return -1;
 
-	if (priv->mesh_dev && !priv->mesh_autostart_enabled) {
-		/* Mesh autostart must be activated while sleeping
-		 * On resume it will go back to the current state
-		 */
-		struct cmd_ds_mesh_access mesh_access;
-		memset(&mesh_access, 0, sizeof(mesh_access));
-		mesh_access.data[0] = cpu_to_le32(1);
-		libertas_prepare_and_send_command(priv,
-				CMD_MESH_ACCESS,
-				CMD_ACT_MESH_SET_AUTOSTART_ENABLED,
-				CMD_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
-	}
-
 	/* stop TX */
 	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
 	priv->adapter->TxLockFlag = 1;
@@ -1034,17 +1032,30 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 	netif_device_detach(cardp->eth_dev);
 	netif_device_detach(priv->mesh_dev);
 
-	libertas_prepare_and_send_command(priv,
+	/* Unlink TX URB */
+	usb_kill_urb(cardp->tx_urb);
+
+	if (priv->mesh_dev && !priv->mesh_autostart_enabled) {
+		/* Mesh autostart must be activated while sleeping
+		 * On resume it will go back to the current state
+		 */
+		struct cmd_ds_mesh_access mesh_access;
+		memset(&mesh_access, 0, sizeof(mesh_access));
+		mesh_access.data[0] = cpu_to_le32(1);
+		libertas_download_command(priv,
+				CMD_MESH_ACCESS,
+				CMD_ACT_MESH_SET_AUTOSTART_ENABLED,
+				(void *)&mesh_access);
+	}
+
+	libertas_download_command(priv,
 		CMD_802_11_HOST_SLEEP_CFG,
-		CMD_ACT_SET,
-		CMD_OPTION_WAITFORRSP, 0, (void *)&config );
+		CMD_ACT_SET, (void *)&config);
 
-	libertas_prepare_and_send_command(priv,
+	libertas_download_command(priv,
 		CMD_802_11_HOST_SLEEP_ACTIVATE,
-		CMD_ACT_SET,
-		CMD_OPTION_WAITFORRSP, 0, NULL );
-
-	/* Unlink tx & rx urb */
+		CMD_ACT_SET, NULL);
+		
 	usb_kill_urb(cardp->tx_urb);
 	usb_kill_urb(cardp->rx_urb);
 
@@ -1065,15 +1076,7 @@ static int if_usb_resume(struct usb_interface *intf)
 	cardp->rx_urb_recall = 0;
 
 	if_usb_submit_rx_urb(cardp->priv);
-	
-	netif_device_attach(cardp->eth_dev);
-	netif_device_attach(priv->mesh_dev);
 
-	/* restart TX */
-	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
-	priv->adapter->TxLockFlag = 0;
-	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
-	
 	if (priv->mesh_dev && !priv->mesh_autostart_enabled) {
 		/* Mesh autostart was activated while sleeping
 		 * Disable it if appropriate
@@ -1081,11 +1084,19 @@ static int if_usb_resume(struct usb_interface *intf)
 		struct cmd_ds_mesh_access mesh_access;
 		memset(&mesh_access, 0, sizeof(mesh_access));
 		mesh_access.data[0] = cpu_to_le32(0);
-		libertas_prepare_and_send_command(priv,
+		libertas_download_command(priv,
 				CMD_MESH_ACCESS,
 				CMD_ACT_MESH_SET_AUTOSTART_ENABLED,
-				CMD_OPTION_WAITFORRSP, 0, (void *)&mesh_access);
+				(void *)&mesh_access);
 	}
+
+	netif_device_attach(cardp->eth_dev);
+	netif_device_attach(priv->mesh_dev);
+
+	/* restart TX */
+	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+	priv->adapter->TxLockFlag = 0;
+	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
 
 	lbs_deb_leave(LBS_DEB_USB);
 	return 0;

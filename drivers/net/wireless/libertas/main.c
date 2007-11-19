@@ -793,8 +793,6 @@ static int libertas_thread(void *data)
 
 	init_waitqueue_entry(&wait, current);
 
-	current->flags |= PF_NOFREEZE;
-
 	for (;;) {
 		lbs_deb_thread( "main-thread 111: intcounter=%d "
 		       "currenttxskb=%p dnld_sent=%d\n",
@@ -1265,6 +1263,7 @@ wlan_private *libertas_add_card(void *card, struct device *dmdev)
 
 	spin_lock_init(&priv->adapter->driver_lock);
 	init_waitqueue_head(&priv->adapter->cmd_pending);
+	init_waitqueue_head(&priv->adapter->cmd_done_wq);
 	priv->rtap_net_dev = NULL;
 	if (device_create_file(dmdev, &dev_attr_libertas_rtap))
 		goto err_kzalloc;

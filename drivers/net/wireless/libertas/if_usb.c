@@ -117,6 +117,7 @@ static int if_usb_probe(struct usb_interface *intf,
 	struct usb_host_interface *iface_desc;
 	struct usb_endpoint_descriptor *endpoint;
 	wlan_private *priv;
+	wlan_adapter *adapter;
 	struct usb_card_rec *cardp;
 	int i;
 
@@ -222,10 +223,14 @@ static int if_usb_probe(struct usb_interface *intf,
 err_activate_card:
 	libertas_remove_mesh(priv);
 err_add_mesh:
+	adapter = priv->adapter;
 	free_netdev(priv->dev);
-	kfree(priv->adapter);
+	kfree(adapter);
 dealloc:
 	if_usb_free(cardp);
+
+	usb_set_intfdata(intf, NULL);
+	usb_put_dev(interface_to_usbdev(intf));
 
 error:
 	return -ENOMEM;

@@ -249,6 +249,10 @@ static void if_usb_disconnect(struct usb_interface *intf)
 
 	adapter = priv->adapter;
 
+	/* We can't currently cope with probing a device on which the firmware
+	   is already up and running. For now, reset it. */
+	libertas_reset_device(priv);
+
 	/*
 	 * Update Surprise removed to TRUE
 	 */
@@ -262,9 +266,6 @@ static void if_usb_disconnect(struct usb_interface *intf)
 	lbs_deb_usbd(&cardp->udev->dev, "call remove card\n");
 	libertas_remove_mesh(priv);
 	libertas_remove_card(priv);
-
-	/* this is (apparently?) necessary for future usage of the device */
-	libertas_reset_device(priv);
 
 	/* Unlink and free urb */
 	if_usb_free(cardp);

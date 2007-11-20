@@ -306,10 +306,8 @@ static void dcon_sleep(int state)
 	if (state == dcon_sleep_val)
 		return;
 
-	if (!olpc_board_at_least(olpc_board(0xc2))) {
-		printk(KERN_WARNING "Will not attempt to power down DCON on pre-C2 machine\n");
+	if (!olpc_board_at_least(olpc_board(0xc2)))
 		return;
-	}
 
 	if (state == DCON_SLEEP) {
 		x = 0;

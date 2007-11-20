@@ -467,6 +467,8 @@ static int __if_usb_submit_rx_urb(wlan_private * priv,
 	if ((ret = usb_submit_urb(cardp->rx_urb, GFP_ATOMIC))) {
 		/* handle failure conditions */
 		lbs_deb_usbd(&cardp->udev->dev, "Submit Rx URB failed\n");
+		kfree_skb(skb);
+		rinfo->skb = NULL;
 		ret = -1;
 	} else {
 		/* lbs_deb_usbd(&cardp->udev->dev, "Submit Rx URB success\n"); */
@@ -668,7 +670,7 @@ static void if_usb_receive(struct urb *urb)
 	if (recvlength) {
 		if (urb->status) {
 			lbs_deb_usbd(&cardp->udev->dev,
-				    "URB status is failed\n");
+				     "URB status is failed: %d\n", urb->status);
 			kfree_skb(skb);
 			goto setup_for_next;
 		}
@@ -682,8 +684,10 @@ static void if_usb_receive(struct urb *urb)
 		recvtype = le32_to_cpu(recvtype);
 		lbs_deb_usbd(&cardp->udev->dev,
 			    "Receive type after = 0x%X\n", recvtype);
-	} else if (urb->status)
+	} else if (urb->status) {
+		kfree_skb(skb);
 		goto rx_exit;
+	}
 
 
 	switch (recvtype) {

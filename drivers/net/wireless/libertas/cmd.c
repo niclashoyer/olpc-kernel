@@ -1143,6 +1143,8 @@ int libertas_download_command(wlan_private *priv,
 {
 	struct cmd_ctrl_node *cmdnode;
 	struct cmd_ds_command *cmdptr;
+	u16 response, result;
+
 	int ret = -1;
 
 	cmdnode = libertas_prepare_command(priv, cmd_no, cmd_action, 1,
@@ -1165,14 +1167,17 @@ int libertas_download_command(wlan_private *priv,
 
 	wait_event(priv->adapter->cmd_done_wq, priv->adapter->cmd_done);
 
-	if (priv->adapter->cur_cmd_retcode) {
-		printk(KERN_ERR "%s: command %d failed with retcode %d\n",
-			__func__, cmd_no, cmd_action);
-		ret = -1;
-	}
+	response = le16_to_cpu(cmdptr->command);
+	result = le16_to_cpu(cmdptr->result);
+
+	if (!(response & 0x8000)) 
+		printk(KERN_ERR "%s: invalid response (0x%x) to cmd 0x%x\n",
+			__func__, response, cmd_no);
+	if (result)
+		printk(KERN_ERR "%s: retcode 0x%x to cmd 0x%x\n",
+			__func__, result, cmd_no);
 
 	priv->adapter->cur_cmd = NULL;
-
 	libertas_cleanup_and_insert_cmd(priv, cmdnode);
 	return ret;
 }

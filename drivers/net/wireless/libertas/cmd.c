@@ -1170,12 +1170,17 @@ int libertas_download_command(wlan_private *priv,
 	response = le16_to_cpu(cmdptr->command);
 	result = le16_to_cpu(cmdptr->result);
 
-	if (!(response & 0x8000)) 
+	if (!(response & 0x8000)) {
 		printk(KERN_ERR "%s: invalid response (0x%x) to cmd 0x%x\n",
 			__func__, response, cmd_no);
-	if (result)
+		ret = -1;
+	}
+
+	if (result) {
 		printk(KERN_ERR "%s: retcode 0x%x to cmd 0x%x\n",
 			__func__, result, cmd_no);
+		ret = -1;
+	}
 
 	priv->adapter->cur_cmd = NULL;
 	libertas_cleanup_and_insert_cmd(priv, cmdnode);

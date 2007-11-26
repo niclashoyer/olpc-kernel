@@ -1021,8 +1021,10 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 {
 	struct usb_card_rec *cardp = usb_get_intfdata(intf);
 	wlan_private *priv = cardp->priv;
+	wlan_adapter *adapter = priv->adapter;
 	struct cmd_ds_host_sleep config;
 	unsigned long flags;
+	int ret;
 
 	lbs_deb_enter(LBS_DEB_USB);
 
@@ -1035,9 +1037,9 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 		return -1;
 
 	/* stop TX */
-	spin_lock_irqsave(&priv->adapter->driver_lock, flags);
+	spin_lock_irqsave(&adapter->driver_lock, flags);
 	priv->adapter->TxLockFlag = 1;
-	spin_unlock_irqrestore(&priv->adapter->driver_lock, flags);
+	spin_unlock_irqrestore(&adapter->driver_lock, flags);
 
 	netif_device_detach(cardp->eth_dev);
 	netif_device_detach(priv->mesh_dev);
@@ -1058,21 +1060,34 @@ static int if_usb_suspend(struct usb_interface *intf, pm_message_t message)
 				(void *)&mesh_access);
 	}
 
-	libertas_download_command(priv,
+	ret = libertas_download_command(priv,
 		CMD_802_11_HOST_SLEEP_CFG,
 		CMD_ACT_SET, (void *)&config);
+	if (ret)
+		goto bail;
 
-	libertas_download_command(priv,
+	ret = libertas_download_command(priv,
 		CMD_802_11_HOST_SLEEP_ACTIVATE,
 		CMD_ACT_SET, NULL);
+	if (ret)
+		goto bail;
 		
 	usb_kill_urb(cardp->tx_urb);
 	usb_kill_urb(cardp->rx_urb);
 
 	cardp->rx_urb_recall = 1;
+bail:
+	if (ret) {
+		netif_device_attach(cardp->eth_dev);
+		netif_device_attach(priv->mesh_dev);
 
+		/* restart TX */
+		spin_lock_irqsave(&adapter->driver_lock, flags);
+		priv->adapter->TxLockFlag = 0;
+		spin_unlock_irqrestore(&adapter->driver_lock, flags);
+	}
 	lbs_deb_leave(LBS_DEB_USB);
-	return 0;
+	return ret;
 }
 
 static int if_usb_resume(struct usb_interface *intf)

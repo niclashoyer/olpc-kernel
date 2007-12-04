@@ -346,6 +346,9 @@ void olpc_fixup_wakeup(void)
 
 	//gxfb_flatpanel_control(1);
 
+	/* Tell the EC to stop inhibiting SCIs */
+	olpc_ec_cmd(0x34, NULL, 0, NULL, 0);
+
 	/* Restore the interrupt sources */
 	wrmsrl(MSR_PIC_YSEL_LOW, irq_sources[0]);
 	wrmsrl(MSR_PIC_ZSEL_LOW, irq_sources[1]);

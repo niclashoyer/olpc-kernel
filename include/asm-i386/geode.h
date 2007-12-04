@@ -47,6 +47,10 @@ extern int geode_get_dev_base(unsigned int dev);
 #define MFGPT_IRQ_MSR           0x51400028
 #define MFGPT_NR_MSR            0x51400029
 
+#define MSR_RTC_DOMA_OFFSET	0x51400055
+#define MSR_RTC_MONA_OFFSET	0x51400056
+#define MSR_RTC_CEN_OFFSET	0x51400057
+
 /* Resource Sizes */
 
 #define LBAR_GPIO_SIZE          0xFF

@@ -898,6 +898,10 @@ struct platform_device olpc_rtc_device = {
 
 static int __init olpc_platform_init(void)
 {
+	rdmsrl(MSR_RTC_DOMA_OFFSET, rtc_info.rtc_day_alarm);
+	rdmsrl(MSR_RTC_MONA_OFFSET, rtc_info.rtc_mon_alarm);
+	rdmsrl(MSR_RTC_CEN_OFFSET, rtc_info.rtc_century);
+
 	(void)platform_device_register(&olpc_rtc_device);
 	device_init_wakeup(&olpc_rtc_device.dev, 1);
 

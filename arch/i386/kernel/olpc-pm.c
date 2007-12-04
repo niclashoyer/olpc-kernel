@@ -417,14 +417,19 @@ void olpc_fixup_sleep(void)
 	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
 
 	/* 
-	 * XXX: HACK!
-	 * If we run EC write commands too soon before entering a suspend
-	 * state, the EC gets its IBF/OBF flags confuzzled and all future
-	 * EC communication (after resuming) fails.  Running an EC read
-	 * command prior to suspend appears to fix that.  Tested w/ OFW
-	 * release Q2D02.
+	 * Cmd 0x32 tells the EC that we're going into suspend; this was
+	 * added to work around hardware races related to SCI events.  This
+	 * should cause the EC to inhibit further SCIs while MAIN_ON is
+	 * transitioning low.
+	 *
+	 * There's also some sort of EC race whereby the EC gets its
+	 * IBF/OBF flags confused and all future communication (after
+	 * resuming) fails if we suspend too soon after updating
+	 * the EC SCI mask.  Having this command after updating the
+	 * SCI mask allows the EC enough time to finish doing what it's
+	 * doing.
 	 */
-	olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, (u8 *) &i, 1);
+	olpc_ec_cmd(0x32, NULL, 0, NULL, 0);
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)

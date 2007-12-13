@@ -40,6 +40,9 @@
 #endif
 
 #define DC_PAL_SIZE 0x105
+#define VP_COEFF_COUNT 512
+#define DC_HFILT_SIZE 256
+#define DC_VFILT_SIZE 256
 
 struct geoderegs {
 
@@ -239,6 +242,14 @@ struct geoderegs {
 
 	u32 pal[DC_PAL_SIZE];
 	u32 gamma[256];
+
+#ifdef _GEODELX_
+
+	u32 hcoeff[DC_HFILT_SIZE * 2];
+	u32 vcoeff[DC_VFILT_SIZE];
+
+	u32 vp_coeff[VP_COEFF_COUNT];
+#endif
 };
 
 #endif

@@ -140,7 +140,7 @@ void lx_set_palette_reg(struct fb_info *, unsigned int, unsigned int,
 
 #define DC_GFX_SCALE       0x90
 #define DC_IRQ_FILT_CTL    0x94
-
+#define   DC_IRQFILT_H_FILT_SEL   0x00000400
 
 #define DC_IRQ               0xC8
 #define  DC_IRQ_MASK         (1 << 0)

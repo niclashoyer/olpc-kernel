@@ -281,6 +281,9 @@ int olpc_ec_mask_set(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
+	/* the high bit is unused, if it is ever unset, that is a good sign
+	   sign of EC communication corruption! */
+	WARN_ON(!(byte & 0x80));
 
 	byte |= bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
@@ -301,6 +304,9 @@ int olpc_ec_mask_unset(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
+	/* the high bit is unused, if it is ever unset, that is a good sign
+	   sign of EC communication corruption! */
+	WARN_ON(!(byte & 0x80));
 
 	byte &= ~bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);

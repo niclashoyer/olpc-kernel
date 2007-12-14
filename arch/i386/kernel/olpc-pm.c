@@ -281,6 +281,9 @@ int olpc_ec_mask_set(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
+	/* the high bit is unused, if it is ever unset, that is a good sign
+	   sign of EC communication corruption! */
+	WARN_ON(!(byte & 0x80));
 
 	byte |= bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
@@ -301,6 +304,9 @@ int olpc_ec_mask_unset(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
+	/* the high bit is unused, if it is ever unset, that is a good sign
+	   sign of EC communication corruption! */
+	WARN_ON(!(byte & 0x80));
 
 	byte &= ~bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
@@ -368,8 +374,8 @@ void olpc_fixup_wakeup(void)
 		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
 	}
 
-	/* Turn 1% battery changes back on */
-	olpc_ec_mask_set(EC_SCI_SRC_BATSOC);
+	/* Turn all events on */
+	olpc_ec_mask_set(EC_SCI_SRC_ALL);
 }
 
 void olpc_fixup_sleep(void)
@@ -416,8 +422,8 @@ void olpc_fixup_sleep(void)
 		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
 	}
 
-	/* We don't want to wake up on 1% battery changes */
-	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC);
+	/* We don't want to wake up on superfluous events */
+	olpc_ec_mask_unset(EC_SCI_SRC_BATSOC | EC_SCI_SRC_ACPWR);
 
 	/* 
 	 * Cmd 0x32 tells the EC that we're going into suspend; this was

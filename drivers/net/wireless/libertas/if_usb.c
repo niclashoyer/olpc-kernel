@@ -6,6 +6,7 @@
 #include <linux/firmware.h>
 #include <linux/netdevice.h>
 #include <linux/usb.h>
+#include <asm/olpc.h>
 
 #define DRV_NAME "usb8xxx"
 
@@ -367,6 +368,13 @@ static int if_usb_reset_device(struct if_usb_card *cardp)
 	msleep(100);
 	ret = usb_reset_device(cardp->udev);
 	msleep(100);
+
+#ifdef CONFIG_OLPC
+	if (ret && machine_is_olpc()) {
+		printk(KERN_CRIT "Resetting OLPC wireless via EC...\n");
+		olpc_ec_cmd(0x25, NULL, 0, NULL, 0);
+	}
+#endif
 
 	lbs_deb_leave_args(LBS_DEB_USB, "ret %d", ret);
 

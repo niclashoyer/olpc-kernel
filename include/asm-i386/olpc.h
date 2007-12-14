@@ -87,6 +87,7 @@ void olpc_deregister_battery_callback(void);
 #define EC_SCI_SRC_EBOOK   0x10
 #define EC_SCI_SRC_WLAN    0x20
 #define EC_SCI_SRC_ACPWR   0x40
+#define EC_SCI_SRC_ALL     0x7F
 
 int olpc_ec_mask_set(u8 bits);
 int olpc_ec_mask_unset(u8 bits);

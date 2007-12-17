@@ -767,6 +767,14 @@ static int lbs_thread(void *data)
 					    le16_to_cpu(cmdnode->cmdbuf->command));
 				lbs_complete_command(priv, cmdnode, -ETIMEDOUT);
 				priv->nr_retries = 0;
+#ifdef CONFIG_OLPC
+				if (machine_is_olpc()) {
+					spin_unlock_irq(&priv->driver_lock);
+					printk(KERN_CRIT "Resetting OLPC wireless via EC...\n");
+					olpc_ec_cmd(0x25, NULL, 0, NULL, 0);
+					spin_lock_irq(&priv->driver_lock);
+				}
+#endif
 			} else {
 				priv->cur_cmd = NULL;
 				lbs_pr_info("requeueing command %x due to timeout (#%d)\n",

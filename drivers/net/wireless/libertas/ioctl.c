@@ -18,6 +18,8 @@
 #include "dev.h"
 #include "join.h"
 #include "wext.h"
+#include "cmd.h"
+#include "ioctl.h"
 
 #define MAX_SCAN_CELL_SIZE      (IW_EV_ADDR_LEN + \
 				IW_ESSID_MAX_SIZE + \
@@ -27,15 +29,15 @@
 
 #define WAIT_FOR_SCAN_RRESULT_MAX_TIME (10 * HZ)
 
-static int libertas_set_region(wlan_private * priv, u16 region_code)
+static int lbs_set_region(struct lbs_private * priv, u16 region_code)
 {
 	int i;
 	int ret = 0;
 
 	for (i = 0; i < MRVDRV_MAX_REGION_CODE; i++) {
 		// use the region code to search for the index
-		if (region_code == libertas_region_code_to_index[i]) {
-			priv->adapter->regioncode = region_code;
+		if (region_code == lbs_region_code_to_index[i]) {
+			priv->regioncode = region_code;
 			break;
 		}
 	}
@@ -47,7 +49,7 @@ static int libertas_set_region(wlan_private * priv, u16 region_code)
 		goto done;
 	}
 
-	if (libertas_set_regiontable(priv, priv->adapter->regioncode, 0)) {
+	if (lbs_set_regiontable(priv, priv->regioncode, 0)) {
 		ret = -EINVAL;
 	}
 
@@ -116,11 +118,11 @@ static int eth_addr2str(u8 * addr, char *ethstr)
 
 /**
  *  @brief          Add an entry to the BT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_bt_add_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char ethaddrs_str[18];
@@ -140,7 +142,7 @@ static int libertas_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 
 	lbs_deb_ioctl("BT: adding %s\n", ethaddrs_str);
-	ret = libertas_prepare_and_send_command(priv, CMD_BT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_BT_ACCESS,
 				      CMD_ACT_BT_ACCESS_ADD,
 				      CMD_OPTION_WAITFORRSP, 0, ethaddr);
 	lbs_deb_leave_args(LBS_DEB_IOCTL, "ret %d", ret);
@@ -149,11 +151,11 @@ static int libertas_bt_add_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Delete an entry from the BT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_bt_del_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char ethaddrs_str[18];
@@ -173,7 +175,7 @@ static int libertas_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 
 	lbs_deb_ioctl("BT: deleting %s\n", ethaddrs_str);
 
-	return (libertas_prepare_and_send_command(priv,
+	return (lbs_prepare_and_send_command(priv,
 				      CMD_BT_ACCESS,
 				      CMD_ACT_BT_ACCESS_DEL,
 				      CMD_OPTION_WAITFORRSP, 0, ethaddr));
@@ -184,16 +186,16 @@ static int libertas_bt_del_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Reset all entries from the BT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_reset_ioctl(wlan_private * priv)
+static int lbs_bt_reset_ioctl(struct lbs_private * priv)
 {
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
 	lbs_pr_alert( "BT: resetting\n");
 
-	return (libertas_prepare_and_send_command(priv,
+	return (lbs_prepare_and_send_command(priv,
 				      CMD_BT_ACCESS,
 				      CMD_ACT_BT_ACCESS_RESET,
 				      CMD_OPTION_WAITFORRSP, 0, NULL));
@@ -204,11 +206,11 @@ static int libertas_bt_reset_ioctl(wlan_private * priv)
 
 /**
  *  @brief          List an entry from the BT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_bt_list_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	int pos;
 	char *addr1;
@@ -232,7 +234,7 @@ static int libertas_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	pos = sprintf(pbuf, "%d: ", param.id);
 	pbuf += pos;
 
-	ret = libertas_prepare_and_send_command(priv, CMD_BT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_BT_ACCESS,
 				    CMD_ACT_BT_ACCESS_LIST,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (char *)&param);
@@ -262,11 +264,11 @@ static int libertas_bt_list_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Sets inverted state of blacklist (non-zero if inverted)
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_bt_set_invert_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	int ret;
 	struct iwreq *wrq = (struct iwreq *)req;
@@ -278,7 +280,7 @@ static int libertas_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
 	param.id = SUBCMD_DATA(wrq) ;
-	ret = libertas_prepare_and_send_command(priv, CMD_BT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_BT_ACCESS,
 				    CMD_ACT_BT_ACCESS_SET_INVERT,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (char *)&param);
@@ -290,11 +292,11 @@ static int libertas_bt_set_invert_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Gets inverted state of blacklist (non-zero if inverted)
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_bt_get_invert_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_bt_get_invert_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	int ret;
@@ -305,7 +307,7 @@ static int libertas_bt_get_invert_ioctl(wlan_private * priv, struct ifreq *req)
 
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
-	ret = libertas_prepare_and_send_command(priv, CMD_BT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_BT_ACCESS,
 				    CMD_ACT_BT_ACCESS_GET_INVERT,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (char *)&param);
@@ -333,11 +335,11 @@ static char * next_param(char * ptr)
 
 /**
  *  @brief          Add an entry to the FWT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_add_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[128];
@@ -429,7 +431,7 @@ static int libertas_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
 						CMD_ACT_FWT_ACCESS_ADD,
 						CMD_OPTION_WAITFORRSP, 0,
 						(void *)&fwt_access);
@@ -440,11 +442,11 @@ static int libertas_fwt_add_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Delete an entry from the FWT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_del_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -483,7 +485,7 @@ static int libertas_fwt_del_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv,
+	ret = lbs_prepare_and_send_command(priv,
 						CMD_FWT_ACCESS,
 						CMD_ACT_FWT_ACCESS_DEL,
 						CMD_OPTION_WAITFORRSP, 0,
@@ -520,11 +522,11 @@ static void print_route(struct cmd_ds_fwt_access fwt_access, char *buf)
 
 /**
  *  @brief          Lookup an entry in the FWT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_lookup_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -552,7 +554,7 @@ static int libertas_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv,
+	ret = lbs_prepare_and_send_command(priv,
 						CMD_FWT_ACCESS,
 						CMD_ACT_FWT_ACCESS_LOOKUP,
 						CMD_OPTION_WAITFORRSP, 0,
@@ -576,14 +578,14 @@ static int libertas_fwt_lookup_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Reset all entries from the FWT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_reset_ioctl(wlan_private * priv)
+static int lbs_fwt_reset_ioctl(struct lbs_private * priv)
 {
 	lbs_deb_ioctl("FWT: resetting\n");
 
-	return (libertas_prepare_and_send_command(priv,
+	return (lbs_prepare_and_send_command(priv,
 				      CMD_FWT_ACCESS,
 				      CMD_ACT_FWT_ACCESS_RESET,
 				      CMD_OPTION_WAITFORRSP, 0, NULL));
@@ -591,11 +593,11 @@ static int libertas_fwt_reset_ioctl(wlan_private * priv)
 
 /**
  *  @brief          List an entry from the FWT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_list_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
@@ -621,7 +623,7 @@ static int libertas_fwt_list_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
 				    CMD_ACT_FWT_ACCESS_LIST,
 				    CMD_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
 
@@ -647,11 +649,11 @@ out:
 
 /**
  *  @brief          List an entry from the FRT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_list_route_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[64];
@@ -675,8 +677,8 @@ static int libertas_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
-				    CMD_ACT_FWT_ACCESS_LIST_route,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+				    CMD_ACT_FWT_ACCESS_LIST_ROUTE,
 				    CMD_OPTION_WAITFORRSP, 0, (void *)&fwt_access);
 
 	if (ret == 0) {
@@ -697,11 +699,11 @@ static int libertas_fwt_list_route_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          List an entry from the FNT table
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_list_neighbor_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	char in_str[8];
@@ -726,8 +728,8 @@ static int libertas_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *r
 	}
 #endif
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
-				    CMD_ACT_FWT_ACCESS_LIST_neighbor,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+				    CMD_ACT_FWT_ACCESS_LIST_NEIGHBOR,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (void *)&fwt_access);
 
@@ -754,11 +756,11 @@ static int libertas_fwt_list_neighbor_ioctl(wlan_private * priv, struct ifreq *r
 /**
  *  @brief          Cleans up the route (FRT) and neighbor (FNT) tables
  *                  (Garbage Collection)
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_cleanup_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	static struct cmd_ds_fwt_access fwt_access;
@@ -770,7 +772,7 @@ static int libertas_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 
 	memset(&fwt_access, 0, sizeof(fwt_access));
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
 				    CMD_ACT_FWT_ACCESS_CLEANUP,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (void *)&fwt_access);
@@ -786,11 +788,11 @@ static int libertas_fwt_cleanup_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief          Gets firmware internal time (debug purposes)
- *  @param priv     A pointer to wlan_private structure
+ *  @param priv     A pointer to struct lbs_private structure
  *  @param req      A pointer to ifreq structure
  *  @return         0 --success, otherwise fail
  */
-static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_fwt_time_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	static struct cmd_ds_fwt_access fwt_access;
@@ -802,7 +804,7 @@ static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 
 	memset(&fwt_access, 0, sizeof(fwt_access));
 
-	ret = libertas_prepare_and_send_command(priv, CMD_FWT_ACCESS,
+	ret = lbs_prepare_and_send_command(priv, CMD_FWT_ACCESS,
 				    CMD_ACT_FWT_ACCESS_TIME,
 				    CMD_OPTION_WAITFORRSP, 0,
 				    (void *)&fwt_access);
@@ -819,7 +821,7 @@ static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
 
 /**
  *  @brief              Manages all mesh related ioctls
- *  @param priv         A pointer to wlan_private structure
+ *  @param priv         A pointer to struct lbs_private structure
  *  @param req          A pointer to ifreq structure
  *  @param cmd		The command type
  *  @param host_subcmd  The device code for the subcommand
@@ -827,7 +829,7 @@ static int libertas_fwt_time_ioctl(wlan_private * priv, struct ifreq *req)
  *                          1: retrieves an int from the firmware
  *  @return             0 --success, otherwise fail
  */
-static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq, 
+static int lbs_mesh_ioctl(struct lbs_private * priv, struct iwreq * wrq, 
 		int cmd, int subcmd)
 {
 	struct cmd_ds_mesh_access mesh_access;
@@ -840,12 +842,12 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq,
 
 	memset(&mesh_access, 0, sizeof(mesh_access));
 
-	if (cmd == LIBERTAS_SETONEINT_GETNONE) {
+	if (cmd == LBS_SETONEINT_GETNONE) {
 		parameter = SUBCMD_DATA(wrq);
 
 		/* Convert rate from Mbps -> firmware rate index */
 		if (subcmd == CMD_ACT_MESH_SET_BCAST_RATE)
-			parameter = libertas_data_rate_to_fw_index(parameter);
+			parameter = lbs_data_rate_to_fw_index(parameter);
 
 		if (parameter < 0)
 			return -EINVAL;
@@ -860,19 +862,21 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq,
 				return -EINVAL;
 		}
 	}
+	mesh_access.hdr.size = cpu_to_le16(sizeof(mesh_access));
 
-	ret = libertas_prepare_and_send_command(priv, CMD_MESH_ACCESS, subcmd,
-				    CMD_OPTION_WAITFORRSP, 0,
-				    (void *)&mesh_access);
-	if (ret != 0)
+	ret = lbs_mesh_access(priv, subcmd, &mesh_access);
+
+	if (ret != 0) {
+		printk("efault? %d\n", ret);
 		return -EFAULT;
+	}
 
-	if (cmd == LIBERTAS_SETNONE_GETONEINT) {
+	if (cmd == LBS_SETNONE_GETONEINT) {
 		u32 data = le32_to_cpu(mesh_access.data[0]);
 
 
 		if (subcmd == CMD_ACT_MESH_GET_BCAST_RATE)
-			wrq->u.param.value = libertas_fw_index_to_data_rate(data);
+			wrq->u.param.value = lbs_fw_index_to_data_rate(data);
 		else
 			wrq->u.param.value = data;
 	} else if (subcmd == CMD_ACT_MESH_GET_LINK_COSTS) {
@@ -893,25 +897,24 @@ static int libertas_mesh_ioctl(wlan_private * priv, struct iwreq * wrq,
 
 /**
  *  @brief Control Beacon transmissions
- *  @param priv                 A pointer to wlan_private structure
+ *  @param priv                 A pointer to struct lbs_private structure
  *  @param wrq			A pointer to iwreq structure
  *  @return 	   		0 --success, otherwise fail
  */
-static int libertas_bcn_ioctl(wlan_private * priv, struct iwreq *wrq)
+static int lbs_bcn_ioctl(struct lbs_private * priv, struct iwreq *wrq)
 {
 	int ret;
-	wlan_adapter *adapter = priv->adapter;
 	int data[2];
 
 	memset(data, 0, sizeof(data));
 	if (!wrq->u.data.length) {
 		lbs_deb_ioctl("Get Beacon control\n");
-		ret = libertas_prepare_and_send_command(priv,
+		ret = lbs_prepare_and_send_command(priv,
 					    CMD_802_11_BEACON_CTRL,
 					    CMD_ACT_GET,
 					    CMD_OPTION_WAITFORRSP, 0, NULL);
-		data[0] = adapter->beacon_enable;
-		data[1] = adapter->beacon_period;
+		data[0] = priv->beacon_enable;
+		data[1] = priv->beacon_period;
 		if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * 2)) {
 			lbs_deb_ioctl("Copy to user failed\n");
 			return -EFAULT;
@@ -927,14 +930,14 @@ static int libertas_bcn_ioctl(wlan_private * priv, struct iwreq *wrq)
 			lbs_deb_ioctl("Copy from user failed\n");
 			return -EFAULT;
 		}
-		adapter->beacon_enable = data[0];
+		priv->beacon_enable = data[0];
 		if (wrq->u.data.length > 1) {
 		if ((data[1] > MRVDRV_MAX_BEACON_INTERVAL)
 		    || (data[1] < MRVDRV_MIN_BEACON_INTERVAL))
 			return -ENOTSUPP;
-		adapter->beacon_period= data[1];
+		priv->beacon_period= data[1];
 		}
-		ret = libertas_prepare_and_send_command(priv,
+		ret = lbs_prepare_and_send_command(priv,
 					    CMD_802_11_BEACON_CTRL,
 					    CMD_ACT_SET,
 					    CMD_OPTION_WAITFORRSP, 0, NULL);
@@ -942,7 +945,7 @@ static int libertas_bcn_ioctl(wlan_private * priv, struct iwreq *wrq)
 	return ret;
 }
 
-static int libertas_led_gpio_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_led_gpio_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	int i, ret = 0;
@@ -974,7 +977,7 @@ static int libertas_led_gpio_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 
-	ret = libertas_prepare_and_send_command(priv, CMD_802_11_LED_GPIO_CTRL,
+	ret = lbs_prepare_and_send_command(priv, CMD_802_11_LED_GPIO_CTRL,
 			0, CMD_OPTION_WAITFORRSP, 0, (void *)&ctrl);
 	if (ret) {
 		lbs_deb_ioctl("Error doing LED GPIO control: %d\n", ret);
@@ -1000,7 +1003,7 @@ out:
 }
 
 
-static int libertas_led_bhv_ioctl(wlan_private * priv, struct ifreq *req)
+static int lbs_led_bhv_ioctl(struct lbs_private * priv, struct ifreq *req)
 {
 	struct iwreq *wrq = (struct iwreq *)req;
 	int i, ret = 0;
@@ -1039,7 +1042,7 @@ static int libertas_led_bhv_ioctl(wlan_private * priv, struct ifreq *req)
 		}
 	}
 
-	ret = libertas_prepare_and_send_command(priv, CMD_802_11_LED_GPIO_CTRL,
+	ret = lbs_prepare_and_send_command(priv, CMD_802_11_LED_GPIO_CTRL,
 			0, CMD_OPTION_WAITFORRSP, 0, (void *)&ctrl);
 	if (ret) {
 		lbs_deb_ioctl("Error doing LED GPIO control: %d\n", ret);
@@ -1094,145 +1097,146 @@ out:
  *  @param cmd 		command
  *  @return 	   	0--success, otherwise fail
  */
-int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
+int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 {
 	int *pdata;
 	int ret = 0;
-	wlan_private *priv = dev->priv;
-	wlan_adapter *adapter = priv->adapter;
+	struct lbs_private *priv = dev->priv;
 	struct iwreq *wrq = (struct iwreq *)req;
 
 	lbs_deb_enter(LBS_DEB_IOCTL);
 
-	lbs_deb_ioctl("libertas_do_ioctl: ioctl cmd = 0x%x\n", cmd);
+	lbs_deb_ioctl("lbs_do_ioctl: ioctl cmd = 0x%x\n", cmd);
 	switch (cmd) {
-	case LIBERTAS_SETNONE_GETNONE:
+	case LBS_SETNONE_GETNONE:
 		switch (wrq->u.data.flags) {
-		case LIBERTAS_SUBCMD_BT_RESET:
-			libertas_bt_reset_ioctl(priv);
+		case LBS_SUBCMD_BT_RESET:
+			lbs_bt_reset_ioctl(priv);
 			break;
-		case LIBERTAS_SUBCMD_FWT_RESET:
-			libertas_fwt_reset_ioctl(priv);
+		case LBS_SUBCMD_FWT_RESET:
+			lbs_fwt_reset_ioctl(priv);
 			break;
 		}
 		break;
 
-	case LIBERTAS_SETONEINT_GETNONE:
+	case LBS_SETONEINT_GETNONE:
 		switch (wrq->u.mode) {
-		case LIBERTAS_SUBCMD_SET_REGION:
-			ret = libertas_set_region(priv, (u16) SUBCMD_DATA(wrq));
+		case LBS_SUBCMD_SET_REGION:
+			ret = lbs_set_region(priv, (u16) SUBCMD_DATA(wrq));
 			break;
-		case LIBERTAS_SUBCMD_MESH_SET_TTL:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_SET_TTL:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_TTL);
 			break;
-		case LIBERTAS_SUBCMD_MESH_SET_BCAST_RATE:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_SET_BCAST_RATE:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_BCAST_RATE);
 			break;
-		case LIBERTAS_SUBCMD_MESH_SET_RREQ_DELAY:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_SET_RREQ_DELAY:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_RREQ_DELAY);
 			break;
-		case LIBERTAS_SUBCMD_MESH_SET_ROUTE_EXP:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_SET_ROUTE_EXP:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_ROUTE_EXP);
 			break;
-		case LIBERTAS_SUBCMD_BT_SET_INVERT:
-			ret = libertas_bt_set_invert_ioctl(priv, req);
+		case LBS_SUBCMD_BT_SET_INVERT:
+			ret = lbs_bt_set_invert_ioctl(priv, req);
 			break;
 		default:
+			printk("%x not supp, SET_BCASTR %x\n", wrq->u.mode,
+			       LBS_SUBCMD_MESH_SET_BCAST_RATE);
 			ret = -EOPNOTSUPP;
 			break;
 		}
 		break;
 
-	case LIBERTAS_SET128CHAR_GET128CHAR:
+	case LBS_SET128CHAR_GET128CHAR:
 		switch ((int)wrq->u.data.flags) {
-		case LIBERTAS_SUBCMD_BT_ADD:
-			ret = libertas_bt_add_ioctl(priv, req);
+		case LBS_SUBCMD_BT_ADD:
+			ret = lbs_bt_add_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_BT_DEL:
-			ret = libertas_bt_del_ioctl(priv, req);
+		case LBS_SUBCMD_BT_DEL:
+			ret = lbs_bt_del_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_BT_LIST:
-			ret = libertas_bt_list_ioctl(priv, req);
+		case LBS_SUBCMD_BT_LIST:
+			ret = lbs_bt_list_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_ADD:
-			ret = libertas_fwt_add_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_ADD:
+			ret = lbs_fwt_add_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_DEL:
-			ret = libertas_fwt_del_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_DEL:
+			ret = lbs_fwt_del_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_LOOKUP:
-			ret = libertas_fwt_lookup_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_LOOKUP:
+			ret = lbs_fwt_lookup_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_LIST_NEIGHBOR:
-			ret = libertas_fwt_list_neighbor_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_LIST_NEIGHBOR:
+			ret = lbs_fwt_list_neighbor_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_LIST:
-			ret = libertas_fwt_list_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_LIST:
+			ret = lbs_fwt_list_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_LIST_ROUTE:
-			ret = libertas_fwt_list_route_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_LIST_ROUTE:
+			ret = lbs_fwt_list_route_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_MESH_SET_LINK_COSTS:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_SET_LINK_COSTS:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_SET_LINK_COSTS);
 			break ;
-		case LIBERTAS_SUBCMD_MESH_GET_LINK_COSTS:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_GET_LINK_COSTS:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_LINK_COSTS);
 			break;
 		}
 		break;
 
-	case LIBERTAS_SETNONE_GETONEINT:
+	case LBS_SETNONE_GETONEINT:
 		switch (wrq->u.mode) {
-		case LIBERTAS_SUBCMD_GET_REGION:
+		case LBS_SUBCMD_GET_REGION:
 			pdata = (int *)wrq->u.name;
-			*pdata = (int)adapter->regioncode;
+			*pdata = (int)priv->regioncode;
 			break;
-		case LIBERTAS_SUBCMD_FWT_CLEANUP:
-			ret = libertas_fwt_cleanup_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_CLEANUP:
+			ret = lbs_fwt_cleanup_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_FWT_TIME:
-			ret = libertas_fwt_time_ioctl(priv, req);
+		case LBS_SUBCMD_FWT_TIME:
+			ret = lbs_fwt_time_ioctl(priv, req);
 			break;
-		case LIBERTAS_SUBCMD_MESH_GET_TTL:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_GET_TTL:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_TTL);
 			break;
-		case LIBERTAS_SUBCMD_MESH_GET_BCAST_RATE:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_GET_BCAST_RATE:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_BCAST_RATE);
 			break;
-		case LIBERTAS_SUBCMD_MESH_GET_RREQ_DELAY:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_GET_RREQ_DELAY:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_RREQ_DELAY);
 			break;
-		case LIBERTAS_SUBCMD_MESH_GET_ROUTE_EXP:
-			ret = libertas_mesh_ioctl(priv, wrq, cmd,
+		case LBS_SUBCMD_MESH_GET_ROUTE_EXP:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
 					CMD_ACT_MESH_GET_ROUTE_EXP);
 			break;
-		case LIBERTAS_SUBCMD_BT_GET_INVERT:
-			ret = libertas_bt_get_invert_ioctl(priv, req);
+		case LBS_SUBCMD_BT_GET_INVERT:
+			ret = lbs_bt_get_invert_ioctl(priv, req);
 			break;
 		default:
 			ret = -EOPNOTSUPP;
 		}
 		break;
 
-	case LIBERTAS_SET_GET_SIXTEEN_INT:
+	case LBS_SET_GET_SIXTEEN_INT:
 		switch ((int)wrq->u.data.flags) {
-		case LIBERTAS_LED_GPIO_CTRL:
-			ret = libertas_led_gpio_ioctl(priv, req);
+		case LBS_LED_GPIO_CTRL:
+			ret = lbs_led_gpio_ioctl(priv, req);
 			break;
-		case LIBERTAS_BCN_CTRL:
-			ret = libertas_bcn_ioctl(priv,wrq);
+		case LBS_BCN_CTRL:
+			ret = lbs_bcn_ioctl(priv,wrq);
 			break;
-		case LIBERTAS_LED_BEHAVIOR_CTRL:
-			ret = libertas_led_bhv_ioctl(priv, req);
+		case LBS_LED_BEHAVIOR_CTRL:
+			ret = lbs_led_bhv_ioctl(priv, req);
 			break;
 		}
 		break;
@@ -1245,5 +1249,3 @@ int libertas_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 	lbs_deb_leave_args(LBS_DEB_IOCTL, "ret %d", ret);
 	return ret;
 }
-
-

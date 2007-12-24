@@ -301,7 +301,7 @@ static int lbs_bt_get_invert_ioctl(struct lbs_private * priv, struct ifreq *req)
 	struct iwreq *wrq = (struct iwreq *)req;
 	int ret;
 	union {
-		u32 id;
+		__le32 id;
 		char addr1addr2[2 * ETH_ALEN];
 	} param;
 
@@ -851,7 +851,7 @@ static int lbs_mesh_ioctl(struct lbs_private * priv, struct iwreq * wrq,
 
 		if (parameter < 0)
 			return -EINVAL;
-		mesh_access.data[0] = parameter;
+		mesh_access.data[0] = cpu_to_le32(parameter);
 	} else if (subcmd == CMD_ACT_MESH_SET_LINK_COSTS) {
 		if (copy_from_user(str, wrq->u.data.pointer, sizeof(str)))
 			return -EFAULT;
@@ -862,18 +862,14 @@ static int lbs_mesh_ioctl(struct lbs_private * priv, struct iwreq * wrq,
 				return -EINVAL;
 		}
 	}
-	mesh_access.hdr.size = cpu_to_le16(sizeof(mesh_access));
 
 	ret = lbs_mesh_access(priv, subcmd, &mesh_access);
 
-	if (ret != 0) {
-		printk("efault? %d\n", ret);
-		return -EFAULT;
-	}
+	if (ret != 0)
+		return ret;
 
 	if (cmd == LBS_SETNONE_GETONEINT) {
 		u32 data = le32_to_cpu(mesh_access.data[0]);
-
 
 		if (subcmd == CMD_ACT_MESH_GET_BCAST_RATE)
 			wrq->u.param.value = lbs_fw_index_to_data_rate(data);
@@ -970,7 +966,7 @@ static int lbs_led_gpio_ioctl(struct lbs_private * priv, struct ifreq *req)
 		ctrl.action = cpu_to_le16(CMD_ACT_SET);
 		ctrl.numled = cpu_to_le16(0);
 		gpio->header.type = cpu_to_le16(TLV_TYPE_LED_GPIO);
-		gpio->header.len = len;
+		gpio->header.len = cpu_to_le16(len);
 		for (i = 0; i < len; i += 2) {
 			gpio->ledpin[i / 2].led = data[i];
 			gpio->ledpin[i / 2].pin = data[i + 1];
@@ -983,20 +979,19 @@ static int lbs_led_gpio_ioctl(struct lbs_private * priv, struct ifreq *req)
 		lbs_deb_ioctl("Error doing LED GPIO control: %d\n", ret);
 		goto out;
 	}
-
-	for (i = 0; i < gpio->header.len; i += 2) {
+	len = le16_to_cpu(gpio->header.len);
+	for (i = 0; i < len; i += 2) {
 		data[i] = gpio->ledpin[i / 2].led;
 		data[i + 1] = gpio->ledpin[i / 2].pin;
 	}
 
-	if (copy_to_user(wrq->u.data.pointer, data,
-			 sizeof(int) * gpio->header.len)) {
+	if (copy_to_user(wrq->u.data.pointer, data, sizeof(int) * len)) {
 		lbs_deb_ioctl("Copy to user failed\n");
 		ret = -EFAULT;
 		goto out;
 	}
 
-	wrq->u.data.length = gpio->header.len;
+	wrq->u.data.length = len;
 
 out:
 	return ret;
@@ -1031,7 +1026,7 @@ static int lbs_led_bhv_ioctl(struct lbs_private * priv, struct ifreq *req)
 			return -ENOTSUPP;
 
 		bhv->header.type = cpu_to_le16(TLV_TYPE_LEDBEHAVIOR);
-		bhv->header.len = len;
+		bhv->header.len = cpu_to_le16(len);
 		ctrl.action = cpu_to_le16(CMD_ACT_SET);
 		ctrl.numled = cpu_to_le16(0);
 		for (i = 0; i < len; i += 4) {
@@ -1053,10 +1048,10 @@ static int lbs_led_bhv_ioctl(struct lbs_private * priv, struct ifreq *req)
           is equal to 1. */
 	if (len ==1 ) {
 		bhv = (struct mrvlietypes_ledbhv *) 
-		  ((unsigned char *)bhv->ledbhv + bhv->header.len);
+			((unsigned char *)bhv->ledbhv + le16_to_cpu(bhv->header.len));
 		i = 0;
 		while ( i < (MAX_LEDS*4) &&
-		  (bhv->header.type != MRVL_TERMINATE_TLV_ID) ) {
+			(bhv->header.type != cpu_to_le16(MRVL_TERMINATE_TLV_ID)) ) {
 			if (bhv->ledbhv[0].firmwarestate == firmwarestate) {
 				data[i++] = bhv->ledbhv[0].firmwarestate;
 				data[i++] = bhv->ledbhv[0].led;
@@ -1067,13 +1062,13 @@ static int lbs_led_bhv_ioctl(struct lbs_private * priv, struct ifreq *req)
 		}
 		len = i;
 	} else {
-		for (i = 0; i < bhv->header.len; i += 4) {
+		for (i = 0; i < le16_to_cpu(bhv->header.len); i += 4) {
 			data[i] = bhv->ledbhv[i / 4].firmwarestate;
 			data[i + 1] = bhv->ledbhv[i / 4].led;
 			data[i + 2] = bhv->ledbhv[i / 4].ledstate;
 			data[i + 3] = bhv->ledbhv[i / 4].ledarg;
 		}
-		len = bhv->header.len;
+		len = le16_to_cpu(bhv->header.len);
 	}
 
 	if (copy_to_user(wrq->u.data.pointer, data,
@@ -1144,8 +1139,6 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			ret = lbs_bt_set_invert_ioctl(priv, req);
 			break;
 		default:
-			printk("%x not supp, SET_BCASTR %x\n", wrq->u.mode,
-			       LBS_SUBCMD_MESH_SET_BCAST_RATE);
 			ret = -EOPNOTSUPP;
 			break;
 		}

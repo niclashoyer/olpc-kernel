@@ -148,8 +148,17 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		input_report_abs(dev, ABS_X, x);
 		input_report_abs(dev, ABS_Y, y);
 	} else if (psmouse->packet[0] == OLPC_PKT_GS && gs_down) {
-		input_report_abs(dev2, ABS_X, x);
-		input_report_abs(dev2, ABS_Y, y);
+		/*
+		 * The GS sometimes switches into a broken mode where it reports
+		 * two consecutive finger up events, with coordinates set to 0,0.
+		 * This creates a large delta and makes the cursor jump to the
+		 * bottom-right corner.
+		 * The simplest workaround is refusing to report movement to (0,0).
+		 */
+		if (x != 0 || y != 0) {
+			input_report_abs(dev2, ABS_X, x);
+			input_report_abs(dev2, ABS_Y, y);
+		}
 	}
 
 	input_sync(dev);

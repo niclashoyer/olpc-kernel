@@ -18,8 +18,10 @@
 
 /*
  * The touchpad on the OLPC is fairly wide, with the entire area usable
- * as a tablet ("PT mode"), and the center 1/3rd also usable as a touchpad
- * ("GS mode").
+ * as a tablet (Pen Tablet/PT), and the center 1/3rd also usable as a
+ * touchpad (Glide Sensor/GS).  The spec from ALPS is available from
+ * <http://wiki.laptop.org/go/Touch_Pad/Tablet>.  It refers to this
+ * device as HGPK (Hybrid GS, PT, and Keymatrix).
  *
  * Earlier version of the device had simultaneous reporting; however, that
  * was removed.  Instead, the device now reports packets in one mode, and
@@ -40,15 +42,6 @@ module_param(tpdebug, int, 0644);
 
 #define OLPC_GS		1	/* The GS sensor. */
 #define OLPC_PT		2	/* The PT sensor. */
-
-static struct olpc_model_info olpc_model_data[] = {
-	{ { 0x67, 0x00, 0x00 }, OLPC_GS | OLPC_PT }, /* unknown ID */
-	{ { 0x67, 0x00, 0x0a }, OLPC_GS | OLPC_PT }, /* pre-B1 */
-	{ { 0x67, 0x00, 0x14 }, OLPC_GS }, /* B1.*/
-	{ { 0x67, 0x00, 0x28 }, OLPC_GS | OLPC_PT }, /* B2 */
-	{ { 0x67, 0x00, 0x3c }, OLPC_GS | OLPC_PT }, /* B2-2 */
-	{ { 0x67, 0x00, 0x50 }, OLPC_GS | OLPC_PT }, /* C1 */
-};
 
 #define OLPC_PKT_PT	0xcf
 #define OLPC_PKT_GS	0xff
@@ -161,7 +154,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		cancel_delayed_work(&priv->mode_switch);
 	}
 
-	if (priv->i->flags & (OLPC_PT|OLPC_GS)) {
+	if (priv->model != HGPK_MODEL_A) {
 		int pending = 0;
 		if (psmouse->packet[0] == OLPC_PKT_PT && !pt_down)
 			pending = OLPC_GS;
@@ -220,62 +213,33 @@ out:
 	return ret;
 }
 
-static struct olpc_model_info *olpc_get_model(struct psmouse *psmouse)
+static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	unsigned char param[4];
-	int i;
 
 	/*
-	 * Now try "E7 report". Allowed responses are in
-	 * olpc_model_data[].signature
+	 * Now try "E7 report".
 	 */
 	if (ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
 	    ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
 	    ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21))
-		return NULL;
+		return -EIO;
 
 	param[0] = param[1] = param[2] = 0xff;
 	if (ps2_command(ps2dev, param, PSMOUSE_CMD_GETINFO))
-		return NULL;
+		return -EIO;
 
 	pr_debug("olpc.c(%d): E7 report: %2.2x %2.2x %2.2x",
 		__LINE__, param[0], param[1], param[2]);
 
-	for (i = 0; i < ARRAY_SIZE(olpc_model_data); i++) {
-		if (!memcmp(param, olpc_model_data[i].signature,
-				sizeof(olpc_model_data[i].signature))) {
-			printk(KERN_INFO __FILE__ ": OLPC touchpad revision 0x%x.\n", param[2]);
-			return olpc_model_data + i;
-		}
-	}
 
-	/* 
-	 * ALPS creates new IDs pretty frequently; rather than listing them
-	 * all, just assume they support the defaults.  We've set aside the
-	 * first entry of olpc_model_data as the catch-all.
-	 */
-	if (!memcmp(param, olpc_model_data[0].signature, 2)) {
-		printk(KERN_INFO __FILE__ ": unknown ALPS revision %x, assuming default flags.\n", param[2]);
-		return &olpc_model_data[0];
-	}
-
-	return NULL;
-}
-
-static int olpc_find_mode(struct psmouse *psmouse)
-{
-	struct olpc_data *priv = psmouse->private;
-	int mode = priv->i->flags;
-
-	if (mode & OLPC_GS)
-		mode = OLPC_GS;
-	else if (mode & OLPC_PT)
-		mode = OLPC_PT;
-	else
-		mode = -1;
-
-	return mode;
+	/* HGPK signature: 0x67, 0x00, 0x<model> */
+	if (param[0] != 0x67 || param[1] != 0x00)
+		return -ENODEV;
+	
+	printk(KERN_INFO __FILE__ ": OLPC touchpad revision 0x%x.\n", param[2]);
+	return param[2];
 }
 
 /*
@@ -357,7 +321,6 @@ static int olpc_poll(struct psmouse *psmouse)
 static int olpc_reconnect(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
-	int mode;
 
 	if (olpc_board_at_least(olpc_board(0xb2)))
 		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
@@ -365,14 +328,11 @@ static int olpc_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (!(priv->i = olpc_get_model(psmouse)))
+	priv->model = olpc_get_model(psmouse);
+	if (priv->model < 0)
 		return -1;
 
-	mode = olpc_find_mode(psmouse);
-	if (mode < 0)
-		return -1;
-
-	if (olpc_absolute_mode(psmouse, mode)) {
+	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
 		printk(KERN_ERR __FILE__ ": Failed to reenable absolute mode.\n");
 		return -1;
 	}
@@ -452,7 +412,6 @@ int olpc_init(struct psmouse *psmouse)
 	struct olpc_data *priv;
 	struct input_dev *dev = psmouse->dev;
 	struct input_dev *dev2;
-	int mode;
 
 	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
 	dev2 = input_allocate_device();
@@ -464,16 +423,11 @@ int olpc_init(struct psmouse *psmouse)
 	priv->psmouse = psmouse;
 
 	psmouse_reset(psmouse);
-	if (!(priv->i = olpc_get_model(psmouse)))
+	priv->model = olpc_get_model(psmouse);
+	if (priv->model < 0)
 		goto init_fail;
 
-	mode = olpc_find_mode(psmouse);
-	if (mode < 0) {
-		printk(KERN_ERR __FILE__ ": Failed to identify proper mode\n");
-		goto init_fail;
-	}
-
-	if (olpc_absolute_mode(psmouse, mode)) {
+	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
 		printk(KERN_ERR __FILE__ ": Failed to enable absolute mode\n");
 		goto init_fail;
 	}
@@ -544,7 +498,7 @@ init_fail:
 
 int olpc_detect(struct psmouse *psmouse, int set_properties)
 {
-	if (!olpc_get_model(psmouse))
+	if (olpc_get_model(psmouse) < 0)
 		return -1;
 
 	if (set_properties) {

@@ -15,9 +15,12 @@
 #ifndef _OLPC_H
 #define _OLPC_H
 
-struct olpc_model_info {
-	unsigned char signature[3];
-	unsigned char flags;
+enum hgpk_model_t {
+	HGPK_MODEL_PreA = 0x0a, /* pre-B1s */
+	HGPK_MODEL_A = 0x14,    /* found on B1s, PT disabled in hardware */
+	HGPK_MODEL_B = 0x28,	/* B2s, has capacitance issues */
+	HGPK_MODEL_C = 0x3c,
+	HGPK_MODEL_D = 0x50,    /* C1, mass production */
 };
 
 struct olpc_data {
@@ -25,7 +28,7 @@ struct olpc_data {
 	struct psmouse *psmouse;
 	char name[32];			/* Name */
 	char phys[32];			/* Phys */
-	struct olpc_model_info *i; /* Info */
+	enum hgpk_model_t model;
 	int pending_mode;
 	int current_mode;
 	s64 late;

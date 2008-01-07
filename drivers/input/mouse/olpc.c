@@ -89,6 +89,50 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 }
 
 /*
+ * C and D series touchpads send an extra finger-up packet to ensure we've
+ * seen it.  That's all well and good, but for some uncomprehensible reason
+ * they sometimes also get stuck in a state where they also send an
+ * extra finger-down packet with coordinates of x=0, y=0.  This royally
+ * screws relative positioning; end users see it as the touchpad jumping
+ * around when they first put their finger down.  This works around that.
+ *
+ * *Sigh*. ALPS..
+ */
+static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
+		int gs_down, int pt_down)
+{
+	struct olpc_data *priv = psmouse->private;
+	struct input_dev *pt = psmouse->dev;
+	struct input_dev *gs = priv->dev2;
+
+	if (priv->model < HGPK_MODEL_C)
+		return 0;
+
+	/* we only care about x=0, y=0 packets */
+	if (x != 0 || y != 0)
+		return 0;
+
+	/*
+	 * if we're a {gs,pt}_down packet but we were not previously down, 
+	 * we're going to assume that this is one of those spurious packets
+	 * that needs to be worked around.
+	 */
+	switch (psmouse->packet[0]) {
+		case OLPC_PKT_GS:
+			if (gs_down && !test_bit(BTN_TOUCH, gs->key))
+				return 1;
+			break;
+		
+		case OLPC_PKT_PT:
+			if (pt_down && !test_bit(BTN_TOUCH, pt->key))
+				return 1;
+			break;
+	}
+
+	return 0;
+}
+
+/*
  * OLPC absolute Mode - single-mode format
  *
  * byte 0:      1    1    0    0    1    1     1     1
@@ -130,6 +174,8 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	}
 
 	olpc_check_fingerup(psmouse);
+	if (olpc_fingerdown_hack(psmouse, x, y, gs_down, pt_down))
+		return;
 
 	if (tpdebug) {
 		printk(KERN_DEBUG "%s %02x %02x %02x %02x %02x %02x\n",

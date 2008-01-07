@@ -49,6 +49,46 @@ module_param(tpdebug, int, 0644);
 static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
 
 /*
+ * Model-specific hacks and commands.
+ */
+
+/*
+ * With older hardware, a finger-up event is sometimes not sent.  If it's been
+ * more than 30mS since the last packet, we can safely assume that there was
+ * a finger-up event that we never received.
+ */
+static void olpc_check_fingerup(struct psmouse *psmouse)
+{
+	struct olpc_data *priv = psmouse->private;
+	struct timeval now_tv;
+	s64 now_ns;
+
+/* XXX: once we're sure this doesn't occur on new hardware, uncomment this..
+	if (priv->model >= HGPK_MODEL_C)
+		return;
+*/
+
+	do_gettimeofday(&now_tv);
+	now_ns = timeval_to_ns(&now_tv);
+	if (now_ns >= priv->late) {
+		struct input_dev *dev = psmouse->dev;
+		struct input_dev *dev2 = priv->dev2;
+
+		input_report_key(dev, BTN_TOUCH, 0);
+		input_report_key(dev, BTN_TOOL_PEN, 0);
+		input_report_key(dev2, BTN_TOUCH, 0);
+		input_report_key(dev2, BTN_TOOL_FINGER, 0);
+
+		input_sync(dev);
+		input_sync(dev2);
+		printk(KERN_DEBUG __FILE__ ": missing finger-up packet "
+				"detected, working around buggy hardware.\n");
+	}
+
+	priv->late = now_ns + (30 * NSEC_PER_MSEC);
+}
+
+/*
  * OLPC absolute Mode - single-mode format
  *
  * byte 0:      1    1    0    0    1    1     1     1
@@ -74,8 +114,6 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	struct input_dev *dev = psmouse->dev;
 	struct input_dev *dev2 = priv->dev2;
 	int x, y, z, gs_down = 0, pt_down = 0, left, right;
-	struct timeval now_tv;
-	s64 now_ns;
 
 	left = packet[3] & 1;
 	right = packet[3] & 2;
@@ -91,25 +129,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		pt_down = !!(packet[2] & 2);
 	}
 
-	/*
-	 * XXX: Kludge.
-	 * If it's been more than 30ms since the last packet,
-	 * assume that there was a lift we were never told about.
-	 */
-	do_gettimeofday(&now_tv);
-	now_ns = timeval_to_ns (&now_tv);
-	if (now_ns >= priv->late) {
-		input_report_key(dev, BTN_TOUCH, 0);
-		input_report_key(dev, BTN_TOOL_PEN, 0);
-		input_report_key(dev2, BTN_TOUCH, 0);
-		input_report_key(dev2, BTN_TOOL_FINGER, 0);
-
-		input_sync(dev);
-		input_sync(dev2);
-	}
-
-	priv->late = now_ns + (30 * NSEC_PER_MSEC);
-
+	olpc_check_fingerup(psmouse);
 
 	if (tpdebug) {
 		printk(KERN_DEBUG "%s %02x %02x %02x %02x %02x %02x\n",

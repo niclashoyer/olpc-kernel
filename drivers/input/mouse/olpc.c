@@ -40,6 +40,10 @@
 static int tpdebug;
 module_param(tpdebug, int, 0644);
 
+static int ignore_delta = 60;
+module_param(ignore_delta, int, 0644);
+MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger than this value.");
+
 #define OLPC_GS		1	/* The GS sensor. */
 #define OLPC_PT		2	/* The PT sensor. */
 
@@ -133,6 +137,52 @@ static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
 }
 
 /*
+ * In general, we have lots of calibration problems that manifest
+ * themselves as jumpy mouse pointers.  Miscalibration, capacitance issues
+ * with the hardware, etc; these make the touchpad detect errant packets
+ * at random places all over the place.  Since we don't expect large deltas
+ * to ever actually be useful, we'll ignore packets that contain large
+ * coordinate deltas.
+ */
+static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
+		int gs_down, int pt_down)
+{
+	struct olpc_data *priv = psmouse->private;
+	struct input_dev *pt = psmouse->dev;
+	struct input_dev *gs = priv->dev2;
+
+	/* afaik, this happens on all hardware */
+
+	if (psmouse->packet[0] == OLPC_PKT_PT && pt_down &&
+			test_bit(BTN_TOUCH, pt->key)) {
+		/* we're not a finger-down packet */
+		if (abs(pt->abs[ABS_X] - x) > ignore_delta ||
+				abs(pt->abs[ABS_Y] - y) > ignore_delta) {
+			printk(KERN_DEBUG __FILE__ ": axis change (%d,%d) => "
+					"(%d,%d) is over delta threshold, "
+					"throwing away packet.\n",
+					pt->abs[ABS_X], pt->abs[ABS_Y], x, y);
+			return 1;
+		}
+	} else if (psmouse->packet[0] == OLPC_PKT_GS && gs_down &&
+			test_bit(BTN_TOUCH, gs->key)) {
+		/* we're not a finger-down packet */
+		if (abs(gs->abs[ABS_X] - x) > ignore_delta ||
+				abs(gs->abs[ABS_Y] - y) > ignore_delta) {
+			printk(KERN_DEBUG __FILE__ ": axis change (%d,%d) => "
+					"(%d,%d) is over delta threshold, "
+					"throwing away packet.\n",
+					gs->abs[ABS_X], gs->abs[ABS_Y], x, y);
+			return 1;
+		}
+	}
+
+	/* TODO: if we get enough of these, force a calibration! */
+
+	return 0;
+}
+
+/*
  * OLPC absolute Mode - single-mode format
  *
  * byte 0:      1    1    0    0    1    1     1     1
@@ -175,6 +225,8 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 
 	olpc_check_fingerup(psmouse);
 	if (olpc_fingerdown_hack(psmouse, x, y, gs_down, pt_down))
+		return;
+	if (olpc_big_delta_hack(psmouse, x, y, gs_down, pt_down))
 		return;
 
 	if (tpdebug) {

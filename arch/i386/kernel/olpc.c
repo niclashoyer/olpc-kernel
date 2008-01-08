@@ -76,8 +76,8 @@ static int __wait_on_ibf(unsigned int line, unsigned int port, int desired)
 
 	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
 			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
-		printk(KERN_WARNING "olpc-ec:  waited %u ms for IBF (%d)!\n",
-				EC_BASE_TIMEOUT-timeo, line);
+		printk(KERN_WARNING "olpc-ec:  %d: waited %u ms for IBF!\n",
+				line, ec_timeout - timeo);
 	}
 
 	return !(state == desired);
@@ -96,8 +96,8 @@ static int __wait_on_obf(unsigned int line, unsigned int port, int desired)
 
 	if ((state == desired) && (ec_timeout > EC_BASE_TIMEOUT) &&
 			timeo < (ec_timeout - EC_BASE_TIMEOUT)) {
-		printk(KERN_WARNING "olpc-ec:  waited %u ms for OBF (%d)!\n",
-				EC_BASE_TIMEOUT-timeo, line);
+		printk(KERN_WARNING "olpc-ec:  %d: waited %u ms for OBF!\n",
+				line, ec_timeout - timeo);
 	}
 
 	return !(state == desired);

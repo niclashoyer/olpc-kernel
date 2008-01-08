@@ -103,8 +103,8 @@ static int check_node_data(struct jffs2_sb_info *c, struct jffs2_tmp_dnode_info 
 #endif
 
 	if (crc != tn->data_crc) {
-		JFFS2_NOTICE("wrong data CRC in data node at 0x%08x: read %#08x, calculated %#08x.\n",
-			     ref_offset(ref), tn->data_crc, crc);
+		JFFS2_DEBUG("wrong data CRC in data node at 0x%08x: read %#08x, calculated %#08x.\n",
+			    ref_offset(ref), tn->data_crc, crc);
 		return 1;
 	}
 
@@ -586,8 +586,8 @@ static inline int read_direntry(struct jffs2_sb_info *c, struct jffs2_raw_node_r
 
 	crc = crc32(0, rd, sizeof(*rd) - 8);
 	if (unlikely(crc != je32_to_cpu(rd->node_crc))) {
-		JFFS2_NOTICE("header CRC failed on dirent node at %#08x: read %#08x, calculated %#08x\n",
-			     ref_offset(ref), je32_to_cpu(rd->node_crc), crc);
+		JFFS2_DEBUG("header CRC failed on dirent node at %#08x: read %#08x, calculated %#08x\n",
+			    ref_offset(ref), je32_to_cpu(rd->node_crc), crc);
 		jffs2_mark_node_obsolete(c, ref);
 		return 0;
 	}
@@ -695,8 +695,8 @@ static inline int read_dnode(struct jffs2_sb_info *c, struct jffs2_raw_node_ref 
 
 	crc = crc32(0, rd, sizeof(*rd) - 8);
 	if (unlikely(crc != je32_to_cpu(rd->node_crc))) {
-		JFFS2_NOTICE("node CRC failed on dnode at %#08x: read %#08x, calculated %#08x\n",
-			     ref_offset(ref), je32_to_cpu(rd->node_crc), crc);
+		JFFS2_DEBUG("node CRC failed on dnode at %#08x: read %#08x, calculated %#08x\n",
+			    ref_offset(ref), je32_to_cpu(rd->node_crc), crc);
 		jffs2_mark_node_obsolete(c, ref);
 		return 0;
 	}
@@ -771,8 +771,8 @@ static inline int read_dnode(struct jffs2_sb_info *c, struct jffs2_raw_node_ref 
 			/* If we actually calculated the whole data CRC
 			 * and it is wrong, drop the node. */
 			if (len >= csize && unlikely(tn->partial_crc != je32_to_cpu(rd->data_crc))) {
-				JFFS2_NOTICE("wrong data CRC in data node at 0x%08x: read %#08x, calculated %#08x.\n",
-					ref_offset(ref), tn->partial_crc, je32_to_cpu(rd->data_crc));
+				JFFS2_DEBUG("wrong data CRC in data node at 0x%08x: read %#08x, calculated %#08x.\n",
+					    ref_offset(ref), tn->partial_crc, je32_to_cpu(rd->data_crc));
 				jffs2_mark_node_obsolete(c, ref);
 				goto free_out;
 			}

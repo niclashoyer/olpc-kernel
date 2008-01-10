@@ -556,7 +556,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
-		dcfg &= ~DF_DCFG_DAC_BL_EN;
+		dcfg |= DF_DCFG_DAC_BL_EN;
 		break;
 	case FB_BLANK_NORMAL:
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
@@ -571,7 +571,7 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 		dcfg &= ~DF_DCFG_HSYNC_EN;
 		break;
 	case FB_BLANK_POWERDOWN:
-		dcfg |= DF_DCFG_DAC_BL_EN;
+		dcfg &= ~DF_DCFG_DAC_BL_EN;
 		dcfg &= ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
 		break;
 	default:

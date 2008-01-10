@@ -223,12 +223,6 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		pt_down = !!(packet[2] & 2);
 	}
 
-	olpc_check_fingerup(psmouse);
-	if (olpc_fingerdown_hack(psmouse, x, y, gs_down, pt_down))
-		return;
-	if (olpc_big_delta_hack(psmouse, x, y, gs_down, pt_down))
-		return;
-
 	if (tpdebug) {
 		printk(KERN_DEBUG "%s %02x %02x %02x %02x %02x %02x\n",
 		       __FUNCTION__, psmouse->packet[0], psmouse->packet[1],
@@ -237,6 +231,12 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		printk(KERN_DEBUG "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
 		       left, right, pt_down, gs_down, x, y, z);
 	}
+
+	olpc_check_fingerup(psmouse);
+	if (olpc_fingerdown_hack(psmouse, x, y, gs_down, pt_down))
+		return;
+	if (olpc_big_delta_hack(psmouse, x, y, gs_down, pt_down))
+		return;
 
 	if (psmouse->packet[0] == OLPC_PKT_PT) {
 		input_report_key(dev, BTN_LEFT, left);

@@ -567,8 +567,11 @@ int olpc_init(struct psmouse *psmouse)
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
 	gs->phys = priv->phys;
-	gs->name = "GlideSensor";
-	gs->id = pt->id;
+	gs->name = "OLPC ALPS GlideSensor";
+	gs->id.bustype = BUS_I8042;
+	gs->id.vendor  = 0x0002;
+	gs->id.product = PSMOUSE_OLPC;
+	gs->id.version = 0x0000;
 
 	gs->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
 	gs->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
@@ -615,16 +618,13 @@ free_mem:
 
 int olpc_detect(struct psmouse *psmouse, int set_properties)
 {
-	int version;
-
-	version = olpc_get_model(psmouse);
-	if (version < 0)
-		return version;
+	if (olpc_get_model(psmouse) < 0)
+		return -1;
 
 	if (set_properties) {
-		psmouse->vendor = "OLPC ALPS";
+		psmouse->vendor = "ALPS";
 		psmouse->name = "PenTablet";
-		psmouse->model = version;
+		psmouse->model = 0;
 	}
 	return 0;
 }

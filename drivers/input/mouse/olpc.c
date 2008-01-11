@@ -28,6 +28,7 @@
  * tells the driver when a mode switch needs to happen.
  */
 
+#define DEBUG
 #include <linux/input.h>
 #include <linux/serio.h>
 #include <linux/libps2.h>
@@ -85,7 +86,7 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 
 		input_sync(dev);
 		input_sync(dev2);
-		printk(KERN_DEBUG __FILE__ ": missing finger-up packet "
+		hgpk_dbg(psmouse, "Missing finger-up packet "
 				"detected, working around buggy hardware.\n");
 	}
 
@@ -117,19 +118,25 @@ static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
 		return 0;
 
 	/*
-	 * if we're a {gs,pt}_down packet but we were not previously down, 
+	 * if we're a {gs,pt}_down packet but we were not previously down,
 	 * we're going to assume that this is one of those spurious packets
 	 * that needs to be worked around.
 	 */
 	switch (psmouse->packet[0]) {
 		case OLPC_PKT_GS:
-			if (gs_down && !test_bit(BTN_TOUCH, gs->key))
+			if (gs_down && !test_bit(BTN_TOUCH, gs->key)) {
+				hgpk_dbg(psmouse, "Spurious GS finger-down "
+						"packet, throwing away.\n");
 				return 1;
+			}
 			break;
 		
 		case OLPC_PKT_PT:
-			if (pt_down && !test_bit(BTN_TOUCH, pt->key))
+			if (pt_down && !test_bit(BTN_TOUCH, pt->key)) {
+				hgpk_dbg(psmouse, "Spurious PT finger-down "
+						"packet, throwing away.\n");
 				return 1;
+			}
 			break;
 	}
 
@@ -158,7 +165,7 @@ static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
 		/* we're not a finger-down packet */
 		if (abs(pt->abs[ABS_X] - x) > ignore_delta ||
 				abs(pt->abs[ABS_Y] - y) > ignore_delta) {
-			printk(KERN_DEBUG __FILE__ ": axis change (%d,%d) => "
+			hgpk_dbg(psmouse, "axis change (%d,%d) => "
 					"(%d,%d) is over delta threshold, "
 					"throwing away packet.\n",
 					pt->abs[ABS_X], pt->abs[ABS_Y], x, y);
@@ -169,7 +176,7 @@ static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
 		/* we're not a finger-down packet */
 		if (abs(gs->abs[ABS_X] - x) > ignore_delta ||
 				abs(gs->abs[ABS_Y] - y) > ignore_delta) {
-			printk(KERN_DEBUG __FILE__ ": axis change (%d,%d) => "
+			hgpk_dbg(psmouse, "axis change (%d,%d) => "
 					"(%d,%d) is over delta threshold, "
 					"throwing away packet.\n",
 					gs->abs[ABS_X], gs->abs[ABS_Y], x, y);
@@ -224,11 +231,11 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	}
 
 	if (tpdebug) {
-		printk(KERN_DEBUG "%s %02x %02x %02x %02x %02x %02x\n",
+		hgpk_dbg(psmouse, "%s %02x %02x %02x %02x %02x %02x\n",
 		       __FUNCTION__, psmouse->packet[0], psmouse->packet[1],
 		       psmouse->packet[2], psmouse->packet[3], psmouse->packet[4],
 		       psmouse->packet[5]);
-		printk(KERN_DEBUG "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
+		hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
 		       left, right, pt_down, gs_down, x, y, z);
 	}
 
@@ -286,7 +293,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		else if (priv->pending_mode != pending) {
 			priv->pending_mode = pending;
 			if (tpdebug)
-				printk(KERN_WARNING "Scheduling mode switch to %s.\n",
+				hgpk_warn(psmouse, "scheduling mode switch to %s.\n",
 						pending == OLPC_GS ? "GS" : "PT");
 
 			/*
@@ -323,7 +330,7 @@ static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 	ret = PSMOUSE_GOOD_DATA;
 out:
 	if (ret != PSMOUSE_GOOD_DATA && ret != PSMOUSE_FULL_PACKET)
-		printk(KERN_DEBUG "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
+		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
 		       __FUNCTION__, psmouse->pktcnt, psmouse->packet[0],
 			   psmouse->packet[1], psmouse->packet[2],
 			   psmouse->packet[3], psmouse->packet[4],
@@ -356,7 +363,7 @@ static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)
 	if (param[0] != 0x67 || param[1] != 0x00)
 		return -ENODEV;
 	
-	printk(KERN_INFO __FILE__ ": OLPC touchpad revision 0x%x.\n", param[2]);
+	hgpk_info(psmouse, "OLPC touchpad revision 0x%x\n", param[2]);
 	return param[2];
 }
 
@@ -371,7 +378,7 @@ static int olpc_new_mode(struct psmouse *psmouse, int mode)
 	int ret;
 
 	if (tpdebug)
-		printk(KERN_WARNING __FILE__ ": Switching to %d. [%lu]\n", mode, jiffies);
+		hgpk_warn(psmouse, "Switching to %d. [%lu]\n", mode, jiffies);
 
 	if ((ret = ps2_command(ps2dev, &param, 0x01F2)))
 		goto failed;
@@ -382,7 +389,7 @@ static int olpc_new_mode(struct psmouse *psmouse, int mode)
 
 	switch (mode) {
 	default:
-		printk(KERN_WARNING __FILE__ ": Invalid mode %d. Defaulting to OLPC_GS.\n", mode);
+		hgpk_warn(psmouse, "Invalid mode %d. Defaulting to OLPC_GS.\n", mode);
 	case OLPC_GS:
 		ret = ps2_command(ps2dev, NULL, 0xE6);
 		break;
@@ -404,11 +411,11 @@ static int olpc_new_mode(struct psmouse *psmouse, int mode)
 	priv->current_mode = mode;
 	priv->pending_mode = 0;
 	if (tpdebug)
-		printk(KERN_WARNING __FILE__ ": Switched to mode %d successful.\n", mode);
+		hgpk_warn(psmouse, "Switched to mode %d successful.\n", mode);
 
 failed:
 	if (ret)
-		printk(KERN_WARNING __FILE__ ": Mode switch to %d failed! (%d) [%lu]\n", mode, ret, jiffies);
+		hgpk_warn(psmouse, "Mode switch to %d failed! (%d) [%lu]\n", mode, ret, jiffies);
 	return ret;
 }
 
@@ -451,7 +458,7 @@ static int olpc_reconnect(struct psmouse *psmouse)
 		return -1;
 
 	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
-		printk(KERN_ERR __FILE__ ": Failed to reenable absolute mode.\n");
+		hgpk_err(psmouse, "Failed to reenable absolute mode.\n");
 		return -1;
 	}
 
@@ -477,12 +484,12 @@ static void olpc_mode_switch(struct work_struct *w)
 
 	if (priv->pending_mode == priv->current_mode) {
 		priv->pending_mode = 0;
-		printk (KERN_DEBUG __FILE__ ": In switch_mode, no target mode.\n");
+		hgpk_dbg(psmouse, "In switch_mode, no target mode.\n");
 		return;
 	}
 
 	if (tpdebug)
-		printk(KERN_WARNING __FILE__ ": Disable for switch to %d. [%lu]\n", priv->pending_mode, jiffies);
+		hgpk_dbg(psmouse, "Disable for switch to %d. [%lu]\n", priv->pending_mode, jiffies);
 
 	/* XXX: This is a bit hacky, make sure this isn't screwing stuff up. */
 	psmouse->state = PSMOUSE_INITIALIZING;
@@ -490,7 +497,7 @@ static void olpc_mode_switch(struct work_struct *w)
 	ret = ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE);
 	if (ret) {
 		/* XXX: if this ever fails, we need to do a full reset! */
-		printk(KERN_WARNING __FILE__ ": Disable failed for switch to %d. (%d) [%lu]\n", priv->pending_mode, ret, jiffies);
+		hgpk_warn(psmouse, "Disable failed for switch to %d. (%d) [%lu]\n", priv->pending_mode, ret, jiffies);
 		return;
 	}
 
@@ -521,7 +528,7 @@ static void olpc_mode_switch(struct work_struct *w)
 	return;
 
 bad:
-	printk(KERN_WARNING __FILE__ ": Failure to switch modes, resetting device...\n");
+	hgpk_warn(psmouse, "Failure to switch modes, resetting device...\n");
 	olpc_reconnect(psmouse);
 }
 
@@ -546,7 +553,7 @@ int olpc_init(struct psmouse *psmouse)
 		goto init_fail;
 
 	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
-		printk(KERN_ERR __FILE__ ": Failed to enable absolute mode\n");
+		hgpk_err(psmouse, "Failed to enable absolute mode\n");
 		goto init_fail;
 	}
 
@@ -589,7 +596,7 @@ int olpc_init(struct psmouse *psmouse)
 	/* input_set_abs_params(dev2, ABS_PRESSURE, 0, 63, 0, 0); */
 
 	if (input_register_device(dev2)) {
-		printk(KERN_ERR __FILE__ ": Failed to register GlideSensor\n");
+		hgpk_err(psmouse, "Failed to register GlideSensor\n");
 		goto init_fail;
 	}
 
@@ -626,4 +633,3 @@ int olpc_detect(struct psmouse *psmouse, int set_properties)
 	}
 	return 0;
 }
-

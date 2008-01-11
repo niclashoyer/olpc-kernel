@@ -77,15 +77,15 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 	now_ns = timeval_to_ns(&now_tv);
 	if (now_ns >= priv->late) {
 		struct input_dev *dev = psmouse->dev;
-		struct input_dev *dev2 = priv->dev2;
+		struct input_dev *gs = priv->gs;
 
 		input_report_key(dev, BTN_TOUCH, 0);
 		input_report_key(dev, BTN_TOOL_PEN, 0);
-		input_report_key(dev2, BTN_TOUCH, 0);
-		input_report_key(dev2, BTN_TOOL_FINGER, 0);
+		input_report_key(gs, BTN_TOUCH, 0);
+		input_report_key(gs, BTN_TOOL_FINGER, 0);
 
 		input_sync(dev);
-		input_sync(dev2);
+		input_sync(gs);
 		hgpk_dbg(psmouse, "Missing finger-up packet "
 				"detected, working around buggy hardware.\n");
 	}
@@ -108,7 +108,7 @@ static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
 {
 	struct olpc_data *priv = psmouse->private;
 	struct input_dev *pt = psmouse->dev;
-	struct input_dev *gs = priv->dev2;
+	struct input_dev *gs = priv->gs;
 
 	if (psmouse->model < HGPK_MODEL_C)
 		return 0;
@@ -156,7 +156,7 @@ static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
 {
 	struct olpc_data *priv = psmouse->private;
 	struct input_dev *pt = psmouse->dev;
-	struct input_dev *gs = priv->dev2;
+	struct input_dev *gs = priv->gs;
 
 	/* afaik, this happens on all hardware */
 
@@ -213,7 +213,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	struct olpc_data *priv = psmouse->private;
 	unsigned char *packet = psmouse->packet;
 	struct input_dev *dev = psmouse->dev;
-	struct input_dev *dev2 = priv->dev2;
+	struct input_dev *gs = priv->gs;
 	int x, y, z, gs_down = 0, pt_down = 0, left, right;
 
 	left = packet[3] & 1;
@@ -251,27 +251,27 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	} else if (psmouse->packet[0] == OLPC_PKT_GS) {
 		input_report_key(dev, BTN_LEFT, left);
 		input_report_key(dev, BTN_RIGHT, right);
-		input_report_key(dev2, BTN_LEFT, left);
-		input_report_key(dev2, BTN_RIGHT, right);
+		input_report_key(gs, BTN_LEFT, left);
+		input_report_key(gs, BTN_RIGHT, right);
 	}
 
 	input_report_key(dev, BTN_TOUCH, pt_down);
 	input_report_key(dev, BTN_TOOL_PEN, pt_down);
-	input_report_key(dev2, BTN_TOUCH, gs_down);
-	input_report_key(dev2, BTN_TOOL_FINGER, gs_down);
+	input_report_key(gs, BTN_TOUCH, gs_down);
+	input_report_key(gs, BTN_TOOL_FINGER, gs_down);
 
-	input_report_abs(dev2, ABS_PRESSURE, z);
+	input_report_abs(gs, ABS_PRESSURE, z);
 
 	if (psmouse->packet[0] == OLPC_PKT_PT && pt_down) {
 		input_report_abs(dev, ABS_X, x);
 		input_report_abs(dev, ABS_Y, y);
 	} else if (psmouse->packet[0] == OLPC_PKT_GS && gs_down) {
-		input_report_abs(dev2, ABS_X, x);
-		input_report_abs(dev2, ABS_Y, y);
+		input_report_abs(gs, ABS_X, x);
+		input_report_abs(gs, ABS_Y, y);
 	}
 
 	input_sync(dev);
-	input_sync(dev2);
+	input_sync(gs);
 
 	if (priv->pending_mode == OLPC_GS &&
 			psmouse->packet[0] == OLPC_PKT_PT && pt_down) {
@@ -464,7 +464,7 @@ static void olpc_disconnect(struct psmouse *psmouse)
 	struct olpc_data *priv = psmouse->private;
 
 	psmouse_reset(psmouse);
-	input_unregister_device(priv->dev2);
+	input_unregister_device(priv->gs);
 	kfree(priv);
 }
 
@@ -530,15 +530,15 @@ int olpc_init(struct psmouse *psmouse)
 {
 	struct olpc_data *priv;
 	struct input_dev *dev = psmouse->dev;
-	struct input_dev *dev2;
+	struct input_dev *gs;
 
 	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
-	dev2 = input_allocate_device();
-	if (!priv || !dev2)
+	gs = input_allocate_device();
+	if (!priv || !gs)
 		goto init_fail;
 
 	psmouse->private = priv;
-	priv->dev2 = dev2;
+	priv->gs = gs;
 	priv->psmouse = psmouse;
 
 	psmouse_reset(psmouse);
@@ -566,24 +566,24 @@ int olpc_init(struct psmouse *psmouse)
 
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
-	dev2->phys = priv->phys;
-	dev2->name = "GlideSensor";
-	dev2->id = dev->id;
+	gs->phys = priv->phys;
+	gs->name = "GlideSensor";
+	gs->id = dev->id;
 
-	dev2->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	dev2->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	dev2->keybit[LONG(BTN_TOOL_FINGER)] |= BIT(BTN_TOOL_FINGER);
-	dev2->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	gs->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
+	gs->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
+	gs->keybit[LONG(BTN_TOOL_FINGER)] |= BIT(BTN_TOOL_FINGER);
+	gs->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
 
 	/* bernie: argh -- needed for hal to see it as a mouse */
-	dev2->relbit[LONG(REL_X)] |= BIT(REL_X) | BIT(REL_Y);
-	dev2->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
-	input_set_abs_params(dev2, ABS_X, 350, 512, 0, 0);
-	input_set_abs_params(dev2, ABS_Y, 70, 325, 0, 0);
+	gs->relbit[LONG(REL_X)] |= BIT(REL_X) | BIT(REL_Y);
+	gs->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
+	input_set_abs_params(gs, ABS_X, 350, 512, 0, 0);
+	input_set_abs_params(gs, ABS_Y, 70, 325, 0, 0);
 	/* bernie: argh -- needed for hal to see it as a mouse */
-	/* input_set_abs_params(dev2, ABS_PRESSURE, 0, 63, 0, 0); */
+	/* input_set_abs_params(gs, ABS_PRESSURE, 0, 63, 0, 0); */
 
-	if (input_register_device(dev2)) {
+	if (input_register_device(gs)) {
 		hgpk_err(psmouse, "Failed to register GlideSensor\n");
 		goto init_fail;
 	}
@@ -604,7 +604,7 @@ int olpc_init(struct psmouse *psmouse)
 	return 0;
 
 init_fail:
-	input_free_device(dev2);
+	input_free_device(gs);
 	kfree(priv);
 	return -1;
 }

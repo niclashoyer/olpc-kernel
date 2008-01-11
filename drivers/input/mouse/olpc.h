@@ -24,7 +24,7 @@ enum hgpk_model_t {
 };
 
 struct olpc_data {
-	struct input_dev *dev2;		/* Relative device */
+	struct input_dev *gs;		/* GlideSensor */
 	struct psmouse *psmouse;
 	char name[32];			/* Name */
 	char phys[32];			/* Phys */

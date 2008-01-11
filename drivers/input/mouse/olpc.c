@@ -223,82 +223,94 @@ static int hgpk_validate_byte(unsigned char *packet, int pktcnt)
 	return 0;
 }
 
-static void olpc_process_packet_gspt(struct psmouse *psmouse)
+static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet_t *p)
 {
-	struct olpc_data *priv = psmouse->private;
 	unsigned char *packet = psmouse->packet;
-	struct input_dev *pt = psmouse->dev;
-	struct input_dev *gs = priv->gs;
-	int x, y, z, gs_down = 0, pt_down = 0, left, right;
 
-	left = packet[3] & 1;
-	right = packet[3] & 2;
-	x = packet[1] | ((packet[2] & 0x78) << 4);
-	y = packet[4] | ((packet[3] & 0x70) << 3);
-	z = packet[5];
+	BUG_ON(psmouse->pktcnt < 6);
+	
+	p->left = packet[3] & 1;
+	p->right = !!(packet[3] & 2);
+	p->x = packet[1] | ((packet[2] & 0x78) << 4);
+	p->y = packet[4] | ((packet[3] & 0x70) << 3);
+	p->z = packet[5];
 
-	if (psmouse->packet[0] == OLPC_PKT_GS) {
-		pt_down = !!(packet[2] & 1);
-		gs_down = !!(packet[2] & 2);
-	} else if (psmouse->packet[0] == OLPC_PKT_PT) {
-		gs_down = !!(packet[2] & 1);
-		pt_down = !!(packet[2] & 2);
+	if (packet[0] == OLPC_PKT_GS) {
+		p->pt_down = !!(packet[2] & 1);
+		p->gs_down = !!(packet[2] & 2);
+		p->dev = ((struct olpc_data *) psmouse->private)->gs;
+	} else if (packet[0] == OLPC_PKT_PT) {
+		p->pt_down = !!(packet[2] & 2);
+		p->gs_down = 0;
+		p->dev = psmouse->dev;
 	}
 
 	if (tpdebug) {
 		hgpk_dbg(psmouse, "%s %02x %02x %02x %02x %02x %02x\n",
-		       __FUNCTION__, psmouse->packet[0], psmouse->packet[1],
-		       psmouse->packet[2], psmouse->packet[3], psmouse->packet[4],
-		       psmouse->packet[5]);
+				__func__, psmouse->packet[0],
+				psmouse->packet[1], psmouse->packet[2],
+				psmouse->packet[3], psmouse->packet[4],
+				psmouse->packet[5]);
 		hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
-		       left, right, pt_down, gs_down, x, y, z);
+				p->left, p->right, p->pt_down, p->gs_down,
+				p->x, p->y, p->z);
 	}
+}
+
+static void olpc_process_packet_gspt(struct psmouse *psmouse)
+{
+	struct olpc_data *priv = psmouse->private;
+	struct input_dev *pt = psmouse->dev;
+	struct input_dev *gs = priv->gs;
+	struct hgpk_packet_t pkt;
+
+	hgpk_decode_packet(psmouse, &pkt);	
 
 	olpc_check_fingerup(psmouse);
-	if (olpc_fingerdown_hack(psmouse, x, y, gs_down, pt_down))
+	if (olpc_fingerdown_hack(psmouse, pkt.x, pkt.y, pkt.gs_down, pkt.pt_down))
 		return;
-	if (olpc_big_delta_hack(psmouse, x, y, gs_down, pt_down))
+	if (olpc_big_delta_hack(psmouse, pkt.x, pkt.y, pkt.gs_down, pkt.pt_down))
 		return;
 
 	if (psmouse->packet[0] == OLPC_PKT_PT) {
-		input_report_key(pt, BTN_LEFT, left);
-		input_report_key(pt, BTN_RIGHT, right);
+		input_report_key(pt, BTN_LEFT, pkt.left);
+		input_report_key(pt, BTN_RIGHT, pkt.right);
 	} else if (psmouse->packet[0] == OLPC_PKT_GS) {
-		input_report_key(pt, BTN_LEFT, left);
-		input_report_key(pt, BTN_RIGHT, right);
-		input_report_key(gs, BTN_LEFT, left);
-		input_report_key(gs, BTN_RIGHT, right);
+		input_report_key(pt, BTN_LEFT, pkt.left);
+		input_report_key(pt, BTN_RIGHT, pkt.right);
+		input_report_key(gs, BTN_LEFT, pkt.left);
+		input_report_key(gs, BTN_RIGHT, pkt.right);
 	}
 
-	input_report_key(pt, BTN_TOUCH, pt_down);
-	input_report_key(pt, BTN_TOOL_PEN, pt_down);
-	input_report_key(gs, BTN_TOUCH, gs_down);
-	input_report_key(gs, BTN_TOOL_FINGER, gs_down);
+	input_report_key(pt, BTN_TOUCH, pkt.pt_down);
+	input_report_key(pt, BTN_TOOL_PEN, pkt.pt_down);
+	input_report_key(gs, BTN_TOUCH, pkt.gs_down);
+	input_report_key(gs, BTN_TOOL_FINGER, pkt.gs_down);
 
-	input_report_abs(gs, ABS_PRESSURE, z);
+	input_report_abs(gs, ABS_PRESSURE, pkt.z);
 
-	if (psmouse->packet[0] == OLPC_PKT_PT && pt_down) {
-		input_report_abs(pt, ABS_X, x);
-		input_report_abs(pt, ABS_Y, y);
-	} else if (psmouse->packet[0] == OLPC_PKT_GS && gs_down) {
-		input_report_abs(gs, ABS_X, x);
-		input_report_abs(gs, ABS_Y, y);
+	if (psmouse->packet[0] == OLPC_PKT_PT && pkt.pt_down) {
+		input_report_abs(pt, ABS_X, pkt.x);
+		input_report_abs(pt, ABS_Y, pkt.y);
+	} else if (psmouse->packet[0] == OLPC_PKT_GS && pkt.gs_down) {
+		input_report_abs(gs, ABS_X, pkt.x);
+		input_report_abs(gs, ABS_Y, pkt.y);
 	}
 
 	input_sync(pt);
 	input_sync(gs);
 
 	if (priv->pending_mode == OLPC_GS &&
-			psmouse->packet[0] == OLPC_PKT_PT && pt_down) {
+			psmouse->packet[0] == OLPC_PKT_PT && pkt.pt_down) {
 		priv->pending_mode = 0;
 		cancel_delayed_work(&priv->mode_switch);
 	}
 
 	if (psmouse->model != HGPK_MODEL_A) {
 		int pending = 0;
-		if (psmouse->packet[0] == OLPC_PKT_PT && !pt_down)
+		if (psmouse->packet[0] == OLPC_PKT_PT && !pkt.pt_down)
 			pending = OLPC_GS;
-		else if (psmouse->packet[0] == OLPC_PKT_GS && pt_down)
+		else if (psmouse->packet[0] == OLPC_PKT_GS && pkt.pt_down)
 			pending = OLPC_PT;
 
 		if (priv->current_mode == pending) {

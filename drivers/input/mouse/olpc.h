@@ -23,6 +23,13 @@ enum hgpk_model_t {
 	HGPK_MODEL_D = 0x50,    /* C1, mass production */
 };
 
+struct hgpk_packet_t {
+	struct input_dev *dev;
+	int x, y, z;
+	int pt_down:1, gs_down:1;
+	int left:1, right:1;
+};
+
 struct olpc_data {
 	struct input_dev *gs;		/* GlideSensor */
 	struct psmouse *psmouse;

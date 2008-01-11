@@ -76,15 +76,15 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 	do_gettimeofday(&now_tv);
 	now_ns = timeval_to_ns(&now_tv);
 	if (now_ns >= priv->late) {
-		struct input_dev *dev = psmouse->dev;
+		struct input_dev *pt = psmouse->dev;
 		struct input_dev *gs = priv->gs;
 
-		input_report_key(dev, BTN_TOUCH, 0);
-		input_report_key(dev, BTN_TOOL_PEN, 0);
+		input_report_key(pt, BTN_TOUCH, 0);
+		input_report_key(pt, BTN_TOOL_PEN, 0);
 		input_report_key(gs, BTN_TOUCH, 0);
 		input_report_key(gs, BTN_TOOL_FINGER, 0);
 
-		input_sync(dev);
+		input_sync(pt);
 		input_sync(gs);
 		hgpk_dbg(psmouse, "Missing finger-up packet "
 				"detected, working around buggy hardware.\n");
@@ -212,7 +212,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 {
 	struct olpc_data *priv = psmouse->private;
 	unsigned char *packet = psmouse->packet;
-	struct input_dev *dev = psmouse->dev;
+	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs = priv->gs;
 	int x, y, z, gs_down = 0, pt_down = 0, left, right;
 
@@ -246,31 +246,31 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		return;
 
 	if (psmouse->packet[0] == OLPC_PKT_PT) {
-		input_report_key(dev, BTN_LEFT, left);
-		input_report_key(dev, BTN_RIGHT, right);
+		input_report_key(pt, BTN_LEFT, left);
+		input_report_key(pt, BTN_RIGHT, right);
 	} else if (psmouse->packet[0] == OLPC_PKT_GS) {
-		input_report_key(dev, BTN_LEFT, left);
-		input_report_key(dev, BTN_RIGHT, right);
+		input_report_key(pt, BTN_LEFT, left);
+		input_report_key(pt, BTN_RIGHT, right);
 		input_report_key(gs, BTN_LEFT, left);
 		input_report_key(gs, BTN_RIGHT, right);
 	}
 
-	input_report_key(dev, BTN_TOUCH, pt_down);
-	input_report_key(dev, BTN_TOOL_PEN, pt_down);
+	input_report_key(pt, BTN_TOUCH, pt_down);
+	input_report_key(pt, BTN_TOOL_PEN, pt_down);
 	input_report_key(gs, BTN_TOUCH, gs_down);
 	input_report_key(gs, BTN_TOOL_FINGER, gs_down);
 
 	input_report_abs(gs, ABS_PRESSURE, z);
 
 	if (psmouse->packet[0] == OLPC_PKT_PT && pt_down) {
-		input_report_abs(dev, ABS_X, x);
-		input_report_abs(dev, ABS_Y, y);
+		input_report_abs(pt, ABS_X, x);
+		input_report_abs(pt, ABS_Y, y);
 	} else if (psmouse->packet[0] == OLPC_PKT_GS && gs_down) {
 		input_report_abs(gs, ABS_X, x);
 		input_report_abs(gs, ABS_Y, y);
 	}
 
-	input_sync(dev);
+	input_sync(pt);
 	input_sync(gs);
 
 	if (priv->pending_mode == OLPC_GS &&
@@ -529,7 +529,7 @@ bad:
 int olpc_init(struct psmouse *psmouse)
 {
 	struct olpc_data *priv;
-	struct input_dev *dev = psmouse->dev;
+	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs;
 
 	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
@@ -551,24 +551,24 @@ int olpc_init(struct psmouse *psmouse)
 	/*
 	 * Unset some of the default bits for things we don't have.
 	 */
-	dev->evbit[LONG(EV_REL)] &= ~BIT(EV_REL);
-	dev->relbit[LONG(REL_X)] &= ~(BIT(REL_X) | BIT(REL_Y));
-	dev->keybit[LONG(BTN_MIDDLE)] &= ~BIT(BTN_MIDDLE);
+	pt->evbit[LONG(EV_REL)] &= ~BIT(EV_REL);
+	pt->relbit[LONG(REL_X)] &= ~(BIT(REL_X) | BIT(REL_Y));
+	pt->keybit[LONG(BTN_MIDDLE)] &= ~BIT(BTN_MIDDLE);
 
-	dev->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	dev->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	dev->keybit[LONG(BTN_TOOL_PEN)] |= BIT(BTN_TOOL_PEN);
-	dev->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	pt->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
+	pt->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
+	pt->keybit[LONG(BTN_TOOL_PEN)] |= BIT(BTN_TOOL_PEN);
+	pt->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
 
-	dev->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
-	input_set_abs_params(dev, ABS_X, 2, 1000, 0, 0);
-	input_set_abs_params(dev, ABS_Y, 0, 717, 0, 0);
+	pt->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
+	input_set_abs_params(pt, ABS_X, 2, 1000, 0, 0);
+	input_set_abs_params(pt, ABS_Y, 0, 717, 0, 0);
 
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
 	gs->phys = priv->phys;
 	gs->name = "GlideSensor";
-	gs->id = dev->id;
+	gs->id = pt->id;
 
 	gs->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
 	gs->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);

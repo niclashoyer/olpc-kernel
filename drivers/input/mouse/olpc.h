@@ -28,7 +28,6 @@ struct olpc_data {
 	struct psmouse *psmouse;
 	char name[32];			/* Name */
 	char phys[32];			/* Phys */
-	enum hgpk_model_t model;
 	int pending_mode;
 	int current_mode;
 	s64 late;

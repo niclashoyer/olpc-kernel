@@ -69,7 +69,7 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 	s64 now_ns;
 
 /* XXX: once we're sure this doesn't occur on new hardware, uncomment this..
-	if (priv->model >= HGPK_MODEL_C)
+	if (psmouse->model >= HGPK_MODEL_C)
 		return;
 */
 
@@ -110,7 +110,7 @@ static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
 	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs = priv->dev2;
 
-	if (priv->model < HGPK_MODEL_C)
+	if (psmouse->model < HGPK_MODEL_C)
 		return 0;
 
 	/* we only care about x=0, y=0 packets */
@@ -279,7 +279,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 		cancel_delayed_work(&priv->mode_switch);
 	}
 
-	if (priv->model != HGPK_MODEL_A) {
+	if (psmouse->model != HGPK_MODEL_A) {
 		int pending = 0;
 		if (psmouse->packet[0] == OLPC_PKT_PT && !pt_down)
 			pending = OLPC_GS;
@@ -445,17 +445,11 @@ static int olpc_poll(struct psmouse *psmouse)
 
 static int olpc_reconnect(struct psmouse *psmouse)
 {
-	struct olpc_data *priv = psmouse->private;
-
 	if (olpc_board_at_least(olpc_board(0xb2)))
 		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
 			return 0;
 
 	psmouse_reset(psmouse);
-
-	priv->model = olpc_get_model(psmouse);
-	if (priv->model < 0)
-		return -1;
 
 	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
 		hgpk_err(psmouse, "Failed to reenable absolute mode.\n");
@@ -548,9 +542,6 @@ int olpc_init(struct psmouse *psmouse)
 	priv->psmouse = psmouse;
 
 	psmouse_reset(psmouse);
-	priv->model = olpc_get_model(psmouse);
-	if (priv->model < 0)
-		goto init_fail;
 
 	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
 		hgpk_err(psmouse, "Failed to enable absolute mode\n");

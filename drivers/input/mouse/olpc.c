@@ -535,7 +535,7 @@ int olpc_init(struct psmouse *psmouse)
 	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
 	gs = input_allocate_device();
 	if (!priv || !gs)
-		goto init_fail;
+		goto free_mem;
 
 	psmouse->private = priv;
 	priv->gs = gs;
@@ -545,7 +545,7 @@ int olpc_init(struct psmouse *psmouse)
 
 	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
 		hgpk_err(psmouse, "Failed to enable absolute mode\n");
-		goto init_fail;
+		goto free_mem;
 	}
 
 	/*
@@ -585,7 +585,7 @@ int olpc_init(struct psmouse *psmouse)
 
 	if (input_register_device(gs)) {
 		hgpk_err(psmouse, "Failed to register GlideSensor\n");
-		goto init_fail;
+		goto unreg_gs;
 	}
 
 	psmouse->protocol_handler = olpc_process_byte;
@@ -603,9 +603,13 @@ int olpc_init(struct psmouse *psmouse)
 
 	return 0;
 
-init_fail:
-	input_free_device(gs);
-	kfree(priv);
+unreg_gs:
+	input_unregister_device(gs);
+free_mem:
+	if (gs)
+		input_free_device(gs);
+	if (priv)
+		kfree(priv);
 	return -1;
 }
 

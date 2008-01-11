@@ -223,7 +223,7 @@ static int hgpk_validate_byte(unsigned char *packet, int pktcnt)
 	return 0;
 }
 
-static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet_t *p)
+static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	unsigned char *packet = psmouse->packet;
 
@@ -262,7 +262,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	struct olpc_data *priv = psmouse->private;
 	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs = priv->gs;
-	struct hgpk_packet_t pkt;
+	struct hgpk_packet pkt;
 
 	hgpk_decode_packet(psmouse, &pkt);	
 

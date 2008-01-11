@@ -23,7 +23,7 @@ enum hgpk_model_t {
 	HGPK_MODEL_D = 0x50,    /* C1, mass production */
 };
 
-struct hgpk_packet_t {
+struct hgpk_packet {
 	struct input_dev *dev;
 	int x, y, z;
 	int pt_down:1, gs_down:1;

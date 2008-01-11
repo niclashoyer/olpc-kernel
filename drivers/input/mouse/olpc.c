@@ -571,7 +571,7 @@ int olpc_init(struct psmouse *psmouse)
 	gs->id.bustype = BUS_I8042;
 	gs->id.vendor  = 0x0002;
 	gs->id.product = PSMOUSE_OLPC;
-	gs->id.version = 0x0000;
+	gs->id.version = psmouse->model;
 
 	gs->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
 	gs->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
@@ -618,13 +618,16 @@ free_mem:
 
 int olpc_detect(struct psmouse *psmouse, int set_properties)
 {
-	if (olpc_get_model(psmouse) < 0)
-		return -1;
+	int version;
+
+	version = olpc_get_model(psmouse);
+	if (version < 0)
+		return version;
 
 	if (set_properties) {
 		psmouse->vendor = "ALPS";
 		psmouse->name = "PenTablet";
-		psmouse->model = 0;
+		psmouse->model = version;
 	}
 	return 0;
 }

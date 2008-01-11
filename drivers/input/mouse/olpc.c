@@ -190,11 +190,12 @@ static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
 }
 
 /*
- * OLPC absolute Mode - single-mode format
+ * HGPK Advanced Mode - single-mode format
  *
- * byte 0:      1    1    0    0    1    1     1     1
+ * byte 0(PT):  1    1    0    0    1    1     1     1
+ * byte 0(GS):  1    1    1    1    1    1     1     1
  * byte 1:      0   x6   x5   x4   x3   x2    x1    x0
- * byte 2(PT):  0    0   x9   x8   x7    ? pt-dsw gs-dsw
+ * byte 2(PT):  0    0   x9   x8   x7    ? pt-dsw    0
  * byte 2(GS):  0  x10   x9   x8   x7    ? gs-dsw pt-dsw
  * byte 3:      0   y9   y8   y7    1    0   swr   swl
  * byte 4:      0   y6   y5   y4   y3   y2    y1    y0
@@ -207,6 +208,20 @@ static int olpc_big_delta_hack(struct psmouse *psmouse, int x, int y,
  * pt-dsw/gs-dsw indicate that the pt/gs sensor is detecting a
  * pen/finger
  */
+
+static int hgpk_validate_byte(unsigned char *packet, int pktcnt)
+{
+	BUG_ON(pktcnt < 1);
+
+	if (packet[0] != OLPC_PKT_PT && packet[0] != OLPC_PKT_GS)
+		return -1;
+
+	/* bytes 2 - 6 should have 0 in the highest bit */
+	if (pktcnt >= 2 && pktcnt <= 6 && (packet[pktcnt - 1] & 0x80))
+		return -1;
+
+	return 0;
+}
 
 static void olpc_process_packet_gspt(struct psmouse *psmouse)
 {
@@ -310,32 +325,21 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 
 static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 {
-	psmouse_ret_t ret = PSMOUSE_BAD_DATA;
-
-	if (psmouse->packet[0] != OLPC_PKT_PT &&
-	    psmouse->packet[0] != OLPC_PKT_GS)
-		goto out;
-
-	/* Bytes 2 - 6 should have 0 in the highest bit */
-	if (psmouse->pktcnt >= 2 && psmouse->pktcnt <= 6 &&
-			(psmouse->packet[psmouse->pktcnt - 1] & 0x80))
-		goto out;
+	if (hgpk_validate_byte(psmouse->packet, psmouse->pktcnt)) {
+		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
+				__func__, psmouse->pktcnt, psmouse->packet[0],
+				psmouse->packet[1], psmouse->packet[2],
+				psmouse->packet[3], psmouse->packet[4],
+				psmouse->packet[5]);
+		return PSMOUSE_BAD_DATA;
+	}
 
 	if (psmouse->pktcnt == 6) {
 		olpc_process_packet_gspt(psmouse);
-		ret = PSMOUSE_FULL_PACKET;
-		goto out;
+		return PSMOUSE_FULL_PACKET;
 	}
 
-	ret = PSMOUSE_GOOD_DATA;
-out:
-	if (ret != PSMOUSE_GOOD_DATA && ret != PSMOUSE_FULL_PACKET)
-		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
-		       __FUNCTION__, psmouse->pktcnt, psmouse->packet[0],
-			   psmouse->packet[1], psmouse->packet[2],
-			   psmouse->packet[3], psmouse->packet[4],
-		       psmouse->packet[5]);
-	return ret;
+	return PSMOUSE_GOOD_DATA;
 }
 
 static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)

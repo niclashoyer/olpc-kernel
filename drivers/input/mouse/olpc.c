@@ -120,6 +120,10 @@ static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (p->gs_down && !test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious GS finger-down packet\n");
 		return 1;
+	} else if (psmouse->packet[0] == OLPC_PKT_PT && p->pt_down &&
+			!test_bit(BTN_TOUCH, p->dev->key)) {
+		hgpk_dbg(psmouse, "spurious PT finger-down packet\n");
+		return 1;
 	}
 
 	return 0;

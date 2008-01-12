@@ -244,30 +244,19 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	if (hgpk_big_delta_hack(psmouse, &pkt))
 		return;
 
-	if (psmouse->packet[0] == OLPC_PKT_PT) {
-		input_report_key(pt, BTN_LEFT, pkt.left);
-		input_report_key(pt, BTN_RIGHT, pkt.right);
-	} else if (psmouse->packet[0] == OLPC_PKT_GS) {
-		input_report_key(pt, BTN_LEFT, pkt.left);
-		input_report_key(pt, BTN_RIGHT, pkt.right);
-		input_report_key(gs, BTN_LEFT, pkt.left);
-		input_report_key(gs, BTN_RIGHT, pkt.right);
-	}
-
+	input_report_key(pt, BTN_LEFT, pkt.left);
+	input_report_key(pt, BTN_RIGHT, pkt.right);
 	input_report_key(pt, BTN_TOUCH, pkt.pt_down);
 	input_report_key(pt, BTN_TOOL_PEN, pkt.pt_down);
+
+	input_report_key(gs, BTN_LEFT, pkt.left);
+	input_report_key(gs, BTN_RIGHT, pkt.right);
 	input_report_key(gs, BTN_TOUCH, pkt.gs_down);
 	input_report_key(gs, BTN_TOOL_FINGER, pkt.gs_down);
 
-	input_report_abs(gs, ABS_PRESSURE, pkt.z);
-
-	if (psmouse->packet[0] == OLPC_PKT_PT && pkt.pt_down) {
-		input_report_abs(pt, ABS_X, pkt.x);
-		input_report_abs(pt, ABS_Y, pkt.y);
-	} else if (psmouse->packet[0] == OLPC_PKT_GS && pkt.gs_down) {
-		input_report_abs(gs, ABS_X, pkt.x);
-		input_report_abs(gs, ABS_Y, pkt.y);
-	}
+	input_report_abs(pkt.dev, ABS_X, pkt.x);
+	input_report_abs(pkt.dev, ABS_Y, pkt.y);
+	input_report_abs(pkt.dev, ABS_PRESSURE, pkt.z);
 
 	input_sync(pt);
 	input_sync(gs);

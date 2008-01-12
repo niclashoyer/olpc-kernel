@@ -103,41 +103,23 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
  *
  * *Sigh*. ALPS..
  */
-static int olpc_fingerdown_hack(struct psmouse *psmouse, int x, int y,
-		int gs_down, int pt_down)
+static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
-	struct olpc_data *priv = psmouse->private;
-	struct input_dev *pt = psmouse->dev;
-	struct input_dev *gs = priv->gs;
-
 	if (psmouse->model < HGPK_MODEL_C)
 		return 0;
 
 	/* we only care about x=0, y=0 packets */
-	if (x != 0 || y != 0)
+	if (p->x != 0 || p->y != 0)
 		return 0;
 
 	/*
-	 * if we're a {gs,pt}_down packet but we were not previously down,
+	 * if we're a gs_down packet but we were not previously down,
 	 * we're going to assume that this is one of those spurious packets
 	 * that needs to be worked around.
 	 */
-	switch (psmouse->packet[0]) {
-		case OLPC_PKT_GS:
-			if (gs_down && !test_bit(BTN_TOUCH, gs->key)) {
-				hgpk_dbg(psmouse, "Spurious GS finger-down "
-						"packet, throwing away.\n");
-				return 1;
-			}
-			break;
-		
-		case OLPC_PKT_PT:
-			if (pt_down && !test_bit(BTN_TOUCH, pt->key)) {
-				hgpk_dbg(psmouse, "Spurious PT finger-down "
-						"packet, throwing away.\n");
-				return 1;
-			}
-			break;
+	if (p->gs_down && !test_bit(BTN_TOUCH, p->dev->key)) {
+		hgpk_dbg(psmouse, "spurious GS finger-down packet\n");
+		return 1;
 	}
 
 	return 0;
@@ -267,7 +249,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	hgpk_decode_packet(psmouse, &pkt);	
 
 	olpc_check_fingerup(psmouse);
-	if (olpc_fingerdown_hack(psmouse, pkt.x, pkt.y, pkt.gs_down, pkt.pt_down))
+	if (hgpk_fingerdown_hack(psmouse, &pkt))
 		return;
 	if (olpc_big_delta_hack(psmouse, pkt.x, pkt.y, pkt.gs_down, pkt.pt_down))
 		return;

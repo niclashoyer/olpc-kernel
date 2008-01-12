@@ -332,9 +332,8 @@ static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)
 	if (ps2_command(ps2dev, param, PSMOUSE_CMD_GETINFO))
 		return -EIO;
 
-	pr_debug("olpc.c(%d): E7 report: %2.2x %2.2x %2.2x",
-		__LINE__, param[0], param[1], param[2]);
-
+	hgpk_dbg(psmouse, "E7 report: %02x %02x %02x", param[0], param[1],
+			param[2]);
 
 	/* HGPK signature: 0x67, 0x00, 0x<model> */
 	if (param[0] != 0x67 || param[1] != 0x00)

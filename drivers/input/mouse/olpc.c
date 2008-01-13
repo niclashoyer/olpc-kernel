@@ -62,7 +62,7 @@ static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
  * more than 30mS since the last packet, we can safely assume that there was
  * a finger-up event that we never received.
  */
-static void olpc_check_fingerup(struct psmouse *psmouse)
+static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	struct olpc_data *priv = psmouse->private;
 	struct timeval now_tv;
@@ -75,7 +75,7 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 
 	do_gettimeofday(&now_tv);
 	now_ns = timeval_to_ns(&now_tv);
-	if (now_ns >= priv->late) {
+	if (priv->late && now_ns >= priv->late) {
 		struct input_dev *pt = psmouse->dev;
 		struct input_dev *gs = priv->gs;
 
@@ -86,11 +86,14 @@ static void olpc_check_fingerup(struct psmouse *psmouse)
 
 		input_sync(pt);
 		input_sync(gs);
-		hgpk_dbg(psmouse, "Missing finger-up packet "
-				"detected, working around buggy hardware.\n");
+		hgpk_dbg(psmouse, "Missing finger-up packet detected, working"
+				" around buggy hardware.\n");
 	}
 
-	priv->late = now_ns + (30 * NSEC_PER_MSEC);
+	if (p->gs_down || p->pt_down)
+		priv->late = now_ns + (30 * NSEC_PER_MSEC);
+	else
+		priv->late = 0;
 }
 
 /*
@@ -239,7 +242,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 
 	hgpk_decode_packet(psmouse, &pkt);	
 
-	olpc_check_fingerup(psmouse);
+	hgpk_fingerup_hack(psmouse, &pkt);
 	if (hgpk_fingerdown_hack(psmouse, &pkt))
 		return;
 	hgpk_big_delta_hack(psmouse, &pkt);
@@ -463,6 +466,7 @@ static void olpc_mode_switch(struct work_struct *w)
 
 	/* XXX: This is a bit hacky, make sure this isn't screwing stuff up. */
 	psmouse->state = PSMOUSE_INITIALIZING;
+	priv->late = 0;
 
 	ret = ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE);
 	if (ret) {

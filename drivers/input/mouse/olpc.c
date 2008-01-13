@@ -134,15 +134,12 @@ static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
  * themselves as jumpy mouse pointers.  Miscalibration, capacitance issues
  * with the hardware, etc; these make the touchpad detect errant packets
  * at random places all over the place.  Since we don't expect large deltas
- * to ever actually be useful, we'll ignore packets that contain large
- * coordinate deltas.
+ * to ever actually be useful, we'll large axis changes that go over our
+ * threshold.
  *
- * XXX: rather than dropping the packet, perhaps a better idea is to
- * make use of the coordinates by inserting a new finger-up/finger-down
- * sequence; that way, future packets that are close to the new coordinates
- * aren't also dropped..
+ * XXX: should we count these and force a recalibration after too many?
  */
-static int hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
+static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	struct input_dev *dev = p->dev;
 
@@ -157,12 +154,12 @@ static int hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 					"over delta threshold\n",
 					dev->abs[ABS_X], dev->abs[ABS_Y],
 					p->x, p->y);
-			return 1;
+			input_report_key(dev, BTN_TOUCH, 0);
+			input_report_key(dev, BTN_TOOL_PEN, 0);/* XXX: temporary; this will go away */
+			input_report_key(dev, BTN_TOOL_FINGER, 0);
+			input_sync(dev);
 		}
 	}
-
-	/* TODO: if we get enough of these, force a recalibration! */
-	return 0;
 }
 
 /*
@@ -245,8 +242,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	olpc_check_fingerup(psmouse);
 	if (hgpk_fingerdown_hack(psmouse, &pkt))
 		return;
-	if (hgpk_big_delta_hack(psmouse, &pkt))
-		return;
+	hgpk_big_delta_hack(psmouse, &pkt);
 
 	input_report_key(pt, BTN_LEFT, pkt.left);
 	input_report_key(pt, BTN_RIGHT, pkt.right);

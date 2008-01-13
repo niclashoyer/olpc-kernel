@@ -45,9 +45,6 @@ static int ignore_delta = 60;
 module_param(ignore_delta, int, 0644);
 MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger than this value.");
 
-#define OLPC_GS		1	/* The GS sensor. */
-#define OLPC_PT		2	/* The PT sensor. */
-
 static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
 
 /*
@@ -261,7 +258,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	input_sync(pt);
 	input_sync(gs);
 
-	if (priv->pending_mode == OLPC_GS &&
+	if (priv->pending_mode == HGPK_GS &&
 			psmouse->packet[0] == HGPK_PT && pkt.pt_down) {
 		priv->pending_mode = 0;
 		cancel_delayed_work(&priv->mode_switch);
@@ -270,9 +267,9 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	if (psmouse->model != HGPK_MODEL_A) {
 		int pending = 0;
 		if (psmouse->packet[0] == HGPK_PT && !pkt.pt_down)
-			pending = OLPC_GS;
+			pending = HGPK_GS;
 		else if (psmouse->packet[0] == HGPK_GS && pkt.pt_down)
-			pending = OLPC_PT;
+			pending = HGPK_PT;
 
 		if (priv->current_mode == pending) {
 			priv->pending_mode = 0;
@@ -282,13 +279,13 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 			priv->pending_mode = pending;
 			if (tpdebug)
 				hgpk_warn(psmouse, "scheduling mode switch to %s.\n",
-						pending == OLPC_GS ? "GS" : "PT");
+						pending == HGPK_GS ? "GS" : "PT");
 
 			/*
 			 * Apply a de-bounce when switching from PT to GS, to allow for
 			 * spurious PT-up packets.
 			 */
-			if (priv->pending_mode == OLPC_GS)
+			if (priv->pending_mode == HGPK_GS)
 				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));
 			else
 				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, 0);
@@ -365,11 +362,11 @@ static int olpc_new_mode(struct psmouse *psmouse, int mode)
 
 	switch (mode) {
 	default:
-		hgpk_warn(psmouse, "Invalid mode %d. Defaulting to OLPC_GS.\n", mode);
-	case OLPC_GS:
+		hgpk_warn(psmouse, "Invalid mode %d. Defaulting to GS.\n", mode);
+	case HGPK_GS:
 		ret = ps2_command(ps2dev, NULL, 0xE6);
 		break;
-	case OLPC_PT:
+	case HGPK_PT:
 		ret = ps2_command(ps2dev, NULL, 0xE7);
 		break;
 	}
@@ -427,7 +424,7 @@ static int olpc_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
+	if (olpc_absolute_mode(psmouse, HGPK_GS)) {
 		hgpk_err(psmouse, "Failed to reenable absolute mode.\n");
 		return -1;
 	}
@@ -491,8 +488,8 @@ static void olpc_mode_switch(struct work_struct *w)
 	 * lifted after the DISABLE above, but before we reenable in the new mode,
 	 * then we can get stuck in PT mode.
 	 */
-	if (pending_mode == OLPC_PT) {
-		priv->pending_mode = OLPC_GS;
+	if (pending_mode == HGPK_PT) {
+		priv->pending_mode = HGPK_GS;
 		queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));
 	}
 
@@ -520,7 +517,7 @@ int olpc_init(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (olpc_absolute_mode(psmouse, OLPC_GS)) {
+	if (olpc_absolute_mode(psmouse, HGPK_GS)) {
 		hgpk_err(psmouse, "Failed to enable absolute mode\n");
 		goto init_fail;
 	}

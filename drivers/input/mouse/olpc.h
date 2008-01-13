@@ -29,6 +29,7 @@ enum hgpk_model_t {
 struct hgpk_packet {
 	struct input_dev *dev;
 	int x, y, z;
+	unsigned char mode_switch;
 	unsigned int pt_down:1, gs_down:1;
 	unsigned int left:1, right:1;
 };

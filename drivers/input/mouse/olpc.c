@@ -208,10 +208,12 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 		p->pt_down = !!(packet[2] & 1);
 		p->gs_down = !!(packet[2] & 2);
 		p->dev = ((struct olpc_data *) psmouse->private)->gs;
+		p->mode_switch = p->pt_down ? HGPK_PT : 0;
 	} else if (packet[0] == HGPK_PT) {
 		p->pt_down = !!(packet[2] & 2);
 		p->gs_down = 0;
 		p->dev = psmouse->dev;
+		p->mode_switch = !p->pt_down ? HGPK_GS : 0;
 	}
 
 	if (tpdebug) {

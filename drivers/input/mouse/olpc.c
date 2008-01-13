@@ -66,27 +66,26 @@ static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (psmouse->model >= HGPK_MODEL_C)
 		return;
 */
+	if (p->gs_down || p->pt_down) {
+		do_gettimeofday(&now_tv);
+		now_ns = timeval_to_ns(&now_tv);
 
-	do_gettimeofday(&now_tv);
-	now_ns = timeval_to_ns(&now_tv);
-	if (priv->late && now_ns >= priv->late) {
-		struct input_dev *pt = psmouse->dev;
-		struct input_dev *gs = priv->gs;
+		if (priv->late && now_ns >= priv->late) {
+			struct input_dev *pt = psmouse->dev;
+			struct input_dev *gs = priv->gs;
 
-		input_report_key(pt, BTN_TOUCH, 0);
-		input_report_key(pt, BTN_TOOL_PEN, 0);
-		input_report_key(gs, BTN_TOUCH, 0);
-		input_report_key(gs, BTN_TOOL_FINGER, 0);
+			input_report_key(pt, BTN_TOUCH, 0);
+			input_report_key(pt, BTN_TOOL_PEN, 0);
+			input_report_key(gs, BTN_TOUCH, 0);
+			input_report_key(gs, BTN_TOOL_FINGER, 0);
 
-		input_sync(pt);
-		input_sync(gs);
-		hgpk_dbg(psmouse, "Missing finger-up packet detected, working"
-				" around buggy hardware.\n");
-	}
-
-	if (p->gs_down || p->pt_down)
+			input_sync(pt);
+			input_sync(gs);
+			hgpk_dbg(psmouse, "Missing finger-up packet detected, "
+					"working around buggy hardware.\n");
+		}
 		priv->late = now_ns + (30 * NSEC_PER_MSEC);
-	else
+	} else
 		priv->late = 0;
 }
 

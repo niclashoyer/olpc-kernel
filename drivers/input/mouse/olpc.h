@@ -23,6 +23,9 @@ enum hgpk_model_t {
 	HGPK_MODEL_D = 0x50,    /* C1, mass production */
 };
 
+#define HGPK_GS		0xff       /* The GlideSensor */
+#define HGPK_PT		0xcf       /* The PenTablet */
+
 struct hgpk_packet {
 	struct input_dev *dev;
 	int x, y, z;

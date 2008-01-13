@@ -48,9 +48,6 @@ MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger
 #define OLPC_GS		1	/* The GS sensor. */
 #define OLPC_PT		2	/* The PT sensor. */
 
-#define OLPC_PKT_PT	0xcf
-#define OLPC_PKT_GS	0xff
-
 static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
 
 /*
@@ -123,7 +120,7 @@ static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (p->gs_down && !test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious GS finger-down packet\n");
 		return 1;
-	} else if (psmouse->packet[0] == OLPC_PKT_PT && p->pt_down &&
+	} else if (psmouse->packet[0] == HGPK_PT && p->pt_down &&
 			!test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious PT finger-down packet\n");
 		return 1;
@@ -189,7 +186,7 @@ static int hgpk_validate_byte(unsigned char *packet, int pktcnt)
 {
 	BUG_ON(pktcnt < 1);
 
-	if (packet[0] != OLPC_PKT_PT && packet[0] != OLPC_PKT_GS)
+	if (packet[0] != HGPK_PT && packet[0] != HGPK_GS)
 		return -1;
 
 	/* bytes 2 - 6 should have 0 in the highest bit */
@@ -211,11 +208,11 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 	p->y = packet[4] | ((packet[3] & 0x70) << 3);
 	p->z = packet[5];
 
-	if (packet[0] == OLPC_PKT_GS) {
+	if (packet[0] == HGPK_GS) {
 		p->pt_down = !!(packet[2] & 1);
 		p->gs_down = !!(packet[2] & 2);
 		p->dev = ((struct olpc_data *) psmouse->private)->gs;
-	} else if (packet[0] == OLPC_PKT_PT) {
+	} else if (packet[0] == HGPK_PT) {
 		p->pt_down = !!(packet[2] & 2);
 		p->gs_down = 0;
 		p->dev = psmouse->dev;
@@ -265,16 +262,16 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	input_sync(gs);
 
 	if (priv->pending_mode == OLPC_GS &&
-			psmouse->packet[0] == OLPC_PKT_PT && pkt.pt_down) {
+			psmouse->packet[0] == HGPK_PT && pkt.pt_down) {
 		priv->pending_mode = 0;
 		cancel_delayed_work(&priv->mode_switch);
 	}
 
 	if (psmouse->model != HGPK_MODEL_A) {
 		int pending = 0;
-		if (psmouse->packet[0] == OLPC_PKT_PT && !pkt.pt_down)
+		if (psmouse->packet[0] == HGPK_PT && !pkt.pt_down)
 			pending = OLPC_GS;
-		else if (psmouse->packet[0] == OLPC_PKT_GS && pkt.pt_down)
+		else if (psmouse->packet[0] == HGPK_GS && pkt.pt_down)
 			pending = OLPC_PT;
 
 		if (priv->current_mode == pending) {

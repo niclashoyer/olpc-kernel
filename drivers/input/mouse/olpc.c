@@ -283,6 +283,35 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 	return PSMOUSE_GOOD_DATA;
 }
 
+static int hgpk_force_recalibrate(struct psmouse *psmouse)
+{
+	struct ps2dev *ps2dev = &psmouse->ps2dev;
+
+	/* C-series touchpads added the recalibrate command */
+	if (psmouse->model < HGPK_MODEL_C)
+		return 0;
+
+	if (ps2_command(ps2dev, NULL, 0xf5) ||
+			ps2_command(ps2dev, NULL, 0xf5) ||
+			ps2_command(ps2dev, NULL, 0xe6) ||
+			ps2_command(ps2dev, NULL, 0xf5))
+		return -1;
+      
+	/* according to ALPS, 150mS is required for recalibration */
+	msleep(150);
+
+	/*
+	 * XXX: If a finger is down during this delay, recalibration will
+	 * detect capacitance incorrectly.  This is a hardware bug, and
+	 * we may need to work around that here.
+	 */
+
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
+		return -1;
+
+	return 0;
+}
+
 static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
@@ -450,6 +479,19 @@ bad:
 	hgpk_reconnect(psmouse);
 }
 
+static void hgpk_recalib_work(struct work_struct *work)
+{
+	struct delayed_work *w = container_of(work, struct delayed_work, work);
+	struct hgpk_data *priv = container_of(w, struct hgpk_data, recalib_wq);
+	struct psmouse *psmouse = priv->psmouse;
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "Recalibrating touchpad..\n");
+
+	if (hgpk_force_recalibrate(psmouse))
+		hgpk_err(psmouse, "Recalibration failed!\n");
+}
+
 int olpc_init(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv;
@@ -526,6 +568,7 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->resetafter = 1024;
 
 	INIT_DELAYED_WORK(&priv->switch_wq, hgpk_mode_switch);
+	INIT_DELAYED_WORK(&priv->recalib_wq, hgpk_recalib_work);
 
 	return 0;
 

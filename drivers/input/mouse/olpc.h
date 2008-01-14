@@ -42,7 +42,7 @@ struct hgpk_data {
 	int pending_mode;
 	int current_mode;
 	s64 late;
-	struct delayed_work mode_switch;
+	struct delayed_work switch_wq;
 };
 
 #define hgpk_dbg(psmouse, format, arg...)		\

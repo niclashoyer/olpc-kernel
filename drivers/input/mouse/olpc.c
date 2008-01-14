@@ -252,13 +252,13 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 		if (priv->pending_mode && (!pkt.mode_switch  || 
 				priv->current_mode == pkt.mode_switch)) {
 			priv->pending_mode = 0;
-			cancel_delayed_work(&priv->mode_switch);
+			cancel_delayed_work(&priv->switch_wq);
 		}
 		else if (priv->pending_mode != pkt.mode_switch) {
 			priv->pending_mode = pkt.mode_switch;
 
 			/* allow for spurious mode_switch packets by delaying */
-			queue_delayed_work(kpsmoused_wq, &priv->mode_switch,
+			queue_delayed_work(kpsmoused_wq, &priv->switch_wq,
 					msecs_to_jiffies(50));
 		}
 	}
@@ -394,10 +394,10 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 	kfree(priv);
 }
 
-static void hgpk_mode_switch(struct work_struct *w)
+static void hgpk_mode_switch(struct work_struct *work)
 {
-	struct delayed_work *work = container_of(w, struct delayed_work, work);
-	struct hgpk_data *priv = container_of(work, struct hgpk_data, mode_switch);
+	struct delayed_work *w = container_of(work, struct delayed_work, work);
+	struct hgpk_data *priv = container_of(w, struct hgpk_data, switch_wq);
 	struct psmouse *psmouse = priv->psmouse;
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	int pending_mode;
@@ -440,7 +440,7 @@ static void hgpk_mode_switch(struct work_struct *w)
 	 */
 	if (pending_mode == HGPK_PT) {
 		priv->pending_mode = HGPK_GS;
-		queue_delayed_work(kpsmoused_wq, &priv->mode_switch,
+		queue_delayed_work(kpsmoused_wq, &priv->switch_wq,
 				msecs_to_jiffies(50));
 	}
 
@@ -525,7 +525,7 @@ int olpc_init(struct psmouse *psmouse)
 	/* Reset after a lot of bad bytes. */
 	psmouse->resetafter = 1024;
 
-	INIT_DELAYED_WORK(&priv->mode_switch, hgpk_mode_switch);
+	INIT_DELAYED_WORK(&priv->switch_wq, hgpk_mode_switch);
 
 	return 0;
 

@@ -133,19 +133,19 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	/* afaik, this happens on all hardware */
 
 	/* ensure that we're not a finger-down packet */
-	if ((p->pt_down && test_bit(BTN_TOUCH, dev->key)) || 
-			(p->gs_down && test_bit(BTN_TOUCH, dev->key))) {
-		if (abs(dev->abs[ABS_X] - p->x) > ignore_delta ||
-				abs(dev->abs[ABS_Y] - p->y) > ignore_delta) {
-			hgpk_dbg(psmouse, "axis change (%d,%d) => (%d,%d) is "
-					"over delta threshold\n",
-					dev->abs[ABS_X], dev->abs[ABS_Y],
-					p->x, p->y);
-			input_report_key(dev, BTN_TOUCH, 0);
-			input_report_key(dev, BTN_TOOL_PEN, 0);/* XXX: temporary; this will go away */
-			input_report_key(dev, BTN_TOOL_FINGER, 0);
-			input_sync(dev);
-		}
+	if ((p->pt_down && !test_bit(BTN_TOUCH, dev->key)) || 
+			(p->gs_down && !test_bit(BTN_TOUCH, dev->key)))
+		return;
+
+	if (abs(dev->abs[ABS_X] - p->x) > ignore_delta ||
+			abs(dev->abs[ABS_Y] - p->y) > ignore_delta) {
+		hgpk_dbg(psmouse, "axis change (%d,%d) => (%d,%d) is over "
+				"delta threshold\n", dev->abs[ABS_X],
+				dev->abs[ABS_Y], p->x, p->y);
+		input_report_key(dev, BTN_TOUCH, 0);
+		input_report_key(dev, BTN_TOOL_PEN, 0);/* XXX: temporary; this will go away */
+		input_report_key(dev, BTN_TOOL_FINGER, 0);
+		input_sync(dev);
 	}
 }
 

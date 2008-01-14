@@ -53,7 +53,7 @@ static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
 
 /*
  * With older hardware, a finger-up event is sometimes not sent.  If it's been
- * more than 30mS since the last packet, we can safely assume that there was
+ * more than 50mS since the last packet, we can safely assume that there was
  * a finger-up event that we never received.
  */
 static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
@@ -84,7 +84,7 @@ static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 			hgpk_dbg(psmouse, "Missing finger-up packet detected, "
 					"working around buggy hardware.\n");
 		}
-		priv->late = now_ns + (30 * NSEC_PER_MSEC);
+		priv->late = now_ns + (50 * NSEC_PER_MSEC);
 	} else
 		priv->late = 0;
 }

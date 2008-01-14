@@ -266,25 +266,14 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	}
 
 	if (psmouse->model != HGPK_MODEL_A) {
-		int pending = 0;
-		if (psmouse->packet[0] == HGPK_PT && !pkt.pt_down)
-			pending = HGPK_GS;
-		else if (psmouse->packet[0] == HGPK_GS && pkt.pt_down)
-			pending = HGPK_PT;
-
-		if (priv->current_mode == pending) {
+		if (priv->current_mode == pkt.mode_switch)
 			priv->pending_mode = 0;
-			pending = priv->current_mode;
-		}
-		else if (priv->pending_mode != pending) {
-			priv->pending_mode = pending;
-			if (tpdebug)
-				hgpk_warn(psmouse, "scheduling mode switch to %s.\n",
-						pending == HGPK_GS ? "GS" : "PT");
+		else if (priv->pending_mode != pkt.mode_switch) {
+			priv->pending_mode = pkt.mode_switch;
 
 			/*
-			 * Apply a de-bounce when switching from PT to GS, to allow for
-			 * spurious PT-up packets.
+			 * Apply a de-bounce when switching from PT to GS, to
+			 * allow for spurious PT-up packets.
 			 */
 			if (priv->pending_mode == HGPK_GS)
 				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));

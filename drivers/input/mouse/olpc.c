@@ -99,14 +99,14 @@ static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
  *
  * *Sigh*. ALPS..
  */
-static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
+static void hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	if (psmouse->model < HGPK_MODEL_C)
-		return 0;
+		return;
 
 	/* we only care about x=0, y=0 packets */
 	if (p->x != 0 || p->y != 0)
-		return 0;
+		return;
 
 	/*
 	 * if we're a gs_down packet but we were not previously down,
@@ -115,14 +115,12 @@ static int hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	 */
 	if (p->gs_down && !test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious GS finger-down packet\n");
-		return 1;
+		p->gs_down = 0;
 	} else if (psmouse->packet[0] == HGPK_PT && p->pt_down &&
 			!test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious PT finger-down packet\n");
-		return 1;
+		p->pt_down = 0;
 	}
-
-	return 0;
 }
 
 /*
@@ -238,8 +236,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	hgpk_decode_packet(psmouse, &pkt);	
 
 	hgpk_fingerup_hack(psmouse, &pkt);
-	if (hgpk_fingerdown_hack(psmouse, &pkt))
-		return;
+	hgpk_fingerdown_hack(psmouse, &pkt);
 	hgpk_big_delta_hack(psmouse, &pkt);
 
 	input_report_key(pt, BTN_LEFT, pkt.left);

@@ -110,8 +110,7 @@ static void hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (p->gs_down && !test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious GS finger-down packet\n");
 		p->gs_down = 0;
-	} else if (psmouse->packet[0] == HGPK_PT && p->pt_down &&
-			!test_bit(BTN_TOUCH, p->dev->key)) {
+	} else if (p->pt_down && !test_bit(BTN_TOUCH, p->dev->key)) {
 		hgpk_dbg(psmouse, "spurious PT finger-down packet\n");
 		p->pt_down = 0;
 	}
@@ -200,7 +199,13 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 		p->pt_down = !!(packet[2] & 1);
 		p->gs_down = !!(packet[2] & 2);
 		p->dev = ((struct hgpk_data *) psmouse->private)->gs;
-		p->mode_switch = p->pt_down ? HGPK_PT : 0;
+		if (p->pt_down) {
+			/* we miss spurious PT finger-downs if pt_down is set */
+			p->mode_switch = HGPK_PT;
+			p->pt_down = 0;
+		} else {
+			p->mode_switch = 0;
+		}
 	} else if (packet[0] == HGPK_PT) {
 		p->pt_down = !!(packet[2] & 2);
 		p->gs_down = 0;
@@ -214,9 +219,9 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 				psmouse->packet[1], psmouse->packet[2],
 				psmouse->packet[3], psmouse->packet[4],
 				psmouse->packet[5]);
-		hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
+		hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d m=%x\n",
 				p->left, p->right, p->pt_down, p->gs_down,
-				p->x, p->y, p->z);
+				p->x, p->y, p->z, p->mode_switch);
 	}
 }
 

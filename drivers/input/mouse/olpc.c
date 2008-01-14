@@ -478,12 +478,10 @@ int olpc_init(struct psmouse *psmouse)
 		goto init_fail;
 	}
 
-	/*
-	 * Unset some of the default bits for things we don't have.
-	 */
-	pt->evbit[LONG(EV_REL)] &= ~BIT(EV_REL);
-	pt->relbit[LONG(REL_X)] &= ~(BIT(REL_X) | BIT(REL_Y));
-	pt->keybit[LONG(BTN_MIDDLE)] &= ~BIT(BTN_MIDDLE);
+	/* Unset things that psmouse-base set that we don't have */
+	pt->evbit[0] &= ~BIT(EV_REL);
+	pt->keybit[LONG(BTN_MOUSE)] &= ~BIT(BTN_MIDDLE);
+	pt->relbit[0] &= ~(BIT(REL_X) | BIT(REL_Y));
 
 	pt->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
 	pt->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);

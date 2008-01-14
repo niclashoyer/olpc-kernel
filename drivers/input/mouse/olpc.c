@@ -315,9 +315,6 @@ static int hgpk_new_mode(struct psmouse *psmouse, int mode)
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	struct hgpk_data *priv = psmouse->private;
 
-	if (tpdebug)
-		hgpk_warn(psmouse, "Switching to 0x%x. [%lu]\n", mode, jiffies);
-
 	/*
 	 * PT mode: F2, F2, F2, E7
 	 * GS mode: F2, F2, F2, E6

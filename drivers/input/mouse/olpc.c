@@ -58,10 +58,9 @@ static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	struct timeval now_tv;
 	s64 now_ns;
 
-/* XXX: once we're sure this doesn't occur on new hardware, uncomment this..
 	if (psmouse->model >= HGPK_MODEL_C)
 		return;
-*/
+
 	if (p->gs_down || p->pt_down) {
 		do_gettimeofday(&now_tv);
 		now_ns = timeval_to_ns(&now_tv);

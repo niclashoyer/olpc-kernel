@@ -131,6 +131,10 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 
 	/* afaik, this happens on all hardware */
 
+	/* ignore finger-up packets */
+	if (!p->pt_down && !p->gs_down)
+		return;
+
 	/* ensure that we're not a finger-down packet */
 	if ((p->pt_down && !test_bit(BTN_TOUCH, dev->key)) || 
 			(p->gs_down && !test_bit(BTN_TOUCH, dev->key)))

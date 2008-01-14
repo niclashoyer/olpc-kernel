@@ -215,11 +215,6 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 	}
 
 	if (tpdebug) {
-		hgpk_dbg(psmouse, "%s %02x %02x %02x %02x %02x %02x\n",
-				__func__, psmouse->packet[0],
-				psmouse->packet[1], psmouse->packet[2],
-				psmouse->packet[3], psmouse->packet[4],
-				psmouse->packet[5]);
 		hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d m=%x\n",
 				p->left, p->right, p->pt_down, p->gs_down,
 				p->x, p->y, p->z, p->mode_switch);

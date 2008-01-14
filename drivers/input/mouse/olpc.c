@@ -335,13 +335,13 @@ static int hgpk_new_mode(struct psmouse *psmouse, int mode)
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		return -EIO;
 
+	/* tell the irq handler to stop ignoring packets */
+	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+
 	priv->current_mode = mode;
 	priv->pending_mode = 0;
 	if (tpdebug)
 		hgpk_warn(psmouse, "Switched to mode 0x%x successful.\n", mode);
-
-	/* tell the irq handler to stop ignoring packets */
-	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
 
 	return 0;
 }

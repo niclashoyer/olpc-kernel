@@ -121,23 +121,22 @@ static void hgpk_fingerdown_hack(struct psmouse *psmouse, struct hgpk_packet *p)
  * at random places all over the place.  Since we don't expect large deltas
  * to ever actually be useful, we'll large axis changes that go over our
  * threshold.
- *
- * XXX: should we count these and force a recalibration after too many?
  */
 static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
+	struct hgpk_data *priv = psmouse->private;
 	struct input_dev *dev = p->dev;
 
 	/* afaik, this happens on all hardware */
 
 	/* ignore finger-up packets */
 	if (!p->pt_down && !p->gs_down)
-		return;
+		goto done;
 
 	/* ensure that we're not a finger-down packet */
 	if ((p->pt_down && !test_bit(BTN_TOUCH, dev->key)) || 
 			(p->gs_down && !test_bit(BTN_TOUCH, dev->key)))
-		return;
+		goto done;
 
 	if (abs(dev->abs[ABS_X] - p->x) > ignore_delta ||
 			abs(dev->abs[ABS_Y] - p->y) > ignore_delta) {
@@ -146,7 +145,16 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 				dev->abs[ABS_Y], p->x, p->y);
 		input_report_key(dev, BTN_TOUCH, 0);
 		input_sync(dev);
+
+		if (++priv->axis_errors > 6) {
+			/* if we get too many, try a recalibration */
+			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
+			priv->axis_errors = 0;
+		}
+		return;
 	}
+done:
+	priv->axis_errors = 0;	
 }
 
 /*

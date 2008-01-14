@@ -42,6 +42,7 @@ struct hgpk_data {
 	int pending_mode;
 	int current_mode;
 	s64 late;
+	int axis_errors;
 	struct delayed_work switch_wq;
 	struct delayed_work recalib_wq;
 };

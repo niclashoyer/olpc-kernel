@@ -69,10 +69,7 @@ static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 			struct input_dev *gs = priv->gs;
 
 			input_report_key(pt, BTN_TOUCH, 0);
-			input_report_key(pt, BTN_TOOL_PEN, 0);
 			input_report_key(gs, BTN_TOUCH, 0);
-			input_report_key(gs, BTN_TOOL_FINGER, 0);
-
 			input_sync(pt);
 			input_sync(gs);
 			hgpk_dbg(psmouse, "Missing finger-up packet detected, "
@@ -143,8 +140,6 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 				"delta threshold\n", dev->abs[ABS_X],
 				dev->abs[ABS_Y], p->x, p->y);
 		input_report_key(dev, BTN_TOUCH, 0);
-		input_report_key(dev, BTN_TOOL_PEN, 0);/* XXX: temporary; this will go away */
-		input_report_key(dev, BTN_TOOL_FINGER, 0);
 		input_sync(dev);
 	}
 }
@@ -241,12 +236,10 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 	input_report_key(pt, BTN_LEFT, pkt.left);
 	input_report_key(pt, BTN_RIGHT, pkt.right);
 	input_report_key(pt, BTN_TOUCH, pkt.pt_down);
-	input_report_key(pt, BTN_TOOL_PEN, pkt.pt_down);
 
 	input_report_key(gs, BTN_LEFT, pkt.left);
 	input_report_key(gs, BTN_RIGHT, pkt.right);
 	input_report_key(gs, BTN_TOUCH, pkt.gs_down);
-	input_report_key(gs, BTN_TOOL_FINGER, pkt.gs_down);
 
 	input_report_abs(pkt.dev, ABS_X, pkt.x);
 	input_report_abs(pkt.dev, ABS_Y, pkt.y);
@@ -478,19 +471,22 @@ int olpc_init(struct psmouse *psmouse)
 		goto init_fail;
 	}
 
-	/* Unset things that psmouse-base set that we don't have */
+	/* Unset things that psmouse-base sets that we don't have */
 	pt->evbit[0] &= ~BIT(EV_REL);
 	pt->keybit[LONG(BTN_MOUSE)] &= ~BIT(BTN_MIDDLE);
 	pt->relbit[0] &= ~(BIT(REL_X) | BIT(REL_Y));
 
-	pt->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	pt->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	pt->keybit[LONG(BTN_TOOL_PEN)] |= BIT(BTN_TOOL_PEN);
-	pt->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	/* Set all the things we *do* have */
+	set_bit(EV_KEY, pt->evbit);
+	set_bit(EV_ABS, pt->evbit);
 
-	pt->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
+	set_bit(BTN_LEFT, pt->keybit);
+	set_bit(BTN_RIGHT, pt->keybit);
+	set_bit(BTN_TOUCH, pt->keybit);
+
 	input_set_abs_params(pt, ABS_X, 2, 1000, 0, 0);
 	input_set_abs_params(pt, ABS_Y, 0, 717, 0, 0);
+        input_set_abs_params(pt, ABS_PRESSURE, 0, 127, 0, 0);
 
 	snprintf(priv->phys, sizeof(priv->phys),
 		"%s/input1", psmouse->ps2dev.serio->phys);
@@ -501,18 +497,16 @@ int olpc_init(struct psmouse *psmouse)
 	gs->id.product = PSMOUSE_OLPC;
 	gs->id.version = psmouse->model;
 
-	gs->evbit[LONG(EV_KEY)] |= BIT(EV_KEY);
-	gs->keybit[LONG(BTN_TOUCH)] |= BIT(BTN_TOUCH);
-	gs->keybit[LONG(BTN_TOOL_FINGER)] |= BIT(BTN_TOOL_FINGER);
-	gs->keybit[LONG(BTN_LEFT)] |= BIT(BTN_LEFT) | BIT(BTN_RIGHT);
+	set_bit(EV_KEY, gs->evbit);
+	set_bit(EV_ABS, gs->evbit);
 
-	/* bernie: argh -- needed for hal to see it as a mouse */
-	gs->relbit[LONG(REL_X)] |= BIT(REL_X) | BIT(REL_Y);
-	gs->evbit[LONG(EV_ABS)] |= BIT(EV_ABS);
+	set_bit(BTN_LEFT, gs->keybit);
+	set_bit(BTN_RIGHT, gs->keybit);
+	set_bit(BTN_TOUCH, gs->keybit);
+
 	input_set_abs_params(gs, ABS_X, 350, 512, 0, 0);
 	input_set_abs_params(gs, ABS_Y, 70, 325, 0, 0);
-	/* bernie: argh -- needed for hal to see it as a mouse */
-	/* input_set_abs_params(gs, ABS_PRESSURE, 0, 63, 0, 0); */
+	input_set_abs_params(gs, ABS_PRESSURE, 0, 15, 0, 0);
 
 	if (input_register_device(gs)) {
 		hgpk_err(psmouse, "Failed to register GlideSensor\n");

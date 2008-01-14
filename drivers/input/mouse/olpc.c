@@ -310,58 +310,51 @@ static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 /*
  * Touchpad should be disabled before calling this!
  */
-static int olpc_new_mode(struct psmouse *psmouse, int mode)
+static int hgpk_new_mode(struct psmouse *psmouse, int mode)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	struct hgpk_data *priv = psmouse->private;
-	unsigned char param;
-	int ret;
 
 	if (tpdebug)
-		hgpk_warn(psmouse, "Switching to %d. [%lu]\n", mode, jiffies);
+		hgpk_warn(psmouse, "Switching to 0x%x. [%lu]\n", mode, jiffies);
 
-	if ((ret = ps2_command(ps2dev, &param, 0x01F2)))
-		goto failed;
-	if ((ret = ps2_command(ps2dev, &param, 0x01F2)))
-		goto failed;
-	if ((ret = ps2_command(ps2dev, &param, 0x01F2)))
-		goto failed;
+	/*
+	 * PT mode: F2, F2, F2, E7
+	 * GS mode: F2, F2, F2, E6
+	 */
+	if (ps2_command(ps2dev, NULL, 0xF2) ||
+			ps2_command(ps2dev, NULL, 0xF2) ||
+			ps2_command(ps2dev, NULL, 0xF2))
+		return -EIO;
 
-	switch (mode) {
-	default:
-		hgpk_warn(psmouse, "Invalid mode %d. Defaulting to GS.\n", mode);
-	case HGPK_GS:
-		ret = ps2_command(ps2dev, NULL, 0xE6);
-		break;
-	case HGPK_PT:
-		ret = ps2_command(ps2dev, NULL, 0xE7);
-		break;
+	if (mode == HGPK_GS) {
+		if (ps2_command(ps2dev, NULL, 0xE6))
+			return -EIO;
+	} else {
+		if (ps2_command(ps2dev, NULL, 0xE7))
+			return -EIO;
 	}
-	if (ret)
-		goto failed;
 
-	/* XXX: This is a bit hacky, make sure this isn't screwing stuff up. */
-	psmouse->pktcnt = psmouse->out_of_sync = 0;
-	psmouse->last = jiffies;
-	psmouse->state = PSMOUSE_ACTIVATED;
-
-	if ((ret = ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE)))
-		goto failed;
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
+		return -EIO;
 
 	priv->current_mode = mode;
 	priv->pending_mode = 0;
 	if (tpdebug)
-		hgpk_warn(psmouse, "Switched to mode %d successful.\n", mode);
+		hgpk_warn(psmouse, "Switched to mode 0x%x successful.\n", mode);
 
-failed:
-	if (ret)
-		hgpk_warn(psmouse, "Mode switch to %d failed! (%d) [%lu]\n", mode, ret, jiffies);
-	return ret;
+	/* tell the irq handler to stop ignoring packets */
+	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+
+	return 0;
 }
 
 static int hgpk_advanced_mode(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
+
+	/* tell the irq handler to ignore any further packets */
+	psmouse_set_state(psmouse, PSMOUSE_IGNORE);
 
 	/* Switch to 'Advanced mode.', four disables in a row. */
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
@@ -370,7 +363,7 @@ static int hgpk_advanced_mode(struct psmouse *psmouse)
 			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
 		return -1;
 	
-	return olpc_new_mode(psmouse, HGPK_GS);
+	return hgpk_new_mode(psmouse, HGPK_GS);
 }
 
 /*
@@ -444,7 +437,7 @@ static void hgpk_mode_switch(struct work_struct *w)
 	 */
 	pending_mode = priv->pending_mode;
 
-	if (olpc_new_mode(psmouse, priv->pending_mode))
+	if (hgpk_new_mode(psmouse, priv->pending_mode))
 		goto bad;
 
 	/*

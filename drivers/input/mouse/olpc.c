@@ -389,6 +389,7 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 	struct hgpk_data *priv = psmouse->private;
 
 	psmouse_reset(psmouse);
+	flush_scheduled_work();
 	input_unregister_device(priv->gs);
 	kfree(priv);
 }

@@ -353,9 +353,6 @@ static int hgpk_advanced_mode(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 
-	/* tell the irq handler to ignore any further packets */
-	psmouse_set_state(psmouse, PSMOUSE_IGNORE);
-
 	/* Switch to 'Advanced mode.', four disables in a row. */
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
 			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
@@ -407,27 +404,24 @@ static void hgpk_mode_switch(struct work_struct *w)
 	struct hgpk_data *priv = container_of(work, struct hgpk_data, mode_switch);
 	struct psmouse *psmouse = priv->psmouse;
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
-	int pending_mode, ret;
+	int pending_mode;
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "Starting mode switch to 0x%x. [%lu]\n",
+				priv->pending_mode, jiffies);
 
 	if (priv->pending_mode == priv->current_mode) {
 		priv->pending_mode = 0;
-		hgpk_dbg(psmouse, "In switch_mode, no target mode.\n");
+		hgpk_dbg(psmouse, "Already in target mode, no-op.\n");
 		return;
 	}
 
-	if (tpdebug)
-		hgpk_dbg(psmouse, "Disable for switch to %d. [%lu]\n", priv->pending_mode, jiffies);
-
-	/* XXX: This is a bit hacky, make sure this isn't screwing stuff up. */
-	psmouse->state = PSMOUSE_INITIALIZING;
+	/* tell the irq handler to ignore any further packets */
+	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
 	priv->late = 0;
 
-	ret = ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE);
-	if (ret) {
-		/* XXX: if this ever fails, we need to do a full reset! */
-		hgpk_warn(psmouse, "Disable failed for switch to %d. (%d) [%lu]\n", priv->pending_mode, ret, jiffies);
-		return;
-	}
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
+		goto bad;
 
 	/*
 	 * ALPS tells us that it may take up to 20msec for the disable to
@@ -445,16 +439,16 @@ static void hgpk_mode_switch(struct work_struct *w)
 	 *
 	 * If there is a brief tap of a stylus or a fingernail that
 	 * triggers a mode switch to PT mode, and the stylus/fingernail is
-	 * lifted after the DISABLE above, but before we reenable in the new mode,
-	 * then we can get stuck in PT mode.
+	 * lifted after the DISABLE above, but before we reenable in the
+	 * new mode then we can get stuck in PT mode.
 	 */
 	if (pending_mode == HGPK_PT) {
 		priv->pending_mode = HGPK_GS;
-		queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));
+		queue_delayed_work(kpsmoused_wq, &priv->mode_switch,
+				msecs_to_jiffies(50));
 	}
 
 	return;
-
 bad:
 	hgpk_warn(psmouse, "Failure to switch modes, resetting device...\n");
 	hgpk_reconnect(psmouse);

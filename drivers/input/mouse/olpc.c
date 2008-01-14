@@ -48,17 +48,13 @@ MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger
 static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
 
 /*
- * Model-specific hacks and commands.
- */
-
-/*
  * With older hardware, a finger-up event is sometimes not sent.  If it's been
  * more than 50mS since the last packet, we can safely assume that there was
  * a finger-up event that we never received.
  */
 static void hgpk_fingerup_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
-	struct olpc_data *priv = psmouse->private;
+	struct hgpk_data *priv = psmouse->private;
 	struct timeval now_tv;
 	s64 now_ns;
 
@@ -205,7 +201,7 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (packet[0] == HGPK_GS) {
 		p->pt_down = !!(packet[2] & 1);
 		p->gs_down = !!(packet[2] & 2);
-		p->dev = ((struct olpc_data *) psmouse->private)->gs;
+		p->dev = ((struct hgpk_data *) psmouse->private)->gs;
 		p->mode_switch = p->pt_down ? HGPK_PT : 0;
 	} else if (packet[0] == HGPK_PT) {
 		p->pt_down = !!(packet[2] & 2);
@@ -226,9 +222,9 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 	}
 }
 
-static void olpc_process_packet_gspt(struct psmouse *psmouse)
+static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 {
-	struct olpc_data *priv = psmouse->private;
+	struct hgpk_data *priv = psmouse->private;
 	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs = priv->gs;
 	struct hgpk_packet pkt;
@@ -272,7 +268,7 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	}
 }
 
-static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
+static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 {
 	if (hgpk_validate_byte(psmouse->packet, psmouse->pktcnt)) {
 		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
@@ -284,14 +280,14 @@ static psmouse_ret_t olpc_process_byte(struct psmouse *psmouse)
 	}
 
 	if (psmouse->pktcnt == 6) {
-		olpc_process_packet_gspt(psmouse);
+		hgpk_process_packet_gspt(psmouse);
 		return PSMOUSE_FULL_PACKET;
 	}
 
 	return PSMOUSE_GOOD_DATA;
 }
 
-static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)
+static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	unsigned char param[4];
@@ -325,7 +321,7 @@ static enum hgpk_model_t olpc_get_model(struct psmouse *psmouse)
 static int olpc_new_mode(struct psmouse *psmouse, int mode)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
-	struct olpc_data *priv = psmouse->private;
+	struct hgpk_data *priv = psmouse->private;
 	unsigned char param;
 	int ret;
 
@@ -386,16 +382,16 @@ static int olpc_absolute_mode(struct psmouse *psmouse, int mode)
 }
 
 /*
- * olpc_poll() - poll the touchpad for current motion packet.
+ * poll the touchpad for current motion packet.
  * Used in resync.
  * Note: We can't poll, so always return failure.
  */
-static int olpc_poll(struct psmouse *psmouse)
+static int hgpk_poll(struct psmouse *psmouse)
 {
 	return -1;
 }
 
-static int olpc_reconnect(struct psmouse *psmouse)
+static int hgpk_reconnect(struct psmouse *psmouse)
 {
 	if (olpc_board_at_least(olpc_board(0xb2)))
 		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
@@ -411,19 +407,19 @@ static int olpc_reconnect(struct psmouse *psmouse)
 	return 0;
 }
 
-static void olpc_disconnect(struct psmouse *psmouse)
+static void hgpk_disconnect(struct psmouse *psmouse)
 {
-	struct olpc_data *priv = psmouse->private;
+	struct hgpk_data *priv = psmouse->private;
 
 	psmouse_reset(psmouse);
 	input_unregister_device(priv->gs);
 	kfree(priv);
 }
 
-static void olpc_mode_switch(struct work_struct *w)
+static void hgpk_mode_switch(struct work_struct *w)
 {
 	struct delayed_work *work = container_of(w, struct delayed_work, work);
-	struct olpc_data *priv = container_of(work, struct olpc_data, mode_switch);
+	struct hgpk_data *priv = container_of(work, struct hgpk_data, mode_switch);
 	struct psmouse *psmouse = priv->psmouse;
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	int pending_mode, ret;
@@ -476,16 +472,16 @@ static void olpc_mode_switch(struct work_struct *w)
 
 bad:
 	hgpk_warn(psmouse, "Failure to switch modes, resetting device...\n");
-	olpc_reconnect(psmouse);
+	hgpk_reconnect(psmouse);
 }
 
 int olpc_init(struct psmouse *psmouse)
 {
-	struct olpc_data *priv;
+	struct hgpk_data *priv;
 	struct input_dev *pt = psmouse->dev;
 	struct input_dev *gs;
 
-	priv = kzalloc(sizeof(struct olpc_data), GFP_KERNEL);
+	priv = kzalloc(sizeof(struct hgpk_data), GFP_KERNEL);
 	gs = input_allocate_device();
 	if (!priv || !gs)
 		goto init_fail;
@@ -544,10 +540,10 @@ int olpc_init(struct psmouse *psmouse)
 		goto init_fail;
 	}
 
-	psmouse->protocol_handler = olpc_process_byte;
-	psmouse->poll = olpc_poll;
-	psmouse->disconnect = olpc_disconnect;
-	psmouse->reconnect = olpc_reconnect;
+	psmouse->protocol_handler = hgpk_process_byte;
+	psmouse->poll = hgpk_poll;
+	psmouse->disconnect = hgpk_disconnect;
+	psmouse->reconnect = hgpk_reconnect;
 	psmouse->pktsize = 6;
 
 	/* Disable the idle resync. */
@@ -555,7 +551,7 @@ int olpc_init(struct psmouse *psmouse)
 	/* Reset after a lot of bad bytes. */
 	psmouse->resetafter = 1024;
 
-	INIT_DELAYED_WORK(&priv->mode_switch, olpc_mode_switch);
+	INIT_DELAYED_WORK(&priv->mode_switch, hgpk_mode_switch);
 
 	return 0;
 
@@ -569,7 +565,7 @@ int olpc_detect(struct psmouse *psmouse, int set_properties)
 {
 	int version;
 
-	version = olpc_get_model(psmouse);
+	version = hgpk_get_model(psmouse);
 	if (version < 0)
 		return version;
 

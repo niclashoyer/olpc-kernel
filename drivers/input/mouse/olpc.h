@@ -34,7 +34,7 @@ struct hgpk_packet {
 	unsigned int left:1, right:1;
 };
 
-struct olpc_data {
+struct hgpk_data {
 	struct input_dev *gs;		/* GlideSensor */
 	struct psmouse *psmouse;
 	char name[32];			/* Name */

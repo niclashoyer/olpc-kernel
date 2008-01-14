@@ -359,7 +359,7 @@ failed:
 	return ret;
 }
 
-static int hgpk_absolute_mode(struct psmouse *psmouse)
+static int hgpk_advanced_mode(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 
@@ -391,8 +391,8 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (hgpk_absolute_mode(psmouse)) {
-		hgpk_err(psmouse, "Failed to reenable absolute mode.\n");
+	if (hgpk_advanced_mode(psmouse)) {
+		hgpk_err(psmouse, "failed to reenable advanced mode.\n");
 		return -1;
 	}
 
@@ -484,8 +484,8 @@ int olpc_init(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (hgpk_absolute_mode(psmouse)) {
-		hgpk_err(psmouse, "Failed to enable absolute mode\n");
+	if (hgpk_advanced_mode(psmouse)) {
+		hgpk_err(psmouse, "failed to enable advanced mode\n");
 		goto init_fail;
 	}
 

@@ -45,8 +45,6 @@ static int ignore_delta = 60;
 module_param(ignore_delta, int, 0644);
 MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger than this value.");
 
-static int olpc_absolute_mode(struct psmouse *psmouse, int mode);
-
 /*
  * With older hardware, a finger-up event is sometimes not sent.  If it's been
  * more than 50mS since the last packet, we can safely assume that there was
@@ -361,7 +359,7 @@ failed:
 	return ret;
 }
 
-static int olpc_absolute_mode(struct psmouse *psmouse, int mode)
+static int hgpk_absolute_mode(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 
@@ -372,7 +370,7 @@ static int olpc_absolute_mode(struct psmouse *psmouse, int mode)
 			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
 		return -1;
 	
-	return olpc_new_mode(psmouse, mode);
+	return olpc_new_mode(psmouse, HGPK_GS);
 }
 
 /*
@@ -393,7 +391,7 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (olpc_absolute_mode(psmouse, HGPK_GS)) {
+	if (hgpk_absolute_mode(psmouse)) {
 		hgpk_err(psmouse, "Failed to reenable absolute mode.\n");
 		return -1;
 	}
@@ -486,7 +484,7 @@ int olpc_init(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (olpc_absolute_mode(psmouse, HGPK_GS)) {
+	if (hgpk_absolute_mode(psmouse)) {
 		hgpk_err(psmouse, "Failed to enable absolute mode\n");
 		goto init_fail;
 	}

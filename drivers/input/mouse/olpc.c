@@ -256,26 +256,18 @@ static void olpc_process_packet_gspt(struct psmouse *psmouse)
 	input_sync(pt);
 	input_sync(gs);
 
-	if (priv->pending_mode == HGPK_GS &&
-			psmouse->packet[0] == HGPK_PT && pkt.pt_down) {
-		priv->pending_mode = 0;
-		cancel_delayed_work(&priv->mode_switch);
-	}
-
 	if (psmouse->model != HGPK_MODEL_A) {
-		if (priv->current_mode == pkt.mode_switch)
+		if (priv->pending_mode && (!pkt.mode_switch  || 
+				priv->current_mode == pkt.mode_switch)) {
 			priv->pending_mode = 0;
+			cancel_delayed_work(&priv->mode_switch);
+		}
 		else if (priv->pending_mode != pkt.mode_switch) {
 			priv->pending_mode = pkt.mode_switch;
 
-			/*
-			 * Apply a de-bounce when switching from PT to GS, to
-			 * allow for spurious PT-up packets.
-			 */
-			if (priv->pending_mode == HGPK_GS)
-				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, msecs_to_jiffies(50));
-			else
-				queue_delayed_work(kpsmoused_wq, &priv->mode_switch, 0);
+			/* allow for spurious mode_switch packets by delaying */
+			queue_delayed_work(kpsmoused_wq, &priv->mode_switch,
+					msecs_to_jiffies(50));
 		}
 	}
 }

@@ -158,6 +158,43 @@ done:
 }
 
 /*
+ * This is my favorite touchpad hardware bug.  I'm entirely not sure what
+ * triggers it (I've seen it triggered while the laptop was left on overnight,
+ * but my cat could have very well been using it/sleeping on it).  However,
+ * the touchpad will randomly get stuck in a state where it constantly spews
+ * packets without a finger being on it.  A recalibration will fix it, but
+ * without that it will go on for days (auto-recalibration doesn't catch it,
+ * either).  If we see 5+ packets (that's 120mS+) with the exact same
+ * x,y,z coordinates, that's a good indication that we're spewing packets..
+ * Fingers tend to drift slightly, updating the coordinates (hopefully
+ * before we've triggered this hack!)
+ */
+static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
+{
+	struct hgpk_data *priv = psmouse->private;
+	struct input_dev *dev = p->dev;
+
+	if (psmouse->model < HGPK_MODEL_C)
+		goto done;
+
+	/* ignore 0, 0 packets */
+	if (p->x == 0 && p->y == 0)
+		goto done;
+
+	if (p->x == dev->abs[ABS_X] && p->y == dev->abs[ABS_Y] &&
+			p->z == dev->abs[ABS_PRESSURE]) {
+		if (++priv->repeat_pkts > 4) {
+			/* more than 100mS of repeated packets.. */
+			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
+			priv->repeat_pkts = 0;
+		}
+		return;
+	}
+done:
+	priv->repeat_pkts = 0;
+}
+
+/*
  * HGPK Advanced Mode - single-mode format
  *
  * byte 0(PT):  1    1    0    0    1    1     1     1
@@ -240,6 +277,7 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 	hgpk_fingerup_hack(psmouse, &pkt);
 	hgpk_fingerdown_hack(psmouse, &pkt);
 	hgpk_big_delta_hack(psmouse, &pkt);
+	hgpk_spewing_hack(psmouse, &pkt);
 
 	input_report_key(pt, BTN_LEFT, pkt.left);
 	input_report_key(pt, BTN_RIGHT, pkt.right);

@@ -44,6 +44,7 @@ struct hgpk_data {
 	s64 late;
 	int axis_errors;
 	int repeat_pkts;
+	int powered;
 	struct delayed_work switch_wq;
 	struct delayed_work recalib_wq;
 };

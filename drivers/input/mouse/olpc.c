@@ -434,6 +434,58 @@ static int hgpk_advanced_mode(struct psmouse *psmouse)
 }
 
 /*
+ * This kills power to the touchpad; according to ALPS, current consumption
+ * goes down to 50uA after running this.  To turn power back on, we drive
+ * MS-DAT low.
+ */
+static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
+{
+	struct ps2dev *ps2dev = &psmouse->ps2dev;
+	int timeo;
+
+	/* Added on D-series touchpads */
+	if (psmouse->model < HGPK_MODEL_D)
+		return 0;
+
+	if (enable) {
+		psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
+
+		/*
+		 * Sending a byte will drive MS-DAT low; this will wake up
+		 * the controller.  Once we get an ACK back from it, it
+		 * means we can continue with the touchpad re-init.  ALPS
+		 * tells us that 1s should be long enough, so set that as
+		 * the upper bound.
+		 */
+		for (timeo = 20; timeo > 0; timeo--) {
+			if (!ps2_sendbyte(&psmouse->ps2dev,
+					PSMOUSE_CMD_DISABLE, 20))
+				break;
+			msleep(50);
+		}
+
+		psmouse_reset(psmouse);
+
+		if (hgpk_advanced_mode(psmouse)) {
+			hgpk_err(psmouse, "Failed to reinit touchpad!\n");
+			return -1;
+		}
+	} else {
+		hgpk_dbg(psmouse, "Powering off touchpad.\n");
+		psmouse_set_state(psmouse, PSMOUSE_IGNORE);
+
+		if (ps2_command(ps2dev, NULL, 0xec) ||
+				ps2_command(ps2dev, NULL, 0xec) ||
+				ps2_command(ps2dev, NULL, 0xea))
+			return -1;
+		/* probably won't see an ACK, the touchpad will be off */
+		ps2_sendbyte(&psmouse->ps2dev, 0xec, 20);
+	}
+      
+	return 0;
+}
+
+/*
  * poll the touchpad for current motion packet.
  * Used in resync.
  * Note: We can't poll, so always return failure.
@@ -459,10 +511,76 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 	return 0;
 }
 
+static ssize_t hgpk_show_powered(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	struct serio *serio = to_serio_port(dev);
+	struct psmouse *psmouse;
+	struct hgpk_data *priv;
+	int retval;
+
+	retval = serio_pin_driver(serio);
+	if (retval)
+		return retval;
+
+        psmouse = serio_get_drvdata(serio);
+	priv = psmouse->private;
+
+	retval = sprintf(buf, "%d\n", priv->powered);
+	serio_unpin_driver(serio);
+	return retval;
+}
+
+static ssize_t hgpk_set_powered(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct serio *serio = to_serio_port(dev);
+	struct psmouse *psmouse;
+	struct hgpk_data *priv;
+	unsigned long val;
+	int retval;
+
+	if (*buf == '1')
+		val = 1;
+	else if (*buf == '0')
+		val = 0;
+	else
+		return -EINVAL;
+
+	retval = serio_pin_driver(serio);
+	if (retval)
+		return retval;
+
+/*
+ * FUCK IT.  I don't fucking care.  locking in psmouse is fucking retarded!
+	retval = mutex_lock_interruptible(&psmouse_mutex);
+	if (retval)
+		goto out_unpin;
+*/
+
+	psmouse = serio_get_drvdata(serio);
+	priv = psmouse->private;
+
+	if (val == priv->powered)
+		goto done;
+
+	retval = hgpk_toggle_power(psmouse, val);
+	if (!retval)
+		priv->powered = val;
+
+done:
+	serio_unpin_driver(serio);
+	return retval ? retval : count;
+}
+
+static DEVICE_ATTR(powered, S_IWUSR | S_IRUGO, hgpk_show_powered,
+		hgpk_set_powered);
+
 static void hgpk_disconnect(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
-
+	
+	device_remove_file(&psmouse->ps2dev.serio->dev, &dev_attr_powered);
 	psmouse_reset(psmouse);
 	flush_scheduled_work();
 	input_unregister_device(priv->gs);
@@ -552,6 +670,7 @@ int olpc_init(struct psmouse *psmouse)
 	psmouse->private = priv;
 	priv->gs = gs;
 	priv->psmouse = psmouse;
+	priv->powered = 1;
 
 	psmouse_reset(psmouse);
 
@@ -616,8 +735,18 @@ int olpc_init(struct psmouse *psmouse)
 	INIT_DELAYED_WORK(&priv->switch_wq, hgpk_mode_switch);
 	INIT_DELAYED_WORK(&priv->recalib_wq, hgpk_recalib_work);
 
+	if (device_create_file(&psmouse->ps2dev.serio->dev,
+			&dev_attr_powered)) {
+		hgpk_err(psmouse, "Failed to create sysfs attribute\n");
+		goto attr_fail;
+	}
+
+
 	return 0;
 
+attr_fail:
+	input_unregister_device(gs);
+	gs = NULL;
 init_fail:
 	input_free_device(gs);
 	kfree(priv);

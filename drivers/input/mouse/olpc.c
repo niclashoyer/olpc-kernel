@@ -324,6 +324,20 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 	input_sync(pt);
 	input_sync(gs);
 
+	if (priv->recalib_window) {
+		if (time_before(jiffies, priv->recalib_window)) {
+			/* 
+			 * ugh, got a packet inside our recalibration
+			 * window, schedule another recalibration.
+			 */
+			hgpk_dbg(psmouse, "packet inside calibration window, "
+					"queueing another recalibration\n");
+			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
+					msecs_to_jiffies(1000));
+		}
+		priv->recalib_window = 0;
+	}
+
 	if (psmouse->model != HGPK_MODEL_A) {
 		if (priv->pending_mode && (!pkt.mode_switch  || 
 				priv->current_mode == pkt.mode_switch)) {
@@ -393,6 +407,14 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		return -1;
+
+	/*
+	 * After we recalibrate, we shouldn't get any packets for 2s.  If
+	 * we do, it's likely that someone's finger was on the touchpad.
+	 * If someone's finger *was* on the touchpad, it's probably
+	 * miscalibrated.  So, we should schedule another recalibration
+	 */
+	priv->recalib_window = jiffies +  msecs_to_jiffies(2000);
 
 	return 0;
 }

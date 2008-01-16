@@ -169,7 +169,7 @@ done:
  * without that it will go on for days (auto-recalibration doesn't catch it,
  * either).  The packets tend to either have the same coordinates, or be
  * 1px away from each other; ie, (283,139,6) -> (284,139,5) -> (285,139,5) ->
- * (286,139,6) -> (286,139,6) -> etc.  If we see 208+ packets (~5s) that
+ * (286,139,6) -> (286,139,6) -> etc.  We have a number of workarounds here..
  * are each 1px away from each other, that's a pretty good indication that
  * we're spewing packets.  Fingers tend to drift slightly, updating the
  * coordinates by at least 2px.
@@ -178,7 +178,7 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	struct hgpk_data *priv = psmouse->private;
 	struct input_dev *dev = p->dev;
-	int x_delta, y_delta;
+	int repeat_axes;
 
 	if (psmouse->model < HGPK_MODEL_C)
 		return;
@@ -187,12 +187,23 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (p->x == 0 && p->y == 0)
 		return;
 
-	x_delta = abs(p->x - dev->abs[ABS_X]);
-	y_delta = abs(p->y - dev->abs[ABS_Y]);
-	if (x_delta < 2 && y_delta < 2) {
+	/* 
+	 * If we see 2s+ worth of packets that have at least 2 axis deltas of
+	 * only 1px, that's a good indication that we're spewing packets.
+	 * We're going to ignore z=15, though; that's pretty indicative of
+	 * an actual finger on the touchpad just staying still.
+	 */
+	if (p->z == 0 || p->z == 15) {
+		priv->repeat_pkts = 0;
+		return;
+	}
+	repeat_axes = abs(p->x - dev->abs[ABS_X]) < 2 ? 1 : 0;
+	repeat_axes += abs(p->y - dev->abs[ABS_Y]) < 2 ? 1 : 0;
+	repeat_axes += abs(p->z - dev->abs[ABS_PRESSURE]) < 2 ? 1 : 0;
+	if (repeat_axes > 1) {
 		priv->repeat_pkts++;
 		/* we get 1 packet about every 24mS */
-		if (priv->repeat_pkts > 208) {
+		if (priv->repeat_pkts > 83) {
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
 			priv->repeat_pkts = 0;
 		}

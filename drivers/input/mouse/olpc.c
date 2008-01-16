@@ -167,34 +167,38 @@ done:
  * the touchpad will randomly get stuck in a state where it constantly spews
  * packets without a finger being on it.  A recalibration will fix it, but
  * without that it will go on for days (auto-recalibration doesn't catch it,
- * either).  If we see 5+ packets (that's 120mS+) with the exact same
- * x,y,z coordinates, that's a good indication that we're spewing packets..
- * Fingers tend to drift slightly, updating the coordinates (hopefully
- * before we've triggered this hack!)
+ * either).  The packets tend to either have the same coordinates, or be
+ * 1px away from each other; ie, (283,139,6) -> (284,139,5) -> (285,139,5) ->
+ * (286,139,6) -> (286,139,6) -> etc.  If we see 208+ packets (~5s) that
+ * are each 1px away from each other, that's a pretty good indication that
+ * we're spewing packets.  Fingers tend to drift slightly, updating the
+ * coordinates by at least 2px.
  */
 static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	struct hgpk_data *priv = psmouse->private;
 	struct input_dev *dev = p->dev;
+	int x_delta, y_delta;
 
 	if (psmouse->model < HGPK_MODEL_C)
-		goto done;
+		return;
 
 	/* ignore 0, 0 packets */
 	if (p->x == 0 && p->y == 0)
-		goto done;
+		return;
 
-	if (p->x == dev->abs[ABS_X] && p->y == dev->abs[ABS_Y] &&
-			p->z == dev->abs[ABS_PRESSURE]) {
-		if (++priv->repeat_pkts > 4) {
-			/* more than 100mS of repeated packets.. */
+	x_delta = abs(p->x - dev->abs[ABS_X]);
+	y_delta = abs(p->y - dev->abs[ABS_Y]);
+	if (x_delta < 2 && y_delta < 2) {
+		priv->repeat_pkts++;
+		/* we get 1 packet about every 24mS */
+		if (priv->repeat_pkts > 208) {
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
 			priv->repeat_pkts = 0;
 		}
-		return;
 	}
-done:
-	priv->repeat_pkts = 0;
+	else
+		priv->repeat_pkts = 0;
 }
 
 /*

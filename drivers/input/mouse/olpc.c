@@ -170,9 +170,6 @@ done:
  * either).  The packets tend to either have the same coordinates, or be
  * 1px away from each other; ie, (283,139,6) -> (284,139,5) -> (285,139,5) ->
  * (286,139,6) -> (286,139,6) -> etc.  We have a number of workarounds here..
- * are each 1px away from each other, that's a pretty good indication that
- * we're spewing packets.  Fingers tend to drift slightly, updating the
- * coordinates by at least 2px.
  */
 static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 {
@@ -193,10 +190,8 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	 * We're going to ignore z=15, though; that's pretty indicative of
 	 * an actual finger on the touchpad just staying still.
 	 */
-	if (p->z == 0 || p->z == 15) {
-		priv->repeat_pkts = 0;
-		return;
-	}
+	if (p->z == 0 || p->z == 15)
+		goto next_hack;
 	repeat_axes = abs(p->x - dev->abs[ABS_X]) < 2 ? 1 : 0;
 	repeat_axes += abs(p->y - dev->abs[ABS_Y]) < 2 ? 1 : 0;
 	repeat_axes += abs(p->z - dev->abs[ABS_PRESSURE]) < 2 ? 1 : 0;
@@ -204,6 +199,23 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 		priv->repeat_pkts++;
 		/* we get 1 packet about every 24mS */
 		if (priv->repeat_pkts > 83) {
+			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
+			priv->repeat_pkts = 0;
+		}
+	}
+	else
+		priv->repeat_pkts = 0;
+	return;
+
+next_hack:
+	/*
+	 * 10s of y and z not changing is another kind of miscalibration.
+	 */
+	repeat_axes = (p->y == dev->abs[ABS_Y]) ? 1 : 0;
+	repeat_axes += (p->z == dev->abs[ABS_PRESSURE]) ? 1 : 0;
+	if (repeat_axes > 1) {
+		priv->repeat_pkts++;
+		if (priv->repeat_pkts > 416) {
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq, 0);
 			priv->repeat_pkts = 0;
 		}

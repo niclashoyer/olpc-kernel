@@ -339,6 +339,9 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 static int hgpk_force_recalibrate(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
+	struct hgpk_data *priv = psmouse->private;
+	struct input_dev *pt = psmouse->dev;
+	struct input_dev *gs = priv->gs;
 
 	/* C-series touchpads added the recalibrate command */
 	if (psmouse->model < HGPK_MODEL_C)
@@ -349,7 +352,13 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 			ps2_command(ps2dev, NULL, 0xe6) ||
 			ps2_command(ps2dev, NULL, 0xf5))
 		return -1;
-      
+
+	/* send a finger-up event so the cursor doesn't jump around */
+	input_report_key(pt, BTN_TOUCH, 0);
+	input_report_key(gs, BTN_TOUCH, 0);
+	input_sync(pt);
+	input_sync(gs);
+
 	/* according to ALPS, 150mS is required for recalibration */
 	msleep(150);
 

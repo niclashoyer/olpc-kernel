@@ -184,6 +184,12 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 	if (p->x == 0 && p->y == 0)
 		return;
 
+	/* PT packets don't count */
+	if (p->pt_down) {
+		priv->repeat_pkts = 0;
+		return;
+	}
+
 	/* 
 	 * If we see 2s+ worth of packets that have at least 2 axis deltas of
 	 * only 1px, that's a good indication that we're spewing packets.

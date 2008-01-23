@@ -112,6 +112,15 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 	spin_lock_irqsave(&ec_lock, flags);
 
+	/* Clear OBF */
+	for (i = 0; i < 10 && (obf_status(0x6c) == 1); i++)
+		inb(0x68);
+	if (i == 10) {
+		printk(KERN_ERR "olpc-ec:  timeout while attempting to "
+				"clear OBF flag!\n");
+		goto err;
+	}
+
 	if (wait_on_ibf(0x6c, 0)) {
 		printk(KERN_ERR "olpc-ec:  timeout waiting for EC to "
 				"quiesce!\n");

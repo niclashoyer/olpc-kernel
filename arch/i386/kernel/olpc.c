@@ -55,7 +55,7 @@ __setup("olpc_ec_timeout=", olpc_ec_timeout_set);
 
 static inline unsigned int ibf_status(unsigned int port)
 {
-	return inb(port) & 0x02;
+	return !!(inb(port) & 0x02);
 }
 
 static inline unsigned int obf_status(unsigned int port)

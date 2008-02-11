@@ -14,13 +14,12 @@
 #include <linux/power_supply.h>
 #include <linux/jiffies.h>
 #include <linux/sched.h>
-#include <asm/io.h>
 #include <asm/olpc.h>
 
 
 #define EC_BAT_VOLTAGE	0x10	/* uint16_t,	*9.76/32,    mV   */
 #define EC_BAT_CURRENT	0x11	/* int16_t,	*15.625/120, mA   */
-#define EC_BAT_ACR	0x12	/* int16_t	*416.667    µAh  */
+#define EC_BAT_ACR	0x12	/* int16_t,	*416.667,    µAh  */
 #define EC_BAT_TEMP	0x13	/* uint16_t,	*100/256,   °C  */
 #define EC_AMB_TEMP	0x14	/* uint16_t,	*100/256,   °C  */
 #define EC_BAT_STATUS	0x15	/* uint8_t,	bitmask */
@@ -131,9 +130,8 @@ static int olpc_bat_get_property(struct power_supply *psy,
 				val->intval = POWER_SUPPLY_STATUS_FULL;
 			else /* Not _necessarily_ true but EC doesn't tell all yet */
 				val->intval = POWER_SUPPLY_STATUS_CHARGING;
+			break;
 		}
-		break;
-
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
 		break;
@@ -291,8 +289,8 @@ static enum power_supply_property olpc_bat_props[] = {
 #define EEPROM_END	0x80
 #define EEPROM_SIZE	(EEPROM_END - EEPROM_START)
 
-static ssize_t olpc_bat_eeprom_read(struct kobject *kobj, char *buf, loff_t off,
-		size_t count)
+static ssize_t olpc_bat_eeprom_read(struct kobject *kobj,
+		struct bin_attribute *attr, char *buf, loff_t off, size_t count)
 {
 	uint8_t ec_byte;
 	int ret, end;
@@ -320,7 +318,7 @@ static ssize_t olpc_bat_eeprom_read(struct kobject *kobj, char *buf, loff_t off,
 static struct bin_attribute olpc_bat_eeprom = {
 	.attr = {
 		.name = "eeprom",
-		.mode = S_IRUGO, 
+		.mode = S_IRUGO,
 		.owner = THIS_MODULE,
 	},
 	.size = 0,
@@ -355,7 +353,7 @@ static int __init olpc_bat_init(void)
 
 	if (!olpc_platform_info.ecver)
 		return -ENXIO;
-	if (olpc_platform_info.ecver < 0x44) {
+	if (olpc_platform_info.ecver < 0x43) {
 		printk(KERN_NOTICE "OLPC EC version 0x%02x too old for battery driver.\n", olpc_platform_info.ecver);
 		return -ENXIO;
 	}

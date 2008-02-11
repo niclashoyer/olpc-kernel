@@ -647,7 +647,7 @@ void __init setup_bootmem_allocator(void)
 	acpi_reserve_bootmem();
 #endif
 #ifdef CONFIG_OLPC_PM
-	reserve_bootmem(0xf0000, PAGE_SIZE);
+	reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
 #endif
 #ifdef CONFIG_X86_FIND_SMP_CONFIG
 	/*

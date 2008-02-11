@@ -308,6 +308,5 @@ config ENCLOSURE_SERVICES
 	  contain storage devices).  You also need either a host
 	  driver (SCSI/ATA) which supports enclosures
 	  or a SCSI enclosure device (SES) to use these services.
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/misc/Kconfig
 
 endif # MISC_DEVICES

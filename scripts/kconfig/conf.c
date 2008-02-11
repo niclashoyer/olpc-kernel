@@ -522,7 +522,7 @@ int main(int ac, char **av)
 		case 'S':
 			input_mode = set_silentdefault;
 			valid_stdin = isatty(0) && isatty(1) && isatty(2);
-			defconfig_file = av[i++];
+			defconfig_file = optarg;
 			if (!defconfig_file) {
 				printf("%s: No default config file specified\n",
 					av[0]);

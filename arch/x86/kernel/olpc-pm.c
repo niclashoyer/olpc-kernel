@@ -60,7 +60,7 @@ static int olpc_lid_flag;
 static struct input_dev *pm_inputdev;
 static struct input_dev *lid_inputdev;
 static struct input_dev *ebook_inputdev;
-static struct pm_ops olpc_pm_ops;
+static struct platform_suspend_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 static int ebook_state = -1;
@@ -604,14 +604,15 @@ static const char * const pm_states[] = {
 };
 
 extern struct mutex pm_mutex;
-extern struct kset power_subsys;
 
-static ssize_t control_show(struct kset *s, char *buf)
+static ssize_t control_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
 {
 	return sprintf(buf, "%s\n", pm_states[olpc_pm_mode]);
 }
 
-static ssize_t control_store(struct kset *s, const char *buf, size_t n)
+static ssize_t control_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
 {
 	int i, len;
 	char *p;
@@ -634,12 +635,14 @@ static ssize_t control_store(struct kset *s, const char *buf, size_t n)
 	return (i == PM_MODE_MAX) ? -EINVAL : n;
 }
        
-static ssize_t timeout_show(struct kset *s, char *buf) 
+static ssize_t timeout_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf) 
 {
 	return sprintf(buf, "%d\n", test_timeout);
 }
 
-static ssize_t timeout_store(struct kset *s, const char *buf, size_t n)
+static ssize_t timeout_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
 {
 	unsigned int t = simple_strtoul(buf, NULL, 0);
 	test_timeout = t;
@@ -647,36 +650,20 @@ static ssize_t timeout_store(struct kset *s, const char *buf, size_t n)
 	return n;
 }
 
-static ssize_t wackup_show(struct kset *s, char *buf)
+static ssize_t wackup_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
 {
 	return sprintf(buf, "%s\n", wackup_source ? wackup_source : "none");
 }
 
-static struct subsys_attribute control_attr = {
-	.attr = {
-		.name = "olpc-pm",
-		.mode = 0644,
-	},
-	.show = control_show,
-	.store = control_store,
-};
+static struct kobj_attribute control_attr =
+	__ATTR(olpc-pm, 0644, control_show, control_store);
 
-static struct subsys_attribute test_attr = {
-	.attr = {
-		.name = "test-timeout",
-		.mode = 0644,
-	},
-	.show = timeout_show,
-	.store = timeout_store,
-};
+static struct kobj_attribute test_attr =
+	__ATTR(test-timeout, 0644, timeout_show, timeout_store);
 
-static struct subsys_attribute wackup_attr = {
-	.attr = {
-		.name = "wakeup-source",
-		.mode = 0400,
-	},
-	.show = wackup_show,
-};
+static struct kobj_attribute wackup_attr =
+	__ATTR(wakeup-source, 0400, wackup_show, NULL);
 
 static struct attribute * olpc_attributes[] = {
 	&control_attr.attr,
@@ -853,9 +840,9 @@ static int __init olpc_pm_init(void)
 	}
 
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
-	pm_set_ops(&olpc_pm_ops);
+	suspend_set_ops(&olpc_pm_ops);
 
-	sysfs_create_group(&power_subsys.kobj, &olpc_attrs);
+	sysfs_create_group(power_kobj, &olpc_attrs);
 
 	return 0;
 }
@@ -933,7 +920,7 @@ static void olpc_pm_exit(void)
 	input_unregister_device(ebook_inputdev);
 }
 
-static struct pm_ops olpc_pm_ops = {
+static struct platform_suspend_ops olpc_pm_ops = {
         .valid = olpc_pm_state_valid,
         .enter = olpc_pm_enter,
 };

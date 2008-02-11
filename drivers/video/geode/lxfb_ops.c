@@ -11,16 +11,24 @@
 #include <linux/kernel.h>
 #include <linux/errno.h>
 #include <linux/fb.h>
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 
 #include <asm/uaccess.h>
 #include <asm/delay.h>
 #include <asm/olpc.h>
+=======
+#include <linux/uaccess.h>
+#include <linux/delay.h>
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 
 #include "lxfb.h"
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 #define _GEODELX_
 #include "geode_regs.h"
 
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 /* TODO
  * Support panel scaling
  * Add acceleration
@@ -123,7 +131,11 @@ static void lx_set_dotpll(u32 pllval)
 
 	/* Now, loop for the lock bit */
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	for(i = 0; i < 1000; i++) {
+=======
+	for (i = 0; i < 1000; i++) {
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		rdmsr(MSR_LX_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 		if (dotpll_lo & GLCP_DOTPLL_LOCK)
 			break;
@@ -146,7 +158,11 @@ static void lx_set_clock(struct fb_info *info)
 
 	min = abs(pll_table[0].freq - freq);
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	for(i = 0; i < ARRAY_SIZE(pll_table); i++) {
+=======
+	for (i = 0; i < ARRAY_SIZE(pll_table); i++) {
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		diff = abs(pll_table[i].freq - freq);
 		if (diff < min) {
 			min = diff;
@@ -169,13 +185,24 @@ static void lx_graphics_disable(struct fb_info *info)
 	writel(0, par->df_regs + DF_ALPHA_CONTROL_1 + 64);
 
 	/* Turn off the VGA and video enable */
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	val = readl (par->dc_regs + DC_GENERAL_CFG) & ~(DC_GCFG_VGAE | DC_GCFG_VIDE);
+=======
+	val = readl (par->dc_regs + DC_GENERAL_CFG) &
+		~(DC_GCFG_VGAE | DC_GCFG_VIDE);
+
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	writel(val, par->dc_regs + DC_GENERAL_CFG);
 
 	val = readl(par->df_regs + DF_VIDEO_CFG) & ~DF_VCFG_VID_EN;
 	writel(val, par->df_regs + DF_VIDEO_CFG);
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	writel( DC_IRQ_MASK | DC_VSYNC_IRQ_MASK | DC_IRQ_STATUS | DC_VSYNC_IRQ_STATUS,
+=======
+	writel( DC_IRQ_MASK | DC_VSYNC_IRQ_MASK |
+		DC_IRQ_STATUS | DC_VSYNC_IRQ_STATUS,
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		par->dc_regs + DC_IRQ);
 
 	val = readl(par->dc_regs + DC_GENLCK_CTRL) & ~DC_GENLCK_ENABLE;
@@ -201,7 +228,11 @@ static void lx_graphics_disable(struct fb_info *info)
 	writel(gcfg, par->dc_regs + DC_GENERAL_CFG);
 
 	/* Turn off the TGEN */
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
         val = readl(par->dc_regs + DC_DISPLAY_CFG);
+=======
+	val = readl(par->dc_regs + DC_DISPLAY_CFG);
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	val &= ~DC_DCFG_TGEN;
 	writel(val, par->dc_regs + DC_DISPLAY_CFG);
 
@@ -214,8 +245,15 @@ static void lx_graphics_disable(struct fb_info *info)
 	writel(gcfg, par->dc_regs + DC_GENERAL_CFG);
 
 	/* Lastly, wait for the GP to go idle */
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	while(((val = readl(par->gp_regs + GP_BLT_STATUS)) &
 	       GP_BS_BLT_BUSY) || !(val & GP_BS_CB_EMPTY));
+=======
+
+	do {
+		val = readl(par->gp_regs + GP_BLT_STATUS);
+	} while ((val & GP_BS_BLT_BUSY) || !(val & GP_BS_CB_EMPTY));
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 }
 
 static void lx_graphics_enable(struct fb_info *info)
@@ -290,6 +328,7 @@ unsigned int lx_framebuffer_size(void)
 {
 	unsigned int val;
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 #ifdef CONFIG_OLPC
 	 if (machine_is_olpc() && !olpc_has_vsa()) {
 		u32 hi,lo;
@@ -303,6 +342,8 @@ unsigned int lx_framebuffer_size(void)
 	}
 #endif
 
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	/* The frame buffer size is reported by a VSM in VSA II */
 	/* Virtual Register Class    = 0x02                     */
 	/* VG_MEM_SIZE (1MB units)   = 0x00                     */
@@ -314,6 +355,7 @@ unsigned int lx_framebuffer_size(void)
 	return (val << 20);
 }
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 void lx_set_gamma(struct fb_info *info, unsigned int *gamma, int len)
 {
 	int i;
@@ -342,6 +384,8 @@ void lx_get_gamma(struct fb_info *info, unsigned int *gamma, int len)
 		gamma[i] = readl(par->df_regs + DF_PDR);
 }
 
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 void lx_set_mode(struct fb_info *info)
 {
 	struct lxfb_par *par = info->par;
@@ -354,7 +398,10 @@ void lx_set_mode(struct fb_info *info)
 	int vactive, vblankstart, vsyncstart, vsyncend, vblankend, vtotal;
 
 	/* Unlock the DC registers */
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	readl(par->dc_regs + DC_UNLOCK);
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
 
 	lx_graphics_disable(info);
@@ -373,8 +420,12 @@ void lx_set_mode(struct fb_info *info)
 			msrval |= DF_SIMULTANEOUS_CRT_AND_FP;
 		else
 			msrval &= ~DF_SIMULTANEOUS_CRT_AND_FP;
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	}
 	else {
+=======
+	} else {
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		msrval |= DF_OUTPUT_CRT;
 	}
 
@@ -448,7 +499,11 @@ void lx_set_mode(struct fb_info *info)
 
 	/* Set the current BPP mode */
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	switch(info->var.bits_per_pixel) {
+=======
+	switch (info->var.bits_per_pixel) {
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	case 8:
 		dcfg |= DC_DCFG_DISP_MODE_8BPP;
 		break;
@@ -526,11 +581,15 @@ void lx_set_palette_reg(struct fb_info *info, unsigned regno,
 	writel(val, par->dc_regs + DC_PAL_DATA);
 }
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 static int lx_blank_mode = FB_BLANK_UNBLANK;
 
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 int lx_blank_display(struct fb_info *info, int blank_mode)
 {
 	struct lxfb_par *par = info->par;
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	u32 dcfg, val;
 
 	if (blank_mode == lx_blank_mode)
@@ -552,35 +611,79 @@ int lx_blank_display(struct fb_info *info, int blank_mode)
 	}
 
 	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
+=======
+	u32 dcfg, fp_pm;
+	int blank, hsync, vsync;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
+=======
+	/* CRT power saving modes. */
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
 		dcfg |= DF_DCFG_DAC_BL_EN;
+=======
+		blank = 0; hsync = 1; vsync = 1;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		break;
 	case FB_BLANK_NORMAL:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
 		dcfg |= DF_DCFG_DAC_BL_EN;
+=======
+		blank = 1; hsync = 1; vsync = 1;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		break;
 	case FB_BLANK_VSYNC_SUSPEND:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_DAC_BL_EN;
 		dcfg &= ~DF_DCFG_VSYNC_EN;
+=======
+		blank = 1; hsync = 1; vsync = 0;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		break;
 	case FB_BLANK_HSYNC_SUSPEND:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_VSYNC_EN | DF_DCFG_DAC_BL_EN;
 		dcfg &= ~DF_DCFG_HSYNC_EN;
+=======
+		blank = 1; hsync = 0; vsync = 1;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		break;
 	case FB_BLANK_POWERDOWN:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		dcfg &= ~DF_DCFG_DAC_BL_EN;
 		dcfg &= ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
+=======
+		blank = 1; hsync = 0; vsync = 0;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		break;
 	default:
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 		writel(0, par->dc_regs + DC_UNLOCK);
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		return -EINVAL;
 	}
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
+=======
+	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
+	dcfg &= ~(DF_DCFG_DAC_BL_EN
+		  | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
+	if (!blank)
+		dcfg |= DF_DCFG_DAC_BL_EN;
+	if (hsync)
+		dcfg |= DF_DCFG_HSYNC_EN;
+	if (vsync)
+		dcfg |= DF_DCFG_VSYNC_EN;
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	writel(dcfg, par->df_regs + DF_DISPLAY_CFG);
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	/* Turn off the engine when we are in power down mode */
 	if (blank_mode == FB_BLANK_POWERDOWN) {
 		val = readl(par->df_regs + DF_MISC) | DF_MISC_DAC_PWRDN;
@@ -633,7 +736,11 @@ static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
 
 	/* Save the palette */
 	writel(0, par->dc_regs + 0x70);
+=======
+	/* Power on/off flat panel */
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	for(i = 0; i < DC_PAL_SIZE; i++)
 		regs->pal[i] = readl(par->dc_regs + 0x74);
 
@@ -842,8 +949,18 @@ static void lx_restore_vp(struct lxfb_par *par, struct geoderegs *regs)
 	else {
 		if (!(val & 0x05))
 			writel(regs->fp.r.pm, par->df_regs + 0x410);
+=======
+	if (par->output & OUTPUT_PANEL) {
+		fp_pm = readl(par->df_regs + DF_FP_PM);
+		if (blank_mode == FB_BLANK_POWERDOWN)
+			fp_pm &= ~DF_FP_PM_P;
+		else
+			fp_pm |= DF_FP_PM_P;
+		writel(fp_pm, par->df_regs + DF_FP_PM);
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	}
 
+<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
 	/* Restore the vp palette */
 
 	writel(0, par->df_regs + 0x38);
@@ -930,5 +1047,7 @@ int lx_powerup(struct fb_info *info)
 	lx_restore_regs(info, &saved_regs);
 
 	lx_power_on = 1;
+=======
+>>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	return 0;
 }

@@ -29,13 +29,13 @@ static struct pmu_battery_dev {
  *********************************************************************/
 
 static int pmu_get_ac_prop(struct power_supply *psy,
-                           enum power_supply_property psp,
-                           union power_supply_propval *val)
+			   enum power_supply_property psp,
+			   union power_supply_propval *val)
 {
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
 		val->intval = (!!(pmu_power_flags & PMU_PWR_AC_PRESENT)) ||
-		              (pmu_battery_count == 0);
+			      (pmu_battery_count == 0);
 		break;
 	default:
 		return -EINVAL;
@@ -79,8 +79,8 @@ static char *pmu_bat_get_model_name(struct pmu_battery_info *pbi)
 }
 
 static int pmu_bat_get_property(struct power_supply *psy,
-                                enum power_supply_property psp,
-                                union power_supply_propval *val)
+				enum power_supply_property psp,
+				union power_supply_propval *val)
 {
 	struct pmu_battery_dev *pbat = to_pmu_battery_dev(psy);
 	struct pmu_battery_info *pbi = pbat->pbi;
@@ -143,7 +143,7 @@ static int __init pmu_bat_init(void)
 	int i;
 
 	bat_pdev = platform_device_register_simple("pmu-battery",
-	                                           0, NULL, 0);
+						   0, NULL, 0);
 	if (IS_ERR(bat_pdev)) {
 		ret = PTR_ERR(bat_pdev);
 		goto pdev_register_failed;
@@ -155,7 +155,7 @@ static int __init pmu_bat_init(void)
 
 	for (i = 0; i < pmu_battery_count; i++) {
 		struct pmu_battery_dev *pbat = kzalloc(sizeof(*pbat),
-		                                       GFP_KERNEL);
+						       GFP_KERNEL);
 		if (!pbat)
 			break;
 
@@ -203,8 +203,6 @@ static void __exit pmu_bat_exit(void)
 	}
 	power_supply_unregister(&pmu_ac);
 	platform_device_unregister(bat_pdev);
-
-	return;
 }
 
 module_init(pmu_bat_init);

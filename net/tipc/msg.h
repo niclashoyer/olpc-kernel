@@ -72,10 +72,8 @@ static inline void msg_set_bits(struct tipc_msg *m, u32 w,
 				u32 pos, u32 mask, u32 val)
 {
 	val = (val & mask) << pos;
-	val = htonl(val);
-	mask = htonl(mask << pos);
-	m->hdr[w] &= ~mask;
-	m->hdr[w] |= val;
+	m->hdr[w] &= ~htonl(mask << pos);
+	m->hdr[w] |= htonl(val);
 }
 
 /*
@@ -663,11 +661,6 @@ static inline u32 msg_remote_node(struct tipc_msg *m)
 static inline void msg_set_remote_node(struct tipc_msg *m, u32 a)
 {
 	msg_set_word(m, msg_hdr_sz(m)/4, a);
-}
-
-static inline int msg_dataoctet(struct tipc_msg *m, u32 pos)
-{
-	return(msg_data(m)[pos + 4] != 0);
 }
 
 static inline void msg_set_dataoctet(struct tipc_msg *m, u32 pos)

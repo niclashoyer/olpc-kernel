@@ -47,8 +47,8 @@ Units
 ~~~~~
 Quoting include/linux/power_supply.h:
 
-  All voltages, currents, charges, energies, time and temperatures in uV,
-  uA, uAh, uWh, seconds and tenths of degree Celsius unless otherwise
+  All voltages, currents, charges, energies, time and temperatures in µV,
+  µA, µAh, µWh, seconds and tenths of degree Celsius unless otherwise
   stated. It's driver's job to convert its raw values to units in which
   this class operates.
 
@@ -58,11 +58,11 @@ Attributes/properties detailed
 
 ~ ~ ~ ~ ~ ~ ~  Charge/Energy/Capacity - how to not confuse  ~ ~ ~ ~ ~ ~ ~
 ~                                                                       ~
-~ Because both "charge" (uAh) and "energy" (uWh) represents "capacity"  ~
+~ Because both "charge" (µAh) and "energy" (µWh) represents "capacity"  ~
 ~ of battery, this class distinguish these terms. Don't mix them!       ~
 ~                                                                       ~
-~ CHARGE_* attributes represents capacity in uAh only.                  ~
-~ ENERGY_* attributes represents capacity in uWh only.                  ~
+~ CHARGE_* attributes represents capacity in µAh only.                  ~
+~ ENERGY_* attributes represents capacity in µWh only.                  ~
 ~ CAPACITY attribute represents capacity in *percents*, from 0 to 100.  ~
 ~                                                                       ~
 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~
@@ -87,6 +87,10 @@ batteries use voltage for very approximated calculation of capacity.
 Battery driver also can use this attribute just to inform userspace
 about maximal and minimal voltage thresholds of a given battery.
 
+VOLTAGE_MAX, VOLTAGE_MIN - same as _DESIGN voltage values except that
+these ones should be used if hardware could only guess (measure and
+retain) the thresholds of a given power supply.
+
 CHARGE_FULL_DESIGN, CHARGE_EMPTY_DESIGN - design charge values, when
 battery considered full/empty.
 
@@ -100,8 +104,6 @@ age)". I.e. these attributes represents real thresholds, not design values.
 ENERGY_FULL, ENERGY_EMPTY - same as above but for energy.
 
 CAPACITY - capacity in percents.
-CAPACITY_LEVEL - capacity level. This corresponds to
-POWER_SUPPLY_CAPACITY_LEVEL_*.
 
 TEMP - temperature of the power supply.
 TEMP_AMBIENT - ambient temperature.

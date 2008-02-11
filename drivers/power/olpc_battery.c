@@ -52,8 +52,8 @@
  *********************************************************************/
 
 static int olpc_ac_get_prop(struct power_supply *psy,
-                            enum power_supply_property psp,
-                            union power_supply_propval *val)
+			    enum power_supply_property psp,
+			    union power_supply_propval *val)
 {
 	int ret = 0;
 	uint8_t status;
@@ -91,8 +91,8 @@ static char bat_serial[17]; /* Ick */
  *		Battery properties
  *********************************************************************/
 static int olpc_bat_get_property(struct power_supply *psy,
-                                 enum power_supply_property psp,
-                                 union power_supply_propval *val)
+				 enum power_supply_property psp,
+				 union power_supply_propval *val)
 {
 	int ret = 0;
 	int16_t ec_word;
@@ -133,6 +133,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 				val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		}
 		break;
+
 	case POWER_SUPPLY_PROP_PRESENT:
 		val->intval = !!(ec_byte & BAT_STAT_PRESENT);
 		break;
@@ -230,14 +231,6 @@ static int olpc_bat_get_property(struct power_supply *psy,
 			return ret;
 		val->intval = ec_byte;
 		break;
-	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:
-		if (ec_byte & BAT_STAT_FULL)
-			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
-		else if (ec_byte & BAT_STAT_LOW)
-			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_LOW;
-		else
-			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
-		break;
 	case POWER_SUPPLY_PROP_TEMP:
 		ret = olpc_ec_cmd(EC_BAT_TEMP, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
@@ -285,7 +278,6 @@ static enum power_supply_property olpc_bat_props[] = {
 	POWER_SUPPLY_PROP_VOLTAGE_AVG,
 	POWER_SUPPLY_PROP_CURRENT_AVG,
 	POWER_SUPPLY_PROP_CAPACITY,
-	POWER_SUPPLY_PROP_CAPACITY_LEVEL,
 	POWER_SUPPLY_PROP_TEMP,
 	POWER_SUPPLY_PROP_TEMP_AMBIENT,
 	POWER_SUPPLY_PROP_ACCUM_CURRENT,
@@ -412,7 +404,6 @@ static void __exit olpc_bat_exit(void)
 	power_supply_unregister(&olpc_bat);
 	power_supply_unregister(&olpc_ac);
 	platform_device_unregister(bat_pdev);
-	return;
 }
 
 module_init(olpc_bat_init);

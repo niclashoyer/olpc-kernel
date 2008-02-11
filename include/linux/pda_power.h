@@ -3,7 +3,7 @@
  * power supplies (AC/USB) connected to main and backup batteries,
  * and optional builtin charger.
  *
- * Copyright 2007 Anton Vorontsov <cbou@mail.ru>
+ * Copyright © 2007 Anton Vorontsov <cbou@mail.ru>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License version 2 as
@@ -26,6 +26,7 @@ struct pda_power_pdata {
 
 	unsigned int wait_for_status; /* msecs, default is 500 */
 	unsigned int wait_for_charger; /* msecs, default is 500 */
+	unsigned int polling_interval; /* msecs, default is 2000 */
 };
 
 #endif /* __PDA_POWER_H__ */

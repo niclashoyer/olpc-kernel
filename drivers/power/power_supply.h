@@ -1,9 +1,9 @@
 /*
  *  Functions private to power supply class
  *
- *  Copyright (c) 2007  Anton Vorontsov <cbou@mail.ru>
- *  Copyright (c) 2004  Szabolcs Gyurko
- *  Copyright (c) 2003  Ian Molton <spyro@f2s.com>
+ *  Copyright © 2007  Anton Vorontsov <cbou@mail.ru>
+ *  Copyright © 2004  Szabolcs Gyurko
+ *  Copyright © 2003  Ian Molton <spyro@f2s.com>
  *
  *  Modified: 2004, Oct     Szabolcs Gyurko
  *
@@ -14,8 +14,7 @@
 
 extern int power_supply_create_attrs(struct power_supply *psy);
 extern void power_supply_remove_attrs(struct power_supply *psy);
-extern int power_supply_uevent(struct device *dev, char **envp, int num_envp,
-                               char *buffer, int buffer_size);
+extern int power_supply_uevent(struct device *dev, struct kobj_uevent_env *env);
 
 #else
 

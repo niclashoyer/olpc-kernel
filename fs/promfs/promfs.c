@@ -109,11 +109,6 @@ static void promfs_destroy_inode(struct inode *inode)
 	kmem_cache_free(promfs_inode_cachep, to_promfs_inode(inode));
 }
 
-static void promfs_read_inode(struct inode *inode)
-{
-	inode->i_mtime = inode->i_atime = inode->i_ctime = CURRENT_TIME;
-}
-
 static int promfs_remount(struct super_block *sb, int *flags, char *data)
 {
 	*flags |= MS_NOATIME;
@@ -123,7 +118,6 @@ static int promfs_remount(struct super_block *sb, int *flags, char *data)
 static struct super_operations promfs_s_ops = {
 	.alloc_inode = promfs_alloc_inode,
 	.destroy_inode = promfs_destroy_inode,
-	.read_inode = promfs_read_inode,
 	.statfs = simple_statfs,
 	.drop_inode = generic_delete_inode,
 	.remount_fs = promfs_remount,
@@ -261,7 +255,7 @@ static struct file_system_type promfs_fs_type = {
 	.kill_sb = kill_litter_super,
 };
 
-static void init_once(void *i, struct kmem_cache *cachep, unsigned long fl)
+static void init_once(struct kmem_cache *cachep, void *i)
 {
 	struct promfs_inode *inode = (struct promfs_inode *) i;
 	inode_init_once(&inode->ino);
@@ -274,7 +268,7 @@ static int __init init_promfs(void)
 	prom_build_devicetree();
 	promfs_inode_cachep = kmem_cache_create("promfs_inode_cache",
 			sizeof(struct promfs_inode), 0,
-			SLAB_RECLAIM_ACCOUNT|SLAB_MEM_SPREAD, init_once, NULL);
+			SLAB_RECLAIM_ACCOUNT|SLAB_MEM_SPREAD, init_once);
 	if (!promfs_inode_cachep)
 		return -ENOMEM;
 

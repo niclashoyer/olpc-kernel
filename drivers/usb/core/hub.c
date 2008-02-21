@@ -613,6 +613,7 @@ static void hub_port_logical_disconnect(struct usb_hub *hub, int port1)
 /* caller has locked the hub device */
 static int hub_pre_reset(struct usb_interface *intf)
 {
+	struct usb_hub *hub = usb_get_intfdata(intf);
 	struct usb_device *hdev = hub->hdev;
 	int i;
 
@@ -621,26 +622,6 @@ static int hub_pre_reset(struct usb_interface *intf)
 		if (hdev->children[i])
 			usb_disconnect(&hdev->children[i]);
 	}
-}
-
-#else
-
-#define USB_PERSIST	0
-
-static inline void mark_children_for_reset_resume(struct usb_hub *hub)
-{ }
-
-#endif	/* CONFIG_USB_PERSIST */
-
-/* caller has locked the hub device */
-static void hub_pre_reset(struct usb_interface *intf)
-{
-	struct usb_hub *hub = usb_get_intfdata(intf);
-
-	/* This routine doesn't run as part of a reset-resume, so it's safe
-	 * to disconnect all the drivers below the hub.
-	 */
-	disconnect_all_children(hub, 0);
 	hub_quiesce(hub);
 	return 0;
 }

@@ -72,9 +72,9 @@ DECLARE_WAIT_QUEUE_HEAD (wait_for_exit);
 # define REG_INS_PTR rip
 # define REG_STACK_PTR rsp
 #elif defined(CONFIG_X86)
-# define REG_FRAME_PTR ebp
-# define REG_INS_PTR eip
-# define REG_STACK_PTR esp
+# define REG_FRAME_PTR bp
+# define REG_INS_PTR ip
+# define REG_STACK_PTR sp
 #else
 # error Sysprof only supports the i386 and x86-64 architectures
 #endif

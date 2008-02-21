@@ -195,7 +195,7 @@ static int pci_olpc_read(unsigned int seg, unsigned int bus,
 
 	/* Use the hardware mechanism for non-simulated devices */
 	if (!SIMULATED(bus, devfn))
-		return pci_conf1_read(seg, bus, devfn, reg, len, value);
+		return pci_direct_conf1.read(seg, bus, devfn, reg, len, value);
 
 	/*
 	 * No device has config registers past 0x70, so we save table space
@@ -253,7 +253,7 @@ static int pci_olpc_write(unsigned int seg, unsigned int bus,
 {
 	/* Use the hardware mechanism for non-simulated devices */
 	if (!SIMULATED(bus, devfn))
-		return pci_conf1_write(seg, bus, devfn, reg, len, value);
+		return pci_direct_conf1.write(seg, bus, devfn, reg, len, value);
 
 	/* XXX we may want to extend this to simulate EHCI power management */
 

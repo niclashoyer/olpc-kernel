@@ -11,6 +11,13 @@
 #include "dev.h"
 #include "wext.h"
 
+static int multicast_ttl_override = 1;
+static int broadcast_ttl_override = 0;
+static int unicast_ttl_override = 0;
+module_param(multicast_ttl_override, int, 0644);
+module_param(broadcast_ttl_override, int, 0644);
+module_param(unicast_ttl_override, int, 0644);
+
 /**
  *  @brief This function converts Tx/Rx rates from IEEE80211_RADIOTAP_RATE
  *  units (500 Kb/s) into Marvell WLAN format (see Table 8 in Section 3.2.1)
@@ -62,6 +69,7 @@ int lbs_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	unsigned long flags;
 	struct lbs_private *priv = dev->priv;
 	struct txpd *txpd;
+	char *tx_data;
 	char *p802x_hdr;
 	uint16_t pkt_len;
 	int ret;
@@ -107,6 +115,7 @@ int lbs_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	lbs_deb_hex(LBS_DEB_TX, "TX Data", skb->data, min_t(unsigned int, skb->len, 100));
 
 	txpd = (void *)priv->tx_pending_buf;
+	tx_data = (void *)&txpd[1];
 	memset(txpd, 0, sizeof(struct txpd));
 
 	p802x_hdr = skb->data;
@@ -132,17 +141,39 @@ int lbs_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 	txpd->tx_packet_length = cpu_to_le16(pkt_len);
 	txpd->tx_packet_location = cpu_to_le32(sizeof(struct txpd));
 
-	if (dev == priv->mesh_dev)
+	if (dev == priv->mesh_dev) {
+		int ttl_override;
+
 		txpd->tx_control |= cpu_to_le32(TxPD_MESH_FRAME);
+
+		if (is_broadcast_ether_addr(txpd->tx_dest_addr_high))
+			ttl_override = broadcast_ttl_override;
+		else if (is_multicast_ether_addr(txpd->tx_dest_addr_high))
+			ttl_override = multicast_ttl_override;
+		else
+			ttl_override = unicast_ttl_override;
+
+		if (ttl_override) {
+			/* Hack: set mesh ttl to 1 for mesh multicasts. If
+			 tx_packet_location has room for the extra three
+			 bytes, the firmware treats it as follows: */
+			tx_data[0] = 0; /* reserved */
+			tx_data[1] = 0; /* reserved */
+			tx_data[2] = 1; /* ttl */
+			tx_data += 3;
+			txpd->tx_packet_location = cpu_to_le32(sizeof(struct txpd) + 3);
+		}
+	}
+			
 
 	lbs_deb_hex(LBS_DEB_TX, "txpd", (u8 *) &txpd, sizeof(struct txpd));
 
-	lbs_deb_hex(LBS_DEB_TX, "Tx Data", (u8 *) p802x_hdr, le16_to_cpu(txpd->tx_packet_length));
+	lbs_deb_hex(LBS_DEB_TX, "Tx Data", (u8 *) p802x_hdr, pkt_len);
 
-	memcpy(&txpd[1], p802x_hdr, le16_to_cpu(txpd->tx_packet_length));
+	memcpy(tx_data, p802x_hdr, pkt_len);
 
 	spin_lock_irqsave(&priv->driver_lock, flags);
-	priv->tx_pending_len = pkt_len + sizeof(struct txpd);
+	priv->tx_pending_len = pkt_len + le32_to_cpu(txpd->tx_packet_location);
 
 	lbs_deb_tx("%s lined up packet\n", __func__);
 

@@ -159,7 +159,7 @@ int lbs_hard_start_xmit(struct sk_buff *skb, struct net_device *dev)
 			 bytes, the firmware treats it as follows: */
 			tx_data[0] = 0; /* reserved */
 			tx_data[1] = 0; /* reserved */
-			tx_data[2] = 1; /* ttl */
+			tx_data[2] = ttl_override; /* ttl */
 			tx_data += 3;
 			txpd->tx_packet_location = cpu_to_le32(sizeof(struct txpd) + 3);
 		}

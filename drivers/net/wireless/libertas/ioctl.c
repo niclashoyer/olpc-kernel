@@ -848,7 +848,10 @@ static int lbs_mesh_ioctl(struct lbs_private * priv, struct iwreq * wrq,
 		/* Convert rate from Mbps -> firmware rate index */
 		if (subcmd == CMD_ACT_MESH_SET_BCAST_RATE)
 			parameter = lbs_data_rate_to_fw_index(parameter);
-
+		if (subcmd == CMD_ACT_MESH_SET_PRB_RSP_RETRY_LIMIT) {
+			if (parameter > 15)
+				return -EINVAL;
+		}
 		if (parameter < 0)
 			return -EINVAL;
 		mesh_access.data[0] = cpu_to_le32(parameter);
@@ -1137,6 +1140,10 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case LBS_SUBCMD_BT_SET_INVERT:
 			ret = lbs_bt_set_invert_ioctl(priv, req);
+			break;
+		case LBS_SUBCMD_MESH_SET_PRB_RSP_RETRY_LIMIT:
+			ret = lbs_mesh_ioctl(priv, wrq, cmd,
+					CMD_ACT_MESH_SET_PRB_RSP_RETRY_LIMIT);
 			break;
 		default:
 			ret = -EOPNOTSUPP;

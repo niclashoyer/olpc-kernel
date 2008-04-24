@@ -366,8 +366,8 @@ void olpc_fixup_wakeup(void)
 	outl(gpio_wakeup[1], base + GPIO_MAP_Y);
 
 	/* Resture the MFGPT MSRs */
-	wrmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
-	wrmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
+	wrmsrl(MSR_MFGPT_IRQ, mfgpt_irq_msr);
+	wrmsrl(MSR_MFGPT_NR, mfgpt_nr_msr);
 
 	for (i=0;i<2;i++) {
 		/* tell the wireless module to restart USB communication */
@@ -406,8 +406,8 @@ void olpc_fixup_sleep(void)
 	}
 
 	/* Save the MFGPT MSRs */
-	rdmsrl(MFGPT_IRQ_MSR, mfgpt_irq_msr);
-	rdmsrl(MFGPT_NR_MSR, mfgpt_nr_msr);
+	rdmsrl(MSR_MFGPT_IRQ, mfgpt_irq_msr);
+	rdmsrl(MSR_MFGPT_NR, mfgpt_nr_msr);
 
 	if (device_may_wakeup(&olpc_powerbutton_dev.dev))
 		olpc_wakeup_mask |= CS5536_PM_PWRBTN;

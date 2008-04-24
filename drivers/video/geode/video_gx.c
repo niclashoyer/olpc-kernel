@@ -16,14 +16,10 @@
 #include <asm/io.h>
 #include <asm/delay.h>
 #include <asm/msr.h>
-#include <asm/olpc.h>
+#include <asm/geode.h>
 
-#include "geodefb.h"
-#include "video_gx.h"
-#include "display_gx.h"
+#include "gxfb.h"
 
-/* This structure is used to store the saved registers during suspend */
-static struct geoderegs gx_saved_regs;
 
 /*
  * Tables of register settings for various DOTCLKs.
@@ -62,7 +58,7 @@ static const struct gx_pll_entry gx_pll_table_48MHz[] = {
 	{ 13888, POSTDIV3,	    0x000007E1 },	/*  72.0000 */
 	{ 13426, PREMULT2,	    0x00000F4A },	/*  74.4810 */
 	{ 13333, 0,		    0x00000052 },	/*  75.0000 */
-	{ 12698, 0,		    0x00000056 },       /*  78.7500 */
+	{ 12698, 0,		    0x00000056 },	/*  78.7500 */
 	{ 12500, POSTDIV3|PREMULT2, 0x00000709 },	/*  80.0000 */
 	{ 11135, PREMULT2,	    0x00000262 },	/*  89.8000 */
 	{ 10582, 0,		    0x000002D2 },	/*  94.5000 */
@@ -123,7 +119,6 @@ static const struct gx_pll_entry gx_pll_table_14MHz[] = {
 
 void gx_set_dclk_frequency(struct fb_info *info)
 {
-	struct geodefb_par *par = info->par;
 	const struct gx_pll_entry *pll_table;
 	int pll_table_len;
 	int i, best_i;
@@ -178,169 +173,121 @@ void gx_set_dclk_frequency(struct fb_info *info)
 	do {
 		rdmsrl(MSR_GLCP_DOTPLL, dotpll);
 	} while (timeout-- && !(dotpll & MSR_GLCP_DOTPLL_LOCK));
-
-	par->curdclk = pll_table[best_i].dotpll_value;
 }
-
-/* Find out the current clock - we will use this information to avoid
-   re-programming it if we don't need to */
-
-unsigned int gx_get_dclk(struct fb_info *info)
-{
-	const struct gx_pll_entry *pll_table;
-	int pll_table_len;
-	u64 dotpll;
-	int i;
-
-	if (cpu_data->x86_mask == 1) {
-		pll_table = gx_pll_table_14MHz;
-		pll_table_len = ARRAY_SIZE(gx_pll_table_14MHz);
-	} else {
-		pll_table = gx_pll_table_48MHz;
-		pll_table_len = ARRAY_SIZE(gx_pll_table_48MHz);
-	}
-
-	rdmsrl(MSR_GLCP_DOTPLL, dotpll);
-
-	for(i = 0; i < pll_table_len; i++) {
-		if (pll_table[i].dotpll_value == (u32) (dotpll >> 32))
-			break;
-	}
-
-	return (i == pll_table_len) ? 0 : pll_table[i].pixclock;
-}
-
-
-#define CMP(val, mask, res) (((val) & (mask)) == (res))
 
 static void
-gx_configure_tft(struct fb_info *info) {
-
-	struct geodefb_par *par = info->par;
-	u32 val, fp = 0, fp1, fp2, sync = 0;
+gx_configure_tft(struct fb_info *info)
+{
+	struct gxfb_par *par = info->par;
+	unsigned long val;
+	unsigned long fp;
 
 	/* Set up the DF pad select MSR */
 
-	rdmsrl(GX_VP_MSR_PAD_SELECT, val);
+	rdmsrl(MSR_GX_MSR_PADSEL, val);
+	val &= ~MSR_GX_MSR_PADSEL_MASK;
+	val |= MSR_GX_MSR_PADSEL_TFT;
+	wrmsrl(MSR_GX_MSR_PADSEL, val);
 
-	if ((val & GX_VP_PAD_SELECT_MASK) != GX_VP_PAD_SELECT_TFT) {
-		val &= ~GX_VP_PAD_SELECT_MASK;
-		val |= GX_VP_PAD_SELECT_TFT;
-		wrmsrl(GX_VP_MSR_PAD_SELECT, val);
-	}
+	/* Turn off the panel */
+
+	fp = read_fp(par, FP_PM);
+	fp &= ~FP_PM_P;
+	write_fp(par, FP_PM, fp);
+
+	/* Set timing 1 */
+
+	fp = read_fp(par, FP_PT1);
+	fp &= FP_PT1_VSIZE_MASK;
+	fp |= info->var.yres << FP_PT1_VSIZE_SHIFT;
+	write_fp(par, FP_PT1, fp);
+
+	/* Timing 2 */
+	/* Set bits that are always on for TFT */
+
+	fp = 0x0F100000;
+
+	/* Configure sync polarity */
 
 	if (!(info->var.sync & FB_SYNC_VERT_HIGH_ACT))
-		sync |= GX_FP_PT2_VSP;
+		fp |= FP_PT2_VSP;
 
 	if (!(info->var.sync & FB_SYNC_HOR_HIGH_ACT))
-		sync |= GX_FP_PT2_HSP;
+		fp |= FP_PT2_HSP;
 
-	/* We only need to turn off the panel if something changed */
-
-	fp1 = readl(par->vid_regs + GX_FP_PT1);
-	fp2 = readl(par->vid_regs + GX_FP_PT2);
-
-	if (!CMP(fp1, GX_FP_PT1_VSIZE_MASK, info->var.yres << GX_FP_PT1_VSIZE_SHIFT) ||
-	    (fp2 != (0x0F100000 | sync))) {
-
-		/* Turn off the panel */
-
-#ifdef NOTUSED
-		/* Do we really need to turn off the panel? */
-		/* Possibly - we have a glitch somewhere */
-
-		fp = readl(par->vid_regs + GX_FP_PM);
-		fp &= ~GX_FP_PM_P;
-		writel(fp, par->vid_regs + GX_FP_PM);
-#endif
-
-		/* Timing 1 */
-		fp1 &= GX_FP_PT1_VSIZE_MASK;
-		fp1 |= info->var.yres << GX_FP_PT1_VSIZE_SHIFT;
-		writel(fp, par->vid_regs + GX_FP_PT1);
-
-		/* Timing 2 */
-		writel(0x0F100000 | sync, par->vid_regs + GX_FP_PT2);
-	}
+	write_fp(par, FP_PT2, fp);
 
 	/*  Set the dither control */
-	if (readl(par->vid_regs + GX_FP_DFC) != 0x70) {
-		writel(0x70, par->vid_regs + GX_FP_DFC);
-	}
+	write_fp(par, FP_DFC, FP_DFC_NFI);
 
-	/* Turn on the panel */
+	/* Enable the FP data and power (in case the BIOS didn't) */
 
-	fp = readl(par->vid_regs + GX_FP_PM);
+	fp = read_vp(par, VP_DCFG);
+	fp |= VP_DCFG_FP_PWR_EN | VP_DCFG_FP_DATA_EN;
+	write_vp(par, VP_DCFG, fp);
 
-	if (!(fp & 0x09))
-		writel(fp | GX_FP_PM_P, par->vid_regs + GX_FP_PM);
+	/* Unblank the panel */
+
+	fp = read_fp(par, FP_PM);
+	fp |= FP_PM_P;
+	write_fp(par, FP_PM, fp);
 }
 
-#define DCFG_DEFAULT_VAL GX_DCFG_CRT_SYNC_SKW_DFLT | GX_DCFG_HSYNC_EN | GX_DCFG_VSYNC_EN | \
-GX_DCFG_CRT_EN | GX_DCFG_DAC_BL_EN
-
-static void gx_configure_display(struct fb_info *info)
+void gx_configure_display(struct fb_info *info)
 {
-	struct geodefb_par *par = info->par;
-	u32 dcfg, misc, sync = 0;
-
-	/* Set up the MISC register */
-	misc = readl(par->vid_regs + GX_MISC);
-
-	/* We leave gamma enabled if it was already enabled.
-	   Although the hardware enables it without setting
-	   up the gamma table, the BIOS or bootloader ought
-	   to have either disabled it or loaded a table by now */
-
-
-
-	if (par->enable_crt) {
-		/* Power up the CRT DACs */
-		if (misc & ( GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN)) {
-			misc &= ~(GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
-			writel(misc, par->vid_regs + GX_MISC);
-		}
-
-		if (!(info->var.sync & FB_SYNC_HOR_HIGH_ACT))
-			sync |= GX_DCFG_CRT_HSYNC_POL;
-
-		if (!(info->var.sync & FB_SYNC_VERT_HIGH_ACT))
-			sync |= GX_DCFG_CRT_VSYNC_POL;
-	}
-	else {
-		/* Turn off the CRT DACs in FP mode - we don't need them */
-		if ((misc & (GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN))) {
-			misc |= (GX_MISC_A_PWRDN | GX_MISC_DAC_PWRDN);
-			writel(misc, par->vid_regs + GX_MISC);
-		}
-	}
+	struct gxfb_par *par = info->par;
+	u32 dcfg, misc;
 
 	/* Write the display configuration */
-	dcfg = readl(par->vid_regs + GX_DCFG);
+	dcfg = read_vp(par, VP_DCFG);
 
-	if (!CMP(dcfg, DCFG_DEFAULT_VAL | GX_DCFG_CRT_HSYNC_POL | GX_DCFG_CRT_VSYNC_POL,
-		 DCFG_DEFAULT_VAL | sync)) {
+	/* Disable hsync and vsync */
+	dcfg &= ~(VP_DCFG_VSYNC_EN | VP_DCFG_HSYNC_EN);
+	write_vp(par, VP_DCFG, dcfg);
 
-		/* Disable hsync and vsync */
-		dcfg &= ~(GX_DCFG_VSYNC_EN | GX_DCFG_HSYNC_EN);
-		writel(dcfg, par->vid_regs + GX_DCFG);
+	/* Clear bits from existing mode. */
+	dcfg &= ~(VP_DCFG_CRT_SYNC_SKW
+		  | VP_DCFG_CRT_HSYNC_POL   | VP_DCFG_CRT_VSYNC_POL
+		  | VP_DCFG_VSYNC_EN        | VP_DCFG_HSYNC_EN);
 
-		/* Clear bits from existing mode. */
-		dcfg &= ~(GX_DCFG_CRT_SYNC_SKW_MASK
-			  | GX_DCFG_CRT_HSYNC_POL   | GX_DCFG_CRT_VSYNC_POL
-			  | GX_DCFG_VSYNC_EN        | GX_DCFG_HSYNC_EN);
+	/* Set default sync skew.  */
+	dcfg |= VP_DCFG_CRT_SYNC_SKW_DEFAULT;
 
-		/* Set default sync skew.  */
-		dcfg |= GX_DCFG_CRT_SYNC_SKW_DFLT;
+	/* Enable hsync and vsync. */
+	dcfg |= VP_DCFG_HSYNC_EN | VP_DCFG_VSYNC_EN;
 
-		/* Enable hsync and vsync. */
-		dcfg |= GX_DCFG_HSYNC_EN | GX_DCFG_VSYNC_EN;
+	misc = read_vp(par, VP_MISC);
 
-		/* Enable the display logic */
-		dcfg |= GX_DCFG_CRT_EN | GX_DCFG_DAC_BL_EN;
+	/* Disable gamma correction */
+	misc |= VP_MISC_GAM_EN;
 
-		writel(dcfg, par->vid_regs + GX_DCFG);
+	if (par->enable_crt) {
+
+		/* Power up the CRT DACs */
+		misc &= ~(VP_MISC_APWRDN | VP_MISC_DACPWRDN);
+		write_vp(par, VP_MISC, misc);
+
+		/* Only change the sync polarities if we are running
+		 * in CRT mode.  The FP polarities will be handled in
+		 * gxfb_configure_tft */
+		if (!(info->var.sync & FB_SYNC_HOR_HIGH_ACT))
+			dcfg |= VP_DCFG_CRT_HSYNC_POL;
+		if (!(info->var.sync & FB_SYNC_VERT_HIGH_ACT))
+			dcfg |= VP_DCFG_CRT_VSYNC_POL;
+	} else {
+		/* Power down the CRT DACs if in FP mode */
+		misc |= (VP_MISC_APWRDN | VP_MISC_DACPWRDN);
+		write_vp(par, VP_MISC, misc);
 	}
+
+	/* Enable the display logic */
+	/* Set up the DACS to blank normally */
+
+	dcfg |= VP_DCFG_CRT_EN | VP_DCFG_DAC_BL_EN;
+
+	/* Enable the external DAC VREF? */
+
+	write_vp(par, VP_DCFG, dcfg);
 
 	/* Set up the flat panel (if it is enabled) */
 
@@ -348,183 +295,55 @@ static void gx_configure_display(struct fb_info *info)
 		gx_configure_tft(info);
 }
 
-int gxfb_powerdown(struct fb_info *info) 
+int gx_blank_display(struct fb_info *info, int blank_mode)
 {
-	struct geodefb_par *par = info->par;
-
-	/* We're already suspended */
-
-	if (par->state != FB_POWER_STATE_ON)
-		return 0;
-
-	/* Save the registers */
-	gx_save_regs(info, &gx_saved_regs);
-
-	/* Shut down the engine */
-
-	writel(gx_saved_regs.vp.r.vcfg & ~0x01, par->vid_regs + GX_VCFG);
-	writel(gx_saved_regs.vp.r.dcfg & ~0x0F, par->vid_regs + GX_DCFG);
-
-	/* Turn off the flat panel unless we are attached to a DCON */
-	if (!olpc_has_dcon())
-		writel(gx_saved_regs.fp.r.pm & ~GX_FP_PM_P, par->vid_regs + GX_FP_PM);
-
-	writel(0x4758, par->dc_regs + DC_UNLOCK);
-
-	writel(gx_saved_regs.dc.r.gcfg & ~0x0F,
-	       par->dc_regs + DC_GENERAL_CFG);
-
-	writel(gx_saved_regs.dc.r.dcfg & ~0x19,
-	       par->dc_regs + DC_DISPLAY_CFG);
-	
-	par->state = FB_POWER_STATE_SUSPEND;
-
-	return 0;
-}
-
-int gxfb_powerup(struct fb_info *info)
-{
-	struct geodefb_par *par = info->par;
-	u32 val;
-
-	if (par->state == FB_POWER_STATE_SUSPEND) {
-
-		writel(gx_saved_regs.dc.r.dcfg,
-		       par->dc_regs + DC_DISPLAY_CFG);
-
-		writel(gx_saved_regs.vp.r.vcfg, par->vid_regs + GX_VCFG);
-		writel(gx_saved_regs.vp.r.dcfg, par->vid_regs + GX_DCFG);
-
-		val = readl(par->vid_regs + GX_FP_PM);
-
-		/* power up the panel if it needs it; we don't always power it down */
-		if (!(val & 0x09)) {
-			writel(gx_saved_regs.fp.r.pm, par->vid_regs + GX_FP_PM);
-			mdelay(64);
-		}
-	}
-
-	/* If the panel is currently on its way up, then wait up to 100ms
-	   for it */
-	
-	if (readl(par->vid_regs + GX_FP_PM) & 0x08) {
-		int i;
-		
-		for(i = 0; i < 10; i++) {
-			if (readl(par->vid_regs + GX_FP_PM) & 0x01)
-				break;
-
-			mdelay(10);
-		}
-
-		if (i == 10) 
-			printk(KERN_ERR "gxfb:  Panel power up timed out\n");
-	}
-
-	if (par->state == FB_POWER_STATE_ON)
-		return 0;
-	
-	switch(par->state) {
-	case FB_POWER_STATE_OFF:
-		gx_restore_regs(info, &gx_saved_regs);
-		break;
-
-	case FB_POWER_STATE_SUSPEND:
-		/* Do this because it will turn on the FIFO which will
-	   	   start the line count */
-		writel(gx_saved_regs.dc.r.gcfg,
-		       par->dc_regs + DC_GENERAL_CFG);
-		writel(0x0, par->dc_regs + DC_UNLOCK);
-		break;
-	}
-
-	par->state = FB_POWER_STATE_ON;
-	return 0;
-}
-
-static int gx_blank_display(struct fb_info *info, int blank_mode)
-{
-	struct geodefb_par *par = info->par;
+	struct gxfb_par *par = info->par;
 	u32 dcfg, fp_pm;
-	int blank, hsync, vsync;
+	int blank, hsync, vsync, crt;
 
 	/* CRT power saving modes. */
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
-		blank = 0; hsync = 1; vsync = 1;
+		blank = 0; hsync = 1; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_NORMAL:
-		blank = 1; hsync = 1; vsync = 1;
+		blank = 1; hsync = 1; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_VSYNC_SUSPEND:
-		blank = 1; hsync = 1; vsync = 0;
+		blank = 1; hsync = 1; vsync = 0; crt = 1;
 		break;
 	case FB_BLANK_HSYNC_SUSPEND:
-		blank = 1; hsync = 0; vsync = 1;
+		blank = 1; hsync = 0; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_POWERDOWN:
-		blank = 1; hsync = 0; vsync = 0;
+		blank = 1; hsync = 0; vsync = 0; crt = 0;
 		break;
 	default:
 		return -EINVAL;
 	}
-
-	dcfg = readl(par->vid_regs + GX_DCFG);
-	dcfg &= ~(GX_DCFG_DAC_BL_EN
-		  | GX_DCFG_HSYNC_EN | GX_DCFG_VSYNC_EN);
+	dcfg = read_vp(par, VP_DCFG);
+	dcfg &= ~(VP_DCFG_DAC_BL_EN | VP_DCFG_HSYNC_EN | VP_DCFG_VSYNC_EN |
+			VP_DCFG_CRT_EN);
 	if (!blank)
-		dcfg |= GX_DCFG_DAC_BL_EN;
+		dcfg |= VP_DCFG_DAC_BL_EN;
 	if (hsync)
-		dcfg |= GX_DCFG_HSYNC_EN;
+		dcfg |= VP_DCFG_HSYNC_EN;
 	if (vsync)
-		dcfg |= GX_DCFG_VSYNC_EN;
-	writel(dcfg, par->vid_regs + GX_DCFG);
+		dcfg |= VP_DCFG_VSYNC_EN;
+	if (crt)
+		dcfg |= VP_DCFG_CRT_EN;
+	write_vp(par, VP_DCFG, dcfg);
 
-	/* Power on/off flat panel */
+	/* Power on/off flat panel. */
 
 	if (par->enable_crt == 0) {
-		fp_pm = readl(par->vid_regs + GX_FP_PM);
+		fp_pm = read_fp(par, FP_PM);
 		if (blank_mode == FB_BLANK_POWERDOWN)
-			fp_pm &= ~GX_FP_PM_P;
+			fp_pm &= ~FP_PM_P;
 		else
-			fp_pm |= GX_FP_PM_P;
-		writel(fp_pm, par->vid_regs + GX_FP_PM);
+			fp_pm |= FP_PM_P;
+		write_fp(par, FP_PM, fp_pm);
 	}
 
 	return 0;
 }
-
-extern struct fb_info *gxfb_info;
-
-/* This function controls the flatpanel power sequencing - this is used
-   by the OLPC power management engine to enable the FP sequencing much
-   earlier in the resume process
-*/
-
-void gxfb_flatpanel_control(int state)
-{
-	struct geodefb_par *par = gxfb_info->par;
-	u32 val, fp = readl(par->vid_regs + GX_FP_PM);
-	val  = fp;
-
-	/* Turn on the panel if it isn't aleady */
-
-	if (state) {
-		if (!(val & 0x01))
-			val |= GX_FP_PM_P;
-	}
-	else {
-		if (!(val & 0x02))
-			val &= ~GX_FP_PM_P;
-	}
-
-	if (val != fp)
-		writel(val, par->vid_regs + GX_FP_PM);
-}
-
-struct geode_vid_ops gx_vid_ops = {
-	.set_dclk	   = gx_set_dclk_frequency,
-	.get_dclk          = gx_get_dclk,
-	.configure_display = gx_configure_display,
-	.blank_display	   = gx_blank_display,
-};

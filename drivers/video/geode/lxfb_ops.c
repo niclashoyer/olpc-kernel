@@ -11,24 +11,12 @@
 #include <linux/kernel.h>
 #include <linux/errno.h>
 #include <linux/fb.h>
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-
-#include <asm/uaccess.h>
-#include <asm/delay.h>
-#include <asm/olpc.h>
-=======
 #include <linux/uaccess.h>
 #include <linux/delay.h>
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+#include <asm/geode.h>
 
 #include "lxfb.h"
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-#define _GEODELX_
-#include "geode_regs.h"
-
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 /* TODO
  * Support panel scaling
  * Add acceleration
@@ -114,16 +102,16 @@ static void lx_set_dotpll(u32 pllval)
 	u32 dotpll_lo, dotpll_hi;
 	int i;
 
-	rdmsr(MSR_LX_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
+	rdmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 
-	if ((dotpll_lo & GLCP_DOTPLL_LOCK) && (dotpll_hi == pllval))
+	if ((dotpll_lo & MSR_GLCP_DOTPLL_LOCK) && (dotpll_hi == pllval))
 		return;
 
 	dotpll_hi = pllval;
-	dotpll_lo &= ~(GLCP_DOTPLL_BYPASS | GLCP_DOTPLL_HALFPIX);
-	dotpll_lo |= GLCP_DOTPLL_RESET;
+	dotpll_lo &= ~(MSR_GLCP_DOTPLL_BYPASS | MSR_GLCP_DOTPLL_HALFPIX);
+	dotpll_lo |= MSR_GLCP_DOTPLL_DOTRESET;
 
-	wrmsr(MSR_LX_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
+	wrmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 
 	/* Wait 100us for the PLL to lock */
 
@@ -131,20 +119,16 @@ static void lx_set_dotpll(u32 pllval)
 
 	/* Now, loop for the lock bit */
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	for(i = 0; i < 1000; i++) {
-=======
 	for (i = 0; i < 1000; i++) {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-		rdmsr(MSR_LX_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
-		if (dotpll_lo & GLCP_DOTPLL_LOCK)
+		rdmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
+		if (dotpll_lo & MSR_GLCP_DOTPLL_LOCK)
 			break;
 	}
 
 	/* Clear the reset bit */
 
-	dotpll_lo &= ~GLCP_DOTPLL_RESET;
-	wrmsr(MSR_LX_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
+	dotpll_lo &= ~MSR_GLCP_DOTPLL_DOTRESET;
+	wrmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 }
 
 /* Set the clock based on the frequency specified by the current mode */
@@ -158,11 +142,7 @@ static void lx_set_clock(struct fb_info *info)
 
 	min = abs(pll_table[0].freq - freq);
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	for(i = 0; i < ARRAY_SIZE(pll_table); i++) {
-=======
 	for (i = 0; i < ARRAY_SIZE(pll_table); i++) {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		diff = abs(pll_table[i].freq - freq);
 		if (diff < min) {
 			min = diff;
@@ -180,80 +160,62 @@ static void lx_graphics_disable(struct fb_info *info)
 
 	/* Note:  This assumes that the video is in a quitet state */
 
-	writel(0, par->df_regs + DF_ALPHA_CONTROL_1);
-	writel(0, par->df_regs + DF_ALPHA_CONTROL_1 + 32);
-	writel(0, par->df_regs + DF_ALPHA_CONTROL_1 + 64);
+	write_vp(par, VP_A1T, 0);
+	write_vp(par, VP_A2T, 0);
+	write_vp(par, VP_A3T, 0);
 
 	/* Turn off the VGA and video enable */
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	val = readl (par->dc_regs + DC_GENERAL_CFG) & ~(DC_GCFG_VGAE | DC_GCFG_VIDE);
-=======
-	val = readl (par->dc_regs + DC_GENERAL_CFG) &
-		~(DC_GCFG_VGAE | DC_GCFG_VIDE);
+	val = read_dc(par, DC_GENERAL_CFG) & ~(DC_GENERAL_CFG_VGAE |
+			DC_GENERAL_CFG_VIDE);
 
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-	writel(val, par->dc_regs + DC_GENERAL_CFG);
+	write_dc(par, DC_GENERAL_CFG, val);
 
-	val = readl(par->df_regs + DF_VIDEO_CFG) & ~DF_VCFG_VID_EN;
-	writel(val, par->df_regs + DF_VIDEO_CFG);
+	val = read_vp(par, VP_VCFG) & ~VP_VCFG_VID_EN;
+	write_vp(par, VP_VCFG, val);
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	writel( DC_IRQ_MASK | DC_VSYNC_IRQ_MASK | DC_IRQ_STATUS | DC_VSYNC_IRQ_STATUS,
-=======
-	writel( DC_IRQ_MASK | DC_VSYNC_IRQ_MASK |
-		DC_IRQ_STATUS | DC_VSYNC_IRQ_STATUS,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-		par->dc_regs + DC_IRQ);
+	write_dc(par, DC_IRQ, DC_IRQ_MASK | DC_IRQ_VIP_VSYNC_LOSS_IRQ_MASK |
+			DC_IRQ_STATUS | DC_IRQ_VIP_VSYNC_IRQ_STATUS);
 
-	val = readl(par->dc_regs + DC_GENLCK_CTRL) & ~DC_GENLCK_ENABLE;
-	writel(val, par->dc_regs + DC_GENLCK_CTRL);
+	val = read_dc(par, DC_GENLK_CTL) & ~DC_GENLK_CTL_GENLK_EN;
+	write_dc(par, DC_GENLK_CTL, val);
 
-	val = readl(par->dc_regs + DC_COLOR_KEY) & ~DC_CLR_KEY_ENABLE;
-	writel(val & ~DC_CLR_KEY_ENABLE, par->dc_regs + DC_COLOR_KEY);
+	val = read_dc(par, DC_CLR_KEY);
+	write_dc(par, DC_CLR_KEY, val & ~DC_CLR_KEY_CLR_KEY_EN);
 
-	/* We don't actually blank the panel, due to the long latency
-	   involved with bringing it back */
+	/* turn off the panel */
+	write_fp(par, FP_PM, read_fp(par, FP_PM) & ~FP_PM_P);
 
-	val = readl(par->df_regs + DF_MISC) | DF_MISC_DAC_PWRDN;
-	writel(val, par->df_regs + DF_MISC);
+	val = read_vp(par, VP_MISC) | VP_MISC_DACPWRDN;
+	write_vp(par, VP_MISC, val);
 
 	/* Turn off the display */
 
-	val = readl(par->df_regs + DF_DISPLAY_CFG);
-	writel(val & ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN |
-		       DF_DCFG_DAC_BL_EN), par->df_regs + DF_DISPLAY_CFG);
+	val = read_vp(par, VP_DCFG);
+	write_vp(par, VP_DCFG, val & ~(VP_DCFG_CRT_EN | VP_DCFG_HSYNC_EN |
+			VP_DCFG_VSYNC_EN | VP_DCFG_DAC_BL_EN));
 
-	gcfg = readl(par->dc_regs + DC_GENERAL_CFG);
-	gcfg &= ~(DC_GCFG_CMPE | DC_GCFG_DECE);
-	writel(gcfg, par->dc_regs + DC_GENERAL_CFG);
+	gcfg = read_dc(par, DC_GENERAL_CFG);
+	gcfg &= ~(DC_GENERAL_CFG_CMPE | DC_GENERAL_CFG_DECE);
+	write_dc(par, DC_GENERAL_CFG, gcfg);
 
 	/* Turn off the TGEN */
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-        val = readl(par->dc_regs + DC_DISPLAY_CFG);
-=======
-	val = readl(par->dc_regs + DC_DISPLAY_CFG);
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-	val &= ~DC_DCFG_TGEN;
-	writel(val, par->dc_regs + DC_DISPLAY_CFG);
+	val = read_dc(par, DC_DISPLAY_CFG);
+	val &= ~DC_DISPLAY_CFG_TGEN;
+	write_dc(par, DC_DISPLAY_CFG, val);
 
 	/* Wait 1000 usecs to ensure that the TGEN is clear */
 	udelay(1000);
 
 	/* Turn off the FIFO loader */
 
-	gcfg &= ~DC_GCFG_DFLE;
-	writel(gcfg, par->dc_regs + DC_GENERAL_CFG);
+	gcfg &= ~DC_GENERAL_CFG_DFLE;
+	write_dc(par, DC_GENERAL_CFG, gcfg);
 
 	/* Lastly, wait for the GP to go idle */
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	while(((val = readl(par->gp_regs + GP_BLT_STATUS)) &
-	       GP_BS_BLT_BUSY) || !(val & GP_BS_CB_EMPTY));
-=======
 
 	do {
-		val = readl(par->gp_regs + GP_BLT_STATUS);
-	} while ((val & GP_BS_BLT_BUSY) || !(val & GP_BS_CB_EMPTY));
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		val = read_gp(par, GP_BLT_STATUS);
+	} while ((val & GP_BLT_STATUS_PB) || !(val & GP_BLT_STATUS_CE));
 }
 
 static void lx_graphics_enable(struct fb_info *info)
@@ -262,130 +224,88 @@ static void lx_graphics_enable(struct fb_info *info)
 	u32 temp, config;
 
 	/* Set the video request register */
-	writel(0, par->df_regs + DF_VIDEO_REQUEST);
+	write_vp(par, VP_VRR, 0);
 
 	/* Set up the polarities */
 
-	config = readl(par->df_regs + DF_DISPLAY_CFG);
+	config = read_vp(par, VP_DCFG);
 
-	config &= ~(DF_DCFG_CRT_SYNC_SKW_MASK | DF_DCFG_PWR_SEQ_DLY_MASK |
-		  DF_DCFG_CRT_HSYNC_POL     | DF_DCFG_CRT_VSYNC_POL);
+	config &= ~(VP_DCFG_CRT_SYNC_SKW | VP_DCFG_PWR_SEQ_DELAY |
+			VP_DCFG_CRT_HSYNC_POL | VP_DCFG_CRT_VSYNC_POL);
 
-	config |= (DF_DCFG_CRT_SYNC_SKW_INIT | DF_DCFG_PWR_SEQ_DLY_INIT  |
-		   DF_DCFG_GV_PAL_BYP);
+	config |= (VP_DCFG_CRT_SYNC_SKW_DEFAULT | VP_DCFG_PWR_SEQ_DELAY_DEFAULT
+			| VP_DCFG_GV_GAM);
 
 	if (info->var.sync & FB_SYNC_HOR_HIGH_ACT)
-		config |= DF_DCFG_CRT_HSYNC_POL;
+		config |= VP_DCFG_CRT_HSYNC_POL;
 
 	if (info->var.sync & FB_SYNC_VERT_HIGH_ACT)
-		config |= DF_DCFG_CRT_VSYNC_POL;
+		config |= VP_DCFG_CRT_VSYNC_POL;
 
 	if (par->output & OUTPUT_PANEL) {
 		u32 msrlo, msrhi;
 
-		writel(DF_DEFAULT_TFT_PMTIM1,
-		       par->df_regs + DF_PANEL_TIM1);
-		writel(DF_DEFAULT_TFT_PMTIM2,
-		       par->df_regs + DF_PANEL_TIM2);
-		writel(DF_DEFAULT_TFT_DITHCTL,
-		       par->df_regs + DF_DITHER_CONTROL);
+		write_fp(par, FP_PT1, 0);
+		write_fp(par, FP_PT2, FP_PT2_SCRC);
+		write_fp(par, FP_DFC, FP_DFC_BC);
 
-		msrlo = DF_DEFAULT_TFT_PAD_SEL_LOW;
-		msrhi = DF_DEFAULT_TFT_PAD_SEL_HIGH;
+		msrlo = MSR_LX_MSR_PADSEL_TFT_SEL_LOW;
+		msrhi = MSR_LX_MSR_PADSEL_TFT_SEL_HIGH;
 
-		wrmsr(MSR_LX_DF_PADSEL, msrlo, msrhi);
+		wrmsr(MSR_LX_MSR_PADSEL, msrlo, msrhi);
 	}
 
 	if (par->output & OUTPUT_CRT) {
-		config |= DF_DCFG_CRT_EN   | DF_DCFG_HSYNC_EN |
-			DF_DCFG_VSYNC_EN | DF_DCFG_DAC_BL_EN;
+		config |= VP_DCFG_CRT_EN | VP_DCFG_HSYNC_EN |
+				VP_DCFG_VSYNC_EN | VP_DCFG_DAC_BL_EN;
 	}
 
-	writel(config, par->df_regs + DF_DISPLAY_CFG);
+	write_vp(par, VP_DCFG, config);
 
 	/* Turn the CRT dacs back on */
 
 	if (par->output & OUTPUT_CRT) {
-		temp = readl(par->df_regs + DF_MISC);
-		temp &= ~(DF_MISC_DAC_PWRDN  | DF_MISC_A_PWRDN);
-		writel(temp, par->df_regs + DF_MISC);
+		temp = read_vp(par, VP_MISC);
+		temp &= ~(VP_MISC_DACPWRDN | VP_MISC_APWRDN);
+		write_vp(par, VP_MISC, temp);
 	}
 
 	/* Turn the panel on (if it isn't already) */
-
-	if (par->output & OUTPUT_PANEL) {
-		temp = readl(par->df_regs + DF_FP_PM);
-
-		if (!(temp & 0x09))
-			writel(temp | DF_FP_PM_P, par->df_regs + DF_FP_PM);
-	}
-
-	temp = readl(par->df_regs + DF_MISC);
-	temp = readl(par->df_regs + DF_DISPLAY_CFG);
+	if (par->output & OUTPUT_PANEL)
+		write_fp(par, FP_PM, read_fp(par, FP_PM) | FP_PM_P);
 }
 
 unsigned int lx_framebuffer_size(void)
 {
 	unsigned int val;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-#ifdef CONFIG_OLPC
-	 if (machine_is_olpc() && !olpc_has_vsa()) {
-		u32 hi,lo;
-		rdmsr(MSR_LX_GLIU0_P2D_RO0, lo, hi);
+	if (!geode_has_vsa2()) {
+		uint32_t hi, lo;
 
-		/* Top page number */
+		/* The number of pages is (PMAX - PMIN)+1 */
+		rdmsr(MSR_GLIU_P2D_RO0, lo, hi);
+
+		/* PMAX */
 		val = ((hi & 0xff) << 12) | ((lo & 0xfff00000) >> 20);
-		val -= (lo & 0x000fffff); /* Subtract bottom page number */
-		val += 1;                 /* Adjust page count */
+		/* PMIN */
+		val -= (lo & 0x000fffff);
+		val += 1;
+
+		/* The page size is 4k */
 		return (val << 12);
 	}
-#endif
 
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	/* The frame buffer size is reported by a VSM in VSA II */
 	/* Virtual Register Class    = 0x02                     */
 	/* VG_MEM_SIZE (1MB units)   = 0x00                     */
 
-	outw(0xFC53, 0xAC1C);
-	outw(0x0200, 0xAC1C);
+	outw(VSA_VR_UNLOCK, VSA_VRC_INDEX);
+	outw(VSA_VR_MEM_SIZE, VSA_VRC_INDEX);
 
-	val = (unsigned int)(inw(0xAC1E)) & 0xFE;
+	val = (unsigned int)(inw(VSA_VRC_DATA)) & 0xFE;
 	return (val << 20);
 }
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-void lx_set_gamma(struct fb_info *info, unsigned int *gamma, int len)
-{
-	int i;
-	struct lxfb_par *par = info->par;
-
-	writel(0, par->df_regs + DF_PAR);
-
-	/* Sequential writes to the data register will increment the
-	   address automatically  */
-
-	for(i = 0; i < len; i++)
-		writel(gamma[i] & 0xFFFFFF, par->df_regs + DF_PDR);
-
-	writel(readl(par->df_regs + DF_MISC) & ~DF_MISC_GAM_BYPASS,
-	       par->df_regs + DF_MISC);
-}
-
-void lx_get_gamma(struct fb_info *info, unsigned int *gamma, int len)
-{
-	int i;
-	struct lxfb_par *par = info->par;
-
-	writel(0, par->df_regs + DF_PAR);
-
-	for(i = 0; i < len;i++)
-		gamma[i] = readl(par->df_regs + DF_PDR);
-}
-
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 void lx_set_mode(struct fb_info *info)
 {
 	struct lxfb_par *par = info->par;
@@ -398,11 +318,7 @@ void lx_set_mode(struct fb_info *info)
 	int vactive, vblankstart, vsyncstart, vsyncend, vblankend, vtotal;
 
 	/* Unlock the DC registers */
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	readl(par->dc_regs + DC_UNLOCK);
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
 
 	lx_graphics_disable(info);
 
@@ -410,111 +326,104 @@ void lx_set_mode(struct fb_info *info)
 
 	/* Set output mode */
 
-	rdmsrl(MSR_LX_DF_GLCONFIG, msrval);
-	msrval &= ~DF_CONFIG_OUTPUT_MASK;
+	rdmsrl(MSR_LX_GLD_MSR_CONFIG, msrval);
+	msrval &= ~MSR_LX_GLD_MSR_CONFIG_FMT;
 
 	if (par->output & OUTPUT_PANEL) {
-		msrval |= DF_OUTPUT_PANEL;
+		msrval |= MSR_LX_GLD_MSR_CONFIG_FMT_FP;
 
 		if (par->output & OUTPUT_CRT)
-			msrval |= DF_SIMULTANEOUS_CRT_AND_FP;
+			msrval |= MSR_LX_GLD_MSR_CONFIG_FPC;
 		else
-			msrval &= ~DF_SIMULTANEOUS_CRT_AND_FP;
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	}
-	else {
-=======
-	} else {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-		msrval |= DF_OUTPUT_CRT;
-	}
+			msrval &= ~MSR_LX_GLD_MSR_CONFIG_FPC;
+	} else
+		msrval |= MSR_LX_GLD_MSR_CONFIG_FMT_CRT;
 
-	wrmsrl(MSR_LX_DF_GLCONFIG, msrval);
+	wrmsrl(MSR_LX_GLD_MSR_CONFIG, msrval);
 
 	/* Clear the various buffers */
 	/* FIXME:  Adjust for panning here */
 
-	writel(0, par->dc_regs + DC_FB_START);
-	writel(0, par->dc_regs + DC_CB_START);
-	writel(0, par->dc_regs + DC_CURSOR_START);
+	write_dc(par, DC_FB_ST_OFFSET, 0);
+	write_dc(par, DC_CB_ST_OFFSET, 0);
+	write_dc(par, DC_CURS_ST_OFFSET, 0);
 
 	/* FIXME: Add support for interlacing */
 	/* FIXME: Add support for scaling */
 
-	val = readl(par->dc_regs + DC_GENLCK_CTRL);
-	val &= ~(DC_GC_ALPHA_FLICK_ENABLE |
-		 DC_GC_FLICKER_FILTER_ENABLE | DC_GC_FLICKER_FILTER_MASK);
+	val = read_dc(par, DC_GENLK_CTL);
+	val &= ~(DC_GENLK_CTL_ALPHA_FLICK_EN | DC_GENLK_CTL_FLICK_EN |
+			DC_GENLK_CTL_FLICK_SEL_MASK);
 
 	/* Default scaling params */
 
-	writel((0x4000 << 16) | 0x4000, par->dc_regs + DC_GFX_SCALE);
-	writel(0, par->dc_regs + DC_IRQ_FILT_CTL);
-	writel(val, par->dc_regs + DC_GENLCK_CTRL);
+	write_dc(par, DC_GFX_SCALE, (0x4000 << 16) | 0x4000);
+	write_dc(par, DC_IRQ_FILT_CTL, 0);
+	write_dc(par, DC_GENLK_CTL, val);
 
 	/* FIXME:  Support compression */
 
 	if (info->fix.line_length > 4096)
-		dv = DC_DV_LINE_SIZE_8192;
+		dv = DC_DV_CTL_DV_LINE_SIZE_8K;
 	else if (info->fix.line_length > 2048)
-		dv = DC_DV_LINE_SIZE_4096;
+		dv = DC_DV_CTL_DV_LINE_SIZE_4K;
 	else if (info->fix.line_length > 1024)
-		dv = DC_DV_LINE_SIZE_2048;
+		dv = DC_DV_CTL_DV_LINE_SIZE_2K;
 	else
-		dv = DC_DV_LINE_SIZE_1024;
+		dv = DC_DV_CTL_DV_LINE_SIZE_1K;
 
 	max = info->fix.line_length * info->var.yres;
 	max = (max + 0x3FF) & 0xFFFFFC00;
 
-	writel(max | DC_DV_TOP_ENABLE, par->dc_regs + DC_DV_TOP);
+	write_dc(par, DC_DV_TOP, max | DC_DV_TOP_DV_TOP_EN);
 
-	val = readl(par->dc_regs + DC_DV_CTL) & ~DC_DV_LINE_SIZE_MASK;
-	writel(val | dv, par->dc_regs + DC_DV_CTL);
+	val = read_dc(par, DC_DV_CTL) & ~DC_DV_CTL_DV_LINE_SIZE;
+	write_dc(par, DC_DV_CTL, val | dv);
 
 	size = info->var.xres * (info->var.bits_per_pixel >> 3);
 
-	writel(info->fix.line_length >> 3, par->dc_regs + DC_GRAPHICS_PITCH);
-	writel((size + 7) >> 3, par->dc_regs + DC_LINE_SIZE);
+	write_dc(par, DC_GFX_PITCH, info->fix.line_length >> 3);
+	write_dc(par, DC_LINE_SIZE, (size + 7) >> 3);
 
 	/* Set default watermark values */
 
-	rdmsrl(MSR_LX_DC_SPARE, msrval);
+	rdmsrl(MSR_LX_SPARE_MSR, msrval);
 
-	msrval &= ~(DC_SPARE_DISABLE_CFIFO_HGO | DC_SPARE_VFIFO_ARB_SELECT |
-		    DC_SPARE_LOAD_WM_LPEN_MASK | DC_SPARE_WM_LPEN_OVRD |
-		    DC_SPARE_DISABLE_INIT_VID_PRI | DC_SPARE_DISABLE_VFIFO_WM);
-	msrval |= DC_SPARE_DISABLE_VFIFO_WM | DC_SPARE_DISABLE_INIT_VID_PRI;
-	wrmsrl(MSR_LX_DC_SPARE, msrval);
+	msrval &= ~(MSR_LX_SPARE_MSR_DIS_CFIFO_HGO
+			| MSR_LX_SPARE_MSR_VFIFO_ARB_SEL
+			| MSR_LX_SPARE_MSR_LOAD_WM_LPEN_M
+			| MSR_LX_SPARE_MSR_WM_LPEN_OVRD);
+	msrval |= MSR_LX_SPARE_MSR_DIS_VIFO_WM |
+			MSR_LX_SPARE_MSR_DIS_INIT_V_PRI;
+	wrmsrl(MSR_LX_SPARE_MSR, msrval);
 
-	gcfg = DC_GCFG_DFLE;   /* Display fifo enable */
-	gcfg |= 0xB600;         /* Set default priority */
-	gcfg |= DC_GCFG_FDTY;  /* Set the frame dirty mode */
+	gcfg = DC_GENERAL_CFG_DFLE;   /* Display fifo enable */
+	gcfg |= (0x6 << DC_GENERAL_CFG_DFHPSL_SHIFT) | /* default priority */
+			(0xb << DC_GENERAL_CFG_DFHPEL_SHIFT);
+	gcfg |= DC_GENERAL_CFG_FDTY;  /* Set the frame dirty mode */
 
-	dcfg  = DC_DCFG_VDEN;  /* Enable video data */
-	dcfg |= DC_DCFG_GDEN;  /* Enable graphics */
-	dcfg |= DC_DCFG_TGEN;  /* Turn on the timing generator */
-	dcfg |= DC_DCFG_TRUP;  /* Update timings immediately */
-	dcfg |= DC_DCFG_PALB;  /* Palette bypass in > 8 bpp modes */
-	dcfg |= DC_DCFG_VISL;
-	dcfg |= DC_DCFG_DCEN;  /* Always center the display */
+	dcfg  = DC_DISPLAY_CFG_VDEN;  /* Enable video data */
+	dcfg |= DC_DISPLAY_CFG_GDEN;  /* Enable graphics */
+	dcfg |= DC_DISPLAY_CFG_TGEN;  /* Turn on the timing generator */
+	dcfg |= DC_DISPLAY_CFG_TRUP;  /* Update timings immediately */
+	dcfg |= DC_DISPLAY_CFG_PALB;  /* Palette bypass in > 8 bpp modes */
+	dcfg |= DC_DISPLAY_CFG_VISL;
+	dcfg |= DC_DISPLAY_CFG_DCEN;  /* Always center the display */
 
 	/* Set the current BPP mode */
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	switch(info->var.bits_per_pixel) {
-=======
 	switch (info->var.bits_per_pixel) {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	case 8:
-		dcfg |= DC_DCFG_DISP_MODE_8BPP;
+		dcfg |= DC_DISPLAY_CFG_DISP_MODE_8BPP;
 		break;
 
 	case 16:
-		dcfg |= DC_DCFG_DISP_MODE_16BPP | DC_DCFG_16BPP;
+		dcfg |= DC_DISPLAY_CFG_DISP_MODE_16BPP;
 		break;
 
 	case 32:
 	case 24:
-		dcfg |= DC_DCFG_DISP_MODE_24BPP;
+		dcfg |= DC_DISPLAY_CFG_DISP_MODE_24BPP;
 		break;
 	}
 
@@ -534,35 +443,31 @@ void lx_set_mode(struct fb_info *info)
 	vblankend = vsyncend + info->var.upper_margin;
 	vtotal = vblankend;
 
-	writel((hactive - 1) | ((htotal - 1) << 16),
-	       par->dc_regs + DC_H_ACTIVE_TIMING);
-	writel((hblankstart - 1) | ((hblankend - 1) << 16),
-	       par->dc_regs + DC_H_BLANK_TIMING);
-	writel((hsyncstart - 1) | ((hsyncend - 1) << 16),
-	       par->dc_regs + DC_H_SYNC_TIMING);
+	write_dc(par, DC_H_ACTIVE_TIMING, (hactive - 1) | ((htotal - 1) << 16));
+	write_dc(par, DC_H_BLANK_TIMING,
+			(hblankstart - 1) | ((hblankend - 1) << 16));
+	write_dc(par, DC_H_SYNC_TIMING,
+			(hsyncstart - 1) | ((hsyncend - 1) << 16));
 
-	writel((vactive - 1) | ((vtotal - 1) << 16),
-	       par->dc_regs + DC_V_ACTIVE_TIMING);
+	write_dc(par, DC_V_ACTIVE_TIMING, (vactive - 1) | ((vtotal - 1) << 16));
+	write_dc(par, DC_V_BLANK_TIMING,
+			(vblankstart - 1) | ((vblankend - 1) << 16));
+	write_dc(par, DC_V_SYNC_TIMING,
+			(vsyncstart - 1) | ((vsyncend - 1) << 16));
 
-	writel((vblankstart - 1) | ((vblankend - 1) << 16),
-	       par->dc_regs + DC_V_BLANK_TIMING);
-
-	writel((vsyncstart - 1)  | ((vsyncend - 1) << 16),
-	       par->dc_regs + DC_V_SYNC_TIMING);
-
-	writel( (info->var.xres - 1) << 16 | (info->var.yres - 1),
-		par->dc_regs + DC_FB_ACTIVE);
+	write_dc(par, DC_FB_ACTIVE,
+			(info->var.xres - 1) << 16 | (info->var.yres - 1));
 
 	/* And re-enable the graphics output */
 	lx_graphics_enable(info);
 
 	/* Write the two main configuration registers */
-	writel(dcfg, par->dc_regs + DC_DISPLAY_CFG);
-	writel(0, par->dc_regs + DC_ARB_CFG);
-	writel(gcfg, par->dc_regs + DC_GENERAL_CFG);
+	write_dc(par, DC_DISPLAY_CFG, dcfg);
+	write_dc(par, DC_ARB_CFG, 0);
+	write_dc(par, DC_GENERAL_CFG, gcfg);
 
 	/* Lock the DC registers */
-	writel(0, par->dc_regs + DC_UNLOCK);
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_LOCK);
 }
 
 void lx_set_palette_reg(struct fb_info *info, unsigned regno,
@@ -577,477 +482,310 @@ void lx_set_palette_reg(struct fb_info *info, unsigned regno,
 	val |= (green)      & 0x00ff00;
 	val |= (blue  >> 8) & 0x0000ff;
 
-	writel(regno, par->dc_regs + DC_PAL_ADDRESS);
-	writel(val, par->dc_regs + DC_PAL_DATA);
+	write_dc(par, DC_PAL_ADDRESS, regno);
+	write_dc(par, DC_PAL_DATA, val);
 }
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-static int lx_blank_mode = FB_BLANK_UNBLANK;
-
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 int lx_blank_display(struct fb_info *info, int blank_mode)
 {
 	struct lxfb_par *par = info->par;
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	u32 dcfg, val;
-
-	if (blank_mode == lx_blank_mode)
-		return 0;
-
-	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
-
-	if (lx_blank_mode == FB_BLANK_POWERDOWN) {
-		val = readl(par->df_regs + DF_FP_PM);
-		writel(val | DF_FP_PM_P, par->df_regs + DF_FP_PM);
-		val = readl(par->df_regs + DF_MISC) & ~DF_MISC_DAC_PWRDN;
-		writel(val, par->df_regs + DF_MISC);
-
-		val = readl(par->dc_regs + DC_GENERAL_CFG) | DC_GCFG_DFLE;
-		writel(val, par->dc_regs + DC_GENERAL_CFG);
-
-		val = readl(par->dc_regs + DC_DISPLAY_CFG) | DC_DCFG_TGEN;
-		writel(val, par->dc_regs + DC_DISPLAY_CFG);
-	}
-
-	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
-=======
 	u32 dcfg, fp_pm;
-	int blank, hsync, vsync;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+	int blank, hsync, vsync, crt;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-=======
 	/* CRT power saving modes. */
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 	switch (blank_mode) {
 	case FB_BLANK_UNBLANK:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
-		dcfg |= DF_DCFG_DAC_BL_EN;
-=======
-		blank = 0; hsync = 1; vsync = 1;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		blank = 0; hsync = 1; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_NORMAL:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN;
-		dcfg |= DF_DCFG_DAC_BL_EN;
-=======
-		blank = 1; hsync = 1; vsync = 1;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		blank = 1; hsync = 1; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_VSYNC_SUSPEND:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_DAC_BL_EN;
-		dcfg &= ~DF_DCFG_VSYNC_EN;
-=======
-		blank = 1; hsync = 1; vsync = 0;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		blank = 1; hsync = 1; vsync = 0; crt = 1;
 		break;
 	case FB_BLANK_HSYNC_SUSPEND:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		dcfg |= DF_DCFG_CRT_EN | DF_DCFG_VSYNC_EN | DF_DCFG_DAC_BL_EN;
-		dcfg &= ~DF_DCFG_HSYNC_EN;
-=======
-		blank = 1; hsync = 0; vsync = 1;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		blank = 1; hsync = 0; vsync = 1; crt = 1;
 		break;
 	case FB_BLANK_POWERDOWN:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		dcfg &= ~DF_DCFG_DAC_BL_EN;
-		dcfg &= ~(DF_DCFG_CRT_EN | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
-=======
-		blank = 1; hsync = 0; vsync = 0;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+		blank = 1; hsync = 0; vsync = 0; crt = 0;
 		break;
 	default:
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-		writel(0, par->dc_regs + DC_UNLOCK);
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
 		return -EINVAL;
 	}
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-=======
-	dcfg = readl(par->df_regs + DF_DISPLAY_CFG);
-	dcfg &= ~(DF_DCFG_DAC_BL_EN
-		  | DF_DCFG_HSYNC_EN | DF_DCFG_VSYNC_EN);
+	dcfg = read_vp(par, VP_DCFG);
+	dcfg &= ~(VP_DCFG_DAC_BL_EN | VP_DCFG_HSYNC_EN | VP_DCFG_VSYNC_EN |
+			VP_DCFG_CRT_EN);
 	if (!blank)
-		dcfg |= DF_DCFG_DAC_BL_EN;
+		dcfg |= VP_DCFG_DAC_BL_EN;
 	if (hsync)
-		dcfg |= DF_DCFG_HSYNC_EN;
+		dcfg |= VP_DCFG_HSYNC_EN;
 	if (vsync)
-		dcfg |= DF_DCFG_VSYNC_EN;
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-	writel(dcfg, par->df_regs + DF_DISPLAY_CFG);
+		dcfg |= VP_DCFG_VSYNC_EN;
+	if (crt)
+		dcfg |= VP_DCFG_CRT_EN;
+	write_vp(par, VP_DCFG, dcfg);
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	/* Turn off the engine when we are in power down mode */
-	if (blank_mode == FB_BLANK_POWERDOWN) {
-		val = readl(par->df_regs + DF_MISC) | DF_MISC_DAC_PWRDN;
-		writel(val, par->df_regs + DF_MISC);
+	/* Power on/off flat panel */
 
-		val = readl(par->dc_regs + DC_DISPLAY_CFG);
-		val &= ~DC_DCFG_TGEN;
-		writel(val, par->dc_regs + DC_DISPLAY_CFG);
-
-		udelay(1000);
-
-		val = readl(par->dc_regs + DC_GENERAL_CFG) & ~DC_GCFG_DFLE;
-		writel(val, par->dc_regs + DC_GENERAL_CFG);
-
-		val = readl(par->df_regs + DF_FP_PM);
-		writel(val & ~DF_FP_PM_P, par->df_regs + DF_FP_PM);
+	if (par->output & OUTPUT_PANEL) {
+		fp_pm = read_fp(par, FP_PM);
+		if (blank_mode == FB_BLANK_POWERDOWN)
+			fp_pm &= ~FP_PM_P;
+		else
+			fp_pm |= FP_PM_P;
+		write_fp(par, FP_PM, fp_pm);
 	}
 
-	writel(0, par->dc_regs + DC_UNLOCK);
-
-	lx_blank_mode = blank_mode;
 	return 0;
 }
 
-static struct geoderegs saved_regs;
+#ifdef CONFIG_PM
 
-static void lx_save_regs(struct fb_info *info, struct geoderegs *regs)
+static void lx_save_regs(struct lxfb_par *par)
 {
-	struct lxfb_par *par = info->par;
-	int i;
-	u32 filt;
-
-	/* Wait for the command buffer to empty */
-	while(!(readl(par->gp_regs + 0x44) & (1 << 4)));
-
-	/* Unlock the DC */
-	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
-
-	rdmsrl(MSR_LX_DF_PADSEL, regs->msr.padsel);
-	rdmsrl(MSR_LX_GLCP_DOTPLL, regs->msr.dotpll);
-	rdmsrl(MSR_LX_DF_GLCONFIG, regs->msr.dfglcfg);
-	rdmsrl(MSR_LX_DC_SPARE, regs->msr.dcspare);
-
-	writel(0x4758, par->dc_regs + 0x00);
-
-	memcpy(regs->gp.b, par->gp_regs, GP_REG_SIZE);
-	memcpy(regs->dc.b, par->dc_regs, DC_REG_SIZE);
-	memcpy(regs->vp.b, par->df_regs, VP_REG_SIZE);
-	memcpy(regs->fp.b, par->df_regs + VP_FP_START, FP_REG_SIZE);
-
-	/* Save the palette */
-	writel(0, par->dc_regs + 0x70);
-=======
-	/* Power on/off flat panel */
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	for(i = 0; i < DC_PAL_SIZE; i++)
-		regs->pal[i] = readl(par->dc_regs + 0x74);
-
-	/* save the filter coefficients */
-
-	filt = readl(par->dc_regs + 0x94);
-	filt |= DC_IRQFILT_H_FILT_SEL;
-
-	for(i = 0; i < DC_HFILT_SIZE; i++) {
-		writel((filt & 0xFFFFFF00) | i, par->dc_regs + 0x94);
-		regs->hcoeff[i << 1] = readl(par->dc_regs + 0x98);
-		regs->hcoeff[(i << 1) + 1] = readl(par->dc_regs + 0x9c);
-	}
-
-	filt &= ~DC_IRQFILT_H_FILT_SEL;
-
-	for(i = 0; i < DC_VFILT_SIZE; i++) {
-		writel((filt & 0xFFFFFF00) | i, par->dc_regs + 0x94);
-		regs->vcoeff[i] = readl(par->dc_regs + 0x98);
-	}
-
-	/* Save the vg filter coefficients */
-	for(i = 0; i < VP_COEFF_COUNT; i++)
-		regs->vp_coeff[i] =
-			readl(par->df_regs + 0x1000 + (i << 2));
-
-	/* Save the VP gamma */
-
-	writel(0, par->df_regs + 0x38);
-
-	for(i = 0; i <= 0xFF; i++)
-		regs->gamma[i] = readl(par->df_regs + 0x40);
-}
-
-static void lx_restore_dc(struct lxfb_par *par, struct geoderegs *regs)
-{
-	u32 filt;
+	uint32_t filt;
 	int i;
 
-	/* Unlock the registers */
-	writel(DC_UNLOCK_CODE, par->dc_regs + 0x00);
+	/* wait for the BLT engine to stop being busy */
+	do {
+		i = read_gp(par, GP_BLT_STATUS);
+	} while ((i & GP_BLT_STATUS_PB) || !(i & GP_BLT_STATUS_CE));
 
-	/* Restore the framebuffer offset */
-	writel(regs->dc.r.gliu0_mem_offset, par->dc_regs + 0x84);
+	/* save MSRs */
+	rdmsrl(MSR_LX_MSR_PADSEL, par->msr.padsel);
+	rdmsrl(MSR_GLCP_DOTPLL, par->msr.dotpll);
+	rdmsrl(MSR_LX_GLD_MSR_CONFIG, par->msr.dfglcfg);
+	rdmsrl(MSR_LX_SPARE_MSR, par->msr.dcspare);
 
-	/* Blank the configuration registers while we restore */
-	writel(0, par->dc_regs + 0x04);
-	writel(0, par->dc_regs + 0x08);
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
 
-	/* Restore the bulk of the registers */
+	/* save registers */
+	memcpy(par->gp, par->gp_regs, sizeof(par->gp));
+	memcpy(par->dc, par->dc_regs, sizeof(par->dc));
+	memcpy(par->vp, par->vp_regs, sizeof(par->vp));
+	memcpy(par->fp, par->vp_regs + VP_FP_START, sizeof(par->fp));
 
-	writel(regs->dc.r.arb, par->dc_regs + 0x0C);
-	writel(regs->dc.r.fb_st_offset, par->dc_regs + 0x10);
-	writel(regs->dc.r.cb_st_offset, par->dc_regs + 0x14);
-	writel(regs->dc.r.curs_st_offset, par->dc_regs + 0x18);
+	/* save the palette */
+	write_dc(par, DC_PAL_ADDRESS, 0);
+	for (i = 0; i < ARRAY_SIZE(par->pal); i++)
+		par->pal[i] = read_dc(par, DC_PAL_DATA);
 
-	/* skip 0x1c */
-
-	writel(regs->dc.r.vid_y_st_offset, par->dc_regs + 0x20);
-	writel(regs->dc.r.vid_u_st_offset, par->dc_regs + 0x24);
-	writel(regs->dc.r.vid_v_st_offset, par->dc_regs + 0x28);
-
-	writel(regs->dc.r.dctop, par->dc_regs + 0x2c);
-	writel(regs->dc.r.line_size, par->dc_regs + 0x30);
-	writel(regs->dc.r.gfx_pitch, par->dc_regs + 0x34);
-	writel(regs->dc.r.vid_yuv_pitch, par->dc_regs + 0x38);
-	writel(regs->dc.r.h_active_timing, par->dc_regs + 0x40);
-	writel(regs->dc.r.h_blank_timing, par->dc_regs + 0x44);
-	writel(regs->dc.r.h_sync_timing, par->dc_regs + 0x48);
-	writel(regs->dc.r.v_active_timing, par->dc_regs + 0x50);
-	writel(regs->dc.r.v_blank_timing, par->dc_regs + 0x54);
-	writel(regs->dc.r.v_sync_timing, par->dc_regs + 0x58);
-	writel(regs->dc.r.fbactive, par->dc_regs + 0x5c);
-	writel(regs->dc.r.dc_cursor_x, par->dc_regs + 0x60);
-	writel(regs->dc.r.dc_cursor_y, par->dc_regs + 0x64);
-
-	/* skip 0x68, 0x6c, 0x70, 0x74, 0x78, 0x7c */
-
-	writel(regs->dc.r.dc_vid_ds_delta, par->dc_regs + 0x80);
-
-	/* 0x84 was written above */
-
-	writel(regs->dc.r.dv_ctl | 0x01, par->dc_regs + 0x88);
-	writel(regs->dc.r.gfx_scale, par->dc_regs + 0x90);
-	writel(regs->dc.r.irq_filt_ctl, par->dc_regs + 0x94);
-
-	/* skip 0x98, 0x9c */
-
-	writel(regs->dc.r.vbi_event_ctl, par->dc_regs + 0xA0);
-	writel(regs->dc.r.vbi_odd_ctl, par->dc_regs + 0xA4);
-	writel(regs->dc.r.vbi_hor, par->dc_regs + 0xA8);
-	writel(regs->dc.r.vbi_ln_odd, par->dc_regs + 0xAC);
-	writel(regs->dc.r.vbi_ln_event, par->dc_regs + 0xB0);
-	writel(regs->dc.r.vbi_pitch, par->dc_regs + 0xB4);
-	writel(regs->dc.r.clr_key, par->dc_regs + 0xB8);
-	writel(regs->dc.r.clr_key_mask, par->dc_regs + 0xBC);
-	writel(regs->dc.r.clr_key_x, par->dc_regs + 0xC0);
-	writel(regs->dc.r.clr_key_y, par->dc_regs + 0xC4);
-	writel(regs->dc.r.irq, par->dc_regs + 0xC8);
-	writel(regs->dc.r.genlk_ctrl, par->dc_regs + 0xD4);
-	writel(regs->dc.r.vid_even_y_st_offset, par->dc_regs + 0xD8);
-	writel(regs->dc.r.vid_even_u_st_offset, par->dc_regs + 0xDC);
-	writel(regs->dc.r.vid_even_v_st_offset, par->dc_regs + 0xE0);
-	writel(regs->dc.r.v_active_even_timing, par->dc_regs + 0xE4);
-	writel(regs->dc.r.v_blank_even_timing, par->dc_regs + 0xE8);
-	writel(regs->dc.r.v_sync_even_timing, par->dc_regs + 0xEC);
-
-	/* Restore the palette */
-	writel(0, par->dc_regs + 0x70);
-
-	for(i = 0; i < DC_PAL_SIZE; i++)
-		writel(regs->pal[i], par->dc_regs + 0x74);
-
-	/* Restore the horizontal filter coefficients */
-	filt = readl(par->dc_regs + 0x94);
-	filt |= DC_IRQFILT_H_FILT_SEL;
-
-	for(i = 0; i < DC_HFILT_SIZE; i++) {
-		writel(((filt & 0xFFFFFF00) | i), par->dc_regs + 0x94);
-		writel(regs->hcoeff[i << 1], par->dc_regs + 0x98);
-		writel(regs->hcoeff[(i << 1) + 1], par->dc_regs + 0x9c);
+	/* save the horizontal filter coefficients */
+	filt = par->dc[DC_IRQ_FILT_CTL] | DC_IRQ_FILT_CTL_H_FILT_SEL;
+	for (i = 0; i < ARRAY_SIZE(par->hcoeff); i += 2) {
+		write_dc(par, DC_IRQ_FILT_CTL, (filt & 0xffffff00) | i);
+		par->hcoeff[i] = read_dc(par, DC_FILT_COEFF1);
+		par->hcoeff[i + 1] = read_dc(par, DC_FILT_COEFF2);
 	}
 
-	filt &= ~DC_IRQFILT_H_FILT_SEL;
-
-	for(i = 0; i < DC_VFILT_SIZE; i++) {
-		writel(((filt & 0xFFFFFF00) | i), par->dc_regs + 0x94);
-		writel(regs->vcoeff[i], par->dc_regs + 0x98);
+	/* save the vertical filter coefficients */
+	filt &= ~DC_IRQ_FILT_CTL_H_FILT_SEL;
+	for (i = 0; i < ARRAY_SIZE(par->vcoeff); i++) {
+		write_dc(par, DC_IRQ_FILT_CTL, (filt & 0xffffff00) | i);
+		par->vcoeff[i] = read_dc(par, DC_FILT_COEFF1);
 	}
 
-	/* Turn on the dotpll */
-	lx_set_dotpll((u32) (regs->msr.dotpll >> 32));
-
-	/* Restore MSRs */
-	wrmsrl(MSR_LX_DC_SPARE, regs->msr.dcspare);
-
-	/* Restore the configuration registers */
-
-	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
-	writel(regs->dc.r.gcfg, par->dc_regs + 0x04);
-
-	/* Lock the DC again */
-	writel(0, par->dc_regs + 0x00);
+	/* save video coeff ram */
+	memcpy(par->vp_coeff, par->vp_regs + VP_VCR, sizeof(par->vp_coeff));
 }
 
-static void lx_restore_vp(struct lxfb_par *par, struct geoderegs *regs)
+static void lx_restore_gfx_proc(struct lxfb_par *par)
 {
-	u32 val;
 	int i;
 
-	/* Restore MSRs */
+	/* a bunch of registers require GP_RASTER_MODE to be set first */
+	write_gp(par, GP_RASTER_MODE, par->gp[GP_RASTER_MODE]);
 
-	wrmsrl(MSR_LX_DF_GLCONFIG, regs->msr.dfglcfg);
-	wrmsrl(MSR_LX_DF_PADSEL, regs->msr.padsel);
+	for (i = 0; i < ARRAY_SIZE(par->gp); i++) {
+		switch (i) {
+		case GP_RASTER_MODE:
+		case GP_VECTOR_MODE:
+		case GP_BLT_MODE:
+		case GP_BLT_STATUS:
+		case GP_HST_SRC:
+			/* FIXME: restore LUT data */
+		case GP_LUT_INDEX:
+		case GP_LUT_DATA:
+			/* don't restore these registers */
+			break;
 
-	/* Restore the registers */
-
-	writel((u32) regs->vp.r.vx, par->df_regs + 0x10);
-	writel((u32) regs->vp.r.vy, par->df_regs + 0x18);
-	writel((u32) regs->vp.r.vs, par->df_regs + 0x20);
-	writel((u32) regs->vp.r.vck, par->df_regs + 0x28);
-	writel((u32) regs->vp.r.vcm, par->df_regs + 0x30);
-	/* skip 0x38 and 0x40 */
-	writel((u32) regs->vp.r.slr, par->df_regs + 0x48);
-	writel((u32) regs->vp.r.misc, par->df_regs + 0x50);
-	/* skip 0x58 */
-	writel((u32) regs->vp.r.vys, par->df_regs + 0x60);
-	writel((u32) regs->vp.r.vxs, par->df_regs + 0x68);
-	writel((u32) regs->vp.r.vde, par->df_regs + 0x98);
-	writel((u32) regs->vp.r.cck, par->df_regs + 0xA0);
-	writel((u32) regs->vp.r.ccm, par->df_regs + 0xA8);
-	writel((u32) regs->vp.r.cc1, par->df_regs + 0xB0);
-	writel((u32) regs->vp.r.cc2, par->df_regs + 0xB8);
-	writel((u32) regs->vp.r.a1x, par->df_regs + 0xC0);
-	writel((u32) regs->vp.r.a1y, par->df_regs + 0xC8);
-	writel((u32) regs->vp.r.a1c, par->df_regs + 0xD0);
-	writel((u32) regs->vp.r.a1t, par->df_regs + 0xD8);
-	writel((u32) regs->vp.r.a2x, par->df_regs + 0xE0);
-	writel((u32) regs->vp.r.a2y, par->df_regs + 0xE8);
-	writel((u32) regs->vp.r.a2c, par->df_regs + 0xF0);
-	writel((u32) regs->vp.r.a2t, par->df_regs + 0xF8);
-	writel((u32) regs->vp.r.a3x, par->df_regs + 0x100);
-	writel((u32) regs->vp.r.a3y, par->df_regs + 0x108);
-	writel((u32) regs->vp.r.a3c, par->df_regs + 0x110);
-	writel((u32) regs->vp.r.a3t, par->df_regs + 0x118);
-	writel((u32) regs->vp.r.vrr, par->df_regs + 0x120);
-	writel((u32) regs->vp.r.vye, par->df_regs + 0x138);
-	writel((u32) regs->vp.r.a1ye, par->df_regs + 0x140);
-	writel((u32) regs->vp.r.a2ye, par->df_regs + 0x148);
-	writel((u32) regs->vp.r.a3ye, par->df_regs + 0x150);
-
-	/* Panel */
-
-	writel((u32) regs->fp.r.pt1, par->df_regs + 0x400);
-	writel((u32) regs->fp.r.pt2, par->df_regs + 0x408);
-	writel((u32) regs->fp.r.dfc, par->df_regs + 0x418);
-
-	/* Restore panel power */
-
-	val = readl(par->df_regs + 0x410);
-
-	if (regs->fp.r.pm & (1 << 24)) {
-		if (!(val & 0x09))
-                       writel(regs->fp.r.pm, par->df_regs + 0x410);
+		default:
+			write_gp(par, i, par->gp[i]);
+		}
 	}
-	else {
-		if (!(val & 0x05))
-			writel(regs->fp.r.pm, par->df_regs + 0x410);
-=======
-	if (par->output & OUTPUT_PANEL) {
-		fp_pm = readl(par->df_regs + DF_FP_PM);
-		if (blank_mode == FB_BLANK_POWERDOWN)
-			fp_pm &= ~DF_FP_PM_P;
-		else
-			fp_pm |= DF_FP_PM_P;
-		writel(fp_pm, par->df_regs + DF_FP_PM);
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
-	}
-
-<<<<<<< HEAD:drivers/video/geode/lxfb_ops.c
-	/* Restore the vp palette */
-
-	writel(0, par->df_regs + 0x38);
-
-	for(i = 0; i <= 0xFF; i++)
-		writel((u32) regs->gamma[i], par->df_regs + 0x40);
-
-	/* Restore filter coefficients */
-
-	for(i = 0; i < VP_COEFF_COUNT; i++)
-		writel(regs->vp_coeff[i],
-		       par->df_regs + 0x1000 + (i << 2));
-
-	/* Restore the configuration registers */
-
-	writel((u32) regs->vp.r.dcfg, par->df_regs + 0x08);
-	writel((u32) regs->vp.r.vcfg, par->df_regs + 0x00);
 }
 
-static void lx_restore_gp(struct lxfb_par *par, struct geoderegs *regs)
+static void lx_restore_display_ctlr(struct lxfb_par *par)
 {
-	writel(regs->gp.r.dst_offset, par->gp_regs + 0x00);
-	writel(regs->gp.r.src_offset, par->gp_regs + 0x04);
-	writel(regs->gp.r.stride, par->gp_regs + 0x08);
-	writel(regs->gp.r.wid_height, par->gp_regs + 0x0C);
-	writel(regs->gp.r.src_color_fg, par->gp_regs + 0x10);
-	writel(regs->gp.r.src_color_bg, par->gp_regs + 0x14);
-	writel(regs->gp.r.pat_color_0, par->gp_regs + 0x18);
-	writel(regs->gp.r.pat_color_1, par->gp_regs + 0x1C);
-	writel(regs->gp.r.pat_color_2, par->gp_regs + 0x20);
-	writel(regs->gp.r.pat_color_3, par->gp_regs + 0x24);
-	writel(regs->gp.r.pat_color_4, par->gp_regs + 0x28);
-	writel(regs->gp.r.pat_color_5, par->gp_regs + 0x2C);
-	writel(regs->gp.r.pat_data_0, par->gp_regs + 0x30);
-	writel(regs->gp.r.pat_data_1, par->gp_regs + 0x34);
+	uint32_t filt;
+	int i;
 
-	/* Writing to these registers would cause a blt to happen */
-	/* 0x38, 0x3c, 0x40 */
+	wrmsrl(MSR_LX_SPARE_MSR, par->msr.dcspare);
 
-	/* Status register (0x44) is read only */
+	for (i = 0; i < ARRAY_SIZE(par->dc); i++) {
+		switch (i) {
+		case DC_UNLOCK:
+			/* unlock the DC; runs first */
+			write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
+			break;
 
-	writel(regs->gp.r.hst_src, par->gp_regs + 0x48);
-	writel(regs->gp.r.base_offset, par->gp_regs + 0x4c);
-	writel(regs->gp.r.cmd_top, par->gp_regs + 0x50);
-	writel(regs->gp.r.cmd_bot, par->gp_regs + 0x54);
-	writel(regs->gp.r.cmd_read, par->gp_regs + 0x58);
-	writel(regs->gp.r.cmd_write, par->gp_regs + 0x5C);
-	writel(regs->gp.r.ch3_offset, par->gp_regs + 0x60);
-	writel(regs->gp.r.ch3_mode_str, par->gp_regs + 0x64);
-	writel(regs->gp.r.ch3_width, par->gp_regs + 0x6C);
-	writel(regs->gp.r.ch3_hsrc, par->gp_regs + 0x70);
+		case DC_GENERAL_CFG:
+		case DC_DISPLAY_CFG:
+			/* disable all while restoring */
+			write_dc(par, i, 0);
+			break;
 
-	writel(regs->gp.r.int_cntrl, par->gp_regs + 0x70);
+		case DC_DV_CTL:
+			/* set all ram to dirty */
+			write_dc(par, i, par->dc[i] | DC_DV_CTL_CLEAR_DV_RAM);
+
+		case DC_RSVD_1:
+		case DC_RSVD_2:
+		case DC_RSVD_3:
+		case DC_LINE_CNT:
+		case DC_PAL_ADDRESS:
+		case DC_PAL_DATA:
+		case DC_DFIFO_DIAG:
+		case DC_CFIFO_DIAG:
+		case DC_FILT_COEFF1:
+		case DC_FILT_COEFF2:
+		case DC_RSVD_4:
+		case DC_RSVD_5:
+			/* don't restore these registers */
+			break;
+
+		default:
+			write_dc(par, i, par->dc[i]);
+		}
+	}
+
+	/* restore the palette */
+	write_dc(par, DC_PAL_ADDRESS, 0);
+	for (i = 0; i < ARRAY_SIZE(par->pal); i++)
+		write_dc(par, DC_PAL_DATA, par->pal[i]);
+
+	/* restore the horizontal filter coefficients */
+	filt = par->dc[DC_IRQ_FILT_CTL] | DC_IRQ_FILT_CTL_H_FILT_SEL;
+	for (i = 0; i < ARRAY_SIZE(par->hcoeff); i += 2) {
+		write_dc(par, DC_IRQ_FILT_CTL, (filt & 0xffffff00) | i);
+		write_dc(par, DC_FILT_COEFF1, par->hcoeff[i]);
+		write_dc(par, DC_FILT_COEFF2, par->hcoeff[i + 1]);
+	}
+
+	/* restore the vertical filter coefficients */
+	filt &= ~DC_IRQ_FILT_CTL_H_FILT_SEL;
+	for (i = 0; i < ARRAY_SIZE(par->vcoeff); i++) {
+		write_dc(par, DC_IRQ_FILT_CTL, (filt & 0xffffff00) | i);
+		write_dc(par, DC_FILT_COEFF1, par->vcoeff[i]);
+	}
 }
 
-static void lx_restore_regs(struct fb_info *info, struct geoderegs *regs)
+static void lx_restore_video_proc(struct lxfb_par *par)
+{
+	int i;
+
+	wrmsrl(MSR_LX_GLD_MSR_CONFIG, par->msr.dfglcfg);
+	wrmsrl(MSR_LX_MSR_PADSEL, par->msr.padsel);
+
+	for (i = 0; i < ARRAY_SIZE(par->vp); i++) {
+		switch (i) {
+		case VP_VCFG:
+		case VP_DCFG:
+		case VP_PAR:
+		case VP_PDR:
+		case VP_CCS:
+		case VP_RSVD_0:
+		/* case VP_VDC: */ /* why should this not be restored? */
+		case VP_RSVD_1:
+		case VP_CRC32:
+			/* don't restore these registers */
+			break;
+
+		default:
+			write_vp(par, i, par->vp[i]);
+		}
+	}
+
+	/* restore video coeff ram */
+	memcpy(par->vp_regs + VP_VCR, par->vp_coeff, sizeof(par->vp_coeff));
+}
+
+static void lx_restore_regs(struct lxfb_par *par)
+{
+	int i;
+
+	lx_set_dotpll((u32) (par->msr.dotpll >> 32));
+	lx_restore_gfx_proc(par);
+	lx_restore_display_ctlr(par);
+	lx_restore_video_proc(par);
+
+	/* Flat Panel */
+	for (i = 0; i < ARRAY_SIZE(par->fp); i++) {
+		switch (i) {
+		case FP_PM:
+		case FP_RSVD_0:
+		case FP_RSVD_1:
+		case FP_RSVD_2:
+		case FP_RSVD_3:
+		case FP_RSVD_4:
+			/* don't restore these registers */
+			break;
+
+		default:
+			write_fp(par, i, par->fp[i]);
+		}
+	}
+
+	/* control the panel */
+	if (par->fp[FP_PM] & FP_PM_P) {
+		/* power on the panel if not already power{ed,ing} on */
+		if (!(read_fp(par, FP_PM) &
+				(FP_PM_PANEL_ON|FP_PM_PANEL_PWR_UP)))
+			write_fp(par, FP_PM, par->fp[FP_PM]);
+	} else {
+		/* power down the panel if not already power{ed,ing} down */
+		if (!(read_fp(par, FP_PM) &
+				(FP_PM_PANEL_OFF|FP_PM_PANEL_PWR_DOWN)))
+			write_fp(par, FP_PM, par->fp[FP_PM]);
+	}
+
+	/* turn everything on */
+	write_vp(par, VP_VCFG, par->vp[VP_VCFG]);
+	write_vp(par, VP_DCFG, par->vp[VP_DCFG]);
+	write_dc(par, DC_DISPLAY_CFG, par->dc[DC_DISPLAY_CFG]);
+	/* do this last; it will enable the FIFO load */
+	write_dc(par, DC_GENERAL_CFG, par->dc[DC_GENERAL_CFG]);
+
+	/* lock the door behind us */
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_LOCK);
+}
+
+int lx_powerdown(struct fb_info *info)
 {
 	struct lxfb_par *par = info->par;
 
-	lx_restore_gp(par, regs);
-	lx_restore_vp(par, regs);
-	lx_restore_dc(par, regs);
-}
-
-static int lx_power_on = 1;
-
-int lx_shutdown(struct fb_info *info)
-{
-	if (lx_power_on == 0)
+	if (par->powered_down)
 		return 0;
 
-	lx_save_regs(info, &saved_regs);
+	lx_save_regs(par);
 	lx_graphics_disable(info);
 
-	lx_power_on = 0;
+	par->powered_down = 1;
 	return 0;
 }
 
 int lx_powerup(struct fb_info *info)
 {
-	if (lx_power_on == 1)
+	struct lxfb_par *par = info->par;
+
+	if (!par->powered_down)
 		return 0;
 
-	lx_restore_regs(info, &saved_regs);
+	lx_restore_regs(par);
 
-	lx_power_on = 1;
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_ops.c
+	par->powered_down = 0;
 	return 0;
 }
+
+#endif

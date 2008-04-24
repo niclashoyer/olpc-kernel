@@ -1,272 +1,267 @@
+/*
+ *   Copyright (C) 2007 Advanced Micro Devices, Inc.
+ *   Copyright (C) 2008 Andres Salomon <dilinger@debian.org>
+ *
+ *   This program is free software; you can redistribute it and/or modify it
+ *   under the terms of the GNU General Public License as published by the
+ *   Free Software Foundation; either version 2 of the License, or (at your
+ *   option) any later version.
+ */
 #include <linux/fb.h>
 #include <asm/io.h>
 #include <asm/msr.h>
+#include <asm/geode.h>
+#include <asm/delay.h>
 
-#include "geodefb.h"
-#include "video_gx.h"
+#include "gxfb.h"
 
-void gx_set_dotpll(struct fb_info *info, struct geoderegs *regs)
+#ifdef CONFIG_PM
+
+static void gx_save_regs(struct gxfb_par *par)
 {
-	int timeout = 1000;
+	int i;
 
-	u64 rstpll, dotpll;
-	
-	rdmsrl(MSR_GLCP_SYS_RSTPLL, rstpll);
-	rdmsrl(MSR_GLCP_DOTPLL, dotpll);
-
-	dotpll &= 0x00000000ffffffffull;
-	dotpll |= regs->msr.dotpll & 0xffffffff00000000ull;
-	
-	dotpll |= MSR_GLCP_DOTPLL_DOTRESET;
-	dotpll &= ~MSR_GLCP_DOTPLL_BYPASS;
-	
-	wrmsrl(MSR_GLCP_DOTPLL, dotpll);
-
-	rstpll |= (regs->msr.rstpll & 
-		   ( MSR_GLCP_SYS_RSTPLL_DOTPREDIV2  |
-		     MSR_GLCP_SYS_RSTPLL_DOTPREMULT2 |
-		     MSR_GLCP_SYS_RSTPLL_DOTPOSTDIV3));
-	
-	wrmsrl(MSR_GLCP_SYS_RSTPLL, rstpll);
-	dotpll &= ~(MSR_GLCP_DOTPLL_DOTRESET);
-	wrmsrl(MSR_GLCP_DOTPLL, dotpll);
-
+	/* wait for the BLT engine to stop being busy */
 	do {
-		rdmsrl(MSR_GLCP_DOTPLL, dotpll);
-	} while (timeout-- && !(dotpll & MSR_GLCP_DOTPLL_LOCK));
+		i = read_gp(par, GP_BLT_STATUS);
+	} while (i & (GP_BLT_STATUS_BLT_PENDING | GP_BLT_STATUS_BLT_BUSY));
+
+	/* save MSRs */
+	rdmsrl(MSR_GX_MSR_PADSEL, par->msr.padsel);
+	rdmsrl(MSR_GLCP_DOTPLL, par->msr.dotpll);
+
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
+
+	/* save registers */
+	memcpy(par->gp, par->gp_regs, sizeof(par->gp));
+	memcpy(par->dc, par->dc_regs, sizeof(par->dc));
+	memcpy(par->vp, par->vid_regs, sizeof(par->vp));
+	memcpy(par->fp, par->vid_regs + VP_FP_START, sizeof(par->fp));
+
+	/* save the palette */
+	write_dc(par, DC_PAL_ADDRESS, 0);
+	for (i = 0; i < ARRAY_SIZE(par->pal); i++)
+		par->pal[i] = read_dc(par, DC_PAL_DATA);
 }
 
-/* FIXME: Make sure nothing is read to clear */
-
-void gx_save_regs(struct fb_info *info, struct geoderegs *regs)
+static void gx_set_dotpll(uint32_t dotpll_hi)
 {
-	struct geodefb_par *par = info->par;
+	uint32_t dotpll_lo;
 	int i;
 
-	/* Wait for the BLT engine to stop being busy */
-	while(readl(par->gp_regs + 0x44) & 0x05);
+	rdmsrl(MSR_GLCP_DOTPLL, dotpll_lo);
+	dotpll_lo |= MSR_GLCP_DOTPLL_DOTRESET;
+	dotpll_lo &= ~MSR_GLCP_DOTPLL_BYPASS;
+	wrmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 
-	rdmsrl(GX_VP_MSR_PAD_SELECT, regs->msr.padsel);
-	rdmsrl(MSR_GLCP_DOTPLL, regs->msr.dotpll);
-	rdmsrl(MSR_GLCP_SYS_RSTPLL, regs->msr.rstpll);
+	/* wait for the PLL to lock */
+	for (i = 0; i < 200; i++) {
+		rdmsrl(MSR_GLCP_DOTPLL, dotpll_lo);
+		if (dotpll_lo & MSR_GLCP_DOTPLL_LOCK)
+			break;
+		udelay(1);
+	}
 
-	writel(0x4758, par->dc_regs + 0x00);
-
-	memcpy(regs->gp.b, par->gp_regs, GP_REG_SIZE);
-	memcpy(regs->dc.b, par->dc_regs, DC_REG_SIZE);
-	memcpy(regs->vp.b, par->vid_regs, VP_REG_SIZE);
-	memcpy(regs->fp.b, par->vid_regs + 0x400, FP_REG_SIZE);
-
-	/* Save the palettes */
-	writel(0, par->dc_regs + 0x70);
-
-	for(i = 0; i < DC_PAL_SIZE; i++) 
-		regs->pal[i] = readl(par->dc_regs + 0x74);
-	
-	writel(0, par->vid_regs + 0x38);
-
-	for(i = 0; i < 0xFF; i++)
-		regs->gamma[i] = readl(par->vid_regs + 0x40);       	
+	/* PLL set, unlock */
+	dotpll_lo &= ~MSR_GLCP_DOTPLL_DOTRESET;
+	wrmsr(MSR_GLCP_DOTPLL, dotpll_lo, dotpll_hi);
 }
 
-void gx_restore_regs(struct fb_info *info, struct geoderegs *regs)
+static void gx_restore_gfx_proc(struct gxfb_par *par)
 {
-	struct geodefb_par *par = info->par;
-	u32 val, i;
-
-	/* DOTPLL */
-	gx_set_dotpll(info, regs);
-
-	/* GP */
-
-	writel(regs->gp.r.dst_offset, par->gp_regs + 0x00);
-	writel(regs->gp.r.src_offset, par->gp_regs + 0x04);
-	writel(regs->gp.r.stride, par->gp_regs + 0x08);
-	writel(regs->gp.r.wid_height, par->gp_regs + 0x0C);
-	writel(regs->gp.r.src_color_fg, par->gp_regs + 0x10);
-	writel(regs->gp.r.src_color_bg, par->gp_regs + 0x14);
-	writel(regs->gp.r.pat_color_0, par->gp_regs + 0x18);
-	writel(regs->gp.r.pat_color_1, par->gp_regs + 0x1C);
-	writel(regs->gp.r.pat_color_2, par->gp_regs + 0x20);
-	writel(regs->gp.r.pat_color_3, par->gp_regs + 0x24);
-	writel(regs->gp.r.pat_color_4, par->gp_regs + 0x28);
-	writel(regs->gp.r.pat_color_5, par->gp_regs + 0x2C);
-	writel(regs->gp.r.pat_data_0, par->gp_regs + 0x30);
-	writel(regs->gp.r.pat_data_1, par->gp_regs + 0x34);
-
-	/* Don't write the raster / vector / blt mode regs */
-	/* status register is read only */
-
-	writel(regs->gp.r.hst_src, par->gp_regs + 0x48);
-	writel(regs->gp.r.base_offset, par->gp_regs + 0x4c);
-	
-	/* DC */
-	
-	/* Write the unlock value */
-	writel(0x4758, par->dc_regs + 0x00);
-
-	writel(0, par->dc_regs + 0x70);
-	
-	for(i = 0; i < DC_PAL_SIZE; i++)
-		writel(regs->pal[i], par->dc_regs + 0x74);
-
-	/* Write the gcfg register without the enables */
-	writel(regs->dc.r.gcfg & ~0x0F, par->dc_regs + 0x04);
-	
-	/* Write the vcfg register without the enables */
-	writel(regs->dc.r.dcfg & ~0x19, par->dc_regs + 0x08);
-	
-	/* Write the rest of the active registers */
-
-	writel(regs->dc.r.fb_st_offset, par->dc_regs + 0x10);
-	writel(regs->dc.r.cb_st_offset, par->dc_regs + 0x14);
-	writel(regs->dc.r.curs_st_offset, par->dc_regs + 0x18);
-	writel(regs->dc.r.icon_st_offset, par->dc_regs + 0x1C);
-	writel(regs->dc.r.vid_y_st_offset, par->dc_regs + 0x20);
-	writel(regs->dc.r.vid_u_st_offset, par->dc_regs + 0x24);
-	writel(regs->dc.r.vid_v_st_offset, par->dc_regs + 0x28);
-	writel(regs->dc.r.line_size, par->dc_regs + 0x30);
-	writel(regs->dc.r.gfx_pitch, par->dc_regs + 0x34);
-	writel(regs->dc.r.vid_yuv_pitch, par->dc_regs + 0x38);
-	writel(regs->dc.r.h_active_timing, par->dc_regs + 0x40);
-	writel(regs->dc.r.h_blank_timing, par->dc_regs + 0x44);
-	writel(regs->dc.r.h_sync_timing, par->dc_regs + 0x48);
-	writel(regs->dc.r.v_active_timing, par->dc_regs + 0x50);
-	writel(regs->dc.r.v_blank_timing, par->dc_regs + 0x54);
-	writel(regs->dc.r.v_sync_timing, par->dc_regs + 0x58);
-	writel(regs->dc.r.dc_cursor_x, par->dc_regs + 0x60);
-	writel(regs->dc.r.dc_cursor_y, par->dc_regs + 0x64);
-	writel(regs->dc.r.dc_icon_x, par->dc_regs + 0x68);
-	
-	/* Don't write the line_cnt or diag registers */
-
-	writel(regs->dc.r.dc_vid_ds_delta, par->dc_regs + 0x80);
-	writel(regs->dc.r.gliu0_mem_offset, par->dc_regs + 0x84);
-	writel(regs->dc.r.dv_acc, par->dc_regs + 0x8C);
-	
-	/* VP */
-
-	/* MSR */
-	wrmsrl(GX_VP_MSR_PAD_SELECT, regs->msr.padsel);
-
-	writel(0, par->vid_regs + 0x38);
-	
-	for(i = 0; i < 0xFF; i++)
-		writel((u32) regs->gamma[i], par->vid_regs + 0x40);   
-
-	/* Don't enable video yet */
-	writel((u32) regs->vp.r.vcfg & ~0x01, par->vid_regs + 0x00);
-
-	/* Don't enable the CRT yet */
-	writel((u32) regs->vp.r.dcfg & ~0x0F, par->vid_regs + 0x08);
-
-	/* Write the rest of the VP registers */
-
-	writel((u32) regs->vp.r.vx, par->vid_regs + 0x10);
-	writel((u32) regs->vp.r.vy, par->vid_regs + 0x18);
-	writel((u32) regs->vp.r.vs, par->vid_regs + 0x20);
-	writel((u32) regs->vp.r.vck, par->vid_regs + 0x28);
-	writel((u32) regs->vp.r.vcm, par->vid_regs + 0x30);
-	writel((u32) regs->vp.r.misc, par->vid_regs + 0x50);
-	writel((u32) regs->vp.r.ccs, par->vid_regs + 0x58);
-	writel((u32) regs->vp.r.vdc, par->vid_regs + 0x78);
-	writel((u32) regs->vp.r.vco, par->vid_regs + 0x80);
-	writel((u32) regs->vp.r.crc, par->vid_regs + 0x88);
-	writel((u32) regs->vp.r.vde, par->vid_regs + 0x98);
-	writel((u32) regs->vp.r.cck, par->vid_regs + 0xA0);
-	writel((u32) regs->vp.r.ccm, par->vid_regs + 0xA8);
-	writel((u32) regs->vp.r.cc1, par->vid_regs + 0xB0);
-	writel((u32) regs->vp.r.cc2, par->vid_regs + 0xB8);
-	writel((u32) regs->vp.r.a1x, par->vid_regs + 0xC0);
-	writel((u32) regs->vp.r.a1y, par->vid_regs + 0xC8);
-	writel((u32) regs->vp.r.a1c, par->vid_regs + 0xD0);
-	writel((u32) regs->vp.r.a1t, par->vid_regs + 0xD8);
-	writel((u32) regs->vp.r.a2x, par->vid_regs + 0xE0);
-	writel((u32) regs->vp.r.a2y, par->vid_regs + 0xE8);
-	writel((u32) regs->vp.r.a2c, par->vid_regs + 0xF0);
-	writel((u32) regs->vp.r.a2t, par->vid_regs + 0xF8);
-	writel((u32) regs->vp.r.a3x, par->vid_regs + 0x100);
-	writel((u32) regs->vp.r.a3y, par->vid_regs + 0x108);
-	writel((u32) regs->vp.r.a3c, par->vid_regs + 0x110);
-	writel((u32) regs->vp.r.a3t, par->vid_regs + 0x118);
-	writel((u32) regs->vp.r.vrr, par->vid_regs + 0x120);
-	
-	
-	/* FP registers */
-	
-	writel((u32) regs->fp.r.pt1, par->vid_regs + 0x400);
-	writel((u32) regs->fp.r.pt2, par->vid_regs + 0x408);
-
-	writel((u32) regs->fp.r.dfc, par->vid_regs + 0x418);
-	writel(regs->fp.r.blfsr, par->vid_regs + 0x420);
-	writel(regs->fp.r.rlfsr, par->vid_regs + 0x428);
-	writel(regs->fp.r.fmi, par->vid_regs + 0x430);
-	writel(regs->fp.r.fmd, par->vid_regs + 0x438);
-	writel(regs->fp.r.dca, par->vid_regs + 0x448);
-	writel(regs->fp.r.dmd, par->vid_regs + 0x450);
-	writel(regs->fp.r.crc, par->vid_regs + 0x458);
-	writel(regs->fp.r.fbb, par->vid_regs + 0x460);
-	
-	/* Final enables */
-
-	val = readl(par->vid_regs + 0x410);
-
-	/* Control the panel */
-	if (regs->fp.r.pm & (1 << 24)) {
-
-		if (!(val & 0x09))
-			writel(regs->fp.r.pm, par->vid_regs + 0x410);
-	}
-	else {
-		if (!(val & 0x05))
-			writel(regs->fp.r.pm, par->vid_regs + 0x410);
-	}
-       	
-	/* Turn everything on */
-
-	writel(regs->dc.r.gcfg, par->dc_regs + 0x04);
-	writel((u32) regs->vp.r.vcfg, par->vid_regs + 0x00);
-	writel((u32) regs->vp.r.dcfg, par->vid_regs + 0x08);
-	writel(regs->dc.r.dcfg, par->dc_regs + 0x08);
-}
-
-
-#ifdef DEBUG
-
-void dump_regs(struct fb_info *info, int mode) {
-
-	struct geodefb_par *par = info->par;
-	u32 val;
 	int i;
 
-	if (mode == 0) {
-		for(i = 0; i < GP_REG_SIZE; i += 4) {
-			val = readl(par->gp_regs + i);
+	for (i = 0; i < ARRAY_SIZE(par->gp); i++) {
+		switch (i) {
+		case GP_VECTOR_MODE:
+		case GP_BLT_MODE:
+		case GP_BLT_STATUS:
+		case GP_HST_SRC:
+			/* don't restore these registers */
+			break;
+		default:
+			write_gp(par, i, par->gp[i]);
+		}
+	}
+}
+
+static void gx_restore_display_ctlr(struct gxfb_par *par)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(par->dc); i++) {
+		switch (i) {
+		case DC_UNLOCK:
+			/* unlock the DC; runs first */
+			write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
+			break;
+
+		case DC_GENERAL_CFG:
+			/* write without the enables */
+			write_dc(par, i, par->dc[i] & ~(DC_GENERAL_CFG_VIDE |
+					DC_GENERAL_CFG_ICNE |
+					DC_GENERAL_CFG_CURE |
+					DC_GENERAL_CFG_DFLE));
+			break;
+
+		case DC_DISPLAY_CFG:
+			/* write without the enables */
+			write_dc(par, i, par->dc[i] & ~(DC_DISPLAY_CFG_VDEN |
+					DC_DISPLAY_CFG_GDEN |
+					DC_DISPLAY_CFG_TGEN));
+			break;
+
+		case DC_RSVD_0:
+		case DC_RSVD_1:
+		case DC_RSVD_2:
+		case DC_RSVD_3:
+		case DC_RSVD_4:
+		case DC_LINE_CNT:
+		case DC_PAL_ADDRESS:
+		case DC_PAL_DATA:
+		case DC_DFIFO_DIAG:
+		case DC_CFIFO_DIAG:
+		case DC_RSVD_5:
+			/* don't restore these registers */
+			break;
+		default:
+			write_dc(par, i, par->dc[i]);
 		}
 	}
 
-	if (mode == 1) {
-		writel(0x4758, par->dc_regs + 0x00);
+	/* restore the palette */
+	write_dc(par, DC_PAL_ADDRESS, 0);
+	for (i = 0; i < ARRAY_SIZE(par->pal); i++)
+		write_dc(par, DC_PAL_DATA, par->pal[i]);
+}
 
-		for(i = 0; i < DC_REG_SIZE; i += 4) {
-			val = readl(par->dc_regs + i);
-			printk("DC%x: %x\n", i, val);
+static void gx_restore_video_proc(struct gxfb_par *par)
+{
+	int i;
+
+	wrmsrl(MSR_GX_MSR_PADSEL, par->msr.padsel);
+
+	for (i = 0; i < ARRAY_SIZE(par->vp); i++) {
+		switch (i) {
+		case VP_VCFG:
+			/* don't enable video yet */
+			write_vp(par, i, par->vp[i] & ~VP_VCFG_VID_EN);
+			break;
+
+		case VP_DCFG:
+			/* don't enable CRT yet */
+			write_vp(par, i, par->vp[i] &
+					~(VP_DCFG_DAC_BL_EN | VP_DCFG_VSYNC_EN |
+					VP_DCFG_HSYNC_EN | VP_DCFG_CRT_EN));
+			break;
+
+		case VP_GAR:
+		case VP_GDR:
+		case VP_RSVD_0:
+		case VP_RSVD_1:
+		case VP_RSVD_2:
+		case VP_RSVD_3:
+		case VP_CRC32:
+		case VP_AWT:
+		case VP_VTM:
+			/* don't restore these registers */
+			break;
+		default:
+			write_vp(par, i, par->vp[i]);
 		}
 	}
+}
 
-	if (mode == 2) {
-		for(i = 0; i < VP_REG_SIZE; i += 8) {
-			val = readl(par->vid_regs + i);
-			printk("VP%x: %x\n", i, val);
-		}
+static void gx_restore_regs(struct gxfb_par *par)
+{
+	int i;
+
+	gx_set_dotpll((uint32_t) (par->msr.dotpll >> 32));
+	gx_restore_gfx_proc(par);
+	gx_restore_display_ctlr(par);
+	gx_restore_video_proc(par);
+
+	/* Flat Panel */
+	for (i = 0; i < ARRAY_SIZE(par->fp); i++) {
+		if (i != FP_PM && i != FP_RSVD_0)
+			write_fp(par, i, par->fp[i]);
+	}
+}
+
+static void gx_disable_graphics(struct gxfb_par *par)
+{
+	/* shut down the engine */
+	write_vp(par, VP_VCFG, par->vp[VP_VCFG] & ~VP_VCFG_VID_EN);
+	write_vp(par, VP_DCFG, par->vp[VP_DCFG] & ~(VP_DCFG_DAC_BL_EN |
+			VP_DCFG_VSYNC_EN | VP_DCFG_HSYNC_EN | VP_DCFG_CRT_EN));
+
+	/* turn off the flat panel */
+	write_fp(par, FP_PM, par->fp[FP_PM] & ~FP_PM_P);
+
+
+	/* turn off display */
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
+	write_dc(par, DC_GENERAL_CFG, par->dc[DC_GENERAL_CFG] &
+			~(DC_GENERAL_CFG_VIDE | DC_GENERAL_CFG_ICNE |
+			DC_GENERAL_CFG_CURE | DC_GENERAL_CFG_DFLE));
+	write_dc(par, DC_DISPLAY_CFG, par->dc[DC_DISPLAY_CFG] &
+			~(DC_DISPLAY_CFG_VDEN | DC_DISPLAY_CFG_GDEN |
+			DC_DISPLAY_CFG_TGEN));
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_LOCK);
+}
+
+static void gx_enable_graphics(struct gxfb_par *par)
+{
+	uint32_t fp;
+
+	fp = read_fp(par, FP_PM);
+	if (par->fp[FP_PM] & FP_PM_P) {
+		/* power on the panel if not already power{ed,ing} on */
+		if (!(fp & (FP_PM_PANEL_ON|FP_PM_PANEL_PWR_UP)))
+			write_fp(par, FP_PM, par->fp[FP_PM]);
+	} else {
+		/* power down the panel if not already power{ed,ing} down */
+		if (!(fp & (FP_PM_PANEL_OFF|FP_PM_PANEL_PWR_DOWN)))
+			write_fp(par, FP_PM, par->fp[FP_PM]);
 	}
 
-	if (mode == 3) {
-		for(i = 0; i < FP_REG_SIZE; i += 8) {
-			val = readl(par->vid_regs + 0x400 + i);
-			printk("FP%x: %x\n", i, val);
-		}
-	}
+	/* turn everything on */
+	write_vp(par, VP_VCFG, par->vp[VP_VCFG]);
+	write_vp(par, VP_DCFG, par->vp[VP_DCFG]);
+	write_dc(par, DC_DISPLAY_CFG, par->dc[DC_DISPLAY_CFG]);
+	/* do this last; it will enable the FIFO load */
+	write_dc(par, DC_GENERAL_CFG, par->dc[DC_GENERAL_CFG]);
+
+	/* lock the door behind us */
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_LOCK);
+}
+
+int gx_powerdown(struct fb_info *info)
+{
+	struct gxfb_par *par = info->par;
+
+	if (par->powered_down)
+		return 0;
+
+	gx_save_regs(par);
+	gx_disable_graphics(par);
+
+	par->powered_down = 1;
+	return 0;
+}
+
+int gx_powerup(struct fb_info *info)
+{
+	struct gxfb_par *par = info->par;
+
+	if (!par->powered_down)
+		return 0;
+
+	gx_restore_regs(par);
+	gx_enable_graphics(par);
+
+	par->powered_down  = 0;
+	return 0;
 }
 
 #endif

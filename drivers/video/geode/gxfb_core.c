@@ -28,36 +28,20 @@
 #include <linux/slab.h>
 #include <linux/delay.h>
 #include <linux/fb.h>
+#include <linux/console.h>
+#include <linux/suspend.h>
 #include <linux/init.h>
 #include <linux/pci.h>
-#include <linux/notifier.h>
-#include <linux/vt_kern.h>
-#include <linux/console.h>
-#include <asm/uaccess.h>
-#include <asm/olpc.h>
+#include <asm/geode.h>
 
-#include "geodefb.h"
-#include "display_gx.h"
-#include "video_gx.h"
-
-#define FBIOSGAMMA		_IOW('F', 0x20, void *)
-#define FBIOGGAMMA		_IOW('F', 0x21, void *)
-
-#ifdef DEBUG
-
-#define FBIODUMPGP		_IOW('F', 0x22, void *)
-#define FBIODUMPDC		_IOW('F', 0x23, void *)
-#define FBIODUMPVP		_IOW('F', 0x24, void *)
-#define FBIODUMPFP		_IOW('F', 0x25, void *)
-
-#endif
+#include "gxfb.h"
 
 static char *mode_option;
-static int noclear;
-struct fb_info *gxfb_info;
+static int vram;
+static int vt_switch;
 
 /* Modes relevant to the GX (taken from modedb.c) */
-static const struct fb_videomode gx_modedb[] __initdata = {
+static struct fb_videomode gx_modedb[] __initdata = {
 	/* 640x480-60 VESA */
 	{ NULL, 60, 640, 480, 39682,  48, 16, 33, 10, 96, 2,
 	  0, FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
@@ -122,19 +106,36 @@ static const struct fb_videomode gx_modedb[] __initdata = {
 	{ NULL, 85, 1600, 1200, 4357, 304, 64, 46, 1, 192, 3,
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
 	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1200x900-75 - CRT timings for the OLPC mode */
-	{ NULL, 75, 1200, 900, 8049, 104, 240, 29, 54, 136, 3,
-	  0, FB_VMODE_NONINTERLACED, 0 }
 };
 
 #ifdef CONFIG_OLPC
-static const struct fb_videomode gx_dcon_modedb[] __initdata = {
+#include <asm/olpc.h>
+
+static struct fb_videomode gx_dcon_modedb[] __initdata = {
 	/* The only mode the DCON has is 1200x900 */
 	{ NULL, 50, 1200, 900, 17460, 24, 8, 4, 5, 8, 3,
-	  0, FB_VMODE_NONINTERLACED, 0 }
+	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
+	  FB_VMODE_NONINTERLACED, 0 }
 };
-#endif
 
+static void __init get_modedb(struct fb_videomode **modedb, unsigned int *size)
+{
+	if (olpc_has_dcon()) {
+		*modedb = (struct fb_videomode *) gx_dcon_modedb;
+		*size = ARRAY_SIZE(gx_dcon_modedb);
+	} else {
+		*modedb = (struct fb_videomode *) gx_modedb;
+		*size = ARRAY_SIZE(gx_modedb);
+	}
+}
+
+#else
+static void __init get_modedb(struct fb_videomode **modedb, unsigned int *size)
+{
+	*modedb = (struct fb_videomode *) gx_modedb;
+	*size = ARRAY_SIZE(gx_modedb);
+}
+#endif
 
 static int gxfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 {
@@ -168,10 +169,8 @@ static int gxfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 	return 0;
 }
 
-int gxfb_set_par(struct fb_info *info)
+static int gxfb_set_par(struct fb_info *info)
 {
-	struct geodefb_par *par = info->par;
-
 	if (info->var.bits_per_pixel > 8) {
 		info->fix.visual = FB_VISUAL_TRUECOLOR;
 		fb_dealloc_cmap(&info->cmap);
@@ -182,7 +181,7 @@ int gxfb_set_par(struct fb_info *info)
 
 	info->fix.line_length = gx_line_delta(info->var.xres, info->var.bits_per_pixel);
 
-	par->dc_ops->set_mode(info);
+	gx_set_mode(info);
 
 	return 0;
 }
@@ -198,8 +197,6 @@ static int gxfb_setcolreg(unsigned regno, unsigned red, unsigned green,
 			   unsigned blue, unsigned transp,
 			   struct fb_info *info)
 {
-	struct geodefb_par *par = info->par;
-
 	if (info->var.grayscale) {
 		/* grayscale = 0.30*R + 0.59*G + 0.11*B */
 		red = green = blue = (red * 77 + green * 151 + blue * 28) >> 8;
@@ -222,7 +219,7 @@ static int gxfb_setcolreg(unsigned regno, unsigned red, unsigned green,
 		if (regno >= 256)
 			return -EINVAL;
 
-		par->dc_ops->set_palette_reg(info, regno, red, green, blue);
+		gx_set_hw_palette_reg(info, regno, red, green, blue);
 	}
 
 	return 0;
@@ -230,30 +227,17 @@ static int gxfb_setcolreg(unsigned regno, unsigned red, unsigned green,
 
 static int gxfb_blank(int blank_mode, struct fb_info *info)
 {
-	struct geodefb_par *par = info->par;
-
-	return par->vid_ops->blank_display(info, blank_mode);
+	return gx_blank_display(info, blank_mode);
 }
-
-static int fbsize;
 
 static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *dev)
 {
-	struct geodefb_par *par = info->par;
+	struct gxfb_par *par = info->par;
 	int ret;
 
 	ret = pci_enable_device(dev);
 	if (ret < 0)
 		return ret;
-
-	ret = pci_request_region(dev, 1, "gxfb (graphics processor)");
-	if (ret < 0)
-		return ret;
-
-	par->gp_regs = ioremap(pci_resource_start(dev, 1),
-				pci_resource_len(dev, 1));
-	if (!par->gp_regs)
-		return -ENOMEM;
 
 	ret = pci_request_region(dev, 3, "gxfb (video processor)");
 	if (ret < 0)
@@ -270,20 +254,21 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	if (!par->dc_regs)
 		return -ENOMEM;
 
+	ret = pci_request_region(dev, 1, "gxfb (graphics processor)");
+	if (ret < 0)
+		return ret;
+	par->gp_regs = ioremap(pci_resource_start(dev, 1),
+	pci_resource_len(dev, 1));
+
+	if (!par->gp_regs)
+		return -ENOMEM;
+
 	ret = pci_request_region(dev, 0, "gxfb (framebuffer)");
 	if (ret < 0)
 		return ret;
 
-	/* If the fbsize wasn't specified then try to probe it */
-
-	if (!fbsize) {
-		fbsize = gx_frame_buffer_size();
-		if (fbsize == 0)
-			return -ENOMEM;
-	}
-
 	info->fix.smem_start = pci_resource_start(dev, 0);
-	info->fix.smem_len = fbsize;
+	info->fix.smem_len = vram ? vram : gx_frame_buffer_size();
 	info->screen_base = ioremap(info->fix.smem_start, info->fix.smem_len);
 	if (!info->screen_base)
 		return -ENOMEM;
@@ -291,85 +276,12 @@ static int __init gxfb_map_video_memory(struct fb_info *info, struct pci_dev *de
 	/* Set the 16MiB aligned base address of the graphics memory region
 	 * in the display controller */
 
-	writel(info->fix.smem_start & 0xFF000000,
-			par->dc_regs + DC_GLIU0_MEM_OFFSET);
+	write_dc(par, DC_GLIU0_MEM_OFFSET, info->fix.smem_start & 0xFF000000);
 
 	dev_info(&dev->dev, "%d KiB of video memory at 0x%lx\n",
 		 info->fix.smem_len / 1024, info->fix.smem_start);
 
 	return 0;
-}
-
-static int gxfb_ioctl( struct fb_info *info, unsigned int cmd,
-		       unsigned long arg)
-{
-	unsigned int gamma[GXFB_GAMMA_DWORDS];
-	int ret = -EINVAL;
-	struct geodefb_par *par = info->par;
-	int i;
-
-	switch(cmd) {
-	case FBIOSGAMMA:
-		/* Read the gamma information from the user - 256 dwords */
-
-		if (copy_from_user(gamma, (void * __user) arg, GXFB_GAMMA_SIZE))
-			return -EFAULT;
-
-		writel(0, par->vid_regs + GX_GAR);
-
-		/* Sequential writes to the data register will increment the
-		   address automatically  */
-
-		for(i = 0; i < GXFB_GAMMA_DWORDS; i++)
-			writel(gamma[i] & 0xFFFFFF, par->vid_regs + GX_GDR);
-
-		writel(readl(par->vid_regs + GX_MISC) & ~GX_MISC_GAM_EN,
-		       par->vid_regs + GX_MISC);
-
-		ret = 0;
-		break;
-
-	case FBIOGGAMMA:
-		if (readl(par->vid_regs + GX_MISC) & GX_MISC_GAM_EN)
-			return -EINVAL;
-
-		memset(gamma, 0, GXFB_GAMMA_SIZE);
-		writel(0, par->vid_regs + GX_GAR);
-
-		for(i = 0; i < GXFB_GAMMA_DWORDS;i++)
-			gamma[i] = readl(par->vid_regs + GX_GDR);
-
-		if (copy_to_user((void * __user) arg, gamma, GXFB_GAMMA_SIZE))
-			ret = -EFAULT;
-		else
-			ret = 0;
-
-		break;
-
-#ifdef DEBUG
-	case FBIODUMPGP:
-		ret = 0;
-		dump_regs(info, 0);
-		break;
-		
-	case FBIODUMPDC:
-		ret = 0;
-		dump_regs(info, 1);
-		break;
-
-	case FBIODUMPVP:
-		ret = 0;
-		dump_regs(info, 2);
-		break;
-
-	case FBIODUMPFP:
-		ret = 0;
-		dump_regs(info, 3);
-		break;
-#endif
-	}
-
-	return ret;
 }
 
 static struct fb_ops gxfb_ops = {
@@ -378,7 +290,6 @@ static struct fb_ops gxfb_ops = {
 	.fb_set_par	= gxfb_set_par,
 	.fb_setcolreg	= gxfb_setcolreg,
 	.fb_blank       = gxfb_blank,
-	.fb_ioctl       = gxfb_ioctl,
 	/* No HW acceleration for now. */
 	.fb_fillrect	= cfb_fillrect,
 	.fb_copyarea	= cfb_copyarea,
@@ -387,11 +298,12 @@ static struct fb_ops gxfb_ops = {
 
 static struct fb_info * __init gxfb_init_fbinfo(struct device *dev)
 {
-	struct geodefb_par *par;
+	struct gxfb_par *par;
 	struct fb_info *info;
 
 	/* Alloc enough space for the pseudo palette. */
-	info = framebuffer_alloc(sizeof(struct geodefb_par) + sizeof(u32) * 16, dev);
+	info = framebuffer_alloc(sizeof(struct gxfb_par) + sizeof(u32) * 16,
+			dev);
 	if (!info)
 		return NULL;
 
@@ -417,48 +329,30 @@ static struct fb_info * __init gxfb_init_fbinfo(struct device *dev)
 	info->flags		= FBINFO_DEFAULT;
 	info->node		= -1;
 
-	info->pseudo_palette	= (void *)par + sizeof(struct geodefb_par);
+	info->pseudo_palette	= (void *)par + sizeof(struct gxfb_par);
 
 	info->var.grayscale	= 0;
 
 	return info;
 }
 
-static int gxfb_console_notify(struct notifier_block *self,
-				unsigned long action, void *data)
-{
-	if (gxfb_info != NULL) {
-		struct geodefb_par *par = gxfb_info->par;
-		par->fbactive = (action == CONSOLE_EVENT_SWITCH_TEXT) ? 0 : 1;
-	}
-
-	return NOTIFY_OK;
-}
-
-static struct notifier_block gxfb_console_notifier = {
-	.notifier_call = gxfb_console_notify
-};
-
 #ifdef CONFIG_PM
-
-static int gxfb_suspend(struct pci_dev *pdev,  pm_message_t state)
+static int gxfb_suspend(struct pci_dev *pdev, pm_message_t state)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
-	struct geodefb_par *par = info->par;
 
 	if (pdev->dev.power.power_state.event == state.event)
 		return 0;
 
 	if (state.event == PM_EVENT_SUSPEND) {
-	 
 		acquire_console_sem();
-		gxfb_powerdown(info);
-
-		par->state = FB_POWER_STATE_OFF;
+		gx_powerdown(info);
 		fb_set_suspend(info, 1);
-		
 		release_console_sem();
 	}
+
+	/* there's no point in setting PCI states; we emulate PCI, so
+	 * we don't end up getting power savings anyways */
 
 	pdev->dev.power.power_state = state;
 	return 0;
@@ -467,110 +361,81 @@ static int gxfb_suspend(struct pci_dev *pdev,  pm_message_t state)
 static int gxfb_resume(struct pci_dev *pdev)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
+	int ret;
 
 	acquire_console_sem();
-	
-	/* Turn the engine completely on */
-
-	if (gxfb_powerup(info))
-	  printk(KERN_ERR "gxfb:  Powerup failed\n");
+	ret = gx_powerup(info);
+	if (ret) {
+		printk(KERN_ERR "gxfb:  power up failed!\n");
+		return ret;
+	}
 
 	fb_set_suspend(info, 0);
 	release_console_sem();
 
 	pdev->dev.power.power_state = PMSG_ON;
-        return 0;
+	return 0;
 }
 #endif
 
-static int __init gxfb_probe(struct pci_dev *pdev,
-			     const struct pci_device_id *id)
+static int __init gxfb_probe(struct pci_dev *pdev, const struct pci_device_id *id)
 {
-	struct geodefb_par *par;
+	struct gxfb_par *par;
+	struct fb_info *info;
 	int ret;
 	unsigned long val;
 
 	struct fb_videomode *modedb_ptr;
-	int modedb_size;
+	unsigned int modedb_size;
 
-	gxfb_info = gxfb_init_fbinfo(&pdev->dev);
-	if (gxfb_info == NULL)
+	info = gxfb_init_fbinfo(&pdev->dev);
+	if (!info)
 		return -ENOMEM;
+	par = info->par;
 
-	par = gxfb_info->par;
-
-	/* GX display controller and GX video device. */
-	par->dc_ops  = &gx_dc_ops;
-	par->vid_ops = &gx_vid_ops;
-
-	if ((ret = gxfb_map_video_memory(gxfb_info, pdev)) < 0) {
+	if ((ret = gxfb_map_video_memory(info, pdev)) < 0) {
 		dev_err(&pdev->dev, "failed to map frame buffer or controller registers\n");
 		goto err;
 	}
 
 	/* Figure out if this is a TFT or CRT part */
 
-	rdmsrl(GLD_MSR_CONFIG, val);
+	rdmsrl(MSR_GX_GLD_MSR_CONFIG, val);
 
-	if ((val & GLD_MSR_CONFIG_DM_FP) == GLD_MSR_CONFIG_DM_FP)
+	if ((val & MSR_GX_GLD_MSR_CONFIG_FP) == MSR_GX_GLD_MSR_CONFIG_FP)
 		par->enable_crt = 0;
 	else
 		par->enable_crt = 1;
 
-	/* Get the current dotclock */
-
-	par->curdclk = (par->vid_ops->get_dclk) ? par->vid_ops->get_dclk(gxfb_info) : 0;
-
-	/* We need to determine a display mode right now, so we will
-	 * check to see if the DCON was previously detected by the BIOS
-	 * and use that to make our mode database decision.
-	 */
-
-	modedb_ptr = (struct fb_videomode *) gx_modedb;
-	modedb_size = ARRAY_SIZE(gx_modedb);
-
-#ifdef CONFIG_OLPC
-	if (olpc_has_dcon()) {
-		modedb_ptr = (struct fb_videomode *) gx_dcon_modedb;
-		modedb_size = ARRAY_SIZE(gx_dcon_modedb);
-	}
-#endif
-
-	ret = fb_find_mode(&gxfb_info->var, gxfb_info, mode_option,
+	get_modedb(&modedb_ptr, &modedb_size);
+	ret = fb_find_mode(&info->var, info, mode_option,
 			   modedb_ptr, modedb_size, NULL, 16);
-
 	if (ret == 0 || ret == 4) {
 		dev_err(&pdev->dev, "could not find valid video mode\n");
 		ret = -EINVAL;
 		goto err;
 	}
 
-	/* Clear the screen of garbage, unless noclear was specified,
-	 * in which case we assume the user knows what he is doing */
 
-	if (!noclear)
-		memset_io(gxfb_info->screen_base, 0, gxfb_info->fix.smem_len);
+	/* Clear the frame buffer of garbage. */
+        memset_io(info->screen_base, 0, info->fix.smem_len);
 
-	gxfb_check_var(&gxfb_info->var, gxfb_info);
-	gxfb_set_par(gxfb_info);
+	gxfb_check_var(&info->var, info);
+	gxfb_set_par(info);
 
-	/* We are powered up */
-	par->state = FB_POWER_STATE_ON;
+	pm_set_vt_switch(vt_switch);
 
-
-	console_event_register(&gxfb_console_notifier);
-
-	if (register_framebuffer(gxfb_info) < 0) {
+	if (register_framebuffer(info) < 0) {
 		ret = -EINVAL;
 		goto err;
 	}
-	pci_set_drvdata(pdev, gxfb_info);
-	printk(KERN_INFO "fb%d: %s frame buffer device\n", gxfb_info->node, gxfb_info->fix.id);
+	pci_set_drvdata(pdev, info);
+	printk(KERN_INFO "fb%d: %s frame buffer device\n", info->node, info->fix.id);
 	return 0;
 
   err:
-	if (gxfb_info->screen_base) {
-		iounmap(gxfb_info->screen_base);
+	if (info->screen_base) {
+		iounmap(info->screen_base);
 		pci_release_region(pdev, 0);
 	}
 	if (par->vid_regs) {
@@ -581,17 +446,20 @@ static int __init gxfb_probe(struct pci_dev *pdev,
 		iounmap(par->dc_regs);
 		pci_release_region(pdev, 2);
 	}
+	if (par->gp_regs) {
+		iounmap(par->gp_regs);
+		pci_release_region(pdev, 1);
+	}
 
-	if (gxfb_info)
-		framebuffer_release(gxfb_info);
-
+	if (info)
+		framebuffer_release(info);
 	return ret;
 }
 
 static void gxfb_remove(struct pci_dev *pdev)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
-	struct geodefb_par *par = info->par;
+	struct gxfb_par *par = info->par;
 
 	unregister_framebuffer(info);
 
@@ -603,6 +471,9 @@ static void gxfb_remove(struct pci_dev *pdev)
 
 	iounmap(par->dc_regs);
 	pci_release_region(pdev, 2);
+
+	iounmap(par->gp_regs);
+	pci_release_region(pdev, 1);
 
 	pci_set_drvdata(pdev, NULL);
 
@@ -622,29 +493,25 @@ static struct pci_driver gxfb_driver = {
 	.probe		= gxfb_probe,
 	.remove		= gxfb_remove,
 #ifdef CONFIG_PM
-	.suspend        = gxfb_suspend,
-	.resume         = gxfb_resume
+	.suspend	= gxfb_suspend,
+	.resume		= gxfb_resume,
 #endif
 };
 
 #ifndef MODULE
-static int __init gxfb_setup(char *options) {
+static int __init gxfb_setup(char *options)
+{
 
 	char *opt;
 
 	if (!options || !*options)
 		return 0;
 
-	while((opt = strsep(&options, ",")) != NULL) {
+	while ((opt = strsep(&options, ",")) != NULL) {
 		if (!*opt)
 			continue;
 
-		if (!strncmp(opt, "fbsize:", 7))
-			fbsize = simple_strtoul(opt+7, NULL, 0);
-		else if (!strcmp(opt, "noclear"))
-			noclear = 1;
-		else
-			mode_option = opt;
+		mode_option = opt;
 	}
 
 	return 0;
@@ -663,6 +530,7 @@ static int __init gxfb_init(void)
 #endif
 	return pci_register_driver(&gxfb_driver);
 }
+
 static void __exit gxfb_cleanup(void)
 {
 	pci_unregister_driver(&gxfb_driver);
@@ -674,8 +542,11 @@ module_exit(gxfb_cleanup);
 module_param(mode_option, charp, 0);
 MODULE_PARM_DESC(mode_option, "video mode (<x>x<y>[-<bpp>][@<refr>])");
 
-module_param(fbsize, int, 0);
-MODULE_PARM_DESC(fbsize, "video memory size");
+module_param(vram, int, 0);
+MODULE_PARM_DESC(vram, "video memory size");
+
+module_param(vt_switch, int, 0);
+MODULE_PARM_DESC(vt_switch, "enable VT switch during suspend/resume");
 
 MODULE_DESCRIPTION("Framebuffer driver for the AMD Geode GX");
 MODULE_LICENSE("GPL");

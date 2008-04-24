@@ -17,52 +17,29 @@
 #include <linux/console.h>
 #include <linux/mm.h>
 #include <linux/slab.h>
+#include <linux/suspend.h>
 #include <linux/delay.h>
 #include <linux/fb.h>
 #include <linux/init.h>
 #include <linux/pci.h>
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-#include <asm/uaccess.h>
-#include <asm/olpc.h>
-=======
 #include <linux/uaccess.h>
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 
 #include "lxfb.h"
 
 static char *mode_option;
 static int noclear, nopanel, nocrt;
-static int fbsize;
+static int vram;
+static int vt_switch;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-const struct fb_videomode geode_modedb[] __initdata = {
-	/* 640x480-60 VESA */
-	{ NULL, 60, 640, 480, 39682,  48, 16, 33, 10, 96, 2,
-	  0, FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 640x480-75 VESA */
-	{ NULL, 75, 640, 480, 31746, 120, 16, 16, 01, 64, 3,
-	  0, FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 640x480-85 VESA */
-	{ NULL, 85, 640, 480, 27777, 80, 56, 25, 01, 56, 3,
-	  0, FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 800x600-60 VESA */
-	{ NULL, 60, 800, 600, 25000, 88, 40, 23, 01, 128, 4,
-=======
 /* Most of these modes are sorted in ascending order, but
  * since the first entry in this table is the "default" mode,
  * we try to make it something sane - 640x480-60 is sane
  */
 
-static const struct fb_videomode geode_modedb[] __initdata = {
+static struct fb_videomode geode_modedb[] __initdata = {
 	/* 640x480-60 */
 	{ NULL, 60, 640, 480, 39682, 48, 8, 25, 2, 88, 2,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 800x600-75 VESA */
-	{ NULL, 75, 800, 600, 20202, 160, 16, 21, 01, 80, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 640x400-70 */
 	{ NULL, 70, 640, 400, 39770, 40, 8, 28, 5, 96, 2,
@@ -73,36 +50,15 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 640x480-72 */
 	{ NULL, 72, 640, 480, 32102, 120, 16, 20, 1, 40, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 800x600-85 VESA */
-	{ NULL, 85, 800, 600, 17761, 152, 32, 27, 01, 64, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 640x480-75 */
 	{ NULL, 75, 640, 480, 31746, 120, 16, 16, 1, 64, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1024x768-60 VESA */
-	{ NULL, 60, 1024, 768, 15384, 160, 24, 29, 3, 136, 6,
-	  0, FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1024x768-75 VESA */
-	{ NULL, 75, 1024, 768, 12690, 176, 16, 28, 1, 96, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 640x480-85 */
 	{ NULL, 85, 640, 480, 27780, 80, 56, 25, 1, 56, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1024x768-85 VESA */
-	{ NULL, 85, 1024, 768, 10582, 208, 48, 36, 1, 96, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 640x480-90 */
 	{ NULL, 90, 640, 480, 26392, 96, 32, 22, 1, 64, 3,
@@ -112,13 +68,7 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 640x480-60 */
 	{ NULL, 60, 640, 480, 39682, 48, 16, 25, 10, 88, 2,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1280x960-60 VESA */
-	{ NULL, 60, 1280, 960, 9259, 312, 96, 36, 1, 112, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 800x600-56 */
 	{ NULL, 56, 800, 600, 27901, 128, 24, 22, 1, 72, 2,
@@ -146,33 +96,15 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 800x600-60 */
 	{ NULL, 60, 800, 600, 25131, 88, 40, 23, 1, 128, 4,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1280x960-85 VESA */
-	{ NULL, 85, 1280, 960, 6734, 224, 64, 47, 1, 160, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1024x768-60 */
 	{ NULL, 60, 1024, 768, 15385, 160, 24, 29, 3, 136, 6,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1280x1024-60 VESA */
-	{ NULL, 60, 1280, 1024, 9259, 248, 48, 38, 1, 112, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1024x768-70 */
 	{ NULL, 70, 1024, 768, 13346, 144, 24, 29, 3, 136, 6,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1280x1024-75 VESA */
-	{ NULL, 75, 1280, 1024, 7407, 248, 16, 38, 1, 144, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1024x768-72 */
 	{ NULL, 72, 1024, 768, 12702, 168, 56, 29, 4, 112, 3,
@@ -191,13 +123,7 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1024x768-60 */
 	{ NULL, 60, 1024, 768, 15385, 160, 24, 29, 3, 136, 6,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1280x1024-85 VESA */
-	{ NULL, 85, 1280, 1024, 6349, 224, 64, 44, 1, 160, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1152x864-60 */
 	{ NULL, 60, 1152, 864, 12251, 184, 64, 27, 1, 120, 3,
@@ -222,13 +148,7 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1152x864-60 */
 	{ NULL, 60, 1152, 864, 12251, 184, 64, 27, 1, 120, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1600x1200-60 VESA */
-	{ NULL, 60, 1600, 1200, 6172, 304, 64, 46, 1, 192, 3,
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1280x1024-60 */
 	{ NULL, 60, 1280, 1024, 9262, 248, 48, 38, 1, 112, 3,
@@ -253,12 +173,7 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1280x1024-60 */
 	{ NULL, 60, 1280, 1024, 9262, 248, 48, 38, 1, 112, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1600x1200-75 VESA */
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1600x1200-60 */
 	{ NULL, 60, 1600, 1200, 6172, 304, 64, 46, 1, 192, 3,
@@ -270,19 +185,10 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	{ NULL, 72, 1600, 1200, 5053, 288, 112, 47, 13, 176, 3,
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1600x1200-75 */
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	{ NULL, 75, 1600, 1200, 4938, 304, 64, 46, 1, 192, 3,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1600x1200-85 VESA */
-=======
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1600x1200-85 */
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	{ NULL, 85, 1600, 1200, 4357, 304, 64, 46, 1, 192, 3,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-=======
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1600x1200-90 */
 	{ NULL, 90, 1600, 1200, 3981, 304, 128, 60, 1, 176, 3,
@@ -292,14 +198,7 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 	/* 1600x1200-60 */
 	{ NULL, 60, 1600, 1200, 6172, 304, 64, 46, 1, 192, 3,
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
-	/* 1200x900-75 - CRT timings for the OLPC mode */
-	{ NULL, 75, 1200, 900, 8049, 104, 240, 29, 54, 136, 3,
-	  0, FB_VMODE_NONINTERLACED, 0 }
-=======
 	  FB_VMODE_NONINTERLACED, 0 },
 	/* 1920x1440-60 */
 	{ NULL, 60, 1920, 1440, 4273, 344, 128, 56, 1, 208, 3,
@@ -316,21 +215,37 @@ static const struct fb_videomode geode_modedb[] __initdata = {
 	/* 1920x1440-85 */
 	{ NULL, 85, 1920, 1440, 2929, 368, 152, 68, 1, 216, 3,
 	  0, FB_VMODE_NONINTERLACED, 0 },
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 };
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
 #ifdef CONFIG_OLPC
-const struct fb_videomode olpc_dcon_modedb[] __initdata = {
+#include <asm/olpc.h>
+
+static struct fb_videomode olpc_dcon_modedb[] __initdata = {
 	/* The only mode the DCON has is 1200x900 */
 	{ NULL, 50, 1200, 900, 17460, 24, 8, 4, 5, 8, 3,
 	  FB_SYNC_HOR_HIGH_ACT | FB_SYNC_VERT_HIGH_ACT,
 	  FB_VMODE_NONINTERLACED, 0 }
 };
+
+static void __init get_modedb(struct fb_videomode **modedb, unsigned int *size)
+{
+	if (olpc_has_dcon()) {
+		*modedb = (struct fb_videomode *) olpc_dcon_modedb;
+		*size = ARRAY_SIZE(olpc_dcon_modedb);
+	} else {
+		*modedb = (struct fb_videomode *) geode_modedb;
+		*size = ARRAY_SIZE(geode_modedb);
+	}
+}
+
+#else
+static void __init get_modedb(struct fb_videomode **modedb, unsigned int *size)
+{
+	*modedb = (struct fb_videomode *) geode_modedb;
+	*size = ARRAY_SIZE(geode_modedb);
+}
 #endif
 
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 static int lxfb_check_var(struct fb_var_screeninfo *var, struct fb_info *info)
 {
 	if (var->xres > 1920 || var->yres > 1440)
@@ -371,12 +286,8 @@ static int lxfb_set_par(struct fb_info *info)
 		fb_alloc_cmap(&info->cmap, 1<<info->var.bits_per_pixel, 0);
 	}
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	info->fix.line_length = lx_get_pitch(info->var.xres, info->var.bits_per_pixel);
-=======
 	info->fix.line_length = lx_get_pitch(info->var.xres,
 		info->var.bits_per_pixel);
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 
 	lx_set_mode(info);
 	return 0;
@@ -427,63 +338,39 @@ static int lxfb_blank(int blank_mode, struct fb_info *info)
 }
 
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-static int __init lxfb_map_video_memory(struct fb_info *info, struct pci_dev *dev)
-=======
 static int __init lxfb_map_video_memory(struct fb_info *info,
 					struct pci_dev *dev)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 {
 	struct lxfb_par *par = info->par;
 	int ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = pci_enable_device(dev)))
-=======
 	ret = pci_enable_device(dev);
 
 	if (ret)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = pci_request_region(dev, 0, "lxfb-framebuffer")))
-=======
 	ret = pci_request_region(dev, 0, "lxfb-framebuffer");
 
 	if (ret)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = pci_request_region(dev, 1, "lxfb-gp")))
-=======
 	ret = pci_request_region(dev, 1, "lxfb-gp");
 
 	if (ret)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = pci_request_region(dev, 2, "lxfb-vg")))
-=======
 	ret = pci_request_region(dev, 2, "lxfb-vg");
 
 	if (ret)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = pci_request_region(dev, 3, "lxfb-vip")))
-=======
-	ret = pci_request_region(dev, 3, "lxfb-vip");
+	ret = pci_request_region(dev, 3, "lxfb-vp");
 
 	if (ret)
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		return ret;
 
 	info->fix.smem_start = pci_resource_start(dev, 0);
-	info->fix.smem_len = fbsize ? fbsize : lx_framebuffer_size();
+	info->fix.smem_len = vram ? vram : lx_framebuffer_size();
 
 	info->screen_base = ioremap(info->fix.smem_start, info->fix.smem_len);
 
@@ -492,104 +379,40 @@ static int __init lxfb_map_video_memory(struct fb_info *info,
 	if (info->screen_base == NULL)
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	par->gp_regs = ioremap(pci_resource_start(dev, 1), pci_resource_len(dev,1));
-=======
 	par->gp_regs = ioremap(pci_resource_start(dev, 1),
 				pci_resource_len(dev, 1));
 
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	if (par->gp_regs == NULL)
 		return ret;
 
 	par->dc_regs = ioremap(pci_resource_start(dev, 2),
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-			       pci_resource_len(dev,3));
-=======
 			       pci_resource_len(dev, 2));
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 
 	if (par->dc_regs == NULL)
 		return ret;
 
-	par->df_regs = ioremap(pci_resource_start(dev, 3),
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-				pci_resource_len(dev,3));
-=======
+	par->vp_regs = ioremap(pci_resource_start(dev, 3),
 			       pci_resource_len(dev, 3));
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 
-	if (par->df_regs == NULL)
+	if (par->vp_regs == NULL)
 		return ret;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-=======
-	writel(DC_UNLOCK_CODE, par->dc_regs + DC_UNLOCK);
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_UNLOCK);
+	write_dc(par, DC_GLIU0_MEM_OFFSET, info->fix.smem_start & 0xFF000000);
+	write_dc(par, DC_UNLOCK, DC_UNLOCK_LOCK);
 
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
-	writel(info->fix.smem_start & 0xFF000000,
-	       par->dc_regs + DC_PHY_MEM_OFFSET);
-
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-=======
-	writel(0, par->dc_regs + DC_UNLOCK);
-
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	dev_info(&dev->dev, "%d KB of video memory at 0x%lx\n",
 		 info->fix.smem_len / 1024, info->fix.smem_start);
 
 	return 0;
 }
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-static int lxfb_set_gamma(struct fb_info *info, void * __user data)
-{
-	unsigned int gamma[LXFB_GAMMA_DWORDS];
-
-	if (copy_from_user(gamma, data, LXFB_GAMMA_SIZE))
-		return -EFAULT;
-
-	lx_set_gamma(info, gamma, LXFB_GAMMA_SIZE);
-	return 0;
-}
-
-static int lxfb_get_gamma(struct fb_info *info, void * __user data)
-{
-	unsigned int gamma[LXFB_GAMMA_DWORDS];
-	memset(gamma, 0, sizeof(gamma));
-
-	lx_get_gamma(info, gamma, LXFB_GAMMA_DWORDS);
-
-	return copy_to_user(data, gamma, LXFB_GAMMA_SIZE) ?
-		-EFAULT : 0;
-}
-
-static int lxfb_ioctl( struct fb_info *info, unsigned int cmd,
-		       unsigned long arg)
-{
-	switch(cmd) {
-	case FBIOSGAMMA:
-		return lxfb_set_gamma(info, (void * __user) arg);
-
-	case FBIOGGAMMA:
-		return lxfb_get_gamma(info, (void * __user) arg);
-	}
-
-	return -ENOTTY;
-}
-
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 static struct fb_ops lxfb_ops = {
 	.owner		= THIS_MODULE,
 	.fb_check_var	= lxfb_check_var,
 	.fb_set_par	= lxfb_set_par,
 	.fb_setcolreg	= lxfb_setcolreg,
 	.fb_blank       = lxfb_blank,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	.fb_ioctl       = lxfb_ioctl,
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	/* No HW acceleration for now. */
 	.fb_fillrect	= cfb_fillrect,
 	.fb_copyarea	= cfb_copyarea,
@@ -602,12 +425,8 @@ static struct fb_info * __init lxfb_init_fbinfo(struct device *dev)
 	struct fb_info *info;
 
 	/* Alloc enough space for the pseudo palette. */
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	info = framebuffer_alloc(sizeof(struct lxfb_par) + sizeof(u32) * 16, dev);
-=======
 	info = framebuffer_alloc(sizeof(struct lxfb_par) + sizeof(u32) * 16,
 				 dev);
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	if (!info)
 		return NULL;
 
@@ -640,10 +459,8 @@ static struct fb_info * __init lxfb_init_fbinfo(struct device *dev)
 	return info;
 }
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
 #ifdef CONFIG_PM
-
-static int lxfb_suspend(struct pci_dev *pdev,  pm_message_t state)
+static int lxfb_suspend(struct pci_dev *pdev, pm_message_t state)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
 
@@ -651,12 +468,14 @@ static int lxfb_suspend(struct pci_dev *pdev,  pm_message_t state)
 		return 0;
 
 	if (state.event == PM_EVENT_SUSPEND) {
-
 		acquire_console_sem();
-		lx_shutdown(info);
+		lx_powerdown(info);
 		fb_set_suspend(info, 1);
 		release_console_sem();
 	}
+
+	/* there's no point in setting PCI states; we emulate PCI, so
+	 * we don't end up getting power savings anyways */
 
 	pdev->dev.power.power_state = state;
 	return 0;
@@ -665,23 +484,23 @@ static int lxfb_suspend(struct pci_dev *pdev,  pm_message_t state)
 static int lxfb_resume(struct pci_dev *pdev)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
+	int ret;
 
 	acquire_console_sem();
+	ret = lx_powerup(info);
+	if (ret) {
+		printk(KERN_ERR "lxfb:  power up failed!\n");
+		return ret;
+	}
 
-	/* Turn the engine completely on */
-
-	lx_powerup(info);
 	fb_set_suspend(info, 0);
 	release_console_sem();
 
 	pdev->dev.power.power_state = PMSG_ON;
-        return 0;
+	return 0;
 }
-
 #endif
 
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 static int __init lxfb_probe(struct pci_dev *pdev,
 			     const struct pci_device_id *id)
 {
@@ -690,7 +509,7 @@ static int __init lxfb_probe(struct pci_dev *pdev,
 	int ret;
 
 	struct fb_videomode *modedb_ptr;
-	int modedb_size;
+	unsigned int modedb_size;
 
 	info = lxfb_init_fbinfo(&pdev->dev);
 
@@ -699,13 +518,9 @@ static int __init lxfb_probe(struct pci_dev *pdev,
 
 	par = info->par;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	if ((ret = lxfb_map_video_memory(info, pdev)) < 0) {
-=======
 	ret = lxfb_map_video_memory(info, pdev);
 
 	if (ret < 0) {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		dev_err(&pdev->dev,
 			"failed to map frame buffer or controller registers\n");
 		goto err;
@@ -719,19 +534,7 @@ static int __init lxfb_probe(struct pci_dev *pdev,
 
 	/* Set up the mode database */
 
-	modedb_ptr = (struct fb_videomode *) geode_modedb;
-	modedb_size = ARRAY_SIZE(geode_modedb);
-
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-#ifdef CONFIG_OLPC
-	if (olpc_has_dcon()) {
-		modedb_ptr = (struct fb_videomode *) olpc_dcon_modedb;
-		modedb_size = ARRAY_SIZE(olpc_dcon_modedb);
-	}
-#endif
-
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
+	get_modedb(&modedb_ptr, &modedb_size);
 	ret = fb_find_mode(&info->var, info, mode_option,
 			   modedb_ptr, modedb_size, NULL, 16);
 
@@ -752,25 +555,19 @@ static int __init lxfb_probe(struct pci_dev *pdev,
 	lxfb_check_var(&info->var, info);
 	lxfb_set_par(info);
 
+	pm_set_vt_switch(vt_switch);
+
 	if (register_framebuffer(info) < 0) {
 		ret = -EINVAL;
 		goto err;
 	}
 	pci_set_drvdata(pdev, info);
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	printk(KERN_INFO "fb%d: %s frame buffer device\n", info->node, info->fix.id);
-=======
 	printk(KERN_INFO "fb%d: %s frame buffer device\n",
 		info->node, info->fix.id);
 
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	return 0;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-  err:
-=======
 err:
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	if (info->screen_base) {
 		iounmap(info->screen_base);
 		pci_release_region(pdev, 0);
@@ -783,8 +580,8 @@ err:
 		iounmap(par->dc_regs);
 		pci_release_region(pdev, 2);
 	}
-	if (par->df_regs) {
-		iounmap(par->df_regs);
+	if (par->vp_regs) {
+		iounmap(par->vp_regs);
 		pci_release_region(pdev, 3);
 	}
 
@@ -810,7 +607,7 @@ static void lxfb_remove(struct pci_dev *pdev)
 	iounmap(par->dc_regs);
 	pci_release_region(pdev, 2);
 
-	iounmap(par->df_regs);
+	iounmap(par->vp_regs);
 	pci_release_region(pdev, 3);
 
 	pci_set_drvdata(pdev, NULL);
@@ -829,39 +626,25 @@ static struct pci_driver lxfb_driver = {
 	.id_table	= lxfb_id_table,
 	.probe		= lxfb_probe,
 	.remove		= lxfb_remove,
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
 #ifdef CONFIG_PM
-	.suspend        = lxfb_suspend,
-	.resume         = lxfb_resume
+	.suspend	= lxfb_suspend,
+	.resume		= lxfb_resume,
 #endif
-=======
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 };
 
 #ifndef MODULE
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-static int __init lxfb_setup(char *options) {
-
-=======
 static int __init lxfb_setup(char *options)
 {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 	char *opt;
 
 	if (!options || !*options)
 		return 0;
 
-<<<<<<< HEAD:drivers/video/geode/lxfb_core.c
-	while((opt = strsep(&options, ",")) != NULL) {
-=======
 	while ((opt = strsep(&options, ",")) != NULL) {
->>>>>>> 0eccf60bfa9190d1588b2bf07d23d7b9b3a19d9e:drivers/video/geode/lxfb_core.c
 		if (!*opt)
 			continue;
 
-		if (!strncmp(opt, "fbsize:", 7))
-			fbsize = simple_strtoul(opt+7, NULL, 0);
-		else if (!strcmp(opt, "noclear"))
+		if (!strcmp(opt, "noclear"))
 			noclear = 1;
 		else if (!strcmp(opt, "nopanel"))
 			nopanel = 1;
@@ -898,8 +681,11 @@ module_exit(lxfb_cleanup);
 module_param(mode_option, charp, 0);
 MODULE_PARM_DESC(mode_option, "video mode (<x>x<y>[-<bpp>][@<refr>])");
 
-module_param(fbsize, int, 0);
-MODULE_PARM_DESC(fbsize, "video memory size");
+module_param(vram, int, 0);
+MODULE_PARM_DESC(vram, "video memory size");
+
+module_param(vt_switch, int, 0);
+MODULE_PARM_DESC(vt_switch, "enable VT switch during suspend/resume");
 
 MODULE_DESCRIPTION("Framebuffer driver for the AMD Geode LX");
 MODULE_LICENSE("GPL");

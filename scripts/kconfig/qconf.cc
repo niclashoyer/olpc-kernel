@@ -1457,7 +1457,7 @@ void ConfigMainWindow::loadConfig(void)
 
 void ConfigMainWindow::saveConfig(void)
 {
-	if (conf_write(NULL, 0))
+	if (conf_write(NULL))
 		QMessageBox::information(this, "qconf", _("Unable to save configuration!"));
 }
 
@@ -1466,7 +1466,7 @@ void ConfigMainWindow::saveConfigAs(void)
 	QString s = QFileDialog::getSaveFileName(".config", NULL, this);
 	if (s.isNull())
 		return;
-	if (conf_write(QFile::encodeName(s), 0))
+	if (conf_write(QFile::encodeName(s)))
 		QMessageBox::information(this, "qconf", _("Unable to save configuration!"));
 }
 
@@ -1618,7 +1618,7 @@ void ConfigMainWindow::closeEvent(QCloseEvent* e)
 	mb.setButtonText(QMessageBox::Cancel, _("Cancel Exit"));
 	switch (mb.exec()) {
 	case QMessageBox::Yes:
-		conf_write(NULL, 0);
+		conf_write(NULL);
 	case QMessageBox::No:
 		e->accept();
 		break;

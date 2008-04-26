@@ -23,7 +23,6 @@ enum {
 	ask_new,
 	ask_silent,
 	set_default,
-	set_silentdefault,
 	set_yes,
 	set_mod,
 	set_no,
@@ -66,11 +65,10 @@ static void strip(char *str)
 
 static void check_stdin(void)
 {
-	if (!valid_stdin && (input_mode == ask_silent ||
-			input_mode == set_silentdefault)) {
+	if (!valid_stdin && input_mode == ask_silent) {
 		printf(_("aborted!\n\n"));
 		printf(_("Console input/output is redirected. "));
-		printf(_("Configuration file needs to be updated.\n\n"));
+		printf(_("Run 'make oldconfig' to update configuration.\n\n"));
 		exit(1);
 	}
 }
@@ -105,7 +103,6 @@ static int conf_askvalue(struct symbol *sym, const char *def)
 		break;
 	case ask_new:
 	case ask_silent:
-	case set_silentdefault:
 		if (sym_has_value(sym)) {
 			printf("%s\n", def);
 			return 0;
@@ -356,7 +353,6 @@ static int conf_choice(struct menu *menu)
 		switch (input_mode) {
 		case ask_new:
 		case ask_silent:
-		case set_silentdefault:
 			if (!is_new) {
 				cnt = def;
 				printf("%d\n", cnt);
@@ -429,9 +425,7 @@ static void conf(struct menu *menu)
 
 		switch (prop->type) {
 		case P_MENU:
-			if ((input_mode == ask_silent ||
-					input_mode == set_silentdefault) &&
-					rootEntry != menu) {
+			if (input_mode == ask_silent && rootEntry != menu) {
 				check_conf(menu);
 				return;
 			}
@@ -519,16 +513,6 @@ int main(int ac, char **av)
 			input_mode = ask_silent;
 			valid_stdin = isatty(0) && isatty(1) && isatty(2);
 			break;
-		case 'S':
-			input_mode = set_silentdefault;
-			valid_stdin = isatty(0) && isatty(1) && isatty(2);
-			defconfig_file = optarg;
-			if (!defconfig_file) {
-				printf("%s: No default config file specified\n",
-					av[0]);
-				exit(1);
-			}
-			break;
 		case 'd':
 			input_mode = set_default;
 			break;
@@ -576,14 +560,6 @@ int main(int ac, char **av)
 			exit(1);
 		}
 		break;
-	case set_silentdefault:
-		if (conf_read(defconfig_file)) {
-			printf("***\n"
-				"*** Can't find default configuration \"%s\"!\n"
-				"***\n", defconfig_file);
-			exit(1);
-		}
-		break;
 	case ask_silent:
 		if (stat(".config", &tmpstat)) {
 			printf(_("***\n"
@@ -624,7 +600,7 @@ int main(int ac, char **av)
 		break;
 	}
 
-	if (input_mode != ask_silent && input_mode != set_silentdefault) {
+	if (input_mode != ask_silent) {
 		rootEntry = &rootmenu;
 		conf(&rootmenu);
 		if (input_mode == ask_all) {
@@ -637,21 +613,19 @@ int main(int ac, char **av)
 			fprintf(stderr, _("\n*** Kernel configuration requires explicit update.\n\n"));
 			return 1;
 		}
-	} else if (input_mode != set_silentdefault)
+	} else
 		goto skip_check;
 
 	do {
 		conf_cnt = 0;
 		check_conf(&rootmenu);
 	} while (conf_cnt);
-	if (conf_write(NULL, input_mode == ask_silent ||
-			input_mode == set_silentdefault)) {
+	if (conf_write(NULL)) {
 		fprintf(stderr, _("\n*** Error during writing of the kernel configuration.\n\n"));
 		return 1;
 	}
 skip_check:
-	if ((input_mode == ask_silent || input_mode == set_silentdefault) &&
-			conf_write_autoconf()) {
+	if (input_mode == ask_silent && conf_write_autoconf()) {
 		fprintf(stderr, _("\n*** Error during writing of the kernel configuration.\n\n"));
 		return 1;
 	}

@@ -72,9 +72,6 @@ endif
 %_defconfig: $(obj)/conf
 	$(Q)$< -D arch/$(SRCARCH)/configs/$@ $(Kconfig)
 
-%_silentdefconfig: $(obj)/conf
-	$(Q)$< -S arch/$(ARCH)/configs/$(subst _silentdefconfig,_defconfig,$@) arch/$(ARCH)/Kconfig
-
 # Help text used by make help
 help:
 	@echo  '  config	  - Update current config utilising a line-oriented program'

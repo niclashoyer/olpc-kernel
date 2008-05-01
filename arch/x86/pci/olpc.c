@@ -64,8 +64,8 @@ static const u32 gxnb_hdr[] = {  /* dev 1 function 0 - devfn = 8 */
 };
 
 static const u32 lxfb_hdr[] = {  /* dev 1 function 1 - devfn = 9 */
-  0xff800008 , 0xffffc000 , 0xffffc000 , 0xffffc000 ,
-         0x0 ,        0x0 ,        0x0 ,        0x0 ,
+  0xff000008 , 0xffffc000 , 0xffffc000 , 0xffffc000 ,
+  0xffffc000 ,        0x0 ,        0x0 ,        0x0 ,
 
   0x20811022 ,  0x2200003 ,  0x3000000 ,        0x0 , /* AMD Vendor ID */
   0xfd000000 , 0xfe000000 , 0xfe004000 , 0xfe008000 , /* FB, GP, VG, DF */

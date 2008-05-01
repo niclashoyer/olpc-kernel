@@ -464,9 +464,6 @@ static int lxfb_suspend(struct pci_dev *pdev, pm_message_t state)
 {
 	struct fb_info *info = pci_get_drvdata(pdev);
 
-	if (pdev->dev.power.power_state.event == state.event)
-		return 0;
-
 	if (state.event == PM_EVENT_SUSPEND) {
 		acquire_console_sem();
 		lx_powerdown(info);
@@ -477,7 +474,6 @@ static int lxfb_suspend(struct pci_dev *pdev, pm_message_t state)
 	/* there's no point in setting PCI states; we emulate PCI, so
 	 * we don't end up getting power savings anyways */
 
-	pdev->dev.power.power_state = state;
 	return 0;
 }
 
@@ -495,10 +491,11 @@ static int lxfb_resume(struct pci_dev *pdev)
 
 	fb_set_suspend(info, 0);
 	release_console_sem();
-
-	pdev->dev.power.power_state = PMSG_ON;
 	return 0;
 }
+#else
+#define lxfb_suspend NULL
+#define lxfb_resume NULL
 #endif
 
 static int __init lxfb_probe(struct pci_dev *pdev,
@@ -626,10 +623,8 @@ static struct pci_driver lxfb_driver = {
 	.id_table	= lxfb_id_table,
 	.probe		= lxfb_probe,
 	.remove		= lxfb_remove,
-#ifdef CONFIG_PM
 	.suspend	= lxfb_suspend,
 	.resume		= lxfb_resume,
-#endif
 };
 
 #ifndef MODULE

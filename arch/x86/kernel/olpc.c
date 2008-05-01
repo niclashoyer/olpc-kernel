@@ -1,5 +1,8 @@
-/* Support for the OLPC DCON and OLPC EC access
- * Copyright (C) 2006, Advanced Micro Devices, Inc.
+/*
+ * Support for the OLPC DCON and OLPC EC access
+ *
+ * Copyright © 2006  Advanced Micro Devices, Inc.
+ * Copyright © 2007-2008  Andres Salomon <dilinger@debian.org>
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -7,26 +10,19 @@
  * (at your option) any later version.
  */
 
-#include <linux/autoconf.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
-#include <linux/mc146818rtc.h>
+#include <linux/module.h>
 #include <linux/delay.h>
 #include <linux/spinlock.h>
-
+#include <linux/io.h>
+#include <linux/string.h>
+#include <asm/geode.h>
 #include <asm/olpc.h>
 #include <asm/ofw.h>
 
-/* This is our new multi-purpose structure used to contain the
- * information about the platform that we detect
- */
-
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
-
-/*********************************************************************
- *		EC locking and access
- *********************************************************************/
 
 static DEFINE_SPINLOCK(ec_lock);
 
@@ -50,7 +46,7 @@ static int __init olpc_ec_timeout_set(char *str)
 __setup("olpc_ec_timeout=", olpc_ec_timeout_set);
 
 /*
- * These *bf_status functions return whether the buffers are full or not.
+ * These {i,o}bf_status functions return whether the buffers are full or not.
  */
 
 static inline unsigned int ibf_status(unsigned int port)
@@ -103,6 +99,13 @@ static int __wait_on_obf(unsigned int line, unsigned int port, int desired)
 	return !(state == desired);
 }
 
+/*
+ * This allows the kernel to run Embedded Controller commands.  The EC is
+ * documented at <http://wiki.laptop.org/go/Embedded_controller>, and the
+ * available EC commands are here:
+ * <http://wiki.laptop.org/go/Ec_specification>.  Unfortunately, while
+ * OpenFirmware's source is available, the EC's is not.
+ */
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf,  size_t outlen)
 {
@@ -180,33 +183,6 @@ err:
 }
 EXPORT_SYMBOL_GPL(olpc_ec_cmd);
 
-/*********************************************************************
- *		DCON stuff
- *********************************************************************/
-
-static void __init
-ec_detect(void)
-{
-	olpc_ec_cmd(0x08, NULL, 0, (unsigned char *) &olpc_platform_info.ecver, 1);
-}
-
-/* Check to see if this version of the OLPC board has VSA built
- * in, and set a flag
- */
-
-static void __init vsa_detect(void)
-{
-	u16 rev;
-
-	outw(0xFC53, 0xAC1C);
-	outw(0x0003, 0xAC1C);
-
-	rev = inw(0xAC1E);
-
-	if (rev == 0x4132)
-		olpc_platform_info.flags |= OLPC_F_VSA;
-}
-
 static void __init platform_detect(void)
 {
 	size_t propsize;
@@ -220,67 +196,53 @@ static void __init platform_detect(void)
 	olpc_platform_info.boardrev = be32_to_cpu(rev);
 }
 
-static int olpc_dcon_present = -1;
-module_param(olpc_dcon_present, int, 0444);
-
-/* REV_A CMOS map:
- * bit 440;  DCON present bit
- */
-
-#define OLPC_CMOS_DCON_OFFSET (440 / 8)
-#define OLPC_CMOS_DCON_MASK   0x01
-
 static int __init olpc_init(void)
 {
 	unsigned char *romsig;
 
+	/* The ioremap check is dangerous; limit what we run it on */
+	if (!is_geode() || geode_has_vsa2())
+		return 0;
+
 	spin_lock_init(&ec_lock);
 
 	romsig = ioremap(0xffffffc0, 16);
-
 	if (!romsig)
 		return 0;
 
 	if (strncmp(romsig, "CL1   Q", 7))
 		goto unmap;
 	if (strncmp(romsig+6, romsig+13, 3)) {
-		printk(KERN_INFO "OLPC BIOS signature looks invalid. Assuming not OLPC\n");
+		printk(KERN_INFO "OLPC BIOS signature looks invalid.  "
+				"Assuming not OLPC\n");
 		goto unmap;
 	}
-	printk(KERN_INFO "OLPC board with OpenFirmware: %.16s\n", romsig);
 
+	printk(KERN_INFO "OLPC board with OpenFirmware %.16s\n", romsig);
 	olpc_platform_info.flags |= OLPC_F_PRESENT;
 
-	/* Get the platform revision */
+	/* get the platform revision */
 	platform_detect();
 
-	/* If olpc_dcon_present isn't set by the command line, then
-	 * "detect" it
-	 */
-
-	if (olpc_dcon_present == -1) {
-		/* B1 and greater always has a DCON */
-		if (olpc_board_at_least(olpc_board(0xb1)))
-			olpc_dcon_present = 1;
-	}
-
-	if (olpc_dcon_present)
+	/* assume B1 and above models always have a DCON */
+	if (olpc_board_at_least(olpc_board(0xb1)))
 		olpc_platform_info.flags |= OLPC_F_DCON;
 
-	/* Get the EC revision */
-	ec_detect();
+	/* get the EC revision */
+	olpc_ec_cmd(EC_FIRMWARE_REV, NULL, 0,
+			(unsigned char *) &olpc_platform_info.ecver, 1);
 
-	/* Check to see if the VSA exists */
-	vsa_detect();
+	/* check to see if the VSA exists */
+	if (geode_has_vsa2())
+		olpc_platform_info.flags |= OLPC_F_VSA;
 
-	printk(KERN_INFO "OLPC board revision: %s%X (EC=%x)\n",
+	printk(KERN_INFO "OLPC board revision %s%X (EC=%x)\n",
 			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
 			olpc_platform_info.boardrev >> 4,
 			olpc_platform_info.ecver);
 
- unmap:
+unmap:
 	iounmap(romsig);
-
 	return 0;
 }
 

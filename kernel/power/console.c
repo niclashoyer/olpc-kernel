@@ -25,16 +25,20 @@ static int disable_vt_switch;
  */
 void pm_set_vt_switch(int do_switch)
 {
+	acquire_console_sem();
 	disable_vt_switch = !do_switch;
+	release_console_sem();
 }
 EXPORT_SYMBOL(pm_set_vt_switch);
 
 int pm_prepare_console(void)
 {
-	if (disable_vt_switch)
-		return 0;
-
 	acquire_console_sem();
+
+	if (disable_vt_switch) {
+		release_console_sem();
+		return 0;
+	}
 
 	orig_fgconsole = fg_console;
 
@@ -67,13 +71,13 @@ int pm_prepare_console(void)
 
 void pm_restore_console(void)
 {
-	if (disable_vt_switch)
-		return;
-
 	acquire_console_sem();
+	if (disable_vt_switch) {
+		release_console_sem();
+		return;
+	}
 	set_console(orig_fgconsole);
 	release_console_sem();
 	kmsg_redirect = orig_kmsg;
-	return;
 }
 #endif

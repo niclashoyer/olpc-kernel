@@ -378,7 +378,7 @@ void olpc_fixup_wakeup(void)
 	olpc_ec_mask_set(EC_SCI_SRC_ALL);
 }
 
-void olpc_fixup_sleep(void)
+int olpc_fixup_sleep(void)
 {
 	u32 base = geode_gpio_base();
 	int i;
@@ -438,16 +438,20 @@ void olpc_fixup_sleep(void)
 	 * SCI mask allows the EC enough time to finish doing what it's
 	 * doing.
 	 */
-	olpc_ec_cmd(0x32, NULL, 0, NULL, 0);
+	return olpc_ec_cmd(0x32, NULL, 0, NULL, 0);
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)
 {
+	int ret = -EINVAL;
+
         /* Only STR is supported */
         if (pm_state != PM_SUSPEND_MEM)
-                return -EINVAL;
+		goto fail;
 
-	olpc_fixup_sleep();
+	ret = olpc_fixup_sleep();
+	if (!ret)
+		goto fail;
 
 	/* Set the GPIO wakeup bits */
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
@@ -461,7 +465,8 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 	/* Restore the SCI wakeup events */
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 
-	return 0;
+fail:
+	return ret;
 }
 
 int asmlinkage olpc_do_sleep(u8 sleep_state)

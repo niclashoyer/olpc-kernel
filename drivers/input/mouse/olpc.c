@@ -315,12 +315,10 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 	hgpk_big_delta_hack(psmouse, &pkt);
 	hgpk_spewing_hack(psmouse, &pkt);
 
-	input_report_key(pt, BTN_LEFT, pkt.left);
-	input_report_key(pt, BTN_RIGHT, pkt.right);
-	input_report_key(pt, BTN_TOUCH, pkt.pt_down);
+        input_report_key(pkt.dev, BTN_LEFT, pkt.left);
+        input_report_key(pkt.dev, BTN_RIGHT, pkt.right);
 
-	input_report_key(gs, BTN_LEFT, pkt.left);
-	input_report_key(gs, BTN_RIGHT, pkt.right);
+	input_report_key(pt, BTN_TOUCH, pkt.pt_down);
 	input_report_key(gs, BTN_TOUCH, pkt.gs_down);
 
 	input_report_abs(pkt.dev, ABS_X, pkt.x);

@@ -1833,7 +1833,7 @@ CONFIG_RTC_DRV_CMOS=y
 #
 # Sysprof
 #
-CONFIG_SYSPROF=m
+# CONFIG_SYSPROF is not set
 
 #
 # Userspace I/O

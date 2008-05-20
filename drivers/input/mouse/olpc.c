@@ -361,8 +361,9 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 {
 	if (hgpk_validate_byte(psmouse->packet, psmouse->pktcnt)) {
-		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x %02x %02x %02x\n",
-				__func__, psmouse->pktcnt, psmouse->packet[0],
+		hgpk_dbg(psmouse,
+				"invalid packet (%d bytes): %02x %02x %02x %02x %02x %02x\n",
+				psmouse->pktcnt, psmouse->packet[0],
 				psmouse->packet[1], psmouse->packet[2],
 				psmouse->packet[3], psmouse->packet[4],
 				psmouse->packet[5]);
@@ -714,8 +715,7 @@ static void hgpk_recalib_work(struct work_struct *work)
 	struct hgpk_data *priv = container_of(w, struct hgpk_data, recalib_wq);
 	struct psmouse *psmouse = priv->psmouse;
 
-	if (tpdebug)
-		hgpk_dbg(psmouse, "Recalibrating touchpad..\n");
+	hgpk_dbg(psmouse, "Recalibrating touchpad..\n");
 
 	if (hgpk_force_recalibrate(psmouse))
 		hgpk_err(psmouse, "Recalibration failed!\n");

@@ -588,22 +588,52 @@ static inline int mac_in_list(unsigned char *list, int list_len,
 	return 0;
 }
 
+
+static int lbs_add_mcast_addrs(struct cmd_ds_mac_multicast_adr *cmd,
+			       struct net_device *dev, int nr_addrs)
+{
+	int i = nr_addrs;
+	struct dev_mc_list *mc_list;
+	DECLARE_MAC_BUF(mac);
+
+	if ((dev->flags & (IFF_UP|IFF_MULTICAST)) != (IFF_UP|IFF_MULTICAST))
+		return nr_addrs;
+
+	netif_tx_lock_bh(dev);
+	for (mc_list = dev->mc_list; mc_list; mc_list = mc_list->next) {
+		if (mac_in_list(cmd->maclist, nr_addrs, mc_list->dmi_addr)) {
+			lbs_deb_net("mcast address %s:%s skipped\n", dev->name,
+				    print_mac(mac, mc_list->dmi_addr));
+			continue;
+		}
+
+		if (i == MRVDRV_MAX_MULTICAST_LIST_SIZE)
+			break;
+		memcpy(&cmd->maclist[6*i], mc_list->dmi_addr, ETH_ALEN);
+		lbs_deb_net("mcast address %s:%s added to filter\n", dev->name,
+			    print_mac(mac, mc_list->dmi_addr));
+		i++;
+	}
+	netif_tx_unlock_bh(dev);
+	if (mc_list)
+		return -EOVERFLOW;
+
+	return i;
+}
+
 static void lbs_set_mcast_worker(struct work_struct *work)
 {
 	struct lbs_private *priv = container_of(work, struct lbs_private, mcast_work);
 	struct cmd_ds_mac_multicast_adr mcast_cmd;
-	struct net_device *dev;
-	struct dev_mc_list *mc_list;
-	DECLARE_MAC_BUF(mac);
 	int dev_flags;
-	int i, nr_eth_addrs;
+	int nr_addrs;
 	int old_mac_control = priv->mac_control;
 
-	lbs_deb_enter(LBS_DEB_MAIN);
+	lbs_deb_enter(LBS_DEB_NET);
 
-	dev_flags = dev_get_flags(priv->dev);
+	dev_flags = priv->dev->flags;
 	if (priv->mesh_dev)
-		dev_flags |= dev_get_flags(priv->mesh_dev);
+		dev_flags |= priv->mesh_dev->flags;
 
 	if (dev_flags & IFF_PROMISC) {
 		priv->mac_control |= CMD_ACT_MAC_PROMISCUOUS_ENABLE;
@@ -618,49 +648,20 @@ static void lbs_set_mcast_worker(struct work_struct *work)
 		goto out_set_mac_control;
 	}
 
-	i = 0;
-	nr_eth_addrs = 0;
-
 	/* Once for priv->dev, again for priv->mesh_dev if it exists */
-	for (dev = priv->dev; dev;
-	     dev = (dev==priv->mesh_dev?NULL:priv->mesh_dev)) {
-		if ((dev_get_flags(dev) & (IFF_UP|IFF_MULTICAST)) != 
-		    (IFF_UP|IFF_MULTICAST))
-			continue;
+	nr_addrs = lbs_add_mcast_addrs(&mcast_cmd, priv->dev, 0);
+	if (nr_addrs >= 0 && priv->mesh_dev)
+		nr_addrs = lbs_add_mcast_addrs(&mcast_cmd, priv->mesh_dev, nr_addrs);
+	if (nr_addrs < 0)
+		goto do_allmulti;
 
-		netif_tx_lock_bh(dev);		
-		for (mc_list = dev->mc_list; mc_list; mc_list = mc_list->next) {
+	if (nr_addrs) {
+		int size = offsetof(struct cmd_ds_mac_multicast_adr,
+				    maclist[6*nr_addrs]);
 
-			if (mac_in_list(mcast_cmd.maclist, nr_eth_addrs,
-					mc_list->dmi_addr)) {
-				lbs_deb_net("mcast address %s:%s skipped\n",
-					    dev->name,
-					    print_mac(mac, mc_list->dmi_addr));
-				continue;
-			}
-
-			if (i == MRVDRV_MAX_MULTICAST_LIST_SIZE)
-				break;
-			memcpy(&mcast_cmd.maclist[6*i], mc_list->dmi_addr,
-			       ETH_ALEN);
-			lbs_deb_net("mcast address %s:%s added to filter\n",
-				    dev->name,
-				    print_mac(mac, mc_list->dmi_addr));
-			i++;
-		}
-		netif_tx_unlock_bh(dev);
-		if (mc_list)
-			goto do_allmulti;
-
-		nr_eth_addrs = i;
-	}
-
-	if (i) {
-		int size = offsetof(struct cmd_ds_mac_multicast_adr, maclist[6*i]);
-		
 		mcast_cmd.action = cpu_to_le16(CMD_ACT_SET);
 		mcast_cmd.hdr.size = cpu_to_le16(size);
-		mcast_cmd.nr_of_adrs = cpu_to_le16(i);
+		mcast_cmd.nr_of_adrs = cpu_to_le16(nr_addrs);
 
 		lbs_cmd_async(priv, CMD_MAC_MULTICAST_ADR, &mcast_cmd.hdr, size);
 

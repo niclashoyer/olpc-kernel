@@ -148,16 +148,16 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 
 
 		/* two in a row is a pretty good indicator of miscalibration */
-		if (priv->axis_errors++) {
+//		if (priv->axis_errors++) {
 			/* wait 2s for finger removal, and then recalibrate */
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
 					msecs_to_jiffies(2000));
-			priv->axis_errors = 0;
-		}
+//			priv->axis_errors = 0;
+//		}
 		return;
 	}
 done:
-	priv->axis_errors = 0;	
+//	priv->axis_errors = 0;	
 }
 
 /*

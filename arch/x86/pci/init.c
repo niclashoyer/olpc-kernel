@@ -15,7 +15,8 @@ static __init int pci_access_init(void)
 	pci_mmcfg_init(type);
 #endif
 #ifdef CONFIG_PCI_OLPC
-	pci_olpc_init();
+	if (!pci_olpc_init())
+		return 0;	/* skip additional checks if it's an XO */
 #endif
 	if (raw_pci_ops)
 		return 0;

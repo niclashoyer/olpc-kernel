@@ -156,7 +156,7 @@ static void hgpk_big_delta_hack(struct psmouse *psmouse, struct hgpk_packet *p)
 //		}
 		return;
 	}
-done:
+//done:
 //	priv->axis_errors = 0;	
 }
 

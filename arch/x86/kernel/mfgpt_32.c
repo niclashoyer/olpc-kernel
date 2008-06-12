@@ -225,6 +225,7 @@ int geode_mfgpt_alloc_timer(int timer, int domain)
 }
 EXPORT_SYMBOL_GPL(geode_mfgpt_alloc_timer);
 
+
 #ifdef CONFIG_GEODE_MFGPT_TIMER
 
 /*

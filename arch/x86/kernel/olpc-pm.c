@@ -450,7 +450,7 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 		goto fail;
 
 	ret = olpc_fixup_sleep();
-	if (!ret)
+	if (ret)
 		goto fail;
 
 	/* Set the GPIO wakeup bits */

@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
-# Linux kernel version: 2.6.26-rc6
-# Thu Jun 19 14:31:54 2008
+# Linux kernel version: 2.6.26-rc7
+# Sat Jun 21 17:43:02 2008
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -882,6 +882,10 @@ CONFIG_SCSI_LOWLEVEL=y
 
 #
 # IEEE 1394 (FireWire) support
+#
+
+#
+# Enable only one of the two stacks, unless you know what you are doing
 #
 # CONFIG_FIREWIRE is not set
 # CONFIG_IEEE1394 is not set
@@ -1878,6 +1882,7 @@ CONFIG_RTC_INTF_DEV=y
 # CONFIG_RTC_DRV_PCF8583 is not set
 # CONFIG_RTC_DRV_M41T80 is not set
 # CONFIG_RTC_DRV_S35390A is not set
+# CONFIG_RTC_DRV_FM3130 is not set
 
 #
 # SPI RTC drivers

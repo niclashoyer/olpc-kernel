@@ -589,6 +589,9 @@ static void mmc_sd_resume(struct mmc_host *host)
 	BUG_ON(!host->card);
 
 	mmc_claim_host(host);
+
+	msleep(400);
+
 	err = mmc_sd_init_card(host, host->ocr, host->card);
 	mmc_release_host(host);
 

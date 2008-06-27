@@ -470,10 +470,11 @@ static void sdhci_prepare_data(struct sdhci_host *host, struct mmc_data *data)
 	}
 
 	/*
-	 * There's an off-by-one error in the hw that we need to
-	 * compensate for.
+	 * The CaFe hardware provides a wrong timeout value.  This value
+	 * seems to work, even for large 8gb cards.  A quirk implementation
+	 * of this is headed upstream, at which point this can be removed.
 	 */
-	count++;
+	count = 0xE;
 
 	if (count >= 0xF) {
 		printk(KERN_WARNING "%s: Too large timeout requested!\n",

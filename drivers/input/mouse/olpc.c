@@ -63,7 +63,7 @@ static void hgpk_jumpy_hack(struct psmouse *psmouse, int x, int y)
 	if (abs(x) > recalib_delta || abs(y) > recalib_delta) {
 		hgpk_err(psmouse, ">%dpx jump detected (%d,%d)\n",
 				recalib_delta, x, y);
-		/* My car gets fourty rods to the hogshead and that's the
+		/* My car gets forty rods to the hogshead and that's the
 		 * way I likes it!
 		 */
 		queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
@@ -90,9 +90,9 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, int l, int r, int x,
 		int y)
 {
 	struct hgpk_data *priv = psmouse->private;
-	static int count = 0;
-	static int x_tally = 0;
-	static int y_tally = 0;
+	static int count;
+	static int x_tally;
+	static int y_tally;
 
 	/* ignore button press packets; many in a row could trigger
 	 * a false-positive! */
@@ -185,7 +185,7 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 
 	if (priv->recalib_window) {
 		if (time_before(jiffies, priv->recalib_window)) {
-			/* 
+			/*
 			 * ugh, got a packet inside our recalibration
 			 * window, schedule another recalibration.
 			 */
@@ -218,7 +218,7 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 			ps2_command(ps2dev, NULL, 0xf5))
 		return -1;
 
-	
+
 	/* according to ALPS, 150mS is required for recalibration */
 	msleep(150);
 
@@ -286,7 +286,7 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 		/* probably won't see an ACK, the touchpad will be off */
 		ps2_sendbyte(&psmouse->ps2dev, 0xec, 20);
 	}
-      
+
 	return 0;
 }
 
@@ -303,7 +303,8 @@ static int hgpk_poll(struct psmouse *psmouse)
 static int hgpk_reconnect(struct psmouse *psmouse)
 {
 	if (olpc_board_at_least(olpc_board(0xb2)))
-		if (psmouse->ps2dev.serio->dev.power.power_state.event != PM_EVENT_ON)
+		if (psmouse->ps2dev.serio->dev.power.power_state.event !=
+				PM_EVENT_ON)
 			return 0;
 
 	psmouse_reset(psmouse);
@@ -322,7 +323,7 @@ static ssize_t hgpk_show_pwred(struct device *dev,
 	if (retval)
 		return retval;
 
-        psmouse = serio_get_drvdata(serio);
+	psmouse = serio_get_drvdata(serio);
 	priv = psmouse->private;
 
 	retval = sprintf(buf, "%d\n", priv->powered);
@@ -377,7 +378,7 @@ static DEVICE_ATTR(pwred, S_IWUSR | S_IRUGO, hgpk_show_pwred, hgpk_set_pwred);
 static void hgpk_disconnect(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
-	
+
 	device_remove_file(&psmouse->ps2dev.serio->dev, &dev_attr_pwred);
 	psmouse_reset(psmouse);
 	flush_scheduled_work();
@@ -467,7 +468,7 @@ static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	unsigned char param[3];
 
- 	/* E7, E7, E7, E9 gets us a 3 byte identifier */
+	/* E7, E7, E7, E9 gets us a 3 byte identifier */
 	if (ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
 			ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
 			ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
@@ -479,7 +480,7 @@ static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 	/* HGPK signature: 0x67, 0x00, 0x<model> */
 	if (param[0] != 0x67 || param[1] != 0x00)
 		return -ENODEV;
-	
+
 	hgpk_info(psmouse, "OLPC touchpad revision 0x%x\n", param[2]);
 	return param[2];
 }

@@ -19,15 +19,14 @@
  */
 
 /*
- * The touchpad on the OLPC is fairly wide, with the entire area usable
- * as a tablet (Pen Tablet/PT), and the center 1/3rd also usable as a
- * touchpad (Glide Sensor/GS).  The spec from ALPS is available from
+ * The spec from ALPS is available from
  * <http://wiki.laptop.org/go/Touch_Pad/Tablet>.  It refers to this
  * device as HGPK (Hybrid GS, PT, and Keymatrix).
  *
- * Earlier version of the device had simultaneous reporting; however, that
- * was removed.  Instead, the device now reports packets in one mode, and
- * tells the driver when a mode switch needs to happen.
+ * The earliest versions of the device had simultaneous reporting; that
+ * was removed.  After that, the device used the Advanced Mode GS/PT streaming
+ * stuff.  That turned out to be too buggy to support, so we've finally
+ * switched to Mouse Mode (which utilizes only the center 1/3 of the touchpad).
  */
 
 #define DEBUG
@@ -121,7 +120,7 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, int l, int r, int x,
 }
 
 /*
- * HGPK Mouse Mode format
+ * HGPK Mouse Mode format (standard mouse format, sans middle button)
  *
  * byte 0:	y-over	x-over	y-neg	x-neg	1	0	swr	swl
  * byte 1:	x7	x6	x5	x4	x3	x2	x1	x0
@@ -131,7 +130,6 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, int l, int r, int x,
  * x-neg/y-neg are the x and y delta negative bits
  * x-over/y-over are the x and y overflow bits
  */
-
 static int hgpk_validate_byte(unsigned char *packet)
 {
 	if (!(packet[0] & (1<<3)) || (packet[0] & (1<<2)))
@@ -290,13 +288,9 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 	return 0;
 }
 
-/*
- * poll the touchpad for current motion packet.
- * Used in resync.
- * Note: We can't poll, so always return failure.
- */
 static int hgpk_poll(struct psmouse *psmouse)
 {
+	/* We can't poll, so always return failure. */
 	return -1;
 }
 

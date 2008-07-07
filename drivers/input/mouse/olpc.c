@@ -47,10 +47,6 @@ static int ignore_delta = 60;
 module_param(ignore_delta, int, 0644);
 MODULE_PARM_DESC(ignore_delta, "ignore packets that cause an X or Y delta larger than this value.");
 
-static int mousemode = 1;
-module_param(mousemode, int, 0644);
-MODULE_PARM_DESC(mousemode, "switch driver to Mouse Mode instead of Advanced Mode.");
-
 /*
  * With older hardware, a finger-up event is sometimes not sent.  If it's been
  * more than 50mS since the last packet, we can safely assume that there was
@@ -269,26 +265,6 @@ static int hgpk_validate_byte(unsigned char *packet, int pktcnt)
 	return 0;
 }
 
-/*
- * HGPK Mouse Mode format
- *
- * byte 0:	y-over	x-over	y-neg	x-neg	1	0	swr	swl
- * byte 1:	x7	x6	x5	x4	x3	x2	x1	x0
- * byte 2:	y7	y6	y5	y4	y3	y2	y1	y0
- *
- * swr/swl are the left/right buttons.
- * x-neg/y-neg are the x and y delta negative bits
- * x-over/y-over are the x and y overflow bits
- */
-
-static int mousemode_validate_byte(unsigned char *packet)
-{
-	if (!(packet[0] & (1<<3)) || (packet[0] & (1<<2)))
-		return -1;
-
-	return 0;
-}
-
 static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 {
 	unsigned char *packet = psmouse->packet;
@@ -324,35 +300,6 @@ static void hgpk_decode_packet(struct psmouse *psmouse, struct hgpk_packet *p)
 				p->left, p->right, p->pt_down, p->gs_down,
 				p->x, p->y, p->z, p->mode_switch);
 	}
-}
-
-static void mousemode_process_packet(struct psmouse *psmouse)
-{
-	struct input_dev *dev = psmouse->dev;
-	unsigned char *packet = psmouse->packet;
-	int x, y, left, right;
-
-	left = packet[0] & 1;
-	right = (packet[0] >> 1) & 1;
-
-	x = packet[1] - ((packet[0] << 4) & 0x100);
-	y = ((packet[0] << 3) & 0x100) - packet[2];
-
-	if (tpdebug) {
-		hgpk_dbg(psmouse, "0=%02x 1=%02x 2=%02x\n", packet[0],
-				packet[1], packet[2]);
-		hgpk_dbg(psmouse, "l=%d r=%d x=%d y=%d xover=%d yover=%d\n",
-				left, right, x, y, !!(packet[0] & (1<<6)),
-				!!(packet[0] & (1<<7)));
-	}
-
-	input_report_key(dev, BTN_LEFT, left);
-	input_report_key(dev, BTN_RIGHT, right);
-
-	input_report_rel(dev, REL_X, x);
-	input_report_rel(dev, REL_Y, y);
-
-	input_sync(dev);
 }
 
 static void hgpk_process_packet_gspt(struct psmouse *psmouse)
@@ -410,23 +357,6 @@ static void hgpk_process_packet_gspt(struct psmouse *psmouse)
 					msecs_to_jiffies(50));
 		}
 	}
-}
-
-static psmouse_ret_t mousemode_process_byte(struct psmouse *psmouse)
-{
-	if (mousemode_validate_byte(psmouse->packet)) {
-		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x\n",
-				__func__, psmouse->pktcnt, psmouse->packet[0],
-				psmouse->packet[1], psmouse->packet[2]);
-		return PSMOUSE_BAD_DATA;
-	}
-
-	if (psmouse->pktcnt == psmouse->pktsize) {
-		mousemode_process_packet(psmouse);
-		return PSMOUSE_FULL_PACKET;
-	}
-
-	return PSMOUSE_GOOD_DATA;
 }
 
 static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
@@ -603,7 +533,7 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 
 		psmouse_reset(psmouse);
 
-		if (!mousemode && hgpk_advanced_mode(psmouse)) {
+		if (hgpk_advanced_mode(psmouse)) {
 			hgpk_err(psmouse, "Failed to reinit touchpad!\n");
 			return -1;
 		}
@@ -640,7 +570,7 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (!mousemode && hgpk_advanced_mode(psmouse)) {
+	if (hgpk_advanced_mode(psmouse)) {
 		hgpk_err(psmouse, "failed to reenable advanced mode.\n");
 		return -1;
 	}
@@ -720,8 +650,7 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 	device_remove_file(&psmouse->ps2dev.serio->dev, &dev_attr_powered);
 	psmouse_reset(psmouse);
 	flush_scheduled_work();
-	if (!mousemode)
-		input_unregister_device(priv->gs);
+	input_unregister_device(priv->gs);
 	kfree(priv);
 }
 
@@ -793,47 +722,6 @@ static void hgpk_recalib_work(struct work_struct *work)
 		hgpk_err(psmouse, "Recalibration failed!\n");
 }
 
-static int mousemode_init(struct psmouse *psmouse)
-{
-	struct input_dev *dev = psmouse->dev;
-
-	/* Unset all the things that dev-base sets */
-	dev->evbit[0] &= ~(BIT_MASK(EV_KEY) | BIT_MASK(EV_REL));
-	dev->keybit[BIT_WORD(BTN_MOUSE)] &= ~(BIT_MASK(BTN_LEFT) |
-			BIT_MASK(BTN_MIDDLE) | BIT_MASK(BTN_RIGHT));
-	dev->relbit[0] &= ~(BIT_MASK(REL_X) | BIT_MASK(REL_Y));
-
-	/* Set all the things we *do* have */
-	set_bit(EV_KEY, dev->evbit);
-	set_bit(EV_REL, dev->evbit);
-
-	set_bit(REL_X, dev->relbit);
-	set_bit(REL_Y, dev->relbit);
-
-	set_bit(BTN_LEFT, dev->keybit);
-	set_bit(BTN_RIGHT, dev->keybit);
-//	set_bit(BTN_TOUCH, pt->keybit);
-
-	psmouse->protocol_handler = mousemode_process_byte;
-	psmouse->poll = hgpk_poll;
-	psmouse->disconnect = hgpk_disconnect;
-	psmouse->reconnect = hgpk_reconnect;
-	psmouse->pktsize = 3;
-
-	/* Disable the idle resync. */
-	psmouse->resync_time = 0;
-	/* Reset after a lot of bad bytes. */
-	psmouse->resetafter = 1024;
-
-	if (device_create_file(&psmouse->ps2dev.serio->dev,
-			&dev_attr_powered)) {
-		hgpk_err(psmouse, "Failed to create sysfs attribute\n");
-		return -1;
-	}
-
-	return 0;
-}
-
 int olpc_init(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv;
@@ -851,10 +739,6 @@ int olpc_init(struct psmouse *psmouse)
 	priv->powered = 1;
 
 	psmouse_reset(psmouse);
-
-	/* o/~ EM EYE CEE, KAY EE WHY, EM OH YOU ES CEE o/~ */
-	if (mousemode)
-		return mousemode_init(psmouse);
 
 	if (hgpk_advanced_mode(psmouse)) {
 		hgpk_err(psmouse, "failed to enable advanced mode\n");
@@ -946,7 +830,7 @@ int olpc_detect(struct psmouse *psmouse, int set_properties)
 
 	if (set_properties) {
 		psmouse->vendor = "ALPS";
-		psmouse->name = "HGPK";
+		psmouse->name = "PenTablet";
 		psmouse->model = version;
 	}
 	return 0;

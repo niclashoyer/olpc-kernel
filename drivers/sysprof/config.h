@@ -14,10 +14,10 @@
 #define PACKAGE_NAME "sysprof"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "sysprof 1.0.8"
+#define PACKAGE_STRING "sysprof 1.0.10"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "sysprof"
 
 /* Define to the version of this package. */
-#define PACKAGE_VERSION "1.0.8"
+#define PACKAGE_VERSION "1.0.10"

@@ -777,18 +777,20 @@ static void sdhci_set_power(struct sdhci_host *host, unsigned short power)
 	 */
 	if (!(host->chip->quirks & SDHCI_QUIRK_SINGLE_POWER_WRITE))
 		writeb(0, host->ioaddr + SDHCI_POWER_CONTROL);
+	
+	pwr = SDHCI_POWER_ON;
 
 	switch (1 << power) {
 	case MMC_VDD_165_195:
-		pwr = SDHCI_POWER_180;
+		pwr |= SDHCI_POWER_180;
 		break;
 	case MMC_VDD_29_30:
 	case MMC_VDD_30_31:
-		pwr = SDHCI_POWER_300;
+		pwr |= SDHCI_POWER_300;
 		break;
 	case MMC_VDD_32_33:
 	case MMC_VDD_33_34:
-		pwr = SDHCI_POWER_330;
+		pwr |= SDHCI_POWER_330;
 		break;
 	default:
 		BUG();
@@ -801,10 +803,6 @@ static void sdhci_set_power(struct sdhci_host *host, unsigned short power)
 	if ((host->chip->quirks & SDHCI_QUIRK_NO_SIMULT_VDD_AND_POWER))
 		writeb(pwr & ~SDHCI_POWER_ON,
 				host->ioaddr + SDHCI_POWER_CONTROL);
-
-	writeb(pwr, host->ioaddr + SDHCI_POWER_CONTROL);
-
-	pwr |= SDHCI_POWER_ON;
 
 	writeb(pwr, host->ioaddr + SDHCI_POWER_CONTROL);
 

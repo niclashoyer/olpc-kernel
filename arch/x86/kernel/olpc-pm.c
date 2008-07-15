@@ -717,7 +717,7 @@ static ssize_t wackup_event_show(struct kobject *s, struct kobj_attribute *attr,
 static ssize_t wackup_event_store(struct kobject *s, struct kobj_attribute *attr, const char *buf, size_t n);
 
 static struct kobj_attribute wackup_event_attr[] = {
-	__ATTR(gamekey, 0600, wackup_event_show, wackup_event_store),
+	__ATTR(ps2event, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(battery_state, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(battery_soc, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(battery_error, 0600, wackup_event_show, wackup_event_store),

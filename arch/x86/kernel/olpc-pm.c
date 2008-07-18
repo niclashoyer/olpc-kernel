@@ -377,9 +377,6 @@ void olpc_fixup_wakeup(void)
 		/* tell the wireless module to restart USB communication */
 		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
 	}
-
-	/* Turn all events on */
-	olpc_ec_mask_set(EC_SCI_SRC_ALL);
 }
 
 int olpc_fixup_sleep(void)

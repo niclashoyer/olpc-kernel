@@ -939,6 +939,9 @@ static int __init olpc_pm_init(void)
 		return ret;
 	}
 
+	/* Enable wakeup from all events */
+	olpc_ec_mask_set(EC_SCI_SRC_ALL);
+
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	suspend_set_ops(&olpc_pm_ops);
 

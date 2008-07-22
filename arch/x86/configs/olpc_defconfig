@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
-# Linux kernel version: 2.6.25.10
-# Thu Jul 10 20:40:35 2008
+# Linux kernel version: 2.6.25.11
+# Tue Jul 22 12:24:16 2008
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1925,11 +1925,18 @@ CONFIG_RAMFS=y
 # CONFIG_CONFIGFS_FS is not set
 
 #
+# Layered filesystems
+#
+# CONFIG_ECRYPT_FS is not set
+CONFIG_UNION_FS=m
+# CONFIG_UNION_FS_XATTR is not set
+# CONFIG_UNION_FS_DEBUG is not set
+
+#
 # Miscellaneous filesystems
 #
 # CONFIG_ADFS_FS is not set
 # CONFIG_AFFS_FS is not set
-# CONFIG_ECRYPT_FS is not set
 # CONFIG_HFS_FS is not set
 # CONFIG_HFSPLUS_FS is not set
 # CONFIG_BEFS_FS is not set

@@ -34,7 +34,8 @@ static DEFINE_SPINLOCK(ec_lock);
 #define EC_BASE_TIMEOUT 20
 
 /* the timeout that bugs in the EC might force us to actually use */
-static int ec_timeout = EC_BASE_TIMEOUT;
+/* Using 40ms for now to make some problems go away */
+static int ec_timeout = 40;
 
 static int __init olpc_ec_timeout_set(char *str)
 {

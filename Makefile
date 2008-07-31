@@ -1234,9 +1234,6 @@ help:
 		$(foreach b, $(boards), \
 		printf "  %-24s - Build for %s\\n" $(b) $(subst _defconfig,,$(b));) \
 		echo '')
-	@$(if $(boards), \
-		$(foreach b, $(boards), \
-		printf "  %-24s - Quiet Build for %s\\n" $(subst _defconfig,_silentdefconfig,$(b)) $(subst _defconfig,,$(b));) \
 	@$(if $(board-dirs), \
 		$(foreach b, $(board-dirs), \
 		printf "  %-16s - Show %s-specific targets\\n" help-$(b) $(b);) \

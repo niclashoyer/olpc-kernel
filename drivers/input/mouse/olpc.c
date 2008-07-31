@@ -205,6 +205,9 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	/* C-series touchpads added the recalibrate command */
 	if (psmouse->model < HGPK_MODEL_C)
 		return 0;
+	
+	/* we don't want to race with the irq handler, nor with resyncs */
+	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
 
 	/* start by resetting the device */
 	psmouse_reset(psmouse);
@@ -228,6 +231,8 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		return -1;
+
+	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
 
 	/*
 	 * After we recalibrate, we shouldn't get any packets for 2s.  If

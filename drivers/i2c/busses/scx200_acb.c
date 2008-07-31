@@ -46,10 +46,6 @@ static int base[MAX_DEVICES] = { 0x820, 0x840 };
 module_param_array(base, int, NULL, 0);
 MODULE_PARM_DESC(base, "Base addresses for the ACCESS.bus controllers");
 
-static unsigned int smbclk = 0x70;
-module_param(smbclk, uint, 0);
-MODULE_PARM_DESC(smbclk, "Specify the SMB_CLK value");
-
 #define POLL_TIMEOUT	(HZ/5)
 
 enum scx200_acb_state {
@@ -112,7 +108,6 @@ struct scx200_acb_iface {
 #define ACBADDR		(iface->base + 4)
 #define ACBCTL2		(iface->base + 5)
 #define    ACBCTL2_ENABLE	0x01
-#define ACBCTL3        (iface->base + 6)
 
 /************************************************************************/
 
@@ -397,13 +392,11 @@ static __init int scx200_acb_probe(struct scx200_acb_iface *iface)
 {
 	u8 val;
 
-	/* Disable the ACCESS.bus device and Configure the SCL */
+	/* Disable the ACCESS.bus device and Configure the SCL
+	   frequency: 16 clock cycles */
+	outb(0x70, ACBCTL2);
 
-	outb((smbclk & 0x7F) << 1, ACBCTL2);
-
-	outb((smbclk >> 7) & 0xFF, ACBCTL3);
-
-	if (inb(ACBCTL2) != ((smbclk & 0x7F) << 1)) {
+	if (inb(ACBCTL2) != 0x70) {
 		pr_debug(NAME ": ACBCTL2 readback failed\n");
 		return -ENXIO;
 	}

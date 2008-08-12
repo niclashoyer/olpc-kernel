@@ -1087,6 +1087,382 @@ out:
 	return ret;
 }
 
+static unsigned short str_to_byte_array(unsigned char *ptr, unsigned char **ep,
+			unsigned char *dst, int max_len)
+{
+	unsigned char nibble_high, nibble_low, c;
+	unsigned short int  len = 0;
+	nibble_high = nibble_low = 0;
+
+	while (isxdigit(*ptr) && len < max_len) {
+		if (isdigit(*ptr))
+			nibble_high = *ptr - '0';
+		else
+			nibble_high = (toupper(*ptr) - 'A') + 0x0A;
+
+		ptr++;
+
+		if (*ptr == ' ' || *ptr == '\t' || *ptr == '\0') {
+			*ep = (unsigned char *)ptr;
+			*dst = nibble_high;
+			len++;
+			return len;
+		}
+		nibble_high <<= 4;
+		if (isdigit(*ptr))
+			nibble_low = *ptr - '0';
+		else
+			nibble_low = (toupper(*ptr) - 'A') + 0x0A;
+
+		c = nibble_high | nibble_low;
+		*dst = c;
+		dst++;
+		len++;
+		ptr++;
+	}
+
+	if (ptr)
+		*ep = (unsigned char *)ptr;
+	return len;
+}
+
+static int lbs_wol_config_ioctl(struct lbs_private *priv, struct ifreq *req,
+		int subcmd)
+{
+
+	struct iwreq *wrq = (struct iwreq *)req;
+	int i, j, ret = 0;
+	int rule_no;
+	int len = wrq->u.data.length;
+	struct wol_config wol_rule;
+	unsigned char data[1024], *ptr;
+	unsigned char tmp[MAX_WOL_SIG_LEN];
+	unsigned short sig_len, sig_mask_len, sig_offset;
+	struct host_wol_rule *p_rule;
+	ptr = &data[0];
+	memset(&data[0], 0, sizeof(data));
+	memset(&wol_rule, 0, sizeof(struct wol_config));
+
+	lbs_deb_enter(LBS_DEB_IOCTL);
+	if (copy_from_user(data, wrq->u.data.pointer, len)) {
+			lbs_deb_ioctl("WOL_CONFIG: Copy from user failed\n");
+			ret = -EFAULT;
+	}
+	lbs_deb_ioctl("Received subcmd %d\n", subcmd);
+
+
+	switch (subcmd) {
+	case CMD_ACT_SET_WOL_RULE:
+		ptr = next_param(ptr);
+		if (!ptr) {
+			return -EINVAL;
+		}
+
+		if (*ptr == 'b' || *ptr == 'B') {
+			wol_rule.pattern |= WOL_RULE_BC;
+		} else if (*ptr == 'm' || *ptr == 'M') {
+			wol_rule.pattern |= WOL_RULE_MC;
+		} else if (*ptr == 'u' || *ptr == 'U') {
+			wol_rule.pattern |= WOL_RULE_UC;
+		} else {
+			return -EINVAL;
+		}
+		ptr++;
+
+		ptr = next_param(ptr);
+		if (!ptr) {
+			return -EINVAL;
+		}
+
+		if (*ptr == 'm' || *ptr == 'M') {
+			wol_rule.pattern |= WOL_RULE_MESH;
+			ptr++;
+		} else {
+			wol_rule.pattern |= WOL_RULE_INFRA_OR_IBSS;
+		}
+
+		lbs_deb_ioctl("Received WOL pattern %X\n", wol_rule.pattern);
+
+		for (rule_no = 0; *ptr != (char)NULL ||
+				rule_no < MAX_WOL_RULES; ptr++, rule_no++) {
+
+			ptr = next_param(ptr);
+			if (!ptr) {
+				return -EINVAL;
+			}
+
+			wol_rule.wol_filter_config[rule_no].rule_no = rule_no;
+
+			if (*ptr == '0' && (*(ptr+1) == 'x' ||
+						*(ptr+1) == 'X')) {
+				ptr += 2;
+
+				memset(&tmp[0], 0, MAX_WOL_SIG_LEN);
+				sig_len = str_to_byte_array(ptr, &ptr, &tmp[0],
+						MAX_WOL_SIG_LEN);
+				if (0 == sig_len) {
+					return -EINVAL;
+				}
+				memcpy(&(wol_rule.wol_filter_config[rule_no]
+						.signature[0]),
+						&tmp[0], MAX_WOL_SIG_LEN);
+
+				if (*ptr != '.') {
+					return -EINVAL;
+				} else {
+					ptr++;
+				}
+
+				memset(&tmp[0], 0, MAX_WOL_SIG_LEN);
+
+				sig_mask_len = str_to_byte_array(ptr, &ptr,
+						&tmp[0], MAX_WOL_SIG_LEN);
+				if (0 == sig_mask_len ) {
+					return -EINVAL;
+				}
+
+				memcpy(&(wol_rule.wol_filter_config[rule_no].
+					sig_mask[0]), &tmp[0],
+						MAX_WOL_SIG_LEN);
+
+				if (*ptr != '@') {
+					return -EINVAL;
+				} else {
+					ptr++;
+				}
+
+				memset(&tmp[0], 0, MAX_WOL_SIG_LEN);
+
+				if (0 == str_to_byte_array(ptr, &ptr,
+							&tmp[0], 2)) {
+					return -EINVAL;
+				}
+
+				if (0 != tmp[1]) {
+					sig_offset = ntohs(*(unsigned short *)
+							(&tmp[0]));
+				} else {
+					sig_offset = (unsigned short)tmp[0];
+				}
+
+				if (sig_offset > (IEEE80211_DATA_LEN -
+							MAX_WOL_SIG_LEN)) {
+					return -EINVAL;
+				}
+
+				wol_rule.wol_filter_config[rule_no].sig_offset
+					= cpu_to_le16(sig_offset);
+
+				if (sig_len < sig_mask_len) {
+					wol_rule.wol_filter_config[rule_no].
+					   sig_length = cpu_to_le16(sig_len);
+				} else {
+					wol_rule.wol_filter_config[rule_no].
+					sig_length = cpu_to_le16(sig_mask_len);
+				}
+
+				ptr = next_param(ptr);
+				if (!ptr) {
+					wol_rule.wol_filter_config[rule_no].
+						rule_ops = WOL_RULE_INVALID;
+					rule_no++;
+					break;
+				}
+
+				if ((*ptr == '|') && (*(ptr+1) == '|')) {
+					wol_rule.wol_filter_config[rule_no].
+						rule_ops = WOL_RULE_OR;
+					ptr += 2;
+				} else if ((*ptr == '&') &&
+						(*(ptr+1) == '&')) {
+					wol_rule.wol_filter_config[rule_no].
+						rule_ops = WOL_RULE_AND;
+					ptr += 2;
+				} else {
+					return -EINVAL;
+				}
+
+			} else {
+				return -EINVAL;
+			}
+		}
+
+		wol_rule.no_rules_in_cmd = rule_no;
+		break;
+
+	case CMD_ACT_GET_WOL_RULE:
+
+		ptr = next_param(ptr);
+		if (!ptr) {
+			wol_rule.pattern = 0x00;
+			break;
+		}
+
+		ptr = next_param(ptr);
+		if (ptr) {
+			if (*ptr == 'b' || *ptr == 'B') {
+				wol_rule.pattern |= WOL_RULE_BC;
+			} else if (*ptr == 'm' || *ptr == 'M') {
+				wol_rule.pattern |= WOL_RULE_MC;
+			} else if (*ptr == 'u' || *ptr == 'U') {
+				wol_rule.pattern |= WOL_RULE_UC;
+			} else {
+				wol_rule.pattern = 0x00;
+			}
+			ptr++;
+
+			ptr = next_param(ptr);
+			if (!ptr ) {
+				break;
+			}
+
+			if (*ptr == 'm' || *ptr == 'M') {
+				wol_rule.pattern |= WOL_RULE_MESH;
+				ptr++;
+			} else {
+				wol_rule.pattern |= WOL_RULE_INFRA_OR_IBSS;
+			}
+		}
+		break;
+	case CMD_ACT_RESET_WOL_RULE:
+		break;
+	default:
+		return -EINVAL;
+	}
+	wol_rule.action = subcmd;
+	lbs_deb_ioctl("Sending Command %02x for pattern %02x with %03d",
+			subcmd, wol_rule.pattern, wol_rule.no_rules_in_cmd);
+	lbs_deb_ioctl("no of rules\n");
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+	lbs_deb_ioctl("Received response with %d return code and result %d\n",
+			ret, wol_rule.result);
+
+	memset(&data[0], '\0', sizeof(data));
+	ptr = &data[0];
+	if (ret != 0) {
+		ptr += sprintf(ptr, "Command HOST_SLEEP_CFG Failed");
+		*ptr = '\0';
+		lbs_deb_ioctl("%s", ptr);
+		wrq->u.data.length = strlen(data);
+		ptr = &data[0];
+		if (copy_to_user(wrq->u.data.pointer, (char *)ptr,
+					wrq->u.data.length)) {
+			lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
+			return -EFAULT;
+		}
+		lbs_deb_leave(LBS_DEB_IOCTL);
+		return ret;
+	}
+	switch (subcmd) {
+	case CMD_ACT_SET_WOL_RULE:
+		switch (wol_rule.result) {
+		case 0:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE ");
+			ptr += sprintf(ptr, "successful\n");
+			break;
+		case 1:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed: Not");
+			ptr += sprintf(ptr, " enough space for rules\n");
+			break;
+		case 2:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
+			ptr += sprintf(ptr, " rule already exists\n");
+			break;
+		default:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
+			ptr += sprintf(ptr, " Unknown Reason\n");
+			break;
+		}
+		break;
+	case CMD_ACT_GET_WOL_RULE:
+		if (wol_rule.result == 1) {
+			ptr += sprintf(ptr, "Command GET_WOL_RULE failed:");
+			ptr += sprintf(ptr, " Rule not found\n");
+		} else if (wol_rule.pattern == 0 && wol_rule.result == 0) {
+			ptr += sprintf(ptr, "Total available free rule slot s");
+			ptr += sprintf(ptr, " are %d\n",
+					wol_rule.no_rules_in_cmd);
+		} else {
+			ptr += sprintf(ptr, "Total %d Rules  found for",
+					wol_rule.no_rules_in_cmd);
+			switch (wol_rule.pattern & 0xF0) {
+			case WOL_RULE_INFRA_OR_IBSS:
+				ptr += sprintf(ptr, " Infra or Ibss");
+				break;
+			case WOL_RULE_MESH:
+				ptr += sprintf(ptr, " Mesh");
+				break;
+			default:
+				break;
+			}
+			switch (wol_rule.pattern & 0x0F) {
+			case WOL_RULE_BC:
+				ptr += sprintf(ptr, " Broadcast Rule\n");
+				break;
+			case WOL_RULE_MC:
+				ptr += sprintf(ptr, " Multicast Rule\n");
+				break;
+			case WOL_RULE_UC:
+				ptr += sprintf(ptr, " Unicastcast Rule\n");
+				break;
+			default:
+				break;
+			}
+			ptr += sprintf(ptr, "RuleNo\tSignature\tSig Mask\t");
+			ptr += sprintf(ptr, "Location\tRule Op\n");
+			i = 0;
+			for (i = 0; i < wol_rule.no_rules_in_cmd; i++) {
+				p_rule = &wol_rule.wol_filter_config[i];
+				sig_len = le16_to_cpu(p_rule->sig_length);
+				ptr += sprintf(ptr, "%03d\t", p_rule->rule_no);
+				ptr += sprintf(ptr, "0X");
+				for (j = 0; j < sig_len; j++) {
+					ptr += sprintf(ptr, "%02x",
+					(unsigned char)p_rule->signature[j]);
+				}
+				ptr += sprintf(ptr, "\t");
+				ptr += sprintf(ptr, "0X");
+				for (j = 0; j < sig_len; j++) {
+					ptr += sprintf(ptr, "%02x",
+					(unsigned char)p_rule->sig_mask[j]);
+				}
+				ptr += sprintf(ptr, "\t0X%04x\t\t",
+					le16_to_cpu(p_rule->sig_offset));
+				if (p_rule->rule_ops == 2) {
+					ptr += sprintf(ptr, "OR\n");
+				} else if (p_rule->rule_ops == 1) {
+					ptr += sprintf(ptr, "AND\n");
+				} else {
+					ptr += sprintf(ptr, "Not Available\n");
+				}
+			}
+		}
+		break;
+	case CMD_ACT_RESET_WOL_RULE:
+		if (wol_rule.result == 0) {
+			ptr += sprintf(ptr, " Reset Done\n");
+		} else {
+			ptr += sprintf(ptr, " Reset Failed\n");
+		}
+
+		break;
+	}
+
+	*ptr = '\0';
+
+	ptr = &data[0];
+	lbs_deb_ioctl("%s", ptr);
+	wrq->u.data.length = strlen(data);
+	ptr = &data[0];
+	if (copy_to_user(wrq->u.data.pointer, (char *)ptr,
+				wrq->u.data.length)) {
+		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
+		return -EFAULT;
+	}
+	lbs_deb_leave(LBS_DEB_IOCTL);
+	return ret;
+}
+
 /**
  *  @brief ioctl function - entry point
  *
@@ -1240,12 +1616,26 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		}
 		break;
-
+	case LBS_SET256CHAR_GET256CHAR:
+		switch ((int)wrq->u.data.flags) {
+		case LBS_SUBCMD_SET_WOL_RULE:
+			ret = lbs_wol_config_ioctl(priv, req,
+					CMD_ACT_SET_WOL_RULE);
+			break;
+		case LBS_SUBCMD_GET_WOL_RULE:
+			ret = lbs_wol_config_ioctl(priv, req,
+					CMD_ACT_GET_WOL_RULE);
+			break;
+		case LBS_SUBCMD_RESET_WOL_RULE:
+			ret = lbs_wol_config_ioctl(priv, req,
+					CMD_ACT_RESET_WOL_RULE);
+			break;
+		}
+		break;
 	default:
 		ret = -EINVAL;
 		break;
 	}
-
 	lbs_deb_leave_args(LBS_DEB_IOCTL, "ret %d", ret);
 	return ret;
 }

@@ -149,6 +149,15 @@ static inline void lbs_deb_hex(unsigned int grp, const char *prompt, u8 *buf, in
 #define EHS_WAKE_ON_MAC_EVENT		0x0004
 #define EHS_WAKE_ON_MULTICAST_DATA	0x0008
 #define EHS_REMOVE_WAKEUP		0xFFFFFFFF
+/* Wake rules for Host_Sleep_CFG command */
+#define WOL_RULE_INFRA_OR_IBSS	0x00
+#define WOL_RULE_MESH			0x10
+#define WOL_RULE_BC				0x01
+#define WOL_RULE_MC				0x08
+#define WOL_RULE_UC				0x02
+#define WOL_RULE_AND			0x01
+#define WOL_RULE_OR				0x02
+#define WOL_RULE_INVALID		0xFF
 
 /** Misc constants */
 /* This section defines 802.11 specific contants */

@@ -246,14 +246,8 @@ static int dcon_get_backlight(void)
 	return bl_val;
 }
 
-static void dcon_set_backlight(int level)
+static void __dcon_set_backlight(int level)
 {
-	if (dcon_client == NULL)
-		return;
-
-	if (bl_val == (level & 0x0F))
-		return;
-
 	bl_val = level & 0x0F;
 	dcon_write(DCON_REG_BRIGHT, bl_val);
 
@@ -267,6 +261,17 @@ static void dcon_set_backlight(int level)
 	  dcon_disp_mode |= MODE_BL_ENABLE;
 	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
 	}
+}
+
+static void dcon_set_backlight(int level)
+{
+	if (dcon_client == NULL)
+		return;
+
+	if (bl_val == (level & 0x0F))
+		return;
+
+	__dcon_set_backlight(level);
 }
 
 /* Set the output type to either color or mono */
@@ -318,15 +323,17 @@ static void dcon_sleep(int state)
 			dcon_sleep_val = state;
 	}
 	else {
-		/* Only re-enable the backlight if the backlight value is set */
-		if (bl_val != 0)
-			dcon_disp_mode |= MODE_BL_ENABLE;
-
 		if ((x=dcon_bus_stabilize(dcon_client, 1)))
 			printk(KERN_WARNING "olpc-dcon:  unable to reinit dcon"
 					" hardware: %d!\n", x);
 		else
 			dcon_sleep_val = state;
+
+		/* There might be a bug wherein the backlight gets
+		 * restored to full after sleep.  Make sure it gets set
+		 * just to be sure */
+
+		__dcon_set_backlight(bl_val);
 	}
 
 	/* We should turn off some stuff in the framebuffer - but what? */

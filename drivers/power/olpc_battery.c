@@ -93,7 +93,7 @@ static int olpc_bat_get_status(union power_supply_propval *val, uint8_t ec_byte)
 		if (ec_byte & (BAT_STAT_CHARGING|BAT_STAT_TRICKLE))
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		else if (ec_byte & (BAT_STAT_LOW|BAT_STAT_DISCHARGING))
-			val->intval = POWER_SUPPLY_STATUS_DISCHARGING_CRITICAL;
+			val->intval = POWER_SUPPLY_STATUS_EMPTY;
 		else if (ec_byte & BAT_STAT_DISCHARGING)
 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
 		else if (ec_byte & BAT_STAT_FULL)

@@ -1886,6 +1886,7 @@ config FB_OLPC_DCON
 	tristate "One Laptop Per Child Display CONtroller support"
 	depends on OLPC
 	select I2C
+	select FB_BACKLIGHT
 	---help---
 	  Add support for the OLPC DCON controller.  This controller is only
 	  available on OLPC platforms.   Unless you have one of these

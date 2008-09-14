@@ -1573,7 +1573,7 @@ config OLPC
 	  Childrens Machine
 
 config OLPC_PM
-	tristate "OLPC power management support"
+	bool "OLPC power management support"
 	default y
 	depends on OLPC
 	help

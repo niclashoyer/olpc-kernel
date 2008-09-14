@@ -453,7 +453,7 @@ static struct device_node * __init build_tree(struct device_node *parent, phandl
 
 static phandle root_node;
 
-void __init prom_build_devicetree(void)
+void prom_build_devicetree(void)
 {
 	struct device_node **nextp;
 	u32 child;
@@ -476,3 +476,4 @@ void __init prom_build_devicetree(void)
 	printk("PROM: Built device tree with %u bytes of memory.\n",
 	       prom_early_allocated);
 }
+EXPORT_SYMBOL_GPL(prom_build_devicetree);

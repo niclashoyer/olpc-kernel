@@ -1372,6 +1372,11 @@ int lbs_set_scan(struct net_device *dev, struct iw_request_info *info,
 	}
 	*/
 
+	if (priv->last_scanned_channel) {
+		lbs_deb_scan("scan in progress: ignore scan req\n");
+		goto out;
+	}
+
 	if (!delayed_work_pending(&priv->scan_work))
 		queue_delayed_work(priv->work_thread, &priv->scan_work,
 			msecs_to_jiffies(50));
@@ -1381,6 +1386,7 @@ int lbs_set_scan(struct net_device *dev, struct iw_request_info *info,
 	if (priv->surpriseremoved)
 		return -EIO;
 
+out:
 	lbs_deb_leave(LBS_DEB_SCAN);
 	return 0;
 }
@@ -1410,8 +1416,10 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 	lbs_deb_enter(LBS_DEB_SCAN);
 
 	/* iwlist should wait until the current scan is finished */
-	if (priv->last_scanned_channel)
-		return -EAGAIN;
+	if (priv->last_scanned_channel) {
+		err = -EAGAIN;
+		goto out;
+	}
 
 	/* Update RSSI if current BSS is a locally created ad-hoc BSS */
 	if ((priv->mode == IW_MODE_ADHOC) && priv->adhoccreate) {
@@ -1453,6 +1461,7 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 	dwrq->length = (ev - extra);
 	dwrq->flags = 0;
 
+out:
 	lbs_deb_leave_args(LBS_DEB_SCAN, "ret %d", err);
 	return err;
 }

@@ -176,9 +176,8 @@ int lbs_host_sleep_cfg(struct lbs_private *priv, uint32_t criteria,
 	if (p_wol_config != NULL) {
 		memcpy((uint8_t *)&cmd_config.wol_conf, (uint8_t *)p_wol_config,
 				sizeof(struct wol_config));
-	} else {
+	} else
 		cmd_config.wol_conf.action = CMD_ACT_ACTION_NONE;
-	}
 
 	ret = lbs_cmd_with_response(priv, CMD_802_11_HOST_SLEEP_CFG, &cmd_config);
 	if (!ret) {

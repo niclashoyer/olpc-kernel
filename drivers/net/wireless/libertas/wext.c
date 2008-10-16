@@ -2242,6 +2242,8 @@ static const iw_handler mesh_wlan_handler[] = {
 #define INT_PARAM              (IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1)
 #define INT16_PARAM            (IW_PRIV_TYPE_INT | 16)
 #define CHAR128_PARAM          (IW_PRIV_TYPE_CHAR | 128)
+#define CHAR256_PARAM		   (IW_PRIV_TYPE_CHAR | 256)
+#define CHAR1024_PARAM		   (IW_PRIV_TYPE_CHAR | 1024)
 
 static const struct iw_priv_args lbs_private_args[] = {
 	/* { cmd, set_args, get_args, name } */
@@ -2282,6 +2284,10 @@ static const struct iw_priv_args lbs_private_args[] = {
 	    { LBS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
 	    { LBS_BCN_CTRL, INT16_PARAM, INT16_PARAM, "bcn_control"},
 	    { LBS_LED_BEHAVIOR_CTRL, INT16_PARAM, INT16_PARAM, "ledbhv"},
+	{ LBS_SET256CHAR_GET1024CHAR, CHAR256_PARAM, CHAR1024_PARAM, ""},
+	    {LBS_SUBCMD_SET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "set_wol_rule"},
+	    {LBS_SUBCMD_GET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "get_wol_rule"},
+	    {LBS_SUBCMD_RESET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "reset_wol_rule"},
 };
 
 

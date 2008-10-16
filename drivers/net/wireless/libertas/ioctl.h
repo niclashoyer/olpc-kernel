@@ -47,4 +47,9 @@
 #define LBS_BCN_CTRL				6
 #define LBS_LED_BEHAVIOR_CTRL			7
 
+#define LBS_SET256CHAR_GET1024CHAR		(SIOCIWFIRSTPRIV + 31)
+#define LBS_SUBCMD_SET_WOL_RULE				1
+#define LBS_SUBCMD_GET_WOL_RULE				2
+#define LBS_SUBCMD_RESET_WOL_RULE			3
+
 int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int i);

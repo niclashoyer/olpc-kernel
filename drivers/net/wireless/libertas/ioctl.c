@@ -1088,6 +1088,368 @@ out:
 }
 
 /**
+ * ascii_to_be32() - Convert an hex ascii string into a be32 integer.
+ * @dst:        Pointer to destination big endiand 32 bit integer.
+ * @pptr:       Input string. On exit points past the last converted character.
+*
+ * Returns the number of converted characters.
+ **/
+static int ascii_to_be32(__be32 *dst, unsigned char **pptr)
+{
+	uint32_t value;
+	unsigned char *start;
+	int char_count;
+
+	start = *pptr;
+	if (**pptr == '0' && tolower(*(*pptr+1)) == 'x')
+		start += 2;
+	value = simple_strtoul((char *)*pptr, (char **) pptr, 16);
+	*dst = cpu_to_be32(value);
+
+	char_count = (*pptr - start);
+
+	return (char_count > 8) ? -EINVAL : char_count;
+}
+
+static int set_wol_rule_type(unsigned char *ptr, struct wol_config
+		*wol_rule)
+{
+	if (tolower(*ptr) == 'b')
+		wol_rule->pattern |= WOL_RULE_MSG_TYPE_BCAST;
+	else if (tolower(*ptr) == 'm')
+		wol_rule->pattern |= WOL_RULE_MSG_TYPE_MCAST;
+	else if (tolower(*ptr) == 'u')
+		wol_rule->pattern |= WOL_RULE_MSG_TYPE_UCAST;
+	else
+		return -EINVAL;
+	return 0;
+}
+
+static int config_set_wol_rule(unsigned char *ptr, struct wol_config *rules)
+{
+	unsigned short sig_offset;
+	int sig_len, msk_len;
+	int n, ret;
+
+	ptr = next_param(ptr);
+	if (!ptr)
+		return -EINVAL;
+
+	ret = set_wol_rule_type(ptr, rules);
+	if (ret)
+		return ret;
+
+	lbs_deb_ioctl("Received WOL pattern %X\n", rules->pattern);
+	ptr++;
+
+	for (n = 0; *ptr != '\0' || n < MAX_WOL_RULES; ptr++, n++) {
+
+		ptr = next_param(ptr);
+		if (!ptr)
+			return -EINVAL;
+
+		rules->rule[n].rule_no = n;
+		sig_len = ascii_to_be32(&rules->rule[n].signature, &ptr);
+
+		if (sig_len <= 0)
+			return -EINVAL;
+
+		/* No signature mask, build a default one */
+		if (*ptr == '@') {
+			uint32_t defmask;
+			defmask = (0xffffffff >> 4*(8-sig_len));
+			rules->rule[n].sig_mask = cpu_to_be32(defmask);
+			msk_len = sig_len;
+		} else if (*ptr == '.') {
+			ptr++;
+			msk_len = ascii_to_be32(&rules->rule[n].sig_mask, &ptr);
+			if (msk_len <= 0)
+				return -EINVAL;
+		} else
+			return -EINVAL;
+
+		if (*ptr == '@')
+			ptr++;
+		else
+			return -EINVAL;
+
+		/* assume a prefix of zeroes if mask is bigger than signature */
+		if (sig_len < msk_len)
+			sig_len = msk_len;
+
+		rules->rule[n].sig_length = cpu_to_le16((__u16)
+				(sig_len + 1)/2);
+		sig_offset = (uint16_t) simple_strtoul(ptr, (char **)&ptr, 16);
+
+		if (sig_offset > (IEEE80211_DATA_LEN - 4))
+			return -EINVAL;
+
+		rules->rule[n].sig_offset = cpu_to_le16(sig_offset);
+
+		ptr = next_param(ptr);
+		if (!ptr) {
+			rules->rule[n].rule_ops = WOL_RULE_OP_INVALID;
+			n++;
+			break;
+		}
+
+		if ((*ptr == '&') && (*(ptr+1) == '&')) {
+			rules->rule[n].rule_ops = WOL_RULE_OP_AND;
+			ptr += 2;
+		} else
+			return -EINVAL;
+
+	}
+	rules->no_rules_in_cmd = n;
+	return 0;
+}
+
+static unsigned char *sprint_set_wol_result(unsigned char *ptr, uint8_t result)
+{
+
+		switch (result) {
+		case 0:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE ");
+			ptr += sprintf(ptr, "successful\n");
+			break;
+		case 1:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed: Not");
+			ptr += sprintf(ptr, " enough space for rules\n");
+			break;
+		case 2:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
+			ptr += sprintf(ptr, " rule already exists\n");
+			break;
+		default:
+			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
+			ptr += sprintf(ptr, " Unknown Reason\n");
+			break;
+		}
+
+	return ptr;
+}
+
+static unsigned char *sprint_get_wol_result(unsigned char *ptr,
+				struct wol_config *wol_rule, int ret)
+{
+	struct host_wol_rule *p_rule;
+	int i;
+	unsigned short sig_len;
+
+	if (ret) {
+		ptr += sprintf(ptr, "Command GET_WOL_RULE failed:");
+		ptr += sprintf(ptr, " Unable to send\n");
+		return ptr;
+	}
+
+	switch (wol_rule->pattern & 0x0F) {
+	case WOL_RULE_MSG_TYPE_BCAST:
+		ptr += sprintf(ptr, " Broadcast Rules\n");
+		break;
+	case WOL_RULE_MSG_TYPE_MCAST:
+		ptr += sprintf(ptr, " Multicast Rules\n");
+		break;
+	case WOL_RULE_MSG_TYPE_UCAST:
+		ptr += sprintf(ptr, " Unicast Rules\n");
+		break;
+	default:
+		break;
+	}
+
+	if (wol_rule->result == 1) {
+		ptr += sprintf(ptr, " No rules found\n");
+	} else if (wol_rule->pattern == 0 && wol_rule->result == 0) {
+		ptr += sprintf(ptr, "Total available free rule slots");
+		ptr += sprintf(ptr, " are %d\n", wol_rule->no_rules_in_cmd);
+	} else {
+		ptr += sprintf(ptr, "Total %d Rules  found for",
+				wol_rule->no_rules_in_cmd);
+		switch (wol_rule->pattern & 0xF0) {
+		case WOL_RULE_NET_TYPE_INFRA_OR_IBSS:
+			ptr += sprintf(ptr, " Infra or Ibss\n");
+			break;
+		case WOL_RULE_NET_TYPE_MESH:
+			ptr += sprintf(ptr, " Mesh\n");
+			break;
+		default:
+			break;
+		}
+
+		ptr += sprintf(ptr, "RuleNo\tSignature\tSig Mask\t");
+		ptr += sprintf(ptr, "Location\tRule Op\n");
+		wol_rule->no_rules_in_cmd = min(wol_rule->no_rules_in_cmd,
+				(uint8_t) MAX_WOL_RULES);
+
+		for (i = 0; i < wol_rule->no_rules_in_cmd; i++) {
+			p_rule = &wol_rule->rule[i];
+			sig_len = le16_to_cpu(p_rule->sig_length);
+			ptr += sprintf(ptr, "%03d\t", p_rule->rule_no);
+			ptr += sprintf(ptr, "0x%08x",
+					be32_to_cpu(p_rule->signature));
+			ptr += sprintf(ptr, "\t");
+			ptr += sprintf(ptr, "0x%08x",
+					be32_to_cpu(p_rule->sig_mask));
+			ptr += sprintf(ptr, "\t0x%04x\t\t",
+					le16_to_cpu(p_rule->sig_offset));
+
+			if (p_rule->rule_ops == 2)
+				ptr += sprintf(ptr, "OR\n");
+			else if (p_rule->rule_ops == 1)
+				ptr += sprintf(ptr, "AND\n");
+			else
+				ptr += sprintf(ptr, "Not Available\n");
+		}
+	}
+	return ptr;
+}
+
+static int lbs_wol_set_config_ioctl(struct lbs_private *priv, struct ifreq *req)
+{
+
+	struct iwreq *wrq = (struct iwreq *)req;
+	int ret;
+	int len = wrq->u.data.length;
+	struct wol_config wol_rule;
+	struct wol_config *wol_ptr;
+	unsigned char buf[256];
+
+	wol_ptr = &wol_rule;
+	memset(&buf[0], 0, sizeof(buf));
+	memset(&wol_rule, 0, sizeof(struct wol_config));
+
+	lbs_deb_enter(LBS_DEB_IOCTL);
+	if (copy_from_user(buf, wrq->u.data.pointer, len)) {
+			lbs_deb_ioctl("WOL_CONFIG: Copy from user failed\n");
+			ret = -EFAULT;
+			goto error;
+	}
+
+	if (!strncmp(wrq->ifr_ifrn.ifrn_name, priv->dev->name, IFNAMSIZ))
+		wol_rule.pattern |= WOL_RULE_NET_TYPE_INFRA_OR_IBSS;
+	else
+		wol_rule.pattern |= WOL_RULE_NET_TYPE_MESH;
+
+	ret = config_set_wol_rule(buf, wol_ptr);
+	if (ret)
+		goto error;
+
+	wol_rule.action = CMD_ACT_SET_WOL_RULE;
+	lbs_deb_ioctl("Sending wol_set_rule for pattern %02x with %03d rules\n",
+			wol_rule.pattern, wol_rule.no_rules_in_cmd);
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+
+	if (ret != 0)
+		sprintf(buf, "Command HOST_SLEEP_CFG Failed");
+	else
+		sprint_set_wol_result(buf, wol_rule.result);
+
+	wrq->u.data.length = strlen(buf);
+	if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
+		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
+		ret = -EFAULT;
+	}
+error:
+	lbs_deb_leave(LBS_DEB_IOCTL);
+	return ret;
+}
+
+static int lbs_wol_get_config_ioctl(struct lbs_private *priv, struct ifreq *req)
+{
+	struct iwreq *wrq = (struct iwreq *)req;
+	int ret;
+	int len = wrq->u.data.length;
+	struct wol_config wol_rule;
+	struct wol_config *wol_ptr;
+	unsigned char data[1024], *ptr;
+
+	ptr = &data[0];
+	wol_ptr = &wol_rule;
+	memset(&data[0], 0, sizeof(data));
+	memset(&wol_rule, 0, sizeof(struct wol_config));
+
+	lbs_deb_enter(LBS_DEB_IOCTL);
+	if (copy_from_user(data, wrq->u.data.pointer, len)) {
+			lbs_deb_ioctl("WOL_CONFIG: Copy from user failed\n");
+			ret = -EFAULT;
+			goto error;
+	}
+
+	if (!strncmp(wrq->ifr_ifrn.ifrn_name, priv->dev->name, IFNAMSIZ))
+		wol_rule.pattern |= WOL_RULE_NET_TYPE_INFRA_OR_IBSS;
+	else
+		wol_rule.pattern |= WOL_RULE_NET_TYPE_MESH;
+
+	wol_rule.action = CMD_ACT_GET_WOL_RULE;
+	wol_rule.pattern |= WOL_RULE_MSG_TYPE_BCAST;
+	lbs_deb_ioctl("Sending get_wol_rule, pattern %02x", wol_rule.pattern);
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+	ptr = sprint_get_wol_result(ptr, wol_ptr, ret);
+
+	wol_rule.pattern &= ~WOL_RULE_MSG_TYPE_BCAST;
+	wol_rule.pattern |= WOL_RULE_MSG_TYPE_MCAST;
+	lbs_deb_ioctl("Sending get_wol_rule, pattern %02x", wol_rule.pattern);
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+	ptr = sprint_get_wol_result(ptr, wol_ptr, ret);
+
+	wol_rule.pattern &= ~WOL_RULE_MSG_TYPE_MCAST;
+	wol_rule.pattern |= WOL_RULE_MSG_TYPE_UCAST;
+	lbs_deb_ioctl("Sending get_wol_rule, pattern %02x", wol_rule.pattern);
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+	ptr = sprint_get_wol_result(ptr, wol_ptr, ret);
+
+	wrq->u.data.length = strlen(data);
+	ptr = &data[0];
+	if (copy_to_user(wrq->u.data.pointer, ptr, wrq->u.data.length)) {
+		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
+		ret = -EFAULT;
+	}
+error:
+	lbs_deb_leave(LBS_DEB_IOCTL);
+	return ret;
+}
+
+static int lbs_wol_reset_config_ioctl(struct lbs_private *priv,
+		struct ifreq *req)
+{
+
+	struct iwreq *wrq = (struct iwreq *)req;
+	int ret;
+	int len = wrq->u.data.length;
+	struct wol_config wol_rule;
+	unsigned char buf[256];
+
+	memset(&buf[0], 0, sizeof(buf));
+	memset(&wol_rule, 0, sizeof(struct wol_config));
+
+	lbs_deb_enter(LBS_DEB_IOCTL);
+	if (copy_from_user(buf, wrq->u.data.pointer, len)) {
+			lbs_deb_ioctl("WOL_CONFIG: Copy from user failed\n");
+			ret = -EFAULT;
+			goto error;
+	}
+
+	wol_rule.action = CMD_ACT_RESET_WOL_RULE;
+	lbs_deb_ioctl("Sending wol_reset command\n");
+	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
+	lbs_deb_ioctl("Received response with %d return code and result %d\n",
+			ret, wol_rule.result);
+
+	if (!ret && wol_rule.result == 0)
+		sprintf(buf, " Reset Done\n");
+	else
+		sprintf(buf, " Reset Failed\n");
+
+	wrq->u.data.length = strlen(buf);
+	if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
+		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
+		ret = -EFAULT;
+	}
+error:
+	lbs_deb_leave(LBS_DEB_IOCTL);
+	return ret;
+}
+
+/**
  *  @brief ioctl function - entry point
  *
  *  @param dev		A pointer to net_device structure
@@ -1240,12 +1602,23 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		}
 		break;
-
+	case LBS_SET256CHAR_GET1024CHAR:
+		switch ((int)wrq->u.data.flags) {
+		case LBS_SUBCMD_SET_WOL_RULE:
+			ret = lbs_wol_set_config_ioctl(priv, req);
+			break;
+		case LBS_SUBCMD_GET_WOL_RULE:
+			ret = lbs_wol_get_config_ioctl(priv, req);
+			break;
+		case LBS_SUBCMD_RESET_WOL_RULE:
+			ret = lbs_wol_reset_config_ioctl(priv, req);
+			break;
+		}
+		break;
 	default:
 		ret = -EINVAL;
 		break;
 	}
-
 	lbs_deb_leave_args(LBS_DEB_IOCTL, "ret %d", ret);
 	return ret;
 }

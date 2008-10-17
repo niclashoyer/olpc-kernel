@@ -213,6 +213,12 @@ static int olpc_pm_interrupt(int irq, void *id)
 		outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 	}
 
+	if (sts & CS5536_PM_RTC) {
+		if (!wackup_source)
+			wackup_source = "rtc alarm";
+		printk(KERN_DEBUG "olpc-pm:  RTC wakeup event received\n");
+	}
+
 	if (sts & CS5536_PM_PWRBTN) {
 		if (!wackup_source)
 			wackup_source = "power button";

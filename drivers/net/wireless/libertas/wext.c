@@ -2242,7 +2242,6 @@ static const iw_handler mesh_wlan_handler[] = {
 #define INT_PARAM              (IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1)
 #define INT16_PARAM            (IW_PRIV_TYPE_INT | 16)
 #define CHAR128_PARAM          (IW_PRIV_TYPE_CHAR | 128)
-#define CHAR256_PARAM		   (IW_PRIV_TYPE_CHAR | 256)
 #define CHAR1024_PARAM		   (IW_PRIV_TYPE_CHAR | 1024)
 
 static const struct iw_priv_args lbs_private_args[] = {
@@ -2250,6 +2249,7 @@ static const struct iw_priv_args lbs_private_args[] = {
 	{ LBS_SETNONE_GETNONE, 0, 0, "" },
 	    { LBS_SUBCMD_FWT_RESET, 0, 0, "fwt_reset"},
 	    { LBS_SUBCMD_BT_RESET, 0, 0, "bt_reset"},
+	    { LBS_SUBCMD_RESET_WOL_RULE, 0, 0, "reset_wol_rule"},
 	{ LBS_SETNONE_GETONEINT, 0, INT_PARAM, ""},
 	    { LBS_SUBCMD_GET_REGION, 0, INT_PARAM, "getregioncode"},
 	    { LBS_SUBCMD_FWT_CLEANUP, 0, INT_PARAM, "fwt_cleanup"},
@@ -2280,14 +2280,14 @@ static const struct iw_priv_args lbs_private_args[] = {
 	    { LBS_SUBCMD_FWT_LIST_ROUTE, CHAR128_PARAM, CHAR128_PARAM, "fwt_list_route"},
 	    { LBS_SUBCMD_MESH_SET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "set_link_costs"},
 	    { LBS_SUBCMD_MESH_GET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "get_link_costs"},
+	{ LBS_SET1024CHAR_GETNONE, CHAR1024_PARAM, 0, ""},
+	    { LBS_SUBCMD_SET_WOL_RULE, CHAR1024_PARAM, 0, "set_wol_rule"},
+	{ LBS_SETNONE_GET1024CHAR, 0, CHAR1024_PARAM, ""},
+	    { LBS_SUBCMD_GET_WOL_RULE, 0, CHAR1024_PARAM, "get_wol_rule"},
 	{ LBS_SET_GET_SIXTEEN_INT, INT16_PARAM, INT16_PARAM, ""},
 	    { LBS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
 	    { LBS_BCN_CTRL, INT16_PARAM, INT16_PARAM, "bcn_control"},
 	    { LBS_LED_BEHAVIOR_CTRL, INT16_PARAM, INT16_PARAM, "ledbhv"},
-	{ LBS_SET256CHAR_GET1024CHAR, CHAR256_PARAM, CHAR1024_PARAM, ""},
-	    {LBS_SUBCMD_SET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "set_wol_rule"},
-	    {LBS_SUBCMD_GET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "get_wol_rule"},
-	    {LBS_SUBCMD_RESET_WOL_RULE, CHAR256_PARAM, CHAR1024_PARAM, "reset_wol_rule"},
 };
 
 

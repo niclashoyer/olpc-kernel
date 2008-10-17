@@ -1204,31 +1204,6 @@ static int config_set_wol_rule(unsigned char *ptr, struct wol_config *rules)
 	return 0;
 }
 
-static unsigned char *sprint_set_wol_result(unsigned char *ptr, uint8_t result)
-{
-
-		switch (result) {
-		case 0:
-			ptr += sprintf(ptr, "Command SET_WOL_RULE ");
-			ptr += sprintf(ptr, "successful\n");
-			break;
-		case 1:
-			ptr += sprintf(ptr, "Command SET_WOL_RULE failed: Not");
-			ptr += sprintf(ptr, " enough space for rules\n");
-			break;
-		case 2:
-			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
-			ptr += sprintf(ptr, " rule already exists\n");
-			break;
-		default:
-			ptr += sprintf(ptr, "Command SET_WOL_RULE failed:");
-			ptr += sprintf(ptr, " Unknown Reason\n");
-			break;
-		}
-
-	return ptr;
-}
-
 static unsigned char *sprint_get_wol_result(unsigned char *ptr,
 				struct wol_config *wol_rule, int ret)
 {
@@ -1244,13 +1219,13 @@ static unsigned char *sprint_get_wol_result(unsigned char *ptr,
 
 	switch (wol_rule->pattern & 0x0F) {
 	case WOL_RULE_MSG_TYPE_BCAST:
-		ptr += sprintf(ptr, " Broadcast Rules\n");
+		ptr += sprintf(ptr, "\nBroadcast Rules\n");
 		break;
 	case WOL_RULE_MSG_TYPE_MCAST:
-		ptr += sprintf(ptr, " Multicast Rules\n");
+		ptr += sprintf(ptr, "\nMulticast Rules\n");
 		break;
 	case WOL_RULE_MSG_TYPE_UCAST:
-		ptr += sprintf(ptr, " Unicast Rules\n");
+		ptr += sprintf(ptr, "\nUnicast Rules\n");
 		break;
 	default:
 		break;
@@ -1275,21 +1250,20 @@ static unsigned char *sprint_get_wol_result(unsigned char *ptr,
 			break;
 		}
 
-		ptr += sprintf(ptr, "RuleNo\tSignature\tSig Mask\t");
-		ptr += sprintf(ptr, "Location\tRule Op\n");
+		ptr += sprintf(ptr, "Signature\tSig Mask\t");
+		ptr += sprintf(ptr, "Offset\tRule Op\n");
 		wol_rule->no_rules_in_cmd = min(wol_rule->no_rules_in_cmd,
 				(uint8_t) MAX_WOL_RULES);
 
 		for (i = 0; i < wol_rule->no_rules_in_cmd; i++) {
 			p_rule = &wol_rule->rule[i];
 			sig_len = le16_to_cpu(p_rule->sig_length);
-			ptr += sprintf(ptr, "%03d\t", p_rule->rule_no);
 			ptr += sprintf(ptr, "0x%08x",
 					be32_to_cpu(p_rule->signature));
 			ptr += sprintf(ptr, "\t");
 			ptr += sprintf(ptr, "0x%08x",
 					be32_to_cpu(p_rule->sig_mask));
-			ptr += sprintf(ptr, "\t0x%04x\t\t",
+			ptr += sprintf(ptr, "\t0x%03x\t",
 					le16_to_cpu(p_rule->sig_offset));
 
 			if (p_rule->rule_ops == 2)
@@ -1338,16 +1312,6 @@ static int lbs_wol_set_config_ioctl(struct lbs_private *priv, struct ifreq *req)
 			wol_rule.pattern, wol_rule.no_rules_in_cmd);
 	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
 
-	if (ret != 0)
-		sprintf(buf, "Command HOST_SLEEP_CFG Failed");
-	else
-		sprint_set_wol_result(buf, wol_rule.result);
-
-	wrq->u.data.length = strlen(buf);
-	if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
-		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
-		ret = -EFAULT;
-	}
 error:
 	lbs_deb_leave(LBS_DEB_IOCTL);
 	return ret;
@@ -1431,19 +1395,6 @@ static int lbs_wol_reset_config_ioctl(struct lbs_private *priv,
 	wol_rule.action = CMD_ACT_RESET_WOL_RULE;
 	lbs_deb_ioctl("Sending wol_reset command\n");
 	ret = lbs_host_sleep_cfg(priv, 0, &wol_rule);
-	lbs_deb_ioctl("Received response with %d return code and result %d\n",
-			ret, wol_rule.result);
-
-	if (!ret && wol_rule.result == 0)
-		sprintf(buf, " Reset Done\n");
-	else
-		sprintf(buf, " Reset Failed\n");
-
-	wrq->u.data.length = strlen(buf);
-	if (copy_to_user(wrq->u.data.pointer, buf, wrq->u.data.length)) {
-		lbs_deb_ioctl("WOL_CONFIG: Copy to user failed!\n");
-		ret = -EFAULT;
-	}
 error:
 	lbs_deb_leave(LBS_DEB_IOCTL);
 	return ret;
@@ -1475,6 +1426,9 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case LBS_SUBCMD_FWT_RESET:
 			lbs_fwt_reset_ioctl(priv);
+			break;
+		case LBS_SUBCMD_RESET_WOL_RULE:
+			ret = lbs_wol_reset_config_ioctl(priv, req);
 			break;
 		}
 		break;
@@ -1589,6 +1543,18 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 		}
 		break;
 
+	case LBS_SET1024CHAR_GETNONE:
+		switch ((int)wrq->u.data.flags)
+		case LBS_SUBCMD_SET_WOL_RULE:
+			ret = lbs_wol_set_config_ioctl(priv, req);
+			break;
+		break;
+	case LBS_SETNONE_GET1024CHAR:
+		switch ((int)wrq->u.data.flags)
+		case LBS_SUBCMD_GET_WOL_RULE:
+			ret = lbs_wol_get_config_ioctl(priv, req);
+			break;
+		break;
 	case LBS_SET_GET_SIXTEEN_INT:
 		switch ((int)wrq->u.data.flags) {
 		case LBS_LED_GPIO_CTRL:
@@ -1599,19 +1565,6 @@ int lbs_do_ioctl(struct net_device *dev, struct ifreq *req, int cmd)
 			break;
 		case LBS_LED_BEHAVIOR_CTRL:
 			ret = lbs_led_bhv_ioctl(priv, req);
-			break;
-		}
-		break;
-	case LBS_SET256CHAR_GET1024CHAR:
-		switch ((int)wrq->u.data.flags) {
-		case LBS_SUBCMD_SET_WOL_RULE:
-			ret = lbs_wol_set_config_ioctl(priv, req);
-			break;
-		case LBS_SUBCMD_GET_WOL_RULE:
-			ret = lbs_wol_get_config_ioctl(priv, req);
-			break;
-		case LBS_SUBCMD_RESET_WOL_RULE:
-			ret = lbs_wol_reset_config_ioctl(priv, req);
 			break;
 		}
 		break;

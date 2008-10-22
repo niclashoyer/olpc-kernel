@@ -255,7 +255,7 @@ static struct file_system_type promfs_fs_type = {
 	.kill_sb = kill_litter_super,
 };
 
-static void init_once(struct kmem_cache *cachep, void *i)
+static void init_once(void *i)
 {
 	struct promfs_inode *inode = (struct promfs_inode *) i;
 	inode_init_once(&inode->ino);

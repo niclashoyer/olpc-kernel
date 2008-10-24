@@ -238,7 +238,7 @@ EXPORT_SYMBOL(of_set_property);
 
 static unsigned int prom_early_allocated;
 
-static void * __init prom_early_alloc(unsigned long size)
+static void *prom_early_alloc(unsigned long size)
 {
 	void *ret;
 
@@ -261,7 +261,7 @@ static int is_root_node(const struct device_node *dp)
 	return (dp->parent == NULL);
 }
 
-static char * __init build_path_component(struct device_node *dp)
+static char *build_path_component(struct device_node *dp)
 {
 	int pathlen;
 	char *n, *i;
@@ -279,7 +279,7 @@ static char * __init build_path_component(struct device_node *dp)
 	return n;
 }
 
-static char * __init build_full_name(struct device_node *dp)
+static char *build_full_name(struct device_node *dp)
 {
 	int len, ourlen, plen;
 	char *n;
@@ -299,7 +299,7 @@ static char * __init build_full_name(struct device_node *dp)
 	return n;
 }
 
-static struct property * __init build_one_prop(phandle node, char *prev, char *special_name, void *special_val, int special_len)
+static struct property *build_one_prop(phandle node, char *prev, char *special_name, void *special_val, int special_len)
 {
 	static struct property *tmp = NULL;
 	struct property *p;
@@ -353,7 +353,7 @@ static struct property * __init build_one_prop(phandle node, char *prev, char *s
 	return p;
 }
 
-static struct property * __init build_prop_list(phandle node)
+static struct property *build_prop_list(phandle node)
 {
 	struct property *head, *tail;
 
@@ -371,7 +371,7 @@ static struct property * __init build_prop_list(phandle node)
 	return head;
 }
 
-static char * __init get_one_property(phandle node, const char *name)
+static char *get_one_property(phandle node, const char *name)
 {
 	char *buf = "<NULL>";
 	int len;
@@ -391,7 +391,7 @@ static char * __init get_one_property(phandle node, const char *name)
 	return buf;
 }
 
-static struct device_node * __init create_node(phandle node, struct device_node *parent)
+static struct device_node *create_node(phandle node, struct device_node *parent)
 {
 	struct device_node *dp;
 
@@ -412,7 +412,7 @@ static struct device_node * __init create_node(phandle node, struct device_node 
 	return dp;
 }
 
-static struct device_node * __init build_tree(struct device_node *parent, phandle node, struct device_node ***nextp)
+static struct device_node *build_tree(struct device_node *parent, phandle node, struct device_node ***nextp)
 {
 	struct device_node *ret = NULL, *prev_sibling = NULL;
 	struct device_node *dp;

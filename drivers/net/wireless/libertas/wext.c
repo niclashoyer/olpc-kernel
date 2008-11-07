@@ -1518,7 +1518,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 	assoc_req = lbs_get_association_request(priv);
 	if (!assoc_req) {
 		ret = -ENOMEM;
-		goto out;
+		goto cancel;
 	}
 
 	if ((alg == IW_ENCODE_ALG_NONE) || (dwrq->flags & IW_ENCODE_DISABLED)) {
@@ -1533,7 +1533,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 		                         (dwrq->flags & IW_ENCODE_INDEX),
 		                         &index, &is_default);
 		if (ret)
-			goto out;
+			goto cancel;
 
 		/* If WEP isn't enabled, or if there is no key data but a valid
 		 * index, or if the set-TX-key flag was passed, set the TX key.
@@ -1547,7 +1547,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 		ret = lbs_set_wep_key(assoc_req, ext->key, ext->key_len, index,
 					set_tx_key);
 		if (ret)
-			goto out;
+			goto cancel;
 
 		if (dwrq->flags & IW_ENCODE_RESTRICTED) {
 			assoc_req->secinfo.auth_mode = IW_AUTH_ALG_SHARED_KEY;
@@ -1561,6 +1561,8 @@ static int lbs_set_encodeext(struct net_device *dev,
 			set_bit(ASSOC_FLAG_WEP_KEYS, &assoc_req->flags);
 		if (set_tx_key)
 			set_bit(ASSOC_FLAG_WEP_TX_KEYIDX, &assoc_req->flags);
+
+		lbs_postpone_association_work(priv);
 	} else if ((alg == IW_ENCODE_ALG_TKIP) || (alg == IW_ENCODE_ALG_CCMP)) {
 		struct enc_key * pkey;
 
@@ -1574,7 +1576,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 				       ext->key_len,
 				       alg);
 				ret = -EINVAL;
-				goto out;
+				goto done;
 		}
 
 		if (ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY) {
@@ -1611,14 +1613,12 @@ static int lbs_set_encodeext(struct net_device *dev,
 
 		disable_wep(assoc_req);
 		lbs_schedule_wpa_key_work(priv);
+		goto done;
 	}
 
-out:
-	if (ret == 0)
-		lbs_postpone_association_work(priv);
-	else
-		lbs_cancel_association_work(priv);
-
+cancel:
+	lbs_cancel_association_work(priv);
+done:
 	mutex_unlock(&priv->lock);
 
 	lbs_deb_leave_args(LBS_DEB_WEXT, "ret %d", ret);

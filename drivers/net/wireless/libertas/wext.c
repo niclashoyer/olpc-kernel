@@ -22,6 +22,9 @@
 #include "cmd.h"
 #include "ioctl.h"
 
+static const u8 bssid_off[ETH_ALEN]  __attribute__ ((aligned(2))) =
+		{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+
 static inline void lbs_postpone_association_work(struct lbs_private *priv)
 {
 	if (priv->surpriseremoved)
@@ -2053,6 +2056,9 @@ static int lbs_set_wap(struct net_device *dev, struct iw_request_info *info,
 	if (!assoc_req) {
 		lbs_cancel_association_work(priv);
 		ret = -ENOMEM;
+	} else if (memcmp(awrq->sa_data, bssid_off, ETH_ALEN) == 0) {
+		/* Ignore all-zeros BSSID */
+		ret = 0;
 	} else {
 		/* Copy the BSSID to the association request */
 		memcpy(&assoc_req->bssid, awrq->sa_data, ETH_ALEN);

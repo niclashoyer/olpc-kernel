@@ -1437,8 +1437,10 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 			break;
 		}
 
-		/* For mesh device, list only mesh networks */
-		if (dev == priv->mesh_dev && !iter_bss->mesh)
+		/* For mesh device, list only mesh networks,
+		   for main device, don't list mesh networks */
+		if ((dev == priv->mesh_dev && !iter_bss->mesh) ||
+		    (dev == priv->dev && iter_bss->mesh))
 			continue;
 
 		/* Prune old an old scan result */

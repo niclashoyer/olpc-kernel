@@ -30,6 +30,13 @@ static inline void lbs_postpone_association_work(struct lbs_private *priv)
 	queue_delayed_work(priv->work_thread, &priv->assoc_work, HZ / 2);
 }
 
+static inline void lbs_schedule_wpa_key_work(struct lbs_private *priv)
+{
+	if (priv->surpriseremoved)
+		return;
+	queue_work(priv->work_thread, &priv->wpa_key_work);
+}
+
 static inline void lbs_cancel_association_work(struct lbs_private *priv)
 {
 	cancel_delayed_work(&priv->assoc_work);
@@ -1294,14 +1301,6 @@ static void disable_wpa(struct assoc_request *assoc_req)
 {
 	lbs_deb_enter(LBS_DEB_WEXT);
 
-	memset(&assoc_req->wpa_mcast_key, 0, sizeof (struct enc_key));
-	assoc_req->wpa_mcast_key.flags = KEY_INFO_WPA_MCAST;
-	set_bit(ASSOC_FLAG_WPA_MCAST_KEY, &assoc_req->flags);
-
-	memset(&assoc_req->wpa_unicast_key, 0, sizeof (struct enc_key));
-	assoc_req->wpa_unicast_key.flags = KEY_INFO_WPA_UNICAST;
-	set_bit(ASSOC_FLAG_WPA_UCAST_KEY, &assoc_req->flags);
-
 	assoc_req->secinfo.WPAenabled = 0;
 	assoc_req->secinfo.WPA2enabled = 0;
 	set_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags);
@@ -1490,42 +1489,6 @@ out:
 	return ret;
 }
 
-/*
- * WPA requires key installation to happen immediately after
- * the 4-way handshake.  We cannot defer key installation to
- * the association worker.
- * */
-static int install_wpa_key_now(struct lbs_private *priv, struct enc_key *pkey)
-{
-	int ret = 0;
-	uint16_t rsn = 0;
-
-	/* disable_wep() does a proper WEP key removal, but it is deferred.
-	   Here we just do the minimal necessary so we can successfully install
-	   the WPA key.
-	*/
-	if (priv->mac_control & CMD_ACT_MAC_WEP_ENABLE) {
-		struct assoc_request ignored;
-		lbs_cmd_802_11_set_wep(priv, CMD_ACT_REMOVE, &ignored);
-		priv->mac_control &= ~CMD_ACT_MAC_WEP_ENABLE;
-		lbs_set_mac_control(priv);
-	}
-
-
-	/* Get RSN disabled/enabled, in failure assume it's off */
-	lbs_cmd_802_11_enable_rsn(priv, CMD_ACT_GET, &rsn);
-
-	if (!rsn) {		/* Enable rsn only if needed */
-		rsn = !rsn;
-		ret = lbs_cmd_802_11_enable_rsn(priv, CMD_ACT_SET, &rsn);
-	}
-
-	if (!ret)
-		ret = lbs_set_key_material(priv, pkey);
-
-	return ret;
-}
-
 /**
  *  @brief Set Encryption key Extended (WPA/802.1x and WEP)
  *
@@ -1557,7 +1520,9 @@ static int lbs_set_encodeext(struct net_device *dev,
 
 	if ((alg == IW_ENCODE_ALG_NONE) || (dwrq->flags & IW_ENCODE_DISABLED)) {
 		disable_wep (assoc_req);
-		disable_wpa (assoc_req);
+		memset(&priv->wpa_mcast_key, 0, sizeof(struct enc_key));
+		memset(&priv->wpa_unicast_key, 0, sizeof(struct enc_key));
+		lbs_schedule_wpa_key_work(priv);
 	} else if (alg == IW_ENCODE_ALG_WEP) {
 		u16 is_default = 0, index, set_tx_key = 0;
 
@@ -1610,9 +1575,9 @@ static int lbs_set_encodeext(struct net_device *dev,
 		}
 
 		if (ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY) {
-			pkey = &assoc_req->wpa_mcast_key;
+			pkey = &priv->wpa_mcast_key;
 		} else {
-			pkey = &assoc_req->wpa_unicast_key;
+			pkey = &priv->wpa_unicast_key;
 		}
 
 		memset(pkey, 0, sizeof (struct enc_key));
@@ -1642,10 +1607,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 		}
 
 		disable_wep(assoc_req);
-		mutex_unlock(&priv->lock);
-		ret = install_wpa_key_now(priv, pkey);
-		mutex_lock(&priv->lock);
-
+		lbs_schedule_wpa_key_work(priv);
 	}
 
 out:

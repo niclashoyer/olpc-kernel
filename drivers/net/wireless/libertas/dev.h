@@ -143,7 +143,8 @@ struct lbs_private {
 	wait_queue_head_t waitq;
 	struct workqueue_struct *work_thread;
 
- 	struct work_struct mcast_work;
+	struct work_struct mcast_work;
+	struct work_struct wpa_key_work;
 
 	struct delayed_work scan_work;
 	struct delayed_work assoc_work;
@@ -340,10 +341,8 @@ struct assoc_request {
 #define ASSOC_FLAG_BSSID		5
 #define ASSOC_FLAG_WEP_KEYS		6
 #define ASSOC_FLAG_WEP_TX_KEYIDX	7
-#define ASSOC_FLAG_WPA_MCAST_KEY	8
-#define ASSOC_FLAG_WPA_UCAST_KEY	9
-#define ASSOC_FLAG_SECINFO		10
-#define ASSOC_FLAG_WPA_IE		11
+#define ASSOC_FLAG_SECINFO		8
+#define ASSOC_FLAG_WPA_IE		9
 	unsigned long flags;
 
 	u8 ssid[IW_ESSID_MAX_SIZE + 1];
@@ -356,10 +355,6 @@ struct assoc_request {
 	/** WEP keys */
 	struct enc_key wep_keys[4];
 	u16 wep_tx_keyidx;
-
-	/** WPA keys */
-	struct enc_key wpa_mcast_key;
-	struct enc_key wpa_unicast_key;
 
 	struct lbs_802_11_security secinfo;
 

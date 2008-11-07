@@ -1523,9 +1523,15 @@ static int lbs_set_encodeext(struct net_device *dev,
 
 	if ((alg == IW_ENCODE_ALG_NONE) || (dwrq->flags & IW_ENCODE_DISABLED)) {
 		disable_wep (assoc_req);
-		memset(&priv->wpa_mcast_key, 0, sizeof(struct enc_key));
-		memset(&priv->wpa_unicast_key, 0, sizeof(struct enc_key));
-		lbs_schedule_wpa_key_work(priv);
+		if ((priv->wpa_mcast_key.flags & KEY_INFO_WPA_ENABLED) ||
+		    (priv->wpa_unicast_key.flags & KEY_INFO_WPA_ENABLED)) {
+			/* clear keys and KEY_INFO_WPA_INSTALLED flag so keys
+			 * are pushed to the hardware. */
+			memset(&priv->wpa_mcast_key, 0, sizeof(struct enc_key));
+			memset(&priv->wpa_unicast_key, 0,
+							sizeof(struct enc_key));
+			lbs_schedule_wpa_key_work(priv);
+		}
 	} else if (alg == IW_ENCODE_ALG_WEP) {
 		u16 is_default = 0, index, set_tx_key = 0;
 

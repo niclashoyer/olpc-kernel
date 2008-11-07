@@ -1786,9 +1786,10 @@ static int lbs_set_auth(struct net_device *dev,
 
 out:
 	if (ret == 0) {
-		if (updated)
+		if (updated) {
 			set_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags);
-		lbs_postpone_association_work(priv);
+			lbs_postpone_association_work(priv);
+		}
 	} else if (ret != -EOPNOTSUPP) {
 		lbs_cancel_association_work(priv);
 	}

@@ -588,10 +588,8 @@ int lbs_scan_networks(struct lbs_private *priv,
 		filteredscan);
 
 	netif_stop_queue(priv->dev);
-	netif_carrier_off(priv->dev);
 	if (priv->mesh_dev) {
 		netif_stop_queue(priv->mesh_dev);
-		netif_carrier_off(priv->mesh_dev);
 	}
 
 	/* Prepare to continue an interrupted scan */
@@ -658,12 +656,10 @@ out2:
 
 out:
 	if (priv->connect_status == LBS_CONNECTED) {
-		netif_carrier_on(priv->dev);
 		if (!priv->tx_pending_len)
 			netif_wake_queue(priv->dev);
 	}
 	if (priv->mesh_dev && (priv->mesh_connect_status == LBS_CONNECTED)) {
-		netif_carrier_on(priv->mesh_dev);
 		if (!priv->tx_pending_len)
 			netif_wake_queue(priv->mesh_dev);
 	}

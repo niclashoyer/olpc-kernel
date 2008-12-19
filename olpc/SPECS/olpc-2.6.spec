@@ -637,6 +637,8 @@ Config=kernel-olpc-custom.config
     ln -sf ../../..$DevelDir $RPM_BUILD_ROOT/lib/modules/$KernelVer/build
     [ -z "$DevelLink" ] || ln -sf `basename $DevelDir` $RPM_BUILD_ROOT/$DevelLink
 
+     rm -rf $RPM_BUILD_ROOT/lib/debug/.build-id
+
 	# Temporary fix for upstream "make prepare" bug.
 #	pushd $RPM_BUILD_ROOT/$DevelDir > /dev/null
 #	if [ -f Makefile ]; then
@@ -700,7 +702,6 @@ It provides the kernel source files common to all builds.
 /usr/src/debug/%{name}-%{version}/linux-%{kversion}.%{_target_cpu}
 %dir /usr/src/debug
 %dir /usr/lib/debug
-/usr/lib/debug/.build-id
 %dir /usr/lib/debug/%{image_install_path}
 %dir /usr/lib/debug/lib
 %dir /usr/lib/debug/lib/modules

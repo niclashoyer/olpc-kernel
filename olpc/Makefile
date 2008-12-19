@@ -49,7 +49,13 @@ $(RPMCONFIGFILE) : $(CONFIG_SRC)
 # Create a tarball out of the gittree
 #
 $(TARBALL): 
-	make distclean; \
+	@make distclean; \
+	git-status | grep --quiet modified || git-status | grep --quiet Untracked; \
+	if [ $$? -eq 0 ]; then \
+		echo "*** TREE IS NOT CLEAN. PLEASE COMMMIT CHANGES FIRST ***"; \
+		git-status; \
+		exit -1;\
+	fi; \
 	mkdir -p $(SOURCESDIR); \
 	cd $(SOURCESDIR); \
 	ln -s $(srctree) $(KERNELDIR); \

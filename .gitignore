@@ -59,6 +59,9 @@ modules.builtin
 #
 # Generated include files
 #
+# This breaks our RPM build target...
+# include/asm
+# include/asm-*/asm-offsets.h
 include/config
 include/generated
 arch/*/include/generated
@@ -91,3 +94,11 @@ extra_certificates
 signing_key.priv
 signing_key.x509
 x509.genkey
+
+# olpc RPM build files
+olpc/RPMS
+olpc/BUILD
+olpc/SRPMS
+olpc/SOURCES/linux-*
+olpc/SOURCES/*.config
+olpc/SOURCES/*.tar.bz2

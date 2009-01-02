@@ -95,6 +95,7 @@ menu "Pseudo filesystems"
 
 source "fs/proc/Kconfig"
 source "fs/sysfs/Kconfig"
+source "fs/promfs/Kconfig"
 
 config TMPFS
 	bool "Virtual memory file system support (former shm fs)"

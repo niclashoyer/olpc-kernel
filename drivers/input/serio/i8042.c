@@ -1092,6 +1092,11 @@ static void i8042_dritek_enable(void)
 
 #ifdef CONFIG_PM
 
+static bool i8042_suspended;
+#ifdef CONFIG_OLPC
+#include <asm/olpc.h>
+#endif
+
 /*
  * Here we try to restore the original BIOS settings to avoid
  * upsetting it.
@@ -1099,6 +1104,10 @@ static void i8042_dritek_enable(void)
 
 static int i8042_pm_reset(struct device *dev)
 {
+#ifdef CONFIG_OLPC
+	/* Anything newer than B2 remains powered; no reset needed */
+	if (!olpc_board_at_least(olpc_board_pre(0xb3)))
+#endif
 	i8042_controller_reset();
 
 	return 0;
@@ -1113,9 +1122,15 @@ static int i8042_pm_restore(struct device *dev)
 {
 	int error;
 
+#ifdef CONFIG_OLPC
+	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+#endif
 	error = i8042_controller_check();
 	if (error)
 		return error;
+#ifdef CONFIG_OLPC
+	}
+#endif
 
 	error = i8042_controller_selftest();
 	if (error)

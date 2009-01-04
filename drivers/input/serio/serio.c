@@ -905,10 +905,17 @@ static int serio_uevent(struct device *dev, struct kobj_uevent_env *env)
 #endif /* CONFIG_HOTPLUG */
 
 #ifdef CONFIG_PM
+#ifdef CONFIG_OLPC
+#include <asm/olpc.h>
+#endif
+
 static int serio_suspend(struct device *dev)
 {
 	struct serio *serio = to_serio_port(dev);
 
+#ifdef CONFIG_OLPC
+	if (!olpc_board_at_least(olpc_board_pre(0xb3)))
+#endif
 	serio_cleanup(serio);
 
 	return 0;
@@ -922,6 +929,13 @@ static int serio_resume(struct device *dev)
 	 * Driver reconnect can take a while, so better let kseriod
 	 * deal with it.
 	 */
+#ifdef CONFIG_OLPC
+	 /* 
+	  * OLPC leaves this hardware powered up during suspend, so no need 
+	  * to do anything to make it wake up again
+	  */
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_5_Ax)))
+#endif
 	serio_queue_event(serio, NULL, SERIO_RECONNECT_PORT);
 
 	return 0;

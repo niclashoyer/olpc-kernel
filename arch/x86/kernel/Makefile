@@ -105,6 +105,7 @@ scx200-y			+= scx200_32.o
 
 obj-$(CONFIG_OLPC)		+= olpc.o
 obj-$(CONFIG_X86_MRST)		+= mrst.o
+obj-$(CONFIG_PROMFS_FS)		+= prom.o
 obj-$(CONFIG_OPEN_FIRMWARE)	+= ofw.o
 
 microcode-y				:= microcode_core.o

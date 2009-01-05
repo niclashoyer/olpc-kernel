@@ -37,6 +37,7 @@
 #define I2C_DRIVERID_TVAUDIO    29      /* Generic TV sound driver      */
 #define I2C_DRIVERID_SAA711X	73	/* saa711x video encoders	*/
 #define I2C_DRIVERID_INFRARED	75	/* I2C InfraRed on Video boards */
+#define	I2C_DRIVERID_DCON	89	/* OLPC XO-1 DCON */
 
 /*
  * ---- Adapter types ----------------------------------------------------
@@ -59,9 +60,11 @@
 
 /* --- SMBus only adapters						*/
 #define I2C_HW_SMBUS_W9968CF	0x04000d
+#define I2C_HW_SMBUS_SCX200     0x04000b
 #define I2C_HW_SMBUS_OV511	0x04000e /* OV511(+) USB 1.1 webcam ICs */
 #define I2C_HW_SMBUS_OV518	0x04000f /* OV518(+) USB 1.1 webcam ICs */
 #define I2C_HW_SMBUS_CAFE	0x040012 /* Marvell 88ALP01 "CAFE" cam  */
+
 
 /* --- Miscellaneous adapters */
 #define I2C_HW_SAA7146		0x060000 /* SAA7146 video decoder bus */

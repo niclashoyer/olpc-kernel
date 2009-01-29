@@ -1532,6 +1532,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 							sizeof(struct enc_key));
 			lbs_schedule_wpa_key_work(priv);
 		}
+		goto done;
 	} else if (alg == IW_ENCODE_ALG_WEP) {
 		u16 is_default = 0, index, set_tx_key = 0;
 
@@ -1569,6 +1570,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 			set_bit(ASSOC_FLAG_WEP_TX_KEYIDX, &assoc_req->flags);
 
 		lbs_postpone_association_work(priv);
+		goto done;
 	} else if ((alg == IW_ENCODE_ALG_TKIP) || (alg == IW_ENCODE_ALG_CCMP)) {
 		struct enc_key * pkey;
 

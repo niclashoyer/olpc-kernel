@@ -102,6 +102,16 @@ MESH Commands:
 	iwpriv ethX get_link_costs
 	iwpriv ethX set_link_costs "cost54 cost36 cost11 cost1"
 
+Wake On Lan Commands:
+	
+	The Wake On Lan (wol) commands are used to configure wol rules outside 
+	of the constraints of ethtool. the following commands are supported:
+
+	
+	iwpriv ethX set_wol_rule
+	iwpriv ethX get_wol_rule
+	iwpriv ethX reset_wol_rule
+
 DESCRIPTION
 	Those commands are used to send additional commands to the Marvell WLAN
 	card via the Linux device driver.
@@ -444,6 +454,62 @@ set_link_costs "cost54 cost36 cost11 cost1"
 	that order. A cost of 0 will disable a specific rate.
 
 	iwpriv ethX set_link_costs "cost54 cost36 cost11 cost1"
+
+set_wol_rule
+
+	Usage:
+
+	    $iwpriv msh0 set_wol_rule "<b|m|u> 0x<signature>{.<mask>}@<offset>"
+	
+	
+        1. The first digit is the traffic type:
+               b - broadcast
+               m - multicast
+               u - unicast
+	
+	2. The pattern signature used for comparison to the incoming frame.
+	   This can be from 1-4 bytes and must be in the standard hex format
+	   with a leading '0x'.
+	
+	3. An optional '.' may be added to specify a mask you wish to use. By
+	   default it will be 0xf for the length of your signature.
+	
+	4. An offset after the '@' is mandatory this will specify the offset
+	   into the payload of an 802.3 frame at which the signature will be
+	   compared.
+	
+	5. In addition, you may 'and' multiple rules separated by '&&' in the
+	   same call.
+	
+	Note:
+		Every iwpriv, as shown above, will add new wol rules and 'or'
+		them to any previous rules entered.
+        	At most 16 rules may be applied.
+
+	Examples:
+	
+	1. Wake from an arp request received over the mesh at 192.168.0.1.
+	
+		iwpriv msh0 set_wol_rule "b 0x0806@06 && 0xC0A80001@16"
+
+	2. Set to wake from any arp request or any multicast traffic from
+	   192.168.0.1.
+	
+		iwpriv eth0 set_wol_rule "b 0x0806@06"
+		iwpriv eth0 set_wol_rule "m 0xC0A80001@16"
+
+	3. Set to wake from an arp or IPv4 broadcast (ethertypes 0x0806 and
+	   0x0806) 
+	
+		iwpriv eth0 set_wol_rule "b 0x0800.fff9@06"
+
+get_wol_rule
+
+        This will return a list of all the wol rules set.
+
+reset_wol_rule
+
+        This will delete/reset any rules entered using this interface.
 
 =========================
 ETHTOOL

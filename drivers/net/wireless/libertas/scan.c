@@ -588,10 +588,8 @@ int lbs_scan_networks(struct lbs_private *priv,
 		filteredscan);
 
 	netif_stop_queue(priv->dev);
-	netif_carrier_off(priv->dev);
 	if (priv->mesh_dev) {
 		netif_stop_queue(priv->mesh_dev);
-		netif_carrier_off(priv->mesh_dev);
 	}
 
 	/* Prepare to continue an interrupted scan */
@@ -658,12 +656,10 @@ out2:
 
 out:
 	if (priv->connect_status == LBS_CONNECTED) {
-		netif_carrier_on(priv->dev);
 		if (!priv->tx_pending_len)
 			netif_wake_queue(priv->dev);
 	}
 	if (priv->mesh_dev && (priv->mesh_connect_status == LBS_CONNECTED)) {
-		netif_carrier_on(priv->mesh_dev);
 		if (!priv->tx_pending_len)
 			netif_wake_queue(priv->mesh_dev);
 	}
@@ -1372,6 +1368,11 @@ int lbs_set_scan(struct net_device *dev, struct iw_request_info *info,
 	}
 	*/
 
+	if (priv->last_scanned_channel) {
+		lbs_deb_scan("scan in progress: ignore scan req\n");
+		goto out;
+	}
+
 	if (!delayed_work_pending(&priv->scan_work))
 		queue_delayed_work(priv->work_thread, &priv->scan_work,
 			msecs_to_jiffies(50));
@@ -1381,6 +1382,7 @@ int lbs_set_scan(struct net_device *dev, struct iw_request_info *info,
 	if (priv->surpriseremoved)
 		return -EIO;
 
+out:
 	lbs_deb_leave(LBS_DEB_SCAN);
 	return 0;
 }
@@ -1410,8 +1412,10 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 	lbs_deb_enter(LBS_DEB_SCAN);
 
 	/* iwlist should wait until the current scan is finished */
-	if (priv->last_scanned_channel)
-		return -EAGAIN;
+	if (priv->last_scanned_channel) {
+		err = -EAGAIN;
+		goto out;
+	}
 
 	/* Update RSSI if current BSS is a locally created ad-hoc BSS */
 	if ((priv->mode == IW_MODE_ADHOC) && priv->adhoccreate) {
@@ -1429,8 +1433,10 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 			break;
 		}
 
-		/* For mesh device, list only mesh networks */
-		if (dev == priv->mesh_dev && !iter_bss->mesh)
+		/* For mesh device, list only mesh networks,
+		   for main device, don't list mesh networks */
+		if ((dev == priv->mesh_dev && !iter_bss->mesh) ||
+		    (dev == priv->dev && iter_bss->mesh))
 			continue;
 
 		/* Prune old an old scan result */
@@ -1453,6 +1459,7 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 	dwrq->length = (ev - extra);
 	dwrq->flags = 0;
 
+out:
 	lbs_deb_leave_args(LBS_DEB_SCAN, "ret %d", err);
 	return err;
 }

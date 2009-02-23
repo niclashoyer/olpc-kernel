@@ -47,6 +47,26 @@ module_param(recalib_delta, int, 0644);
 MODULE_PARM_DESC(recalib_delta,
 	"packets containing a delta this large will cause a recalibration.");
 
+static int jumpy_delay = 1000;
+module_param(jumpy_delay, int, 0644);
+MODULE_PARM_DESC(jumpy_delay,
+	"delay (ms) before recal after jumpiness detected");
+
+static int spew_delay = 1000;
+module_param(spew_delay, int, 0644);
+MODULE_PARM_DESC(spew_delay,
+	"delay (ms) before recal after packet spew detected");
+
+static int recal_guard_time = 2000;
+module_param(recal_guard_time, int, 0644);
+MODULE_PARM_DESC(recal_guard_time,
+	"interval (ms) during which recal will be restarted if packet received");
+
+static int post_interrupt_delay = 1000;
+module_param(post_interrupt_delay, int, 0644);
+MODULE_PARM_DESC(post_interrupt_delay,
+	"delay (ms) before recal after recal interrupt detected");
+
 static int autorecal = 1;
 module_param(autorecal, int, 0644);
 MODULE_PARM_DESC(autorecal, "enable recalibration in the driver?");
@@ -70,7 +90,7 @@ static void hgpk_jumpy_hack(struct psmouse *psmouse, int x, int y)
 		 * way I likes it!
 		 */
 		queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
-				msecs_to_jiffies(1000));
+				msecs_to_jiffies(jumpy_delay));
 	}
 }
 
@@ -114,7 +134,7 @@ static void hgpk_spewing_hack(struct psmouse *psmouse, int l, int r, int x,
 			 * get it back, but gave up after dickety six miles
 			 */
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
-					msecs_to_jiffies(1000));
+					msecs_to_jiffies(spew_delay));
 		}
 		/* reset every 100 packets */
 		count = 0;
@@ -193,7 +213,7 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 			 */
 			hgpk_dbg(psmouse, "packet inside calibration window, queueing another recalibration\n");
 			queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
-					msecs_to_jiffies(1000));
+					msecs_to_jiffies(post_interrupt_delay));
 		}
 		priv->recalib_window = 0;
 	}
@@ -225,8 +245,12 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	if (ps2_command(ps2dev, NULL, 0xf5) ||
 			ps2_command(ps2dev, NULL, 0xf5) ||
 			ps2_command(ps2dev, NULL, 0xe6) ||
-			ps2_command(ps2dev, NULL, 0xf5))
+			ps2_command(ps2dev, NULL, 0xf5)) {
+		psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+		queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
+				msecs_to_jiffies(500));
 		return -1;
+	}
 
 
 	/* according to ALPS, 150mS is required for recalibration */
@@ -238,8 +262,12 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	 * we may need to work around that here.
 	 */
 
-	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE)) {
+		psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+		queue_delayed_work(kpsmoused_wq, &priv->recalib_wq,
+				msecs_to_jiffies(500));
 		return -1;
+	}
 
 	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
 
@@ -249,7 +277,7 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	 * If someone's finger *was* on the touchpad, it's probably
 	 * miscalibrated.  So, we should schedule another recalibration
 	 */
-	priv->recalib_window = jiffies +  msecs_to_jiffies(2000);
+	priv->recalib_window = jiffies +  msecs_to_jiffies(recal_guard_time);
 
 	return 0;
 }

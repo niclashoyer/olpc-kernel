@@ -622,6 +622,16 @@ static int lbs_add_mcast_addrs(struct cmd_ds_mac_multicast_adr *cmd,
 	return i;
 }
 
+static void wpa_key_worker(struct work_struct *work)
+{
+	struct lbs_private *priv =
+		container_of(work, struct lbs_private, wpa_key_work);
+	if (!(priv->wpa_mcast_key.flags & KEY_INFO_WPA_INSTALLED))
+		lbs_set_key_material(priv, &priv->wpa_mcast_key);
+	else if (!(priv->wpa_unicast_key.flags & KEY_INFO_WPA_INSTALLED))
+		lbs_set_key_material(priv, &priv->wpa_unicast_key);
+}
+
 static void lbs_set_mcast_worker(struct work_struct *work)
 {
 	struct lbs_private *priv = container_of(work, struct lbs_private, mcast_work);
@@ -1176,6 +1186,7 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 	INIT_DELAYED_WORK(&priv->scan_work, lbs_scan_worker);
 	INIT_WORK(&priv->mcast_work, lbs_set_mcast_worker);
 	INIT_WORK(&priv->sync_channel, lbs_sync_channel);
+	INIT_WORK(&priv->wpa_key_work, wpa_key_worker);
 
 	sprintf(priv->mesh_ssid, "mesh");
 	priv->mesh_ssid_len = 4;

@@ -22,12 +22,22 @@
 #include "cmd.h"
 #include "ioctl.h"
 
+static const u8 bssid_off[ETH_ALEN]  __attribute__ ((aligned(2))) =
+		{ 0x00, 0x00, 0x00, 0x00, 0x00, 0x00 };
+
 static inline void lbs_postpone_association_work(struct lbs_private *priv)
 {
 	if (priv->surpriseremoved)
 		return;
 	cancel_delayed_work(&priv->assoc_work);
 	queue_delayed_work(priv->work_thread, &priv->assoc_work, HZ / 2);
+}
+
+static inline void lbs_schedule_wpa_key_work(struct lbs_private *priv)
+{
+	if (priv->surpriseremoved)
+		return;
+	queue_work(priv->work_thread, &priv->wpa_key_work);
 }
 
 static inline void lbs_cancel_association_work(struct lbs_private *priv)
@@ -1294,14 +1304,6 @@ static void disable_wpa(struct assoc_request *assoc_req)
 {
 	lbs_deb_enter(LBS_DEB_WEXT);
 
-	memset(&assoc_req->wpa_mcast_key, 0, sizeof (struct enc_key));
-	assoc_req->wpa_mcast_key.flags = KEY_INFO_WPA_MCAST;
-	set_bit(ASSOC_FLAG_WPA_MCAST_KEY, &assoc_req->flags);
-
-	memset(&assoc_req->wpa_unicast_key, 0, sizeof (struct enc_key));
-	assoc_req->wpa_unicast_key.flags = KEY_INFO_WPA_UNICAST;
-	set_bit(ASSOC_FLAG_WPA_UCAST_KEY, &assoc_req->flags);
-
 	assoc_req->secinfo.WPAenabled = 0;
 	assoc_req->secinfo.WPA2enabled = 0;
 	set_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags);
@@ -1490,42 +1492,6 @@ out:
 	return ret;
 }
 
-/*
- * WPA requires key installation to happen immediately after
- * the 4-way handshake.  We cannot defer key installation to
- * the association worker.
- * */
-static int install_wpa_key_now(struct lbs_private *priv, struct enc_key *pkey)
-{
-	int ret = 0;
-	uint16_t rsn = 0;
-
-	/* disable_wep() does a proper WEP key removal, but it is deferred.
-	   Here we just do the minimal necessary so we can successfully install
-	   the WPA key.
-	*/
-	if (priv->mac_control & CMD_ACT_MAC_WEP_ENABLE) {
-		struct assoc_request ignored;
-		lbs_cmd_802_11_set_wep(priv, CMD_ACT_REMOVE, &ignored);
-		priv->mac_control &= ~CMD_ACT_MAC_WEP_ENABLE;
-		lbs_set_mac_control(priv);
-	}
-
-
-	/* Get RSN disabled/enabled, in failure assume it's off */
-	lbs_cmd_802_11_enable_rsn(priv, CMD_ACT_GET, &rsn);
-
-	if (!rsn) {		/* Enable rsn only if needed */
-		rsn = !rsn;
-		ret = lbs_cmd_802_11_enable_rsn(priv, CMD_ACT_SET, &rsn);
-	}
-
-	if (!ret)
-		ret = lbs_set_key_material(priv, pkey);
-
-	return ret;
-}
-
 /**
  *  @brief Set Encryption key Extended (WPA/802.1x and WEP)
  *
@@ -1552,12 +1518,21 @@ static int lbs_set_encodeext(struct net_device *dev,
 	assoc_req = lbs_get_association_request(priv);
 	if (!assoc_req) {
 		ret = -ENOMEM;
-		goto out;
+		goto cancel;
 	}
 
 	if ((alg == IW_ENCODE_ALG_NONE) || (dwrq->flags & IW_ENCODE_DISABLED)) {
 		disable_wep (assoc_req);
-		disable_wpa (assoc_req);
+		if ((priv->wpa_mcast_key.flags & KEY_INFO_WPA_ENABLED) ||
+		    (priv->wpa_unicast_key.flags & KEY_INFO_WPA_ENABLED)) {
+			/* clear keys and KEY_INFO_WPA_INSTALLED flag so keys
+			 * are pushed to the hardware. */
+			memset(&priv->wpa_mcast_key, 0, sizeof(struct enc_key));
+			memset(&priv->wpa_unicast_key, 0,
+							sizeof(struct enc_key));
+			lbs_schedule_wpa_key_work(priv);
+		}
+		goto done;
 	} else if (alg == IW_ENCODE_ALG_WEP) {
 		u16 is_default = 0, index, set_tx_key = 0;
 
@@ -1565,7 +1540,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 		                         (dwrq->flags & IW_ENCODE_INDEX),
 		                         &index, &is_default);
 		if (ret)
-			goto out;
+			goto cancel;
 
 		/* If WEP isn't enabled, or if there is no key data but a valid
 		 * index, or if the set-TX-key flag was passed, set the TX key.
@@ -1579,7 +1554,7 @@ static int lbs_set_encodeext(struct net_device *dev,
 		ret = lbs_set_wep_key(assoc_req, ext->key, ext->key_len, index,
 					set_tx_key);
 		if (ret)
-			goto out;
+			goto cancel;
 
 		if (dwrq->flags & IW_ENCODE_RESTRICTED) {
 			assoc_req->secinfo.auth_mode = IW_AUTH_ALG_SHARED_KEY;
@@ -1593,6 +1568,9 @@ static int lbs_set_encodeext(struct net_device *dev,
 			set_bit(ASSOC_FLAG_WEP_KEYS, &assoc_req->flags);
 		if (set_tx_key)
 			set_bit(ASSOC_FLAG_WEP_TX_KEYIDX, &assoc_req->flags);
+
+		lbs_postpone_association_work(priv);
+		goto done;
 	} else if ((alg == IW_ENCODE_ALG_TKIP) || (alg == IW_ENCODE_ALG_CCMP)) {
 		struct enc_key * pkey;
 
@@ -1606,13 +1584,13 @@ static int lbs_set_encodeext(struct net_device *dev,
 				       ext->key_len,
 				       alg);
 				ret = -EINVAL;
-				goto out;
+				goto done;
 		}
 
 		if (ext->ext_flags & IW_ENCODE_EXT_GROUP_KEY) {
-			pkey = &assoc_req->wpa_mcast_key;
+			pkey = &priv->wpa_mcast_key;
 		} else {
-			pkey = &assoc_req->wpa_unicast_key;
+			pkey = &priv->wpa_unicast_key;
 		}
 
 		memset(pkey, 0, sizeof (struct enc_key));
@@ -1642,18 +1620,13 @@ static int lbs_set_encodeext(struct net_device *dev,
 		}
 
 		disable_wep(assoc_req);
-		mutex_unlock(&priv->lock);
-		ret = install_wpa_key_now(priv, pkey);
-		mutex_lock(&priv->lock);
-
+		lbs_schedule_wpa_key_work(priv);
+		goto done;
 	}
 
-out:
-	if (ret == 0)
-		lbs_postpone_association_work(priv);
-	else
-		lbs_cancel_association_work(priv);
-
+cancel:
+	lbs_cancel_association_work(priv);
+done:
 	mutex_unlock(&priv->lock);
 
 	lbs_deb_leave_args(LBS_DEB_WEXT, "ret %d", ret);
@@ -1760,6 +1733,8 @@ static int lbs_set_auth(struct net_device *dev,
 	case IW_AUTH_CIPHER_GROUP:
 	case IW_AUTH_KEY_MGMT:
 	case IW_AUTH_DROP_UNENCRYPTED:
+	case IW_AUTH_RX_UNENCRYPTED_EAPOL:
+	case IW_AUTH_PRIVACY_INVOKED:
 		/*
 		 * libertas does not use these parameters
 		 */
@@ -1821,9 +1796,10 @@ static int lbs_set_auth(struct net_device *dev,
 
 out:
 	if (ret == 0) {
-		if (updated)
+		if (updated) {
 			set_bit(ASSOC_FLAG_SECINFO, &assoc_req->flags);
-		lbs_postpone_association_work(priv);
+			lbs_postpone_association_work(priv);
+		}
 	} else if (ret != -EOPNOTSUPP) {
 		lbs_cancel_association_work(priv);
 	}
@@ -2091,6 +2067,9 @@ static int lbs_set_wap(struct net_device *dev, struct iw_request_info *info,
 	if (!assoc_req) {
 		lbs_cancel_association_work(priv);
 		ret = -ENOMEM;
+	} else if (memcmp(awrq->sa_data, bssid_off, ETH_ALEN) == 0) {
+		/* Ignore all-zeros BSSID */
+		ret = 0;
 	} else {
 		/* Copy the BSSID to the association request */
 		memcpy(&assoc_req->bssid, awrq->sa_data, ETH_ALEN);
@@ -2242,13 +2221,14 @@ static const iw_handler mesh_wlan_handler[] = {
 #define INT_PARAM              (IW_PRIV_TYPE_INT | IW_PRIV_SIZE_FIXED | 1)
 #define INT16_PARAM            (IW_PRIV_TYPE_INT | 16)
 #define CHAR128_PARAM          (IW_PRIV_TYPE_CHAR | 128)
-#define CHAR256_PARAM		   (IW_PRIV_TYPE_CHAR | 256)
+#define CHAR1024_PARAM		   (IW_PRIV_TYPE_CHAR | 1024)
 
 static const struct iw_priv_args lbs_private_args[] = {
 	/* { cmd, set_args, get_args, name } */
 	{ LBS_SETNONE_GETNONE, 0, 0, "" },
 	    { LBS_SUBCMD_FWT_RESET, 0, 0, "fwt_reset"},
 	    { LBS_SUBCMD_BT_RESET, 0, 0, "bt_reset"},
+	    { LBS_SUBCMD_RESET_WOL_RULE, 0, 0, "reset_wol_rule"},
 	{ LBS_SETNONE_GETONEINT, 0, INT_PARAM, ""},
 	    { LBS_SUBCMD_GET_REGION, 0, INT_PARAM, "getregioncode"},
 	    { LBS_SUBCMD_FWT_CLEANUP, 0, INT_PARAM, "fwt_cleanup"},
@@ -2279,18 +2259,14 @@ static const struct iw_priv_args lbs_private_args[] = {
 	    { LBS_SUBCMD_FWT_LIST_ROUTE, CHAR128_PARAM, CHAR128_PARAM, "fwt_list_route"},
 	    { LBS_SUBCMD_MESH_SET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "set_link_costs"},
 	    { LBS_SUBCMD_MESH_GET_LINK_COSTS, CHAR128_PARAM, CHAR128_PARAM, "get_link_costs"},
+	{ LBS_SET1024CHAR_GETNONE, CHAR1024_PARAM, 0, ""},
+	    { LBS_SUBCMD_SET_WOL_RULE, CHAR1024_PARAM, 0, "set_wol_rule"},
+	{ LBS_SETNONE_GET1024CHAR, 0, CHAR1024_PARAM, ""},
+	    { LBS_SUBCMD_GET_WOL_RULE, 0, CHAR1024_PARAM, "get_wol_rule"},
 	{ LBS_SET_GET_SIXTEEN_INT, INT16_PARAM, INT16_PARAM, ""},
 	    { LBS_LED_GPIO_CTRL, INT16_PARAM, INT16_PARAM, "ledgpio"},
 	    { LBS_BCN_CTRL, INT16_PARAM, INT16_PARAM, "bcn_control"},
 	    { LBS_LED_BEHAVIOR_CTRL, INT16_PARAM, INT16_PARAM, "ledbhv"},
-	{ LBS_SET256CHAR_GET256CHAR, CHAR256_PARAM, CHAR256_PARAM, ""},
-		{LBS_SUBCMD_SET_WOL_RULE, CHAR256_PARAM, CHAR256_PARAM,
-			"set_wol_rule"},
-		{LBS_SUBCMD_GET_WOL_RULE, CHAR256_PARAM, CHAR256_PARAM,
-			"get_wol_rule"},
-		{LBS_SUBCMD_RESET_WOL_RULE, CHAR256_PARAM, CHAR256_PARAM,
-			"reset_wol_rule"},
-
 };
 
 

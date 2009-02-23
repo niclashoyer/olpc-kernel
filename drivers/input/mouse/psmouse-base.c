@@ -603,7 +603,12 @@ static int psmouse_extensions(struct psmouse *psmouse,
 
 		if (max_proto > PSMOUSE_IMEX) {
 			if (!set_properties || synaptics_init(psmouse) == 0)
+#ifdef CONFIG_MOUSE_PS2_SYNAPTICS
 				return PSMOUSE_SYNAPTICS;
+#else
+				return PSMOUSE_PS2;
+#endif
+
 /*
  * Some Synaptics touchpads can emulate extended protocols (like IMPS/2).
  * Unfortunately Logitech/Genius probes confuse some firmware versions so

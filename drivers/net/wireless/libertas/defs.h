@@ -150,14 +150,14 @@ static inline void lbs_deb_hex(unsigned int grp, const char *prompt, u8 *buf, in
 #define EHS_WAKE_ON_MULTICAST_DATA	0x0008
 #define EHS_REMOVE_WAKEUP		0xFFFFFFFF
 /* Wake rules for Host_Sleep_CFG command */
-#define WOL_RULE_INFRA_OR_IBSS	0x00
-#define WOL_RULE_MESH			0x10
-#define WOL_RULE_BC				0x01
-#define WOL_RULE_MC				0x08
-#define WOL_RULE_UC				0x02
-#define WOL_RULE_AND			0x01
-#define WOL_RULE_OR				0x02
-#define WOL_RULE_INVALID		0xFF
+#define WOL_RULE_NET_TYPE_INFRA_OR_IBSS	0x00
+#define WOL_RULE_NET_TYPE_MESH		0x10
+#define WOL_RULE_MSG_TYPE_BCAST		0x01
+#define WOL_RULE_MSG_TYPE_MCAST		0x08
+#define WOL_RULE_MSG_TYPE_UCAST		0x02
+#define WOL_RULE_OP_AND			0x01
+#define WOL_RULE_OP_OR			0x02
+#define WOL_RULE_OP_INVALID		0xFF
 
 /** Misc constants */
 /* This section defines 802.11 specific contants */
@@ -386,7 +386,8 @@ enum KEY_TYPE_ID {
 enum KEY_INFO_WPA {
 	KEY_INFO_WPA_MCAST = 0x01,
 	KEY_INFO_WPA_UNICAST = 0x02,
-	KEY_INFO_WPA_ENABLED = 0x04
+	KEY_INFO_WPA_ENABLED = 0x04,
+	KEY_INFO_WPA_INSTALLED = 0x08
 };
 
 /** SNMP_MIB_VALUE_e */

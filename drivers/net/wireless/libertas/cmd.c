@@ -176,9 +176,8 @@ int lbs_host_sleep_cfg(struct lbs_private *priv, uint32_t criteria,
 	if (p_wol_config != NULL) {
 		memcpy((uint8_t *)&cmd_config.wol_conf, (uint8_t *)p_wol_config,
 				sizeof(struct wol_config));
-	} else {
+	} else
 		cmd_config.wol_conf.action = CMD_ACT_ACTION_NONE;
-	}
 
 	ret = lbs_cmd_with_response(priv, CMD_802_11_HOST_SLEEP_CFG, &cmd_config);
 	if (!ret) {
@@ -445,8 +444,13 @@ int lbs_set_key_material(struct lbs_private *priv, struct enc_key *key)
 	if (ret)
 		goto out;
 
+	key->flags |= KEY_INFO_WPA_INSTALLED;
 	if (key->flags & KEY_INFO_WPA_ENABLED)
 		lbs_deb_cmd("SET_WPA_KEY: %s%s installed\n",
+			key->flags & KEY_INFO_WPA_UNICAST ?  "PTK" : "",
+			key->flags & KEY_INFO_WPA_MCAST ? "GTK" : "");
+	else
+		lbs_deb_cmd("SET_WPA_KEY: %s%s cleared\n",
 			key->flags & KEY_INFO_WPA_UNICAST ?  "PTK" : "",
 			key->flags & KEY_INFO_WPA_MCAST ? "GTK" : "");
 out:

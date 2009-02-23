@@ -566,8 +566,7 @@ struct MrvlIEtype_keyParamSet {
 	u8 key[32];
 };
 
-#define MAX_WOL_RULES 		8
-#define MAX_WOL_SIG_LEN 	4
+#define MAX_WOL_RULES 		16
 
 struct host_wol_rule {
 	uint8_t rule_no;
@@ -575,8 +574,8 @@ struct host_wol_rule {
 	__le16 sig_offset;
 	__le16 sig_length;
 	__le16 reserve;
-	uint8_t sig_mask[MAX_WOL_SIG_LEN];
-	uint8_t signature[MAX_WOL_SIG_LEN];
+	__be32 sig_mask;
+	__be32 signature;
 };
 
 struct wol_config {
@@ -584,7 +583,7 @@ struct wol_config {
 	uint8_t pattern;
 	uint8_t no_rules_in_cmd;
 	uint8_t result;
-	struct host_wol_rule wol_filter_config[MAX_WOL_RULES];
+	struct host_wol_rule rule[MAX_WOL_RULES];
 };
 
 

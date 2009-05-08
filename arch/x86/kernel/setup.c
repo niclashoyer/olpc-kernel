@@ -968,6 +968,10 @@ void __init setup_arch(char **cmdline_p)
 		k8 = !k8_numa_init(0, max_pfn);
 #endif
 
+#ifdef CONFIG_OLPC_PM
+	reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
+#endif
+
 	initmem_init(0, max_pfn, acpi, k8);
 #ifndef CONFIG_NO_BOOTMEM
 	early_res_to_bootmem(0, max_low_pfn<<PAGE_SHIFT);

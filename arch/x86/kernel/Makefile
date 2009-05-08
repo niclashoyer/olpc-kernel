@@ -106,6 +106,7 @@ obj-$(CONFIG_SCx200)		+= scx200.o
 scx200-y			+= scx200_32.o
 
 obj-$(CONFIG_OLPC)		+= olpc.o
+obj-$(CONFIG_OLPC_PM)		+= olpc-pm.o olpc-wakeup.o
 obj-$(CONFIG_PROMFS_FS)		+= prom.o
 obj-$(CONFIG_OPEN_FIRMWARE)	+= ofw.o
 obj-$(CONFIG_X86_MRST)		+= mrst.o

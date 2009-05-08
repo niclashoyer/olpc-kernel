@@ -14,6 +14,10 @@
 #include <linux/io.h>
 #include <linux/cs5535.h>
 
+#define MSR_RTC_DOMA_OFFSET    0x51400055
+#define MSR_RTC_MONA_OFFSET    0x51400056
+#define MSR_RTC_CEN_OFFSET     0x51400057
+
 static inline int is_geode_gx(void)
 {
 	return ((boot_cpu_data.x86_vendor == X86_VENDOR_NSC) &&

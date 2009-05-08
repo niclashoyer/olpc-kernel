@@ -926,6 +926,10 @@ void __init setup_arch(char **cmdline_p)
 
 	reserve_brk();
 
+#ifdef CONFIG_OLPC_PM
+reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
+#endif
+
 	/*
 	 * Find and reserve possible boot-time SMP configuration:
 	 */

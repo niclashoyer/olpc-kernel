@@ -105,6 +105,9 @@ static inline void geode_gpio_event_pme(unsigned int gpio, int pair)
 }
 
 /* Specific geode tests */
+#define MSR_RTC_DOMA_OFFSET    0x51400055
+#define MSR_RTC_MONA_OFFSET    0x51400056
+#define MSR_RTC_CEN_OFFSET     0x51400057
 
 static inline int is_geode_gx(void)
 {

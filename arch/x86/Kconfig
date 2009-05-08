@@ -1971,6 +1971,22 @@ config OLPC
 	  Add support for detecting the unique features of the OLPC
 	  XO hardware.
 
+config OLPC_PM
+	tristate "OLPC power management support"
+	default y
+	depends on OLPC
+	help
+	  Add support for the Geode power management facilities on the
+	  OLPC Childrens Machine
+
+config OPEN_FIRMWARE
+	bool "Support for Open Firmware"
+	default y if OLPC
+	help
+	  This option adds support for the implementation of Open Firmware
+	  that is used on the OLPC Children's Machine.
+	  If unsure, say N here.
+
 endif # X86_32
 
 config K8_NB

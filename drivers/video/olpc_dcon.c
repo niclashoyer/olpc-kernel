@@ -752,12 +752,6 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	if (num_registered_fb >= 1)
 		fbinfo = registered_fb[0];
 
-	if (adap->id != I2C_HW_SMBUS_SCX200) {
-		printk(KERN_ERR "olpc-dcon: Invalid I2C bus (%d not %d)\n",
-		       adap->id, I2C_HW_SMBUS_SCX200);
-		return -ENXIO;
-	}
-
 	client = kzalloc(sizeof(struct i2c_client), GFP_KERNEL);
 	if (client == NULL)
 		return -ENOMEM;
@@ -768,7 +762,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	client->driver = &dcon_driver;
 
 	if ((rc = i2c_attach_client(client)) != 0) {
-		printk(KERN_ERR "olpc-dcon: Unable to attach the I2C client.\n");
+		printk("olpc-dcon: Unable to attach the I2C client.\n");
 		goto eclient;
 	}
 
@@ -781,13 +775,13 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	dcon_device = platform_device_alloc("dcon", -1);
 
 	if (dcon_device == NULL) {
-		printk(KERN_ERR "dcon:  Unable to create the DCON device\n");
+		printk("dcon:  Unable to create the DCON device\n");
 		rc = -ENOMEM;
 		goto eirq;
 	}
 
 	if ((rc = platform_device_add(dcon_device))) {
-		printk(KERN_ERR "dcon:  Unable to add the DCON device\n");
+		printk("dcon:  Unable to add the DCON device\n");
 		goto edev;
 	}
 
@@ -802,7 +796,7 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		NULL, &dcon_bl_ops);
 
 	if (IS_ERR(dcon_bl_dev)) {
-		printk(KERN_INFO "Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
+		printk("Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
 		dcon_bl_dev = NULL;
 	}
 	else {

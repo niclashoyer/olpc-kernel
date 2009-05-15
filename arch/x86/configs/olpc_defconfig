@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.30-rc5
-# Fri May 15 18:36:36 2009
+# Fri May 15 19:01:08 2009
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1787,15 +1787,9 @@ CONFIG_HID=y
 #
 # USB Input Devices
 #
-CONFIG_USB_HID=m
+CONFIG_USB_HID=y
 # CONFIG_HID_PID is not set
 CONFIG_USB_HIDDEV=y
-
-#
-# USB HID Boot Protocol drivers
-#
-# CONFIG_USB_KBD is not set
-# CONFIG_USB_MOUSE is not set
 
 #
 # Special HID drivers

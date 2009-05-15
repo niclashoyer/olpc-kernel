@@ -912,7 +912,7 @@ void __init setup_arch(char **cmdline_p)
 	 */
 	acpi_reserve_bootmem();
 #endif
-#ifdef CONFIG_OLPC_PM
+#ifdef CONFIG_OLPC_XO_1_PM
 	reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
 #endif
 	/*

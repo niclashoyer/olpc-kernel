@@ -2064,6 +2064,7 @@ config OLPC_XO_1_PM
 config OLPC_XO_1_5
 	bool "OLPC XO Gen 1.5 Support"
 	depends on OLPC
+	select MVIAC7
 	default n
 	---help---
 	  Add support for the OLCP XO Gen 1.5 Laptops

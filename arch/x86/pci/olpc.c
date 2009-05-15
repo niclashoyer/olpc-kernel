@@ -1,5 +1,5 @@
 /*
- * Low-level PCI config space access for OLPC systems who lack the VSA
+ * Low-level PCI config space access for OLPC XO-1 systems who lack the VSA
  * PCI virtualization software.
  *
  * Copyright © 2006  Advanced Micro Devices, Inc.
@@ -201,7 +201,7 @@ static uint32_t *hdr_addr(const uint32_t *hdr, int reg)
 	return (uint32_t *)addr;
 }
 
-static int pci_olpc_read(unsigned int seg, unsigned int bus,
+static int pci_olpc_xo_1_read(unsigned int seg, unsigned int bus,
 		unsigned int devfn, int reg, int len, uint32_t *value)
 {
 	uint32_t *addr;
@@ -261,7 +261,7 @@ static int pci_olpc_read(unsigned int seg, unsigned int bus,
 	return 0;
 }
 
-static int pci_olpc_write(unsigned int seg, unsigned int bus,
+static int pci_olpc_xo_1_write(unsigned int seg, unsigned int bus,
 		unsigned int devfn, int reg, int len, uint32_t value)
 {
 	/* Use the hardware mechanism for non-simulated devices */
@@ -297,15 +297,15 @@ static int pci_olpc_write(unsigned int seg, unsigned int bus,
 	return 0;
 }
 
-static struct pci_raw_ops pci_olpc_conf = {
-	.read =	pci_olpc_read,
-	.write = pci_olpc_write,
+static struct pci_raw_ops pci_olpc_xo_1_conf = {
+	.read =	pci_olpc_xo_1_read,
+	.write = pci_olpc_xo_1_write,
 };
 
-int __init pci_olpc_init(void)
+int __init pci_olpc_xo_1_init(void)
 {
 	printk(KERN_INFO "PCI: Using configuration type OLPC\n");
-	raw_pci_ops = &pci_olpc_conf;
+	raw_pci_ops = &pci_olpc_xo_1_conf;
 	is_lx = is_geode_lx();
 	return 0;
 }

@@ -2048,14 +2048,29 @@ config SCx200HR_TIMER
 	  other workaround is idle=poll boot option.
 
 config OLPC
-	bool "One Laptop Per Child XO"
+	bool "One Laptop Per Child (OLPC)"
+	default n
+	---help---
+	  Add support for the unique features of the OLPC Laptops
+
+config OLPC_XO_1
+	bool "OLPC XO Gen 1 Support"
+	depends on OLPC
 	select PCI
 	select PCI_GOANY
 	select GPIOLIB
+	select MGEODE_LX
 	default n
 	---help---
-	  Add support for detecting the unique features of the OLPC XO Laptop
-	  XO hardware.
+	  Add support for the OLPC XO Gen-1 Laptop
+
+config OLPC_XO_1_5
+	bool "OLPC XO Gen 1.5 Support"
+	depends on OLPC
+	select MVIAC7
+	default n
+	---help---
+	  Add support for the OLPC XO Gen-1.5 Laptop
 
 endif # X86_32
 

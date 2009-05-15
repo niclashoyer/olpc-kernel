@@ -2052,7 +2052,7 @@ config OLPC
 	select MGEODE_LX
 	default n
 	---help---
-	  Add support for the OLCP XO Gen 1 Laptops
+	  Add support for the OLPC XO Gen-1 Laptop
 
 config OLPC_XO_1_PM
 	tristate "OLPC XO Gen 1 Power Management Support"
@@ -2067,7 +2067,7 @@ config OLPC_XO_1_5
 	select MVIAC7
 	default n
 	---help---
-	  Add support for the OLCP XO Gen 1.5 Laptops
+	  Add support for the OLPC XO Gen-1.5 Laptop
 
 config OPEN_FIRMWARE
 	bool "Support for Open Firmware"

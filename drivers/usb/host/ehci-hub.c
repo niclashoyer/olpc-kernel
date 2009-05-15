@@ -196,7 +196,7 @@ static int ehci_bus_resume (struct usb_hcd *hcd)
 	int			i;
 	u8			resume_needed = 0;
 
-#ifdef CONFIG_OLPC
+#ifdef CONFIG_OLPC_XO_1
 	u32 lo;
 	static void __iomem *usb_ehc_addr;
 

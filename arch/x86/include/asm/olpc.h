@@ -97,7 +97,7 @@ static inline int olpc_has_dcon(void)
 
 #endif
 
-extern int pci_olpc_init(void);
+extern int pci_olpc_xo_1_init(void);
 
 /* EC related functions */
 

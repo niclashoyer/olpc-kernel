@@ -245,7 +245,7 @@ static int __init olpc_init(void)
 	olpc_ec_cmd(EC_FIRMWARE_REV, NULL, 0,
 			(unsigned char *) &olpc_platform_info.ecver, 1);
 
-#ifdef CONFIG_PCI_OLPC
+#ifdef CONFIG_OLPC
 	/* If the VSA exists let it emulate PCI, if not emulate in kernel */
 	if (!cs5535_has_vsa2())
 		x86_init.pci.arch_init = pci_olpc_init;

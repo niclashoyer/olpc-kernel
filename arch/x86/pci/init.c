@@ -19,8 +19,8 @@ static __init int pci_arch_init(void)
 	if (x86_init.pci.arch_init && !x86_init.pci.arch_init())
 		return 0;
 
-#ifdef CONFIG_OLPC
-	if (!pci_olpc_init())
+#ifdef CONFIG_OLPC_XO_1
+	if (!pci_olpc_xo_1_init())
 		return 0;	/* skip additional checks if it's an XO */
 #endif
 

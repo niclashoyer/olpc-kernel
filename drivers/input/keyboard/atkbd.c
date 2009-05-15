@@ -1170,7 +1170,7 @@ static int atkbd_connect(struct serio *serio, struct serio_driver *drv)
 	return err;
 }
 
-#ifdef CONFIG_OLPC
+#ifdef CONFIG_OLPC_XO_1
 #include <asm/olpc.h>
 #endif
 

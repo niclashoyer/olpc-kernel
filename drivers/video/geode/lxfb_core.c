@@ -216,7 +216,7 @@ static struct fb_videomode geode_modedb[] __devinitdata = {
 	  0, FB_VMODE_NONINTERLACED, 0 },
 };
 
-#ifdef CONFIG_OLPC
+#ifdef CONFIG_OLPC_XO_1
 #include <asm/olpc.h>
 
 static struct fb_videomode olpc_dcon_modedb[] __devinitdata = {

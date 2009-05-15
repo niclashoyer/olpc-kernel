@@ -926,7 +926,7 @@ void __init setup_arch(char **cmdline_p)
 
 	reserve_brk();
 
-#ifdef CONFIG_OLPC_PM
+#ifdef CONFIG_OLPC_XO_1_PM
 reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
 #endif
 

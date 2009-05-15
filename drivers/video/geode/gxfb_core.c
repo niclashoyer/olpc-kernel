@@ -107,7 +107,7 @@ static struct fb_videomode gx_modedb[] __devinitdata = {
 	  FB_VMODE_NONINTERLACED, FB_MODE_IS_VESA },
 };
 
-#ifdef CONFIG_OLPC
+#ifdef CONFIG_OLPC_XO_1
 #include <asm/olpc.h>
 
 static struct fb_videomode gx_dcon_modedb[] __devinitdata = {

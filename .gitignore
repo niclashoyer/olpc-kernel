@@ -48,6 +48,9 @@ Module.symvers
 #
 # Generated include files
 #
+# This breaks our RPM build target...
+# include/asm
+# include/asm-*/asm-offsets.h
 include/config
 include/linux/version.h
 include/generated

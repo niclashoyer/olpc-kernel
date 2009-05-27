@@ -14,7 +14,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define builddoc 0
 %define buildkdump 0
 %define buildheaders 1
-%define _enable_debug_packages 1
+%define _enable_debug_packages 0
 
 # Versions of various parts
 
@@ -638,7 +638,7 @@ Config=kernel-olpc-custom.config
     [ -z "$DevelLink" ] || ln -sf `basename $DevelDir` $RPM_BUILD_ROOT/$DevelLink
 
 %if "%{_enable_debug_packages}" == "1"
-    rm -rf $RPM_BUILD_ROOT/lib/debug/.build-id
+    rm -rf $RPM_BUILD_ROOT/lib/debug
 %endif
 
 	# Temporary fix for upstream "make prepare" bug.

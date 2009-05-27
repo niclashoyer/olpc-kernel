@@ -403,7 +403,7 @@ rm -f kernel-%{kversion}-*kdump*.config
 for i in *.config
 do
   mv $i .config
-  Arch=i386
+  Arch=x86
   make ARCH=$Arch silentoldconfig > /dev/null
   echo "# $Arch" > configs/$i
   cat .config >> configs/$i
@@ -486,7 +486,7 @@ Config=kernel-olpc-custom.config
     make -s mrproper
     cp configs/$Config .config
 
-    Arch=i386
+    Arch=x86
     echo USING ARCH=$Arch
 
     if [ "$KernelImage" == "x86" ]; then
@@ -554,8 +554,8 @@ Config=kernel-olpc-custom.config
     rm -f $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/scripts/*/*.o
     mkdir -p $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
     cd include
-    cp -a acpi config keys linux math-emu media mtd net pcmcia rdma rxrpc scsi sound video asm asm-generic $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-    cp -a `readlink asm` $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
+    cp -a acpi config keys linux math-emu media mtd net pcmcia rdma rxrpc scsi sound video asm-generic $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
+#    cp -a `readlink asm` $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
     if [ "%{sublevel}" = "22" ]; then
     if [ "$Arch" = "x86_64" ]; then
       cp -a asm-i386 $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include

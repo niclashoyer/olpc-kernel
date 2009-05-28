@@ -213,7 +213,6 @@ int snd_hda_codec_write(struct hda_codec *codec, hda_nid_t nid, int direct,
 	mutex_lock(&bus->cmd_mutex);
 	err = bus->ops.command(bus, res);
 	mutex_unlock(&bus->cmd_mutex);
-	printk(KERN_CRIT "nid 0x%x verb 0x%x parm 0x%x return %d\n", nid, verb, parm, err);
 	snd_hda_power_down(codec);
 	return err;
 }

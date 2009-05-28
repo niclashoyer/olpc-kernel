@@ -447,41 +447,28 @@ static char *driver_short_names[] __devinitdata = {
  * macros for easy use
  */
 #define azx_writel(chip,reg,value) \
-	writel(value, (chip)->remap_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to 0x%x + 0x%x\n", value, ICH6_REG_##reg, (chip)->remap_addr)
+	writel(value, (chip)->remap_addr + ICH6_REG_##reg)
 #define azx_readl(chip,reg) \
 	readl((chip)->remap_addr + ICH6_REG_##reg)
 #define azx_writew(chip,reg,value) \
-	writew(value, (chip)->remap_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to 0x%x + 0x%x\n", value, ICH6_REG_##reg, (chip)->remap_addr)
-
+	writew(value, (chip)->remap_addr + ICH6_REG_##reg)
 #define azx_readw(chip,reg) \
 	readw((chip)->remap_addr + ICH6_REG_##reg)
 #define azx_writeb(chip,reg,value) \
-	writeb(value, (chip)->remap_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to 0x%x + 0x%x\n", value, ICH6_REG_##reg, (chip)->remap_addr)
+	writeb(value, (chip)->remap_addr + ICH6_REG_##reg)
 #define azx_readb(chip,reg) \
 	readb((chip)->remap_addr + ICH6_REG_##reg)
 
 #define azx_sd_writel(dev,reg,value) \
-	writel(value, (dev)->sd_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to %x + 0x%x\n", value, (dev)->sd_addr, ICH6_REG_##reg)
+	writel(value, (dev)->sd_addr + ICH6_REG_##reg)
 #define azx_sd_readl(dev,reg) \
 	readl((dev)->sd_addr + ICH6_REG_##reg)
 #define azx_sd_writew(dev,reg,value) \
-	writew(value, (dev)->sd_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to %x + 0x%x\n", value, (dev)->sd_addr, ICH6_REG_##reg)
+	writew(value, (dev)->sd_addr + ICH6_REG_##reg)
 #define azx_sd_readw(dev,reg) \
 	readw((dev)->sd_addr + ICH6_REG_##reg)
 #define azx_sd_writeb(dev,reg,value) \
-	writeb(value, (dev)->sd_addr + ICH6_REG_##reg); \
-	if (ICH6_REG_##reg != 0x48 && ICH6_REG_##reg != 0x5d) \
-		printk(KERN_CRIT "writing 0x%x to %x + 0x%x\n", value, (dev)->sd_addr, ICH6_REG_##reg)
+	writeb(value, (dev)->sd_addr + ICH6_REG_##reg)
 #define azx_sd_readb(dev,reg) \
 	readb((dev)->sd_addr + ICH6_REG_##reg)
 

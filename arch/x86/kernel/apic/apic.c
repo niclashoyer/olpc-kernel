@@ -1479,7 +1479,8 @@ static int __init detect_init_APIC(void)
 			break;
 		goto no_apic;
 	default:
-		goto no_apic;
+		//goto no_apic;
+		break;
 	}
 
 	if (!cpu_has_apic) {

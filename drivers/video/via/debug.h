@@ -21,7 +21,9 @@
 #ifndef __DEBUG_H__
 #define __DEBUG_H__
 
-#define VIAFB_DEBUG 1
+#ifndef VIAFB_DEBUG
+#define VIAFB_DEBUG 0
+#endif
 
 #if VIAFB_DEBUG
 #define DEBUG_MSG(f, a...)   printk(f, ## a)
@@ -29,7 +31,7 @@
 #define DEBUG_MSG(f, a...)
 #endif
 
-#define VIAFB_WARN 1
+#define VIAFB_WARN 0
 #if VIAFB_WARN
 #define WARN_MSG(f, a...)   printk(f, ## a)
 #else

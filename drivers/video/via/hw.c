@@ -2112,6 +2112,9 @@ static void init_gfx_chip_info(struct pci_dev *pdev,
 
 static void init_tmds_chip_info(void)
 {
+#ifdef CONFIG_OLPC_XO_1_5
+	return;
+#endif
 	viafb_tmds_trasmitter_identify();
 
 	if (INTERFACE_NONE == viaparinfo->chip_info->tmds_chip_info.
@@ -2165,7 +2168,9 @@ static void init_lvds_chip_info(void)
 		viaparinfo->lvds_setting_info->get_lcd_size_method =
 		    GET_LCD_SIZE_BY_USER_SETTING;
 
+#ifndef CONFIG_OLPC_XO_1_5
 	viafb_lvds_trasmitter_identify();
+#endif
 	viafb_init_lcd_size();
 	viafb_init_lvds_output_interface(&viaparinfo->chip_info->lvds_chip_info,
 				   viaparinfo->lvds_setting_info);

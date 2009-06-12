@@ -40,12 +40,6 @@
 #define PM_MODE_TEST   1
 #define PM_MODE_MAX    2
 
-/* These, and the battery EC commands, should be in an olpc.h. */
-#define EC_WRITE_SCI_MASK 0x1b
-#define EC_READ_SCI_MASK  0x1c
-#define EC_WLAN_ENTER_RESET 0x35
-#define EC_WLAN_LEAVE_RESET 0x25
-
 extern void do_olpc_suspend_lowlevel(void);
 
 static struct {
@@ -84,7 +78,7 @@ struct platform_device olpc_lid_dev = {
 
 static void __init init_ebook_state(void)
 {
-	if (olpc_ec_cmd(0x2a, NULL, 0, (unsigned char *) &ebook_state, 1)) {
+	if (olpc_ec_cmd(EC_READ_EB_MODE, NULL, 0, (unsigned char *) &ebook_state, 1)) {
 		printk(KERN_WARNING "olpc-pm:  failed to get EBOOK state!\n");
 		ebook_state = 0;
 	}
@@ -107,7 +101,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 	int ret;
 
 	do {
-		ret = olpc_ec_cmd(0x84, NULL, 0, &data, 1);
+		ret = olpc_ec_cmd(EC_SCI_QUERY, NULL, 0, &data, 1);
 		if (!ret) {
 			printk(KERN_DEBUG "olpc-pm:  SCI 0x%x received\n",
 					data);
@@ -357,7 +351,7 @@ void olpc_fixup_wakeup(void)
 	//gxfb_flatpanel_control(1);
 
 	/* Tell the EC to stop inhibiting SCIs */
-	olpc_ec_cmd(0x34, NULL, 0, NULL, 0);
+	olpc_ec_cmd(EC_SET_SCI_INHIBIT_RELEASE, NULL, 0, NULL, 0);
 
 	/* Restore the interrupt sources */
 	wrmsrl(MSR_PIC_YSEL_LOW, irq_sources[0]);
@@ -375,7 +369,7 @@ void olpc_fixup_wakeup(void)
 
 	for (i=0;i<2;i++) {
 		/* tell the wireless module to restart USB communication */
-		olpc_ec_cmd(0x24, NULL, 0, NULL, 0);
+		olpc_ec_cmd(EC_WAKE_UP_WLAN, NULL, 0, NULL, 0);
 	}
 
 	/*
@@ -450,7 +444,7 @@ int olpc_fixup_sleep(void)
 	 * SCI mask allows the EC enough time to finish doing what it's
 	 * doing.
 	 */
-	return olpc_ec_cmd(0x32, NULL, 0, NULL, 0);
+	return olpc_ec_cmd(EC_SET_SCI_INHIBIT, NULL, 0, NULL, 0);
 }
 
 static int olpc_pm_enter(suspend_state_t pm_state)

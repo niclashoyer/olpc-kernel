@@ -55,10 +55,12 @@ static int sci_irq;
 static struct input_dev *pm_inputdev;
 static struct input_dev *lid_inputdev;
 static struct input_dev *ebook_inputdev;
+static struct input_dev *acpwr_inputdev;
 static struct platform_suspend_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 static int ebook_state = -1;
+static int acpwr_state = -1;
 static u16 olpc_wakeup_mask = 0;
 
 static unsigned int test_timeout = 0;
@@ -87,6 +89,20 @@ static void __init init_ebook_state(void)
 	/* the input layer needs to know what value to default to as well */
 	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
 	input_sync(ebook_inputdev);
+}
+
+static void __init init_acpwr_state(void)
+{
+	uint8_t status;
+	if (olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1)) {
+		printk(KERN_WARNING "olpc-pm:  failed to get ACPWR state!\n");
+		acpwr_state = 0;
+	}
+	acpwr_state = !!(status & BAT_STAT_AC);
+
+	/* the input layer needs to know what value to default to as well */
+	input_report_switch(acpwr_inputdev, SW_DOCK, acpwr_state);
+	input_sync(acpwr_inputdev);
 }
 
 static void (*battery_callback)(unsigned long);
@@ -149,12 +165,21 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				    EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR |
 				    EC_SCI_SRC_BATCRIT )) {
 				battery_events |= data;
-			else if (data == EC_SCI_SRC_EBOOK) {
+			} else if (data == EC_SCI_SRC_EBOOK) {
 				ebook_state = !ebook_state;
 				if (propagate_events) {
 					input_report_switch(ebook_inputdev,
 						SW_TABLET_MODE, ebook_state);
 					input_sync(ebook_inputdev);
+				}
+			}
+
+			if (data == EC_SCI_SRC_ACPWR) {
+				acpwr_state = !acpwr_state;
+				if (propagate_events) {
+					input_report_switch(acpwr_inputdev,
+						SW_DOCK, acpwr_state);
+					input_sync(acpwr_inputdev);
 				}
 			}
 		}
@@ -873,8 +898,27 @@ static int __init alloc_inputdevs(void)
 		goto err;
 	}
 
+	acpwr_inputdev = input_allocate_device();
+	if (!acpwr_inputdev)
+		goto err;
+
+	acpwr_inputdev->name = "OLPC AC power jack";
+	acpwr_inputdev->phys = "olpc_pm/input3";
+	set_bit(EV_SW, acpwr_inputdev->evbit);
+	set_bit(SW_DOCK, acpwr_inputdev->swbit);
+
+	ret = input_register_device(acpwr_inputdev);
+	if (ret) {
+		printk(KERN_ERR "olpc-pm:  failed to register acpwr input device: %d\n", ret);
+		goto err;
+	}
+
 	return ret;
 err:
+	if (acpwr_inputdev) {
+		input_unregister_device(acpwr_inputdev);
+		acpwr_inputdev = NULL;
+	}
 	if (ebook_inputdev) {
 		input_unregister_device(ebook_inputdev);
 		ebook_inputdev = NULL;
@@ -971,6 +1015,7 @@ static int __init olpc_pm_init(void)
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 	process_sci_queue(0);	/* we just want to flush the queue here */
 	init_ebook_state();
+	init_acpwr_state();
 
 	/* Enable the interrupt */
 
@@ -1064,6 +1109,7 @@ static void olpc_pm_exit(void)
 	input_unregister_device(pm_inputdev);
 	input_unregister_device(lid_inputdev);
 	input_unregister_device(ebook_inputdev);
+	input_unregister_device(acpwr_inputdev);
 }
 
 static struct platform_suspend_ops olpc_pm_ops = {

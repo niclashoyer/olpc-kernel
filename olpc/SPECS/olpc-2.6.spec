@@ -215,7 +215,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # Packages that need to be installed before the kernel is, because the %post
 # scripts use them.
 #
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, dracut
 
 Name: kernel
 Group: System Environment/Kernel
@@ -827,6 +827,7 @@ then
     /usr/sbin/module_upgrade %{rpmversion}-%{release} || exit $?
 fi
 depmod -ae -F /boot/System.map-%{KVERREL} %{KVERREL} || exit $?
+/sbin/dracut --force -m "00dash 95rootfs-block 95terminfo 95udev-rules 99base" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
 if [ -f /boot/vmlinuz-%{KVERREL} ]; then
 	(cd /boot && ln -sf vmlinuz-%{KVERREL} vmlinuz)
 fi

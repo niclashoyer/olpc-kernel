@@ -143,13 +143,17 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				case EC_SCI_SRC_ACPWR:
 					wackup_source = "ac power";
 					break;
+				case EC_SCI_SRC_BATCRIT:
+					wackup_source = "battery critical";
+					break;
 				default:
 					wackup_source = "unknown";
 				}
 			}
 
 			if (data & (EC_SCI_SRC_BATERR | EC_SCI_SRC_BATSOC |
-					EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR))
+				    EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR |
+				    EC_SCI_SRC_BATCRIT )) {
 				battery_events |= data;
 			else if (data == EC_SCI_SRC_EBOOK) {
 				ebook_state = !ebook_state;
@@ -201,7 +205,7 @@ void olpc_deregister_battery_callback(void)
 EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 
 
-static int olpc_pm_interrupt(int irq, void *id)
+static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 {
 	uint32_t sts, gpe = 0;
 
@@ -287,9 +291,6 @@ int olpc_ec_mask_set(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
-	/* the high bit is unused, if it is ever unset, that is a good sign
-	   sign of EC communication corruption! */
-	WARN_ON(!(byte & 0x80));
 
 	byte |= bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
@@ -310,9 +311,6 @@ int olpc_ec_mask_unset(u8 bits)
 		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
 		return ret;
 	}
-	/* the high bit is unused, if it is ever unset, that is a good sign
-	   sign of EC communication corruption! */
-	WARN_ON(!(byte & 0x80));
 
 	byte &= ~bits;
 	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
@@ -737,6 +735,7 @@ static struct kobj_attribute wackup_event_attr[] = {
 	__ATTR(ebook_mode_change, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(wlan, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(ac_power, 0600, wackup_event_show, wackup_event_store),
+	__ATTR(battery_critical, 0600, wackup_event_show, wackup_event_store),
 	__ATTR(all, 0600, wackup_all_show, wackup_all_store)
 };
 
@@ -795,7 +794,6 @@ static ssize_t wackup_all_store(struct kobject *s, struct kobj_attribute *attr, 
 {
 	unsigned enabled;
 	u8 data;
-	unsigned char shift = attr - wackup_event_attr;
 
 	if (sscanf(buf, "%d\n", &enabled) != 1)
 		return -EINVAL;
@@ -823,6 +821,7 @@ static struct attribute * olpc_wackup_event_attributes[] = {
 	&wackup_event_attr[5].attr,
 	&wackup_event_attr[6].attr,
 	&wackup_event_attr[7].attr,
+	&wackup_event_attr[8].attr,
 	NULL
 };
 

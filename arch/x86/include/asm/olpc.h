@@ -87,19 +87,47 @@ extern int olpc_ec_mask_set(uint8_t bits);
 extern int olpc_ec_mask_unset(uint8_t bits);
 
 /* EC commands */
-#define EC_FIRMWARE_REV			0x08
-#define EC_WRITE_SCI_MASK		0x1b
-#define EC_READ_SCI_MASK		0x1c
-#define EC_WLAN_LEAVE_RESET		0x25
-#define EC_WAKE_UP_WLAN			0x24
-#define EC_READ_EB_MODE			0x2a
-#define EC_SET_SCI_INHIBIT		0x32
-#define EC_WLAN_ENTER_RESET		0x35
-#define EC_SET_SCI_INHIBIT_RELEASE	0x34
-#define EC_SCI_QUERY			0x84
+#define EC_FIRMWARE_REV		0x08	/* uint8_t */
+#define EC_BAT_VOLTAGE		0x10	/* uint16_t, *9.76/32, mV   */
+#define EC_BAT_CURRENT		0x11	/* int16_t, *15.625/120, mA   */
+#define EC_BAT_ACR		0x12	/* int16_t, *6250/15, µAh  */
+#define EC_BAT_TEMP		0x13	/* uint16_t, *100/256, °C  */
+#define EC_AMB_TEMP		0x14	/* uint16_t, *100/256, °C  */
+#define EC_BAT_STATUS		0x15	/* uint8_t, bitmask */
+#define EC_BAT_SOC		0x16	/* uint8_t, percentage */
+#define EC_BAT_SERIAL		0x17	/* uint8_t[6] */
+#define EC_BAT_EEPROM		0x18	/* uint8_t addr input, uint8_t output */
+#define EC_WRITE_SCI_MASK	0x1b	/* uint8_t, bitmask */
+#define EC_READ_SCI_MASK	0x1c	/* uint8_t, bitmask */
+#define EC_BAT_ERRCODE		0x1f	/* uint8_t, bitmask */
+#define EC_WAKE_UP_WLAN		0x24	/* null */
+#define EC_WLAN_LEAVE_RESET	0x25	/* null */
+#define EC_READ_EB_MODE		0x2a	/* uint8_t */
+#define EC_SET_SCI_INHIBIT	0x32	/* null */
+#define EC_SET_SCI_INHIBIT_RELEASE	0x34	/* null */
+#define EC_WLAN_ENTER_RESET	0x35	/* null */
+#define EC_SCI_QUERY		0x84	/* uint8_t */
 
-/* SCI source values */
+/* results from EC_BAT_STATUS */
+#define BAT_STAT_PRESENT	0x01
+#define BAT_STAT_FULL		0x02
+#define BAT_STAT_LOW		0x04
+#define BAT_STAT_DESTROY	0x08
+#define BAT_STAT_AC		0x10
+#define BAT_STAT_CHARGING	0x20
+#define BAT_STAT_DISCHARGING	0x40
 
+/* results from EC_BAT_ERRCODE */
+#define BAT_ERR_INFOFAIL	0x02
+#define BAT_ERR_OVERVOLTAGE	0x04
+#define BAT_ERR_OVERTEMP	0x05
+#define BAT_ERR_GAUGESTOP	0x06
+#define BAT_ERR_OUT_OF_CONTROL	0x07
+#define BAT_ERR_ID_FAIL		0x09
+#define BAT_ERR_ACR_FAIL	0x10
+
+
+/* SCI source values -- results from EC_SCI_QUERY */
 #define EC_SCI_SRC_EMPTY	0x00
 #define EC_SCI_SRC_GAME		0x01
 #define EC_SCI_SRC_BATTERY	0x02

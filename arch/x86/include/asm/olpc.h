@@ -100,7 +100,8 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define EC_SCI_SRC_EBOOK	0x10
 #define EC_SCI_SRC_WLAN		0x20
 #define EC_SCI_SRC_ACPWR	0x40
-#define EC_SCI_SRC_ALL		0x7F
+#define EC_SCI_SRC_BATCRIT	0x80
+#define EC_SCI_SRC_ALL		0xFF
 
 /* GPIO assignments */
 

@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.30-rc5
-# Tue Jun 16 20:03:30 2009
+# Thu Jun 18 14:16:29 2009
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -2393,7 +2393,7 @@ CONFIG_PROC_KCORE=y
 CONFIG_PROC_SYSCTL=y
 CONFIG_PROC_PAGE_MONITOR=y
 CONFIG_SYSFS=y
-# CONFIG_PROMFS_FS is not set
+CONFIG_PROMFS_FS=y
 CONFIG_TMPFS=y
 # CONFIG_TMPFS_POSIX_ACL is not set
 CONFIG_HUGETLBFS=y

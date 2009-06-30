@@ -404,7 +404,7 @@ for i in *.config
 do
   mv $i .config
   Arch=x86
-  make ARCH=$Arch silentoldconfig > /dev/null
+  make ARCH=$Arch silentoldconfig
   echo "# $Arch" > configs/$i
   cat .config >> configs/$i
 done

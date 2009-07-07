@@ -15,8 +15,6 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define buildkdump 0
 %define buildheaders 1
 %define _enable_debug_packages 0
-# kernel-firmware
-%define with_firmware  %{?_with_firmware:  1} %{?!_with_firmware:  0}
 
 # Versions of various parts
 
@@ -55,8 +53,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %if 0%{?olpc}
 %define buildxen 0
 %define buildkdump 0
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-olpc-custom.config
-%define with_firmware 1
+%define all_arch_configs $RPM_SOURCE_DIR/kernel-xo1-custom.config
 %endif
 # Don't build 586 kernels for RHEL builds.
 %if 0%{?rhel}
@@ -76,7 +73,6 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define buildup 0
 %define buildheaders 0
 %define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-*.config
-%define with_firmware 0
 %endif
 
 # kdump only builds on i686, x86_64, ppc64 ...
@@ -271,7 +267,7 @@ Source12: kabitool
 Source14: find-provides
 Source15: merge.pl
 
-Source82: kernel-olpc-custom.config
+Source82: kernel-xo1-custom.config
 
 #Patch1: patch-2.6.18-rc7.bz2
 #Patch2: patch-2.6.18-rc7-git4.bz2
@@ -327,21 +323,6 @@ header files define structures and constants that are needed for
 building most standard programs and are also needed for rebuilding the
 glibc package.
 
-
-%package firmware
-Summary: Firmware files used by the Linux kernel
-Group: Development/System
-# This is... complicated.
-# Look at the WHENCE file.
-License: GPL+ and GPLv2+ and MIT and Redistributable, no modification permitted
-%if "x%{?variant}" != "x"
-Provides: kernel-firmware = %{rpmversion}-%{pkg_release}
-%endif
-%description firmware
-Kernel-firmware includes firmware files required for some devices to
-operate.
-
-
 %prep
 #if a rhel kernel, apply the rhel config options
 %if 0%{?rhel}
@@ -364,7 +345,7 @@ operate.
   for i in %{all_arch_configs}
   do
     mv $i $i.tmp
-    $RPM_SOURCE_DIR/merge.pl $RPM_SOURCE_DIR/kernel-olpc-custom.config $i.tmp > $i
+    $RPM_SOURCE_DIR/merge.pl $RPM_SOURCE_DIR/kernel-xo1-custom.config $i.tmp > $i
 
     rm $i.tmp
   done
@@ -423,7 +404,7 @@ for i in *.config
 do
   mv $i .config
   Arch=x86
-  make ARCH=$Arch silentoldconfig
+  make ARCH=$Arch silentoldconfig > /dev/null
   echo "# $Arch" > configs/$i
   cat .config >> configs/$i
 done
@@ -492,7 +473,7 @@ BuildKernel() {
       DevelDir=/usr/src/kernels/%{KVERREL}-%{_target_cpu}
       DevelLink=
     fi
-Config=kernel-olpc-custom.config
+Config=kernel-xo1-custom.config
 
     KernelVer=%{version}-%{release}$Flavour
     echo BUILDING A KERNEL FOR $Flavour %{_target_cpu}...
@@ -537,9 +518,7 @@ Config=kernel-olpc-custom.config
     fi
 
     mkdir -p $RPM_BUILD_ROOT/lib/modules/$KernelVer
-    # Override $(mod-fw) because we don't want it to install any firmware
-    # We'll do that ourselves with 'make firmware_install'
-    make -s ARCH=$Arch INSTALL_MOD_PATH=$RPM_BUILD_ROOT modules_install KERNELRELEASE=$KernelVer mod-fw=
+    make -s ARCH=$Arch INSTALL_MOD_PATH=$RPM_BUILD_ROOT modules_install KERNELRELEASE=$KernelVer
 
     # And save the headers/makefiles etc for building modules against
     #
@@ -826,11 +805,6 @@ rm -f $RPM_BUILD_ROOT/usr/include/asm*/atomic.h
 rm -f $RPM_BUILD_ROOT/usr/include/asm*/io.h
 rm -f $RPM_BUILD_ROOT/usr/include/asm*/irq.h
 %endif
-
-%if %{with_firmware}
-make INSTALL_FW_PATH=$RPM_BUILD_ROOT/lib/firmware firmware_install
-%endif
-
 ###
 ### clean
 ###
@@ -912,13 +886,6 @@ fi
 %files headers
 %defattr(-,root,root)
 /usr/include/*
-%endif
-
-%if %{with_firmware}
-%files firmware
-%defattr(-,root,root)
-/lib/firmware/*
-%doc linux-%{kversion}.%{_target_cpu}/firmware/WHENCE
 %endif
 
 # only some architecture builds need kernel-doc

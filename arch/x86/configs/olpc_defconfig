@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
-# Linux kernel version: 2.6.30-rc5
-# Fri May 15 12:56:40 2009
+# Linux kernel version: 2.6.30
+# Tue Jul  7 10:43:49 2009
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1413,6 +1413,7 @@ CONFIG_SSB_POSSIBLE=y
 # CONFIG_MFD_WM8400 is not set
 # CONFIG_MFD_WM8350_I2C is not set
 # CONFIG_MFD_PCF50633 is not set
+# CONFIG_MFD_VX855 is not set
 # CONFIG_REGULATOR is not set
 
 #

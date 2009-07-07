@@ -22,7 +22,7 @@ SPECSDIR	= $(OLPCBUILDBASE)/SPECS
 SOURCESDIR	= $(OLPCBUILDBASE)/SOURCES
 
 SPECFILE_XO_1	= $(SPECSDIR)/kernel-xo1.spec
-# SPECFILE_XO_1_5	= $(SPECSDIR)/xo1.5-kernel.spec
+SPECFILE_XO_1_5	= $(SPECSDIR)/kernel-xo1.5.spec
 
 # Symlink
 KERNELDIR	= linux-$(VERSION).$(PATCHLEVEL).$(SUBLEVEL)
@@ -33,18 +33,22 @@ TARBALL		= $(SOURCESDIR)/olpc-2.6.tar.bz2
 # Config file
 CONFIG_SRC_XO_1	= arch/x86/configs/xo_1_defconfig
 RPMCONFIGFILE_XO_1 = $(SOURCESDIR)/kernel-xo1-custom.config
+CONFIG_SRC_XO_1_5 = arch/x86/configs/xo_1.5_defconfig
+RPMCONFIGFILE_XO_1_5 = $(SOURCESDIR)/kernel-xo1.5-custom.config
 
 # What to clean out
 clean-dirs := $(BUILDDIR) $(RPMSDIR) $(RPMSDIR) $(SRPMSDIR)
-CLEAN_FILES += $(RPMCONFIGFILE_XO_1) $(TARBALL) $(SOURCESDIR)/$(KERNELDIR)
+CLEAN_FILES += $(RPMCONFIGFILE_XO_1) $(RPMCONFIGFILE_XO_1_5) $(TARBALL) $(SOURCESDIR)/$(KERNELDIR)
 
 olpc-tarball: $(TARBALL)
 
 #
-# Update config file
+# Update config files
 #
 $(RPMCONFIGFILE_XO_1) : $(CONFIG_SRC_XO_1)
 	cp $(CONFIG_SRC_XO_1) $(RPMCONFIGFILE_XO_1)
+$(RPMCONFIGFILE_XO_1_5) : $(CONFIG_SRC_XO_1_5)
+	cp $(CONFIG_SRC_XO_1_5) $(RPMCONFIGFILE_XO_1_5)
 
 #
 # Create a tarball out of the gittree
@@ -64,7 +68,7 @@ $(TARBALL):
 		--exclude=olpc/SOURCES/$(KERNELDIR) -hvcjf $(TARBALL) $(KERNELDIR)/
 
 #
-# The Kernel RPM and its ingredients
+# The XO Kernel RPM and its ingredients
 #
 xo_1-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1) $(RPMCONFIGFILE_XO_1)
 	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(SRPMSDIR); \
@@ -80,6 +84,23 @@ xo_1-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1) $(RPMCONFIGFILE_XO_1)
 	--define "olpc $(BUILDNUMBER)" \
 	--define "dist 1.olpc"
 
-olpc-kernel-rpm: xo_1-kernel-rpm 
+#
+# The XO 1.5 Kernel RPM and its ingredients
+#
+xo_1_5-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1_5) $(RPMCONFIGFILE_XO_1_5)
+	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(SRPMSDIR); \
+	$(RPM) -ba $(SPECFILE_XO_1_5) \
+	--target=i586 \
+	--define "sublevel $(SUBLEVEL)" \
+	--define "_builddir $(BUILDDIR)" \
+	--define "_rpmdir $(RPMSDIR)" \
+	--define "_sourcedir $(SOURCESDIR)" \
+	--define "_specdir $(SPECSDIR)" \
+	--define "_srcrpmdir $(SRPMSDIR)" \
+	--define "head $(HEAD)" \
+	--define "olpc $(BUILDNUMBER)" \
+	--define "dist 1.olpc"
+
+olpc-kernel-rpm: xo_1-kernel-rpm xo_1_5-kernel-rpm
 
 

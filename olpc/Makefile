@@ -2,7 +2,10 @@ CP		= cp
 
 OLPCBUILDBASE	= $(srctree)/olpc
 
-HEAD		= $(shell git log -n1 --pretty=format:%h)
+HEAD	= $(shell git status | grep --quiet modified || git status | grep --quiet Untracked; \
+		if [ $$? -eq 0 ]; then echo `git log -n1 --pretty=format:%h`_DIRTY; \
+		else git log -n1 --pretty=format:%h; fi)
+
 
 ifeq ($(BUILDNUMBER),)
 BUILDNUMBER := 1
@@ -54,13 +57,6 @@ $(RPMCONFIGFILE_XO_1_5) : $(CONFIG_SRC_XO_1_5)
 # Create a tarball out of the gittree
 #
 $(TARBALL):
-	@make distclean; \
-	git status | grep --quiet modified || git status | grep --quiet Untracked; \
-	if [ $$? -eq 0 ]; then \
-		echo "*** TREE IS NOT CLEAN. PLEASE COMMMIT CHANGES FIRST ***"; \
-		git status; \
-		exit -1;\
-	fi; \
 	mkdir -p $(SOURCESDIR); \
 	cd $(SOURCESDIR); \
 	ln -s $(srctree) $(KERNELDIR); \

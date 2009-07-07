@@ -75,3 +75,11 @@ GTAGS
 *.orig
 *~
 \#*#
+
+# olpc RPM build files
+olpc/RPMS
+olpc/BUILD
+olpc/SRPMS
+olpc/SOURCES/linux-*
+olpc/SOURCES/*.config
+olpc/SOURCES/*.tar.bz2

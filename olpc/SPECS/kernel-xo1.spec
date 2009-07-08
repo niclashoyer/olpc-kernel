@@ -35,7 +35,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # adding some text to the end of the version number.
 #
 %define kversion 2.6.%{sublevel}
-%define rpmversion 2.6.%{sublevel}
+%define rpmversion 2.6.%{sublevel}_xo1
 %define release %(date "+%Y%m%d").%{?dist}.%{?head}
 %define signmodules 0
 %define xen_hv_cset 11616

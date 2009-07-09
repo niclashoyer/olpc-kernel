@@ -50,11 +50,11 @@ config BATTERY_PMU
 	  Say Y here to expose battery information on Apple machines
 	  through the generic battery class.
 
-config BATTERY_OLPC
+config BATTERY_OLPC_XO_1
 	tristate "One Laptop Per Child battery"
-	depends on X86_32 && OLPC
+	depends on X86_32 && OLPC_XO_1
 	help
-	  Say Y to enable support for the battery on the OLPC laptop.
+	  Say Y to enable support for the battery on the OLPC XO-1 laptop.
 
 config BATTERY_TOSA
 	tristate "Sharp SL-6000 (tosa) battery"

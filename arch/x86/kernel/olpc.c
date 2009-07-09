@@ -213,9 +213,11 @@ static int __init olpc_init(void)
 {
 	unsigned char *romsig;
 
+#ifdef CONFIG_OLPC_XO_1
 	/* The ioremap check is dangerous; limit what we run it on */
 	if (!is_geode() || cs5535_has_vsa2())
 		return 0;
+#endif
 
 	spin_lock_init(&ec_lock);
 

@@ -41,8 +41,7 @@ static ssize_t power_supply_show_property(struct device *dev,
 					  struct device_attribute *attr,
 					  char *buf) {
 	static char *status_text[] = {
-		"Unknown", "Charging", "Charging (trickle)", "Discharging", "Not charging",
-		"Full",
+		"Unknown", "Charging", "Discharging", "Not charging", "Full"
 	};
 	static char *health_text[] = {
 		"Unknown", "Good", "Overheat", "Dead", "Over voltage",

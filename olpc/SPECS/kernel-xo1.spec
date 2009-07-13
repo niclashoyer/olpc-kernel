@@ -38,7 +38,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 #
 %define kversion 2.6.%{sublevel}
 %define rpmversion 2.6.%{sublevel}_xo1
-%define release %(date "+%Y%m%d").%{?dist}.%{?head}
+%define release %(date "+%Y%m%d.%H%M").%{?dist}.%{?head}
 %define signmodules 0
 %define xen_hv_cset 11616
 %define make_target bzImage

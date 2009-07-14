@@ -21,6 +21,7 @@
 
 #include "global.h"
 #include "lcdtbl.h"
+#include <asm/olpc.h>
 
 static struct iga2_shadow_crtc_timing iga2_shadow_crtc_reg = {
 	/* IGA2 Shadow Horizontal Total */

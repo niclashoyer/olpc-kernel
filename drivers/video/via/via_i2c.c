@@ -24,15 +24,16 @@
 static void via_i2c_setscl(void *data, int state)
 {
 	u8 val;
-	struct via_i2c_stuff *via_i2c_chan = (struct via_i2c_stuff *)data;
+	struct via_i2c_port *via_i2c_chan = (struct via_i2c_port *)data;
 
-	val = viafb_read_reg(VIASR, via_i2c_chan->i2c_port) & 0xF0;
+	val = viafb_read_reg(VIASR, via_i2c_chan->i2c_ioport) & 0xF0;
 	if (state)
 		val |= 0x20;
 	else
 		val &= ~0x20;
-	switch (via_i2c_chan->i2c_port) {
-	case I2CPORTINDEX:
+	switch (via_i2c_chan->i2c_ioport) {
+	case I2CPORT0INDEX:
+	case I2CPORT1INDEX:
 		val |= 0x01;
 		break;
 	case GPIOPORTINDEX:
@@ -41,23 +42,23 @@ static void via_i2c_setscl(void *data, int state)
 	default:
 		DEBUG_MSG("via_i2c: specify wrong i2c port.\n");
 	}
-	viafb_write_reg(via_i2c_chan->i2c_port, VIASR, val);
+	viafb_write_reg(via_i2c_chan->i2c_ioport, VIASR, val);
 }
 
 static int via_i2c_getscl(void *data)
 {
-	struct via_i2c_stuff *via_i2c_chan = (struct via_i2c_stuff *)data;
+	struct via_i2c_port *via_i2c_chan = (struct via_i2c_port *)data;
 
-	if (viafb_read_reg(VIASR, via_i2c_chan->i2c_port) & 0x08)
+	if (viafb_read_reg(VIASR, via_i2c_chan->i2c_ioport) & 0x08)
 		return 1;
 	return 0;
 }
 
 static int via_i2c_getsda(void *data)
 {
-	struct via_i2c_stuff *via_i2c_chan = (struct via_i2c_stuff *)data;
+	struct via_i2c_port *via_i2c_chan = (struct via_i2c_port *)data;
 
-	if (viafb_read_reg(VIASR, via_i2c_chan->i2c_port) & 0x04)
+	if (viafb_read_reg(VIASR, via_i2c_chan->i2c_ioport) & 0x04)
 		return 1;
 	return 0;
 }
@@ -65,15 +66,16 @@ static int via_i2c_getsda(void *data)
 static void via_i2c_setsda(void *data, int state)
 {
 	u8 val;
-	struct via_i2c_stuff *via_i2c_chan = (struct via_i2c_stuff *)data;
+	struct via_i2c_port *via_i2c_chan = (struct via_i2c_port *)data;
 
-	val = viafb_read_reg(VIASR, via_i2c_chan->i2c_port) & 0xF0;
+	val = viafb_read_reg(VIASR, via_i2c_chan->i2c_ioport) & 0xF0;
 	if (state)
 		val |= 0x10;
 	else
 		val &= ~0x10;
-	switch (via_i2c_chan->i2c_port) {
-	case I2CPORTINDEX:
+	switch (via_i2c_chan->i2c_ioport) {
+	case I2CPORT0INDEX:
+	case I2CPORT1INDEX:
 		val |= 0x01;
 		break;
 	case GPIOPORTINDEX:
@@ -82,7 +84,7 @@ static void via_i2c_setsda(void *data, int state)
 	default:
 		DEBUG_MSG("via_i2c: specify wrong i2c port.\n");
 	}
-	viafb_write_reg(via_i2c_chan->i2c_port, VIASR, val);
+	viafb_write_reg(via_i2c_chan->i2c_ioport, VIASR, val);
 }
 
 int viafb_i2c_readbyte(u8 slave_addr, u8 index, u8 *pdata)
@@ -97,7 +99,7 @@ int viafb_i2c_readbyte(u8 slave_addr, u8 index, u8 *pdata)
 	mm1[0] = index;
 	msgs[0].len = 1; msgs[1].len = 1;
 	msgs[0].buf = mm1; msgs[1].buf = pdata;
-	i2c_transfer(&viaparinfo->i2c_stuff.adapter, msgs, 2);
+	i2c_transfer(&viaparinfo->i2c_port1.adapter, msgs, 2);
 
 	return 0;
 }
@@ -111,7 +113,7 @@ int viafb_i2c_writebyte(u8 slave_addr, u8 index, u8 data)
 	msgs.addr = slave_addr / 2;
 	msgs.len = 2;
 	msgs.buf = msg;
-	return i2c_transfer(&viaparinfo->i2c_stuff.adapter, &msgs, 1);
+	return i2c_transfer(&viaparinfo->i2c_port1.adapter, &msgs, 1);
 }
 
 int viafb_i2c_readbytes(u8 slave_addr, u8 index, u8 *buff, int buff_len)
@@ -125,7 +127,7 @@ int viafb_i2c_readbytes(u8 slave_addr, u8 index, u8 *buff, int buff_len)
 	mm1[0] = index;
 	msgs[0].len = 1; msgs[1].len = buff_len;
 	msgs[0].buf = mm1; msgs[1].buf = buff;
-	i2c_transfer(&viaparinfo->i2c_stuff.adapter, msgs, 2);
+	i2c_transfer(&viaparinfo->i2c_port1.adapter, msgs, 2);
 	return 0;
 }
 
@@ -134,44 +136,74 @@ int viafb_create_i2c_bus(void *viapar)
 	int ret;
 	struct viafb_par *par = (struct viafb_par *)viapar;
 
-	strcpy(par->i2c_stuff.adapter.name, "via_i2c");
-	par->i2c_stuff.i2c_port = 0x0;
-	par->i2c_stuff.adapter.owner = THIS_MODULE;
-	par->i2c_stuff.adapter.id = 0x01FFFF;
-	par->i2c_stuff.adapter.class = 0;
-	par->i2c_stuff.adapter.algo_data = &par->i2c_stuff.algo;
-	par->i2c_stuff.adapter.dev.parent = NULL;
-	par->i2c_stuff.algo.setsda = via_i2c_setsda;
-	par->i2c_stuff.algo.setscl = via_i2c_setscl;
-	par->i2c_stuff.algo.getsda = via_i2c_getsda;
-	par->i2c_stuff.algo.getscl = via_i2c_getscl;
-	par->i2c_stuff.algo.udelay = 40;
-	par->i2c_stuff.algo.timeout = 20;
-	par->i2c_stuff.algo.data = &par->i2c_stuff;
+	/*
+	 * CRT serial port
+	 */
+	strcpy(par->i2c_port0.adapter.name, "via_i2c_port0");
+	par->i2c_port0.i2c_ioport = I2CPORT0INDEX;
+	par->i2c_port0.adapter.owner = THIS_MODULE;
+	par->i2c_port0.adapter.id = 0x01FFFF;
+	par->i2c_port0.adapter.class = 0;
+	par->i2c_port0.adapter.algo_data = &par->i2c_port0.algo;
+	par->i2c_port0.adapter.dev.parent = NULL;
+	par->i2c_port0.algo.setsda = via_i2c_setsda;
+	par->i2c_port0.algo.setscl = via_i2c_setscl;
+	par->i2c_port0.algo.getsda = via_i2c_getsda;
+	par->i2c_port0.algo.getscl = via_i2c_getscl;
+	par->i2c_port0.algo.udelay = 40;
+	par->i2c_port0.algo.timeout = 20;
+	par->i2c_port0.algo.data = &par->i2c_port0;
 
-	i2c_set_adapdata(&par->i2c_stuff.adapter, &par->i2c_stuff);
+	i2c_set_adapdata(&par->i2c_port0.adapter, &par->i2c_port0);
+	ret = i2c_bit_add_bus(&par->i2c_port0.adapter);
+	if (ret == 0) {
+		printk("I2C bus %s registered as i2c-%d.\n",
+		par->i2c_port0.adapter.name, par->i2c_port0.adapter.nr);
+	}
+
+	/*
+	 * LCD Serial port
+	 */
+	strcpy(par->i2c_port1.adapter.name, "via_i2c_port1");
+	par->i2c_port1.i2c_ioport = 0x0;
+	par->i2c_port1.adapter.owner = THIS_MODULE;
+	par->i2c_port1.adapter.id = 0x01FFFF;
+	par->i2c_port1.adapter.class = 0;
+	par->i2c_port1.adapter.algo_data = &par->i2c_port1.algo;
+	par->i2c_port1.adapter.dev.parent = NULL;
+	par->i2c_port1.algo.setsda = via_i2c_setsda;
+	par->i2c_port1.algo.setscl = via_i2c_setscl;
+	par->i2c_port1.algo.getsda = via_i2c_getsda;
+	par->i2c_port1.algo.getscl = via_i2c_getscl;
+	par->i2c_port1.algo.udelay = 40;
+	par->i2c_port1.algo.timeout = 20;
+	par->i2c_port1.algo.data = &par->i2c_port1;
+
+	i2c_set_adapdata(&par->i2c_port1.adapter, &par->i2c_port1);
 
 	/* Raise SCL and SDA */
-	par->i2c_stuff.i2c_port = I2CPORTINDEX;
-	via_i2c_setsda(&par->i2c_stuff, 1);
-	via_i2c_setscl(&par->i2c_stuff, 1);
+	par->i2c_port1.i2c_ioport = I2CPORT1INDEX;
+	via_i2c_setsda(&par->i2c_port1, 1);
+	via_i2c_setscl(&par->i2c_port1, 1);
 
-	par->i2c_stuff.i2c_port = GPIOPORTINDEX;
-	via_i2c_setsda(&par->i2c_stuff, 1);
-	via_i2c_setscl(&par->i2c_stuff, 1);
+	par->i2c_port1.i2c_ioport = GPIOPORTINDEX;
+	via_i2c_setsda(&par->i2c_port1, 1);
+	via_i2c_setscl(&par->i2c_port1, 1);
 	udelay(20);
 
-	ret = i2c_bit_add_bus(&par->i2c_stuff.adapter);
+	ret = i2c_bit_add_bus(&par->i2c_port1.adapter);
 	if (ret == 0)
-		DEBUG_MSG("I2C bus %s registered.\n",
-		par->i2c_stuff.adapter.name);
+		DEBUG_MSG("I2C bus %s registered as i2c-%d.\n",
+		par->i2c_port1.adapter.name, par->i2c_port1.adapter.nr);
 	else
 		DEBUG_MSG("Failed to register I2C bus %s.\n",
-			par->i2c_stuff.adapter.name);
+			par->i2c_port1.adapter.name);
+
 	return ret;
 }
 
 void viafb_delete_i2c_buss(void *par)
 {
-	i2c_del_adapter(&((struct viafb_par *)par)->i2c_stuff.adapter);
+	i2c_del_adapter(&((struct viafb_par *)par)->i2c_port0.adapter);
+	i2c_del_adapter(&((struct viafb_par *)par)->i2c_port1.adapter);
 }

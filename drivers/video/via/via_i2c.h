@@ -24,14 +24,15 @@
 #include <linux/i2c.h>
 #include <linux/i2c-algo-bit.h>
 
-struct via_i2c_stuff {
-	u16 i2c_port;			/* GPIO or I2C port */
+struct via_i2c_port {
+	u16 i2c_ioport;			/* GPIO or I2C port */
 	struct i2c_adapter adapter;
 	struct i2c_algo_bit_data algo;
 };
 
 #define I2CPORT           0x3c4
-#define I2CPORTINDEX      0x31
+#define I2CPORT0INDEX      0x26
+#define I2CPORT1INDEX      0x31
 #define GPIOPORT          0x3C4
 #define GPIOPORTINDEX     0x2C
 #define I2C_BUS             1

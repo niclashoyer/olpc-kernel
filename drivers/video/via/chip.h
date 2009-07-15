@@ -110,7 +110,7 @@ struct tmds_chip_information {
 	int dvi_panel_id;
 	int data_mode;
 	int output_interface;
-	int i2c_port;
+	int i2c_ioport;
 	int device_type;
 };
 
@@ -119,7 +119,7 @@ struct lvds_chip_information {
 	int lvds_chip_slave_addr;
 	int data_mode;
 	int output_interface;
-	int i2c_port;
+	int i2c_ioport;
 };
 
 /* The type of 2D engine */

@@ -3,12 +3,12 @@
  *
  * Copyright © 2006-2007  Red Hat, Inc.
  * Copyright © 2006-2007  Advanced Micro Devices, Inc.
+ * Copyright © 2009       VIA Technology, Inc.
  *
  * This program is free software.  You can redistribute it and/or
  * modify it under the terms of version 2 of the GNU General Public
  * License as published by the Free Software Foundation.
  */
-
 
 #include <linux/kernel.h>
 #include <linux/fb.h>
@@ -27,6 +27,7 @@
 #include <asm/uaccess.h>
 #include <linux/ctype.h>
 #include <linux/reboot.h>
+#include <linux/gpio.h>
 #include <asm/tsc.h>
 #include <asm/olpc.h>
 
@@ -44,6 +45,24 @@ module_param(noinit, int, 0444);
 static int useaa = 1;
 module_param(useaa, int, 0444);
 
+struct dcon_platform_data {
+	struct {
+		int load;
+		int blank;
+		int stat0;
+		int stat1;
+	} gpio;
+	int irq;
+#define DCON_PRE_REQUEST_IRQ	0
+#define DCON_POST_REQUEST_IRQ	1
+	int (*setup_irq)(int);
+	void (*bus_stabilize_wiggle)(void);
+	void (*set_gpio)(int, int);
+	int (*read_status)(void);
+};
+
+static struct dcon_platform_data *pdata;
+
 /* I2C structures */
 
 static struct i2c_driver dcon_driver;
@@ -54,9 +73,6 @@ static struct platform_device *dcon_device;
 
 /* Backlight device */
 static struct backlight_device *dcon_bl_dev;
-
-/* Base address of the GPIO registers */
-static unsigned long gpio_base;
 
 static struct fb_info *fbinfo;
 
@@ -81,6 +97,7 @@ static int dcon_switched;
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
 static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
+// static unsigned short normal_i2c[] = { 0x69, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
 
 #define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
@@ -182,32 +199,7 @@ power_up:
 		msleep(10); /* we'll be conservative */
 	}
 	
-	/*
-	 * According to HiMax, when powering the DCON up we should hold
-	 * SMB_DATA high for 8 SMB_CLK cycles.  This will force the DCON
-	 * state machine to reset to a (sane) initial state.  Mitch Bradley
-	 * did some testing and discovered that holding for 16 SMB_CLK cycles
-	 * worked a lot more reliably, so that's what we do here.
-	 *
-	 * According to the cs5536 spec, to set GPIO14 to SMB_CLK we must
-	 * simultaneously set AUX1 IN/OUT to GPIO14; ditto for SMB_DATA and
-	 * GPIO15.
- 	 */
-	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_VAL);
-	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_ENABLE);
-	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX1);
-	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX2);
-	geode_gpio_clear(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_INPUT_AUX1);
-
-	for (x = 0; x < 16; x++) {
-		udelay(5);
-		geode_gpio_clear(OLPC_GPIO_SMB_CLK, GPIO_OUTPUT_VAL);
-		udelay(5);
-		geode_gpio_set(OLPC_GPIO_SMB_CLK, GPIO_OUTPUT_VAL);
-	}
-	udelay(5);
-	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_OUTPUT_AUX1);
-	geode_gpio_set(OLPC_GPIO_SMB_CLK|OLPC_GPIO_SMB_DATA, GPIO_INPUT_AUX1);
+	pdata->bus_stabilize_wiggle();
 
 	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
 		msleep(1);
@@ -257,6 +249,7 @@ static void dcon_set_backlight(int level)
 	bl_val = level & 0x0F;
 	dcon_write(DCON_REG_BRIGHT, bl_val);
 
+// TODO: 
 	/* Purposely turn off the backlight when we go to level 0 */
 
 	if (bl_val == 0) {
@@ -344,9 +337,10 @@ static void dcon_source_switch(struct work_struct *work)
 
 	dcon_switched = 0;
 
+
 	switch (source) {
 	case DCON_SOURCE_CPU:
-
+		printk("dcon_source_switch to CPU\n");
 		/* Enable the scanline interrupt bit */
 		if (dcon_write(DCON_REG_MODE, dcon_disp_mode | MODE_SCAN_INT))
 			printk(KERN_ERR "olpc-dcon:  couldn't enable scanline interrupt!\n");
@@ -376,7 +370,7 @@ static void dcon_source_switch(struct work_struct *work)
 		release_console_sem();
 
 		/* And turn off the DCON */
-		outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+		pdata->set_gpio(pdata->gpio.load, 1);
 
 		/* Turn off the scanline interrupt */
 		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
@@ -387,6 +381,7 @@ static void dcon_source_switch(struct work_struct *work)
 	case DCON_SOURCE_DCON:
 	{
 		int t;
+		printk("dcon_source_switch to DCON\n");
 
 		add_wait_queue(&dcon_wait_queue, &wait);
 		set_current_state(TASK_UNINTERRUPTIBLE);
@@ -394,7 +389,7 @@ static void dcon_source_switch(struct work_struct *work)
 		/* Clear GPIO11 (DCONLOAD) - this implies that the DCON is in
 		   control */
 
-		outl(1 << (11 + 16), gpio_base + GPIOx_OUT_VAL);
+		pdata->set_gpio(pdata->gpio.load, 0);
 
 		t = schedule_timeout(HZ/2);
 		remove_wait_queue(&dcon_wait_queue, &wait);
@@ -554,6 +549,8 @@ static ssize_t dcon_freeze_store(struct device *dev,
 	if (_strtoul(buf, count, &output))
 		return rc;
 
+	printk("dcon_freeze_store: %d\n", output);
+
 	dcon_set_source(output ? DCON_SOURCE_DCON : DCON_SOURCE_CPU);
 	rc = count;
 
@@ -602,102 +599,27 @@ static struct backlight_ops dcon_bl_ops = {
 	.update_status = dconbl_set
 };
 
-/* List of GPIOs that we care about:
-   (in)  GPIO12   -- DCONBLNK
-   (in)  GPIO[56] -- DCONSTAT[01]
-   (out) GPIO11   -- DCONLOAD
-*/
-
-#define IN_GPIOS ((1<<5) | (1<<6) | (1<<7) | (1<<12))
-#define OUT_GPIOS (1<<11)
-
 static irqreturn_t dcon_interrupt(int, void *);
 
 static int dcon_request_irq(void)
 {
-	unsigned long lo, hi;
-	unsigned char lob;
+	int ret;
 
-	rdmsr(MSR_LBAR_GPIO, lo, hi);
-
-	/* Check the mask and whether GPIO is enabled (sanity check) */
-	if (hi != 0x0000f001) {
-		printk(KERN_ERR "GPIO not enabled -- cannot use DCON\n");
-		return -ENODEV;
-	}
-
-	/* Mask off the IO base address */
-	gpio_base = lo & 0x0000ff00;
-
-	/* Turn off the event enable for GPIO7 just to be safe */
-	outl(1 << (16+7), gpio_base + GPIOx_EVNT_EN);
-
-	/* Set the directions for the GPIO pins */
-	outl(OUT_GPIOS | (IN_GPIOS << 16), gpio_base + GPIOx_OUT_EN);
-	outl(IN_GPIOS | (OUT_GPIOS << 16), gpio_base + GPIOx_IN_EN);
-
-	/* Set up the interrupt mappings */
-
-	/* Set the IRQ to pair 2 */
-	geode_gpio_event_irq(OLPC_GPIO_DCON_IRQ, 2);
-
-	/* Enable group 2 to trigger the DCON interrupt */
-	geode_gpio_set_irq(2, DCON_IRQ);
-
-	/* Select edge level for interrupt (in PIC) */
-
-	lob = inb(0x4d0);
-	lob &= ~(1 << DCON_IRQ);
-	outb(lob, 0x4d0);
+	if ((ret = pdata->setup_irq(DCON_PRE_REQUEST_IRQ)))
+		return ret;
 
 	/* Register the interupt handler */
-	if (request_irq(DCON_IRQ, &dcon_interrupt, 0, "DCON", &dcon_driver))
+	if (request_irq(pdata->irq, &dcon_interrupt, IRQF_SHARED, "DCON", &dcon_driver))
 		return -EIO;
 
-	/* Clear INV_EN for GPIO7 (DCONIRQ) */
-	outl((1<<(16+7)), gpio_base + GPIOx_INV_EN);
-
-	/* Enable filter for GPIO12 (DCONBLANK) */
-	outl(1<<(12), gpio_base + GPIOx_IN_FLTR_EN);
-
-	/* Disable filter for GPIO7 */
-	outl(1<<(16+7), gpio_base + GPIOx_IN_FLTR_EN);
-
-	/* Disable event counter for GPIO7 (DCONIRQ) and GPIO12 (DCONBLANK) */
-
-	outl(1<<(16+7), gpio_base + GPIOx_EVNTCNT_EN);
-	outl(1<<(16+12), gpio_base + GPIOx_EVNTCNT_EN);
-
-	/* Add GPIO12 to the Filter Event Pair #7 */
-	outb(12, gpio_base + GPIO_FE7_SEL);
-
-	/* Turn off negative Edge Enable for GPIO12 */
-	outl(1<<(16+12), gpio_base + GPIOx_NEGEDGE_EN);
-
-	/* Enable negative Edge Enable for GPIO7 */
-	outl(1<<7, gpio_base + GPIOx_NEGEDGE_EN);
-
-	/* Zero the filter amount for Filter Event Pair #7 */
-	outw(0, gpio_base + GPIO_FLT7_AMNT);
-
-	/* Clear the negative edge status for GPIO7 and GPIO12 */
-	outl((1<<7) | (1<<12), gpio_base+0x4c);
-
-	/* FIXME:  Clear the posiitive status as well, just to be sure */
-	outl((1<<7) | (1<<12), gpio_base+0x48);
-
-	/* Enable events for GPIO7 (DCONIRQ) and GPIO12 (DCONBLANK) */
-	outl((1<<(7))|(1<<12), gpio_base + GPIOx_EVNT_EN);
-
-	/* Determine the current state by reading the GPIO bit */
-	/* Earlier stages of the boot process have established the state */
-	dcon_source = inl(gpio_base + GPIOx_OUT_VAL) & (1<<11)
-		? DCON_SOURCE_CPU
-		: DCON_SOURCE_DCON;
-	dcon_pending = dcon_source;
+	if((ret = pdata->setup_irq(DCON_POST_REQUEST_IRQ))) {
+		free_irq(pdata->irq, &dcon_driver);
+		return ret;
+	}
 
 	return 0;
 }
+
 
 static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
 {
@@ -731,7 +653,7 @@ static struct notifier_block dcon_console_nb = {
 
 static int unfreeze_on_panic(struct notifier_block *nb, unsigned long e, void *p)
 {
-	outl(1<<11, gpio_base + GPIOx_OUT_VAL);
+	pdata->set_gpio(pdata->gpio.load, 1);
 	return NOTIFY_DONE;
 }
 
@@ -744,10 +666,15 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 	struct i2c_client *client;
 	int rc, i;
 
+/*
+ * FIXME: We need to use a modern style probe...
+ */
+#if 0
 	if (!olpc_has_dcon()) {
 		printk("olpc-dcon:  No DCON is attached.\n");
 		return -ENODEV;
 	}
+#endif
 
 	if (num_registered_fb >= 1)
 		fbinfo = registered_fb[0];
@@ -885,12 +812,9 @@ static int dcon_resume(struct i2c_client *client)
 
 #endif
 
-static irqreturn_t dcon_interrupt(int irq, void *id)
+void dcon_irq_tasklet(unsigned long unused)
 {
-	int status = inl(gpio_base + GPIOx_READ_BACK) >> 5;
-
-	/* Clear the negative edge status for GPIO7 */
-	outl(1 << 7, gpio_base + GPIOx_NEGEDGE_STS);
+	int status = pdata->read_status();
 
 	switch (status & 3) {
 	case 3:
@@ -904,6 +828,17 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	case 0:
 		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
 	}
+}
+
+DECLARE_TASKLET(dcon_tasklet, dcon_irq_tasklet, 0);
+
+static irqreturn_t dcon_interrupt(int irq, void *id)
+{
+	/*
+	 * We need a tasklet here b/c our low level driver code may
+	 * try to acquire a spinlock when accessing GPIO registers
+	 */
+	tasklet_schedule(&dcon_tasklet);
 
 	return IRQ_HANDLED;
 }
@@ -920,9 +855,18 @@ static struct i2c_driver dcon_driver = {
 #endif
 };
 
+#if defined(CONFIG_OLPC_XO_1)
+#include "olpc_dcon_xo_1.c"
+#else
+#error "Trying to build OLPC DCON driver but kernel not configured for XO"
+#endif
 
 static int __init olpc_dcon_init(void)
 {
+#ifdef CONFIG_OLPC_XO_1
+	pdata = &dcon_pdata_xo_1;
+#endif
+
 	i2c_add_driver(&dcon_driver);
 	return 0;
 }

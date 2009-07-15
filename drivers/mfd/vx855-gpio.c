@@ -102,7 +102,7 @@ static inline u_int32_t read_pmio_reg(struct vx855_gpio *vg, u_int32_t reg)
 static inline void write_pmio_reg(struct vx855_gpio *vg, u_int32_t reg,
 				  u_int32_t val)
 {
-	outl(vg->io_base + (reg - VX855_PMIO_GPPM), val);
+	outl(val, vg->io_base + (reg - VX855_PMIO_GPPM));
 }
 
 static inline u_int32_t gpio_o_bit(int i)

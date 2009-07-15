@@ -279,6 +279,7 @@ static __devinit int vx855gpio_probe(struct platform_device *pdev)
 	dev_info(&pdev->dev, "found VX855 PMIO at base 0x%x\n", io_offset);
 
 	vg->io_base = io_offset;
+	spin_lock_init(&vg->lock);
 
 	/* Typically the ACPI code will already have requested this
 	 * region, so we have to skip requesting it.  If you run a

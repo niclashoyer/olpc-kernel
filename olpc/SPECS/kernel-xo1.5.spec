@@ -219,7 +219,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # Packages that need to be installed before the kernel is, because the %post
 # scripts use them.
 #
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, kernel-firmware >= %{rpmversion}-%{pkg_release}, dracut, dracut-modules-olpc >= 0.2.0
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, kernel-firmware >= %{rpmversion}-%{release}, dracut, dracut-modules-olpc >= 0.2.0
 
 Name: kernel
 Group: System Environment/Kernel
@@ -335,7 +335,7 @@ Group: Development/System
 # Look at the WHENCE file.
 License: GPL+ and GPLv2+ and MIT and Redistributable, no modification permitted
 %if "x%{?variant}" != "x"
-Provides: kernel-firmware = %{rpmversion}-%{pkg_release}
+Provides: kernel-firmware = %{rpmversion}-%{release}
 %endif
 %description firmware
 Kernel-firmware includes firmware files required for some devices to

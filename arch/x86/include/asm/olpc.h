@@ -132,6 +132,8 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define BAT_STAT_AC		0x10
 #define BAT_STAT_CHARGING	0x20
 #define BAT_STAT_DISCHARGING	0x40
+#define BAT_STAT_TRICKLE	0x80
+
 
 /* results from EC_BAT_ERRCODE */
 #define BAT_ERR_INFOFAIL	0x02

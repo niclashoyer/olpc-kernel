@@ -499,7 +499,7 @@ Config=kernel-xo1-custom.config
     echo BUILDING A KERNEL FOR $Flavour %{_target_cpu}...
 
     # make sure EXTRAVERSION says what we want it to say
-    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = -%{release}$Flavour/" Makefile
+    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = _xo1-%{release}$Flavour/" Makefile
 
     # and now to start the build process
 

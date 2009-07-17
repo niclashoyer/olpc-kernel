@@ -126,10 +126,12 @@ static int dcon_hw_init(struct i2c_client *client, int is_init)
 	if (is_init) {
 		printk(KERN_INFO "olpc-dcon:  Discovered DCON version %x\n",
 				ver & 0xFF);
+#ifdef CONFIG_OLPC_XO_1
 		if ((rc = dcon_request_irq())) {
 			printk(KERN_ERR "olpc-dcon:  Unable to grab IRQ.\n");
 			goto err;
 		}
+#endif
 	}
 
 	if (ver < 0xdc02 && !noinit) {

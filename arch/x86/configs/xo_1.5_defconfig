@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.30.1
-# Fri Jul 24 15:45:47 2009
+# Tue Jul 28 16:25:19 2009
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -322,6 +322,7 @@ CONFIG_PM=y
 CONFIG_PM_DEBUG=y
 # CONFIG_PM_VERBOSE is not set
 CONFIG_CAN_PM_TRACE=y
+CONFIG_DISABLE_SUSPEND_VT_SWITCH=y
 # CONFIG_PM_TRACE_RTC is not set
 CONFIG_PM_SLEEP=y
 CONFIG_SUSPEND=y

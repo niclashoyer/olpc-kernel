@@ -13,10 +13,24 @@ enum hgpk_model_t {
 	HGPK_MODEL_D = 0x50,	/* C1, mass production */
 };
 
+enum {
+	SPEW_RESET = 0,
+	SPEW_INIT,
+	SPEW_FULL
+};
+
+#define SPEW_WATCH_COUNT 42  // at 12ms/packet, this is 1/2 second
 struct hgpk_data {
 	struct psmouse *psmouse;
+<<<<<<< HEAD:drivers/input/mouse/hgpk.h
 	bool powered;
 	int count, x_tally, y_tally;	/* hardware workaround stuff */
+=======
+	int powered;
+	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
+	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
+	int xbigj, ybigj, xlast, ylast;	/* ditto */
+>>>>>>> 64ef9d2... revise the hacks in the hgpk driver for better touchpad performance.:drivers/input/mouse/hgpk.h
 	unsigned long recalib_window;
 	struct delayed_work recalib_wq;
 };

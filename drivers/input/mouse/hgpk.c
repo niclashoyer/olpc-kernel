@@ -88,6 +88,13 @@ MODULE_PARM_DESC(recal_guard_time,
 	"deprecated");
 #endif
 
+#ifdef NEEDED
+static int min_recal_interval = 1000;
+module_param(min_recal_interval, int, 0644);
+MODULE_PARM_DESC(min_recal_interval,
+	"minimum interval (ms) between recalibrations");
+#endif
+
 static int post_interrupt_delay = 40;
 module_param(post_interrupt_delay, int, 0644);
 MODULE_PARM_DESC(post_interrupt_delay,
@@ -96,30 +103,6 @@ MODULE_PARM_DESC(post_interrupt_delay,
 static int autorecal = 1;
 module_param(autorecal, int, 0644);
 MODULE_PARM_DESC(autorecal, "enable recalibration in the driver");
-
-#ifdef RECAL_ON_JUMP
-/*
- * When the touchpad gets ultra-sensitive, one can keep their finger 1/2"
- * above the pad and still have it send packets.  This causes a jump cursor
- * when one places their finger on the pad.  We can probably detect the
- * jump as we see a large deltas (>= 100px).  In mouse mode, I've been
- * unable to even come close to 100px deltas during normal usage, so I think
- * this threshold is safe.  If a large delta occurs, trigger a recalibration.
- */
-static void hgpk_jumpy_hack(struct psmouse *psmouse, int x, int y)
-{
-	struct hgpk_data *priv = psmouse->private;
-
-	if (abs(x) > recalib_delta || abs(y) > recalib_delta) {
-		hgpk_err(psmouse, ">%dpx jump detected (%d,%d)\n",
-				recalib_delta, x, y);
-		/* My car gets forty rods to the hogshead and that's the
-		 * way I likes it! */
-		psmouse_queue_work(psmouse, &priv->recalib_wq,
-				msecs_to_jiffies(jumpy_delay));
-	}
-}
-#endif
 
 #ifdef DO_CLAMPING
 /*
@@ -206,10 +189,12 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 	} else if (approx_half(avx, priv->xbigj) ) {
 		hgpk_err(psmouse, "detected secondary %dpx jump in x\n", x);
 		priv->xbigj = avx;
+		priv->xsaw_secondary++;
 	} else {
-		if (priv->xbigj)
+		if (priv->xbigj && priv->xsaw_secondary > 1)
 			do_recal = 1;
 		priv->xbigj = 0;
+		priv->xsaw_secondary = 0;
 	}
 
 	if (avy > discard_delta ||
@@ -219,10 +204,12 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 	} else if (approx_half(avy, priv->ybigj)) {
 		hgpk_err(psmouse, "detected secondary %dpx jump in y\n", y);
 		priv->ybigj = avy;
+		priv->ysaw_secondary++;
 	} else {
-		if (priv->ybigj)
+		if (priv->ybigj && priv->ysaw_secondary > 1)
 			do_recal = 1;
 		priv->ybigj = 0;
+		priv->ysaw_secondary = 0;
 	}
 
 	priv->xlast = avx;
@@ -338,9 +325,6 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 	x = packet[1] - ((packet[0] << 4) & 0x100);
 	y = ((packet[0] << 3) & 0x100) - packet[2];
 
-#ifdef RECAL_ON_JUMP
-	hgpk_jumpy_hack(psmouse, x, y);
-#endif
 #ifdef DO_CLAMPING
 	hgpk_clamp_hack(psmouse, &x, &y);
 #endif
@@ -384,22 +368,6 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 		return PSMOUSE_FULL_PACKET;
 	}
 
-#ifdef BEFORE
-	if (priv->recalib_window) {
-		if (time_before(jiffies, priv->recalib_window)) {
-			/* Got a packet inside our recalibration
-			 * window, schedule another recalibration.
-			 */
-			hgpk_dbg(psmouse,
-				 "packet inside calibration window, "
-				 "queueing another recalibration\n");
-			psmouse_queue_work(psmouse, &priv->recalib_wq,
-					msecs_to_jiffies(post_interrupt_delay));
-		}
-		priv->recalib_window = 0;
-	}
-#endif
-
 	return PSMOUSE_GOOD_DATA;
 }
 
@@ -417,7 +385,16 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return 0;
 	}
 
-	if (time_before(priv->byte_recvd, jiffies) && post_interrupt_delay) {
+#ifdef NEEDED
+	if (time_is_after_jiffies(priv->recalibrated +
+			msecs_to_jiffies(min_recal_interval))) {
+		hgpk_dbg(psmouse, "skipping recal, only %dms since previous\n",
+			jiffies_to_msecs(jiffies - priv->recalibrated));
+		return 0;
+	}
+#endif
+
+	if (time_is_before_jiffies(priv->byte_recvd) && post_interrupt_delay) {
 		/* Got a packet inside our recalibration window,
 		 * schedule another recalibration.
 		 */
@@ -449,6 +426,9 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	msleep(150);
 
 	priv->spew_flag = SPEW_RESET;
+#ifdef NEEDED
+	priv->recalibrated = jiffies;
+#endif
 
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		return -1;
@@ -459,9 +439,6 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	 * it's likely that a finger was on the touchpad.  If so,
 	 * it's probably miscalibrated, so we schedule another.
 	 */
-#ifdef BEFORE
-	priv->recalib_window = jiffies +  msecs_to_jiffies(recal_guard_time);
-#endif
 
 	return 0;
 }

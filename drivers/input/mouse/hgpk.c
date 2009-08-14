@@ -29,6 +29,11 @@
  * switched to Mouse Mode (which utilizes only the center 1/3 of the touchpad).
  */
 
+#undef DO_CLAMPING
+#undef RECAL_ON_JUMP
+#undef SIMPLE_DISCARD
+#undef BEFORE
+
 #define DEBUG
 #include <linux/input.h>
 #include <linux/serio.h>
@@ -39,23 +44,16 @@
 #include "psmouse.h"
 #include "hgpk.h"
 
-#undef DO_CLAMPING
-#undef RECAL_ON_JUMP
-#undef SIMPLE_DISCARD
-
 static int tpdebug;
 module_param(tpdebug, int, 0644);
 MODULE_PARM_DESC(tpdebug, "enable debugging, dumping packets to KERN_DEBUG.");
 
-#ifdef RECAL_ON_JUMP
 static int recalib_delta = 1000;
 module_param(recalib_delta, int, 0644);
 MODULE_PARM_DESC(recalib_delta,
+#ifdef RECAL_ON_JUMP
 	"packets containing a delta this large will cause a recalibration.");
 #else
-static int recalib_delta = 1000;
-module_param(recalib_delta, int, 0644);
-MODULE_PARM_DESC(recalib_delta,
 	"deprecated");
 #endif
 
@@ -71,12 +69,12 @@ module_param(discard_delta, int, 0644);
 MODULE_PARM_DESC(discard_delta,
 	"packets with a delta this large will be discarded.");
 
-static int jumpy_delay = 1000;
+static int jumpy_delay = 40;
 module_param(jumpy_delay, int, 0644);
 MODULE_PARM_DESC(jumpy_delay,
 	"delay (ms) before recal after jumpiness detected");
 
-static int spew_delay = 50;
+static int spew_delay = 40;
 module_param(spew_delay, int, 0644);
 MODULE_PARM_DESC(spew_delay,
 	"delay (ms) before recal after packet spew detected");
@@ -84,12 +82,16 @@ MODULE_PARM_DESC(spew_delay,
 static int recal_guard_time = 10;
 module_param(recal_guard_time, int, 0644);
 MODULE_PARM_DESC(recal_guard_time,
+#ifdef BEFORE
 	"interval (ms) during which recal will be restarted if packet received");
+#else
+	"deprecated");
+#endif
 
-static int post_interrupt_delay = 200;
+static int post_interrupt_delay = 40;
 module_param(post_interrupt_delay, int, 0644);
 MODULE_PARM_DESC(post_interrupt_delay,
-	"delay (ms) before recal after recal interrupt detected");
+	"delay (ms) before recal after recal attempt interrupted");
 
 static int autorecal = 1;
 module_param(autorecal, int, 0644);
@@ -190,7 +192,7 @@ static int approx_half(int curr, int prev)
 static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 {
 	struct hgpk_data *priv = psmouse->private;
-
+	int do_recal = 0;
 	int avx, avy;
 
 	avx = abs(x);
@@ -205,6 +207,8 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 		hgpk_err(psmouse, "detected secondary %dpx jump in x\n", x);
 		priv->xbigj = avx;
 	} else {
+		if (priv->xbigj)
+			do_recal = 1;
 		priv->xbigj = 0;
 	}
 
@@ -216,11 +220,20 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 		hgpk_err(psmouse, "detected secondary %dpx jump in y\n", y);
 		priv->ybigj = avy;
 	} else {
+		if (priv->ybigj)
+			do_recal = 1;
 		priv->ybigj = 0;
 	}
 
 	priv->xlast = avx;
 	priv->ylast = avy;
+
+	if (do_recal && jumpy_delay) {
+		hgpk_err(psmouse, "scheduling recalibration\n");
+		psmouse_queue_work(psmouse, &priv->recalib_wq,
+				msecs_to_jiffies(jumpy_delay));
+		priv->byte_recvd = MAX_JIFFY_OFFSET ;
+	}
 
 	return priv->xbigj || priv->ybigj;
 }
@@ -279,12 +292,13 @@ static void hgpk_spewing_hack(struct psmouse *psmouse,
 		priv->count = 0;
 	}
 
-	if (priv->spew_flag == SPEW_FULL) {
+	if (priv->spew_flag == SPEW_FULL && spew_delay) {
 		if (abs(priv->x_tally) < 3 && abs(priv->y_tally) < 3) {
-			hgpk_dbg(psmouse, "packet spew detected (%d,%d)\n",
+			hgpk_err(psmouse, "packet spew detected (%d,%d)\n",
 				 priv->x_tally, priv->y_tally);
 			psmouse_queue_work(psmouse, &priv->recalib_wq,
 				msecs_to_jiffies(spew_delay));
+			priv->byte_recvd = MAX_JIFFY_OFFSET;
 		}
 	}
 }
@@ -356,6 +370,8 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
 
+	priv->byte_recvd = jiffies;
+
 	if (hgpk_validate_byte(psmouse->packet)) {
 		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x\n",
 				__func__, psmouse->pktcnt, psmouse->packet[0],
@@ -368,6 +384,7 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 		return PSMOUSE_FULL_PACKET;
 	}
 
+#ifdef BEFORE
 	if (priv->recalib_window) {
 		if (time_before(jiffies, priv->recalib_window)) {
 			/* Got a packet inside our recalibration
@@ -381,6 +398,7 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 		}
 		priv->recalib_window = 0;
 	}
+#endif
 
 	return PSMOUSE_GOOD_DATA;
 }
@@ -398,6 +416,20 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		hgpk_dbg(psmouse, "recalibrations disabled, ignoring\n");
 		return 0;
 	}
+
+	if (time_before(priv->byte_recvd, jiffies) && post_interrupt_delay) {
+		/* Got a packet inside our recalibration window,
+		 * schedule another recalibration.
+		 */
+		hgpk_dbg(psmouse, "packet while waiting to recalibrate, "
+			 "rescheduling\n");
+		psmouse_queue_work(psmouse, &priv->recalib_wq,
+			msecs_to_jiffies(post_interrupt_delay));
+		priv->byte_recvd = MAX_JIFFY_OFFSET ;
+		return 0;
+	}
+
+	hgpk_dbg(psmouse, "recalibrating touchpad..\n");
 
 	/* we don't want to race with the irq handler, nor with resyncs */
 	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
@@ -427,7 +459,9 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	 * it's likely that a finger was on the touchpad.  If so,
 	 * it's probably miscalibrated, so we schedule another.
 	 */
+#ifdef BEFORE
 	priv->recalib_window = jiffies +  msecs_to_jiffies(recal_guard_time);
+#endif
 
 	return 0;
 }
@@ -591,8 +625,6 @@ static void hgpk_recalib_work(struct work_struct *work)
 	struct delayed_work *w = to_delayed_work(work);
 	struct hgpk_data *priv = container_of(w, struct hgpk_data, recalib_wq);
 	struct psmouse *psmouse = priv->psmouse;
-
-	hgpk_dbg(psmouse, "recalibrating touchpad..\n");
 
 	if (hgpk_force_recalibrate(psmouse))
 		hgpk_err(psmouse, "recalibration failed!\n");

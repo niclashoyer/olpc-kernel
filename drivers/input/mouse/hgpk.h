@@ -24,9 +24,14 @@ struct hgpk_data {
 	struct psmouse *psmouse;
 	int powered;
 	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
-	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
 	int xbigj, ybigj, xlast, ylast;	/* ditto */
-	unsigned long recalib_window;
+	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
+	unsigned long byte_recvd;  /* time of most recent byte received */
+	int xsaw_secondary;
+	int ysaw_secondary;
+#ifdef NEEDED
+	unsigned long recalibrated;  /* time of most recent recalibration */
+#endif
 	struct delayed_work recalib_wq;
 };
 

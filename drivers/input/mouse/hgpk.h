@@ -26,12 +26,9 @@ struct hgpk_data {
 	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
 	int xbigj, ybigj, xlast, ylast;	/* ditto */
 	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
-	unsigned long byte_recvd;  /* time of most recent byte received */
 	int xsaw_secondary;
 	int ysaw_secondary;
-#ifdef NEEDED
-	unsigned long recalibrated;  /* time of most recent recalibration */
-#endif
+	unsigned long recalib_window;
 	struct delayed_work recalib_wq;
 };
 

@@ -5,6 +5,9 @@
 #ifndef _HGPK_H
 #define _HGPK_H
 
+#define HGPK_GS		0xff       /* The GlideSensor */
+#define HGPK_PT		0xcf       /* The PenTablet */
+
 enum hgpk_model_t {
 	HGPK_MODEL_PREA = 0x0a,	/* pre-B1s */
 	HGPK_MODEL_A = 0x14,	/* found on B1s, PT disabled in hardware */
@@ -23,9 +26,11 @@ enum {
 struct hgpk_data {
 	struct psmouse *psmouse;
 	int powered;
+	int isdown, buttons;
+	int getting_duped;
+	int abs_x, abs_y;  /* for computing delta in advanced mode  */
 	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
 	int xbigj, ybigj, xlast, ylast;	/* ditto */
-	unsigned long recalib_window;
 	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
 	int xsaw_secondary;
 	int ysaw_secondary;

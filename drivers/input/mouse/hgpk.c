@@ -29,7 +29,6 @@
  * switched to Mouse Mode (which utilizes only the center 1/3 of the touchpad).
  */
 
-
 #define DEBUG
 #include <linux/input.h>
 #include <linux/serio.h>
@@ -44,6 +43,10 @@ static int tpdebug;
 module_param(tpdebug, int, 0644);
 MODULE_PARM_DESC(tpdebug, "enable debugging, dumping packets to KERN_DEBUG.");
 
+static int advanced = 0;
+module_param(advanced, int, 0644);
+MODULE_PARM_DESC(advanced, "use 6-byte packet advanced mode.");
+
 static int recalib_delta = 1000;
 module_param(recalib_delta, int, 0644);
 MODULE_PARM_DESC(recalib_delta,
@@ -52,7 +55,8 @@ MODULE_PARM_DESC(recalib_delta,
 static int discard_threshold = 60;
 module_param(discard_threshold, int, 0644);
 MODULE_PARM_DESC(discard_threshold,
-	"packets with a delta this large will be discarded.");
+	"packets with a delta this large will be discarded, "
+	"and a recalibration may be scheduled.");
 
 static int jumpy_delay = 20;
 module_param(jumpy_delay, int, 0644);
@@ -77,6 +81,7 @@ MODULE_PARM_DESC(post_interrupt_delay,
 static int autorecal = 1;
 module_param(autorecal, int, 0644);
 MODULE_PARM_DESC(autorecal, "enable recalibration in the driver");
+
 
 /*
  * see if new value is within 20% of half of old value
@@ -226,43 +231,163 @@ static void hgpk_spewing_hack(struct psmouse *psmouse,
  * swr/swl are the left/right buttons.
  * x-neg/y-neg are the x and y delta negative bits
  * x-over/y-over are the x and y overflow bits
+ *
+ * ---
+ *
+ * HGPK Advanced Mode - single-mode format
+ *
+ * byte 0(PT):  1    1    0    0    1    1     1     1
+ * byte 0(GS):  1    1    1    1    1    1     1     1
+ * byte 1:      0   x6   x5   x4   x3   x2    x1    x0
+ * byte 2(PT):  0    0   x9   x8   x7    ? pt-dsw    0
+ * byte 2(GS):  0  x10   x9   x8   x7    ? gs-dsw pt-dsw
+ * byte 3:      0   y9   y8   y7    1    0   swr   swl
+ * byte 4:      0   y6   y5   y4   y3   y2    y1    y0
+ * byte 5:      0   z6   z5   z4   z3   z2    z1    z0
+ *
+ * ?'s are not defined in the protocol spec, may vary between models.
+ *
+ * swr/swl are the left/right buttons.
+ *
+ * pt-dsw/gs-dsw indicate that the pt/gs sensor is detecting a
+ * pen/finger
  */
+
 static int hgpk_validate_byte(unsigned char *packet)
 {
 	return (packet[0] & 0x0C) != 0x08;
 }
 
+static int hgpk_validate_advanced_byte(unsigned char *packet, int pktcnt)
+{
+	BUG_ON(pktcnt < 1);
+
+	// if (packet[0] != HGPK_PT && packet[0] != HGPK_GS)
+	if (packet[0] != HGPK_GS)
+		return -1;
+
+	/* bytes 2 - 6 should have 0 in the highest bit */
+	if (pktcnt >= 2 && pktcnt <= 6 && (packet[pktcnt - 1] & 0x80))
+		return -1;
+
+	return 0;
+}
+
+
 static void hgpk_process_packet(struct psmouse *psmouse)
 {
+	struct hgpk_data *priv = psmouse->private;
 	struct input_dev *dev = psmouse->dev;
 	unsigned char *packet = psmouse->packet;
-	int x, y, left, right;
+	int x, y, z, left, right;
+	int down, pt_down, buttons;
 	int discard = 0;
+	int tmp;
 
-	left = packet[0] & 1;
-	right = (packet[0] >> 1) & 1;
+	if (advanced) {
+		BUG_ON(psmouse->pktcnt < 6);
+		
+		left = !!(packet[3] & 1);
+		right = !!(packet[3] & 2);
+		buttons = (packet[3] & 3);
+		x = packet[1] | ((packet[2] & 0x78) << 4);
+		y = packet[4] | ((packet[3] & 0x70) << 3);
+		z = packet[5];
 
-	if (packet[0] & 0xc0) {
-		hgpk_dbg(psmouse,
-			"overflow -- p0 0x%02x p1 0x%02x/%d p2 0x%02x/%d\n",
-			packet[0], packet[1], packet[1], packet[2], packet[2]);
+		BUG_ON(packet[0] == HGPK_PT);
+
+		pt_down = !!(packet[2] & 1);
+		down = !!(packet[2] & 2);
+
+		if (tpdebug) {
+			hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
+				    left, right, pt_down, down,
+				    x, y, z);
+		}
+
+		if (!down) {
+			priv->isdown = 0;
+
+			if (buttons != priv->buttons) {
+				x = y = 0;
+				goto justbuttons;
+			}
+			hgpk_dbg(psmouse, "not down, no buttons, toss\n");
+			return;
+		}
+
+		/* the pad seems to give us duplicates pretty
+		 * often.  they screw up our relative calcs, and
+		 * our jump detection
+		 */
+
+		if (x == priv->abs_x && y == priv->abs_y) {
+			if (++priv->getting_duped) {
+				if (priv->getting_duped > SPEW_WATCH_COUNT) {
+					hgpk_dbg(psmouse, "hard spew detected\n");
+					psmouse_queue_work(psmouse, &priv->recalib_wq,
+						    msecs_to_jiffies(spew_delay));
+				}
+
+				hgpk_dbg(psmouse, "dupe\n");
+				return;
+			}
+		} else {
+			priv->getting_duped = 0;
+		}
+
+		/* the first packet after the finger goes down
+		 * only establishes the baseline for relative movement.
+		 * (ignore possibility of finger going down and button
+		 * being pressed simultaneously.)
+		 */
+		if (!priv->isdown) {
+			priv->abs_x = x;
+			priv->abs_y = y;
+			priv->isdown = 1;
+			return;
+		}
+
+		tmp = x; x -= priv->abs_x; priv->abs_x = tmp;
+		tmp = y; y -= priv->abs_y; priv->abs_y = tmp;
+
+		if (tpdebug) {
+			hgpk_dbg(psmouse, "rx=%d ry=%d\n", x, y);
+		}
+
+	} else {
+		left  = !!(packet[0] & 1);
+		right = !!(packet[0] & 2);
+		buttons = (packet[0] & 3);
+
+		if (packet[0] & 0xc0) {
+			hgpk_dbg(psmouse,
+				"overflow -- p0 0x%02x p1 0x%02x/%d p2 0x%02x/%d\n",
+				packet[0], packet[1], packet[1], packet[2], packet[2]);
+		}
+
+		x = packet[1] - ((packet[0] << 4) & 0x100);
+		y = ((packet[0] << 3) & 0x100) - packet[2];
+		if (tpdebug) {
+			hgpk_dbg(psmouse, "l=%d r=%d x=%d y=%d\n",
+				left, right, x, y);
+		}
+
 	}
-
-	x = packet[1] - ((packet[0] << 4) & 0x100);
-	y = ((packet[0] << 3) & 0x100) - packet[2];
 
 	if (hgpk_discard_decay_hack(psmouse, x, y))
 		discard = 1;
 	else
 		hgpk_spewing_hack(psmouse, left, right, x, y);
 
-	if (tpdebug) {
-		hgpk_dbg(psmouse, "l=%d r=%d x=%d y=%d %s\n",
-			left, right, x, y, discard ? "discard" : "");
+	if (discard) {
+		hgpk_dbg(psmouse, "discarding\n");
+		return;
 	}
 
-	if (discard)
-		return;
+    justbuttons:
+
+	priv->buttons = buttons;
 
 	input_report_key(dev, BTN_LEFT, left);
 	input_report_key(dev, BTN_RIGHT, right);
@@ -277,11 +402,25 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
 
-	if (hgpk_validate_byte(psmouse->packet)) {
-		hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x\n",
-				__func__, psmouse->pktcnt, psmouse->packet[0],
+	if (advanced) {
+		if (hgpk_validate_advanced_byte(psmouse->packet, psmouse->pktcnt)) {
+			hgpk_dbg(psmouse,
+				"%s: (%d bytes): %02x %02x %02x %02x %02x %02x\n",
+				__func__, 
+				psmouse->pktcnt, psmouse->packet[0],
+				psmouse->packet[1], psmouse->packet[2],
+				psmouse->packet[3], psmouse->packet[4],
+				psmouse->packet[5]);
+			return PSMOUSE_BAD_DATA;
+		}
+	} else {
+		if (hgpk_validate_byte(psmouse->packet)) {
+			hgpk_dbg(psmouse, "%s: (%d) %02x %02x %02x\n",
+				__func__,
+				psmouse->pktcnt, psmouse->packet[0],
 				psmouse->packet[1], psmouse->packet[2]);
-		return PSMOUSE_BAD_DATA;
+			return PSMOUSE_BAD_DATA;
+		}
 	}
 
 	if (psmouse->pktcnt >= psmouse->pktsize) {
@@ -302,7 +441,25 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 		}
 		priv->recalib_window = 0;
 	}
+
 	return PSMOUSE_GOOD_DATA;
+}
+
+static int hgpk_advanced_mode(struct psmouse *psmouse)
+{
+	struct ps2dev *ps2dev = &psmouse->ps2dev;
+
+	if (!advanced)
+		return 0;
+
+	/* Switch to 'Advanced mode.', four disables in a row. */
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
+		return -1;
+	
+	return 0; // hgpk_new_mode(psmouse, HGPK_GS);
 }
 
 static int hgpk_force_recalibrate(struct psmouse *psmouse)
@@ -338,7 +495,13 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	/* according to ALPS, 150mS is required for recalibration */
 	msleep(150);
 
+	priv->isdown = 0;
 	priv->spew_flag = SPEW_RESET;
+
+	if (hgpk_advanced_mode(psmouse)) {
+		hgpk_err(psmouse, "Failed to reinit touchpad!\n");
+		return -1;
+	}
 
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		return -1;
@@ -391,6 +554,11 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 
 		psmouse_reset(psmouse);
 
+
+		if (hgpk_advanced_mode(psmouse)) {
+			hgpk_err(psmouse, "Failed to reinit touchpad!\n");
+			return -1;
+		}
 		/* should be all set, enable the touchpad */
 		ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE);
 		psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
@@ -430,6 +598,11 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 			return 0;
 
 	psmouse_reset(psmouse);
+
+	if (hgpk_advanced_mode(psmouse)) {
+		hgpk_err(psmouse, "failed to reenable advanced mode.\n");
+		return -1;
+	}
 
 	return 0;
 }
@@ -545,7 +718,7 @@ static int hgpk_register(struct psmouse *psmouse)
 	psmouse->poll = hgpk_poll;
 	psmouse->disconnect = hgpk_disconnect;
 	psmouse->reconnect = hgpk_reconnect;
-	psmouse->pktsize = 3;
+	psmouse->pktsize = advanced ? 6 : 3;
 
 	/* Disable the idle resync. */
 	psmouse->resync_time = 0;
@@ -593,6 +766,13 @@ int hgpk_init(struct psmouse *psmouse)
 	err = psmouse_reset(psmouse);
 	if (err)
 		goto init_fail;
+
+
+	err = hgpk_advanced_mode(psmouse);
+	if (err) {
+		hgpk_err(psmouse, "failed to enable advanced mode\n");
+		goto init_fail;
+	}
 
 	err = hgpk_register(psmouse);
 	if (err)

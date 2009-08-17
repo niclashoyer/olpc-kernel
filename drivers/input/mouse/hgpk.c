@@ -29,9 +29,6 @@
  * switched to Mouse Mode (which utilizes only the center 1/3 of the touchpad).
  */
 
-#undef DO_CLAMPING
-#undef RECAL_ON_JUMP
-#undef SIMPLE_DISCARD
 
 #define DEBUG
 #include <linux/input.h>
@@ -50,18 +47,7 @@ MODULE_PARM_DESC(tpdebug, "enable debugging, dumping packets to KERN_DEBUG.");
 static int recalib_delta = 1000;
 module_param(recalib_delta, int, 0644);
 MODULE_PARM_DESC(recalib_delta,
-#ifdef RECAL_ON_JUMP
-	"packets containing a delta this large will cause a recalibration.");
-#else
 	"deprecated");
-#endif
-
-#ifdef DO_CLAMPING
-static int clamp_delta = 1000;
-module_param(clamp_delta, int, 0644);
-MODULE_PARM_DESC(clamp_delta,
-	"packets will be clamped to a maximum jump this large.");
-#endif
 
 static int discard_threshold = 60;
 module_param(discard_threshold, int, 0644);
@@ -91,52 +77,6 @@ MODULE_PARM_DESC(post_interrupt_delay,
 static int autorecal = 1;
 module_param(autorecal, int, 0644);
 MODULE_PARM_DESC(autorecal, "enable recalibration in the driver");
-
-#ifdef DO_CLAMPING
-/*
- * Purely to help with the jump symptoms of a misbehaving touchpad, limit
- * the maximum displacement per packet.
- */
-static void hgpk_clamp_hack(struct psmouse *psmouse, int *xp, int *yp)
-{
-	int x = *xp, y = *yp;
-
-	if (abs(x) > clamp_delta) {
-		hgpk_err(psmouse, "limiting %dpx x jump to %dpx\n",
-				x, clamp_delta);
-		x = (x > 0) ? clamp_delta : -clamp_delta;
-	}
-	if (abs(y) > clamp_delta) {
-		hgpk_err(psmouse, "limiting %dpx y jump to %dpx\n",
-				y, clamp_delta);
-		y = (y > 0) ? clamp_delta : -clamp_delta;
-	}
-	*xp = x;
-	*yp = y;
-}
-#endif
-
-#ifdef SIMPLE_DISCARD
-/*
- * Throw out some large packets
- */
-static int hgpk_discard_hack(struct psmouse *psmouse, int x, int y)
-{
-
-	if (abs(x) > discard_threshold) {
-		hgpk_err(psmouse, "discarding %dpx x jump\n",
-				x);
-		return 1;
-	}
-	if (abs(y) > discard_threshold) {
-		hgpk_err(psmouse, "discarding %dpx y jump\n",
-				y);
-		return 1;
-	}
-
-	return 0;
-}
-#endif
 
 /*
  * see if new value is within 20% of half of old value
@@ -311,9 +251,6 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 	x = packet[1] - ((packet[0] << 4) & 0x100);
 	y = ((packet[0] << 3) & 0x100) - packet[2];
 
-#ifdef DO_CLAMPING
-	hgpk_clamp_hack(psmouse, &x, &y);
-#endif
 	if (hgpk_discard_decay_hack(psmouse, x, y))
 		discard = 1;
 	else

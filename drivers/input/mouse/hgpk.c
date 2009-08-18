@@ -312,7 +312,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 				x = y = 0;
 				goto justbuttons;
 			}
-			hgpk_dbg(psmouse, "not down, no buttons, toss\n");
+			if (tpdebug)
+				hgpk_dbg(psmouse, "not down, no buttons, toss\n");
 			return;
 		}
 
@@ -324,12 +325,14 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 		if (x == priv->abs_x && y == priv->abs_y) {
 			if (++priv->getting_duped) {
 				if (priv->getting_duped > SPEW_WATCH_COUNT) {
-					hgpk_dbg(psmouse, "hard spew detected\n");
+					if (tpdebug)
+						hgpk_dbg(psmouse, "hard spew detected\n");
 					psmouse_queue_work(psmouse, &priv->recalib_wq,
 						    msecs_to_jiffies(spew_delay));
 				}
 
-				hgpk_dbg(psmouse, "dupe\n");
+				if (tpdebug)
+					hgpk_dbg(psmouse, "dupe\n");
 				return;
 			}
 		} else {
@@ -381,7 +384,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 		hgpk_spewing_hack(psmouse, left, right, x, y);
 
 	if (discard) {
-		hgpk_dbg(psmouse, "discarding\n");
+		if (tpdebug)
+			hgpk_dbg(psmouse, "discarding\n");
 		return;
 	}
 
@@ -476,7 +480,7 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return 0;
 	}
 
-	hgpk_dbg(psmouse, "recalibrating touchpad..\n");
+	hgpk_dbg(psmouse, "Recalibrating touchpad..\n");
 
 	/* we don't want to race with the irq handler, nor with resyncs */
 	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
@@ -507,7 +511,8 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return -1;
 
 	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
-	hgpk_dbg(psmouse, "touchpad reactivated\n");
+	if (tpdebug)
+		hgpk_dbg(psmouse, "touchpad reactivated\n");
 
 	/* If we get packets right away after recalibrating,,
 	 * it's likely that a finger was on the touchpad.  If so,

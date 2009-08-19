@@ -312,7 +312,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 				x = y = 0;
 				goto justbuttons;
 			}
-			hgpk_dbg(psmouse, "not down, no buttons, toss\n");
+			if (tpdebug)
+				hgpk_dbg(psmouse, "not down, no buttons, toss\n");
 			return;
 		}
 
@@ -324,12 +325,14 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 		if (x == priv->abs_x && y == priv->abs_y) {
 			if (++priv->getting_duped) {
 				if (priv->getting_duped > SPEW_WATCH_COUNT) {
-					hgpk_dbg(psmouse, "hard spew detected\n");
+					if (tpdebug)
+						hgpk_dbg(psmouse, "hard spew detected\n");
 					psmouse_queue_work(psmouse, &priv->recalib_wq,
 						    msecs_to_jiffies(spew_delay));
 				}
 
-				hgpk_dbg(psmouse, "dupe\n");
+				if (tpdebug)
+					hgpk_dbg(psmouse, "dupe\n");
 				return;
 			}
 		} else {
@@ -381,7 +384,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 		hgpk_spewing_hack(psmouse, left, right, x, y);
 
 	if (discard) {
-		hgpk_dbg(psmouse, "discarding\n");
+		if (tpdebug)
+			hgpk_dbg(psmouse, "discarding\n");
 		return;
 	}
 
@@ -476,7 +480,7 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return 0;
 	}
 
-	hgpk_dbg(psmouse, "recalibrating touchpad..\n");
+	hgpk_dbg(psmouse, "Recalibrating touchpad..\n");
 
 	/* we don't want to race with the irq handler, nor with resyncs */
 	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
@@ -507,7 +511,8 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return -1;
 
 	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
-	hgpk_dbg(psmouse, "touchpad reactivated\n");
+	if (tpdebug)
+		hgpk_dbg(psmouse, "touchpad reactivated\n");
 
 	/* If we get packets right away after recalibrating,,
 	 * it's likely that a finger was on the touchpad.  If so,
@@ -522,11 +527,17 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 }
 
 /*
- * This kills power to the touchpad; according to ALPS, current consumption
- * goes down to 50uA after running this.  To turn power back on, we drive
- * MS-DAT low.
+ * This puts the touchpad in a power saving mode; according to
+ * ALPS, current consumption goes down to 50uA after running
+ * this.  To turn power back on, we drive MS-DAT low.  Measuring
+ * with a 1mA resolution ammeter says that the current on the
+ * SUS_3.3V rail drops from 3mA or 4mA to 0 when we do this.
+ *
+ * We have no formal spec that details this operation -- the 
+ * low-power sequence came from a long-lost email trail.
+ *
  */
-static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
+static int hgpk_toggle_powersave(struct psmouse *psmouse, int enable)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	int timeo;
@@ -543,17 +554,16 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 		 * the controller.  Once we get an ACK back from it, it
 		 * means we can continue with the touchpad re-init.  ALPS
 		 * tells us that 1s should be long enough, so set that as
-		 * the upper bound.
+		 * the upper bound.  (in practice, it takes about 3 loops.)
 		 */
-		for (timeo = 20; timeo > 0; timeo--) {
+		for (timeo = 40; timeo > 0; timeo--) {
 			if (!ps2_sendbyte(&psmouse->ps2dev,
 					PSMOUSE_CMD_DISABLE, 20))
 				break;
-			msleep(50);
+			msleep(25);
 		}
 
 		psmouse_reset(psmouse);
-
 
 		if (hgpk_advanced_mode(psmouse)) {
 			hgpk_err(psmouse, "Failed to reinit touchpad!\n");
@@ -562,16 +572,18 @@ static int hgpk_toggle_power(struct psmouse *psmouse, int enable)
 		/* should be all set, enable the touchpad */
 		ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE);
 		psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+		hgpk_dbg(psmouse, "Touchpad powered up.\n");
 
 	} else {
 		hgpk_dbg(psmouse, "Powering off touchpad.\n");
-		psmouse_set_state(psmouse, PSMOUSE_IGNORE);
 
 		if (ps2_command(ps2dev, NULL, 0xec) ||
 		    ps2_command(ps2dev, NULL, 0xec) ||
 		    ps2_command(ps2dev, NULL, 0xea)) {
 			return -1;
 		}
+
+		psmouse_set_state(psmouse, PSMOUSE_IGNORE);
 
 		/* probably won't see an ACK, the touchpad will be off */
 		ps2_sendbyte(&psmouse->ps2dev, 0xec, 20);
@@ -588,6 +600,8 @@ static int hgpk_poll(struct psmouse *psmouse)
 
 static int hgpk_reconnect(struct psmouse *psmouse)
 {
+	struct hgpk_data *priv = psmouse->private;
+
 	/* During suspend/resume the ps2 rails remain powered.  We don't want
 	 * to do a reset because it's flush data out of buffers; however,
 	 * earlier prototypes (B1) had some brokenness that required a reset.
@@ -603,6 +617,11 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 		hgpk_err(psmouse, "failed to reenable advanced mode.\n");
 		return -1;
 	}
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "touchpad reconnected.\n");
+
+	priv->powered = 1;
 
 	return 0;
 }
@@ -627,10 +646,10 @@ static ssize_t hgpk_set_powered(struct psmouse *psmouse, void *data,
 
 	if (value != priv->powered) {
 		/*
-		 * hgpk_toggle_power will deal w/ state so
+		 * hgpk_toggle_powersave will deal w/ state so
 		 * we're not racing w/ irq
 		 */
-		err = hgpk_toggle_power(psmouse, value);
+		err = hgpk_toggle_powersave(psmouse, value);
 		if (!err)
 			priv->powered = value;
 	}
@@ -683,6 +702,8 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 	kfree(priv);
+	if (tpdebug)
+		hgpk_dbg(psmouse, "touchpad disconnect.\n");
 }
 
 static void hgpk_recalib_work(struct work_struct *work)

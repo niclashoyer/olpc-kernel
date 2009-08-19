@@ -36,6 +36,12 @@
 #endif
 
 static unsigned int debug_quirks = 0;
+#define HACK_FOR_OLPC_B1_BOARDS 1
+#ifdef HACK_FOR_OLPC_B1_BOARDS
+static unsigned int ignore_wp = 1;
+#else
+static unsigned int ignore_wp = 0;
+#endif
 
 static void sdhci_prepare_data(struct sdhci_host *, struct mmc_data *);
 static void sdhci_finish_data(struct sdhci_host *);
@@ -1179,6 +1185,9 @@ static int sdhci_get_ro(struct mmc_host *mmc)
 	unsigned long flags;
 	int present;
 
+	if (ignore_wp)
+		return 0;
+
 	host = mmc_priv(mmc);
 
 	spin_lock_irqsave(&host->lock, flags);
@@ -1995,9 +2004,11 @@ module_init(sdhci_drv_init);
 module_exit(sdhci_drv_exit);
 
 module_param(debug_quirks, uint, 0444);
+module_param(ignore_wp, uint, 0444);
 
 MODULE_AUTHOR("Pierre Ossman <pierre@ossman.eu>");
 MODULE_DESCRIPTION("Secure Digital Host Controller Interface core driver");
 MODULE_LICENSE("GPL");
 
 MODULE_PARM_DESC(debug_quirks, "Force certain quirks.");
+MODULE_PARM_DESC(ignore_wp, "Ignore write protect.");

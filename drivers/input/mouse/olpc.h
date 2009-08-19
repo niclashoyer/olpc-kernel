@@ -1,19 +1,12 @@
 /*
- * OLPC touchpad PS/2 mouse driver
- *
- * Copyright (c) 2006 One Laptop Per Child, inc.
- *
- * This driver is partly based on the ALPS driver.
- * Copyright (c) 2003 Peter Osterlund <petero2@telia.com>
- * Copyright (c) 2005 Vojtech Pavlik <vojtech@suse.cz>
- *
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License version 2 as published by
- * the Free Software Foundation.
+ * OLPC HGPK (XO-1) touchpad PS/2 mouse driver
  */
 
-#ifndef _OLPC_H
-#define _OLPC_H
+#ifndef _HGPK_H
+#define _HGPK_H
+
+#define HGPK_GS		0xff       /* The GlideSensor */
+#define HGPK_PT		0xcf       /* The PenTablet */
 
 enum hgpk_model_t {
 	HGPK_MODEL_PREA = 0x0a,	/* pre-B1s */
@@ -23,9 +16,24 @@ enum hgpk_model_t {
 	HGPK_MODEL_D = 0x50,	/* C1, mass production */
 };
 
+enum {
+	SPEW_RESET = 0,
+	SPEW_INIT,
+	SPEW_FULL
+};
+
+#define SPEW_WATCH_COUNT 42  // at 12ms/packet, this is 1/2 second
 struct hgpk_data {
 	struct psmouse *psmouse;
 	int powered;
+	int isdown, buttons;
+	int getting_duped;
+	int abs_x, abs_y;  /* for computing delta in advanced mode  */
+	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
+	int xbigj, ybigj, xlast, ylast;
+	unsigned int xv[SPEW_WATCH_COUNT], yv[SPEW_WATCH_COUNT];
+	int xsaw_secondary;
+	int ysaw_secondary;
 	unsigned long recalib_window;
 	struct delayed_work recalib_wq;
 };

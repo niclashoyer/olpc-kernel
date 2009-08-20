@@ -43,8 +43,6 @@ RPMCONFIGFILE_XO_1_5 = $(SOURCESDIR)/kernel-xo1.5-custom.config
 clean-dirs := $(BUILDDIR) $(RPMSDIR) $(RPMSDIR) $(SRPMSDIR)
 CLEAN_FILES += $(RPMCONFIGFILE_XO_1) $(RPMCONFIGFILE_XO_1_5) $(TARBALL) $(SOURCESDIR)/$(KERNELDIR)
 
-olpc-tarball: $(TARBALL)
-
 #
 # Update config files
 #
@@ -56,10 +54,11 @@ $(RPMCONFIGFILE_XO_1_5) : $(CONFIG_SRC_XO_1_5)
 #
 # Create a tarball out of the gittree
 #
-$(TARBALL):
-	mkdir -p $(SOURCESDIR); \
-	cd $(SOURCESDIR); \
-	ln -s $(srctree) $(KERNELDIR); \
+olpc-tarball $(TARBALL):
+	mkdir -p $(SOURCESDIR) && \
+	cd $(SOURCESDIR) && \
+	rm -f $(KERNELDIR) && \
+	ln -s $(srctree) $(KERNELDIR) && \
 	tar -X $(OLPCBUILDBASE)/.tarignore -X $(srctree)/.gitignore \
 		--exclude=olpc/SOURCES/$(KERNELDIR) -hvcjf $(TARBALL) $(KERNELDIR)/
 

@@ -60,6 +60,7 @@ olpc-tarball $(TARBALL):
 	rm -f $(KERNELDIR) && \
 	ln -s $(srctree) $(KERNELDIR) && \
 	tar -X $(OLPCBUILDBASE)/.tarignore -X $(srctree)/.gitignore \
+		--exclude=$(KERNELDIR)/include/asm \
 		--exclude=olpc/SOURCES/$(KERNELDIR) -hvcjf $(TARBALL) $(KERNELDIR)/
 
 #

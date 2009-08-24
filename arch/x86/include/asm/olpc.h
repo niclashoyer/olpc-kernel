@@ -15,6 +15,17 @@ struct olpc_platform_t {
 #define OLPC_F_DCON		0x02
 #define OLPC_F_VSA		0x04
 
+/*
+ * for XO-1, the revision in hex is equivalent to the common name
+ * for the revision -- i.e. board B3 has revision 0xb3.  with the
+ * introduction of XO 1.5 boards, the EC will no longer increment
+ * the first nibble of the ID, since otherwise we'll run out of
+ * namespace too soon.  so we'll start mapping with macros from
+ * 0xd0 onwards.
+ */
+#define BOARD_XO_1_5_Ax	0xd0   // A0 and A1 boards have the same ID
+#define BOARD_XO_1_5_B1	0xd1
+
 #ifdef CONFIG_OLPC
 
 extern struct olpc_platform_t olpc_platform_info;

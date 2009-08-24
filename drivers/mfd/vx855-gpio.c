@@ -115,8 +115,8 @@ static inline u_int32_t gpio_o_bit(int i)
 
 /* Mapping betwee numeric GPIO ID and the actual GPIO hardware numbering:
  * 0..13	GPI 0..13
- * 14..27	GPO 0..12
- * 28..43	GPIO 0..14
+ * 14..26	GPO 0..12
+ * 27..41	GPIO 0..14
  */
 
 static int vx855gpio_direction_input(struct gpio_chip *gpio,

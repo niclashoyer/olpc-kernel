@@ -166,6 +166,7 @@ extern int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 /* GPIO assignments */
 
 #define OLPC_GPIO_MIC_AC	1
+
 #define OLPC_GPIO_DCON_IRQ	geode_gpio(7)
 #define OLPC_GPIO_THRM_ALRM	geode_gpio(10)
 #define OLPC_GPIO_SMB_CLK	geode_gpio(14)
@@ -180,6 +181,22 @@ void olpc_deregister_battery_callback(void);
 #else
 #define olpc_register_battery_callback(f)
 #define olpc_deregister_battery_callback()
+#endif
+
+#if defined(CONFIG_OLPC_XO_1_5)
+/* Mapping between numeric GPIO ID and the actual GPIO hardware numbering:
+ * (see vx855-gpio.c)
+ * 0..13	GPI 0..13
+ * 14..26	GPO 0..12
+ * 27..41	GPIO 0..14
+ */
+#define NR_VX855_GPI	14
+#define NR_VX855_GPO	13
+#define NR_VX855_GPIO	15
+
+#define VX855_GPI(n)	(n)
+#define VX855_GPO(n)	(NR_VX855_GPI + (n))
+#define VX855_GPIO(n)	(NR_VX855_GPI + NR_VX855_GPO + (n))
 #endif
 
 #endif /* _ASM_X86_OLPC_H */

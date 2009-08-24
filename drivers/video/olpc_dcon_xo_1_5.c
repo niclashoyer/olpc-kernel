@@ -9,8 +9,10 @@
 #include <linux/acpi.h>
 
 /* Hardware setup on the XO 1.5:
- * 	DCONLOAD connects to VX855_GPO12 (not nCR_PWOFF)
- * 	DCONBLANK connects to VX855_GPIO8 (not SSPICLK)
+ * 	DCONLOAD connects to
+ *		VX855_GPO12 (not nCR_PWOFF)   (rev A)
+ *		VX855_GPIO1 (not SMBCK2)      (rev B)
+ * 	DCONBLANK connects to VX855_GPIO8 (not SSPICLK)  unused in driver
  *	DCONSTAT0 connects to VX855_GPI10 (not SSPISDI)
  *	DCONSTAT1 connects to VX855_GPI11 (not nSSPISS)
  *	DCONIRQ connects to VX855_nSMBALRT which maps to an SCI
@@ -20,7 +22,7 @@
 
 static struct dcon_platform_data dcon_pdata_xo_1_5;
 
-static int dcon_setup_irq_xo_1_5(int phase)
+static int dcon_init_xo_1_5(void)
 {
 	u_int8_t tmp;
 	struct pci_dev *pdev = pci_get_device(PCI_VENDOR_ID_VIA,
@@ -28,36 +30,39 @@ static int dcon_setup_irq_xo_1_5(int phase)
 					      NULL);
 	if (!pdev) {
 		printk(KERN_ERR "cannot find VX855 PCI ID\n");
-		return;
+		return 1;
 	}
 
-	switch (phase) {
-	case DCON_PRE_REQUEST_IRQ:
-		/* We're sharing the IRQ with ACPI...is that OK? */
-		dcon_pdata_xo_1_5.irq = acpi_gbl_FADT.sci_interrupt;
 
+	/* We're sharing the IRQ with ACPI...is that OK? */
+	// dcon_pdata_xo_1_5.irq = acpi_gbl_FADT.sci_interrupt;
+
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_5_B1))) {
+		pci_read_config_byte(pdev, 0x95, &tmp);
+		tmp |= 0x0c;
+		pci_write_config_byte(pdev, 0x95, tmp);
+	} else {
 		/* Set GPO12 to GPO mode, not nCR_PWOFF */
 		pci_read_config_byte(pdev, 0x9b, &tmp);
 		tmp |= 0x01;
 		pci_write_config_byte(pdev, 0x9b, tmp);
-
-		/* Set GPIO8 to GPIO mode, not SSPICLK */
-		pci_read_config_byte(pdev, 0xe3, &tmp);
-		tmp |= (1 << 2);
-		pci_write_config_byte(pdev, 0xe3, &tmp);
-
-		/* Set GPI10/GPI11 to GPI mode, not SSPISDI/nSSPISS */
-		pci_read_config_byte(pdev, 0xe4, &tmp);
-		tmp |= (1 << 3);
-		pci_write_config_byte(pdev, 0xe4, &tmp);
-
-
-		/* FIXME: how to configure the SMB alert IRQ */
-
-
-		break;
 	}
 
+#if NEVER_USED_YET  // but it works, for now
+	/* Set GPIO8 to GPIO mode, not SSPICLK */
+	pci_read_config_byte(pdev, 0xe3, &tmp);
+	tmp |= (1 << 2);
+	pci_write_config_byte(pdev, 0xe3, tmp);
+
+	/* Set GPI10/GPI11 to GPI mode, not SSPISDI/nSSPISS */
+	pci_read_config_byte(pdev, 0xe4, &tmp);
+	tmp |= (1 << 3);
+	pci_write_config_byte(pdev, 0xe4, tmp);
+
+
+	/* FIXME: how to configure the SMB alert IRQ */
+
+#endif
 	pci_dev_put(pdev);
 
 	return 0;
@@ -111,44 +116,26 @@ static void dcon_wiggle_xo_1_5(void)
 	udelay(5);
 }
 
-static void dcon_set_gpio_xo_1_5(int gpio, int val)
+static void dcon_set_dconload_xo_1_5(int val)
 {
-	gpio_set_value(gpio, val);
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_5_B1))) {
+		gpio_set_value(VX855_GPIO(1), val);
+	} else {
+		gpio_set_value(VX855_GPO(12), val);
+	}
 }
 
 static int dcon_read_status_xo_1_5(void) 
 {
-#if 0
 	int status = gpio_get_value(VX855_GPI(10));
 	status |= gpio_get_value(VX855_GPI(11)) < 1; 
-#else
-	int status = gpio_get_value((10));
-	status |= gpio_get_value((11)) < 1; 
-#endif
 
 	return status;
 }
 
 static struct dcon_platform_data dcon_pdata_xo_1_5 = {
-	.gpio = {
-/*
- * FIXME: Make these macros work
- */
-#if 0
-		.load = VX855_GPO(12),
-		.blank = VX855_GPIO(8),
-		.stat0 = VX855_GPI(10),
-		.stat1 = VX855_GPI(11),
-#else
-		.load = 26,
-		.blank = 36,
-		.stat0 = 10,
-		.stat1 = 11,
-#endif
-	},
-	.irq = -1, /* We update this at boot time via ACPI FADT */
-	.setup_irq = dcon_setup_irq_xo_1_5,
+	.init = dcon_init_xo_1_5,
 	.bus_stabilize_wiggle = dcon_wiggle_xo_1_5,
-	.set_gpio = dcon_set_gpio_xo_1_5,
+	.set_dconload = dcon_set_dconload_xo_1_5,
 	.read_status = dcon_read_status_xo_1_5,
 };

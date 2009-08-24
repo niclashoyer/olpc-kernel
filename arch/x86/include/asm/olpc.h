@@ -170,6 +170,9 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 
 /* GPIO assignments */
 
+
+#if defined(CONFIG_OLPC_XO_1)
+
 #define OLPC_GPIO_MIC_AC	geode_gpio(1)
 #define OLPC_GPIO_DCON_IRQ	geode_gpio(7)
 #define OLPC_GPIO_THRM_ALRM	geode_gpio(10)
@@ -178,5 +181,23 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define OLPC_GPIO_WORKAUX	geode_gpio(24)
 #define OLPC_GPIO_LID		geode_gpio(26)
 #define OLPC_GPIO_ECSCI		geode_gpio(27)
+
+#elif defined(CONFIG_OLPC_XO_1_5)
+
+/* Mapping between numeric GPIO ID and the actual GPIO hardware numbering:
+ * (see vx855-gpio.c)
+ * 0..13	GPI 0..13
+ * 14..26	GPO 0..12
+ * 27..41	GPIO 0..14
+ */
+#define NR_VX855_GPI	14
+#define NR_VX855_GPO	13
+#define NR_VX855_GPIO	15
+
+#define VX855_GPI(n)	(n)
+#define VX855_GPO(n)	(NR_VX855_GPI + (n))
+#define VX855_GPIO(n)	(NR_VX855_GPI + NR_VX855_GPO + (n))
+
+#endif
 
 #endif /* _ASM_X86_OLPC_H */

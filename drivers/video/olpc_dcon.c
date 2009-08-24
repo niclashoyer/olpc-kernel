@@ -46,18 +46,9 @@ static int useaa = 1;
 module_param(useaa, int, 0444);
 
 struct dcon_platform_data {
-	struct {
-		int load;
-		int blank;
-		int stat0;
-		int stat1;
-	} gpio;
-	int irq;
-#define DCON_PRE_REQUEST_IRQ	0
-#define DCON_POST_REQUEST_IRQ	1
-	int (*setup_irq)(int);
+	int (*init)(void);
 	void (*bus_stabilize_wiggle)(void);
-	void (*set_gpio)(int, int);
+	void (*set_dconload)(int);
 	int (*read_status)(void);
 };
 
@@ -108,8 +99,6 @@ static int bl_val = -1;
 
 /* ===== API functions - these are called by a variety of users ==== */
 
-static int dcon_request_irq(void);
-
 static int dcon_hw_init(struct i2c_client *client, int is_init)
 {
 	uint16_t ver;
@@ -126,12 +115,10 @@ static int dcon_hw_init(struct i2c_client *client, int is_init)
 	if (is_init) {
 		printk(KERN_INFO "olpc-dcon:  Discovered DCON version %x\n",
 				ver & 0xFF);
-#ifdef CONFIG_OLPC_XO_1
-		if ((rc = dcon_request_irq())) {
-			printk(KERN_ERR "olpc-dcon:  Unable to grab IRQ.\n");
+		if ((rc = pdata->init()) != 0) {
+			printk(KERN_ERR "olpc-dcon:  Unable to init.\n");
 			goto err;
 		}
-#endif
 	}
 
 	if (ver < 0xdc02 && !noinit) {
@@ -372,7 +359,7 @@ static void dcon_source_switch(struct work_struct *work)
 		release_console_sem();
 
 		/* And turn off the DCON */
-		pdata->set_gpio(pdata->gpio.load, 1);
+		pdata->set_dconload(1);
 
 		/* Turn off the scanline interrupt */
 		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
@@ -391,7 +378,7 @@ static void dcon_source_switch(struct work_struct *work)
 		/* Clear GPIO11 (DCONLOAD) - this implies that the DCON is in
 		   control */
 
-		pdata->set_gpio(pdata->gpio.load, 0);
+		pdata->set_dconload(0);
 
 		t = schedule_timeout(HZ/2);
 		remove_wait_queue(&dcon_wait_queue, &wait);
@@ -601,27 +588,6 @@ static struct backlight_ops dcon_bl_ops = {
 	.update_status = dconbl_set
 };
 
-static irqreturn_t dcon_interrupt(int, void *);
-
-static int dcon_request_irq(void)
-{
-	int ret;
-
-	if ((ret = pdata->setup_irq(DCON_PRE_REQUEST_IRQ)))
-		return ret;
-
-	/* Register the interupt handler */
-	if (request_irq(pdata->irq, &dcon_interrupt, IRQF_SHARED, "DCON", &dcon_driver))
-		return -EIO;
-
-	if((ret = pdata->setup_irq(DCON_POST_REQUEST_IRQ))) {
-		free_irq(pdata->irq, &dcon_driver);
-		return ret;
-	}
-
-	return 0;
-}
-
 
 static int dcon_reboot_notify(struct notifier_block *nb, unsigned long foo, void *bar)
 {
@@ -655,7 +621,7 @@ static struct notifier_block dcon_console_nb = {
 
 static int unfreeze_on_panic(struct notifier_block *nb, unsigned long e, void *p)
 {
-	pdata->set_gpio(pdata->gpio.load, 1);
+	pdata->set_dconload(1);
 	return NOTIFY_DONE;
 }
 

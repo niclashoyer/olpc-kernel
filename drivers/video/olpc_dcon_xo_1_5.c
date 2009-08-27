@@ -22,48 +22,84 @@
 
 static struct dcon_platform_data dcon_pdata_xo_1_5;
 
-static int dcon_init_xo_1_5(void)
+static u_int16_t smbio_offset;
+
+static void dcon_clear_irq(void)
 {
 	u_int8_t tmp;
-	struct pci_dev *pdev = pci_get_device(PCI_VENDOR_ID_VIA,
-					      PCI_DEVICE_ID_VIA_VX855,
-					      NULL);
+	// VX855 prog. manual pg. 294
+	tmp = inb(smbio_offset + 1);
+	outb(tmp|0x20, smbio_offset + 1);
+}
+
+static int dcon_was_irq(void)
+{
+	u_int8_t tmp;
+	// VX855 prog. manual pg. 294
+	tmp = inb(smbio_offset + 1);
+	return !!(tmp & 0x20);
+}
+
+static int dcon_init_xo_1_5(void)
+{
+	unsigned int irq;
+	u_int8_t tmp;
+	struct pci_dev *pdev;
+	
+	
+	pdev = pci_get_device(PCI_VENDOR_ID_VIA,
+			      PCI_DEVICE_ID_VIA_VX855, NULL);
 	if (!pdev) {
 		printk(KERN_ERR "cannot find VX855 PCI ID\n");
 		return 1;
 	}
 
 
-	/* We're sharing the IRQ with ACPI...is that OK? */
-	// dcon_pdata_xo_1_5.irq = acpi_gbl_FADT.sci_interrupt;
-
 	if (olpc_board_at_least(olpc_board(BOARD_XO_1_5_B1))) {
 		pci_read_config_byte(pdev, 0x95, &tmp);
-		tmp |= 0x0c;
-		pci_write_config_byte(pdev, 0x95, tmp);
+		pci_write_config_byte(pdev, 0x95, tmp|0x0c);
 	} else {
 		/* Set GPO12 to GPO mode, not nCR_PWOFF */
 		pci_read_config_byte(pdev, 0x9b, &tmp);
-		tmp |= 0x01;
-		pci_write_config_byte(pdev, 0x9b, tmp);
+		pci_write_config_byte(pdev, 0x9b, tmp|0x01);
 	}
 
-#if NEVER_USED_YET  // but it works, for now
 	/* Set GPIO8 to GPIO mode, not SSPICLK */
 	pci_read_config_byte(pdev, 0xe3, &tmp);
-	tmp |= (1 << 2);
-	pci_write_config_byte(pdev, 0xe3, tmp);
+	pci_write_config_byte(pdev, 0xe3, tmp | 0x04);
 
 	/* Set GPI10/GPI11 to GPI mode, not SSPISDI/nSSPISS */
 	pci_read_config_byte(pdev, 0xe4, &tmp);
-	tmp |= (1 << 3);
-	pci_write_config_byte(pdev, 0xe4, tmp);
+	pci_write_config_byte(pdev, 0xe4, tmp|0x08);
 
+	/* Set SMBALRT to give SCI, not SMI */
+	pci_read_config_byte(pdev, 0xd2, &tmp);
+	pci_write_config_byte(pdev, 0xd2, tmp|0x08);
 
-	/* FIXME: how to configure the SMB alert IRQ */
+#define VX855_CFG_SMIO_OFFSET	0xd0
+	pci_read_config_word(pdev, VX855_CFG_SMIO_OFFSET, &smbio_offset);
+	if (!smbio_offset) {
+		printk(KERN_WARNING "no assign SMIO base offset?\n");
+		return 1;
+	}
 
-#endif
+	smbio_offset &= 0xfff0;  // low nibble not useful -- hardwired to 0x01
+
+	dcon_clear_irq();
+
+	// enable SMBALRT irq, VX855 prog. manual pg. 298
+	tmp = inb(smbio_offset + 0x08);
+	outb(tmp|0x08, smbio_offset + 0x08);
+
 	pci_dev_put(pdev);
+
+	/* we're sharing the IRQ with ACPI */
+	irq = acpi_gbl_FADT.sci_interrupt;
+	if (request_irq(irq, &dcon_interrupt, IRQF_SHARED, "DCON", &dcon_driver)) {
+		printk(KERN_ERR PREFIX "DCON (IRQ%d) allocation failed\n", irq);
+		return 1;
+	}
+
 
 	return 0;
 }
@@ -127,8 +163,22 @@ static void dcon_set_dconload_xo_1_5(int val)
 
 static int dcon_read_status_xo_1_5(void) 
 {
-	int status = gpio_get_value(VX855_GPI(10));
-	status |= gpio_get_value(VX855_GPI(11)) < 1; 
+	int status;
+	
+#ifdef LATER 
+	// i don't understand this -- if i enable this check, then
+	// i start getting spurious interrupts.  and yet i don't
+	// know another way to detect whether the interrupt was
+	// really ours or not.
+	if (!dcon_was_irq())
+		return -1;
+#endif
+
+	// i believe this is the same as "inb(0x44b) & 3"
+	status = gpio_get_value(VX855_GPI(10));
+	status |= gpio_get_value(VX855_GPI(11)) << 1; 
+
+	dcon_clear_irq();
 
 	return status;
 }

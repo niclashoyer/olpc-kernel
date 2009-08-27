@@ -151,7 +151,6 @@ static int vx855gpio_get(struct gpio_chip *gpio, unsigned int nr)
 	u_int32_t reg_in;
 	int ret = 0;
 
-	spin_lock_irqsave(&vg->lock, flags);
 	if (nr < NR_VX855_GPI) {
 		reg_in = read_pmio_reg(vg, VX855_PMIO_R_GPI);
 		if (reg_in & gpi_i_bit(nr))
@@ -167,7 +166,6 @@ static int vx855gpio_get(struct gpio_chip *gpio, unsigned int nr)
 		if (reg_in & gpio_i_bit(nr - NR_VX855_GPInO))
 			ret = 1;
 	}
-	spin_unlock_irqrestore(&vg->lock, flags);
 
 	return ret;
 }
@@ -272,7 +270,8 @@ static __devinit int vx855gpio_probe(struct platform_device *pdev)
 		goto out_free;
 	}
 
-	/* mask out the lowest seven bits, as they are always zero */
+	/* mask out the lowest seven bits, as they are always zero, but
+	 * hardware returns them as 0x01 */
 	io_offset &= 0xff80;
 	io_offset += VX855_PMIO_GPPM;
 

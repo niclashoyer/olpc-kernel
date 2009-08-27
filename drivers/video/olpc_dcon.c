@@ -375,9 +375,7 @@ static void dcon_source_switch(struct work_struct *work)
 		add_wait_queue(&dcon_wait_queue, &wait);
 		set_current_state(TASK_UNINTERRUPTIBLE);
 
-		/* Clear GPIO11 (DCONLOAD) - this implies that the DCON is in
-		   control */
-
+		/* Clear DCONLOAD - this implies that the DCON is in control */
 		pdata->set_dconload(0);
 
 		t = schedule_timeout(HZ/2);
@@ -780,10 +778,13 @@ static int dcon_resume(struct i2c_client *client)
 
 #endif
 
+#undef USE_TASKLET_FOR_HANDLER
+#ifdef USE_TASKLET_FOR_HANDLER
 void dcon_irq_tasklet(unsigned long unused)
 {
 	int status = pdata->read_status();
 
+	printk(KERN_DEBUG "olpc-dcon: tasklet status %d\n", status);
 	switch (status & 3) {
 	case 3:
 		printk(KERN_DEBUG "olpc-dcon: DCONLOAD_MISSED interrupt\n");
@@ -810,6 +811,35 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 
 	return IRQ_HANDLED;
 }
+
+#else
+
+static irqreturn_t dcon_interrupt(int irq, void *id)
+{
+	int status = pdata->read_status();
+
+	if (status == -1)
+	    	return IRQ_NONE;
+
+	switch (status & 3) {
+	case 3:
+		printk(KERN_DEBUG "olpc-dcon: DCONLOAD_MISSED interrupt\n");
+		break;
+
+	case 2:	/* switch to DCON mode */
+	case 1: /* switch to CPU mode */
+		dcon_switched = 1;
+		wake_up(&dcon_wait_queue);
+		break;
+
+	case 0:
+		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
+	}
+
+	return IRQ_HANDLED;
+}
+
+#endif
 
 static struct i2c_driver dcon_driver = {
 	.driver = {

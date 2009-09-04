@@ -57,8 +57,7 @@ struct viafb_par {
 	u8 duoview;		/*Is working in duoview mode? */
 
 	/* I2C stuff */
-	struct via_i2c_port i2c_port0; 
-	struct via_i2c_port i2c_port1;
+	struct via_i2c_stuff i2c_stuff;
 
 	/* All the information will be needed to set engine */
 	struct tmds_setting_information *tmds_setting_info;

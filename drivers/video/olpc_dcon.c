@@ -227,6 +227,22 @@ static int dcon_get_backlight(void)
 	return bl_val;
 }
 
+
+static void dcon_set_backlight_hw(int level)
+{
+	bl_val = level & 0x0F;
+	dcon_write(DCON_REG_BRIGHT, bl_val);
+
+	/* Purposely turn off the backlight when we go to level 0 */
+	if (bl_val == 0) {
+		dcon_disp_mode &= ~MODE_BL_ENABLE;
+		dcon_write(DCON_REG_MODE, dcon_disp_mode);
+	} else if (!(dcon_disp_mode & MODE_BL_ENABLE)) {
+		dcon_disp_mode |= MODE_BL_ENABLE;
+		dcon_write(DCON_REG_MODE, dcon_disp_mode);
+	}
+}
+
 static void dcon_set_backlight(int level)
 {
 	if (dcon_client == NULL)
@@ -235,20 +251,7 @@ static void dcon_set_backlight(int level)
 	if (bl_val == (level & 0x0F))
 		return;
 
-	bl_val = level & 0x0F;
-	dcon_write(DCON_REG_BRIGHT, bl_val);
-
-// TODO: 
-	/* Purposely turn off the backlight when we go to level 0 */
-
-	if (bl_val == 0) {
-	  dcon_disp_mode &= ~MODE_BL_ENABLE;
-	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
-	}
-	else if (!(dcon_disp_mode & MODE_BL_ENABLE)) {
-	  dcon_disp_mode |= MODE_BL_ENABLE;
-	  dcon_write(DCON_REG_MODE, dcon_disp_mode);
-	}
+	dcon_set_backlight_hw(level);
 }
 
 /* Set the output type to either color or mono */
@@ -309,6 +312,9 @@ static void dcon_sleep(int state)
 					" hardware: %d!\n", x);
 		else
 			dcon_sleep_val = state;
+
+		/* Restore backlight */
+		dcon_set_backlight_hw(bl_val);
 	}
 
 	/* We should turn off some stuff in the framebuffer - but what? */

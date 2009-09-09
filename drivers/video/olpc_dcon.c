@@ -784,41 +784,6 @@ static int dcon_resume(struct i2c_client *client)
 
 #endif
 
-#undef USE_TASKLET_FOR_HANDLER
-#ifdef USE_TASKLET_FOR_HANDLER
-void dcon_irq_tasklet(unsigned long unused)
-{
-	int status = pdata->read_status();
-
-	printk(KERN_DEBUG "olpc-dcon: tasklet status %d\n", status);
-	switch (status & 3) {
-	case 3:
-		printk(KERN_DEBUG "olpc-dcon: DCONLOAD_MISSED interrupt\n");
-		break;
-	case 2:	/* switch to DCON mode */
-	case 1: /* switch to CPU mode */
-		dcon_switched = 1;
-		wake_up(&dcon_wait_queue);
-		break;
-	case 0:
-		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
-	}
-}
-
-DECLARE_TASKLET(dcon_tasklet, dcon_irq_tasklet, 0);
-
-static irqreturn_t dcon_interrupt(int irq, void *id)
-{
-	/*
-	 * We need a tasklet here b/c our low level driver code may
-	 * try to acquire a spinlock when accessing GPIO registers
-	 */
-	tasklet_schedule(&dcon_tasklet);
-
-	return IRQ_HANDLED;
-}
-
-#else
 
 static irqreturn_t dcon_interrupt(int irq, void *id)
 {
@@ -845,7 +810,6 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
-#endif
 
 static struct i2c_driver dcon_driver = {
 	.driver = {

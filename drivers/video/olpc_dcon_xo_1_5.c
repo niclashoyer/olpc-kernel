@@ -26,10 +26,9 @@ static u_int16_t smbio_offset;
 
 static void dcon_clear_irq(void)
 {
-	u_int8_t tmp;
 	// VX855 prog. manual pg. 294
-	tmp = inb(smbio_offset + 1);
-	outb(tmp|0x20, smbio_offset + 1);
+	// RW1C
+	outb(0x20, smbio_offset + 1);
 }
 
 static int dcon_was_irq(void)
@@ -165,11 +164,25 @@ static int dcon_read_status_xo_1_5(void)
 {
 	int status;
 	
-#ifdef LATER 
+#undef DCON_IRQ_WORKS
+#ifdef DCON_IRQ_WORKS
 	// i don't understand this -- if i enable this check, then
 	// i start getting spurious interrupts.  and yet i don't
 	// know another way to detect whether the interrupt was
 	// really ours or not.
+
+	// okay.  the problem is that the dconirq signal isn't
+	// latched properly by the h/w.  the pulse from the dcon
+	// lasts for 11us, which is short compared to the 33us
+	// requirement on the SMBALRT# input (p.157 of porting
+	// guide).  so the bit we want to check will be set, and
+	// then go away before we can read it.  so, we don't check. 
+	// we assume we're at the end of the interrupt chain (we're
+	// sharing with ACPI, so it's likely), and that if we're
+	// called at all, that it really was for us.
+
+	// finally:  for some reason we're not getting the interrupt
+	// from the dcon when we unfreeze.  don't know why not.
 	if (!dcon_was_irq())
 		return -1;
 #endif

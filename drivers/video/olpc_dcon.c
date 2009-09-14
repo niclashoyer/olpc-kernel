@@ -455,14 +455,8 @@ static ssize_t dcon_mode_show(struct device *dev,
 static ssize_t dcon_sleep_show(struct device *dev,
 	struct device_attribute *attr, char *buf)
 {
-	return sprintf(buf, "%d\n", dcon_sleep_val);
-}
 
-static ssize_t /* __deprecated */ dcon_source_show(struct device *dev,
-	struct device_attribute *attr, char *buf)
-{
-	printk(KERN_WARNING "olpc-dcon:  using deprecated sysfs 'source' interface; use 'freeze' instead!\n");
-	return sprintf(buf, "%d\n", dcon_source);
+	return sprintf(buf, "%d\n", dcon_sleep_val);
 }
 
 static ssize_t dcon_freeze_show(struct device *dev,
@@ -517,22 +511,6 @@ static ssize_t dcon_output_store(struct device *dev,
 	return rc;
 }
 
-static ssize_t /* __deprecated */ dcon_source_store(struct device *dev,
-	struct device_attribute *attr, const char *buf, size_t count)
-{
-	int output;
-	int rc = -EINVAL;
-
-	printk(KERN_WARNING "olpc-dcon:  using deprecated sysfs 'source' interface; use 'freeze' instead!\n");
-	if (_strtoul(buf, count, &output))
-		return -EINVAL;
-
-	dcon_set_source(output);
-	rc = count;
-
-	return rc;
-}
-
 static ssize_t dcon_freeze_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
@@ -581,7 +559,6 @@ static ssize_t dcon_sleep_store(struct device *dev,
 static struct device_attribute dcon_device_files[] = {
 	__ATTR(mode, 0444, dcon_mode_show, NULL),
 	__ATTR(sleep, 0644, dcon_sleep_show, dcon_sleep_store),
-	__ATTR(source, 0644, dcon_source_show, dcon_source_store),
 	__ATTR(freeze, 0644, dcon_freeze_show, dcon_freeze_store),
 	__ATTR(output, 0644, dcon_output_show, dcon_output_store),
 	__ATTR(resumeline, 0644, dcon_resumeline_show, dcon_resumeline_store),

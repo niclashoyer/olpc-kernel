@@ -307,6 +307,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 
 		val->intval = (int)((s16)be16_to_cpu(ec_word)) * 100 / 256;
 		break;
+#ifndef CONFIG_OLPC_XO_1_5
 	case POWER_SUPPLY_PROP_TEMP_AMBIENT:
 		ret = olpc_ec_cmd(EC_AMB_TEMP, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
@@ -314,6 +315,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 
 		val->intval = (int)be16_to_cpu(ec_word) * 100 / 256;
 		break;
+#endif
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 		ret = olpc_ec_cmd(EC_BAT_ACR, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
@@ -348,7 +350,9 @@ static enum power_supply_property olpc_bat_props[] = {
 	POWER_SUPPLY_PROP_CAPACITY,
 	POWER_SUPPLY_PROP_CAPACITY_LEVEL,
 	POWER_SUPPLY_PROP_TEMP,
+#ifndef CONFIG_OLPC_XO_1_5
 	POWER_SUPPLY_PROP_TEMP_AMBIENT,
+#endif
 	POWER_SUPPLY_PROP_ERROR,
 	POWER_SUPPLY_PROP_MANUFACTURER,
 	POWER_SUPPLY_PROP_SERIAL_NUMBER,

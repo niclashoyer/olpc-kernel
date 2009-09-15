@@ -431,4 +431,14 @@ config ACPI_TOSHIBA
 
 	  If you have a legacy free Toshiba laptop (such as the Libretto L1
 	  series), say Y.
+
+config OLPC_SWITCH_XO_1_5
+	tristate "Switch driver for OLPC XO 1.5 laptop"
+	depends on ACPI
+	depends on INPUT
+	default n
+	---help---
+	  Provides the /dev/input driver for the ebook (tablet-mode)
+	  switch on the OLPC XO 1.5 laptop.
+
 endif # X86_PLATFORM_DEVICES

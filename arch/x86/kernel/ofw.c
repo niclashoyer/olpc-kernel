@@ -11,6 +11,9 @@
 #include <stdarg.h>
 #include <linux/spinlock.h>
 #include <linux/module.h>
+#ifdef CONFIG_MAGIC_SYSRQ
+#include <linux/sysrq.h>
+#endif
 #include <asm/ofw.h>
 
 
@@ -97,4 +100,30 @@ int ofw(char *name, int numargs, int numres, ...)
 	va_end(ap);
 	return retval;
 }
+
+#ifdef CONFIG_MAGIC_SYSRQ
+
+static void sysrq_handle_ofw(int key, struct tty_struct *tty)
+{
+	if (ofw("enter", 0, 0) < 0)
+		printk(KERN_CRIT "Failed to enter Open Firmware\n");
+}
+
+static struct sysrq_key_op sysrq_ofw_op = {
+	.handler	= sysrq_handle_ofw,
+	.help_msg	= "ofw-debug(Y)",
+	.action_msg	= "Enter OFW",
+};
+
+EXPORT_SYMBOL(sysrq_ofw_op);
+
+static int __init ofw_sysrq_register(void)
+{
+	return register_sysrq_key('y', &sysrq_ofw_op);
+}
+
+device_initcall(ofw_sysrq_register);
+
+#endif
+
 EXPORT_SYMBOL(ofw);

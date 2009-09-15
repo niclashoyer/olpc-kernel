@@ -87,7 +87,7 @@ static int dcon_init_xo_1_5(void)
 	dcon_clear_irq();
 
 	// enable SMBALRT irq, VX855 prog. manual pg. 298
-	tmp = inb(smbio_offset + 0x08);
+	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
 	outb(tmp|0x08, smbio_offset + 0x08);
 
 	pci_dev_put(pdev);
@@ -196,9 +196,46 @@ static int dcon_read_status_xo_1_5(void)
 	return status;
 }
 
+static void dcon_resume_1_5(void) 
+{
+	u_int8_t tmp;
+	struct pci_dev *pdev;
+	
+	pdev = pci_get_device(PCI_VENDOR_ID_VIA,
+			      PCI_DEVICE_ID_VIA_VX855, NULL);
+	if (!pdev) {
+		printk(KERN_ERR "dcon_resume_1_5: cannot find VX855 PCI ID\n");
+		return;
+	}
+
+	/* Set SMBALRT to give SCI, not SMI */
+	pci_read_config_byte(pdev, 0xd2, &tmp);
+	pci_write_config_byte(pdev, 0xd2, tmp|0x08);
+
+	dcon_clear_irq();
+
+	// enable SMBALRT irq, VX855 prog. manual pg. 298
+	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
+	outb(tmp|0x08, smbio_offset + 0x08);
+
+	pci_dev_put(pdev);
+}
+
+static void dcon_suspend_1_5(void) 
+{
+	u_int8_t tmp;
+
+	// disable SMBALRT irq, else it will wake us up 
+	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
+	outb(tmp & ~0x08, smbio_offset + 0x08);
+
+}
+
 static struct dcon_platform_data dcon_pdata_xo_1_5 = {
 	.init = dcon_init_xo_1_5,
 	.bus_stabilize_wiggle = dcon_wiggle_xo_1_5,
 	.set_dconload = dcon_set_dconload_xo_1_5,
 	.read_status = dcon_read_status_xo_1_5,
+	.resume = dcon_resume_1_5,
+	.suspend = dcon_suspend_1_5,
 };

@@ -50,6 +50,8 @@ struct dcon_platform_data {
 	void (*bus_stabilize_wiggle)(void);
 	void (*set_dconload)(int);
 	int (*read_status)(void);
+	void (*resume)(void);
+	void (*suspend)(void);
 };
 
 static struct dcon_platform_data *pdata;
@@ -745,6 +747,9 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 	if (dcon_sleep_val != DCON_ACTIVE)
 		return 0;
 
+	if (pdata->suspend)
+		pdata->suspend();
+
 	/* Set up the DCON to have the source */
 	return dcon_set_source_sync(DCON_SOURCE_DCON);
 }
@@ -755,6 +760,9 @@ static int dcon_resume(struct i2c_client *client)
 		return 0;
 
 	dcon_bus_stabilize(client, 0);
+
+	if (pdata->resume)
+		pdata->resume();
 
 	return dcon_set_source(DCON_SOURCE_CPU);
 }

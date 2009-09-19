@@ -1282,8 +1282,12 @@ int mmc_suspend_host(struct mmc_host *host, pm_message_t state)
 	}
 	mmc_bus_put(host);
 
-	if (!err && !(host->pm_flags & MMC_PM_KEEP_POWER))
+	if (!err && !(host->pm_flags & MMC_PM_KEEP_POWER)) {
+		printk("%s: turning off power on %s\n", __func__, mmc_hostname(host));
 		mmc_power_off(host);
+	} else {
+		printk("%s: leaving power as is on %s\n", __func__, mmc_hostname(host));
+	}
 
 	return err;
 }

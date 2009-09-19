@@ -1050,6 +1050,7 @@ static void sdhci_set_power(struct sdhci_host *host, unsigned short power)
 		return;
 
 	host->pwr = pwr;
+printk("%s: new power value = %d\n", __func__, pwr);
 
 	if (pwr == 0) {
 		sdhci_writeb(host, 0, SDHCI_POWER_CONTROL);
@@ -1143,6 +1144,8 @@ static void sdhci_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
 	if (ios->power_mode == MMC_POWER_OFF) {
 		sdhci_writel(host, 0, SDHCI_SIGNAL_ENABLE);
 		sdhci_reinit(host);
+		printk("%s: power off for %s from %p\n", __func__,
+			mmc_hostname(mmc), __builtin_return_address(0));
 	}
 
 	sdhci_set_clock(host, ios->clock);

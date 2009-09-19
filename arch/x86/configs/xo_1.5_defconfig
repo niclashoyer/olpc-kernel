@@ -2319,6 +2319,7 @@ CONFIG_X86_PLATFORM_DEVICES=y
 # CONFIG_ACPI_WMI is not set
 # CONFIG_ACPI_ASUS is not set
 # CONFIG_ACPI_TOSHIBA is not set
+CONFIG_OLPC_SWITCH_XO_1_5=y
 
 #
 # Firmware Drivers

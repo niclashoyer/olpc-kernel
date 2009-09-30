@@ -1586,6 +1586,10 @@ int sdhci_resume_host(struct sdhci_host *host)
 			SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_INDEX |
 			SDHCI_INT_END_BIT | SDHCI_INT_CRC | SDHCI_INT_TIMEOUT |
 			SDHCI_INT_DATA_END | SDHCI_INT_RESPONSE);
+
+		/* This is to force an update of the clock */
+		host->clock = 0;
+
 		sdhci_set_ios(host->mmc, &host->mmc->ios);
 		//msleep(1000);
 	}

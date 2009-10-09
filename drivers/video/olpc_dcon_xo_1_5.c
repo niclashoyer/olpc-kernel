@@ -20,23 +20,54 @@
  *	DCONSMBCLK connects to VX855 graphics CRTSPCLK
  */
 
+#define TEST_B2 0   // define to test B3 paths on a modded B2 board
+
+#define VX855_GPI_STATUS_CHG 0x450  // PMIO_Rx50
+#define VX855_GPI_SCI_SMI 0x452  // PMIO_Rx52
+#define BIT_GPIO12 0x40
+
 static struct dcon_platform_data dcon_pdata_xo_1_5;
 
 static u_int16_t smbio_offset;
 
 static void dcon_clear_irq(void)
 {
-	// VX855 prog. manual pg. 294
-	// RW1C
-	outb(0x20, smbio_offset + 1);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// irq status will appear in PMIO_Rx50[6] (RW1C) on gpio12
+		outb(BIT_GPIO12, VX855_GPI_STATUS_CHG);
+	} else {
+		// use SMBALRT, VX855 prog. manual pg. 294 (RW1C)
+		outb(0x20, smbio_offset + 1);
+	}
 }
 
 static int dcon_was_irq(void)
 {
 	u_int8_t tmp;
-	// VX855 prog. manual pg. 294
-	tmp = inb(smbio_offset + 1);
-	return !!(tmp & 0x20);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// irq status will appear in PMIO_Rx50[6] on gpio12
+		tmp = inb(VX855_GPI_STATUS_CHG);
+		return !!(tmp & BIT_GPIO12);
+	} else {
+#undef DCON_IRQ_WORKS
+#ifdef DCON_IRQ_WORKS
+		// the problem is that the dconirq signal isn't
+		// latched properly by the h/w.  the pulse from
+		// the dcon lasts for 11us, which is short
+		// compared to the 33us requirement on the
+		// SMBALRT# input (p.157 of porting guide).  so
+		// the bit we want to check will be set, and then
+		// go away before we can read it.  so, we don't
+		// check.  we assume we're at the end of the
+		// interrupt chain (we're sharing with ACPI, so
+		// it's likely), and that if we're called at all,
+		// that it really was for us.
+		tmp = inb(smbio_offset + 1);
+		return !!(tmp & 0x20);
+#else
+		return 1;
+#endif
+	}
 }
 
 static int dcon_init_xo_1_5(void)
@@ -71,9 +102,18 @@ static int dcon_init_xo_1_5(void)
 	pci_read_config_byte(pdev, 0xe4, &tmp);
 	pci_write_config_byte(pdev, 0xe4, tmp|0x08);
 
-	/* Set SMBALRT to give SCI, not SMI */
-	pci_read_config_byte(pdev, 0xd2, &tmp);
-	pci_write_config_byte(pdev, 0xd2, tmp|0x08);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// clear PMU_RxE1[6] to select SCI on GPIO12
+		// clear PMU_RxE0[6] to choose falling edge
+		pci_read_config_byte(pdev, 0xe1, &tmp);
+		pci_write_config_byte(pdev, 0xe1, tmp & ~BIT_GPIO12);
+		pci_read_config_byte(pdev, 0xe0, &tmp);
+		pci_write_config_byte(pdev, 0xe0, tmp & ~BIT_GPIO12);
+	} else {
+		/* Set SMBALRT to give SCI, not SMI */
+		pci_read_config_byte(pdev, 0xd2, &tmp);
+		pci_write_config_byte(pdev, 0xd2, tmp|0x08);
+	}
 
 #define VX855_CFG_SMIO_OFFSET	0xd0
 	pci_read_config_word(pdev, VX855_CFG_SMIO_OFFSET, &smbio_offset);
@@ -86,9 +126,14 @@ static int dcon_init_xo_1_5(void)
 
 	dcon_clear_irq();
 
-	// enable SMBALRT irq, VX855 prog. manual pg. 298
-	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-	outb(tmp|0x08, smbio_offset + 0x08);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// set   PMIO_Rx52[6] to enable SCI/SMI on gpio12
+		outb(inb(VX855_GPI_SCI_SMI)|BIT_GPIO12, VX855_GPI_SCI_SMI);
+	} else {
+		// enable SMBALRT irq, VX855 prog. manual pg. 298
+		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
+		outb(tmp|0x08, smbio_offset + 0x08);
+	}
 
 	pci_dev_put(pdev);
 
@@ -164,28 +209,8 @@ static int dcon_read_status_xo_1_5(void)
 {
 	int status;
 	
-#undef DCON_IRQ_WORKS
-#ifdef DCON_IRQ_WORKS
-	// i don't understand this -- if i enable this check, then
-	// i start getting spurious interrupts.  and yet i don't
-	// know another way to detect whether the interrupt was
-	// really ours or not.
-
-	// okay.  the problem is that the dconirq signal isn't
-	// latched properly by the h/w.  the pulse from the dcon
-	// lasts for 11us, which is short compared to the 33us
-	// requirement on the SMBALRT# input (p.157 of porting
-	// guide).  so the bit we want to check will be set, and
-	// then go away before we can read it.  so, we don't check. 
-	// we assume we're at the end of the interrupt chain (we're
-	// sharing with ACPI, so it's likely), and that if we're
-	// called at all, that it really was for us.
-
-	// finally:  for some reason we're not getting the interrupt
-	// from the dcon when we unfreeze.  don't know why not.
 	if (!dcon_was_irq())
 		return -1;
-#endif
 
 	// i believe this is the same as "inb(0x44b) & 3"
 	status = gpio_get_value(VX855_GPI(10));
@@ -208,15 +233,29 @@ static void dcon_resume_1_5(void)
 		return;
 	}
 
-	/* Set SMBALRT to give SCI, not SMI */
-	pci_read_config_byte(pdev, 0xd2, &tmp);
-	pci_write_config_byte(pdev, 0xd2, tmp|0x08);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// clear PMU_RxE1[6] to select SCI on GPIO12
+		// clear PMU_RxE0[6] to choose falling edge
+		pci_read_config_byte(pdev, 0xe1, &tmp);
+		pci_write_config_byte(pdev, 0xe1, tmp & ~BIT_GPIO12);
+		pci_read_config_byte(pdev, 0xe0, &tmp);
+		pci_write_config_byte(pdev, 0xe0, tmp & ~BIT_GPIO12);
+	} else {
+		/* Set SMBALRT to give SCI, not SMI */
+		pci_read_config_byte(pdev, 0xd2, &tmp);
+		pci_write_config_byte(pdev, 0xd2, tmp|0x08);
+	}
 
 	dcon_clear_irq();
 
-	// enable SMBALRT irq, VX855 prog. manual pg. 298
-	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-	outb(tmp|0x08, smbio_offset + 0x08);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// set   PMIO_Rx52[6] to enable SCI/SMI on gpio12
+		outb(inb(VX855_GPI_SCI_SMI)|BIT_GPIO12, VX855_GPI_SCI_SMI);
+	} else {
+		// enable SMBALRT irq, VX855 prog. manual pg. 298
+		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
+		outb(tmp|0x08, smbio_offset + 0x08);
+	}
 
 	pci_dev_put(pdev);
 }
@@ -225,9 +264,14 @@ static void dcon_suspend_1_5(void)
 {
 	u_int8_t tmp;
 
-	// disable SMBALRT irq, else it will wake us up 
-	tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-	outb(tmp & ~0x08, smbio_offset + 0x08);
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// clear PMIO_Rx52[6] to disable SCI/SMI on gpio12
+		outb(inb(VX855_GPI_SCI_SMI) & ~BIT_GPIO12, VX855_GPI_SCI_SMI);
+	} else {
+		// disable SMBALRT irq, else it will wake us up 
+		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
+		outb(tmp & ~0x08, smbio_offset + 0x08);
+	}
 
 }
 

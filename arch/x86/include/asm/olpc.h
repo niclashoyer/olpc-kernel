@@ -24,6 +24,8 @@ struct olpc_platform_t {
  */
 #define BOARD_XO_1_5_Ax	0xd0   // A0 and A1 boards have the same ID
 #define BOARD_XO_1_5_B1	0xd1
+#define BOARD_XO_1_5_B2	0xd1   // B2 are also 0xd1.  all B1 were destroyed.
+#define BOARD_XO_1_5_B3	0xd2
 
 #ifdef CONFIG_OLPC
 

@@ -1197,6 +1197,8 @@ static void sdhci_enable_sdio_irq(struct mmc_host *mmc, int enable)
 	struct sdhci_host *host;
 	unsigned long flags;
 
+	printk(KERN_CRIT "in sdhci_enable_irq");
+
 	host = mmc_priv(mmc);
 
 	spin_lock_irqsave(&host->lock, flags);

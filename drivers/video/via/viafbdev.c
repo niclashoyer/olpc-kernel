@@ -1715,6 +1715,59 @@ static void viafb_remove_proc(struct proc_dir_entry *viafb_entry)
 
 #endif /* CONFIG_FB_VIA_DIRECT_PROCFS */
 
+#ifdef CONFIG_PM
+int viafb_suspend(struct pci_dev *pdev, pm_message_t state)
+{
+	extern int via_sem;
+	int i = 0;
+
+	if (state.event == PM_EVENT_SUSPEND) {
+		acquire_console_sem();
+
+		memcpy_fromio(viaparinfo->saved_regs, 
+			      viaparinfo->io_virt + 0x100,
+			      0xff * sizeof(u32));
+
+		fb_set_suspend(viafbinfo, 1);
+
+		viafb_sync(viafbinfo);
+
+		pci_save_state(pdev);
+		pci_disable_device(pdev);
+		pci_set_power_state(pdev, pci_choose_state(pdev, state));
+		release_console_sem();
+	}
+
+	return 0;
+}
+
+int viafb_resume(struct pci_dev *pdev)
+{
+	int i;
+	u32 tmp;
+
+	struct pci_dev *bridge = pci_find_slot(0, PCI_DEVFN(0x11, 0));
+    
+	acquire_console_sem();
+	pci_set_power_state(pdev,PCI_D0);
+	pci_restore_state(pdev);
+	if (pci_enable_device(pdev))
+    		goto fail;
+	pci_set_master(pdev);
+
+	memcpy_toio(viaparinfo->io_virt + 0x100,
+		    viaparinfo->saved_regs, 
+		    0x100 * sizeof(u32));
+    
+	fb_set_suspend(viafbinfo, 0);
+
+fail:
+	release_console_sem();
+	return 0;
+}
+
+#endif
+
 static int parse_mode(const char *str, u32 *xres, u32 *yres)
 {
 	char *ptr;

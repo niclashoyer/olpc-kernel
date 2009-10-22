@@ -78,6 +78,22 @@ struct viafb_par {
 	struct lvds_setting_information *lvds_setting_info;
 	struct lvds_setting_information *lvds_setting_info2;
 	struct chip_information *chip_info;
+<<<<<<< HEAD
+=======
+
+	/* some information related to video playing */
+	int video_on_crt;
+	int video_on_dvi;
+	int video_on_lcd;
+
+	/* For suspend/resume */
+	u32 saved_regs[0x100];
+};
+struct viafb_modeinfo {
+	u32 xres;
+	u32 yres;
+	int mode_index;
+>>>>>>> d52c789... Minimal support for viafb suspend/resume
 };
 
 extern unsigned int viafb_second_virtual_yres;
@@ -103,4 +119,8 @@ void via_fb_pci_remove(struct pci_dev *pdev);
 /* Temporary */
 int viafb_init(void);
 void viafb_exit(void);
+
+int viafb_suspend(struct pci_dev *pdev, pm_message_t state);
+int viafb_resume(struct pci_dev *pdev);
+
 #endif /* __VIAFBDEV_H__ */

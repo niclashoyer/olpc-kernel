@@ -73,6 +73,8 @@ struct viafb_par {
 	int video_on_dvi;
 	int video_on_lcd;
 
+	/* For suspend/resume */
+	u32 saved_regs[0x100];
 };
 struct viafb_modeinfo {
 	u32 xres;

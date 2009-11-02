@@ -1726,7 +1726,7 @@ int viafb_suspend(struct pci_dev *pdev, pm_message_t state)
 
 		memcpy_fromio(viaparinfo->saved_regs, 
 			      viaparinfo->io_virt + 0x100,
-			      0xff * sizeof(u32));
+			      0x100 * sizeof(u32));
 
 		fb_set_suspend(viafbinfo, 1);
 

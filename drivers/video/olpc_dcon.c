@@ -10,6 +10,7 @@
  * License as published by the Free Software Foundation.
  */
 
+
 #include <linux/kernel.h>
 #include <linux/fb.h>
 #include <linux/console.h>
@@ -349,6 +350,10 @@ static void dcon_source_switch(struct work_struct *work)
 		if (!dcon_switched)
 			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
 
+		/* Turn off the scanline interrupt */
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
+			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
+
 		/*
 		 * Ideally we'd like to disable interrupts here so that the
 		 * fb unblanking and DCON turn on happen at a known time value;
@@ -368,10 +373,6 @@ static void dcon_source_switch(struct work_struct *work)
 
 		/* And turn off the DCON */
 		pdata->set_dconload(1);
-
-		/* Turn off the scanline interrupt */
-		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
-			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;
@@ -789,7 +790,17 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 		break;
 
 	case 0:
-		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
+	    	/* workaround resume case:  the DCON (on 1.5) doesn't
+		 * ever assert status 0x01 when switching to CPU mode
+		 * during resume.
+		 */
+		if (dcon_source != dcon_pending && !dcon_switched) {
+			dcon_switched = 1;
+			wake_up(&dcon_wait_queue);
+			printk(KERN_DEBUG "olpc-dcon: switching w/ status 0/0\n");
+		} else {
+			printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
+		}
 	}
 
 	return IRQ_HANDLED;

@@ -2070,7 +2070,6 @@ static int viafb_resume(struct pci_dev *pdev)
 	int i;
 	u32 tmp;
 
-	struct pci_dev *bridge = pci_find_slot(0, PCI_DEVFN(0x11, 0));
 	volatile video_via_regs  *viaVidEng = 
 		(volatile video_via_regs *)(viaparinfo->io_virt + 0x200);
 	video_via_regs  *localVidEng = &viaparinfo->saved_video_regs;

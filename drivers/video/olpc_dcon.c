@@ -90,8 +90,7 @@ static int dcon_switched;
 
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
-static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
-// static unsigned short normal_i2c[] = { 0x69, I2C_CLIENT_END };
+static unsigned short normal_i2c[] = { 0x0d, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
 
 #define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
@@ -613,41 +612,23 @@ static struct notifier_block dcon_panic_nb = {
 	.notifier_call = unfreeze_on_panic,
 };
 
-static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
+static int dcon_detect(struct i2c_client *client, int kind, struct i2c_board_info *info)
 {
-	struct i2c_client *client;
-	int rc, i;
+	strlcpy(info->type, "olpc_dcon", I2C_NAME_SIZE);
 
-/*
- * FIXME: We need to use a modern style probe...
- */
-#if 0
-	if (!olpc_has_dcon()) {
-		printk("olpc-dcon:  No DCON is attached.\n");
-		return -ENODEV;
-	}
-#endif
+	return 0;
+}
+
+static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
+{
+	int rc, i;
 
 	if (num_registered_fb >= 1)
 		fbinfo = registered_fb[0];
 
-	client = kzalloc(sizeof(struct i2c_client), GFP_KERNEL);
-	if (client == NULL)
-		return -ENOMEM;
-
-	strncpy(client->name, "OLPC-DCON", I2C_NAME_SIZE);
-	client->addr = addr;
-	client->adapter = adap;
-	client->driver = &dcon_driver;
-
-	if ((rc = i2c_attach_client(client)) != 0) {
-		printk("olpc-dcon: Unable to attach the I2C client.\n");
-		goto eclient;
-	}
-
 	rc = dcon_hw_init(client, 1);
 	if (rc)
-		goto ei2c;
+		goto einit;
 
 	/* Add the DCON device */
 
@@ -658,6 +639,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		rc = -ENOMEM;
 		goto eirq;
 	}
+	/* Place holder...*/
+	i2c_set_clientdata(client, dcon_device);
 
 	if ((rc = platform_device_add(dcon_device))) {
 		printk("dcon:  Unable to add the DCON device\n");
@@ -695,31 +678,15 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
  edev:
 	platform_device_unregister(dcon_device);
 	dcon_device = NULL;
+	i2c_set_clientdata(client, NULL);
  eirq:
 	free_irq(DCON_IRQ, &dcon_driver);
- ei2c:
-	i2c_detach_client(client);
- eclient:
-	kfree(client);
-
+ einit:
 	return rc;
 }
 
-static int dcon_attach(struct i2c_adapter *adap)
+static int dcon_remove(struct i2c_client *client)
 {
-	int ret;
-
-	ret = i2c_probe(adap, &addr_data, dcon_probe);
-
-	if (dcon_client == NULL)
-		printk(KERN_ERR "olpc-dcon: No DCON found on SMBus\n");
-
-	return ret;
-}
-
-static int dcon_detach(struct i2c_client *client)
-{
-	int rc;
 	dcon_client = NULL;
 
 	unregister_reboot_notifier(&dcon_nb);
@@ -728,9 +695,6 @@ static int dcon_detach(struct i2c_client *client)
 
 	free_irq(DCON_IRQ, &dcon_driver);
 
-	if ((rc = i2c_detach_client(client)) == 0)
-		kfree(i2c_get_clientdata(client));
-
 	if (dcon_bl_dev != NULL)
 		backlight_device_unregister(dcon_bl_dev);
 
@@ -738,9 +702,10 @@ static int dcon_detach(struct i2c_client *client)
 		platform_device_unregister(dcon_device);
 	cancel_work_sync(&dcon_work);
 
-	return rc;
-}
+	i2c_set_clientdata(client, NULL);
 
+	return 0;
+}
 
 #ifdef CONFIG_PM
 static int dcon_suspend(struct i2c_client *client, pm_message_t state)
@@ -806,13 +771,24 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
+static struct i2c_device_id dcon_idtable[] = {
+	{ "olpc_dcon",  0 },
+	{ }
+};
+
+MODULE_DEVICE_TABLE(i2c, dcon_idtable);
 
 static struct i2c_driver dcon_driver = {
 	.driver = {
-		.name	= "OLPC-DCON",
+		.name	= "olpc_dcon",
 	},
-	.attach_adapter = dcon_attach,
-	.detach_client = dcon_detach,
+	.id = I2C_DRIVERID_DCON,
+	.class = I2C_CLASS_DDC,
+	.id_table = dcon_idtable,
+	.probe = dcon_probe,
+	.remove = __devexit_p(dcon_remove),
+	.detect = dcon_detect,
+	.address_data = &addr_data,
 #ifdef CONFIG_PM
 	.suspend = dcon_suspend,
 	.resume = dcon_resume,

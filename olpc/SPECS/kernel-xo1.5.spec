@@ -96,7 +96,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %endif
 
 %ifarch %{all_x86}
-%define image_install_path boot
+%define image_install_path boot/boot
 %define signmodules 0
 %define hdrarch i386
 %endif
@@ -423,7 +423,7 @@ for i in *.config
 do
   mv $i .config
   Arch=x86
-  make ARCH=$Arch silentoldconfig > /dev/null
+  make ARCH=$Arch silentoldconfig
   echo "# $Arch" > configs/$i
   cat .config >> configs/$i
 done
@@ -523,9 +523,9 @@ Config=kernel-xo1.5-custom.config
     mkdir -p $RPM_BUILD_ROOT/usr/lib/debug/%{image_install_path}
 %endif
     mkdir -p $RPM_BUILD_ROOT/%{image_install_path}
-    install -m 644 .config $RPM_BUILD_ROOT/boot/config-$KernelVer
-    install -m 644 System.map $RPM_BUILD_ROOT/boot/System.map-$KernelVer
-    touch $RPM_BUILD_ROOT/boot/initrd-$KernelVer.img
+    install -m 644 .config $RPM_BUILD_ROOT/boot/boot/config-$KernelVer
+    install -m 644 System.map $RPM_BUILD_ROOT/boot/boot/System.map-$KernelVer
+    touch $RPM_BUILD_ROOT/boot/boot/initrd-$KernelVer.img
     cp $KernelImage $RPM_BUILD_ROOT/%{image_install_path}/vmlinuz-$KernelVer
     if [ -f arch/$Arch/boot/zImage.stub ]; then
       cp arch/$Arch/boot/zImage.stub $RPM_BUILD_ROOT/%{image_install_path}/zImage.stub-$KernelVer || :
@@ -676,7 +676,7 @@ Config=kernel-xo1.5-custom.config
 
 # prepare directories
 rm -rf $RPM_BUILD_ROOT
-mkdir -p $RPM_BUILD_ROOT/boot
+mkdir -p $RPM_BUILD_ROOT/boot/boot
 
 %if %{includexen}
 %if %{buildxen}
@@ -852,13 +852,13 @@ if [ -x /usr/sbin/module_upgrade ]
 then
     /usr/sbin/module_upgrade %{rpmversion}-%{release} || exit $?
 fi
-depmod -ae -F /boot/System.map-%{KVERREL} %{KVERREL} || exit $?
-/sbin/dracut --force -m "00dash 30olpc-boot 95rootfs-block 95terminfo 95udev-rules 99base" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
-if [ -f /boot/vmlinuz-%{KVERREL} ]; then
-	(cd /boot && ln -sf vmlinuz-%{KVERREL} vmlinuz)
+depmod -ae -F /boot/boot/System.map-%{KVERREL} %{KVERREL} || exit $?
+/sbin/dracut --force -m "00dash 30olpc-boot 95rootfs-block 95terminfo 95udev-rules 99base" /boot/boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
+if [ -f /boot/boot/vmlinuz-%{KVERREL} ]; then
+	(cd /boot/boot && ln -sf vmlinuz-%{KVERREL} vmlinuz)
 fi
-if [ -f /boot/initrd-%{KVERREL}.img ]; then
-	(cd /boot && ln -sf initrd-%{KVERREL}.img initrd.img)
+if [ -f /boot/boot/initrd-%{KVERREL}.img ]; then
+	(cd /boot/boot && ln -sf initrd-%{KVERREL}.img initrd.img)
 fi
 
 %post devel
@@ -889,8 +889,8 @@ fi
 %files
 %defattr(-,root,root)
 /%{image_install_path}/vmlinuz-%{KVERREL}
-/boot/System.map-%{KVERREL}
-/boot/config-%{KVERREL}
+/boot/boot/System.map-%{KVERREL}
+/boot/boot/config-%{KVERREL}
 %dir /lib/modules/%{KVERREL}
 /lib/modules/%{KVERREL}/kernel
 /lib/modules/%{KVERREL}/build
@@ -901,7 +901,7 @@ fi
 %if "%{sublevel}" > "26"
 /lib/firmware/*
 %endif
-%ghost /boot/initrd-%{KVERREL}.img
+%ghost /boot/boot/initrd-%{KVERREL}.img
 
 %files devel
 %defattr(-,root,root)

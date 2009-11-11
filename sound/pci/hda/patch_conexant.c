@@ -114,10 +114,12 @@ struct conexant_spec {
 	/* OLPC XO-1.5 supports DC input mode (e.g. for use with analog sensors)
 	 * through the microphone jack.
 	 * When the user enables this through a mixer switch, both internal and
-	 * external microphones are disabled. We also allow the bias to be
-	 * configured through a separate mixer control. */
+	 * external microphones are disabled. Gain is fixed at 0dB. In this mode,
+	 * we also allow the bias to be configured through a separate mixer
+	 * control. */
 	unsigned int dc_enable;
 	unsigned int dc_input_bias; /* offset into cxt5066_olpc_dc_bias */
+	unsigned int mic_boost; /* offset into cxt5066_analog_mic_boost */
 
 	unsigned char ext_mic_bias;
 };
@@ -2069,6 +2071,15 @@ static const struct hda_input_mux cxt5066_analog_mic_boost = {
 	},
 };
 
+static int cxt5066_set_mic_boost(struct hda_codec *codec)
+{
+	struct conexant_spec *spec = codec->spec;
+	return snd_hda_codec_write_cache(codec, 0x17, 0,
+		AC_VERB_SET_AMP_GAIN_MUTE,
+		AC_AMP_SET_RIGHT | AC_AMP_SET_LEFT | AC_AMP_SET_OUTPUT |
+			cxt5066_analog_mic_boost.items[spec->mic_boost].index);
+}
+
 static int cxt5066_mic_boost_mux_enum_info(struct snd_kcontrol *kcontrol,
 					   struct snd_ctl_elem_info *uinfo)
 {
@@ -2079,12 +2090,8 @@ static int cxt5066_mic_boost_mux_enum_get(struct snd_kcontrol *kcontrol,
 					  struct snd_ctl_elem_value *ucontrol)
 {
 	struct hda_codec *codec = snd_kcontrol_chip(kcontrol);
-	int val;
-
-	val = snd_hda_codec_read(codec, 0x17, 0,
-		AC_VERB_GET_AMP_GAIN_MUTE, AC_AMP_GET_OUTPUT);
-
-	ucontrol->value.enumerated.item[0] = val & AC_AMP_GAIN;
+	struct conexant_spec *spec = codec->spec;
+	ucontrol->value.enumerated.item[0] = spec->mic_boost;
 	return 0;
 }
 
@@ -2092,20 +2099,17 @@ static int cxt5066_mic_boost_mux_enum_put(struct snd_kcontrol *kcontrol,
 					  struct snd_ctl_elem_value *ucontrol)
 {
 	struct hda_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct conexant_spec *spec = codec->spec;
 	const struct hda_input_mux *imux = &cxt5066_analog_mic_boost;
 	unsigned int idx;
 
-	if (!imux->num_items)
-		return 0;
 	idx = ucontrol->value.enumerated.item[0];
 	if (idx >= imux->num_items)
 		idx = imux->num_items - 1;
 
-	snd_hda_codec_write_cache(codec, 0x17, 0,
-		AC_VERB_SET_AMP_GAIN_MUTE,
-		AC_AMP_SET_RIGHT | AC_AMP_SET_LEFT | AC_AMP_SET_OUTPUT |
-			imux->items[idx].index);
-
+	spec->mic_boost = idx;
+	if (!spec->dc_enable)
+		cxt5066_set_mic_boost(codec);
 	return 1;
 }
 
@@ -2135,6 +2139,9 @@ static void cxt5066_enable_dc(struct hda_codec *codec)
 		/* disble internal mic, port C */
 		{0x1b, AC_VERB_SET_PIN_WIDGET_CONTROL, 0},
 
+		/* disable gain */
+		{0x17, AC_VERB_SET_AMP_GAIN_MUTE, AMP_OUT_UNMUTE},
+
 		/* switch to DC input */
 		{0x17, AC_VERB_SET_CONNECT_SEL, 3},
 		{}
@@ -2144,6 +2151,17 @@ static void cxt5066_enable_dc(struct hda_codec *codec)
 	cxt5066_set_olpc_dc_bias(codec);
 	/* configure as input source */
 	snd_hda_sequence_write(codec, enable_dc_mode);
+}
+
+static void cxt5066_disable_dc(struct hda_codec *codec)
+{
+	/* disable DC input port */
+	snd_hda_codec_write_cache(codec, 0x1e, 0,
+		AC_VERB_SET_PIN_WIDGET_CONTROL, 0);
+
+	/* reconfigure input source */
+	cxt5066_set_mic_boost(codec);
+	cxt5066_automic(codec);
 }
 
 static int cxt5066_olpc_dc_get(struct snd_kcontrol *kcontrol,
@@ -2166,14 +2184,10 @@ static int cxt5066_olpc_dc_put(struct snd_kcontrol *kcontrol,
 		return 0;
 
 	spec->dc_enable = dc_enable;
-	if (dc_enable) {
+	if (dc_enable)
 		cxt5066_enable_dc(codec);
-	} else {
-		cxt5066_automic(codec);
-		/* disable DC input port */
-		snd_hda_codec_write_cache(codec, 0x1e, 0,
-			AC_VERB_SET_PIN_WIDGET_CONTROL, 0);
-	}
+	else
+		cxt5066_disable_dc(codec);
 
 	return 1;
 }
@@ -2429,10 +2443,12 @@ static int cxt5066_init(struct hda_codec *codec)
 	conexant_init(codec);
 	if (codec->patch_ops.unsol_event) {
 		cxt5066_hp_automute(codec);
-		if (!spec->dc_enable)
+		if (!spec->dc_enable) {
+			cxt5066_set_mic_boost(codec);
 			cxt5066_automic(codec);
-		else
+		} else {
 			cxt5066_enable_dc(codec);
+		}
 	}
 	return 0;
 }
@@ -2515,6 +2531,7 @@ static int patch_cxt5066(struct hda_codec *codec)
 		spec->mixers[spec->num_mixers++] = cxt5066_mixer_master_olpc;
 		spec->mixers[spec->num_mixers++] = cxt5066_mixers;
 		spec->port_d_mode = 0;
+		spec->mic_boost = 3; /* default 30dB gain */
 		spec->ext_mic_bias = CXT5066_OLPC_EXT_MIC_BIAS;
 
 		/* no S/PDIF out */

@@ -1,3 +1,6 @@
+# We have to override the new %%install behavior because, well... the kernel is special.
+%global __spec_install_pre %{___build_pre}
+
 Summary: The Linux kernel (the core of the Linux operating system)
 
 # What parts do we want to build?  We must build at least one kernel.
@@ -219,7 +222,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # Packages that need to be installed before the kernel is, because the %post
 # scripts use them.
 #
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, dracut, dracut-modules-olpc >= 0.2.0, kernel-firmware >= %{rpmversion}-%{release}
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-usb8388-firmware, dracut, dracut-modules-olpc >= 0.2.0, kernel-firmware >= %{rpmversion}-%{release}
  
 
 Name: kernel

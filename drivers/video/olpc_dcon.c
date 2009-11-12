@@ -10,6 +10,7 @@
  * License as published by the Free Software Foundation.
  */
 
+
 #include <linux/kernel.h>
 #include <linux/fb.h>
 #include <linux/console.h>
@@ -89,8 +90,7 @@ static int dcon_switched;
 
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
-static unsigned short normal_i2c[] = { 0x0D, I2C_CLIENT_END };
-// static unsigned short normal_i2c[] = { 0x69, I2C_CLIENT_END };
+static unsigned short normal_i2c[] = { 0x0d, I2C_CLIENT_END };
 I2C_CLIENT_INSMOD;
 
 #define dcon_write(reg,val) i2c_smbus_write_word_data(dcon_client,reg,val)
@@ -349,6 +349,10 @@ static void dcon_source_switch(struct work_struct *work)
 		if (!dcon_switched)
 			printk(KERN_ERR "olpc-dcon:  Timeout entering CPU mode; expect a screen glitch.\n");
 
+		/* Turn off the scanline interrupt */
+		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
+			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
+
 		/*
 		 * Ideally we'd like to disable interrupts here so that the
 		 * fb unblanking and DCON turn on happen at a known time value;
@@ -368,10 +372,6 @@ static void dcon_source_switch(struct work_struct *work)
 
 		/* And turn off the DCON */
 		pdata->set_dconload(1);
-
-		/* Turn off the scanline interrupt */
-		if (dcon_write(DCON_REG_MODE, dcon_disp_mode))
-			printk(KERN_ERR "olpc-dcon:  couldn't disable scanline interrupt!\n");
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;
@@ -612,41 +612,23 @@ static struct notifier_block dcon_panic_nb = {
 	.notifier_call = unfreeze_on_panic,
 };
 
-static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
+static int dcon_detect(struct i2c_client *client, int kind, struct i2c_board_info *info)
 {
-	struct i2c_client *client;
-	int rc, i;
+	strlcpy(info->type, "olpc_dcon", I2C_NAME_SIZE);
 
-/*
- * FIXME: We need to use a modern style probe...
- */
-#if 0
-	if (!olpc_has_dcon()) {
-		printk("olpc-dcon:  No DCON is attached.\n");
-		return -ENODEV;
-	}
-#endif
+	return 0;
+}
+
+static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
+{
+	int rc, i;
 
 	if (num_registered_fb >= 1)
 		fbinfo = registered_fb[0];
 
-	client = kzalloc(sizeof(struct i2c_client), GFP_KERNEL);
-	if (client == NULL)
-		return -ENOMEM;
-
-	strncpy(client->name, "OLPC-DCON", I2C_NAME_SIZE);
-	client->addr = addr;
-	client->adapter = adap;
-	client->driver = &dcon_driver;
-
-	if ((rc = i2c_attach_client(client)) != 0) {
-		printk("olpc-dcon: Unable to attach the I2C client.\n");
-		goto eclient;
-	}
-
 	rc = dcon_hw_init(client, 1);
 	if (rc)
-		goto ei2c;
+		goto einit;
 
 	/* Add the DCON device */
 
@@ -657,6 +639,8 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
 		rc = -ENOMEM;
 		goto eirq;
 	}
+	/* Place holder...*/
+	i2c_set_clientdata(client, dcon_device);
 
 	if ((rc = platform_device_add(dcon_device))) {
 		printk("dcon:  Unable to add the DCON device\n");
@@ -694,31 +678,15 @@ static int dcon_probe(struct i2c_adapter *adap, int addr, int kind)
  edev:
 	platform_device_unregister(dcon_device);
 	dcon_device = NULL;
+	i2c_set_clientdata(client, NULL);
  eirq:
 	free_irq(DCON_IRQ, &dcon_driver);
- ei2c:
-	i2c_detach_client(client);
- eclient:
-	kfree(client);
-
+ einit:
 	return rc;
 }
 
-static int dcon_attach(struct i2c_adapter *adap)
+static int dcon_remove(struct i2c_client *client)
 {
-	int ret;
-
-	ret = i2c_probe(adap, &addr_data, dcon_probe);
-
-	if (dcon_client == NULL)
-		printk(KERN_ERR "olpc-dcon: No DCON found on SMBus\n");
-
-	return ret;
-}
-
-static int dcon_detach(struct i2c_client *client)
-{
-	int rc;
 	dcon_client = NULL;
 
 	unregister_reboot_notifier(&dcon_nb);
@@ -727,9 +695,6 @@ static int dcon_detach(struct i2c_client *client)
 
 	free_irq(DCON_IRQ, &dcon_driver);
 
-	if ((rc = i2c_detach_client(client)) == 0)
-		kfree(i2c_get_clientdata(client));
-
 	if (dcon_bl_dev != NULL)
 		backlight_device_unregister(dcon_bl_dev);
 
@@ -737,9 +702,10 @@ static int dcon_detach(struct i2c_client *client)
 		platform_device_unregister(dcon_device);
 	cancel_work_sync(&dcon_work);
 
-	return rc;
-}
+	i2c_set_clientdata(client, NULL);
 
+	return 0;
+}
 
 #ifdef CONFIG_PM
 static int dcon_suspend(struct i2c_client *client, pm_message_t state)
@@ -789,20 +755,40 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 		break;
 
 	case 0:
-		printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
+	    	/* workaround resume case:  the DCON (on 1.5) doesn't
+		 * ever assert status 0x01 when switching to CPU mode
+		 * during resume.
+		 */
+		if (dcon_source != dcon_pending && !dcon_switched) {
+			dcon_switched = 1;
+			wake_up(&dcon_wait_queue);
+			printk(KERN_DEBUG "olpc-dcon: switching w/ status 0/0\n");
+		} else {
+			printk(KERN_DEBUG "olpc-dcon: scanline interrupt w/CPU\n");
+		}
 	}
 
 	return IRQ_HANDLED;
 }
 
+static struct i2c_device_id dcon_idtable[] = {
+	{ "olpc_dcon",  0 },
+	{ }
+};
+
+MODULE_DEVICE_TABLE(i2c, dcon_idtable);
 
 static struct i2c_driver dcon_driver = {
 	.driver = {
-		.name	= "OLPC-DCON",
+		.name	= "olpc_dcon",
 	},
 	.id = I2C_DRIVERID_DCON,
-	.attach_adapter = dcon_attach,
-	.detach_client = dcon_detach,
+	.class = I2C_CLASS_DDC,
+	.id_table = dcon_idtable,
+	.probe = dcon_probe,
+	.remove = __devexit_p(dcon_remove),
+	.detect = dcon_detect,
+	.address_data = &addr_data,
 #ifdef CONFIG_PM
 	.suspend = dcon_suspend,
 	.resume = dcon_resume,

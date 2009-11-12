@@ -1581,13 +1581,13 @@ int sdhci_resume_host(struct sdhci_host *host)
 	if (!(host->mmc->pm_flags & MMC_PM_KEEP_POWER)) {
 		sdhci_init(host);
 	} else {
-		/* FIXME */
 		sdhci_reset(host, SDHCI_RESET_CMD|SDHCI_RESET_DATA);
 		sdhci_clear_set_irqs(host, SDHCI_INT_ALL_MASK,
 			SDHCI_INT_BUS_POWER | SDHCI_INT_DATA_END_BIT |
 			SDHCI_INT_DATA_CRC | SDHCI_INT_DATA_TIMEOUT | SDHCI_INT_INDEX |
 			SDHCI_INT_END_BIT | SDHCI_INT_CRC | SDHCI_INT_TIMEOUT |
-			SDHCI_INT_DATA_END | SDHCI_INT_RESPONSE);
+			SDHCI_INT_DATA_END | SDHCI_INT_RESPONSE |
+			SDHCI_INT_CARD_INT);
 
 		sdhci_enable_sdio_irq(host, 1);
 

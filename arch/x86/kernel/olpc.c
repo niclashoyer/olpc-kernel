@@ -24,6 +24,9 @@
 #include <asm/ofw.h>
 #endif
 
+static int ecdebug;
+module_param(ecdebug, int, 0644);
+
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
 
@@ -143,7 +146,8 @@ restart:
 	 * The OBF flag will sometimes misbehave due to what we believe
 	 * is a hardware quirk..
 	 */
-	printk(KERN_DEBUG "olpc-ec:  running cmd 0x%x\n", cmd);
+	if (ecdebug)
+		printk(KERN_DEBUG "olpc-ec:  running cmd 0x%x\n", cmd);
 	outb(cmd, 0x6c);
 
 	if (wait_on_ibf(0x6c, 0)) {
@@ -160,7 +164,8 @@ restart:
 						" EC accept data!\n");
 				goto err;
 			}
-			printk(KERN_DEBUG "olpc-ec:  sending cmd arg 0x%x\n",
+			if (ecdebug)
+				printk(KERN_DEBUG "olpc-ec:  sending cmd arg 0x%x\n",
 					inbuf[i]);
 			outb(inbuf[i], 0x68);
 		}
@@ -174,7 +179,8 @@ restart:
 				goto restart;
 			}
 			outbuf[i] = inb(0x68);
-			printk(KERN_DEBUG "olpc-ec:  received 0x%x\n",
+			if (ecdebug)
+				printk(KERN_DEBUG "olpc-ec:  received 0x%x\n",
 					outbuf[i]);
 		}
 	}

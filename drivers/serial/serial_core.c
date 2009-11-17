@@ -2065,7 +2065,7 @@ int uart_resume_port(struct uart_driver *drv, struct uart_port *port)
 	/*
 	 * If that's unset, use the tty termios setting.
 	 */
-	if (termios.c_cflag == 0)
+	if (termios.c_cflag == 0 && state->info.port.tty)
 		termios = *state->info.port.tty->termios;
 
 

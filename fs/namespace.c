@@ -1526,8 +1526,14 @@ static int do_remount(struct path *path, int flags, int mnt_flags,
 	if (!check_mnt(path->mnt))
 		return -EINVAL;
 
-	if (path->dentry != path->mnt->mnt_root)
-		return -EINVAL;
+	// FIXME: OLPC HACK
+	// OLPC versioned filesystem layout means that we lose the mnt_root
+	// dentry during early boot. This check prevents us from being able to
+	// remount root read-only for safe shutdown, so let's disable it.
+	// http://marc.info/?l=linux-fsdevel&m=125854272930318&w=2
+	// http://dev.laptop.org/ticket/9629
+	//if (path->dentry != path->mnt->mnt_root)
+	//	return -EINVAL;
 
 	down_write(&sb->s_umount);
 	if (flags & MS_BIND)

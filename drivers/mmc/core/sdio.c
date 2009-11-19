@@ -579,8 +579,10 @@ int mmc_attach_sdio(struct mmc_host *host, u32 ocr)
 	 */
 	for (i = 0; i < funcs; i++, card->sdio_funcs++) {
 		err = sdio_init_func(host->card, i + 1);
-		if (err)
+		if (err) {
+			printk(KERN_CRIT "sdio_init_func failed for %s with error %d\n", mmc_hostname(host), err);
 			goto remove;
+		}
 	}
 
 	mmc_release_host(host);
@@ -589,16 +591,20 @@ int mmc_attach_sdio(struct mmc_host *host, u32 ocr)
 	 * First add the card to the driver model...
 	 */
 	err = mmc_add_card(host->card);
-	if (err)
+	if (err) {
+		printk(KERN_CRIT "mmc_add_card failed for %s with error %d\n", mmc_hostname(host), err);
 		goto remove_added;
+	}
 
 	/*
 	 * ...then the SDIO functions.
 	 */
 	for (i = 0;i < funcs;i++) {
 		err = sdio_add_func(host->card->sdio_func[i]);
-		if (err)
+		if (err) {
+			printk(KERN_CRIT "sdio_add_func failed for %s with with error %d\n", mmc_hostname(host), err);
 			goto remove_added;
+		}
 	}
 
 	return 0;

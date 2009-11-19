@@ -738,11 +738,21 @@ int synaptics_init(struct psmouse *psmouse)
 	return -1;
 }
 
+int synaptics_supported(void)
+{
+	return 1;
+}
+
 #else /* CONFIG_MOUSE_PS2_SYNAPTICS */
 
 int synaptics_init(struct psmouse *psmouse)
 {
 	return -ENOSYS;
+}
+
+int synaptics_supported(void)
+{
+	return 0;
 }
 
 #endif /* CONFIG_MOUSE_PS2_SYNAPTICS */

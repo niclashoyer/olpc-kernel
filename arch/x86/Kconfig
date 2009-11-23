@@ -2069,6 +2069,13 @@ config OLPC_XO_1_5
 	---help---
 	  Add support for the OLPC XO Gen-1.5 Laptop
 
+config OLPC_XO_1_5_PM
+	tristate "OLPC XO Gen 1.5 Power Management Support"
+	default y
+	depends on OLPC_XO_1_5
+	help
+	  Add support for the OLPC XO 1.5 EC services
+	
 config OPEN_FIRMWARE
 	bool "Support for Open Firmware"
 	default y if OLPC

@@ -456,6 +456,7 @@ static int sdhci_pci_suspend (struct pci_dev *pdev, pm_message_t state)
 		ret = sdhci_suspend_host(slot->host, state);
 
 		if (ret) {
+			printk(KERN_CRIT "sdhci_pci_suspend: suspend slot %d failed, error %d\n", i, ret);
 			for (i--;i >= 0;i--)
 				sdhci_resume_host(chip->slots[i]->host);
 			return ret;

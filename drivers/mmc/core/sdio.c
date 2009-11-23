@@ -63,12 +63,16 @@ static int sdio_init_func(struct mmc_card *card, unsigned int fn)
 	func->num = fn;
 
 	ret = sdio_read_fbr(func);
-	if (ret)
+	if (ret) {
+		printk(KERN_CRIT "sdio_read_fbr failed, error %d\n", ret);
 		goto fail;
+	}
 
 	ret = sdio_read_func_cis(func);
-	if (ret)
+	if (ret) {
+		printk(KERN_CRIT "sdio_read_func_cis failed, error %d\n", ret);
 		goto fail;
+	}
 
 	card->sdio_func[fn - 1] = func;
 
@@ -421,6 +425,8 @@ static int mmc_sdio_resume(struct mmc_host *host)
 	/* Basic card reinitialization. */
 	mmc_claim_host(host);
 	err = mmc_sdio_init_card(host, host->ocr, host->card);
+	if (err)
+		printk(KERN_CRIT "mmc_sdio_resume: init card failed error %d\n", err);
 	mmc_release_host(host);
 
 	/*
@@ -438,6 +444,7 @@ static int mmc_sdio_resume(struct mmc_host *host)
 		if (func && sdio_func_present(func) && func->dev.driver) {
 			struct dev_pm_ops *pmops = func->dev.driver->pm;
 			err = pmops->resume(&func->dev);
+			printk(KERN_CRIT "mmc_sdio_resume: resume func %p failed, err %d\n", pmops->resume, err);
 		}
 	}
 
@@ -506,7 +513,8 @@ int mmc_attach_sdio(struct mmc_host *host, u32 ocr)
 	 * The number of functions on the card is encoded inside
 	 * the ocr.
 	 */
-	card->sdio_funcs = funcs = (ocr & 0x70000000) >> 28;
+	funcs = (ocr & 0x70000000) >> 28;
+	card->sdio_funcs = 0;
 
 	/*
 	 * Initialize (but don't add) all present functions.
@@ -514,9 +522,10 @@ int mmc_attach_sdio(struct mmc_host *host, u32 ocr)
 	for (i = 0;i < funcs;i++) {
 		err = sdio_init_func(host->card, i + 1);
 		if (err) {
-			printk(KERN_CRIT "sdio_init_func failed for %s with error %d\n", mmc_hostname(host), err);
+			printk(KERN_CRIT "sdio_init_func failed for %s func %d with error %d\n", mmc_hostname(host), i + 1, err);
 			goto remove;
 		}
+		card->sdio_funcs = i + 1;
 	}
 
 	mmc_release_host(host);

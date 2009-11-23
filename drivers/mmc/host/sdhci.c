@@ -1264,6 +1264,7 @@ static void sdhci_tasklet_card(unsigned long param)
 
 	spin_unlock_irqrestore(&host->lock, flags);
 
+	printk(KERN_CRIT "sdhci_tasklet_card: schedule mmc_rescan\n");
 	mmc_detect_change(host->mmc, msecs_to_jiffies(200));
 }
 

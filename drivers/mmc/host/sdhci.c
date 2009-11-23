@@ -1180,6 +1180,7 @@ static void sdhci_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
 out:
 	mmiowb();
 	spin_unlock_irqrestore(&host->lock, flags);
+	mdelay(20); // cjb
 }
 
 static int sdhci_get_ro(struct mmc_host *mmc)

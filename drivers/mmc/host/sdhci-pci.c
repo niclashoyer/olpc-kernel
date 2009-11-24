@@ -594,7 +594,6 @@ static int sdhci_pci_resume (struct pci_dev *pdev)
 			return ret;
 	}
 
-	mdelay(20); // cjb
 	return 0;
 }
 

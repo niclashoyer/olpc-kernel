@@ -783,7 +783,7 @@ static struct i2c_driver dcon_driver = {
 		.name	= "olpc_dcon",
 	},
 	.id = I2C_DRIVERID_DCON,
-	.class = I2C_CLASS_DDC,
+	.class = I2C_CLASS_DDC | I2C_CLASS_HWMON,
 	.id_table = dcon_idtable,
 	.probe = dcon_probe,
 	.remove = __devexit_p(dcon_remove),

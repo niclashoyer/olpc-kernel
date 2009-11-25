@@ -251,13 +251,9 @@ int sdio_add_func(struct sdio_func *func)
  */
 void sdio_remove_func(struct sdio_func *func)
 {
-	if (sdio_func_present(func)) {
+	if (sdio_func_present(func))
 		device_del(&func->dev);
 
-		/* only put_device if we had gained a reference through sdio_add_func()
-		 * above (which might not have even executed if we're called from
-		 * certain error paths) */
-		put_device(&func->dev);
-	}
+	put_device(&func->dev);
 }
 

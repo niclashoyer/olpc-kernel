@@ -185,4 +185,13 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 
 #endif
 
+#if defined(CONFIG_OLPC_XO_1_PM) || defined(CONFIG_OLPC_XO_1_5_PM)
+void olpc_register_battery_callback(void (*f)(unsigned long));
+void olpc_deregister_battery_callback(void);
+#else
+#define olpc_register_battery_callback(f)
+#define olpc_deregister_battery_callback()
+#endif
+
+
 #endif /* _ASM_X86_OLPC_H */

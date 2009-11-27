@@ -491,6 +491,7 @@ static int __init olpc_bat_init(void)
 	if (ret)
 		goto error_failed;
 
+	olpc_register_battery_callback(&olpc_battery_trigger_uevent);
 	goto success;
 
 error_failed:
@@ -507,6 +508,7 @@ success:
 
 static void __exit olpc_bat_exit(void)
 {
+	olpc_deregister_battery_callback();
 	device_remove_file(olpc_bat.dev, &olpc_bat_error);
 	device_remove_bin_file(olpc_bat.dev, &olpc_bat_eeprom);
 	power_supply_unregister(&olpc_bat);

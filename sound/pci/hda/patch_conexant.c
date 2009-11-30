@@ -1992,6 +1992,26 @@ static int cxt5066_hp_master_sw_put(struct snd_kcontrol *kcontrol,
 	return 1;
 }
 
+static const struct hda_input_mux cxt5066_olpc_dc_bias = {
+	.num_items = 3,
+	.items = {
+		{ "Off", PIN_IN },
+		{ "50%", PIN_VREF50 },
+		{ "80%", PIN_VREF80 },
+	},
+};
+
+static int cxt5066_set_olpc_dc_bias(struct hda_codec *codec)
+{
+	struct conexant_spec *spec = codec->spec;
+	/* Even though port F is the DC input, the bias is controlled on port B.
+	 * we also leave that port as an active input (but unselected) in DC mode
+	 * just in case that is necessary to make the bias setting take effect. */
+	return snd_hda_codec_write_cache(codec, 0x1a, 0,
+		AC_VERB_SET_PIN_WIDGET_CONTROL,
+		cxt5066_olpc_dc_bias.items[spec->dc_input_bias].index);
+}
+
 /* OLPC defers mic widget control until when capture is started because the
  * microphone LED comes on as soon as these settings are put in place. if we
  * did this before recording, it would give the false indication that recording
@@ -2007,9 +2027,6 @@ static void cxt5066_olpc_select_mic(struct hda_codec *codec)
 		/* in DC mode we ignore presence detection and just use the jack
 		 * through our special DC port */
 		const struct hda_verb enable_dc_mode[] = {
-			/* disable external mic, port B */
-			{0x1a, AC_VERB_SET_PIN_WIDGET_CONTROL, 0},
-
 			/* disble internal mic, port C */
 			{0x1b, AC_VERB_SET_PIN_WIDGET_CONTROL, 0},
 
@@ -2019,6 +2036,8 @@ static void cxt5066_olpc_select_mic(struct hda_codec *codec)
 		};
 
 		snd_hda_sequence_write(codec, enable_dc_mode);
+		/* port B input disabled (and bias set) through the following call */
+		cxt5066_set_olpc_dc_bias(codec);
 		return;
 	}
 
@@ -2148,23 +2167,6 @@ static int cxt5066_mic_boost_mux_enum_put(struct snd_kcontrol *kcontrol,
 	return 1;
 }
 
-static const struct hda_input_mux cxt5066_olpc_dc_bias = {
-	.num_items = 3,
-	.items = {
-		{ "Off", PIN_IN },
-		{ "50%", PIN_VREF50 },
-		{ "80%", PIN_VREF80 },
-	},
-};
-
-static int cxt5066_set_olpc_dc_bias(struct hda_codec *codec)
-{
-	struct conexant_spec *spec = codec->spec;
-	return snd_hda_codec_write_cache(codec, 0x1e, 0,
-		AC_VERB_SET_PIN_WIDGET_CONTROL,
-		cxt5066_olpc_dc_bias.items[spec->dc_input_bias].index);
-}
-
 static void cxt5066_enable_dc(struct hda_codec *codec)
 {
 	const struct hda_verb enable_dc_mode[] = {
@@ -2176,11 +2178,9 @@ static void cxt5066_enable_dc(struct hda_codec *codec)
 		{}
 	};
 
-	/* turn on and set selected bias */
-	cxt5066_set_olpc_dc_bias(codec);
 	/* configure as input source */
 	snd_hda_sequence_write(codec, enable_dc_mode);
-	cxt5066_olpc_select_mic(codec);
+	cxt5066_olpc_select_mic(codec); /* also sets configured bias */
 }
 
 static void cxt5066_disable_dc(struct hda_codec *codec)

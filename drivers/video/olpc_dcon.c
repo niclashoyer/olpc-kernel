@@ -51,8 +51,6 @@ struct dcon_platform_data {
 	void (*bus_stabilize_wiggle)(void);
 	void (*set_dconload)(int);
 	int (*read_status)(void);
-	void (*resume)(void);
-	void (*suspend)(void);
 };
 
 static struct dcon_platform_data *pdata;
@@ -158,7 +156,6 @@ static int dcon_hw_init(struct i2c_client *client, int is_init)
 
 
 	/* Set the scanline to interrupt on during resume */
-
 	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
 
 err:
@@ -410,27 +407,21 @@ static void dcon_source_switch(struct work_struct *work)
 
 static DECLARE_WORK(dcon_work, dcon_source_switch);
 
-static int dcon_set_source(int arg)
+static void dcon_set_source(int arg)
 {
-	if (arg != DCON_SOURCE_CPU && arg != DCON_SOURCE_DCON)
-		return -EINVAL;
-
 	if (dcon_pending == arg)
-		return 0;
+		return;
 
 	dcon_pending = arg;
+
 	if ((dcon_source != arg) && !work_pending(&dcon_work))
 		schedule_work(&dcon_work);
-
-	return 0;
 }
 
-static int dcon_set_source_sync(int arg)
+static void dcon_set_source_sync(int arg)
 {
-	int ret = dcon_set_source(arg);
-	if (!ret)
-		flush_scheduled_work();
-	return ret;
+	dcon_set_source(arg);
+	flush_scheduled_work();
 }
 
 static int dconbl_set(struct backlight_device *dev) {
@@ -710,27 +701,22 @@ static int dcon_remove(struct i2c_client *client)
 #ifdef CONFIG_PM
 static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 {
-	if (dcon_sleep_val != DCON_ACTIVE)
-		return 0;
+	if (dcon_sleep_val == DCON_ACTIVE) {
+		/* Set up the DCON to have the source */
+		dcon_set_source_sync(DCON_SOURCE_DCON);
+	}
 
-	if (pdata->suspend)
-		pdata->suspend();
-
-	/* Set up the DCON to have the source */
-	return dcon_set_source_sync(DCON_SOURCE_DCON);
+	return 0;
 }
 
 static int dcon_resume(struct i2c_client *client)
 {
-	if (dcon_sleep_val != DCON_ACTIVE)
-		return 0;
+	if (dcon_sleep_val == DCON_ACTIVE) {
+		dcon_bus_stabilize(client, 0);
+		dcon_set_source(DCON_SOURCE_CPU);
+	}
 
-	dcon_bus_stabilize(client, 0);
-
-	if (pdata->resume)
-		pdata->resume();
-
-	return dcon_set_source(DCON_SOURCE_CPU);
+	return 0;
 }
 
 #endif

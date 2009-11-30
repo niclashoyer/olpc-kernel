@@ -15,7 +15,8 @@
  * 	DCONBLANK connects to VX855_GPIO8 (not SSPICLK)  unused in driver
  *	DCONSTAT0 connects to VX855_GPI10 (not SSPISDI)
  *	DCONSTAT1 connects to VX855_GPI11 (not nSSPISS)
- *	DCONIRQ connects to VX855_nSMBALRT which maps to an SCI
+ *	DCONIRQ connects to VX855_GPIO12 (on B3.  on B2, it goes to
+ *		SMBALRT, which doesn't work.)
  *	DCONSMBDATA connects to VX855 graphics CRTSPD
  *	DCONSMBCLK connects to VX855 graphics CRTSPCLK
  */
@@ -27,54 +28,36 @@
 #define VX855_GPI_SCI_SMI 0x452  // PMIO_Rx52
 #define BIT_GPIO12 0x40
 
-static struct dcon_platform_data dcon_pdata_xo_1_5;
+/*
+  there is no support here for DCONIRQ on 1.5 boards earlier than
+  B3.  the issue is that the DCONIRQ signal on earlier boards is
+  routed to SMBALRT, which turns out to to be a level sensitive
+  interrupt.  the DCONIRQ signal is far too short (11usec) to
+  be detected reliably in that case.  including support for
+  DCONIRQ functions no better than none at all.
+*/
 
-static u_int16_t smbio_offset;
+static struct dcon_platform_data dcon_pdata_xo_1_5;
 
 static void dcon_clear_irq(void)
 {
 	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
 		// irq status will appear in PMIO_Rx50[6] (RW1C) on gpio12
 		outb(BIT_GPIO12, VX855_GPI_STATUS_CHG);
-	} else {
-		// use SMBALRT, VX855 prog. manual pg. 294 (RW1C)
-		outb(0x20, smbio_offset + 1);
 	}
 }
 
 static int dcon_was_irq(void)
 {
 	u_int8_t tmp;
+
 	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
 		// irq status will appear in PMIO_Rx50[6] on gpio12
 		tmp = inb(VX855_GPI_STATUS_CHG);
 		return !!(tmp & BIT_GPIO12);
-	} else {
-#undef DCON_IRQ_WORKS
-#ifdef DCON_IRQ_WORKS
-		// the problem is that the dconirq signal isn't
-		// latched properly by the h/w.  the pulse from
-		// the dcon lasts for 11us, which is short
-		// compared to the 33us requirement on the
-		// SMBALRT# input (p.157 of porting guide).  so
-		// the bit we want to check will be set, and then
-		// go away before we can read it.  so, we don't
-		// check.  we assume we're at the end of the
-		// interrupt chain (we're sharing with ACPI, so
-		// it's likely), and that if we're called at all,
-		// that it really was for us.
-
-		// [ final resolution:  turns out that,
-		// documentation to the contrary, the SMBALRT
-		// interrupt is level sensitive, not
-		// edge-triggered.  ]
-
-		tmp = inb(smbio_offset + 1);
-		return !!(tmp & 0x20);
-#else
-		return 1;
-#endif
 	}
+
+	return 0;
 }
 
 static int dcon_init_xo_1_5(void)
@@ -121,26 +104,7 @@ static int dcon_init_xo_1_5(void)
 		// set   PMIO_Rx52[6] to enable SCI/SMI on gpio12
 		outb(inb(VX855_GPI_SCI_SMI)|BIT_GPIO12, VX855_GPI_SCI_SMI);
 
-	} else {
-		/* Set SMBALRT to give SCI, not SMI */
-		pci_read_config_byte(pdev, 0xd2, &tmp);
-		pci_write_config_byte(pdev, 0xd2, tmp|0x08);
-
-#define VX855_CFG_SMIO_OFFSET	0xd0
-		pci_read_config_word(pdev, VX855_CFG_SMIO_OFFSET, &smbio_offset);
-		if (!smbio_offset) {
-			printk(KERN_WARNING "no assign SMIO base offset?\n");
-			return 1;
-		}
-		smbio_offset &= 0xfff0;  // low nibble not useful -- hardwired to 0x01
-
-		dcon_clear_irq();
-
-		// enable SMBALRT irq, VX855 prog. manual pg. 298
-		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-		outb(tmp|0x08, smbio_offset + 0x08);
 	}
-
 
 	/* Determine the current state of DCONLOAD, likely set by firmware */
 	if (olpc_board_at_least(olpc_board(BOARD_XO_1_5_B1))) {
@@ -213,6 +177,11 @@ static void dcon_wiggle_xo_1_5(void)
 		set_i2c_line(1, 1);
 	}
 	udelay(5);
+
+	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
+		// set   PMIO_Rx52[6] to enable SCI/SMI on gpio12
+		outb(inb(VX855_GPI_SCI_SMI)|BIT_GPIO12, VX855_GPI_SCI_SMI);
+	}
 }
 
 static void dcon_set_dconload_xo_1_5(int val)
@@ -240,55 +209,9 @@ static int dcon_read_status_xo_1_5(void)
 	return status;
 }
 
-static void dcon_resume_1_5(void) 
-{
-	u_int8_t tmp;
-	struct pci_dev *pdev;
-	
-	pdev = pci_get_device(PCI_VENDOR_ID_VIA,
-			      PCI_DEVICE_ID_VIA_VX855, NULL);
-	if (!pdev) {
-		printk(KERN_ERR "dcon_resume_1_5: cannot find VX855 PCI ID\n");
-		return;
-	}
-	// printk("dcon resuming\n");
-
-	if (TEST_B2 || olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
-		// set   PMIO_Rx52[6] to enable SCI/SMI on gpio12
-		outb(inb(VX855_GPI_SCI_SMI)|BIT_GPIO12, VX855_GPI_SCI_SMI);
-	} else {
-		/* Set SMBALRT to give SCI, not SMI */
-		pci_read_config_byte(pdev, 0xd2, &tmp);
-		pci_write_config_byte(pdev, 0xd2, tmp|0x08);
-
-		dcon_clear_irq();
-
-		// enable SMBALRT irq, VX855 prog. manual pg. 298
-		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-		outb(tmp|0x08, smbio_offset + 0x08);
-	}
-
-	pci_dev_put(pdev);
-}
-
-static void dcon_suspend_1_5(void) 
-{
-	u_int8_t tmp;
-
-	// printk("dcon suspending\n");
-	if (!TEST_B2 && !olpc_board_at_least(olpc_board(BOARD_XO_1_5_B3))) {
-		// disable SMBALRT irq, else it will wake us up 
-		tmp = inb(smbio_offset + 0x08);  // i.e., inb(0x508)
-		outb(tmp & ~0x08, smbio_offset + 0x08);
-	}
-
-}
-
 static struct dcon_platform_data dcon_pdata_xo_1_5 = {
 	.init = dcon_init_xo_1_5,
 	.bus_stabilize_wiggle = dcon_wiggle_xo_1_5,
 	.set_dconload = dcon_set_dconload_xo_1_5,
 	.read_status = dcon_read_status_xo_1_5,
-	.resume = dcon_resume_1_5,
-	.suspend = dcon_suspend_1_5,
 };

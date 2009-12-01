@@ -1183,6 +1183,8 @@ static void if_sdio_remove(struct sdio_func *func)
 static int if_sdio_suspend(struct device *dev)
 {
 	struct sdio_func *func = dev_to_sdio_func(dev);
+	int ret;
+
 	mmc_pm_flag_t flags = sdio_get_host_pm_caps(func);
 
 	printk("%s: suspend: PM flags = 0x%x\n", sdio_func_id(func), flags);
@@ -1195,8 +1197,11 @@ static int if_sdio_suspend(struct device *dev)
 	/*
 	 * FIXME: code to prepare for our becoming autonomous should go here.
 	 */
+	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
+	if (ret)
+		return ret;
 
-	return sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
+	return sdio_set_host_pm_flags(func, MMC_PM_WAKE_SDIO_IRQ);
 }
 
 static int if_sdio_resume(struct device *dev)

@@ -36,6 +36,9 @@
 #define  PCI_SLOT_INFO_SLOTS(x)		((x >> 4) & 7)
 #define  PCI_SLOT_INFO_FIRST_BAR_MASK	0x07
 
+#define PCI_PM_CONTROL_STATUS		0x84
+#define  PCI_PM_ENABLE_PME		0x100
+
 #define MAX_SLOTS			8
 
 struct sdhci_pci_chip;
@@ -510,6 +513,8 @@ static struct sdhci_ops sdhci_pci_ops = {
  *                                                                           *
 \*****************************************************************************/
 
+#define HACK_SET_WAKEUP
+
 #ifdef CONFIG_PM
 
 static int sdhci_pci_suspend (struct pci_dev *pdev, pm_message_t state)
@@ -529,6 +534,14 @@ static int sdhci_pci_suspend (struct pci_dev *pdev, pm_message_t state)
 			continue;
 
 		ret = sdhci_suspend_host(slot->host, state);
+#ifdef HACK_SET_WAKEUP
+		if (i == 1) { /* wlan slot only */
+			printk(KERN_WARNING "sdhci_reset: slot wakeups enabled\n");
+			sdhci_writeb(chip->slots[i]->host,
+				(sdhci_readb(chip->slots[i]->host, SDHCI_WAKE_UP_CONTROL)|SDHCI_WAKE_ON_INT),
+				SDHCI_WAKE_UP_CONTROL);
+		}
+#endif
 
 		if (ret) {
 			for (i--;i >= 0;i--)
@@ -559,6 +572,14 @@ static int sdhci_pci_suspend (struct pci_dev *pdev, pm_message_t state)
 		pci_set_power_state(pdev, pci_choose_state(pdev, state));
 	}
 
+#ifdef HACK_SET_WAKEUP
+	{
+		u32 scratch;
+		pci_read_config_dword(pdev, PCI_PM_CONTROL_STATUS, &scratch);
+		pci_write_config_dword(pdev, PCI_PM_CONTROL_STATUS, scratch|PCI_PM_ENABLE_PME);
+		printk(KERN_WARNING "sdhci_pci_probe: Enable PME set to 0x%x\n", scratch|PCI_PM_ENABLE_PME);
+	}
+#endif
 	return 0;
 }
 
@@ -592,7 +613,21 @@ static int sdhci_pci_resume (struct pci_dev *pdev)
 		ret = sdhci_resume_host(slot->host);
 		if (ret)
 			return ret;
+#ifdef HACK_SET_WAKEUP
+		if (i == 1) { /* wlan slot only */
+			printk(KERN_WARNING "sdhci_reset: wlan w/u control is 0x%x\n",
+				sdhci_readb(chip->slots[i]->host, SDHCI_WAKE_UP_CONTROL));
+		}
+#endif
 	}
+
+#ifdef HACK_SET_WAKEUP
+	{
+		u32 scratch;
+		pci_read_config_dword(pdev, PCI_PM_CONTROL_STATUS, &scratch);
+		printk(KERN_WARNING "sdhci_pci_probe: Enable PME is 0x%x\n", scratch);
+	}
+#endif
 
 	return 0;
 }

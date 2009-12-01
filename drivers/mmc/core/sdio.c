@@ -212,6 +212,10 @@ static int sdio_disable_wide(struct mmc_card *card)
 	ctrl &= ~SDIO_BUS_WIDTH_4BIT;
 	ctrl |= SDIO_BUS_ASYNC_INT;
 
+	/* from Bing Zhao, at Marvell:  "For SD8686, the bit5
+	 * (async_int_mode) must be set as long as 1-bit mode is used." */
+	ctrl |= 0x20;	/* bit5=1 async_int_mode */
+
 	ret = mmc_io_rw_direct(card, 1, 0, SDIO_CCCR_IF, ctrl, NULL);
 	if (ret)
 		return ret;

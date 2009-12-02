@@ -137,6 +137,7 @@ struct viafb_par {
 	unsigned int memsize;	/*size of fbmem */
 	u32 fbmem_free;		/* Free FB memory */
 	u32 fbmem_used;		/* Use FB memory size */
+	u32 camera_memory;	/* FB memory for camera frames */
 	u32 iga_path;
 
 	struct viafb_shared *shared;

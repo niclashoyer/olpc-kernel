@@ -506,7 +506,12 @@ static struct viafb_subdev_info {
 	},
 	{
 		.name = "viafb-i2c",
-	}
+	},
+#if defined(CONFIG_FB_VIA_CAMERA) || defined(CONFIG_FB_VIA_CAMERA_MODULE)
+	{
+		.name = "viafb-camera",
+	},
+#endif
 };
 #define N_SUBDEVS ARRAY_SIZE(viafb_subdevs)
 
@@ -625,7 +630,6 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	ret = pci_enable_device(pdev);
 	if (ret)
 		return ret;
-	viafb_pci_dev = pdev;
 #ifdef CONFIG_PM
 	INIT_LIST_HEAD(&viafb_pm_hooks);
 #endif
@@ -642,19 +646,19 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	if (ret)
 		goto out_disable;
 	/*
-	 * Set up interrupts and create our subdevices.  Continue even if
-	 * some things fail.
-	 */
-	viafb_int_init();
-	viafb_dma_users = 0;
-	via_setup_subdevs(&global_dev);
-	/*
 	 * Set up the frame buffer device first; there is still
 	 * a bunch of "core" stuff done there.
 	 */
 	ret = via_fb_pci_probe(&global_dev);
 	if (ret)
 		goto out_subdevs;
+
+	/*
+	 * Set up a platform device for the camera DMA controller.  Eventually
+	 * the other subdevices should be done this way too.
+	 */
+	viafb_int_init();
+	via_setup_subdevs(&global_dev);
 	return 0;
 
 out_subdevs:

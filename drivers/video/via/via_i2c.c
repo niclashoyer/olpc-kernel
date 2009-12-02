@@ -267,3 +267,15 @@ void viafb_i2c_exit(void)
 {
 	platform_driver_unregister(&via_i2c_driver);
 }
+
+/*
+ * A hack of sorts: the video driver needs to look up a specific
+ * adapter for subdev creation.
+ */
+struct i2c_adapter *viafb_find_adapter(enum viafb_i2c_adap which)
+{
+	struct via_i2c_stuff *stuff = &via_i2c_par[which];
+
+	return &stuff->adapter;
+}
+EXPORT_SYMBOL_GPL(viafb_find_adapter);

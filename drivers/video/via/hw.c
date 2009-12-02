@@ -547,17 +547,35 @@ static void device_on(void);
 static void enable_second_display_channel(void);
 static void disable_second_display_channel(void);
 
+/*
+ * These functions are a bit screwy - who thought of reversing the
+ * order of index and io_port between read and write??  They should
+ * probably be made inlines at some point.
+ */
 void viafb_write_reg(u8 index, u16 io_port, u8 data)
 {
+	unsigned long flags;
+
+	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
 	outb(index, io_port);
 	outb(data, io_port + 1);
+	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	/*DEBUG_MSG(KERN_INFO "\nIndex=%2d Value=%2d", index, data); */
 }
+EXPORT_SYMBOL_GPL(viafb_write_reg);
+
 u8 viafb_read_reg(int io_port, u8 index)
 {
+	unsigned long flags;
+	u8 ret;
+
+	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
 	outb(index, io_port);
-	return inb(io_port + 1);
+	ret = inb(io_port + 1);
+	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
+	return ret;
 }
+EXPORT_SYMBOL_GPL(viafb_read_reg);
 
 void viafb_lock_crt(void)
 {
@@ -573,12 +591,16 @@ void viafb_unlock_crt(void)
 void viafb_write_reg_mask(u8 index, int io_port, u8 data, u8 mask)
 {
 	u8 tmp;
+	unsigned long flags;
 
+	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
 	outb(index, io_port);
 	tmp = inb(io_port + 1);
 	outb((data & mask) | (tmp & (~mask)), io_port + 1);
+	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	/*DEBUG_MSG(KERN_INFO "\nIndex=%2d Value=%2d", index, tmp); */
 }
+EXPORT_SYMBOL_GPL(viafb_write_reg_mask);
 
 void write_dac_reg(u8 index, u8 r, u8 g, u8 b)
 {

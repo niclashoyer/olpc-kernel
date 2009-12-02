@@ -53,10 +53,6 @@ static void viafb_reserve_cam_memory(void)
 	viaparinfo->fbmem_free -= viafb_camera_reserved_memory;
 	viaparinfo->fbmem_used += viafb_camera_reserved_memory;
 	viaparinfo->camera_memory = viaparinfo->fbmem_free;
-	printk(KERN_ERR "Reserved %d bytes camera memory at %p (%p)\n",
-			viafb_camera_reserved_memory,
-			viaparinfo->camera_memory,
-			viaparinfo->camera_memory + viafbinfo->screen_base);
 }
 #else
 static inline void viafb_reserve_cam_memory(void) { /* Yawn */ }

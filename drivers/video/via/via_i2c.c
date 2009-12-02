@@ -212,3 +212,15 @@ void viafb_delete_i2c_busses(void)
 			i2c_del_adapter(&i2c_stuff->adapter);
 	}
 }
+
+/*
+ * A hack of sorts: the video driver needs to look up a specific
+ * adapter for subdev creation.
+ */
+struct i2c_adapter *viafb_find_adapter(enum viafb_i2c_adap which)
+{
+	struct via_i2c_stuff *stuff = &via_i2c_par[which];
+
+	return &stuff->adapter;
+}
+EXPORT_SYMBOL_GPL(viafb_find_adapter);

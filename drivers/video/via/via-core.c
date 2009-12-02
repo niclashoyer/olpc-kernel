@@ -24,6 +24,30 @@ static struct via_port_cfg adap_configs[] = {
 	{ 0, 0, 0, 0 }
 };
 
+/*
+ * Camera controller setup and teardown.
+ */
+static struct platform_device *via_cam_pdev;
+static int via_setup_camera(struct pci_dev *pcidev)
+{
+	int ret;
+
+	via_cam_pdev = platform_device_alloc("viafb-camera", -1);
+	if (!via_cam_pdev) {
+		dev_err(&pcidev->dev, "Unable to allocate camera pdev\n");
+		return -ENOMEM;
+	}
+	via_cam_pdev->dev.parent = &pcidev->dev;
+	via_cam_pdev->dev.platform_data = pcidev;
+	ret = platform_device_add(via_cam_pdev);
+	if (ret) {
+		dev_err(&pcidev->dev, "Unable to add camera pdev\n");
+		platform_device_put(via_cam_pdev);
+		via_cam_pdev = NULL;
+	}
+	return ret;
+}
+
 
 static int __devinit via_pci_probe(struct pci_dev *pdev,
 		const struct pci_device_id *ent)
@@ -53,6 +77,11 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	 * the framebuffer might be useful even without GPIO ports.
 	 */
 	ret = viafb_create_gpios(adap_configs);
+	/*
+	 * Set up a platform device for the camera DMA controller.  Eventually
+	 * the other subdevices should be done this way too.
+	 */
+	ret = via_setup_camera(pdev);  /* Ignore result */
 	return 0;
 }
 

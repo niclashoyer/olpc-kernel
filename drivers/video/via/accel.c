@@ -42,6 +42,27 @@ static u_int8_t via_m1_eng_reg[] = {
 	[VIA_REG_MONOPAT1]	= VIA_REG_MONOPAT1_M1,
 };
 
+#if defined(CONFIG_FB_VIA_CAMERA) || defined(CONFIG_FB_VIA_CAMERA_MODULE)
+/*
+ * The viafb camera port can only grab data into
+ * framebuffer memory, so we must set some aside
+ * if the camera has been configured in.
+ */
+static void viafb_reserve_cam_memory(void)
+{
+	viaparinfo->fbmem_free -= viafb_camera_reserved_memory;
+	viaparinfo->fbmem_used += viafb_camera_reserved_memory;
+	viaparinfo->camera_memory = viaparinfo->fbmem_free;
+	printk(KERN_ERR "Reserved %d bytes camera memory at %p (%p)\n",
+			viafb_camera_reserved_memory,
+			viaparinfo->camera_memory,
+			viaparinfo->camera_memory + viafbinfo->screen_base);
+}
+#else
+static inline void viafb_reserve_cam_memory(void) { /* Yawn */ }
+#endif /* CONFIG_FB_VIA_CAMERA */
+
+
 void viafb_2d_writel(u_int32_t val, u_int32_t reg)
 {
 	if (viaparinfo->chip_info->twod_engine == VIA_2D_ENG_M1 &&
@@ -51,6 +72,10 @@ void viafb_2d_writel(u_int32_t val, u_int32_t reg)
 	writel(val, viaparinfo->io_virt + reg);
 }
 
+/*
+ * This driver really needs a proper memory allocator;
+ * for now, it just sets aside pieces (from the top) at init time.
+ */
 void viafb_init_accel(void)
 {
 	viaparinfo->fbmem_free -= CURSOR_SIZE;
@@ -61,7 +86,10 @@ void viafb_init_accel(void)
 	viaparinfo->fbmem_free -= (CURSOR_SIZE + VQ_SIZE);
 	viaparinfo->VQ_start = viaparinfo->fbmem_free;
 	viaparinfo->VQ_end = viaparinfo->VQ_start + VQ_SIZE - 1;
-	viaparinfo->fbmem_used += (CURSOR_SIZE + VQ_SIZE); }
+	viaparinfo->fbmem_used += (CURSOR_SIZE + VQ_SIZE);
+
+	viafb_reserve_cam_memory();
+}
 
 void viafb_init_2d_engine(void)
 {

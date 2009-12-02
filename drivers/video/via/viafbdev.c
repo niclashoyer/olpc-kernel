@@ -2532,6 +2532,9 @@ static int __init viafb_setup(char *options)
 			viafb_lcd_port = kstrdup(this_opt + 15, GFP_KERNEL);
 		else if (!strncmp(this_opt, "viafb_dvi_port=", 15))
 			viafb_dvi_port = kstrdup(this_opt + 15, GFP_KERNEL);
+		else if (!strncmp(this_opt, "viafb_camera_reserved_memory", 28))
+			strict_strtoul(this_opt + 28, 0,
+					&viafb_camera_reserved_memory);
 	}
 	return 0;
 }
@@ -2656,6 +2659,10 @@ MODULE_PARM_DESC(viafb_lcd_port, "Specify LCD output port.");
 
 module_param(viafb_dvi_port, charp, S_IRUSR);
 MODULE_PARM_DESC(viafb_dvi_port, "Specify DVI output port.");
+
+module_param(viafb_camera_reserved_memory, int, S_IRUSR);
+MODULE_PARM_DESC(viafb_camera_reserved_memory,
+		"Framebuffer memory reserved for camera use");
 
 MODULE_LICENSE("GPL");
 #endif

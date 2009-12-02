@@ -84,5 +84,12 @@ extern struct fb_cursor viacursor;
 extern unsigned int viafb_second_xres;
 extern unsigned int viafb_second_yres;
 extern int viafb_lcd_panel_id;
+extern unsigned long viafb_camera_reserved_memory;
+
+/*
+ * Useful stuff that probably belongs somewhere global.
+ */
+#define VGA_WIDTH	640
+#define VGA_HEIGHT	480
 
 #endif /* __GLOBAL_H__ */

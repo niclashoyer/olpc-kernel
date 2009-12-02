@@ -59,3 +59,10 @@ struct fb_info *viafbinfo1;
 struct viafb_par *viaparinfo;
 EXPORT_SYMBOL_GPL(viaparinfo);
 struct viafb_par *viaparinfo1;
+
+/*
+ * Framebuffer memory reserved for camera operation
+ * Three VGA frames, 16 bits deep.
+ */
+unsigned long viafb_camera_reserved_memory = VGA_HEIGHT*VGA_WIDTH*2*3;
+EXPORT_SYMBOL_GPL(viafb_camera_reserved_memory);

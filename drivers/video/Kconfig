@@ -1506,6 +1506,16 @@ config FB_VIA
 
 	  To compile this driver as a module, choose M here: the
 	  module will be called viafb.
+
+config FB_VIA_CAMERA
+	tristate "VIA Chrome9 camera controller support"
+	depends on FB_VIA
+	select VIDEOBUF_DMA_CONTIG
+	help
+	   Driver support for the integrated camera controller in VIA
+	   Chrome9 chipsets.  Currently only tested on OLPC xo-1.5 systems 
+	   with ov7670 sensors.
+
 config FB_NEOMAGIC
 	tristate "NeoMagic display support"
 	depends on FB && PCI

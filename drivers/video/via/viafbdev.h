@@ -125,6 +125,7 @@ struct viafb_par {
 	u32 cursor_start;	/* Cursor Start Address */
 	u32 VQ_start;		/* Virtual Queue Start Address */
 	u32 VQ_end;		/* Virtual Queue End Address */
+	u32 camera_memory;	/* FB memory for camera frames */
 	u32 iga_path;
 	struct proc_dir_entry *proc_entry;	/*viafb proc entry */
 	u8 duoview;		/*Is working in duoview mode? */

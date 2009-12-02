@@ -10,6 +10,7 @@
 #include <linux/module.h>
 #include <linux/platform_device.h>
 #include "global.h"  	/* Includes everything under the sun */
+#include "via-gpio.h"
 
 /*
  * The default port config.
@@ -47,11 +48,17 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 		via_fb_pci_remove(pdev);
 		return ret;
 	}
+	/*
+	 * Create the GPIOs.  We continue whether or not this succeeds;
+	 * the framebuffer might be useful even without GPIO ports.
+	 */
+	ret = viafb_create_gpios(adap_configs);
 	return 0;
 }
 
 static void __devexit via_pci_remove(struct pci_dev *pdev)
 {
+	viafb_destroy_gpios();
 	viafb_delete_i2c_busses();
 	via_fb_pci_remove(pdev);
 	pci_disable_device(pdev);

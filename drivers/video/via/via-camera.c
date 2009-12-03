@@ -1120,13 +1120,28 @@ static int viacam_dqbuf(struct file *filp, void *priv, struct v4l2_buffer *buf)
 static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 {
 	struct via_camera *cam = priv;
-	int ret;
+	int ret = 0;
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
-	ret = videobuf_streamon(&cam->vb_queue);
-	if (! ret)
-		viacam_start_engine(cam);
+	/*
+	 * Configure things if need be.
+	 */
+	if (test_bit(CF_CONFIG_NEEDED, &cam->flags)) {
+		mutex_lock(&cam->lock);
+		ret = viacam_configure_sensor(cam);
+		if (! ret)
+			ret = viacam_config_controller(cam);
+		mutex_unlock(&cam->lock);
+	}
+	/*
+	 * Fire things up.
+	 */
+	if (! ret) {
+		ret = videobuf_streamon(&cam->vb_queue);
+		if (! ret)
+			viacam_start_engine(cam);
+	}
 	return ret;
 }
 

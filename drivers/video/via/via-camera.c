@@ -564,7 +564,6 @@ static void viacam_set_scale(struct via_camera *cam)
 		sf = (1024*cam->user_format.height)/VGA_HEIGHT;
 		avscale |= VCR_AVS_VEN | (sf << 16);
 	}
-	cam_err(cam, "Scale factor is %x\n", avscale);
 	viacam_write_reg(cam, VCR_AVSCALE, avscale);
 }
 			
@@ -748,7 +747,6 @@ static int viacam_open(struct file *filp)
 {
 	struct via_camera *cam = video_drvdata(filp);
 
-	cam_err(cam, "Open.\n");
 	filp->private_data = cam;
 	/*
 	 * Note the new user.  If this is the first one, we'll also
@@ -1078,7 +1076,6 @@ static int viacam_querycap(struct file *filp, void *priv,
 {
 	struct via_camera *cam = priv;
 
-	cam_err(cam, "Querycap\n");
 	strcpy(cap->driver, "via-camera");
 	strcpy(cap->card, "via-camera");
 	cap->version = 1;

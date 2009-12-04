@@ -1,5 +1,6 @@
-/* olpc-pm.c
- * (c) 2006 Red Hat, Inc.
+/* olpc-pm-1.5.c
+ * (c) 2009 One Laptop per Child
+ * based on olpc-pm.c, (c) 2006 Red Hat, Inc.
  * Portions also copyright 2006 Advanced Micro Devices, Inc.
  * GPLv2
  */
@@ -27,6 +28,9 @@
 
 #undef PREFIX
 #define PREFIX				"olpc-pm-1.5: "
+
+// save a reference to the pci dev, to save time on resume
+struct pci_dev *olpc_pm_pdev;
 
 struct olpc_pm {
 	acpi_handle handle;
@@ -108,7 +112,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 		if (propagate_events)
 			printk(KERN_DEBUG PREFIX "SCI 0x%x received\n", data);
 
-		if (wakeup_source && !strcmp(wakeup_source, "sci")) {
+		if (wakeup_source && !strcmp(wakeup_source, "ec")) {
 
 			switch (data) {
 			case EC_SCI_SRC_EMPTY: // 0
@@ -125,12 +129,6 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				break;
 			case EC_SCI_SRC_BATERR:
 				wakeup_source = "battery error";
-				break;
-			case EC_SCI_SRC_EBOOK:
-				wakeup_source = "ebook";
-				break;
-			case EC_SCI_SRC_WLAN:
-				wakeup_source = "wlan packet";
 				break;
 			case EC_SCI_SRC_ACPWR:
 				wakeup_source = "ac power";
@@ -188,6 +186,94 @@ static void process_sci_queue(struct work_struct *propagate_events)
 
 static DECLARE_WORK(sci_work, process_sci_queue);
 
+
+
+#define PCI_SDHCI_PM_CONTROL_STATUS	0x84
+#define  PCI_SDHCI_PM_PME_STATUS	(1 << 15)
+#define  PCI_SDHCI_PM_PME_ENABLE	(1 <<  8)
+
+#define VX855_PMIO_GP_STATUS		0x420
+#define VX855_PMIO_GP_RESUME_ENABLE	0x422
+#define  VX855_PMIO_GP_EC       	(1 <<  1)
+#define  VX855_PMIO_GP_EBOOK    	(1 << 10)
+#define  VX855_PMIO_GP_LID      	(1 << 11)
+#define  VX855_PMIO_GP_USB      	(1 << 14)
+
+#define VX855_PMIO_PM_STATUS		0x400
+#define VX855_PMIO_PM_RESUME_ENABLE	0x402
+#define  VX855_PMIO_PM_RTC      	(1 << 10)
+#define  VX855_PMIO_PM_PWR_BTN  	(1 <<  8)
+
+
+/* determine wakeup reason.  examine the pertinent bits right
+ * after wakeup, so we can record why it occurred.
+ */
+static void olpc_pm_wakeup_discover(int wakeup)
+{
+	u32 scratch;
+	unsigned short enabled, status;
+
+	if (!wakeup) {
+		// suspending
+		wakeup_source = NULL;
+		return;
+	}
+
+	// look at wlan, rtc, lid, ebook, and ec sources, then
+	//  subdivide the possible ec sources
+	
+	if (!olpc_pm_pdev)
+		return;
+
+	// WLAN, on sdhci slot 0
+	pci_read_config_dword(olpc_pm_pdev,
+		PCI_SDHCI_PM_CONTROL_STATUS, &scratch);
+	status = (scratch & PCI_SDHCI_PM_PME_STATUS);
+	enabled = (scratch & PCI_SDHCI_PM_PME_ENABLE);
+
+	if (status && enabled ) {
+		if (!wakeup_source)
+			wakeup_source = "wlan packet";
+	}
+
+	// PM1-based devices
+	enabled = inw(VX855_PMIO_PM_RESUME_ENABLE);
+	status = inw(VX855_PMIO_PM_STATUS);
+
+	if (status & enabled & VX855_PMIO_PM_RTC) {
+		if (!wakeup_source)
+			wakeup_source = "rtc alarm";
+	}
+	if (status & enabled & VX855_PMIO_PM_PWR_BTN) {
+		if (!wakeup_source)
+			wakeup_source = "power button";
+	}
+
+	// GPE-based devices
+	enabled = inw(VX855_PMIO_GP_RESUME_ENABLE);
+	status = inw(VX855_PMIO_GP_STATUS);
+
+	if (status & enabled & VX855_PMIO_GP_EC) {
+		if (!wakeup_source)
+			wakeup_source = "ec";
+		schedule_work(&sci_work);
+	}
+	if (status & enabled & VX855_PMIO_GP_EBOOK) {
+		if (!wakeup_source)
+			wakeup_source = "ebook";
+	}
+	if (status & enabled & VX855_PMIO_GP_LID) {
+		if (!wakeup_source)
+			wakeup_source = "lid";
+	}
+
+	if (!wakeup_source) {
+		wakeup_source = "undetermined";
+	}
+
+	printk(KERN_INFO PREFIX "wakeup_source is '%s'\n", wakeup_source);
+}
+
 void olpc_register_battery_callback(void (*f)(unsigned long))
 {
 	spin_lock(&battery_callback_lock);
@@ -208,9 +294,6 @@ EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 
 static u32 olpc_pm_gpe_handler(void *data)
 {
-
-	if (!wakeup_source)
-		wakeup_source = "sci";
 
 	schedule_work(&sci_work);
 
@@ -680,6 +763,8 @@ static struct acpi_driver olpc_pm_driver = {
 	},
 };
 
+void acpi_register_wakeup_examine_callback(void (*f)(int));
+
 static int olpc_pm_init(void)
 {
 	int ret;
@@ -703,11 +788,18 @@ static int olpc_pm_init(void)
 #endif
 	init_acpwr_state();
 
+	acpi_register_wakeup_examine_callback(olpc_pm_wakeup_discover);
+
 	/* Enable wakeup from all events */
 	olpc_ec_mask_set(EC_SCI_SRC_ALL);
 
 	sysfs_create_group(power_kobj, &olpc_attrs);
 	sysfs_create_group(power_kobj, &olpc_wakeup_event_attrs);
+
+	olpc_pm_pdev = pci_get_device(PCI_VENDOR_ID_VIA, 0x95d0, NULL);
+	if (!olpc_pm_pdev) {
+		printk(KERN_ERR "olpc_pm_init: can't find VX855 PCI ID\n");
+	}
 
     	printk(KERN_INFO PREFIX "EC manager initialized\n");
 

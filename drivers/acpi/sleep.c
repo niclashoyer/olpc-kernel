@@ -211,6 +211,29 @@ static int acpi_suspend_begin(suspend_state_t pm_state)
 	return error;
 }
 
+#if defined(CONFIG_OLPC_XO_1_5)
+
+static void (*wakeup_examine_callback)(int);
+static DEFINE_SPINLOCK(wakeup_examine_callback_lock);
+
+void acpi_register_wakeup_examine_callback(void (*f)(int))
+{
+	spin_lock(&wakeup_examine_callback_lock);
+	wakeup_examine_callback = f;
+	spin_unlock(&wakeup_examine_callback_lock);
+}
+EXPORT_SYMBOL_GPL(acpi_register_wakeup_examine_callback);
+
+void acpi_deregister_wakeup_examine_callback(void)
+{
+	spin_lock(&wakeup_examine_callback_lock);
+	wakeup_examine_callback = NULL;
+	spin_unlock(&wakeup_examine_callback_lock);
+}
+EXPORT_SYMBOL_GPL(acpi_deregister_wakeup_examine_callback);
+
+#endif
+
 /**
  *	acpi_suspend_enter - Actually enter a sleep state.
  *	@pm_state: ignored
@@ -224,6 +247,9 @@ static int acpi_suspend_enter(suspend_state_t pm_state)
 	acpi_status status = AE_OK;
 	unsigned long flags = 0;
 	u32 acpi_state = acpi_target_sleep_state;
+#ifdef CONFIG_OLPC_XO_1_5
+	void (*we_cbk)(int);
+#endif
 
 	ACPI_FLUSH_CPU_CACHE();
 
@@ -237,6 +263,14 @@ static int acpi_suspend_enter(suspend_state_t pm_state)
 
 	local_irq_save(flags);
 	acpi_enable_wakeup_device(acpi_state);
+
+#ifdef CONFIG_OLPC_XO_1_5
+	spin_lock(&wakeup_examine_callback_lock);
+	we_cbk = wakeup_examine_callback;
+	spin_unlock(&wakeup_examine_callback_lock);
+	we_cbk(0);
+#endif
+
 	switch (acpi_state) {
 	case ACPI_STATE_S1:
 		barrier();
@@ -247,6 +281,13 @@ static int acpi_suspend_enter(suspend_state_t pm_state)
 		do_suspend_lowlevel();
 		break;
 	}
+
+#ifdef CONFIG_OLPC_XO_1_5
+	spin_lock(&wakeup_examine_callback_lock);
+	we_cbk = wakeup_examine_callback;
+	spin_unlock(&wakeup_examine_callback_lock);
+	we_cbk(1);
+#endif
 
 	/* If ACPI is not enabled by the BIOS, we need to enable it here. */
 	if (set_sci_en_on_resume)

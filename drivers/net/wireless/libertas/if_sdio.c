@@ -1184,6 +1184,7 @@ static int if_sdio_suspend(struct device *dev)
 {
 	struct sdio_func *func = dev_to_sdio_func(dev);
 	int ret;
+	struct if_sdio_card *card = sdio_get_drvdata(func);
 
 	mmc_pm_flag_t flags = sdio_get_host_pm_caps(func);
 
@@ -1201,18 +1202,24 @@ static int if_sdio_suspend(struct device *dev)
 	if (ret)
 		return ret;
 
+	ret = lbs_suspend(card->priv);
+	if (ret)
+		return ret;
+
 	return sdio_set_host_pm_flags(func, MMC_PM_WAKE_SDIO_IRQ);
 }
 
 static int if_sdio_resume(struct device *dev)
 {
 	struct sdio_func *func = dev_to_sdio_func(dev);
+	struct if_sdio_card *card = sdio_get_drvdata(func);
 
 	printk("%s: resume: we're back\n", sdio_func_id(func));
 
 	/*
 	 * FIXME: code for going back to normal operation should go here.
 	 */
+	lbs_resume(card->priv);
 
 	return 0;
 }

@@ -319,10 +319,6 @@ struct lbs_private {
 	/**	MISCELLANEOUS */
 	struct lbs_offset_value offsetvalue;
 
- 	/* Host sleep*/
- 	int is_host_sleep_configured;
- 	wait_queue_head_t host_sleep_q;
-
 	u32 monitormode;
 	u8 fw_ready;
 };

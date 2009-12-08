@@ -944,7 +944,6 @@ static int lbs_suspend_callback(struct lbs_private *priv, unsigned long dummy,
 		netif_device_detach(priv->mesh_dev);
 
 	priv->fw_ready = 0;
-	wake_up_interruptible(&priv->host_sleep_q);
 	lbs_deb_leave(LBS_DEB_FW);
 	return 0;
 }
@@ -962,48 +961,33 @@ int lbs_suspend(struct lbs_private *priv)
 	}
 
 	memset(&cmd, 0, sizeof(cmd));
-	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,
-						(struct wol_config *)NULL);
-	if (ret) {
-		lbs_pr_info("Host sleep configuration failed: %d\n", ret);
-		return ret;
-	}
-	if (priv->psstate == PS_STATE_FULL_POWER) {
-		ret = __lbs_cmd(priv, CMD_802_11_HOST_SLEEP_ACTIVATE, &cmd,
-				sizeof(cmd), lbs_suspend_callback, 0);
-		if (ret)
-			lbs_pr_info("HOST_SLEEP_ACTIVATE failed: %d\n", ret);
-	}
 
-	if (!wait_event_interruptible_timeout(priv->host_sleep_q,
-				0, (10 * HZ))) {
-		lbs_pr_err("host_sleep_q: timer expired\n");
-		ret = -1;
-	}
+	ret = __lbs_cmd(priv, CMD_802_11_HOST_SLEEP_ACTIVATE, &cmd,
+			sizeof(cmd), lbs_suspend_callback, 0);
+	if (ret)
+		lbs_pr_info("HOST_SLEEP_ACTIVATE failed: %d\n", ret);
 
 	lbs_deb_leave_args(LBS_DEB_FW, "ret %d", ret);
 	return ret;
 }
 EXPORT_SYMBOL_GPL(lbs_suspend);
 
-int lbs_resume(struct lbs_private *priv)
+void lbs_resume(struct lbs_private *priv)
 {
-	int ret;
-
 	lbs_deb_enter(LBS_DEB_FW);
 
 	priv->fw_ready = 1;
-	priv->wol_criteria |= EHS_REMOVE_WAKEUP;
 
-	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,
-					(struct wol_config *)NULL);
+	/* Firmware doesn't seem to give us RX packets any more
+	   until we send it some command. Might as well update */
+	lbs_prepare_and_send_command(priv, CMD_802_11_RSSI, 0,
+				     0, 0, NULL);
 
 	netif_device_attach(priv->dev);
 	if (priv->mesh_dev)
 		netif_device_attach(priv->mesh_dev);
 
-	lbs_deb_leave_args(LBS_DEB_FW, "ret %d", ret);
-	return ret;
+	lbs_deb_leave(LBS_DEB_FW);
 }
 EXPORT_SYMBOL_GPL(lbs_resume);
 
@@ -1115,9 +1099,6 @@ static int lbs_init_adapter(struct lbs_private *priv)
 	priv->capability = WLAN_CAPABILITY_SHORT_PREAMBLE;
 	priv->psmode = LBS802_11POWERMODECAM;
 	priv->psstate = PS_STATE_FULL_POWER;
-
- 	priv->is_host_sleep_configured = 0;
- 	init_waitqueue_head(&priv->host_sleep_q);
 
 	mutex_init(&priv->lock);
 
@@ -1243,7 +1224,6 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 
 	priv->wol_criteria = 0xffffffff;
 	priv->wol_gpio = 0xff;
-	priv->wol_gap = 20;
 
 	goto done;
 
@@ -1290,9 +1270,6 @@ void lbs_remove_card(struct lbs_private *priv)
 	memset(wrqu.ap_addr.sa_data, 0xaa, ETH_ALEN);
 	wrqu.ap_addr.sa_family = ARPHRD_ETHER;
 	wireless_send_event(priv->dev, SIOCGIWAP, &wrqu, NULL);
-
-	priv->is_host_sleep_configured = 0;
-	wake_up_interruptible(&priv->host_sleep_q);
 
 	/* Stop the thread servicing the interrupts */
 	priv->surpriseremoved = 1;

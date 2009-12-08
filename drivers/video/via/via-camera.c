@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/device.h>
+#include <linux/list.h>
 #include <linux/pci.h>
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
@@ -564,7 +565,6 @@ static void viacam_set_scale(struct via_camera *cam)
 		sf = (1024*cam->user_format.height)/VGA_HEIGHT;
 		avscale |= VCR_AVS_VEN | (sf << 16);
 	}
-	cam_err(cam, "Scale factor is %x\n", avscale);
 	viacam_write_reg(cam, VCR_AVSCALE, avscale);
 }
 			
@@ -748,7 +748,6 @@ static int viacam_open(struct file *filp)
 {
 	struct via_camera *cam = video_drvdata(filp);
 
-	cam_err(cam, "Open.\n");
 	filp->private_data = cam;
 	/*
 	 * Note the new user.  If this is the first one, we'll also
@@ -1078,7 +1077,6 @@ static int viacam_querycap(struct file *filp, void *priv,
 {
 	struct via_camera *cam = priv;
 
-	cam_err(cam, "Querycap\n");
 	strcpy(cap->driver, "via-camera");
 	strcpy(cap->card, "via-camera");
 	cap->version = 1;
@@ -1196,6 +1194,66 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 };
 
 /*----------------------------------------------------------------------------*/
+
+/*
+ * Power management.
+ */
+#ifdef CONFIG_PM
+
+static int viacam_suspend(void *priv)
+{
+	struct via_camera *cam = priv;
+
+	if (cam->opstate != S_IDLE) 
+		viacam_stop_engine(cam);
+	return 0;
+}
+
+static int viacam_resume(void *priv)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	/*
+	 * Get back to a reasonable operating state.
+	 */
+	viafb_write_reg_mask(0x78, VIASR, 0, 0x80);
+	viafb_write_reg_mask(0x1e, VIASR, 0xc0, 0xc0);
+	ret = via_sensor_power_setup(cam);
+	if (ret) {
+		cam_err(cam, "Resume power setup failed.\n");
+		return ret;
+	}
+	viacam_int_disable(cam);
+	set_bit(CF_CONFIG_NEEDED, &cam->flags);
+	/*
+	 * If the camera was open, power it up.
+	 */
+	if (cam->users > 0)
+		via_sensor_power_up(cam);
+	/*
+	 * If it was operating, try to restart it.
+	 */
+	if (cam->opstate != S_IDLE) {
+		mutex_lock(&cam->lock);
+		ret = viacam_configure_sensor(cam);
+		if (! ret)
+			ret = viacam_config_controller(cam);
+		mutex_unlock(&cam->lock);
+		if (! ret)
+			viacam_start_engine(cam);
+	}
+
+	return ret;
+}
+
+static struct viafb_pm_hooks viacam_pm_hooks = {
+	.suspend = viacam_suspend,
+	.resume = viacam_resume
+};
+
+#endif CONFIG_PM
+
 /*
  * Setup stuff.
  */
@@ -1322,6 +1380,14 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	if (ret)
 		goto out_irq;
 	video_set_drvdata(&cam->vdev, cam);
+
+#ifdef CONFIG_PM
+	/*
+	 * Hook into PM events
+	 */
+	viacam_pm_hooks.private = cam;
+	viafb_pm_register(&viacam_pm_hooks);
+#endif
 
 	/* Power the sensor down until somebody opens the device */
 	via_sensor_power_down(cam);

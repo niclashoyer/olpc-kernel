@@ -1128,7 +1128,6 @@ static int if_sdio_suspend(struct device *dev)
 	struct if_sdio_card *card = sdio_get_drvdata(func);
 
 	mmc_pm_flag_t flags = sdio_get_host_pm_caps(func);
-	struct if_sdio_card *card;
 
 	printk("%s: suspend: PM flags = 0x%x\n", sdio_func_id(func), flags);
 	if (!(flags & MMC_PM_KEEP_POWER)) {

@@ -2040,46 +2040,28 @@ static void viafb_remove_proc(struct proc_dir_entry *viafb_entry)
 }
 
 #ifdef CONFIG_PM
-int viafb_suspend(struct pci_dev *pdev, pm_message_t state)
+static int viafb_suspend(void *unused)
 {
-	extern int via_sem;
-	int i = 0;
+	acquire_console_sem();
 
-	if (state.event == PM_EVENT_SUSPEND) {
-		acquire_console_sem();
-
-		memcpy_fromio((void *)&viaparinfo->saved_video_regs, 
-			      viaparinfo->io_virt + 0x200,
-			      sizeof(video_via_regs));
+	memcpy_fromio((void *)&viaparinfo->saved_video_regs, 
+			viaparinfo->io_virt + 0x200,
+			sizeof(video_via_regs));
 		
-		fb_set_suspend(viafbinfo, 1);
-
-		viafb_sync(viafbinfo);
-
-		pci_save_state(pdev);
-		pci_disable_device(pdev);
-		pci_set_power_state(pdev, pci_choose_state(pdev, state));
-		release_console_sem();
-	}
+	fb_set_suspend(viafbinfo, 1);
+	viafb_sync(viafbinfo);
+	release_console_sem();
 
 	return 0;
 }
 
-int viafb_resume(struct pci_dev *pdev)
+static int viafb_resume(void *unused)
 {
-	int i;
-	u32 tmp;
-
 	volatile video_via_regs  *viaVidEng = 
 		(volatile video_via_regs *)(viaparinfo->io_virt + 0x200);
 	video_via_regs  *localVidEng = &viaparinfo->saved_video_regs;
     
 	acquire_console_sem();
-	pci_set_power_state(pdev,PCI_D0);
-	pci_restore_state(pdev);
-	if (pci_enable_device(pdev))
-    		goto fail;
-	pci_set_master(pdev);
 
 	/*
 	 * Following set of register restores is black magic takend
@@ -2143,10 +2125,14 @@ int viafb_resume(struct pci_dev *pdev)
 
 	fb_set_suspend(viafbinfo, 0);
 
-fail:
 	release_console_sem();
 	return 0;
 }
+
+static struct viafb_pm_hooks viafb_fb_pm_hooks = {
+	.suspend = viafb_suspend,
+	.resume = viafb_resume
+};
 
 #endif
 
@@ -2423,6 +2409,10 @@ int __devinit via_fb_pci_probe(struct pci_dev *pdev,
 
 	viafb_init_proc(&viaparinfo->proc_entry);
 	viafb_init_dac(IGA2);
+
+#ifdef CONFIG_PM
+	viafb_pm_register(&viafb_fb_pm_hooks);
+#endif
 	return 0;
 
 out_fb_unreg:

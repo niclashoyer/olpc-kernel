@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/device.h>
+#include <linux/list.h>
 #include <linux/pci.h>
 #include <linux/gpio.h>
 #include <linux/interrupt.h>

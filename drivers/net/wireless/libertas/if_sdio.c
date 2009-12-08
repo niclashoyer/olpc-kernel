@@ -1128,6 +1128,7 @@ static int if_sdio_suspend(struct device *dev)
 	struct if_sdio_card *card = sdio_get_drvdata(func);
 
 	mmc_pm_flag_t flags = sdio_get_host_pm_caps(func);
+	struct if_sdio_card *card;
 
 	printk("%s: suspend: PM flags = 0x%x\n", sdio_func_id(func), flags);
 	if (!(flags & MMC_PM_KEEP_POWER)) {
@@ -1136,16 +1137,11 @@ static int if_sdio_suspend(struct device *dev)
 		return -ENOSYS;
 	}
 
-	/*
-	 * FIXME: code to prepare for our becoming autonomous should go here.
-	 */
 	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
 	if (ret)
 		return ret;
 
-	ret = lbs_suspend(card->priv);
-	if (ret)
-		return ret;
+	lbs_suspend(card->priv);
 
 	return sdio_set_host_pm_flags(func, MMC_PM_WAKE_SDIO_IRQ);
 }
@@ -1157,9 +1153,6 @@ static int if_sdio_resume(struct device *dev)
 
 	printk("%s: resume: we're back\n", sdio_func_id(func));
 
-	/*
-	 * FIXME: code for going back to normal operation should go here.
-	 */
 	lbs_resume(card->priv);
 
 	return 0;

@@ -18,6 +18,7 @@
 #include <media/v4l2-chip-ident.h>
 #include <media/videobuf-dma-contig.h>
 #include <linux/device.h>
+#include <linux/list.h>
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
 

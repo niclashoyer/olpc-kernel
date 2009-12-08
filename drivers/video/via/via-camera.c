@@ -1252,7 +1252,7 @@ static struct viafb_pm_hooks viacam_pm_hooks = {
 	.resume = viacam_resume
 };
 
-#endif CONFIG_PM
+#endif /* CONFIG_PM */
 
 /*
  * Setup stuff.

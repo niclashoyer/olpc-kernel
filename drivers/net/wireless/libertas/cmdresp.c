@@ -505,6 +505,8 @@ int lbs_process_event(struct lbs_private *priv, u32 event)
 	case MACREG_INT_CODE_HOST_AWAKE:
 		lbs_deb_cmd("EVENT: host awake\n");
 		lbs_send_confirmwake(priv);
+		priv->is_host_sleep_activated = 0;
+		wake_up_interruptible(&priv->host_sleep_q);
 		break;
 
 	case MACREG_INT_CODE_PS_AWAKE:

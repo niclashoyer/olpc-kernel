@@ -130,6 +130,9 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			case EC_SCI_SRC_BATERR:
 				wakeup_source = "battery error";
 				break;
+			case EC_SCI_SRC_GPWAKE:
+				wakeup_source = "timer";
+				break;
 			case EC_SCI_SRC_ACPWR:
 				wakeup_source = "ac power";
 				break;
@@ -446,6 +449,100 @@ static ssize_t wake_on_close_store(struct kobject *s, struct kobj_attribute *att
 	return n;
 }
 
+static unsigned char ec_resp[4];
+static unsigned int ec_resp_bytes;
+
+static ssize_t user_ec_cmd_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+    	int i;
+	char *p = buf;
+	p += sprintf(p, "%02x", ec_resp[0]);
+	for (i = 1; i < ec_resp_bytes; i++)
+		p += sprintf(p, ", %02x", ec_resp[i]);
+	return sprintf(p, "\n");
+}
+
+static ssize_t user_ec_cmd_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+#define EC_MAX_CMD_ARGS (4 + 1)   // cmd byte + 4 args
+	unsigned char ec_cmd[EC_MAX_CMD_ARGS];
+	unsigned int ec_cmd_int[EC_MAX_CMD_ARGS];
+	int ec_cmd_bytes;
+	int i, m;
+	m = sscanf(buf, "%x:%u %x %x %x %x", &ec_cmd_int[0],
+		&ec_resp_bytes,
+		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3], &ec_cmd_int[4]);
+	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_ARGS) {
+		printk(KERN_DEBUG PREFIX
+			"bad ec cmd:  cmd:respcnt [arg ...]\n");
+		return -EINVAL;
+	}
+
+	for (i = 0; i < EC_MAX_CMD_ARGS; i++)
+		ec_cmd[i] = ec_cmd_int[i];
+
+	ec_cmd_bytes = m - 2;
+
+	printk(KERN_DEBUG PREFIX
+		"sending cmd 0x%02x with %d args %02x %02x %02x %02x, expecting %d returns\n",
+		ec_cmd[0], ec_cmd_bytes,
+		ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ec_resp_bytes);
+
+	olpc_ec_cmd((unsigned char)ec_cmd[0],
+		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
+		ec_resp, ec_resp_bytes);
+
+	printk(KERN_DEBUG PREFIX "response %02x %02x %02x %02x\n",
+		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3]);
+
+	return n;
+}
+static struct kobj_attribute ec_cmd_attr =
+	__ATTR(ec, 0644, user_ec_cmd_show, user_ec_cmd_store);
+
+
+#ifdef EC_MS_TIMER_CMDS
+
+
+static unsigned long ec_timer_value;
+
+static ssize_t ec_timer_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	return sprintf(buf, "%lu\n", ec_timer_value);
+}
+
+static ssize_t ec_timer_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+	unsigned long val;
+	unsigned char ec_cmd[4];
+
+	if (!sscanf(buf, "%lu", &val) == 1) {
+		return -EINVAL;
+	}
+	if (val == 0) {
+		olpc_ec_cmd(EC_CLEAR_GP_WAKEUP, NULL, 0, NULL, 0);
+		ec_timer_value = 0;
+		printk(KERN_DEBUG PREFIX "EC wakeup timer cleared\n");
+	}
+	else {
+		ec_cmd[3] = (val & 0xff);
+		ec_cmd[2] = (val & 0xff00) >> 8;
+		ec_cmd[1] = (val & 0xff0000) >> 16;
+		ec_cmd[0] = (val & 0xff000000) >> 24;
+		olpc_ec_cmd(EC_SET_GP_WAKEUP, ec_cmd, 4, NULL, 0);
+		ec_timer_value = val;
+		printk(KERN_DEBUG PREFIX "EC wakeup timer set, %lu ms\n", val);
+	}
+	return n;
+}
+static struct kobj_attribute ec_timer_attr =
+	__ATTR(wake-timer, 0644, ec_timer_show, ec_timer_store);
+#endif
+
 static struct kobj_attribute wakeup_attr =
 	__ATTR(wakeup-source, 0400, wakeup_show, NULL);
 
@@ -458,6 +555,10 @@ static struct kobj_attribute wake_on_close_attr =
 	__ATTR(wake-on-close, 0644, wake_on_close_show, wake_on_close_store);
 
 static struct attribute * olpc_attributes[] = {
+	&ec_cmd_attr.attr,
+#ifdef EC_MS_TIMER_CMDS
+	&ec_timer_attr.attr,
+#endif
 	&wakeup_attr.attr,
 #if PROVIDE_WLAN_ENABLED
 	&wlanenabled_attr.attr,  // skip wlan (for now)

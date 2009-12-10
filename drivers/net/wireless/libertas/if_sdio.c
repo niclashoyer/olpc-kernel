@@ -1130,6 +1130,15 @@ static int if_sdio_suspend(struct device *dev)
 	mmc_pm_flag_t flags = sdio_get_host_pm_caps(func);
 
 	printk("%s: suspend: PM flags = 0x%x\n", sdio_func_id(func), flags);
+
+	/* If we aren't being asked to wake on anything, we should bail out
+	 * and let the SD stack power down the card.
+	 */
+	if (card->priv->wol_criteria == 0xffffffff) {
+		lbs_pr_info("Suspend without wake params -- powering down card.");
+		return -ENOSYS;
+	}
+
 	if (!(flags & MMC_PM_KEEP_POWER)) {
 		printk("%s: cannot remain alive while host is suspended\n",
 			sdio_func_id(func));

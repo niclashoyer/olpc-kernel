@@ -60,7 +60,7 @@ static struct list_head viafb_pm_hooks;
 void viafb_pm_register(struct viafb_pm_hooks *hooks)
 {
 	INIT_LIST_HEAD(&hooks->list);
-	list_add_tail(&viafb_pm_hooks, &hooks->list);
+	list_add_tail(&hooks->list, &viafb_pm_hooks);
 }
 EXPORT_SYMBOL_GPL(viafb_pm_register);
 

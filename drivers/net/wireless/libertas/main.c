@@ -952,11 +952,6 @@ int lbs_suspend(struct lbs_private *priv)
 
 	lbs_deb_enter(LBS_DEB_FW);
 
-	if (priv->wol_criteria == 0xffffffff) {
-		lbs_pr_info("Suspend attempt without configuring wake params!\n");
-		return -EINVAL;
-	}
-
 	memset(&cmd, 0, sizeof(cmd));
 	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,
 			(struct wol_config *)NULL);

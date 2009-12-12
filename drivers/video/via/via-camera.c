@@ -212,14 +212,15 @@ static int viacam_set_flip(struct via_camera *cam)
 	return sensor_call(cam, core, s_ctrl, &ctrl);
 }
 
-
+/*
+ * Configure the sensor.  It's up to the caller to ensure
+ * that the camera is in the correct operating state.
+ */
 static int viacam_configure_sensor(struct via_camera *cam)
 {
 	struct v4l2_format fmt;
 	int ret;
 
-	if (cam->opstate != S_IDLE)
-		return -EINVAL;
 	fmt.fmt.pix = cam->sensor_format;
 	ret = sensor_call(cam, core, init, 0);
 	if (ret == 0)
@@ -1212,9 +1213,12 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 static int viacam_suspend(void *priv)
 {
 	struct via_camera *cam = priv;
+	enum viacam_opstate state = cam->opstate;
 
-	if (cam->opstate != S_IDLE) 
+	if (cam->opstate != S_IDLE) {
 		viacam_stop_engine(cam);
+		cam->opstate = state; /* So resume restarts */
+	}
 	return 0;
 }
 

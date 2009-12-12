@@ -1406,6 +1406,7 @@ static __devexit int viacam_remove(struct platform_device *pdev)
 	struct via_camera *cam = &via_cam_info;
 	struct pci_dev *pcidev = pdev->dev.platform_data;
 
+	video_unregister_device(&cam->vdev);
 	v4l2_device_unregister(&cam->v4l2_dev);
 	free_irq(pcidev->irq, cam);
 	via_sensor_power_release(cam);

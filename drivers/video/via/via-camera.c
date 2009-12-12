@@ -1076,8 +1076,6 @@ out:
 static int viacam_querycap(struct file *filp, void *priv,
 		struct v4l2_capability *cap)
 {
-	struct via_camera *cam = priv;
-
 	strcpy(cap->driver, "via-camera");
 	strcpy(cap->card, "via-camera");
 	cap->version = 1;

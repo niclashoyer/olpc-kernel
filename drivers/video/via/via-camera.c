@@ -1212,25 +1212,22 @@ static int viacam_suspend(void *priv)
 static int viacam_resume(void *priv)
 {
 	struct via_camera *cam = priv;
-	int ret;
+	int ret = 0;
 
 	/*
 	 * Get back to a reasonable operating state.
 	 */
 	viafb_write_reg_mask(0x78, VIASR, 0, 0x80);
 	viafb_write_reg_mask(0x1e, VIASR, 0xc0, 0xc0);
-	ret = via_sensor_power_setup(cam);
-	if (ret) {
-		cam_err(cam, "Resume power setup failed.\n");
-		return ret;
-	}
 	viacam_int_disable(cam);
 	set_bit(CF_CONFIG_NEEDED, &cam->flags);
 	/*
-	 * If the camera was open, power it up.
+	 * Make sure the sensor's power state is correct
 	 */
 	if (cam->users > 0)
 		via_sensor_power_up(cam);
+	else
+		via_sensor_power_down(cam);
 	/*
 	 * If it was operating, try to restart it.
 	 */

@@ -36,6 +36,15 @@ MODULE_PARM_DESC(flip_image,
 		"If set, the sensor will be instructed to flip the image "
 		"vertically.");
 
+#ifdef CONFIG_OLPC_XO_1_5
+static int override_serial;
+module_param(override_serial, bool, 0444);
+MODULE_PARM_DESC(override_serial,
+		"The camera driver will normally refuse to load if "
+		"the XO 1.5 serial port is enabled.  Set this option "
+		"to force the issue.");
+#endif
+
 /*
  * Basic window sizes.  These probably belong somewhere more globally
  * useful.
@@ -1272,6 +1281,7 @@ static struct video_device viacam_v4l_template = {
 	.release 	= video_device_release_empty, /* Check this */
 };
 
+
 static __devinit int viacam_probe(struct platform_device *pdev)
 {
 	int ret;
@@ -1326,21 +1336,6 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	cam->dma_mask = 0xffffffff;
 	pdev->dev.dma_mask = &cam->dma_mask;
 	dma_set_mask(&pdev->dev, 0xffffffff);
-	/*
-	 * BRUTAL hackery to try to shut off the olpc serial port
-	 * which gets in our way.
-	 */
-#ifdef UGLYSHIT
-	{
-		struct pci_bus *pbus = pci_find_bus (0, 0);
-		u8 cbyte;
-		printk(KERN_ERR "Found bus %p\n", pbus);
-		printk(KERN_ERR "cbyte read %d, cbyte %x\n",
-				pci_bus_read_config_byte(pbus, 0x88, 0x46, &cbyte), cbyte);
-		printk(KERN_ERR "cbyte write %d\n",
-				pci_bus_write_config_byte(pbus, 0x88, 0x46, 0));
-	}
-#endif
 	/*
 	 * Fire up the capture port.  The write to 0x78 looks purely
 	 * OLPCish; any system will need to tweak 0x1e.
@@ -1428,8 +1423,49 @@ static struct platform_driver viacam_driver = {
 };
 
 
+#ifdef CONFIG_OLPC_XO_1_5
+/*
+ * The OLPC folks put the serial port on the same pin as
+ * the camera.  They also get grumpy if we break the
+ * serial port and keep them from using it.  So we have
+ * to check the serial enable bit and not step on it.
+ */
+#define VIACAM_SERIAL_DEVFN 0x88
+#define VIACAM_SERIAL_CREG 0x46
+#define VIACAM_SERIAL_BIT 0x40
+
+static __devinit int viacam_check_serial_port(void)
+{
+	struct pci_bus *pbus = pci_find_bus (0, 0);
+	u8 cbyte;
+	
+	pci_bus_read_config_byte(pbus, VIACAM_SERIAL_DEVFN,
+			VIACAM_SERIAL_CREG, &cbyte);
+	if ((cbyte & VIACAM_SERIAL_BIT) == 0)
+		return 0; /* Not enabled */
+	if (override_serial == 0) {
+		printk(KERN_NOTICE "Via camera: serial port is enabled, " \
+				"refusing to load.\n");
+		printk(KERN_NOTICE "Specify override_serial=1 to force " \
+				"module loading.\n");
+		return -EBUSY;
+	}
+	printk(KERN_NOTICE "Via camera: overriding serial port\n");
+	pci_bus_write_config_byte(pbus, VIACAM_SERIAL_DEVFN,
+			VIACAM_SERIAL_CREG, cbyte & ~VIACAM_SERIAL_BIT);
+	return 0;
+}
+#endif
+
+
+
+
 static int viacam_init(void)
 {
+#ifdef CONFIG_OLPC_XO_1_5
+	if (viacam_check_serial_port())
+		return -EBUSY;
+#endif
 	return platform_driver_register(&viacam_driver);
 }
 module_init(viacam_init);

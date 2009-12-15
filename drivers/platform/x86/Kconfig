@@ -435,4 +435,13 @@ config OLPC_SWITCH_XO_1_5
 	  Provides the /dev/input driver for the ebook (tablet-mode)
 	  switch on the OLPC XO 1.5 laptop.
 
+config OLPC_RFKILL_XO_1_5
+	tristate "rfKill driver for XO 1.5 laptop"
+	depends on OLPC_XO_1_5
+	depends on RFKILL
+	default n
+	---help---
+	  Provides the rfkill driver for the WLAN kill on the XO 1.5 laptop
+
 endif # X86_PLATFORM_DEVICES
+

@@ -25,3 +25,4 @@ obj-$(CONFIG_TOPSTAR_LAPTOP)	+= topstar-laptop.o
 obj-$(CONFIG_ACPI_TOSHIBA)	+= toshiba_acpi.o
 obj-$(CONFIG_TOSHIBA_BT_RFKILL)	+= toshiba_bluetooth.o
 obj-$(CONFIG_OLPC_SWITCH_XO_1_5) += olpc-switch.o
+obj-$(CONFIG_OLPC_RFKILL_XO_1_5) += olpc-rfkill.o

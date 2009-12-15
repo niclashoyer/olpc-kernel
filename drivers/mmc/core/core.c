@@ -1043,14 +1043,14 @@ int mmc_resume_host(struct mmc_host *host)
 			/* no need to bother upper layers */
 			err = 0;
 		}
-
-		/*
-	 	 * We add a slight delay here so that resume can progress
-	 	 * in parallel.
-	 	 */
-		 mmc_detect_change(host, 1);
 	}
 	mmc_bus_put(host);
+
+	/*
+	 * We add a slight delay here so that resume can progress
+	 * in parallel.
+	 */
+	mmc_detect_change(host, 1);
 
 	return err;
 }

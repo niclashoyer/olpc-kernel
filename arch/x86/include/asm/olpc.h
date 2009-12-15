@@ -199,4 +199,14 @@ void olpc_deregister_battery_callback(void);
 #define VX855_GPIO(n)	(NR_VX855_GPI + NR_VX855_GPO + (n))
 #endif
 
+#ifdef CONFIG_OLPC_XO_1_PM
+void olpc_ec_disable_wlan(void);
+void olpc_ec_enable_wlan(void);
+int olpc_ec_wlan_enabled(void);
+#else
+#define olpc_ec_disable_wlan()
+#define olpc_ec_enable_wlan()
+#define olpc_ec_wlan_enabled()
+#endif
+
 #endif /* _ASM_X86_OLPC_H */

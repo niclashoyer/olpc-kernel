@@ -17,6 +17,7 @@
 #include <linux/pci.h>
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
+#include <linux/platform_device.h>
 
 #include <linux/mmc/host.h>
 
@@ -844,6 +845,17 @@ static int __devinit sdhci_pci_probe(struct pci_dev *pdev,
 		}
 
 		chip->slots[i] = slot;
+
+#if defined(CONFIG_OLPC_XO_1_5) && defined(CONFIG_OLPC_RFKILL)
+		if (i == 1) {
+			struct platform_device *pdev =
+				platform_device_alloc("olpc-rfkill", 0);
+
+			pdev->dev.platform_data = slot->host;
+
+			platform_device_add(pdev);
+		}
+#endif
 	}
 
 	return 0;

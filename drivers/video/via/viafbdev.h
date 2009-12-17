@@ -186,6 +186,4 @@ void viafb_gpio_i2c_write_mask_lvds(struct lvds_setting_information
 			      *plvds_chip_info, struct IODATA io_data);
 int via_fb_pci_probe(struct pci_dev *pdev, const struct pci_device_id *ent);
 void via_fb_pci_remove(struct pci_dev *pdev);
-int viafb_suspend(struct pci_dev *pdev, pm_message_t state);
-int viafb_resume(struct pci_dev *pdev);
 #endif /* __VIAFBDEV_H__ */

@@ -52,4 +52,19 @@ struct via_port_cfg {
 	u_int16_t		io_port;
 	u_int8_t		ioport_index;
 };
+
+/*
+ * Allow subdevs to register suspend/resume hooks.
+ */
+#ifdef CONFIG_PM
+struct viafb_pm_hooks {
+	struct list_head list;
+	int (*suspend)(void *private);
+	int (*resume)(void *private);
+	void *private;
+};
+
+void viafb_pm_register(struct viafb_pm_hooks *hooks);
+#endif /* CONFIG_PM */
+
 #endif /* __VIA_CORE_H__ */

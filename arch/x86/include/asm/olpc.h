@@ -135,6 +135,8 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define EC_SET_SCI_INHIBIT	0x32	/* null */
 #define EC_SET_SCI_INHIBIT_RELEASE	0x34	/* null */
 #define EC_WLAN_ENTER_RESET	0x35	/* null */
+#define EC_SET_GP_WAKEUP	0x36    /* 4 * uint8_t, big end first */
+#define EC_CLEAR_GP_WAKEUP	0x39    /* null */
 #define EC_SCI_QUERY		0x84	/* uint8_t */
 
 /* results from EC_BAT_STATUS */
@@ -164,7 +166,8 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define EC_SCI_SRC_BATTERY	0x02
 #define EC_SCI_SRC_BATSOC	0x04
 #define EC_SCI_SRC_BATERR	0x08
-#define EC_SCI_SRC_EBOOK	0x10
+#define EC_SCI_SRC_EBOOK	0x10   // XO-1
+#define EC_SCI_SRC_GPWAKE	0x10   // XO-1.5
 #define EC_SCI_SRC_WLAN		0x20
 #define EC_SCI_SRC_ACPWR	0x40
 #define EC_SCI_SRC_BATCRIT	0x80

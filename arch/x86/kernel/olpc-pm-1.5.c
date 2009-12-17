@@ -1,5 +1,6 @@
-/* olpc-pm.c
- * (c) 2006 Red Hat, Inc.
+/* olpc-pm-1.5.c
+ * (c) 2009 One Laptop per Child
+ * based on olpc-pm.c, (c) 2006 Red Hat, Inc.
  * Portions also copyright 2006 Advanced Micro Devices, Inc.
  * GPLv2
  */
@@ -27,6 +28,9 @@
 
 #undef PREFIX
 #define PREFIX				"olpc-pm-1.5: "
+
+// save a reference to the pci dev, to save time on resume
+struct pci_dev *olpc_pm_pdev;
 
 struct olpc_pm {
 	acpi_handle handle;
@@ -108,7 +112,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 		if (propagate_events)
 			printk(KERN_DEBUG PREFIX "SCI 0x%x received\n", data);
 
-		if (wakeup_source && !strcmp(wakeup_source, "sci")) {
+		if (wakeup_source && !strcmp(wakeup_source, "ec")) {
 
 			switch (data) {
 			case EC_SCI_SRC_EMPTY: // 0
@@ -126,11 +130,8 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			case EC_SCI_SRC_BATERR:
 				wakeup_source = "battery error";
 				break;
-			case EC_SCI_SRC_EBOOK:
-				wakeup_source = "ebook";
-				break;
-			case EC_SCI_SRC_WLAN:
-				wakeup_source = "wlan packet";
+			case EC_SCI_SRC_GPWAKE:
+				wakeup_source = "timer";
 				break;
 			case EC_SCI_SRC_ACPWR:
 				wakeup_source = "ac power";
@@ -188,6 +189,94 @@ static void process_sci_queue(struct work_struct *propagate_events)
 
 static DECLARE_WORK(sci_work, process_sci_queue);
 
+
+
+#define PCI_SDHCI_PM_CONTROL_STATUS	0x84
+#define  PCI_SDHCI_PM_PME_STATUS	(1 << 15)
+#define  PCI_SDHCI_PM_PME_ENABLE	(1 <<  8)
+
+#define VX855_PMIO_GP_STATUS		0x420
+#define VX855_PMIO_GP_RESUME_ENABLE	0x422
+#define  VX855_PMIO_GP_EC       	(1 <<  1)
+#define  VX855_PMIO_GP_EBOOK    	(1 << 10)
+#define  VX855_PMIO_GP_LID      	(1 << 11)
+#define  VX855_PMIO_GP_USB      	(1 << 14)
+
+#define VX855_PMIO_PM_STATUS		0x400
+#define VX855_PMIO_PM_RESUME_ENABLE	0x402
+#define  VX855_PMIO_PM_RTC      	(1 << 10)
+#define  VX855_PMIO_PM_PWR_BTN  	(1 <<  8)
+
+
+/* determine wakeup reason.  examine the pertinent bits right
+ * after wakeup, so we can record why it occurred.
+ */
+static void olpc_pm_wakeup_discover(int wakeup)
+{
+	u32 scratch;
+	unsigned short enabled, status;
+
+	if (!wakeup) {
+		// suspending
+		wakeup_source = NULL;
+		return;
+	}
+
+	// look at wlan, rtc, lid, ebook, and ec sources, then
+	//  subdivide the possible ec sources
+	
+	if (!olpc_pm_pdev)
+		return;
+
+	// WLAN, on sdhci slot 0
+	pci_read_config_dword(olpc_pm_pdev,
+		PCI_SDHCI_PM_CONTROL_STATUS, &scratch);
+	status = (scratch & PCI_SDHCI_PM_PME_STATUS);
+	enabled = (scratch & PCI_SDHCI_PM_PME_ENABLE);
+
+	if (status && enabled ) {
+		if (!wakeup_source)
+			wakeup_source = "wlan packet";
+	}
+
+	// PM1-based devices
+	enabled = inw(VX855_PMIO_PM_RESUME_ENABLE);
+	status = inw(VX855_PMIO_PM_STATUS);
+
+	if (status & enabled & VX855_PMIO_PM_RTC) {
+		if (!wakeup_source)
+			wakeup_source = "rtc alarm";
+	}
+	if (status & enabled & VX855_PMIO_PM_PWR_BTN) {
+		if (!wakeup_source)
+			wakeup_source = "power button";
+	}
+
+	// GPE-based devices
+	enabled = inw(VX855_PMIO_GP_RESUME_ENABLE);
+	status = inw(VX855_PMIO_GP_STATUS);
+
+	if (status & enabled & VX855_PMIO_GP_EC) {
+		if (!wakeup_source)
+			wakeup_source = "ec";
+		schedule_work(&sci_work);
+	}
+	if (status & enabled & VX855_PMIO_GP_EBOOK) {
+		if (!wakeup_source)
+			wakeup_source = "ebook";
+	}
+	if (status & enabled & VX855_PMIO_GP_LID) {
+		if (!wakeup_source)
+			wakeup_source = "lid";
+	}
+
+	if (!wakeup_source) {
+		wakeup_source = "undetermined";
+	}
+
+	printk(KERN_INFO PREFIX "wakeup_source is '%s'\n", wakeup_source);
+}
+
 void olpc_register_battery_callback(void (*f)(unsigned long))
 {
 	spin_lock(&battery_callback_lock);
@@ -208,9 +297,6 @@ EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 
 static u32 olpc_pm_gpe_handler(void *data)
 {
-
-	if (!wakeup_source)
-		wakeup_source = "sci";
 
 	schedule_work(&sci_work);
 
@@ -363,6 +449,100 @@ static ssize_t wake_on_close_store(struct kobject *s, struct kobj_attribute *att
 	return n;
 }
 
+static unsigned char ec_resp[4];
+static unsigned int ec_resp_bytes;
+
+static ssize_t user_ec_cmd_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+    	int i;
+	char *p = buf;
+	p += sprintf(p, "%02x", ec_resp[0]);
+	for (i = 1; i < ec_resp_bytes; i++)
+		p += sprintf(p, ", %02x", ec_resp[i]);
+	return sprintf(p, "\n");
+}
+
+static ssize_t user_ec_cmd_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+#define EC_MAX_CMD_ARGS (4 + 1)   // cmd byte + 4 args
+	unsigned char ec_cmd[EC_MAX_CMD_ARGS];
+	unsigned int ec_cmd_int[EC_MAX_CMD_ARGS];
+	int ec_cmd_bytes;
+	int i, m;
+	m = sscanf(buf, "%x:%u %x %x %x %x", &ec_cmd_int[0],
+		&ec_resp_bytes,
+		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3], &ec_cmd_int[4]);
+	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_ARGS) {
+		printk(KERN_DEBUG PREFIX
+			"bad ec cmd:  cmd:respcnt [arg ...]\n");
+		return -EINVAL;
+	}
+
+	for (i = 0; i < EC_MAX_CMD_ARGS; i++)
+		ec_cmd[i] = ec_cmd_int[i];
+
+	ec_cmd_bytes = m - 2;
+
+	printk(KERN_DEBUG PREFIX
+		"sending cmd 0x%02x with %d args %02x %02x %02x %02x, expecting %d returns\n",
+		ec_cmd[0], ec_cmd_bytes,
+		ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ec_resp_bytes);
+
+	olpc_ec_cmd((unsigned char)ec_cmd[0],
+		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
+		ec_resp, ec_resp_bytes);
+
+	printk(KERN_DEBUG PREFIX "response %02x %02x %02x %02x\n",
+		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3]);
+
+	return n;
+}
+static struct kobj_attribute ec_cmd_attr =
+	__ATTR(ec, 0644, user_ec_cmd_show, user_ec_cmd_store);
+
+
+#ifdef EC_MS_TIMER_CMDS
+
+
+static unsigned long ec_timer_value;
+
+static ssize_t ec_timer_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	return sprintf(buf, "%lu\n", ec_timer_value);
+}
+
+static ssize_t ec_timer_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+	unsigned long val;
+	unsigned char ec_cmd[4];
+
+	if (!sscanf(buf, "%lu", &val) == 1) {
+		return -EINVAL;
+	}
+	if (val == 0) {
+		olpc_ec_cmd(EC_CLEAR_GP_WAKEUP, NULL, 0, NULL, 0);
+		ec_timer_value = 0;
+		printk(KERN_DEBUG PREFIX "EC wakeup timer cleared\n");
+	}
+	else {
+		ec_cmd[3] = (val & 0xff);
+		ec_cmd[2] = (val & 0xff00) >> 8;
+		ec_cmd[1] = (val & 0xff0000) >> 16;
+		ec_cmd[0] = (val & 0xff000000) >> 24;
+		olpc_ec_cmd(EC_SET_GP_WAKEUP, ec_cmd, 4, NULL, 0);
+		ec_timer_value = val;
+		printk(KERN_DEBUG PREFIX "EC wakeup timer set, %lu ms\n", val);
+	}
+	return n;
+}
+static struct kobj_attribute ec_timer_attr =
+	__ATTR(wake-timer, 0644, ec_timer_show, ec_timer_store);
+#endif
+
 static struct kobj_attribute wakeup_attr =
 	__ATTR(wakeup-source, 0400, wakeup_show, NULL);
 
@@ -375,6 +555,10 @@ static struct kobj_attribute wake_on_close_attr =
 	__ATTR(wake-on-close, 0644, wake_on_close_show, wake_on_close_store);
 
 static struct attribute * olpc_attributes[] = {
+	&ec_cmd_attr.attr,
+#ifdef EC_MS_TIMER_CMDS
+	&ec_timer_attr.attr,
+#endif
 	&wakeup_attr.attr,
 #if PROVIDE_WLAN_ENABLED
 	&wlanenabled_attr.attr,  // skip wlan (for now)
@@ -680,6 +864,8 @@ static struct acpi_driver olpc_pm_driver = {
 	},
 };
 
+void acpi_register_wakeup_examine_callback(void (*f)(int));
+
 static int olpc_pm_init(void)
 {
 	int ret;
@@ -703,11 +889,18 @@ static int olpc_pm_init(void)
 #endif
 	init_acpwr_state();
 
+	acpi_register_wakeup_examine_callback(olpc_pm_wakeup_discover);
+
 	/* Enable wakeup from all events */
 	olpc_ec_mask_set(EC_SCI_SRC_ALL);
 
 	sysfs_create_group(power_kobj, &olpc_attrs);
 	sysfs_create_group(power_kobj, &olpc_wakeup_event_attrs);
+
+	olpc_pm_pdev = pci_get_device(PCI_VENDOR_ID_VIA, 0x95d0, NULL);
+	if (!olpc_pm_pdev) {
+		printk(KERN_ERR "olpc_pm_init: can't find VX855 PCI ID\n");
+	}
 
     	printk(KERN_INFO PREFIX "EC manager initialized\n");
 

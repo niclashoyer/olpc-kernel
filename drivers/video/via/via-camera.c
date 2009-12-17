@@ -7,6 +7,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/device.h>
+#include <linux/list.h>
 #include <linux/pci.h>
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
@@ -34,6 +35,15 @@ module_param(flip_image, bool, 0444);
 MODULE_PARM_DESC(flip_image,
 		"If set, the sensor will be instructed to flip the image "
 		"vertically.");
+
+#ifdef CONFIG_OLPC_XO_1_5
+static int override_serial;
+module_param(override_serial, bool, 0444);
+MODULE_PARM_DESC(override_serial,
+		"The camera driver will normally refuse to load if "
+		"the XO 1.5 serial port is enabled.  Set this option "
+		"to force the issue.");
+#endif
 
 /*
  * Basic window sizes.  These probably belong somewhere more globally
@@ -564,7 +574,6 @@ static void viacam_set_scale(struct via_camera *cam)
 		sf = (1024*cam->user_format.height)/VGA_HEIGHT;
 		avscale |= VCR_AVS_VEN | (sf << 16);
 	}
-	cam_err(cam, "Scale factor is %x\n", avscale);
 	viacam_write_reg(cam, VCR_AVSCALE, avscale);
 }
 			
@@ -748,7 +757,6 @@ static int viacam_open(struct file *filp)
 {
 	struct via_camera *cam = video_drvdata(filp);
 
-	cam_err(cam, "Open.\n");
 	filp->private_data = cam;
 	/*
 	 * Note the new user.  If this is the first one, we'll also
@@ -1078,7 +1086,6 @@ static int viacam_querycap(struct file *filp, void *priv,
 {
 	struct via_camera *cam = priv;
 
-	cam_err(cam, "Querycap\n");
 	strcpy(cap->driver, "via-camera");
 	strcpy(cap->card, "via-camera");
 	cap->version = 1;
@@ -1123,13 +1130,28 @@ static int viacam_dqbuf(struct file *filp, void *priv, struct v4l2_buffer *buf)
 static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 {
 	struct via_camera *cam = priv;
-	int ret;
+	int ret = 0;
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
-	ret = videobuf_streamon(&cam->vb_queue);
-	if (! ret)
-		viacam_start_engine(cam);
+	/*
+	 * Configure things if need be.
+	 */
+	if (test_bit(CF_CONFIG_NEEDED, &cam->flags)) {
+		mutex_lock(&cam->lock);
+		ret = viacam_configure_sensor(cam);
+		if (! ret)
+			ret = viacam_config_controller(cam);
+		mutex_unlock(&cam->lock);
+	}
+	/*
+	 * Fire things up.
+	 */
+	if (! ret) {
+		ret = videobuf_streamon(&cam->vb_queue);
+		if (! ret)
+			viacam_start_engine(cam);
+	}
 	return ret;
 }
 
@@ -1181,6 +1203,70 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 };
 
 /*----------------------------------------------------------------------------*/
+
+/*
+ * Power management.
+ */
+#ifdef CONFIG_PM
+
+static int viacam_suspend(void *priv)
+{
+	struct via_camera *cam = priv;
+
+	if (cam->opstate != S_IDLE) 
+		viacam_stop_engine(cam);
+
+	gpio_free(cam->power_gpio);
+	gpio_free(cam->reset_gpio);
+
+	return 0;
+}
+
+static int viacam_resume(void *priv)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	/*
+	 * Get back to a reasonable operating state.
+	 */
+	viafb_write_reg_mask(0x78, VIASR, 0, 0x80);
+	viafb_write_reg_mask(0x1e, VIASR, 0xc0, 0xc0);
+	ret = via_sensor_power_setup(cam);
+	if (ret) {
+		cam_err(cam, "Resume power setup failed.\n");
+		return ret;
+	}
+	viacam_int_disable(cam);
+	set_bit(CF_CONFIG_NEEDED, &cam->flags);
+	/*
+	 * If the camera was open, power it up.
+	 */
+	if (cam->users > 0)
+		via_sensor_power_up(cam);
+	/*
+	 * If it was operating, try to restart it.
+	 */
+	if (cam->opstate != S_IDLE) {
+		mutex_lock(&cam->lock);
+		ret = viacam_configure_sensor(cam);
+		if (! ret)
+			ret = viacam_config_controller(cam);
+		mutex_unlock(&cam->lock);
+		if (! ret)
+			viacam_start_engine(cam);
+	}
+
+	return ret;
+}
+
+static struct viafb_pm_hooks viacam_pm_hooks = {
+	.suspend = viacam_suspend,
+	.resume = viacam_resume
+};
+
+#endif /* CONFIG_PM */
+
 /*
  * Setup stuff.
  */
@@ -1194,6 +1280,7 @@ static struct video_device viacam_v4l_template = {
 	.ioctl_ops 	= &viacam_ioctl_ops,
 	.release 	= video_device_release_empty, /* Check this */
 };
+
 
 static __devinit int viacam_probe(struct platform_device *pdev)
 {
@@ -1250,21 +1337,6 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	pdev->dev.dma_mask = &cam->dma_mask;
 	dma_set_mask(&pdev->dev, 0xffffffff);
 	/*
-	 * BRUTAL hackery to try to shut off the olpc serial port
-	 * which gets in our way.
-	 */
-#ifdef UGLYSHIT
-	{
-		struct pci_bus *pbus = pci_find_bus (0, 0);
-		u8 cbyte;
-		printk(KERN_ERR "Found bus %p\n", pbus);
-		printk(KERN_ERR "cbyte read %d, cbyte %x\n",
-				pci_bus_read_config_byte(pbus, 0x88, 0x46, &cbyte), cbyte);
-		printk(KERN_ERR "cbyte write %d\n",
-				pci_bus_write_config_byte(pbus, 0x88, 0x46, 0));
-	}
-#endif
-	/*
 	 * Fire up the capture port.  The write to 0x78 looks purely
 	 * OLPCish; any system will need to tweak 0x1e.
 	 */
@@ -1308,6 +1380,14 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 		goto out_irq;
 	video_set_drvdata(&cam->vdev, cam);
 
+#ifdef CONFIG_PM
+	/*
+	 * Hook into PM events
+	 */
+	viacam_pm_hooks.private = cam;
+	viafb_pm_register(&viacam_pm_hooks);
+#endif
+
 	/* Power the sensor down until somebody opens the device */
 	via_sensor_power_down(cam);
 	return 0;
@@ -1326,6 +1406,7 @@ static __devexit int viacam_remove(struct platform_device *pdev)
 	struct via_camera *cam = &via_cam_info;
 	struct pci_dev *pcidev = pdev->dev.platform_data;
 
+	video_unregister_device(&cam->vdev);
 	v4l2_device_unregister(&cam->v4l2_dev);
 	free_irq(pcidev->irq, cam);
 	via_sensor_power_release(cam);
@@ -1342,8 +1423,49 @@ static struct platform_driver viacam_driver = {
 };
 
 
+#ifdef CONFIG_OLPC_XO_1_5
+/*
+ * The OLPC folks put the serial port on the same pin as
+ * the camera.  They also get grumpy if we break the
+ * serial port and keep them from using it.  So we have
+ * to check the serial enable bit and not step on it.
+ */
+#define VIACAM_SERIAL_DEVFN 0x88
+#define VIACAM_SERIAL_CREG 0x46
+#define VIACAM_SERIAL_BIT 0x40
+
+static __devinit int viacam_check_serial_port(void)
+{
+	struct pci_bus *pbus = pci_find_bus (0, 0);
+	u8 cbyte;
+	
+	pci_bus_read_config_byte(pbus, VIACAM_SERIAL_DEVFN,
+			VIACAM_SERIAL_CREG, &cbyte);
+	if ((cbyte & VIACAM_SERIAL_BIT) == 0)
+		return 0; /* Not enabled */
+	if (override_serial == 0) {
+		printk(KERN_NOTICE "Via camera: serial port is enabled, " \
+				"refusing to load.\n");
+		printk(KERN_NOTICE "Specify override_serial=1 to force " \
+				"module loading.\n");
+		return -EBUSY;
+	}
+	printk(KERN_NOTICE "Via camera: overriding serial port\n");
+	pci_bus_write_config_byte(pbus, VIACAM_SERIAL_DEVFN,
+			VIACAM_SERIAL_CREG, cbyte & ~VIACAM_SERIAL_BIT);
+	return 0;
+}
+#endif
+
+
+
+
 static int viacam_init(void)
 {
+#ifdef CONFIG_OLPC_XO_1_5
+	if (viacam_check_serial_port())
+		return -EBUSY;
+#endif
 	return platform_driver_register(&viacam_driver);
 }
 module_init(viacam_init);

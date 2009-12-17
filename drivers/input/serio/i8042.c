@@ -969,14 +969,14 @@ static int i8042_resume(struct platform_device *dev)
 		return 0;
 
 #ifdef CONFIG_OLPC
-	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+	/* OLPC leaves the hardware powered up during suspend */
+	if (olpc_board_at_least(olpc_board_pre(0xb3)))
+		goto out;
 #endif
+
 	error = i8042_controller_check();
 	if (error)
 		return error;
-#ifdef CONFIG_OLPC
-	}
-#endif
 
 	error = i8042_controller_selftest();
 	if (error)
@@ -1017,6 +1017,7 @@ static int i8042_resume(struct platform_device *dev)
 	if (i8042_ports[I8042_KBD_PORT_NO].serio)
 		i8042_enable_kbd_port();
 
+out:
 	i8042_suspended = false;
 	i8042_interrupt(0, NULL);
 

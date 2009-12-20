@@ -46,7 +46,7 @@ MODULE_PARM_DESC(override_serial,
 #endif
 
 /*
- * Basic window sizes.  These probably belong somewhere more globally
+ * Basic window sizes.	These probably belong somewhere more globally
  * useful.
  */
 #define VGA_WIDTH	640
@@ -55,7 +55,7 @@ MODULE_PARM_DESC(override_serial,
 #define	QCIF_HEIGHT	144
 
 /*
- * The structure describing our camera.  
+ * The structure describing our camera.	 
  */
 enum viacam_opstate { S_IDLE = 0, S_RUNNING = 1 };
 
@@ -80,7 +80,7 @@ static struct via_camera {
 	void __iomem *fbmem;	/* Frame buffer memory */
 	u32 fb_offset;		/* Reserved memory offset (FB) */
 	/*
-	 * Capture buffers and related.  The controller supports
+	 * Capture buffers and related.	 The controller supports
 	 * up to three, so that's what we have here.  These buffers
 	 * live in frame buffer memory, so we don't call them "DMA".
 	 */
@@ -89,7 +89,7 @@ static struct via_camera {
 	int n_cap_bufs;			/* How many are we using? */
 	int next_buf;
 	struct videobuf_queue vb_queue;
-	struct list_head buffer_queue;  /* prot. by reg_lock */
+	struct list_head buffer_queue;	/* prot. by reg_lock */
 	u64 dma_mask;  /* A bit of a hack */
 	/*
 	 * User tracking.
@@ -100,7 +100,7 @@ static struct via_camera {
 	 * Video format information.  sensor_format is kept in a form
 	 * that we can use to pass to the sensor.  We always run the
 	 * sensor in VGA resolution, though, and let the controller
-	 * downscale things if need be.  So we keep the "real*
+	 * downscale things if need be.	 So we keep the "real*
 	 * dimensions separately.
 	 */
 	struct v4l2_pix_format sensor_format;
@@ -331,17 +331,17 @@ out:
  */
 #define VDMA_MR0	0xe00		/* Mod reg 0 */
 #define VDMA_CSR0	0xe04		/* Control/status */
-#define   VDMA_C_ENABLE   0x01		  /* DMA Enable */
-#define   VDMA_C_START	  0x02		  /* Start a transfer */
-#define   VDMA_C_ABORT    0x04		  /* Abort a transfer */
-#define   VDMA_C_DONE	  0x08		  /* Transfer is done */
+#define	  VDMA_C_ENABLE	  0x01		  /* DMA Enable */
+#define	  VDMA_C_START	  0x02		  /* Start a transfer */
+#define	  VDMA_C_ABORT	  0x04		  /* Abort a transfer */
+#define	  VDMA_C_DONE	  0x08		  /* Transfer is done */
 #define VDMA_MARL0	0xe20		/* Mem addr low */
 #define VDMA_MARH0	0xe24		/* Mem addr high */
 #define VDMA_DAR0	0xe28		/* Device address */
 #define VDMA_DQWCR0	0xe2c		/* Count (16-byte) */
 #define VDMA_TMR0	0xe30		/* Tile mode reg */
 #define VDMA_DPRL0	0xe34		/* Not sure */
-#define   VDMA_DPR_IN     0x08		/* Inbound transfer to FB */
+#define	  VDMA_DPR_IN	  0x08		/* Inbound transfer to FB */
 #define VDMA_DPRH0	0xe38
 #define VDMA_PMR0	(0xe00 + 0x134) /* Pitch mode */
 
@@ -371,7 +371,7 @@ static void viacam_dma_copy(struct via_camera *cam, int bufn,
 	viacam_write_reg(cam, VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_START);
 	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	/*
-	 * For now just wait for it to finish.  Someday we'll
+	 * For now just wait for it to finish.	Someday we'll
 	 * use the interrupt mode.
 	 */
 	while (1) {
@@ -384,59 +384,8 @@ static void viacam_dma_copy(struct via_camera *cam, int bufn,
 }
 		
 
-#ifdef DOESNT_WORK
 /*
- * This is the threaded IRQ handler, which runs in process context.
- *
- * This version tries to see which buffers are valid and preserve
- * them all.  That gets us into trouble with the DMA engine, though -
- * we must avoid transferring an active buffer.  So this code is
- * toast forever, methinks.
- */
-static irqreturn_t viacam_irq(int irq, void *data)
-{
-	int frame;
-	struct videobuf_buffer *vb = NULL;
-	struct via_camera *cam = data;
-
-	threadirqs++;
-	for (frame = 0; frame < cam->n_cap_bufs; frame++)
-	{
-		int bufn = cam->next_buf;
-
-		/*
-		 * Grab the buffer and mark it invalid - but only
-		 * if there's somebody waiting for it.
-		 */
-		if (! test_bit(bufn, &cam->flags)) {
-			noframe++;
-			break;
-		}
-		vb = viacam_next_buffer(cam);
-		if (vb == NULL) {
-			nobuf++;
-			break;
-		}
-		clear_bit(bufn, &cam->flags);
-		if (++cam->next_buf >= cam->n_cap_bufs)
-			cam->next_buf = 0;
-		/*
-		 * Copy over the data and let any waiters know.
-		 */
-		frames++;
-		viacam_dma_copy(cam, bufn, vb);
-	//		memcpy_fromio(videobuf_to_vmalloc(vb), cam->cb_addrs[frame],
-	//				cam->pix_format.sizeimage);
-		vb->state = VIDEOBUF_DONE;
-		vb->size = cam->user_format.sizeimage;
-		wake_up(&vb->done);
-	}
-	return IRQ_HANDLED;
-}
-#endif /* DOESNT_WORK */
-
-/*
- * A threaded IRQ handler that works.
+ * The threaded IRQ handler.
  */
 static irqreturn_t viacam_irq(int irq, void *data)
 {
@@ -548,7 +497,7 @@ static int viacam_ctlr_cbufs(struct via_camera *cam)
  *
  * This register works like this...  Vertical scaling is enabled
  * by bit 26; if that bit is set, downscaling is controlled by the
- * value in bits 16:25.  Those bits are divided by 1024 to get
+ * value in bits 16:25.	 Those bits are divided by 1024 to get
  * the scaling factor; setting just bit 25 thus cuts the height
  * in half.
  *
@@ -557,7 +506,7 @@ static int viacam_ctlr_cbufs(struct via_camera *cam)
  * (over 2048) for the scaling value.
  *
  * This function is naive in that, if the user departs from
- * the 3x4 VGA scaling factor, the image will distort.  We
+ * the 3x4 VGA scaling factor, the image will distort.	We
  * could work around that if it really seemed important.
  */
 static void viacam_set_scale(struct via_camera *cam)
@@ -686,7 +635,7 @@ static void viacam_stop_engine(struct via_camera *cam)
 
 /*
  * buffer_setup.  The purpose of this one would appear to be to tell
- * videobuf how big a single image is.  It's also evidently up to us
+ * videobuf how big a single image is.	It's also evidently up to us
  * to put some sort of limit on the maximum number of buffers allowed.
  */
 static int viacam_vb_buf_setup(struct videobuf_queue *q,
@@ -695,7 +644,7 @@ static int viacam_vb_buf_setup(struct videobuf_queue *q,
 	struct via_camera *cam = q->priv_data;
 
 	*size = cam->user_format.sizeimage;
-	if (*count == 0 || *count > 6)  /* Arbitrary number */
+	if (*count == 0 || *count > 6)	/* Arbitrary number */
 		*count = 6;
 	return 0;
 }
@@ -777,7 +726,7 @@ static int viacam_open(struct file *filp)
 	(cam->users)++;
 	mutex_unlock(&cam->lock);
 	/*
-	 * Hook into videobuf.  Evidently this cannot fail.
+	 * Hook into videobuf.	Evidently this cannot fail.
 	 */
 	videobuf_queue_dma_contig_init(&cam->vb_queue, &viacam_vb_ops,
 			&cam->platdev->dev, &viaparinfo->reg_lock,
@@ -872,8 +821,8 @@ static int viacam_mmap(struct file *filp, struct vm_area_struct *vma)
 
 
 static const struct v4l2_file_operations viacam_fops = {
-	.owner 		= THIS_MODULE,
-	.open 		= viacam_open,
+	.owner		= THIS_MODULE,
+	.open		= viacam_open,
 	.release	= viacam_release,
 	.read		= viacam_read,
 	.poll		= viacam_poll,
@@ -975,7 +924,7 @@ static int viacam_s_std(struct file *filp, void *priv, v4l2_std_id *std)
 }
 
 /*
- * Video format stuff.  Here is our default format until
+ * Video format stuff.	Here is our default format until
  * user space messes with things.
  */
 static struct v4l2_pix_format viacam_def_pix_format = {
@@ -1273,13 +1222,13 @@ static struct viafb_pm_hooks viacam_pm_hooks = {
  */
 
 static struct video_device viacam_v4l_template = {
-	.name 		= "via-camera",
-	.minor 		= -1,
-	.tvnorms 	= V4L2_STD_NTSC_M,
-	.current_norm 	= V4L2_STD_NTSC_M,
-	.fops 		= &viacam_fops,
-	.ioctl_ops 	= &viacam_ioctl_ops,
-	.release 	= video_device_release_empty, /* Check this */
+	.name		= "via-camera",
+	.minor		= -1,
+	.tvnorms	= V4L2_STD_NTSC_M,
+	.current_norm	= V4L2_STD_NTSC_M,
+	.fops		= &viacam_fops,
+	.ioctl_ops	= &viacam_ioctl_ops,
+	.release	= video_device_release_empty, /* Check this */
 };
 
 
@@ -1291,7 +1240,7 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 
 	/*
 	 * Note that there are actually two capture channels on
-	 * the device.  We only deal with one for now.  That
+	 * the device.	We only deal with one for now.	That
 	 * is encoded here; nothing else assumes it's dealing with
 	 * a unique capture device.
 	 */
@@ -1352,7 +1301,7 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	via_sensor_power_up(cam);
 
 	/*
-	 * See if we can't find it on the bus.  The VIA_PORT_31 assumption
+	 * See if we can't find it on the bus.	The VIA_PORT_31 assumption
 	 * is OLPC-specific.  0x42 assumption is ov7670-specific.
 	 */
 	sensor_adapter = viafb_find_adapter(VIA_PORT_31);
@@ -1427,7 +1376,7 @@ static struct platform_driver viacam_driver = {
 #ifdef CONFIG_OLPC_XO_1_5
 /*
  * The OLPC folks put the serial port on the same pin as
- * the camera.  They also get grumpy if we break the
+ * the camera.	They also get grumpy if we break the
  * serial port and keep them from using it.  So we have
  * to check the serial enable bit and not step on it.
  */

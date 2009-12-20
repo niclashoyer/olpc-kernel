@@ -623,10 +623,16 @@ static void viacam_ctlr_image(struct via_camera *cam)
 		VCR_CI_FLDINV |		/* OLPC-specific? */
 		VCR_CI_VREFINV |	/* OLPC-specific? */
 		VCR_CI_DIBOTH |		/* Capture both fields */
-		VCR_CI_YUYV |
 		VCR_CI_CCIR601_8;
 	if (cam->n_cap_bufs == 3)
 		cicreg |= VCR_CI_3BUFS;
+	/*
+	 * YUV formats need different byte swapping than RGB.
+	 */
+	if (cam->user_format.pixelformat == V4L2_PIX_FMT_YUYV)
+		cicreg |= VCR_CI_YUYV;
+	else
+		cicreg |= VCR_CI_UYVY;
 	viacam_write_reg(cam, VCR_CAPINTC, cicreg);
 }	
 			

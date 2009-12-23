@@ -1168,13 +1168,8 @@ static int viacam_suspend(void *priv)
 	struct via_camera *cam = priv;
 	enum viacam_opstate state = cam->opstate;
 
-	if (cam->opstate != S_IDLE) {
+	if (cam->opstate != S_IDLE)
 		viacam_stop_engine(cam);
-		cam->opstate = state; /* So resume restarts */
-	}
-
-	gpio_free(cam->power_gpio);
-	gpio_free(cam->reset_gpio);
 
 	return 0;
 }

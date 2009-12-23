@@ -1215,10 +1215,6 @@ static int viacam_suspend(void *priv)
 
 	if (cam->opstate != S_IDLE) 
 		viacam_stop_engine(cam);
-
-	gpio_free(cam->power_gpio);
-	gpio_free(cam->reset_gpio);
-
 	return 0;
 }
 

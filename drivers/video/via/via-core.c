@@ -68,7 +68,6 @@ static struct list_head viafb_pm_hooks;
 
 void viafb_pm_register(struct viafb_pm_hooks *hooks)
 {
-	INIT_LIST_HEAD(&hooks->list);
 	list_add_tail(&hooks->list, &viafb_pm_hooks);
 }
 EXPORT_SYMBOL_GPL(viafb_pm_register);
@@ -88,7 +87,7 @@ static int via_suspend(struct pci_dev *pdev, pm_message_t state)
 	 *_allows_ for it."
 	 * -- Linus Torvalds, Dec. 7, 2009
 	 */
-	list_for_each_entry(hooks, &viafb_pm_hooks, list) {
+	list_for_each_entry_reverse(hooks, &viafb_pm_hooks, list) {
 		hooks->suspend(hooks->private);
 	}
 	pci_save_state(pdev);

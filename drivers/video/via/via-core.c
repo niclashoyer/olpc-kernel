@@ -59,6 +59,18 @@ static int via_setup_camera(struct pci_dev *pcidev)
 	return ret;
 }
 
+/*
+ * Basic register access; spinlock required.
+ */
+static inline void viafb_mmio_write(int reg, u32 v)
+{
+	iowrite32(v, viaparinfo->io_virt + reg);
+}
+
+static inline int viafb_mmio_read(int reg)
+{
+	return ioread32(viaparinfo->io_virt + reg);
+}
 
 /*
  * Interrupt management.  We have a single IRQ line for a lot of
@@ -110,7 +122,55 @@ void viafb_irq_disable(u32 mask)
 }
 EXPORT_SYMBOL_GPL(viafb_irq_disable);
 	
-	
+
+/*
+ * Access to the DMA engine.  Simple for now, could become more
+ * elaborate someday if somebody needs it.
+ */
+
+/*
+ * Copy a single buffer from FB memory, synchronously.
+ */
+/*
+ * Hacked attempt to figure out the DMA controller.  This stuff
+ * must all move out of this driver if it actually works.
+ */
+void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len)
+{
+	unsigned long flags;
+	int csr;
+
+	/*
+	 * Program the controller.
+	 */
+	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
+	viafb_mmio_write(VDMA_MR0, 0);
+	viafb_mmio_write(VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_DONE);
+	viafb_mmio_write(VDMA_MARL0, (int) (paddr & 0xfffffff0));
+	viafb_mmio_write(VDMA_MARH0, (int) ((paddr >> 28) & 0xfff));
+	/* Data sheet suggests DAR0 should be <<4, but it lies */
+	viafb_mmio_write(VDMA_DAR0, offset);
+	viafb_mmio_write(VDMA_DQWCR0, len >> 4);
+	viafb_mmio_write(VDMA_TMR0, 0);
+	viafb_mmio_write(VDMA_DPRL0, 0);  // Checkme
+	viafb_mmio_write(VDMA_DPRH0, 0);
+	viafb_mmio_write(VDMA_PMR0, 0);
+	csr = viafb_mmio_read(VDMA_CSR0);
+	viafb_mmio_write(VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_START);
+	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
+	/*
+	 * For now just wait for it to finish.	Someday we'll
+	 * use the interrupt mode.
+	 */
+	while (1) {
+		csr = viafb_mmio_read(VDMA_CSR0);
+		if (csr & VDMA_C_DONE)
+			break;
+		udelay(10);
+	}
+	viafb_mmio_write(VDMA_CSR0, VDMA_C_DONE);
+}
+EXPORT_SYMBOL_GPL(viafb_dma_copy_out);
 
 
 

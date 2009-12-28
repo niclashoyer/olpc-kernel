@@ -101,6 +101,8 @@ void viafb_irq_disable(u32 mask);
  * DMA Controller registers.
  */
 #define VDMA_MR0	0xe00		/* Mod reg 0 */
+#define   VDMA_MR_CHAIN   0x01		/* Chaining mode */
+#define   VDMA_MR_TDIE    0x02		/* Transfer done int enable */
 #define VDMA_CSR0	0xe04		/* Control/status */
 #define	  VDMA_C_ENABLE	  0x01		  /* DMA Enable */
 #define	  VDMA_C_START	  0x02		  /* Start a transfer */
@@ -116,6 +118,8 @@ void viafb_irq_disable(u32 mask);
 #define VDMA_DPRH0	0xe38
 #define VDMA_PMR0	(0xe00 + 0x134) /* Pitch mode */
 
+int viafb_request_dma(void);
+void viafb_release_dma(void);
 void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len);
 
 

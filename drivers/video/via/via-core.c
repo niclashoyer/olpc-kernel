@@ -9,6 +9,8 @@
  */
 #include <linux/module.h>
 #include <linux/platform_device.h>
+#include <linux/interrupt.h>
+#include <linux/pci.h>
 #include <linux/list.h>
 #include <linux/pm.h>
 #include "global.h"  	/* Includes everything under the sun */
@@ -34,6 +36,11 @@ static struct via_port_cfg adap_configs[] = {
 	[VIA_PORT_3D]	= { VIA_PORT_GPIO, VIA_MODE_GPIO, VIASR, 0x3d },
 	{ 0, 0, 0, 0 }
 };
+
+/*
+ * Our device.
+ */
+static struct pci_dev *viafb_pci_dev;
 
 /*
  * Camera controller setup and teardown.
@@ -129,23 +136,87 @@ EXPORT_SYMBOL_GPL(viafb_irq_disable);
  */
 
 /*
- * Copy a single buffer from FB memory, synchronously.
+ * There are four DMA channels in the vx855.  For now, we only
+ * use one of them, though.  Most of the time, the DMA channel
+ * will be idle, so we keep the IRQ handler unregistered except
+ * when some subsystem has indicated an interest.
  */
+static int viafb_dma_users;
+static DECLARE_COMPLETION(viafb_dma_completion);
+static DEFINE_MUTEX(viafb_dma_lock);
+
+
 /*
- * Hacked attempt to figure out the DMA controller.  This stuff
- * must all move out of this driver if it actually works.
+ * The completion IRQ handler.
+ */
+static irqreturn_t viafb_dma_irq(int irq, void *data)
+{
+	int csr;
+	irqreturn_t ret = IRQ_NONE;
+
+	spin_lock(&viaparinfo->reg_lock);
+	csr = viafb_mmio_read(VDMA_CSR0);
+	if (csr & VDMA_C_DONE) {
+		viafb_mmio_write(VDMA_CSR0, VDMA_C_DONE);
+		complete(&viafb_dma_completion);
+		ret = IRQ_HANDLED;
+	}
+	spin_unlock(&viaparinfo->reg_lock);
+	return ret;
+}	
+
+/*
+ * Indicate a need for DMA functionality.
+ */
+int viafb_request_dma(void)
+{
+	int ret = 0;
+
+	mutex_lock(&viafb_dma_lock);
+	viafb_dma_users++;
+	if (viafb_dma_users == 1) {
+		ret = request_irq(viafb_pci_dev->irq, viafb_dma_irq,
+				IRQF_SHARED, "via-dma", &viafb_dma_users);
+		if (ret) {
+			viafb_dma_users--;
+			viafb_irq_enable(VDE_I_DMA0TDEN);
+		}
+	}
+	mutex_unlock(&viafb_dma_lock);
+	return ret;
+}
+EXPORT_SYMBOL_GPL(viafb_request_dma);
+
+void viafb_release_dma(void)
+{
+	mutex_lock(&viafb_dma_lock);
+	viafb_dma_users--;
+	if (viafb_dma_users == 0) {
+		viafb_irq_disable(VDE_I_DMA0TDEN);
+		free_irq(viafb_pci_dev->irq, &viafb_dma_users);
+	}
+	mutex_unlock(&viafb_dma_lock);
+}
+EXPORT_SYMBOL_GPL(viafb_release_dma);
+
+
+/*
+ * Copy a single buffer from FB memory, synchronously.
  */
 void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len)
 {
 	unsigned long flags;
 	int csr;
 
+	mutex_lock(&viafb_dma_lock);
+	init_completion(&viafb_dma_completion);
 	/*
 	 * Program the controller.
 	 */
 	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
-	viafb_mmio_write(VDMA_MR0, 0);
 	viafb_mmio_write(VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_DONE);
+	/* Enable ints; must happen after CSR0 write! */
+	viafb_mmio_write(VDMA_MR0, VDMA_MR_TDIE);
 	viafb_mmio_write(VDMA_MARL0, (int) (paddr & 0xfffffff0));
 	viafb_mmio_write(VDMA_MARH0, (int) ((paddr >> 28) & 0xfff));
 	/* Data sheet suggests DAR0 should be <<4, but it lies */
@@ -159,16 +230,12 @@ void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len)
 	viafb_mmio_write(VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_START);
 	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	/*
-	 * For now just wait for it to finish.	Someday we'll
-	 * use the interrupt mode.
+	 * Now we just wait until the interrupt handler says
+	 * we're done.
 	 */
-	while (1) {
-		csr = viafb_mmio_read(VDMA_CSR0);
-		if (csr & VDMA_C_DONE)
-			break;
-		udelay(10);
-	}
-	viafb_mmio_write(VDMA_CSR0, VDMA_C_DONE);
+	wait_for_completion_interruptible(&viafb_dma_completion);
+	viafb_mmio_write(VDMA_MR0, 0); /* Reset int enable */
+	mutex_unlock(&viafb_dma_lock);
 }
 EXPORT_SYMBOL_GPL(viafb_dma_copy_out);
 
@@ -244,16 +311,22 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	ret = pci_enable_device(pdev);
 	if (ret)
 		return ret;
+	viafb_pci_dev = pdev;
 #ifdef CONFIG_PM
 	INIT_LIST_HEAD(&viafb_pm_hooks);
 #endif
 	/*
-	 * Set up subsidiary devices
+	 * Set up the frame buffer device first; there is still
+	 * a bunch of "core" stuff done there.
 	 */
 	ret = via_fb_pci_probe(pdev, ent);
 	if (ret)
 		return ret;
+	/*
+	 * Other core functionality.
+	 */
 	viafb_int_init();
+	viafb_dma_users = 0;
 	/*
 	 * Create the I2C busses.  Bailing out on failure seems extreme,
 	 * but that's what the code did before.

@@ -21,7 +21,16 @@ static struct via_port_cfg adap_configs[] = {
 	[VIA_PORT_26]	= { VIA_PORT_I2C,  VIA_MODE_I2C, VIASR, 0x26 },
 	[VIA_PORT_31]	= { VIA_PORT_I2C,  VIA_MODE_I2C, VIASR, 0x31 },
 	[VIA_PORT_25]	= { VIA_PORT_GPIO, VIA_MODE_GPIO, VIASR, 0x25 },
+/*
+ * The OLPC XO 1.5 puts the camera power and reset lines onto
+ * GPIO 2C.  Most other configurations probably want to use this
+ * port for I2C.
+ */
+#ifdef CONFIG_OLPC_XO_1_5
 	[VIA_PORT_2C]	= { VIA_PORT_GPIO, VIA_MODE_GPIO, VIASR, 0x2c },
+#else
+	[VIA_PORT_2C]	= { VIA_PORT_I2C, VIA_MODE_I2C, VIASR, 0x2c },
+#endif
 	[VIA_PORT_3D]	= { VIA_PORT_GPIO, VIA_MODE_GPIO, VIASR, 0x3d },
 	{ 0, 0, 0, 0 }
 };

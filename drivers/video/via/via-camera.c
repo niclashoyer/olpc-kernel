@@ -301,10 +301,6 @@ static irqreturn_t viacam_quick_irq(int irq, void *data)
 	return ret;
 }
 
-/*
- * The threaded interrupt handler.
- */
-
 static struct videobuf_buffer *viacam_next_buffer(struct via_camera *cam)
 {
 	unsigned long flags;
@@ -323,8 +319,6 @@ out:
 	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	return buf;
 }
-
-		
 
 /*
  * The threaded IRQ handler.
@@ -661,6 +655,12 @@ static int viacam_open(struct file *filp)
 	 */
 	mutex_lock(&cam->lock);
 	if (cam->users == 0) {
+		int ret = viafb_request_dma();
+
+		if (ret) {
+			mutex_unlock(&cam->lock);
+			return ret;
+		}
 		via_sensor_power_up(cam);
 		set_bit(CF_CONFIG_NEEDED, &cam->flags);
 	}
@@ -693,8 +693,10 @@ static int viacam_release(struct file *filp)
 		/* STOP DMA ON OWNER */
 		cam->owner = NULL;
 	}
-	if (cam->users == 0)
+	if (cam->users == 0) {
 		via_sensor_power_down(cam);
+		viafb_release_dma();
+	}
 	mutex_unlock(&cam->lock);
 	return 0;
 }

@@ -151,6 +151,11 @@ struct lbs_private {
 	u8 scan_ssid[IW_ESSID_MAX_SIZE + 1];
 	u8 scan_ssid_len;
 
+	/* Host sleep*/
+	int is_host_sleep_configured;
+	int is_host_sleep_activated;
+	wait_queue_head_t host_sleep_q;
+
 	/** Hardware access */
 	int (*hw_host_to_card) (struct lbs_private *priv, u8 type, u8 *payload, u16 nb);
 	void (*reset_card) (struct lbs_private *priv);

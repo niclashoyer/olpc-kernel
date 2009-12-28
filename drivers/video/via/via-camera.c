@@ -23,6 +23,7 @@
 #include <linux/dma-mapping.h>
 
 #include "global.h"
+#include "via-core.h"
 #include "via-gpio.h"
 #include "via-camera.h"
 
@@ -283,8 +284,6 @@ static irqreturn_t viacam_quick_irq(int irq, void *data)
 	if (icv & VCR_IC_EAV) {
 		icv |= VCR_IC_EAV|VCR_IC_EVBI|VCR_IC_FFULL;
 		viacam_write_reg(cam, VCR_INTCTRL, icv);
-		viacam_write_reg_mask(cam, VDE_INTERRUPT, VDE_I_C0AV,
-				VDE_I_C0AV);  /* Necessary?? */
 		/*
 		 * Figure out which frame is valid.  The via sample
 		 * driver decrements by one, leading to the assumption
@@ -432,18 +431,16 @@ done:
  * Should that situation change, we'll have to improve support at
  * the via-core level.
  */
-static const int viacam_int_mask = VDE_I_ENABLE | VDE_I_C0AVEN;
 static void viacam_int_enable(struct via_camera *cam)
 {
 	viacam_write_reg(cam, VCR_INTCTRL,
 			VCR_IC_INTEN|VCR_IC_EAV|VCR_IC_EVBI|VCR_IC_FFULL);
-	viacam_write_reg_mask(cam, VDE_INTERRUPT, viacam_int_mask,
-		viacam_int_mask);
+	viafb_irq_enable(VDE_I_C0AVEN);
 }
 
 static void viacam_int_disable(struct via_camera *cam)
 {
-	viacam_write_reg_mask(cam, VDE_INTERRUPT, 0, viacam_int_mask);
+	viafb_irq_disable(VDE_I_C0AVEN);
 	viacam_write_reg(cam, VCR_INTCTRL, 0);
 }
 

@@ -324,63 +324,6 @@ out:
 	return buf;
 }
 
-/*
- * Hacked attempt to figure out the DMA controller.  This stuff
- * must all move out of this driver if it actually works.
- */
-#define VDMA_MR0	0xe00		/* Mod reg 0 */
-#define VDMA_CSR0	0xe04		/* Control/status */
-#define	  VDMA_C_ENABLE	  0x01		  /* DMA Enable */
-#define	  VDMA_C_START	  0x02		  /* Start a transfer */
-#define	  VDMA_C_ABORT	  0x04		  /* Abort a transfer */
-#define	  VDMA_C_DONE	  0x08		  /* Transfer is done */
-#define VDMA_MARL0	0xe20		/* Mem addr low */
-#define VDMA_MARH0	0xe24		/* Mem addr high */
-#define VDMA_DAR0	0xe28		/* Device address */
-#define VDMA_DQWCR0	0xe2c		/* Count (16-byte) */
-#define VDMA_TMR0	0xe30		/* Tile mode reg */
-#define VDMA_DPRL0	0xe34		/* Not sure */
-#define	  VDMA_DPR_IN	  0x08		/* Inbound transfer to FB */
-#define VDMA_DPRH0	0xe38
-#define VDMA_PMR0	(0xe00 + 0x134) /* Pitch mode */
-
-static void viacam_dma_copy(struct via_camera *cam, int bufn,
-		struct videobuf_buffer *vb)
-{
-	unsigned long flags;
-	int csr;
-	dma_addr_t paddr = videobuf_to_dma_contig(vb);
-
-	/*
-	 * Program the controller.
-	 */
-	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
-	viacam_write_reg(cam, VDMA_MR0, 0);
-	viacam_write_reg(cam, VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_DONE);
-	viacam_write_reg(cam, VDMA_MARL0, (int) (paddr & 0xfffffff0));
-	viacam_write_reg(cam, VDMA_MARH0, (int) ((paddr >> 28) & 0xfff));
-	/* Data sheet suggests DAR0 should be <<4, but it lies */
-	viacam_write_reg(cam, VDMA_DAR0, cam->cb_offsets[bufn]);
-	viacam_write_reg(cam, VDMA_DQWCR0, cam->user_format.sizeimage >> 4);
-	viacam_write_reg(cam, VDMA_TMR0, 0);
-	viacam_write_reg(cam, VDMA_DPRL0, 0);  // Checkme
-	viacam_write_reg(cam, VDMA_DPRH0, 0);
-	viacam_write_reg(cam, VDMA_PMR0, 0);
-	csr = viacam_read_reg(cam, VDMA_CSR0);
-	viacam_write_reg(cam, VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_START);
-	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
-	/*
-	 * For now just wait for it to finish.	Someday we'll
-	 * use the interrupt mode.
-	 */
-	while (1) {
-		csr = viacam_read_reg(cam, VDMA_CSR0);
-		if (csr & VDMA_C_DONE)
-			break;
-		udelay(10);
-	}
-	viacam_write_reg(cam, VDMA_CSR0, VDMA_C_DONE);
-}
 		
 
 /*
@@ -415,7 +358,8 @@ static irqreturn_t viacam_irq(int irq, void *data)
 	 * Copy over the data and let any waiters know.
 	 */
 	frames++;
-	viacam_dma_copy(cam, bufn, vb);
+	viafb_dma_copy_out(cam->cb_offsets[bufn], videobuf_to_dma_contig(vb),
+			cam->user_format.sizeimage);
 	vb->state = VIDEOBUF_DONE;
 	vb->size = cam->user_format.sizeimage;
 	wake_up(&vb->done);

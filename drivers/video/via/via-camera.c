@@ -17,7 +17,7 @@
 #include <media/v4l2-device.h>
 #include <media/v4l2-ioctl.h>
 #include <media/v4l2-chip-ident.h>
-#include <media/videobuf-dma-contig.h>
+#include <media/videobuf-dma-sg.h>
 #include <linux/device.h>
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
@@ -328,6 +328,7 @@ static irqreturn_t viacam_irq(int irq, void *data)
 	int bufn;
 	struct videobuf_buffer *vb;
 	struct via_camera *cam = data;
+	struct videobuf_dmabuf *vdma;
 
 	threadirqs++;
 	/*
@@ -352,8 +353,10 @@ static irqreturn_t viacam_irq(int irq, void *data)
 	 * Copy over the data and let any waiters know.
 	 */
 	frames++;
-	viafb_dma_copy_out(cam->cb_offsets[bufn], videobuf_to_dma_contig(vb),
-			cam->user_format.sizeimage);
+//	viafb_dma_copy_out_sg(cam->cb_offsets[bufn], videobuf_to_dma_contig(vb),
+//			cam->user_format.sizeimage);
+	vdma = videobuf_to_dma(vb);
+	viafb_dma_copy_out_sg(cam->cb_offsets[bufn], vdma->sglist, vdma->sglen);
 	vb->state = VIDEOBUF_DONE;
 	vb->size = cam->user_format.sizeimage;
 	wake_up(&vb->done);
@@ -630,7 +633,8 @@ static void viacam_vb_buf_queue(struct videobuf_queue *q,
 static void viacam_vb_buf_release(struct videobuf_queue *q,
 		struct videobuf_buffer *vb)
 {
-	videobuf_dma_contig_free(q, vb);
+	videobuf_dma_unmap(q, videobuf_to_dma(vb));
+	videobuf_dma_free(videobuf_to_dma(vb));
 	vb->state = VIDEOBUF_NEEDS_INIT;
 }
 
@@ -669,7 +673,7 @@ static int viacam_open(struct file *filp)
 	/*
 	 * Hook into videobuf.	Evidently this cannot fail.
 	 */
-	videobuf_queue_dma_contig_init(&cam->vb_queue, &viacam_vb_ops,
+	videobuf_queue_sg_init(&cam->vb_queue, &viacam_vb_ops,
 			&cam->platdev->dev, &viaparinfo->reg_lock,
 			V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_FIELD_NONE,
 			sizeof(struct videobuf_buffer), cam);

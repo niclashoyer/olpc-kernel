@@ -1510,7 +1510,7 @@ config FB_VIA
 config FB_VIA_CAMERA
 	tristate "VIA Chrome9 camera controller support"
 	depends on FB_VIA
-	select VIDEOBUF_DMA_CONTIG
+	select VIDEOBUF_DMA_SG
 	help
 	   Driver support for the integrated camera controller in VIA
 	   Chrome9 chipsets.  Currently only tested on OLPC xo-1.5 systems 

@@ -121,6 +121,7 @@ void viafb_irq_disable(u32 mask);
 int viafb_request_dma(void);
 void viafb_release_dma(void);
 void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len);
+int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg);
 
 
 /*

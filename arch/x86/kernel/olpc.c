@@ -211,7 +211,7 @@ static void __init platform_detect(void)
 static void __init platform_detect(void)
 {
 	/* stopgap until OFW support is added to the kernel */
-	olpc_platform_info.boardrev = olpc_board(0xc2);
+	olpc_platform_info.boardrev = olpc_board(BOARD_XO_1_C2);
 }
 #endif
 
@@ -246,7 +246,7 @@ static int __init olpc_init(void)
 	platform_detect();
 
 	/* assume B1 and above models always have a DCON */
-	if (olpc_board_at_least(olpc_board(0xb1)))
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B1)))
 		olpc_platform_info.flags |= OLPC_F_DCON;
 
 	/* get the EC revision */

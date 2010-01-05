@@ -231,7 +231,7 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 	sts = inl(acpi_base + PM1_STS);
 	outl(sts | 0xFFFF, acpi_base + PM1_STS);
 
-	if (olpc_board_at_least(olpc_board(0xb2))) {
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
 		gpe = inl(acpi_base + PM_GPE0_STS);
 		outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 	}
@@ -346,7 +346,8 @@ EXPORT_SYMBOL_GPL(olpc_ec_mask_unset);
  */
 static int olpc_pm_state_valid(suspend_state_t pm_state)
 {
-        if (pm_state == PM_SUSPEND_MEM && olpc_board_at_least(olpc_board(0xb2)))
+        if (pm_state == PM_SUSPEND_MEM &&
+			olpc_board_at_least(olpc_board(BOARD_XO_1_B2)))
                 return 1;
 
         return 0;
@@ -400,7 +401,7 @@ void olpc_fixup_wakeup(void)
 	/*
 	 * Re-enable all LID events
 	 */
-	if (olpc_board_at_least(olpc_board(0xb2))) {
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
@@ -588,7 +589,7 @@ static void __init olpc_fixup_bios(void)
 	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_ENABLE);
 	geode_gpio_set(OLPC_GPIO_WORKAUX, GPIO_OUTPUT_AUX1);
 
-	if (olpc_board_at_least(olpc_board(0xb2))) {
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
 		/* GPIO10 is connected to the thermal alarm */
 		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_ENABLE);
 		geode_gpio_set(OLPC_GPIO_THRM_ALRM, GPIO_INPUT_AUX1);
@@ -982,7 +983,7 @@ static int __init olpc_pm_init(void)
 
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
-	if (olpc_board_at_least(olpc_board(0xb2))) {
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
 		gpio_wake_events |= GPIO_WAKEUP_LID;
 
 		/* Watch for both edges at startup */

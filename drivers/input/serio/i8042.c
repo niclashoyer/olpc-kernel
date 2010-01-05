@@ -1106,7 +1106,7 @@ static int i8042_pm_reset(struct device *dev)
 {
 #ifdef CONFIG_OLPC
 	/* Anything newer than B2 remains powered; no reset needed */
-	if (!olpc_board_at_least(olpc_board_pre(0xb3)))
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 #endif
 	i8042_controller_reset();
 
@@ -1123,7 +1123,11 @@ static int i8042_pm_restore(struct device *dev)
 	int error;
 
 #ifdef CONFIG_OLPC
-	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+	/* OLPC leaves the hardware powered up during suspend */
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_5_Ax)))
+		goto out;
+
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3))) {
 #endif
 	error = i8042_controller_check();
 	if (error)
@@ -1173,6 +1177,7 @@ static int i8042_pm_restore(struct device *dev)
 
 	i8042_interrupt(0, NULL);
 
+out:
 	return 0;
 }
 

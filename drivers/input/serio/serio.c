@@ -914,7 +914,7 @@ static int serio_suspend(struct device *dev)
 	struct serio *serio = to_serio_port(dev);
 
 #ifdef CONFIG_OLPC
-	if (!olpc_board_at_least(olpc_board_pre(0xb3)))
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 #endif
 	serio_cleanup(serio);
 

@@ -1185,7 +1185,7 @@ static int atkbd_reconnect(struct serio *serio)
 	struct serio_driver *drv = serio->drv;
 	int retval = -1;
 
-        if (olpc_board_at_least(olpc_board_pre(0xb3)))
+        if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 		return 0;
 
 	if (!atkbd || !drv) {

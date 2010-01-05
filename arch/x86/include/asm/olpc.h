@@ -22,6 +22,12 @@ struct olpc_platform_t {
  * namespace too soon.  so we'll start mapping with macros from
  * 0xd0 onwards.
  */
+#define BOARD_XO_1_B1	0xb1
+#define BOARD_XO_1_B2	0xb2
+#define BOARD_XO_1_B3	0xb3
+#define BOARD_XO_1_C1	0xc1
+#define BOARD_XO_1_C2	0xc2
+
 #define BOARD_XO_1_5_Ax	0xd0   // A0 and A1 boards have the same ID
 #define BOARD_XO_1_5_B1	0xd1
 #define BOARD_XO_1_5_B2	0xd1   // B2 are also 0xd1.  all B1 were destroyed.

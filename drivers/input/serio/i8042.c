@@ -939,7 +939,7 @@ static int i8042_suspend(struct platform_device *dev, pm_message_t state)
 {
 #ifdef CONFIG_OLPC
 	/* Anything newer than B2 remains powered; no reset needed */
-	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3))) {
 #endif
 	if (!i8042_suspended && state.event == PM_EVENT_SUSPEND)
 		i8042_controller_reset();
@@ -973,7 +973,7 @@ static int i8042_resume(struct platform_device *dev)
 	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_5_Ax)))
 		goto out;
 
-	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3))) {
 #endif
 		error = i8042_controller_check();
 		if (error)

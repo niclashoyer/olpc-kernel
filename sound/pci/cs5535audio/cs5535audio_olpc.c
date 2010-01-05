@@ -141,7 +141,7 @@ void __devinit olpc_prequirks(struct snd_card *card,
 		return;
 
 	/* invert EAPD if on an OLPC B3 or higher */
-	if (olpc_board_at_least(olpc_board_pre(0xb3)))
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 		ac97->scaps |= AC97_SCAP_INV_EAPD;
 }
 

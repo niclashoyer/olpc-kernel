@@ -1077,6 +1077,7 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 {
 	struct via_camera *cam = priv;
+	int ret;
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -1086,8 +1087,9 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 	 * we should be sure we don't retain any references to
 	 * any of them.
 	 */
+	ret = videobuf_streamoff(&cam->vb_queue);
 	INIT_LIST_HEAD(&cam->buffer_queue);
-	return videobuf_streamoff(&cam->vb_queue);
+	return ret;
 }
 
 #ifdef CONFIG_VIDEO_V4L1_COMPAT

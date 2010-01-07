@@ -1086,6 +1086,34 @@ static int viacam_vidiocgmbuf(struct file *filp, void *priv,
 }
 #endif
 
+/* G/S_PARM */
+
+static int viacam_g_parm(struct file *filp, void *priv,
+		struct v4l2_streamparm *parm)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	mutex_lock(&cam->lock);
+	ret = sensor_call(cam, video, g_parm, parm);
+	mutex_unlock(&cam->lock);
+	parm->parm.capture.readbuffers = cam->n_cap_bufs;
+	return ret;
+}
+
+static int viacam_s_parm(struct file *filp, void *priv,
+		struct v4l2_streamparm *parm)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	mutex_lock(&cam->lock);
+	ret = sensor_call(cam, video, s_parm, parm);
+	mutex_unlock(&cam->lock);
+	parm->parm.capture.readbuffers = cam->n_cap_bufs;
+	return ret;
+}
+	
 
 
 static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
@@ -1108,6 +1136,8 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 	.vidioc_dqbuf		= viacam_dqbuf,
 	.vidioc_streamon	= viacam_streamon,
 	.vidioc_streamoff	= viacam_streamoff,
+	.vidioc_g_parm		= viacam_g_parm,
+	.vidioc_s_parm		= viacam_s_parm,
 #ifdef CONFIG_VIDEO_V4L1_COMPAT
 	.vidiocgmbuf		= viacam_vidiocgmbuf,
 #endif

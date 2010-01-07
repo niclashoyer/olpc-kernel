@@ -738,6 +738,7 @@ static ssize_t viacam_read(struct file *filp, char __user *buffer,
 	 * the heavy lifting.  Someday it would be good to avoid
 	 * stopping and restarting the engine each time.
 	 */
+	INIT_LIST_HEAD(&cam->buffer_queue);
 	viacam_start_engine(cam);
 	ret = videobuf_read_stream(&cam->vb_queue, buffer, len, pos, 0,
 			filp->f_flags & O_NONBLOCK);
@@ -1035,6 +1036,8 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
+	if (cam->opstate != S_IDLE)
+		return -EBUSY;
 	/*
 	 * Configure things if need be.
 	 */
@@ -1049,6 +1052,7 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 	 * Fire things up.
 	 */
 	if (! ret) {
+		INIT_LIST_HEAD(&cam->buffer_queue);
 		ret = videobuf_streamon(&cam->vb_queue);
 		if (! ret)
 			viacam_start_engine(cam);
@@ -1063,6 +1067,12 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 	viacam_stop_engine(cam);
+	/*
+	 * Videobuf will recycle all of the outstanding buffers, but
+	 * we should be sure we don't retain any references to
+	 * any of them.
+	 */
+	INIT_LIST_HEAD(&cam->buffer_queue);
 	return videobuf_streamoff(&cam->vb_queue);
 }
 

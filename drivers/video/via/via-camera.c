@@ -667,16 +667,16 @@ static int viacam_open(struct file *filp)
 		}
 		via_sensor_power_up(cam);
 		set_bit(CF_CONFIG_NEEDED, &cam->flags);
+		/*
+		 * Hook into videobuf.	Evidently this cannot fail.
+		 */
+		videobuf_queue_sg_init(&cam->vb_queue, &viacam_vb_ops,
+				&cam->platdev->dev, &viaparinfo->reg_lock,
+				V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_FIELD_NONE,
+				sizeof(struct videobuf_buffer), cam);
 	}
 	(cam->users)++;
 	mutex_unlock(&cam->lock);
-	/*
-	 * Hook into videobuf.	Evidently this cannot fail.
-	 */
-	videobuf_queue_sg_init(&cam->vb_queue, &viacam_vb_ops,
-			&cam->platdev->dev, &viaparinfo->reg_lock,
-			V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_FIELD_NONE,
-			sizeof(struct videobuf_buffer), cam);
 	overruns = noframe = nobuf = hardirqs = threadirqs = frames = 0;
 	return 0;
 }
@@ -689,15 +689,23 @@ static int viacam_release(struct file *filp)
 			threadirqs, frames);
 	cam_err(cam, "No frame %d, no buf %d overruns %d\n", noframe, nobuf,
 		overruns);
-	videobuf_stop(&cam->vb_queue);
-	videobuf_mmap_free(&cam->vb_queue);
 	mutex_lock(&cam->lock);
 	(cam->users)--;
+	/*
+	 * If the "owner" is closing, shut down any ongoing
+	 * operations.
+	 */
 	if (filp == cam->owner) {
-		/* STOP DMA ON OWNER */
+		videobuf_stop(&cam->vb_queue);
+		if (cam->opstate != S_IDLE)
+			viacam_stop_engine(cam);
 		cam->owner = NULL;
 	}
+	/*
+	 * Last one out needs to turn out the lights.
+	 */
 	if (cam->users == 0) {
+		videobuf_mmap_free(&cam->vb_queue);
 		via_sensor_power_down(cam);
 		viafb_release_dma();
 	}
@@ -1038,6 +1046,12 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 		return -EINVAL;
 	if (cam->opstate != S_IDLE)
 		return -EBUSY;
+	/*
+	 * Enforce the V4l2 "only one owner gets to read data" rule.
+	 */
+	if (cam->owner && cam->owner != filp)
+		return -EBUSY;
+	cam->owner = filp;
 	/*
 	 * Configure things if need be.
 	 */

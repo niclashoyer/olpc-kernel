@@ -1145,7 +1145,7 @@ static int atkbd_reconnect(struct serio *serio)
 	struct serio_driver *drv = serio->drv;
 
 #ifdef CONFIG_OLPC
-        if (olpc_board_at_least(olpc_board_pre(0xb3)))
+        if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 		if (serio->dev.power.power_state.event != PM_EVENT_ON)
 			return 0;
 #endif

@@ -214,6 +214,12 @@ static int if_sdio_handle_cmd(struct if_sdio_card *card,
 		goto out;
 	}
 
+	if (buffer[0] == 0x44 && buffer[1] == 0x80) {
+		/* UGLY HACKY WORKAROUND. see http://dev.laptop.org/ticket/9836 */
+		printk(KERN_INFO "libertas: ignoring wakeup confirm response\n");
+		return 0;
+	}
+
 	spin_lock_irqsave(&priv->driver_lock, flags);
 
 	i = (priv->resp_idx == 0) ? 1 : 0;

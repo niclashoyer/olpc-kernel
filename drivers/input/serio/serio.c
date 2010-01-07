@@ -941,7 +941,7 @@ static int serio_suspend(struct device *dev, pm_message_t state)
 	struct serio *serio = to_serio_port(dev);
 
 #ifdef CONFIG_OLPC
-	if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3))) {
 #endif
 	if (!serio->suspended && state.event == PM_EVENT_SUSPEND)
 		serio_cleanup(serio);
@@ -968,7 +968,7 @@ static int serio_resume(struct device *dev)
 #ifdef CONFIG_OLPC
 		/* OLPC leaves this hardware powered up during suspend, so no need
 		 * to do anything to make it wake up again */
-		if (!olpc_board_at_least(olpc_board_pre(0xb3))) {
+		if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_5_Ax))) {
 #endif
 			serio_queue_event(serio, NULL, SERIO_RECONNECT_PORT);
 #ifdef CONFIG_OLPC

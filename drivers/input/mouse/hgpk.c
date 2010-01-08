@@ -606,7 +606,7 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 	 * to do a reset because it's flush data out of buffers; however,
 	 * earlier prototypes (B1) had some brokenness that required a reset.
 	 */
-	if (olpc_board_at_least(olpc_board(0xb2)))
+	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2)))
 		if (psmouse->ps2dev.serio->dev.power.power_state.event !=
 				PM_EVENT_ON)
 			return 0;

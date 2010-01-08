@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.31.6
-# Mon Dec 14 18:20:53 2009
+# Tue Dec 22 20:53:58 2009
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -320,7 +320,9 @@ CONFIG_PHYSICAL_START=0x400000
 # CONFIG_RELOCATABLE is not set
 CONFIG_PHYSICAL_ALIGN=0x100000
 # CONFIG_COMPAT_VDSO is not set
-# CONFIG_CMDLINE_BOOL is not set
+CONFIG_CMDLINE_BOOL=y
+CONFIG_CMDLINE="no_console_suspend selinux=0"
+# CONFIG_CMDLINE_OVERRIDE is not set
 
 #
 # Power management and ACPI options

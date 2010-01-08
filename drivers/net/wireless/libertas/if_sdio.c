@@ -214,6 +214,12 @@ static int if_sdio_handle_cmd(struct if_sdio_card *card,
 		goto out;
 	}
 
+	if (buffer[0] == 0x44 && buffer[1] == 0x80) {
+		/* UGLY HACKY WORKAROUND. see http://dev.laptop.org/ticket/9836 */
+		printk(KERN_INFO "libertas: ignoring wakeup confirm response\n");
+		return 0;
+	}
+
 	spin_lock_irqsave(&priv->driver_lock, flags);
 
 	i = (priv->resp_idx == 0) ? 1 : 0;
@@ -1145,9 +1151,6 @@ static int if_sdio_suspend(struct device *dev)
 		return -ENOSYS;
 	}
 
-	/*
-	 * FIXME: code to prepare for our becoming autonomous should go here.
-	 */
 	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
 	if (ret)
 		return ret;
@@ -1163,15 +1166,13 @@ static int if_sdio_resume(struct device *dev)
 {
 	struct sdio_func *func = dev_to_sdio_func(dev);
 	struct if_sdio_card *card = sdio_get_drvdata(func);
+	int ret;
 
 	printk("%s: resume: we're back\n", sdio_func_id(func));
 
-	/*
-	 * FIXME: code for going back to normal operation should go here.
-	 */
-	lbs_resume(card->priv);
+	ret = lbs_resume(card->priv);
 
-	return 0;
+	return ret;
 }
 
 static struct dev_pm_ops if_sdio_pm_ops = {

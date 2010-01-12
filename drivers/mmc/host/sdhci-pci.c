@@ -25,6 +25,10 @@
 
 #include "sdhci.h"
 
+#ifdef CONFIG_OLPC
+#include <asm/olpc.h>
+#endif
+
 /*
  * PCI registers
  */
@@ -375,6 +379,16 @@ static int via_probe(struct sdhci_pci_chip *chip)
 {
 	if (chip->pdev->revision == 0x10)
 		chip->quirks |= SDHCI_QUIRK_DELAY_AFTER_POWER;
+
+#ifdef CONFIG_OLPC
+	/* All pre-release models of XO-1.5 have faulty logic driving
+	 * the WP signal on the internal card slot.  (Note that this
+	 * quirk causes WP to be ignored on all controller slots.)
+	 */
+	if (!olpc_board_at_least(olpc_board(BOARD_XO_1_5_C1))) {
+		chip->quirks |= SDHCI_QUIRK_IGNORE_WP;
+	}
+#endif
 
 	return 0;
 }

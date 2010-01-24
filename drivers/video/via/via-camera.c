@@ -307,6 +307,8 @@ static struct videobuf_buffer *viacam_next_buffer(struct via_camera *cam)
 	struct videobuf_buffer *buf = NULL;
 
 	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
+	if (cam->opstate != S_RUNNING)
+		goto out;
 	if (list_empty(&cam->buffer_queue))
 		goto out;
 	buf = list_entry(cam->buffer_queue.next, struct videobuf_buffer, queue);
@@ -315,6 +317,7 @@ static struct videobuf_buffer *viacam_next_buffer(struct via_camera *cam)
 		goto out;
 	}
 	list_del(&buf->queue);
+	buf->state = VIDEOBUF_ACTIVE;
 out:
 	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	return buf;

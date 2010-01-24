@@ -197,10 +197,10 @@ int viafb_request_dma(void)
 	if (viafb_dma_users == 1) {
 		ret = request_irq(viafb_pci_dev->irq, viafb_dma_irq,
 				IRQF_SHARED, "via-dma", &viafb_dma_users);
-		if (ret) {
+		if (ret)
 			viafb_dma_users--;
+		else
 			viafb_irq_enable(VDE_I_DMA0TDEN);
-		}
 	}
 	mutex_unlock(&viafb_dma_lock);
 	return ret;

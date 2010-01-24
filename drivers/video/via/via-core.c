@@ -268,7 +268,7 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	void *descrpages;
 	dma_addr_t descr_handle;
 	unsigned long flags;
-	int i;
+	int i, patience;
 	struct scatterlist *sgentry;
 	dma_addr_t nextdesc;
 	
@@ -326,8 +326,11 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	 * Interrupts seem to play poorly with S/G I/O, so we have
 	 * to simply poll for completion.
 	 */
-	while ((viafb_mmio_read(VDMA_CSR0) & VDMA_C_DONE) == 0)
-		udelay(1);
+	patience = 1000;
+	while ((viafb_mmio_read(VDMA_CSR0)&VDMA_C_DONE) == 0 && --patience > 0)
+		udelay(10);
+	if (! patience)
+		printk(KERN_ERR "VIA DMA timeout!\n");
 	viafb_mmio_write(VDMA_CSR0, VDMA_C_DONE);
 	viafb_mmio_write(VDMA_MR0, 0); /* Reset int enable */
 	mutex_unlock(&viafb_dma_lock);

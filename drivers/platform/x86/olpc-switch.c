@@ -371,8 +371,6 @@ static int olpc_switch_remove(struct acpi_device *device, int type)
 static int __init olpc_switch_init(void)
 {
 	int result;
-	
-printk(KERN_ERR "olpc_switch_init: entering\n");
 
 	result = olpc_switch_hw_enable();
 	if (result)

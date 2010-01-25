@@ -307,6 +307,8 @@ static struct videobuf_buffer *viacam_next_buffer(struct via_camera *cam)
 	struct videobuf_buffer *buf = NULL;
 
 	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
+	if (cam->opstate != S_RUNNING)
+		goto out;
 	if (list_empty(&cam->buffer_queue))
 		goto out;
 	buf = list_entry(cam->buffer_queue.next, struct videobuf_buffer, queue);
@@ -315,6 +317,7 @@ static struct videobuf_buffer *viacam_next_buffer(struct via_camera *cam)
 		goto out;
 	}
 	list_del(&buf->queue);
+	buf->state = VIDEOBUF_ACTIVE;
 out:
 	spin_unlock_irqrestore(&viaparinfo->reg_lock, flags);
 	return buf;
@@ -667,16 +670,16 @@ static int viacam_open(struct file *filp)
 		}
 		via_sensor_power_up(cam);
 		set_bit(CF_CONFIG_NEEDED, &cam->flags);
+		/*
+		 * Hook into videobuf.	Evidently this cannot fail.
+		 */
+		videobuf_queue_sg_init(&cam->vb_queue, &viacam_vb_ops,
+				&cam->platdev->dev, &viaparinfo->reg_lock,
+				V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_FIELD_NONE,
+				sizeof(struct videobuf_buffer), cam);
 	}
 	(cam->users)++;
 	mutex_unlock(&cam->lock);
-	/*
-	 * Hook into videobuf.	Evidently this cannot fail.
-	 */
-	videobuf_queue_sg_init(&cam->vb_queue, &viacam_vb_ops,
-			&cam->platdev->dev, &viaparinfo->reg_lock,
-			V4L2_BUF_TYPE_VIDEO_CAPTURE, V4L2_FIELD_NONE,
-			sizeof(struct videobuf_buffer), cam);
 	overruns = noframe = nobuf = hardirqs = threadirqs = frames = 0;
 	return 0;
 }
@@ -689,15 +692,23 @@ static int viacam_release(struct file *filp)
 			threadirqs, frames);
 	cam_err(cam, "No frame %d, no buf %d overruns %d\n", noframe, nobuf,
 		overruns);
-	videobuf_stop(&cam->vb_queue);
-	videobuf_mmap_free(&cam->vb_queue);
 	mutex_lock(&cam->lock);
 	(cam->users)--;
+	/*
+	 * If the "owner" is closing, shut down any ongoing
+	 * operations.
+	 */
 	if (filp == cam->owner) {
-		/* STOP DMA ON OWNER */
+		videobuf_stop(&cam->vb_queue);
+		if (cam->opstate != S_IDLE)
+			viacam_stop_engine(cam);
 		cam->owner = NULL;
 	}
+	/*
+	 * Last one out needs to turn out the lights.
+	 */
 	if (cam->users == 0) {
+		videobuf_mmap_free(&cam->vb_queue);
 		via_sensor_power_down(cam);
 		viafb_release_dma();
 	}
@@ -1039,6 +1050,12 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 	if (cam->opstate != S_IDLE)
 		return -EBUSY;
 	/*
+	 * Enforce the V4l2 "only one owner gets to read data" rule.
+	 */
+	if (cam->owner && cam->owner != filp)
+		return -EBUSY;
+	cam->owner = filp;
+	/*
 	 * Configure things if need be.
 	 */
 	if (test_bit(CF_CONFIG_NEEDED, &cam->flags)) {
@@ -1063,6 +1080,7 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 {
 	struct via_camera *cam = priv;
+	int ret;
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -1072,8 +1090,9 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 	 * we should be sure we don't retain any references to
 	 * any of them.
 	 */
+	ret = videobuf_streamoff(&cam->vb_queue);
 	INIT_LIST_HEAD(&cam->buffer_queue);
-	return videobuf_streamoff(&cam->vb_queue);
+	return ret;
 }
 
 #ifdef CONFIG_VIDEO_V4L1_COMPAT
@@ -1086,6 +1105,34 @@ static int viacam_vidiocgmbuf(struct file *filp, void *priv,
 }
 #endif
 
+/* G/S_PARM */
+
+static int viacam_g_parm(struct file *filp, void *priv,
+		struct v4l2_streamparm *parm)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	mutex_lock(&cam->lock);
+	ret = sensor_call(cam, video, g_parm, parm);
+	mutex_unlock(&cam->lock);
+	parm->parm.capture.readbuffers = cam->n_cap_bufs;
+	return ret;
+}
+
+static int viacam_s_parm(struct file *filp, void *priv,
+		struct v4l2_streamparm *parm)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	mutex_lock(&cam->lock);
+	ret = sensor_call(cam, video, s_parm, parm);
+	mutex_unlock(&cam->lock);
+	parm->parm.capture.readbuffers = cam->n_cap_bufs;
+	return ret;
+}
+	
 
 
 static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
@@ -1108,6 +1155,8 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 	.vidioc_dqbuf		= viacam_dqbuf,
 	.vidioc_streamon	= viacam_streamon,
 	.vidioc_streamoff	= viacam_streamoff,
+	.vidioc_g_parm		= viacam_g_parm,
+	.vidioc_s_parm		= viacam_s_parm,
 #ifdef CONFIG_VIDEO_V4L1_COMPAT
 	.vidiocgmbuf		= viacam_vidiocgmbuf,
 #endif

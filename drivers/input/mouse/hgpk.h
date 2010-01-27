@@ -25,8 +25,14 @@ enum {
 #define SPEW_WATCH_COUNT 42  // at 12ms/packet, this is 1/2 second
 struct hgpk_data {
 	struct psmouse *psmouse;
+	struct input_dev *pt;		/* glidesensor pen tablet*/
+#ifdef PENTABLET_IS_ABSOLUTE
+	char pt_name[32];
+	char pt_phys[32];
+#endif
 	int powered;
 	int isdown, buttons;
+	int advanced, ptmode, pending_ptmode;
 	int getting_duped;
 	int abs_x, abs_y;  /* for computing delta in advanced mode  */
 	int count, spew_flag, x_tally, y_tally;	/* hardware workaround stuff */
@@ -36,6 +42,7 @@ struct hgpk_data {
 	int ysaw_secondary;
 	unsigned long recalib_window;
 	struct delayed_work recalib_wq;
+	struct delayed_work ptmode_switch_wq;
 };
 
 #define hgpk_dbg(psmouse, format, arg...)		\

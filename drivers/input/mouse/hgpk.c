@@ -27,7 +27,30 @@
  * was removed.  After that, the device used the Advanced Mode GS/PT streaming
  * stuff.  That turned out to be too buggy to support, so we've finally
  * switched to Mouse Mode (which utilizes only the center 1/3 of the touchpad).
+ *
+ * fast forward some months or years:  it turns out the touchpad
+ * is so unusable (some touchpads, some environments, some users)
+ * that it's worth seeing if a resistive-based touchpad would be
+ * useful.  so the code now offers a "ptmode" setting, which
+ * turns it into a big pressure sensitive (instead of capacitive)
+ * touchpad.  mouse reports are still relative.
  */
+
+// enable to cause the PT mode to give true absolute reports, on
+// a separate device.
+#undef PENTABLET_IS_ABSOLUTE
+
+#define ILLEGAL_XY 999999
+
+// enable to cause the PT mode to only use the center third of the pad
+#undef CENTER_AREA_ONLY
+#ifdef CENTER_AREA_ONLY
+#define USEFUL_LEFT 333
+#define USEFUL_RIGHT 666
+#else
+#define USEFUL_LEFT 0
+#define USEFUL_RIGHT 1000
+#endif
 
 #define DEBUG
 #include <linux/input.h>
@@ -45,12 +68,11 @@ MODULE_PARM_DESC(tpdebug, "enable debugging, dumping packets to KERN_DEBUG.");
 
 static int advanced = 0;
 module_param(advanced, int, 0644);
-MODULE_PARM_DESC(advanced, "use 6-byte packet advanced mode.");
+MODULE_PARM_DESC(advanced, "use 6-byte packet advanced mode initially.");
 
-static int recalib_delta = 1000;
-module_param(recalib_delta, int, 0644);
-MODULE_PARM_DESC(recalib_delta,
-	"deprecated");
+static int ptmode = 0;
+module_param(ptmode, int, 0644);
+MODULE_PARM_DESC(ptmode, "operate in pressure tablet mode initially.");
 
 static int discard_threshold = 60;
 module_param(discard_threshold, int, 0644);
@@ -262,8 +284,7 @@ static int hgpk_validate_advanced_byte(unsigned char *packet, int pktcnt)
 {
 	BUG_ON(pktcnt < 1);
 
-	// if (packet[0] != HGPK_PT && packet[0] != HGPK_GS)
-	if (packet[0] != HGPK_GS)
+	if (packet[0] != HGPK_PT && packet[0] != HGPK_GS)
 		return -1;
 
 	/* bytes 2 - 6 should have 0 in the highest bit */
@@ -277,14 +298,14 @@ static int hgpk_validate_advanced_byte(unsigned char *packet, int pktcnt)
 static void hgpk_process_packet(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
-	struct input_dev *dev = psmouse->dev;
+	struct input_dev *gs = psmouse->dev;
 	unsigned char *packet = psmouse->packet;
 	int x, y, z, left, right;
 	int down, pt_down, buttons;
 	int discard = 0;
 	int tmp;
 
-	if (advanced) {
+	if (priv->advanced) {
 		BUG_ON(psmouse->pktcnt < 6);
 		
 		left = !!(packet[3] & 1);
@@ -293,6 +314,53 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 		x = packet[1] | ((packet[2] & 0x78) << 4);
 		y = packet[4] | ((packet[3] & 0x70) << 3);
 		z = packet[5];
+
+		if (priv->ptmode) {
+			BUG_ON(packet[0] == HGPK_GS);
+			pt_down = !!(packet[2] & 2);
+			if (tpdebug) {
+				hgpk_dbg(psmouse, "ptmode: l=%d r=%d p=%d x=%d y=%d z=%d\n",
+					    left, right, pt_down,
+					    x, y, z);
+			}
+
+			if (pt_down) {
+				if (priv->isdown++ > 2 &&
+					x >= USEFUL_LEFT &&
+					x < USEFUL_RIGHT) {
+					x -= USEFUL_LEFT;
+
+#ifdef PENTABLET_IS_ABSOLUTE
+					input_report_abs(priv->pt, ABS_X, x);
+					input_report_abs(priv->pt, ABS_Y, y);
+					input_report_abs(priv->pt, ABS_PRESSURE, z);
+#else
+					if (priv->xlast == ILLEGAL_XY) priv->xlast = x;
+					if (priv->ylast == ILLEGAL_XY) priv->ylast = y;
+					input_report_rel(priv->pt, REL_X, x - priv->xlast);
+					input_report_rel(priv->pt, REL_Y, y - priv->ylast);
+					priv->xlast = x;
+					priv->ylast = y;
+#endif
+				}
+			} else {
+			    priv->isdown = 0;
+#ifndef PENTABLET_IS_ABSOLUTE
+	    		    priv->xlast = priv->ylast = ILLEGAL_XY;
+#endif
+			}
+
+			input_report_key(priv->pt, BTN_LEFT, left);
+			input_report_key(priv->pt, BTN_RIGHT, right);
+
+#ifdef PENTABLET_IS_ABSOLUTE
+			input_report_key(priv->pt, BTN_TOUCH, pt_down);
+#endif
+
+			input_sync(priv->pt);
+
+			return;
+		}
 
 		BUG_ON(packet[0] == HGPK_PT);
 
@@ -365,8 +433,9 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 
 		if (packet[0] & 0xc0) {
 			hgpk_dbg(psmouse,
-				"overflow -- p0 0x%02x p1 0x%02x/%d p2 0x%02x/%d\n",
-				packet[0], packet[1], packet[1], packet[2], packet[2]);
+				"overflow -- p0 0x%02x p1 0x%02x/%d"
+				" p2 0x%02x/%d\n", packet[0], packet[1],
+				packet[1], packet[2], packet[2]);
 		}
 
 		x = packet[1] - ((packet[0] << 4) & 0x100);
@@ -393,21 +462,22 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 
 	priv->buttons = buttons;
 
-	input_report_key(dev, BTN_LEFT, left);
-	input_report_key(dev, BTN_RIGHT, right);
+	input_report_key(gs, BTN_LEFT, left);
+	input_report_key(gs, BTN_RIGHT, right);
 
-	input_report_rel(dev, REL_X, x);
-	input_report_rel(dev, REL_Y, y);
+	input_report_rel(gs, REL_X, x);
+	input_report_rel(gs, REL_Y, y);
 
-	input_sync(dev);
+	input_sync(gs);
 }
 
 static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 {
 	struct hgpk_data *priv = psmouse->private;
 
-	if (advanced) {
-		if (hgpk_validate_advanced_byte(psmouse->packet, psmouse->pktcnt)) {
+	if (priv->advanced) {
+		if (hgpk_validate_advanced_byte
+				(psmouse->packet, psmouse->pktcnt)) {
 			hgpk_dbg(psmouse,
 				"%s: (%d bytes): %02x %02x %02x %02x %02x %02x\n",
 				__func__, 
@@ -449,21 +519,81 @@ static psmouse_ret_t hgpk_process_byte(struct psmouse *psmouse)
 	return PSMOUSE_GOOD_DATA;
 }
 
-static int hgpk_advanced_mode(struct psmouse *psmouse)
+/*
+ * Touchpad should be disabled before calling this!
+ */
+static int hgpk_gspt_mode(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
+	struct hgpk_data *priv = psmouse->private;
 
-	if (!advanced)
+	if (!priv->ptmode)
 		return 0;
 
-	/* Switch to 'Advanced mode.', four disables in a row. */
-	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
-		return -1;
+	if (tpdebug)
+		hgpk_dbg(psmouse, "hgpk_gspt_mode: ptmode\n");
+
+	/*
+	 * PT mode: F2, F2, F2, E7
+	 * GS mode: F2, F2, F2, E6
+	 */
+	if (ps2_command(ps2dev, NULL, 0xF2) ||
+			ps2_command(ps2dev, NULL, 0xF2) ||
+			ps2_command(ps2dev, NULL, 0xF2))
+		return -EIO;
+
+	if (ps2_command(ps2dev, NULL, priv->ptmode ? 0xE7 : 0xE6))
+		return -EIO;
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "hgpk_gspt_mode: halfway\n");
+
+	return 0;
+}
+
+static int hgpk_select_mode(struct psmouse *psmouse)
+{
+	struct ps2dev *ps2dev = &psmouse->ps2dev;
+	struct hgpk_data *priv = psmouse->private;
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "hgpk_select_mode...\n");
+
+	priv->isdown = 0;
+
+	psmouse->pktsize = priv->advanced ? 6 : 3;
+
+	if (priv->advanced) {
+
+	    if (tpdebug)
+		    hgpk_dbg(psmouse, "hgpk_select_mode: advanced\n");
+
+	    /* Switch to 'Advanced mode.', four disables in a row. */
+	    if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
+		    return -1;
+
+	    priv->xlast = priv->ylast = ILLEGAL_XY;
+
+	    if (hgpk_gspt_mode(psmouse)) {
+		    hgpk_warn(psmouse, "Failed to set PT mode\n");
+		    return -1;
+	    }
+	}
+
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
+		return -EIO;
+
+	/* tell the irq handler to stop ignoring packets */
+	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+
+	if (tpdebug)
+		hgpk_warn(psmouse,
+			"Switched to mode 0x%x successful.\n", priv->ptmode);
 	
-	return 0; // hgpk_new_mode(psmouse, HGPK_GS);
+	return 0;
 }
 
 static int hgpk_force_recalibrate(struct psmouse *psmouse)
@@ -499,10 +629,9 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	/* according to ALPS, 150mS is required for recalibration */
 	msleep(150);
 
-	priv->isdown = 0;
 	priv->spew_flag = SPEW_RESET;
 
-	if (hgpk_advanced_mode(psmouse)) {
+	if (hgpk_select_mode(psmouse)) {
 		hgpk_err(psmouse, "Failed to reinit touchpad!\n");
 		return -1;
 	}
@@ -565,7 +694,7 @@ static int hgpk_toggle_powersave(struct psmouse *psmouse, int enable)
 
 		psmouse_reset(psmouse);
 
-		if (hgpk_advanced_mode(psmouse)) {
+		if (hgpk_select_mode(psmouse)) {
 			hgpk_err(psmouse, "Failed to reinit touchpad!\n");
 			return -1;
 		}
@@ -613,7 +742,7 @@ static int hgpk_reconnect(struct psmouse *psmouse)
 
 	psmouse_reset(psmouse);
 
-	if (hgpk_advanced_mode(psmouse)) {
+	if (hgpk_select_mode(psmouse)) {
 		hgpk_err(psmouse, "failed to reenable advanced mode.\n");
 		return -1;
 	}
@@ -689,6 +818,35 @@ static ssize_t hgpk_trigger_recal(struct psmouse *psmouse, void *data,
 __PSMOUSE_DEFINE_ATTR(recalibrate, S_IWUSR | S_IRUGO, NULL,
 		      hgpk_trigger_recal_show, hgpk_trigger_recal, false);
 
+static ssize_t hgpk_show_ptmode(struct psmouse *psmouse, void *data, char *buf)
+{
+	struct hgpk_data *priv = psmouse->private;
+
+	return sprintf(buf, "%d\n", priv->ptmode);
+}
+
+static ssize_t hgpk_set_ptmode(struct psmouse *psmouse, void *data,
+				const char *buf, size_t count)
+{
+	struct hgpk_data *priv = psmouse->private;
+	unsigned long value;
+	int err;
+
+	err = strict_strtoul(buf, 10, &value);
+	if (err || value > 1)
+		return -EINVAL;
+
+	// if (value != priv->ptmode) {
+		priv->pending_ptmode = value;
+		psmouse_queue_work(psmouse, &priv->ptmode_switch_wq, 0);
+	// }
+
+	return err ? err : count;
+}
+
+__PSMOUSE_DEFINE_ATTR(ptmode, S_IWUSR | S_IRUGO, NULL,
+		      hgpk_show_ptmode, hgpk_set_ptmode, 0);
+
 static ssize_t hgpk_trigger_recal_show(struct psmouse *psmouse,
 		void *data, char *buf)
 {
@@ -724,6 +882,8 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 
 	device_remove_file(&psmouse->ps2dev.serio->dev,
 			   &psmouse_attr_powered.dattr);
+	device_remove_file(&psmouse->ps2dev.serio->dev,
+			&psmouse_attr_ptmode.dattr);
 
 	if (psmouse->model >= HGPK_MODEL_C)
 		device_remove_file(&psmouse->ps2dev.serio->dev,
@@ -733,6 +893,49 @@ static void hgpk_disconnect(struct psmouse *psmouse)
 	kfree(priv);
 	if (tpdebug)
 		hgpk_dbg(psmouse, "touchpad disconnect.\n");
+}
+
+static void hgpk_ptmode_switch(struct work_struct *work)
+{
+	struct delayed_work *w = container_of(work, struct delayed_work, work);
+	struct hgpk_data *priv = container_of(w, struct hgpk_data, ptmode_switch_wq);
+	struct psmouse *psmouse = priv->psmouse;
+	struct ps2dev *ps2dev = &psmouse->ps2dev;
+
+	if (tpdebug)
+		hgpk_dbg(psmouse, "Starting mode switch to PT == %d. [%lu]\n",
+				priv->pending_ptmode, jiffies);
+
+	if (priv->pending_ptmode == priv->ptmode &&
+	    priv->pending_ptmode == priv->advanced) {
+		hgpk_dbg(psmouse, "Already in target mode, no-op.\n");
+		return;
+	}
+
+	/* ptmode needs advanced, and we run in mouse mode otherwise */
+	priv->advanced = priv->ptmode = priv->pending_ptmode;
+
+	/* tell the irq handler to ignore any further packets */
+	psmouse_set_state(psmouse, PSMOUSE_INITIALIZING);
+
+	psmouse_reset(psmouse);
+
+	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
+		goto bad;
+	/*
+	 * ALPS tells us that it may take up to 20msec for the disable to
+	 * take effect; however, ps2_command() will wait up to 200msec for
+	 * the ACK to come back (and I'm assuming that by the time the
+	 * hardware sends back its ACK, it has stopped sending bytes).
+	 */
+
+	if (hgpk_select_mode(psmouse))
+		goto bad;
+
+	return;
+bad:
+	hgpk_warn(psmouse, "Failure to switch modes, resetting device...\n");
+	hgpk_reconnect(psmouse);
 }
 
 static void hgpk_recalib_work(struct work_struct *work)
@@ -747,14 +950,72 @@ static void hgpk_recalib_work(struct work_struct *work)
 
 static int hgpk_register(struct psmouse *psmouse)
 {
+	struct input_dev *gs = psmouse->dev;
+	struct hgpk_data *priv = psmouse->private;
 	int err;
+
+#ifdef PENTABLET_IS_ABSOLUTE
+	// use a separate device for the absolute tablet
+	struct input_dev *pt;
+	pt = input_allocate_device();
+	if (!pt)
+		return -1;
+	priv->pt = pt;
+#else
+	priv->pt = gs;
+#endif
+
+	/* mouse mode setup */
+	__clear_bit(BTN_MIDDLE, gs->keybit);
+	__set_bit(EV_KEY, gs->evbit);
+	__set_bit(EV_REL, gs->evbit);
+
+	__set_bit(REL_X, gs->relbit);
+	__set_bit(REL_Y, gs->relbit);
+
+	__set_bit(BTN_LEFT, gs->keybit);
+	__set_bit(BTN_RIGHT, gs->keybit);
+
+
+#ifdef PENTABLET_IS_ABSOLUTE
+	/* tablet setup -- need a second device */
+	snprintf(priv->pt_phys, sizeof(priv->pt_phys),
+		"%s/input1", psmouse->ps2dev.serio->phys);
+	pt->phys = priv->pt_phys;
+	pt->name = "OLPC ALPS PenTablet";
+	pt->id.bustype = BUS_I8042;
+	pt->id.vendor  = 0x0002;
+	pt->id.product = PSMOUSE_HGPK;
+	pt->id.version = psmouse->model;
+
+	__set_bit(EV_KEY, pt->evbit);
+	__set_bit(EV_ABS, pt->evbit);
+
+	__set_bit(BTN_LEFT, pt->keybit);
+	__set_bit(BTN_RIGHT, pt->keybit);
+	// __set_bit(BTN_TOUCH, pt->keybit);
+
+
+	// the edge of the pad is sloppy.  report 5 points less
+	// movement than we have, to be _sure_ we can touch the
+	// edges of the screen.
+	input_set_abs_params(pt, ABS_X, 5, USEFUL_LEFT - 5, 0, 0);
+	input_set_abs_params(pt, ABS_Y, 5, 235, 0, 0);
+        input_set_abs_params(pt, ABS_PRESSURE, 0, 127, 0, 0);
+
+	if (input_register_device(pt)) {
+		hgpk_err(psmouse, "Failed to register PenTablet\n");
+		input_free_device(pt);
+		return -1;
+	}
+#endif
 
 	/* register handlers */
 	psmouse->protocol_handler = hgpk_process_byte;
 	psmouse->poll = hgpk_poll;
 	psmouse->disconnect = hgpk_disconnect;
 	psmouse->reconnect = hgpk_reconnect;
-	psmouse->pktsize = advanced ? 6 : 3;
+	psmouse->pktsize = priv->advanced ? 6 : 3;
 
 	/* Disable the idle resync. */
 	psmouse->resync_time = 0;
@@ -765,6 +1026,21 @@ static int hgpk_register(struct psmouse *psmouse)
 				 &psmouse_attr_powered.dattr);
 	if (err) {
 		hgpk_err(psmouse, "Failed creating 'powered' sysfs node\n");
+#ifdef PENTABLET_IS_ABSOLUTE
+		input_free_device(pt);
+#endif
+		return err;
+	}
+
+	err = device_create_file(&psmouse->ps2dev.serio->dev,
+				 &psmouse_attr_ptmode.dattr);
+	if (err) {
+		hgpk_err(psmouse, "Failed creating 'powered' sysfs node\n");
+		device_remove_file(&psmouse->ps2dev.serio->dev,
+				&psmouse_attr_powered.dattr);
+#ifdef PENTABLET_IS_ABSOLUTE
+		input_free_device(pt);
+#endif
 		return err;
 	}
 
@@ -777,6 +1053,11 @@ static int hgpk_register(struct psmouse *psmouse)
 				"Failed creating 'recalibrate' sysfs node\n");
 			device_remove_file(&psmouse->ps2dev.serio->dev,
 					&psmouse_attr_powered.dattr);
+			device_remove_file(&psmouse->ps2dev.serio->dev,
+					&psmouse_attr_ptmode.dattr);
+#ifdef PENTABLET_IS_ABSOLUTE
+			input_free_device(pt);
+#endif
 			return err;
 		}
 	}
@@ -797,14 +1078,17 @@ int hgpk_init(struct psmouse *psmouse)
 	priv->psmouse = psmouse;
 	priv->powered = true;
 	priv->xlast = priv->ylast = 10000;
+	priv->ptmode = ptmode;
+	priv->advanced = advanced || ptmode;
+	priv->xlast = priv->ylast = ILLEGAL_XY;
+	INIT_DELAYED_WORK(&priv->ptmode_switch_wq, hgpk_ptmode_switch);
 	INIT_DELAYED_WORK(&priv->recalib_wq, hgpk_recalib_work);
 
 	err = psmouse_reset(psmouse);
 	if (err)
 		goto init_fail;
 
-
-	err = hgpk_advanced_mode(psmouse);
+	err = hgpk_select_mode(psmouse);
 	if (err) {
 		hgpk_err(psmouse, "failed to enable advanced mode\n");
 		goto init_fail;

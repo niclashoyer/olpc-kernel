@@ -38,7 +38,7 @@
 #include "../../mmc/host/sdhci.h"
 
 
-static bool current_state;
+bool olpc_rfkill_state;
 
 static int olpc_rfkill_set_block(void *data, bool blocked)
 {
@@ -46,12 +46,12 @@ static int olpc_rfkill_set_block(void *data, bool blocked)
 	extern void mmc_start_host(struct mmc_host *);
 	struct sdhci_host *olpc_rfkill_host = (struct sdhci_host *)data;
 
-	if (blocked && !current_state)
+	if (blocked && !olpc_rfkill_state)
 		mmc_stop_host(olpc_rfkill_host->mmc);
-	else if (!blocked && current_state)
+	else if (!blocked && olpc_rfkill_state)
 		mmc_start_host(olpc_rfkill_host->mmc);
 
-	current_state = blocked;
+	olpc_rfkill_state = blocked;
 
 	return 0;
 }

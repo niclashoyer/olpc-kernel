@@ -32,7 +32,8 @@ struct olpc_platform_t {
 #define BOARD_XO_1_5_B1	0xd1
 #define BOARD_XO_1_5_B2	0xd1   // B2 are also 0xd1.  all B1 were destroyed.
 #define BOARD_XO_1_5_B3	0xd2
-#define BOARD_XO_1_5_C1	0xd3
+#define BOARD_XO_1_5_C1	0xd3   // initial factory build (12/2009)
+#define BOARD_XO_1_5_C2	0xd4   // ramp production (2/2010)
 
 #ifdef CONFIG_OLPC
 

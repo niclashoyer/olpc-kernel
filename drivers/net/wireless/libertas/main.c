@@ -1240,6 +1240,7 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 	priv->wol_criteria = 0xffffffff;
 	priv->wol_gpio = 0xff;
 	priv->wol_gap = 20;
+	priv->ehs_remove_supported = 1;
 
 	goto done;
 

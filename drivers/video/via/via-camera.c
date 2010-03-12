@@ -298,6 +298,12 @@ static irqreturn_t viacam_quick_irq(int irq, void *data)
 		ret = IRQ_WAKE_THREAD;
 	}
 	spin_unlock(&viaparinfo->reg_lock);
+	if (ret == IRQ_NONE) {
+		if (printk_ratelimit())
+			cam_err(cam, "Funky IRQ %x\n",
+					viacam_read_reg(cam, VDE_INTERRUPT));
+		viafb_irq_enable(0); /* Reset */
+	}
 	return ret;
 }
 

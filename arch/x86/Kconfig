@@ -2044,6 +2044,7 @@ config OLPC
 	---help---
 	  Add support for the unique features of the OLPC Laptops
 
+config OLPC_XO_1
 	bool "OLPC XO Gen 1 Support"
 	select GPIOLIB
 	depends on OLPC

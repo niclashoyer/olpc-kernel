@@ -967,12 +967,8 @@ void __init setup_arch(char **cmdline_p)
 	if (!acpi)
 		k8 = !k8_numa_init(0, max_pfn);
 #endif
-<<<<<<< HEAD:arch/x86/kernel/setup.c
 
-#ifdef CONFIG_OLPC_PM
-=======
 #ifdef CONFIG_OLPC_XO_1_PM
->>>>>>> 1878bdb... First of many config and code tweaks to support both XO and XO-1.5:arch/x86/kernel/setup.c
 	reserve_bootmem(0xf0000, PAGE_SIZE, BOOTMEM_DEFAULT);
 #endif
 

@@ -602,7 +602,7 @@ static struct notifier_block dcon_panic_nb = {
 	.notifier_call = unfreeze_on_panic,
 };
 
-static int dcon_detect(struct i2c_client *client, int kind, struct i2c_board_info *info)
+static int dcon_detect(struct i2c_client *client, struct i2c_board_info *info)
 {
 	strlcpy(info->type, "olpc_dcon", I2C_NAME_SIZE);
 
@@ -772,7 +772,7 @@ static struct i2c_driver dcon_driver = {
 	.probe = dcon_probe,
 	.remove = __devexit_p(dcon_remove),
 	.detect = dcon_detect,
-	.address_data = &addr_data,
+	.address_list = normal_i2c,
 #ifdef CONFIG_PM
 	.suspend = dcon_suspend,
 	.resume = dcon_resume,

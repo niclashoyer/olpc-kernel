@@ -28,6 +28,8 @@
 #define VX855_GPI_SCI_SMI 0x452  // PMIO_Rx52
 #define BIT_GPIO12 0x40
 
+#define PREFIX			"OLPC DCON:"
+
 /*
   there is no support here for DCONIRQ on 1.5 boards earlier than
   B3.  the issue is that the DCONIRQ signal on earlier boards is

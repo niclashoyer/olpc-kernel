@@ -745,8 +745,8 @@ static int olpc_pm_install_handlers(struct olpc_pm *ec)
 				  &olpc_pm_gpe_handler, ec);
 	if (ACPI_FAILURE(status))
 		return -ENODEV;
-	acpi_set_gpe_type(NULL, ec->gpe, ACPI_GPE_TYPE_WAKE_RUN);
-	acpi_enable_gpe(NULL, ec->gpe);
+	acpi_set_gpe(NULL, ec->gpe, ACPI_GPE_ENABLE);
+	acpi_enable_gpe(NULL, ec->gpe, ACPI_GPE_TYPE_WAKE_RUN);
 
 	set_bit(OLPC_PM_FLAGS_HANDLERS_INSTALLED, &ec->flags);
 	return 0;
@@ -860,7 +860,7 @@ static struct acpi_driver olpc_pm_driver = {
 		.add = olpc_pm_add,
 		.remove = olpc_pm_remove,
 		.start = olpc_pm_start,
-		.stop = olpc_pm_stop,
+//		.stop = olpc_pm_stop,
 	},
 };
 

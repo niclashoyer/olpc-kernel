@@ -47,6 +47,8 @@
 #define OLPC_SWITCH_DEVICE_NAME_EBOOK	"EBook Switch"
 #define OLPC_SWITCH_TYPE_EBOOK		0x01
 
+#define PREFIX 				"OLPC ACPI:"
+
 // #define _COMPONENT		OLPC_SWITCH_COMPONENT
 ACPI_MODULE_NAME("OLPC-switch");
 
@@ -338,11 +340,12 @@ static int olpc_switch_add(struct acpi_device *device)
 
 	if (device->wakeup.flags.valid) {
 		/* Button's GPE is run-wake GPE */
-		acpi_set_gpe_type(device->wakeup.gpe_device,
+		acpi_set_gpe(device->wakeup.gpe_device,
 				  device->wakeup.gpe_number,
-				  ACPI_GPE_TYPE_WAKE_RUN);
+				  ACPI_GPE_ENABLE);
 		acpi_enable_gpe(device->wakeup.gpe_device,
-				device->wakeup.gpe_number);
+				device->wakeup.gpe_number,
+				  ACPI_GPE_TYPE_WAKE_RUN);
 		device->wakeup.state.enabled = 1;
 	}
 

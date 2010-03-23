@@ -52,7 +52,7 @@ static char *wakeup_source = "none";
 
 static unsigned int wake_on_close = 0;
 
-static void __init init_acpwr_state(void)
+static void set_acpwr_state(int propagate)
 {
 	uint8_t status;
 	if (olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1)) {
@@ -61,9 +61,10 @@ static void __init init_acpwr_state(void)
 	}
 	acpwr_state = !!(status & BAT_STAT_AC);
 
-	/* the input layer needs to know what value to default to as well */
-	input_report_switch(acpwr_inputdev, SW_DOCK, acpwr_state);
-	input_sync(acpwr_inputdev);
+	if (propagate) {
+		input_report_switch(acpwr_inputdev, SW_DOCK, acpwr_state);
+		input_sync(acpwr_inputdev);
+	}
 }
 
 static void (*battery_callback)(unsigned long);
@@ -126,14 +127,8 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			battery_events |= data;
 		}
 
-		if (data == EC_SCI_SRC_ACPWR) {
-			acpwr_state = !acpwr_state;
-			if (propagate_events) {
-				input_report_switch(acpwr_inputdev,
-					SW_DOCK, acpwr_state);
-				input_sync(acpwr_inputdev);
-			}
-		}
+		if (data == EC_SCI_SRC_ACPWR)
+			set_acpwr_state(!!propagate_events);
 	}
 
 	if (battery_events && battery_callback && propagate_events) {
@@ -785,7 +780,7 @@ static int olpc_pm_init(void)
 
 	process_sci_queue(0);	/* we just want to flush the queue here */
 
-	init_acpwr_state();
+	set_acpwr_state(1);
 
 	acpi_register_wakeup_examine_callback(olpc_pm_wakeup_discover);
 

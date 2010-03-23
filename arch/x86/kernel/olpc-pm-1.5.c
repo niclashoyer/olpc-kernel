@@ -20,9 +20,6 @@
 
 #include <asm/olpc.h>
 
-#define PROVIDE_EBOOK 0
-#define PROVIDE_WLAN_ENABLED 0
-
 #define OLPC_PM_CLASS			"olpc_pm"
 #define OLPC_PM_DEVICE_NAME		"OLPC EC power management"
 
@@ -48,36 +45,12 @@ static const struct acpi_device_id olpc_pm_device_ids[] = {
 };
 
 
-#if PROVIDE_EBOOK
-static struct input_dev *ebook_inputdev;
-static int ebook_state = -1;
-#endif
-
 static struct input_dev *acpwr_inputdev;
 static int acpwr_state = -1;
 
 static char *wakeup_source = "none";
 
-#if PROVIDE_WLAN_ENABLED
-static unsigned int wlan_enabled = 1;
-#endif
-
 static unsigned int wake_on_close = 0;
-
-#if PROVIDE_EBOOK
-static void __init init_ebook_state(void)
-{
-	if (olpc_ec_cmd(EC_READ_EB_MODE, NULL, 0, (unsigned char *) &ebook_state, 1)) {
-		printk(KERN_WARNING PREFIX "failed to get EBOOK state!\n");
-		ebook_state = 0;
-	}
-	ebook_state &= 1;
-
-	/* the input layer needs to know what value to default to as well */
-	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
-	input_sync(ebook_inputdev);
-}
-#endif
 
 static void __init init_acpwr_state(void)
 {
@@ -152,16 +125,6 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			    EC_SCI_SRC_BATCRIT )) {
 			battery_events |= data;
 		}
-#if PROVIDE_EBOOK
-		else if (data == EC_SCI_SRC_EBOOK) {
-			ebook_state = !ebook_state;
-			if (propagate_events) {
-				input_report_switch(ebook_inputdev,
-					SW_TABLET_MODE, ebook_state);
-				input_sync(ebook_inputdev);
-			}
-		}
-#endif
 
 		if (data == EC_SCI_SRC_ACPWR) {
 			acpwr_state = !acpwr_state;
@@ -383,32 +346,6 @@ static ssize_t wakeup_show(struct kobject *s, struct kobj_attribute *attr,
 	return sprintf(buf, "%s\n", wakeup_source ? wakeup_source : "none");
 }
 
-#if PROVIDE_WLAN_ENABLED
-static ssize_t wlan_enabled_show(struct kobject *s, struct kobj_attribute *attr,
-		char *buf)
-{
-	return sprintf(buf, "%u\n", wlan_enabled);
-}
-
-static ssize_t wlan_enabled_store(struct kobject *s, struct kobj_attribute *attr,
-		const char *buf, size_t n)
-{
-	unsigned int val;
-	if (!sscanf(buf, "%u", &val) == 1) {
-		return -EINVAL;
-	}
-	if (val == 1) {
-		olpc_ec_cmd(EC_WLAN_LEAVE_RESET, NULL, 0, NULL, 0);
-		wlan_enabled = 1;
-	}
-	else if (val == 0) {
-		olpc_ec_cmd(EC_WLAN_ENTER_RESET, NULL, 0, NULL, 0);
-		wlan_enabled = 0;
-	}
-	return n;
-}
-#endif
-
 int lid_wake_on_close(int w_o_c)
 {
 	struct acpi_object_list arg_list;
@@ -546,11 +483,6 @@ static struct kobj_attribute ec_timer_attr =
 static struct kobj_attribute wakeup_attr =
 	__ATTR(wakeup-source, 0400, wakeup_show, NULL);
 
-#if PROVIDE_WLAN_ENABLED
-static struct kobj_attribute wlanenabled_attr =
-	__ATTR(wlan-enabled, 0644, wlan_enabled_show, wlan_enabled_store);
-#endif
-
 static struct kobj_attribute wake_on_close_attr =
 	__ATTR(wake-on-close, 0644, wake_on_close_show, wake_on_close_store);
 
@@ -560,10 +492,7 @@ static struct attribute * olpc_attributes[] = {
 	&ec_timer_attr.attr,
 #endif
 	&wakeup_attr.attr,
-#if PROVIDE_WLAN_ENABLED
-	&wlanenabled_attr.attr,  // skip wlan (for now)
-#endif
-	&wake_on_close_attr.attr,  // skip wlan (for now)
+	&wake_on_close_attr.attr,
 	NULL
 };
 
@@ -582,8 +511,6 @@ static struct kobj_attribute wakeup_event_attr[] = {
 	__ATTR(battery_state, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_soc, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_error, 0600, wakeup_event_show, wakeup_event_store),
-	__ATTR(ebook_mode_change, 0600, wakeup_event_show, wakeup_event_store),
-	__ATTR(wlan, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(ac_power, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_critical, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(all, 0600, wakeup_all_show, wakeup_all_store)
@@ -667,13 +594,9 @@ static struct attribute * olpc_wakeup_event_attributes[] = {
 	&wakeup_event_attr[1].attr,
 	&wakeup_event_attr[2].attr,
 	&wakeup_event_attr[3].attr,
-	// &wakeup_event_attr[4].attr,   // skip
-#if PROVIDE_WLAN_ENABLED
-	&wakeup_event_attr[5].attr,	 // skip
-#endif
+	&wakeup_event_attr[4].attr,
+	&wakeup_event_attr[5].attr,
 	&wakeup_event_attr[6].attr,
-	&wakeup_event_attr[7].attr,
-	&wakeup_event_attr[8].attr,
 	NULL
 };
 
@@ -685,23 +608,6 @@ static struct attribute_group olpc_wakeup_event_attrs = {
 static int __init alloc_inputdevs(void)
 {
 	int ret = -ENOMEM;
-
-#if PROVIDE_EBOOK
-	ebook_inputdev = input_allocate_device();
-	if (!ebook_inputdev)
-		goto err;
-
-	ebook_inputdev->name = "OLPC ebook switch";
-	ebook_inputdev->phys = "olpc_pm/input2";
-	set_bit(EV_SW, ebook_inputdev->evbit);
-	set_bit(SW_TABLET_MODE, ebook_inputdev->swbit);
-
-	ret = input_register_device(ebook_inputdev);
-	if (ret) {
-		printk(KERN_ERR PREFIX "failed to register ebook input device: %d\n", ret);
-		goto err;
-	}
-#endif
 
 	acpwr_inputdev = input_allocate_device();
 	if (!acpwr_inputdev)
@@ -724,12 +630,6 @@ err:
 		input_unregister_device(acpwr_inputdev);
 		acpwr_inputdev = NULL;
 	}
-#if PROVIDE_EBOOK
-	if (ebook_inputdev) {
-		input_unregister_device(ebook_inputdev);
-		ebook_inputdev = NULL;
-	}
-#endif
 
 	return ret;
 }
@@ -884,9 +784,7 @@ static int olpc_pm_init(void)
 		return ret;
 
 	process_sci_queue(0);	/* we just want to flush the queue here */
-#if PROVIDE_EBOOK
-	init_ebook_state();
-#endif
+
 	init_acpwr_state();
 
 	acpi_register_wakeup_examine_callback(olpc_pm_wakeup_discover);

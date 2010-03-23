@@ -78,7 +78,7 @@ struct platform_device olpc_lid_dev = {
 	.id = -1,
 };
 
-static void __init init_ebook_state(void)
+static void set_ebook_state(int propagate)
 {
 	if (olpc_ec_cmd(EC_READ_EB_MODE, NULL, 0, (unsigned char *) &ebook_state, 1)) {
 		printk(KERN_WARNING "olpc-pm:  failed to get EBOOK state!\n");
@@ -86,12 +86,13 @@ static void __init init_ebook_state(void)
 	}
 	ebook_state &= 1;
 
-	/* the input layer needs to know what value to default to as well */
-	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
-	input_sync(ebook_inputdev);
+	if (propagate) {
+		input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
+		input_sync(ebook_inputdev);
+	}
 }
 
-static void __init init_acpwr_state(void)
+static void set_acpwr_state(int propagate)
 {
 	uint8_t status;
 	if (olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1)) {
@@ -100,9 +101,10 @@ static void __init init_acpwr_state(void)
 	}
 	acpwr_state = !!(status & BAT_STAT_AC);
 
-	/* the input layer needs to know what value to default to as well */
-	input_report_switch(acpwr_inputdev, SW_DOCK, acpwr_state);
-	input_sync(acpwr_inputdev);
+	if (propagate) {
+		input_report_switch(acpwr_inputdev, SW_DOCK, acpwr_state);
+		input_sync(acpwr_inputdev);
+	}
 }
 
 static void (*battery_callback)(unsigned long);
@@ -166,22 +168,11 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				    EC_SCI_SRC_BATCRIT )) {
 				battery_events |= data;
 			} else if (data == EC_SCI_SRC_EBOOK) {
-				ebook_state = !ebook_state;
-				if (propagate_events) {
-					input_report_switch(ebook_inputdev,
-						SW_TABLET_MODE, ebook_state);
-					input_sync(ebook_inputdev);
-				}
+				set_ebook_state(!!propagate_events);
 			}
 
-			if (data == EC_SCI_SRC_ACPWR) {
-				acpwr_state = !acpwr_state;
-				if (propagate_events) {
-					input_report_switch(acpwr_inputdev,
-						SW_DOCK, acpwr_state);
-					input_sync(acpwr_inputdev);
-				}
-			}
+			if (data == EC_SCI_SRC_ACPWR)
+				set_acpwr_state(!!propagate_events);
 		}
 	} while (data && !ret);
 
@@ -1015,8 +1006,8 @@ static int __init olpc_pm_init(void)
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 	process_sci_queue(0);	/* we just want to flush the queue here */
-	init_ebook_state();
-	init_acpwr_state();
+	set_ebook_state(1);
+	set_acpwr_state(1);
 
 	/* Enable the interrupt */
 

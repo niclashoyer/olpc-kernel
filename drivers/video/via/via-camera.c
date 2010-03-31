@@ -57,7 +57,7 @@ MODULE_PARM_DESC(override_serial,
 #define	QCIF_HEIGHT	144
 
 /*
- * The structure describing our camera.	 
+ * The structure describing our camera. 
  */
 enum viacam_opstate { S_IDLE = 0, S_RUNNING = 1 };
 
@@ -370,7 +370,7 @@ static irqreturn_t viacam_irq(int irq, void *data)
 	vb->state = VIDEOBUF_DONE;
 	vb->size = cam->user_format.sizeimage;
 	wake_up(&vb->done);
-done:	
+done:
 	return IRQ_HANDLED;
 }
 
@@ -461,7 +461,7 @@ static void viacam_set_scale(struct via_camera *cam)
 {
 	unsigned int avscale;
 	int sf;
-	
+
 	if (cam->user_format.width == VGA_WIDTH)
 		avscale = 0;
 	else {
@@ -474,7 +474,7 @@ static void viacam_set_scale(struct via_camera *cam)
 	}
 	viacam_write_reg(cam, VCR_AVSCALE, avscale);
 }
-			
+
 
 /*
  * Configure image-related information into the capture engine.
@@ -531,8 +531,8 @@ static void viacam_ctlr_image(struct via_camera *cam)
 	else
 		cicreg |= VCR_CI_UYVY;
 	viacam_write_reg(cam, VCR_CAPINTC, cicreg);
-}	
-			
+}
+
 
 static int viacam_config_controller(struct via_camera *cam)
 {
@@ -762,7 +762,7 @@ static ssize_t viacam_read(struct file *filp, char __user *buffer,
 			filp->f_flags & O_NONBLOCK);
 	viacam_stop_engine(cam);
 	/* videobuf_stop() ?? */
-	
+
 out_unlock:
 	mutex_unlock(&cam->lock);
 	return ret;
@@ -772,7 +772,7 @@ out_unlock:
 static unsigned int viacam_poll(struct file *filp, struct poll_table_struct *pt)
 {
 	struct via_camera *cam = video_drvdata(filp);
-	
+
 	return videobuf_poll_stream(filp, &cam->vb_queue, pt);
 }
 
@@ -973,7 +973,7 @@ static int viacam_s_fmt_vid_cap(struct file *filp, void *priv,
 	struct via_camera *cam = priv;
 	int ret;
 	struct v4l2_format sfmt;
-	
+
 	/*
 	 * Camera must be idle or we can't mess with the
 	 * video setup.
@@ -1063,6 +1063,12 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 		return -EBUSY;
 	cam->owner = filp;
 	/*
+	 * Twiddle clocking to keep from getting corrupted
+	 * images during DMA.
+	 */
+	viafb_write_reg(0xaa, 0x3c5, 0x80);
+	viafb_write_reg(0xab, 0x3c5, 0x80);
+	/*
 	 * Configure things if need be.
 	 */
 	if (test_bit(CF_CONFIG_NEEDED, &cam->flags)) {
@@ -1092,6 +1098,11 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 	viacam_stop_engine(cam);
+	/*
+	 * Restore normal C* clocking
+	 */
+	viafb_write_reg(0xaa, 0x3c5, 0x0);
+	viafb_write_reg(0xab, 0x3c5, 0x0);
 	/*
 	 * Videobuf will recycle all of the outstanding buffers, but
 	 * we should be sure we don't retain any references to
@@ -1139,7 +1150,7 @@ static int viacam_s_parm(struct file *filp, void *priv,
 	parm->parm.capture.readbuffers = cam->n_cap_bufs;
 	return ret;
 }
-	
+
 
 
 static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
@@ -1400,7 +1411,7 @@ static __devinit int viacam_check_serial_port(void)
 {
 	struct pci_bus *pbus = pci_find_bus (0, 0);
 	u8 cbyte;
-	
+
 	pci_bus_read_config_byte(pbus, VIACAM_SERIAL_DEVFN,
 			VIACAM_SERIAL_CREG, &cbyte);
 	if ((cbyte & VIACAM_SERIAL_BIT) == 0)

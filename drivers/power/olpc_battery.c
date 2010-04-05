@@ -418,7 +418,7 @@ static ssize_t olpc_bat_error_read(struct device *dev,
 
 static struct device_attribute olpc_bat_error = {
 	.attr = {
-		.name = "error",
+		.name = "ec_error",
 		.mode = S_IRUGO,
 	},
 	.show = olpc_bat_error_read,

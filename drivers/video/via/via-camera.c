@@ -57,7 +57,7 @@ MODULE_PARM_DESC(override_serial,
 #define	QCIF_HEIGHT	144
 
 /*
- * The structure describing our camera. 
+ * The structure describing our camera.
  */
 enum viacam_opstate { S_IDLE = 0, S_RUNNING = 1 };
 
@@ -1151,6 +1151,32 @@ static int viacam_s_parm(struct file *filp, void *priv,
 	return ret;
 }
 
+static int viacam_enum_framesizes(struct file *filp, void *priv,
+		struct v4l2_frmsizeenum *sizes)
+{
+	if (sizes->index != 0)
+		return -EINVAL;
+	sizes->type = V4L2_FRMSIZE_TYPE_CONTINUOUS;
+	sizes->stepwise.min_width = QCIF_WIDTH;
+	sizes->stepwise.min_height = QCIF_HEIGHT;
+	sizes->stepwise.max_width = VGA_WIDTH;
+	sizes->stepwise.max_height = VGA_HEIGHT;
+	sizes->stepwise.step_width = sizes->stepwise.step_height = 1;
+	return 0;
+}
+
+static int viacam_enum_frameintervals(struct file *filp, void *priv,
+		struct v4l2_frmivalenum *interval)
+{
+	struct via_camera *cam = priv;
+	int ret;
+
+	mutex_lock(&cam->lock);
+	ret = sensor_call(cam, video, enum_frameintervals, interval);
+	mutex_unlock(&cam->lock);
+	return ret;
+}
+
 
 
 static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
@@ -1175,6 +1201,8 @@ static const struct v4l2_ioctl_ops viacam_ioctl_ops = {
 	.vidioc_streamoff	= viacam_streamoff,
 	.vidioc_g_parm		= viacam_g_parm,
 	.vidioc_s_parm		= viacam_s_parm,
+	.vidioc_enum_framesizes = viacam_enum_framesizes,
+	.vidioc_enum_frameintervals = viacam_enum_frameintervals,
 #ifdef CONFIG_VIDEO_V4L1_COMPAT
 	.vidiocgmbuf		= viacam_vidiocgmbuf,
 #endif

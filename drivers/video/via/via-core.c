@@ -128,7 +128,7 @@ void viafb_irq_disable(u32 mask)
 		viafb_irqreg_write(viafb_enabled_ints | VDE_I_ENABLE);
 }
 EXPORT_SYMBOL_GPL(viafb_irq_disable);
-	
+
 
 /*
  * Access to the DMA engine.  Simple for now, could become more
@@ -183,7 +183,7 @@ static irqreturn_t viafb_dma_irq(int irq, void *data)
 	}
 	spin_unlock(&viaparinfo->reg_lock);
 	return ret;
-}	
+}
 
 /*
  * Indicate a need for DMA functionality.

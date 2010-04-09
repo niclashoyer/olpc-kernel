@@ -5,6 +5,7 @@
  * GPLv2
  */
 
+
 #include <linux/kernel.h>
 #include <linux/interrupt.h>
 #include <linux/module.h>
@@ -18,10 +19,20 @@
 #include <linux/pci_ids.h>
 #include <asm/io.h>
 
+#include <asm/ofw.h>
 #include <asm/olpc.h>
 
 #define OLPC_PM_CLASS			"olpc_pm"
 #define OLPC_PM_DEVICE_NAME		"OLPC EC power management"
+
+#undef DEBUG_WAKEUPS
+#undef OFW_HOOKS
+
+#ifdef OFW_HOOKS   // allow dropping into OFW before/after suspend
+unsigned int ofw_hooks;
+#else
+#define ofw_hooks 0
+#endif
 
 #undef PREFIX
 #define PREFIX				"olpc-pm-1.5: "
@@ -158,6 +169,7 @@ static DECLARE_WORK(sci_work, process_sci_queue);
 #define  VX855_PMIO_GP_EC       	(1 <<  1)
 #define  VX855_PMIO_GP_EBOOK    	(1 << 10)
 #define  VX855_PMIO_GP_LID      	(1 << 11)
+#define  VX855_PMIO_GP_HDA      	(1 << 13)
 #define  VX855_PMIO_GP_USB      	(1 << 14)
 
 #define VX855_PMIO_PM_STATUS		0x400
@@ -177,8 +189,11 @@ static void olpc_pm_wakeup_discover(int wakeup)
 	if (!wakeup) {
 		// suspending
 		wakeup_source = NULL;
+		if (ofw_hooks & 1) ofw("enter", 0, 0);
 		return;
 	}
+
+	if (ofw_hooks & 2) ofw("enter", 0, 0);
 
 	// look at wlan, rtc, lid, ebook, and ec sources, then
 	//  subdivide the possible ec sources
@@ -192,6 +207,12 @@ static void olpc_pm_wakeup_discover(int wakeup)
 	status = (scratch & PCI_SDHCI_PM_PME_STATUS);
 	enabled = (scratch & PCI_SDHCI_PM_PME_ENABLE);
 
+#ifdef DEBUG_WAKEUPS
+		printk(KERN_DEBUG PREFIX
+		    	"pmio sdhci pm enabled 0x%x status 0x%x\n",
+			enabled, status);
+#endif
+
 	if (status && enabled ) {
 		if (!wakeup_source)
 			wakeup_source = "wlan packet";
@@ -200,6 +221,12 @@ static void olpc_pm_wakeup_discover(int wakeup)
 	// PM1-based devices
 	enabled = inw(VX855_PMIO_PM_RESUME_ENABLE);
 	status = inw(VX855_PMIO_PM_STATUS);
+
+#ifdef DEBUG_WAKEUPS
+		printk(KERN_DEBUG PREFIX
+			"pmio pmio pm enabled 0x%x status 0x%x\n",
+			enabled, status);
+#endif
 
 	if (status & enabled & VX855_PMIO_PM_RTC) {
 		if (!wakeup_source)
@@ -214,6 +241,12 @@ static void olpc_pm_wakeup_discover(int wakeup)
 	enabled = inw(VX855_PMIO_GP_RESUME_ENABLE);
 	status = inw(VX855_PMIO_GP_STATUS);
 
+#ifdef DEBUG_WAKEUPS
+		printk(KERN_DEBUG PREFIX
+			"pmio gp enabled 0x%x status 0x%x\n",
+			enabled, status);
+#endif
+
 	if (status & enabled & VX855_PMIO_GP_EC) {
 		if (!wakeup_source)
 			wakeup_source = "ec";
@@ -226,6 +259,14 @@ static void olpc_pm_wakeup_discover(int wakeup)
 	if (status & enabled & VX855_PMIO_GP_LID) {
 		if (!wakeup_source)
 			wakeup_source = "lid";
+	}
+	if (status & enabled & VX855_PMIO_GP_HDA) {
+		if (!wakeup_source)
+			wakeup_source = "hda";
+	}
+	if (status & enabled & VX855_PMIO_GP_USB) {
+		if (!wakeup_source)
+			wakeup_source = "usb";
 	}
 
 	if (!wakeup_source) {
@@ -481,6 +522,31 @@ static struct kobj_attribute wakeup_attr =
 static struct kobj_attribute wake_on_close_attr =
 	__ATTR(wake-on-close, 0644, wake_on_close_show, wake_on_close_store);
 
+#ifdef OFW_HOOKS
+
+static ssize_t ofw_hooks_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	return sprintf(buf, "%u\n", ofw_hooks);
+}
+
+static ssize_t ofw_hooks_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+	unsigned int val;
+	if (!sscanf(buf, "%u", &val) == 1) {
+		return -EINVAL;
+	}
+
+	ofw_hooks = val;
+	
+	return n;
+}
+static struct kobj_attribute ofw_hooks_attr =
+	__ATTR(ofw-hooks, 0644, ofw_hooks_show, ofw_hooks_store);
+
+#endif
+
 static struct attribute * olpc_attributes[] = {
 	&ec_cmd_attr.attr,
 #ifdef EC_MS_TIMER_CMDS
@@ -488,6 +554,9 @@ static struct attribute * olpc_attributes[] = {
 #endif
 	&wakeup_attr.attr,
 	&wake_on_close_attr.attr,
+#ifdef OFW_HOOKS
+	&ofw_hooks_attr.attr,
+#endif
 	NULL
 };
 

@@ -645,7 +645,7 @@ static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	dcon_client = client;
 
 	dcon_bl_dev = backlight_device_register("dcon-bl", &dcon_device->dev,
-		NULL, &dcon_bl_ops);
+		NULL, &dcon_bl_ops, NULL);
 
 	if (IS_ERR(dcon_bl_dev)) {
 		printk("Could not register the backlight device for the DCON (%ld)\n", PTR_ERR(dcon_bl_dev));
@@ -698,18 +698,19 @@ static int dcon_remove(struct i2c_client *client)
 }
 
 #ifdef CONFIG_PM
-static int dcon_suspend(struct i2c_client *client, pm_message_t state)
+static int dcon_suspend(struct device *dev)
 {
-	if (dcon_sleep_val == DCON_ACTIVE) {
+	if (dcon_sleep_val == DCON_ACTIVE)
 		/* Set up the DCON to have the source */
 		dcon_set_source_sync(DCON_SOURCE_DCON);
-	}
 
 	return 0;
 }
 
-static int dcon_resume(struct i2c_client *client)
+static int dcon_resume(struct device *dev)
 {
+	struct i2c_client *client = to_i2c_client(dev);
+
 	if (dcon_sleep_val == DCON_ACTIVE) {
 		dcon_bus_stabilize(client, 0);
 		dcon_set_source(DCON_SOURCE_CPU);
@@ -717,9 +718,7 @@ static int dcon_resume(struct i2c_client *client)
 
 	return 0;
 }
-
 #endif
-
 
 static irqreturn_t dcon_interrupt(int irq, void *id)
 {
@@ -763,9 +762,15 @@ static struct i2c_device_id dcon_idtable[] = {
 
 MODULE_DEVICE_TABLE(i2c, dcon_idtable);
 
+static struct dev_pm_ops dcon_pm_ops = {
+	.suspend = dcon_suspend,
+	.resume = dcon_resume,
+};
+
 static struct i2c_driver dcon_driver = {
 	.driver = {
 		.name	= "olpc_dcon",
+		.pm 	= &dcon_pm_ops,
 	},
 	.class = I2C_CLASS_DDC | I2C_CLASS_HWMON,
 	.id_table = dcon_idtable,
@@ -773,10 +778,6 @@ static struct i2c_driver dcon_driver = {
 	.remove = __devexit_p(dcon_remove),
 	.detect = dcon_detect,
 	.address_list = normal_i2c,
-#ifdef CONFIG_PM
-	.suspend = dcon_suspend,
-	.resume = dcon_resume,
-#endif
 };
 
 #if defined(CONFIG_OLPC_XO_1)

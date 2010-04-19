@@ -59,6 +59,15 @@ static unsigned int psmouse_smartscroll = 1;
 module_param_named(smartscroll, psmouse_smartscroll, bool, 0644);
 MODULE_PARM_DESC(smartscroll, "Logitech Smartscroll autorepeat, 1 = enabled (default), 0 = disabled.");
 
+/*
+ * If we don't have the synaptics driver or don't want to use the Synaptics
+ * protocol, this provides a means (otherwise unavailable) to disable the
+ * Synaptics default tap-to-click behavior.
+ */
+static unsigned int psmouse_synaptic_ttc = 1;
+module_param_named(taptoclick, psmouse_synaptic_ttc, bool, 0644);
+MODULE_PARM_DESC(taptoclick, "Synaptics tap-to-click, 0 = disable, 1 = don't change (default).");
+
 static unsigned int psmouse_resetafter = 5;
 module_param_named(resetafter, psmouse_resetafter, uint, 0644);
 MODULE_PARM_DESC(resetafter, "Reset device after so many bad packets (0 = never).");
@@ -593,6 +602,21 @@ static int cortron_detect(struct psmouse *psmouse, bool set_properties)
 }
 
 /*
+ * Set the synaptics touchpad mode byte by special commands
+ */
+static int psmouse_synaptics_mode_cmd(struct psmouse *psmouse, unsigned char mode)
+{
+	unsigned char param[1];
+
+	if (psmouse_sliced_command(psmouse, mode))
+		return -1;
+	param[0] = SYN_PS_SET_MODE2;
+	if (ps2_command(&psmouse->ps2dev, param, PSMOUSE_CMD_SETRATE))
+		return -1;
+	return 0;
+}
+
+/*
  * psmouse_extensions() probes for any extensions to the basic PS/2 protocol
  * the mouse may have.
  */
@@ -743,14 +767,24 @@ static int psmouse_extensions(struct psmouse *psmouse,
  */
 	ps2bare_detect(psmouse, set_properties);
 
-	if (synaptics_hardware) {
+	if (synaptics_hardware || !psmouse_synaptic_ttc) {
 /*
  * We detected Synaptics hardware but it did not respond to IMPS/2 probes.
  * We need to reset the touchpad because if there is a track point on the
  * pass through port it could get disabled while probing for protocol
  * extensions.
+ * The other possibility is that the PSMOUSE_PS2 protocol was forced
+ * with "bare", so we never tried to detect the synaptics hardware.  But
+ * "taptoclick" was also specified as 0, so we try and disable it.  (Note
+ * that once tap-to-click disabled, it requires a power cycle or an
+ * explicit command (during full protocol reprobe) to re-enable it.)
  */
 		psmouse_reset(psmouse);
+		if (!psmouse_synaptic_ttc) {
+			printk(KERN_WARNING "psmouse.c: %sdisable synaptics tap-to-click\n",
+				synaptics_hardware ? "detected synaptics, " : "");
+			psmouse_synaptics_mode_cmd(psmouse, SYN_BIT_DISABLE_GESTURE);
+		}
 	}
 
 	return PSMOUSE_PS2;

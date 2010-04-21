@@ -22,6 +22,7 @@
 #include <linux/list.h>
 #include <linux/delay.h>
 #include <linux/dma-mapping.h>
+#include <linux/pm_qos_params.h>
 
 #include "global.h"
 #include "via-core.h"
@@ -1079,6 +1080,13 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 		mutex_unlock(&cam->lock);
 	}
 	/*
+	 * If the CPU goes into C3, the DMA transfer gets corrupted and
+	 * users start filing unsightly bug reports.  Put in a "latency"
+	 * requirement which will keep the CPU out of the deeper sleep
+	 * states.
+	 */
+	pm_qos_add_requirement(PM_QOS_CPU_DMA_LATENCY, "viafb-dma", 50);
+	/*
 	 * Fire things up.
 	 */
 	if (! ret) {
@@ -1097,6 +1105,7 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 
 	if (t != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
+	pm_qos_remove_requirement(PM_QOS_CPU_DMA_LATENCY, "viafb-dma");
 	viacam_stop_engine(cam);
 	/*
 	 * Restore normal C* clocking

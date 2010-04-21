@@ -1718,11 +1718,17 @@ static void viafb_remove_proc(struct proc_dir_entry *viafb_entry)
 #ifdef CONFIG_PM
 static int viafb_suspend(void *unused)
 {
+	u8 i;
 	acquire_console_sem();
 
 	memcpy_fromio((void *)&viaparinfo->saved_video_regs, 
 			viaparinfo->io_virt + 0x200,
 			sizeof(video_via_regs));
+		
+	/* CR00-CR06 need to be preserved for the video overlay. */
+	for (i = 0; i <= 6; i++)
+		viaparinfo->saved_crt_regs[i] = viafb_read_reg(VIACR, i);
+
 	fb_set_suspend(viafbinfo, 1);
 	viafb_sync(viafbinfo);
 	release_console_sem();
@@ -1732,6 +1738,7 @@ static int viafb_suspend(void *unused)
 
 static int viafb_resume(void *unused)
 {
+	u8 i;
 	volatile video_via_regs  *viaVidEng = 
 		(volatile video_via_regs *)(viaparinfo->io_virt + 0x200);
 	video_via_regs  *localVidEng = &viaparinfo->saved_video_regs;
@@ -1801,6 +1808,13 @@ static int viafb_resume(void *unused)
 	fb_set_suspend(viafbinfo, 0);
 
 	release_console_sem();
+
+	/* Restore CR00-CR06 */
+	viafb_unlock_crt();
+	for (i = 0; i <= 6; i++)
+		viafb_write_reg(i, VIACR, viaparinfo->saved_crt_regs[i]);
+	viafb_lock_crt();
+
 	return 0;
 }
 

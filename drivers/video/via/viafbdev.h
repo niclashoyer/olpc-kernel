@@ -152,6 +152,7 @@ struct viafb_par {
 
     	/* For suspend/resume */
 	video_via_regs saved_video_regs;
+	u8 saved_crt_regs[7];
 };
 
 extern unsigned int viafb_second_virtual_yres;

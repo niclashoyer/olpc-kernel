@@ -1064,12 +1064,6 @@ static int viacam_streamon(struct file *filp, void *priv, enum v4l2_buf_type t)
 		return -EBUSY;
 	cam->owner = filp;
 	/*
-	 * Twiddle clocking to keep from getting corrupted
-	 * images during DMA.
-	 */
-	viafb_write_reg(0xaa, 0x3c5, 0x80);
-	viafb_write_reg(0xab, 0x3c5, 0x80);
-	/*
 	 * Configure things if need be.
 	 */
 	if (test_bit(CF_CONFIG_NEEDED, &cam->flags)) {
@@ -1107,11 +1101,6 @@ static int viacam_streamoff(struct file *filp, void *priv, enum v4l2_buf_type t)
 		return -EINVAL;
 	pm_qos_remove_requirement(PM_QOS_CPU_DMA_LATENCY, "viafb-dma");
 	viacam_stop_engine(cam);
-	/*
-	 * Restore normal C* clocking
-	 */
-	viafb_write_reg(0xaa, 0x3c5, 0x0);
-	viafb_write_reg(0xab, 0x3c5, 0x0);
 	/*
 	 * Videobuf will recycle all of the outstanding buffers, but
 	 * we should be sure we don't retain any references to

@@ -271,7 +271,7 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	int i, patience;
 	struct scatterlist *sgentry;
 	dma_addr_t nextdesc;
-	
+
 	/*
 	 * Get a place to put the descriptors.
 	 */

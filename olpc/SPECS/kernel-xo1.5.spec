@@ -52,6 +52,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 
 %define KVERREL %{PACKAGE_VERSION}-%{PACKAGE_RELEASE}
 %define hdrarch %_target_cpu
+%define asmarch %_target_cpu
 
 # groups of related archs
 #OLPC stuff
@@ -102,6 +103,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define image_install_path boot
 %define signmodules 0
 %define hdrarch i386
+%define asmarch x86
 %endif
 
 %ifarch i686
@@ -114,6 +116,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-x86_64*.config
 %define image_install_path boot
 %define signmodules 1
+%define asmarch x86
 %endif
 
 %ifarch ppc64 ppc64iseries
@@ -124,6 +127,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define kernel_image vmlinux
 %define kernel_image_elf 1
 %define hdrarch powerpc
+%define asmarch powerpc
 %endif
 
 %ifarch s390
@@ -139,6 +143,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define make_target image
 %define kernel_image arch/s390/boot/image
 %define hdrarch s390
+%define asmarch s390
 %endif
 
 %ifarch sparc
@@ -152,6 +157,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-sparc64*.config
 %define make_target image
 %define kernel_image image
+%define asmarch sparc
 %endif
 
 %ifarch ppc
@@ -162,6 +168,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define kernel_image_elf 1
 %define buildsmp 1
 %define hdrarch powerpc
+%define asmarch powerpc
 %endif
 
 %ifarch ia64
@@ -576,31 +583,20 @@ Config=kernel-xo1.5-custom.config
     fi
     rm -f $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/scripts/*.o
     rm -f $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/scripts/*/*.o
+ %ifarch ppc
+     cp -a --parents arch/powerpc/lib/crtsavres.[So] $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/
+ %endif
+     if [ -d arch/%{asmarch}/include ]; then
+       cp -a --parents arch/%{asmarch}/include $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/
+     fi
     mkdir -p $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
     cd include
-    cp -a acpi config keys linux math-emu media mtd net pcmcia rdma rxrpc scsi sound video asm-generic $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-#    cp -a `readlink asm` $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-    if [ "%{sublevel}" = "22" ]; then
-    if [ "$Arch" = "x86_64" ]; then
-      cp -a asm-i386 $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-    fi
-    if [ "$Arch" = "i386" ]; then
-      cp -a asm-x86_64 $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-    fi
-    fi
-    # While arch/powerpc/include/asm is still a symlink to the old
-    # include/asm-ppc{64,} directory, include that in kernel-devel too.
-    if [ "$Arch" = "powerpc" -a -r ../arch/powerpc/include/asm ]; then
-      cp -a `readlink ../arch/powerpc/include/asm` $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-      mkdir -p $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/arch/$Arch/include
-      pushd $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/arch/$Arch/include
-      ln -sf ../../../include/asm-ppc* asm
-      popd
-    fi
-%if %{includexen}
-    cp -a xen $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-%endif
-
+     cp -a acpi config crypto keys linux math-emu media mtd net pcmcia rdma rxrpc scsi sound trace video drm asm-generic $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
+     asmdir=$(readlink asm)
+     cp -a $asmdir $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include/
+     pushd $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
+     ln -s $asmdir asm
+     popd
     # Make sure the Makefile and version.h have a matching timestamp so that
     # external modules can be built
     touch -r $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/Makefile $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include/linux/version.h

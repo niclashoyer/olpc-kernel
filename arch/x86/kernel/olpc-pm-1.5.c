@@ -372,39 +372,6 @@ int olpc_ec_mask_unset(u8 bits)
 }
 EXPORT_SYMBOL_GPL(olpc_ec_mask_unset);
 
-/* This is a catchall function for operations that just don't belong
- * anywhere else.  Later we will evaluate if these belong in the
- * individual device drivers or the firmware.
- * If you add something to this function, please explain yourself with
- * a comment.
- */
-
-void olpc_fixup_wakeup(void)
-{
-
-	/* Tell the EC to stop inhibiting SCIs */
-	olpc_ec_cmd(EC_SET_SCI_INHIBIT_RELEASE, NULL, 0, NULL, 0);
-
-}
-
-int olpc_fixup_sleep(void)
-{
-	/* 
-	 * Cmd 0x32 tells the EC that we're going into suspend; this was
-	 * added to work around hardware races related to SCI events.  This
-	 * should cause the EC to inhibit further SCIs while MAIN_ON is
-	 * transitioning low.
-	 *
-	 * There's also some sort of EC race whereby the EC gets its
-	 * IBF/OBF flags confused and all future communication (after
-	 * resuming) fails if we suspend too soon after updating
-	 * the EC SCI mask.  Having this command after updating the
-	 * SCI mask allows the EC enough time to finish doing what it's
-	 * doing.
-	 */
-	return olpc_ec_cmd(EC_SET_SCI_INHIBIT, NULL, 0, NULL, 0);
-}
-
 
 static ssize_t wakeup_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf)

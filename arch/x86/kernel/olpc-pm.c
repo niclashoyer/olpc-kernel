@@ -110,6 +110,8 @@ static void set_acpwr_state(int propagate)
 static void (*battery_callback)(unsigned long);
 static DEFINE_SPINLOCK(battery_callback_lock);
 
+static void invoke_battery_callback(unsigned long events);
+
 /* propagate_events is non-NULL if run from workqueue,
    NULL when called at init time to flush SCI queue */
 static void process_sci_queue(struct work_struct *propagate_events)
@@ -176,26 +178,48 @@ static void process_sci_queue(struct work_struct *propagate_events)
 		}
 	} while (data && !ret);
 
+	if (wackup_source && battery_events == 0) {
+		/* gratuitous, in case status changed while we
+		 * slept.  we want user-level to reexamine
+		 * current battery and AC state.
+		 */
+		battery_events = EC_SCI_SRC_ACPWR |
+		    EC_SCI_SRC_BATSOC | EC_SCI_SRC_BATTERY;
+	}
+
 	if (battery_events && battery_callback && propagate_events) {
-		void (*cbk)(unsigned long);
 		
 		/* Older EC versions didn't distinguish between AC and battery
 		   events */
 		if (olpc_platform_info.ecver < 0x51)
 			battery_events = EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR;
 
-		spin_lock(&battery_callback_lock);
-		cbk = battery_callback;
-		spin_unlock(&battery_callback_lock);
-
-		cbk(battery_events);
+		invoke_battery_callback(battery_events);
 	}
 
 	if (ret)
 		printk(KERN_WARNING "Failed to clear SCI queue!\n");
 }
 
+static void battery_event_queue(struct work_struct *unused)
+{
+	invoke_battery_callback(EC_SCI_SRC_ACPWR |
+		    EC_SCI_SRC_BATSOC | EC_SCI_SRC_BATTERY);
+}
+
 static DECLARE_WORK(sci_work, process_sci_queue);
+static DECLARE_WORK(battery_event_work, battery_event_queue);
+
+static void invoke_battery_callback(unsigned long events)
+{
+	void (*cbk)(unsigned long);
+	
+	spin_lock(&battery_callback_lock);
+	cbk = battery_callback;
+	spin_unlock(&battery_callback_lock);
+
+	cbk(events);
+}
 
 void olpc_register_battery_callback(void (*f)(unsigned long))
 {
@@ -218,6 +242,7 @@ EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 {
 	uint32_t sts, gpe = 0;
+	int scheduled_ec = 0;
 
 	sts = inl(acpi_base + PM1_STS);
 	outl(sts | 0xFFFF, acpi_base + PM1_STS);
@@ -252,6 +277,7 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 		if (!wackup_source)
 			wackup_source = "sci";
 		schedule_work(&sci_work);
+		scheduled_ec = 1;
 	}
 
 	/*
@@ -287,6 +313,13 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
+
+	if (!scheduled_ec && wackup_source) {
+		// sole purpose of this work is to signal gratuitous
+		// battery events for non-EC wakeups
+		schedule_work(&battery_event_work);
+	}
+
 
 	return IRQ_HANDLED;
 }

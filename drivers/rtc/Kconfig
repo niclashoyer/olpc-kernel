@@ -433,6 +433,15 @@ config RTC_DRV_CMOS
 	  This driver can also be built as a module. If so, the module
 	  will be called rtc-cmos.
 
+config RTC_PC_DEFAULT_DEVICE
+	bool "Enable standard CMOS RTC device"
+	default y
+	depends on RTC_DRV_CMOS
+	---help---
+	  The provides an RTC device definition to be probed in the
+	  absence of PNP devices.  Unless your system provides its
+	  own RTC platform device (unlikely) you should enable this.
+
 config RTC_DRV_DS1216
 	tristate "Dallas DS1216"
 	depends on SNI_RM

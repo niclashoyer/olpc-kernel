@@ -30,6 +30,15 @@ module_param(debug, bool, 0644);
 MODULE_PARM_DESC(debug, "Debug level (0-1)");
 
 /*
+ * What is our fastest frame rate?  It's a function of how the chip
+ * is clocked, and we can't really know.  Assume 30fps unless told
+ * otherwise.
+ */
+static int max_frame_rate = 90;
+module_param(max_frame_rate, int, 0444);
+MODULE_PARM_DESC(max_frame_rate, "Maximum hardware frame rate");
+
+/*
  * Basic window sizes.  These probably belong somewhere more globally
  * useful.
  */
@@ -41,11 +50,6 @@ MODULE_PARM_DESC(debug, "Debug level (0-1)");
 #define CIF_HEIGHT	288
 #define QCIF_WIDTH	176
 #define	QCIF_HEIGHT	144
-
-/*
- * Our nominal (default) frame rate.
- */
-#define OV7670_FRAME_RATE 30
 
 /*
  * The 7670 sits on i2c with ID 0x42
@@ -863,7 +867,7 @@ static int ov7670_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 	memset(cp, 0, sizeof(struct v4l2_captureparm));
 	cp->capability = V4L2_CAP_TIMEPERFRAME;
 	cp->timeperframe.numerator = 1;
-	cp->timeperframe.denominator = OV7670_FRAME_RATE;
+	cp->timeperframe.denominator = max_frame_rate;
 	if ((info->clkrc & CLK_EXT) == 0 && (info->clkrc & CLK_SCALE) > 1)
 		cp->timeperframe.denominator /= (info->clkrc & CLK_SCALE);
 	return 0;
@@ -884,14 +888,14 @@ static int ov7670_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 	if (tpf->numerator == 0 || tpf->denominator == 0)
 		div = 1;  /* Reset to full rate */
 	else
-		div = (tpf->numerator*OV7670_FRAME_RATE)/tpf->denominator;
+		div = (tpf->numerator*max_frame_rate)/tpf->denominator;
 	if (div == 0)
 		div = 1;
 	else if (div > CLK_SCALE)
 		div = CLK_SCALE;
 	info->clkrc = (info->clkrc & 0x80) | div;
 	tpf->numerator = 1;
-	tpf->denominator = OV7670_FRAME_RATE/div;
+	tpf->denominator = max_frame_rate/div;
 	return ov7670_write(sd, REG_CLKRC, info->clkrc);
 }
 
@@ -1495,10 +1499,15 @@ static int ov7670_probe(struct i2c_client *client,
 	}
 	v4l_info(client, "chip found @ 0x%02x (%s)\n",
 			client->addr << 1, client->adapter->name);
+	/*
+	 * Make sure the frame rate is rational.
+	 */
+	if (max_frame_rate < 1 || max_frame_rate > 100)
+		max_frame_rate = 30;
 
 	info->fmt = &ov7670_formats[0];
 	info->sat = 128;	/* Review this */
-	info->clkrc = 1;	/* 30fps */
+	info->clkrc = max_frame_rate/30;	/* 30fps */
 
 	return 0;
 }

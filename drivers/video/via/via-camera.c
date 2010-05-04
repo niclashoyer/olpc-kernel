@@ -356,16 +356,14 @@ static irqreturn_t viacam_irq(int irq, void *data)
 	 * the capture engine for the longest.
 	 */
 	bufn = (viacam_read_reg(cam, VCR_INTCTRL) & VCR_IC_ACTBUF) >> 3;
-	bufn += 1;
-	if (bufn >= cam->n_cap_bufs)
-		bufn = 0;
+	bufn -= 1;
+	if (bufn < 0)
+		bufn = cam->n_cap_bufs - 1;
 	clear_bit(bufn, &cam->flags);  /* Unnecessary now */
 	/*
 	 * Copy over the data and let any waiters know.
 	 */
 	frames++;
-//	viafb_dma_copy_out_sg(cam->cb_offsets[bufn], videobuf_to_dma_contig(vb),
-//			cam->user_format.sizeimage);
 	vdma = videobuf_to_dma(vb);
 	viafb_dma_copy_out_sg(cam->cb_offsets[bufn], vdma->sglist, vdma->sglen);
 	vb->state = VIDEOBUF_DONE;

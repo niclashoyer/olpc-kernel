@@ -268,7 +268,7 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	void *descrpages;
 	dma_addr_t descr_handle;
 	unsigned long flags;
-	int i, patience;
+	int i;
 	struct scatterlist *sgentry;
 	dma_addr_t nextdesc;
 
@@ -283,7 +283,6 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 		return -ENOMEM;
 	}
 	mutex_lock(&viafb_dma_lock);
-	init_completion(&viafb_dma_completion);
 	/*
 	 * Fill them in.
 	 */
@@ -308,9 +307,10 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	 * Program the engine.
 	 */
 	spin_lock_irqsave(&viaparinfo->reg_lock, flags);
+	init_completion(&viafb_dma_completion);
 	viafb_mmio_write(VDMA_DQWCR0, 0);
 	viafb_mmio_write(VDMA_CSR0, VDMA_C_ENABLE|VDMA_C_DONE);
-	viafb_mmio_write(VDMA_MR0, /* VDMA_MR_TDIE| */  VDMA_MR_CHAIN);
+	viafb_mmio_write(VDMA_MR0, VDMA_MR_TDIE | VDMA_MR_CHAIN);
 	viafb_mmio_write(VDMA_DPRL0, descr_handle | VIAFB_DMA_MAGIC);
 	viafb_mmio_write(VDMA_DPRH0,
 			(((u64)descr_handle >> 32) & 0x0fff) | 0xf0000);
@@ -321,16 +321,11 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	 * Now we just wait until the interrupt handler says
 	 * we're done.
 	 */
-	/* wait_for_completion_timeout(&viafb_dma_completion, 1); */
-	/*
-	 * Interrupts seem to play poorly with S/G I/O, so we have
-	 * to simply poll for completion.
-	 */
-	patience = 1000;
-	while ((viafb_mmio_read(VDMA_CSR0)&VDMA_C_DONE) == 0 && --patience > 0)
-		udelay(10);
-	if (! patience)
+	if (wait_for_completion_timeout(&viafb_dma_completion, 5) <= 0)
 		printk(KERN_ERR "VIA DMA timeout!\n");
+	/*
+	 * Clean up and we're done.
+	 */
 	viafb_mmio_write(VDMA_CSR0, VDMA_C_DONE);
 	viafb_mmio_write(VDMA_MR0, 0); /* Reset int enable */
 	mutex_unlock(&viafb_dma_lock);

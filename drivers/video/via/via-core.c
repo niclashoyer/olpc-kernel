@@ -319,9 +319,7 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	 * longer: the interrupts seem to jump the gun a little and we
 	 * get corrupted frames sometimes.
 	 */
-	wait_for_completion_timeout(&viafb_dma_completion, 1);
-	msleep(1);
-	if ((viafb_mmio_read(VDMA_CSR0)&VDMA_C_DONE) == 0)
+	if (wait_for_completion_timeout(&viafb_dma_completion, 5) <= 0)
 		printk(KERN_ERR "VIA DMA timeout!\n");
 	/*
 	 * Clean up and we're done.

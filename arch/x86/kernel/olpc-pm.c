@@ -324,45 +324,16 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 	return IRQ_HANDLED;
 }
 
-int olpc_ec_mask_set(u8 bits)
+static int olpc_ec_mask_write(unsigned int bits)
 {
+	u8 ec_byte;
 	int ret;
-	u8 byte;
 
-	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
-	if (ret) { 
-		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
-		return ret;
-	}
-
-	byte |= bits;
-	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
-	if (ret)
-		printk(KERN_ERR "olpc-pm:  error setting SCI mask: %d\n", ret);
+	ec_byte = bits & 0xff;
+	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &ec_byte, 1, NULL, 0);
 
 	return ret;
 }
-EXPORT_SYMBOL_GPL(olpc_ec_mask_set);
-
-int olpc_ec_mask_unset(u8 bits)
-{
-	int ret;
-	u8 byte;
-
-	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
-	if (ret) { 
-		printk(KERN_ERR "olpc-pm:  error getting SCI mask: %d\n", ret);
-		return ret;
-	}
-
-	byte &= ~bits;
-	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
-	if (ret)
-		printk(KERN_ERR "olpc-pm:  error setting SCI mask: %d\n", ret);
-
-	return ret;
-}
-EXPORT_SYMBOL_GPL(olpc_ec_mask_unset);
 
 /*
  * For now, only support STR.  We also don't support suspending on
@@ -1052,7 +1023,7 @@ static int __init olpc_pm_init(void)
 	}
 
 	/* Enable wakeup from all events */
-	olpc_ec_mask_set(EC_SCI_SRC_ALL);
+	olpc_ec_mask_write(EC_SCI_SRC_ALL);
 
 	ofw_bios_entry.address = 0xF0000 + PAGE_OFFSET;
 	suspend_set_ops(&olpc_pm_ops);

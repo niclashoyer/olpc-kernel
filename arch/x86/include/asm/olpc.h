@@ -104,9 +104,6 @@ extern int pci_olpc_init(void);
 extern int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 
-extern int olpc_ec_mask_set(uint8_t bits);
-extern int olpc_ec_mask_unset(uint8_t bits);
-
 /* EC commands */
 #define EC_FIRMWARE_REV		0x08	/* uint8_t */
 #define EC_BAT_VOLTAGE		0x10	/* uint16_t, *9.76/32, mV   */
@@ -128,8 +125,11 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define EC_SET_SCI_INHIBIT_RELEASE	0x34	/* null */
 #define EC_WLAN_ENTER_RESET	0x35	/* null */
 #define EC_SET_GP_WAKEUP	0x36    /* 4 * uint8_t, big end first */
+#define EC_READ_EXT_SCI_MASK	0x37	/* uint16_t, bitmask */
+#define EC_WRITE_EXT_SCI_MASK	0x38	/* uint16_t, bitmask */
 #define EC_CLEAR_GP_WAKEUP	0x39    /* null */
 #define EC_SCI_QUERY		0x84	/* uint8_t */
+#define EC_EXT_SCI_QUERY	0x85	/* uint16_t */
 
 /* results from EC_BAT_STATUS */
 #define BAT_STAT_PRESENT	0x01
@@ -158,12 +158,12 @@ extern int olpc_ec_mask_unset(uint8_t bits);
 #define EC_SCI_SRC_BATTERY	0x02
 #define EC_SCI_SRC_BATSOC	0x04
 #define EC_SCI_SRC_BATERR	0x08
-#define EC_SCI_SRC_EBOOK	0x10   // XO-1
-#define EC_SCI_SRC_GPWAKE	0x10   // XO-1.5
-#define EC_SCI_SRC_WLAN		0x20
+#define EC_SCI_SRC_EBOOK	0x10   // XO-1 only
+#define EC_SCI_SRC_WLAN		0x20   // XO-1 only
 #define EC_SCI_SRC_ACPWR	0x40
 #define EC_SCI_SRC_BATCRIT	0x80
-#define EC_SCI_SRC_ALL		0xFF
+#define EC_SCI_SRC_GPWAKE      0x100   // XO-1.5 only
+#define EC_SCI_SRC_ALL         0x1FF
 
 /* GPIO assignments */
 

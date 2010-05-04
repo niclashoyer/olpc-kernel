@@ -28,6 +28,8 @@
 #undef DEBUG_WAKEUPS
 #undef OFW_HOOKS
 
+#define WIDE_SCI_VERSION 0x5f
+
 #ifdef OFW_HOOKS   // allow dropping into OFW before/after suspend
 unsigned int ofw_hooks;
 #else
@@ -55,6 +57,11 @@ static const struct acpi_device_id olpc_pm_device_ids[] = {
 	{"", 0},
 };
 
+static void (*battery_callback)(unsigned long);
+static DEFINE_SPINLOCK(battery_callback_lock);
+
+static void invoke_battery_callback(unsigned long events);
+
 
 static struct input_dev *acpwr_inputdev;
 static int acpwr_state = -1;
@@ -78,30 +85,42 @@ static void set_acpwr_state(int propagate)
 	}
 }
 
-static void (*battery_callback)(unsigned long);
-static DEFINE_SPINLOCK(battery_callback_lock);
-
-static void invoke_battery_callback(unsigned long events);
+static int olpc_ec_sci_query(unsigned int *scivalp)
+{
+	unsigned char ec_byte;
+	__be16 ec_word;
+	int ret;
+	if (olpc_platform_info.ecver >= WIDE_SCI_VERSION) {
+		ret = olpc_ec_cmd(EC_EXT_SCI_QUERY,
+			NULL, 0, (void *)&ec_word, 2);
+		if (!ret) *scivalp = be16_to_cpu(ec_word);
+	} else {
+		ret = olpc_ec_cmd(EC_SCI_QUERY, NULL, 0, &ec_byte, 1);
+		if (!ret) *scivalp = ec_byte;
+	}
+	return ret;
+}
 
 /* propagate_events is non-NULL if run from workqueue,
    NULL when called at init time to flush SCI queue */
 static void process_sci_queue(struct work_struct *propagate_events)
 {
-	unsigned char data = 0;
+	unsigned int scival = 0;
 	unsigned char battery_events = 0;
 	int ret;
 
 	while(1) {
-		ret = olpc_ec_cmd(EC_SCI_QUERY, NULL, 0, &data, 1);
+		ret = olpc_ec_sci_query(&scival);
+
 		if (ret)
 			break;
 
 		if (propagate_events)
-			printk(KERN_DEBUG PREFIX "SCI 0x%x received\n", data);
+			printk(KERN_DEBUG PREFIX "SCI 0x%x received\n", scival);
 
 		if (wakeup_source && !strcmp(wakeup_source, "ec")) {
 
-			switch (data) {
+			switch (scival) {
 			case EC_SCI_SRC_EMPTY: // 0
 				wakeup_source = "empty sci";
 				break;
@@ -118,7 +137,7 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				wakeup_source = "battery error";
 				break;
 			case EC_SCI_SRC_GPWAKE:
-				wakeup_source = "timer";
+				wakeup_source = "gp timer";
 				break;
 			case EC_SCI_SRC_ACPWR:
 				wakeup_source = "ac power";
@@ -131,16 +150,16 @@ static void process_sci_queue(struct work_struct *propagate_events)
 			}
 		}
 
-		if (!data)
+		if (!scival)
 			break;
 
-		if (data & (EC_SCI_SRC_BATERR | EC_SCI_SRC_BATSOC |
+		if (scival & (EC_SCI_SRC_BATERR | EC_SCI_SRC_BATSOC |
 			    EC_SCI_SRC_BATTERY | EC_SCI_SRC_ACPWR |
 			    EC_SCI_SRC_BATCRIT )) {
-			battery_events |= data;
+			battery_events |= scival;
 		} 
 
-		if (data == EC_SCI_SRC_ACPWR)
+		if (scival == EC_SCI_SRC_ACPWR)
 			set_acpwr_state(!!propagate_events);
 	}
 
@@ -332,45 +351,40 @@ static u32 olpc_pm_gpe_handler(void *data)
 	return ACPI_INTERRUPT_HANDLED;
 }
 
-int olpc_ec_mask_set(u8 bits)
+static int olpc_ec_mask_read(unsigned int *bitsp)
 {
+	__be16 ec_word;
+	u8 ec_byte;
 	int ret;
-	u8 byte;
 
-	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
-	if (ret) { 
-		printk(KERN_ERR PREFIX "error getting SCI mask: %d\n", ret);
-		return ret;
+	if (olpc_platform_info.ecver >= WIDE_SCI_VERSION) {
+		ret = olpc_ec_cmd(EC_READ_EXT_SCI_MASK,
+			NULL, 0, (void *)&ec_word, 2);
+		if (!ret) *bitsp = be16_to_cpu(ec_word);
+	} else {
+		ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &ec_byte, 1);
+		if (!ret) *bitsp = ec_byte;
 	}
-
-	byte |= bits;
-	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
-	if (ret)
-		printk(KERN_ERR PREFIX "error setting SCI mask: %d\n", ret);
-
 	return ret;
 }
-EXPORT_SYMBOL_GPL(olpc_ec_mask_set);
 
-int olpc_ec_mask_unset(u8 bits)
+static int olpc_ec_mask_write(unsigned int bits)
 {
+	__be16 ec_word;
+	u8 ec_byte;
 	int ret;
-	u8 byte;
 
-	ret = olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &byte, 1);
-	if (ret) { 
-		printk(KERN_ERR PREFIX "error getting SCI mask: %d\n", ret);
-		return ret;
+	if (olpc_platform_info.ecver >= WIDE_SCI_VERSION) {
+		bits &= 0xffff;
+		ec_word = cpu_to_be16(bits);
+		ret = olpc_ec_cmd(EC_WRITE_EXT_SCI_MASK,
+			(void *)&ec_word, 2, NULL, 0);
+	} else {
+		ec_byte = bits & 0xff;
+		ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &ec_byte, 1, NULL, 0);
 	}
-
-	byte &= ~bits;
-	ret = olpc_ec_cmd(EC_WRITE_SCI_MASK, &byte, 1, NULL, 0);
-	if (ret)
-		printk(KERN_ERR PREFIX "error setting SCI mask: %d\n", ret);
-
 	return ret;
 }
-EXPORT_SYMBOL_GPL(olpc_ec_mask_unset);
 
 
 static ssize_t wakeup_show(struct kobject *s, struct kobj_attribute *attr,
@@ -572,8 +586,11 @@ static struct kobj_attribute wakeup_event_attr[] = {
 	__ATTR(battery_state, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_soc, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_error, 0600, wakeup_event_show, wakeup_event_store),
+	__ATTR(xo-1-ebook, 0, 0, 0),  // placeholder
+	__ATTR(xo-1-wlan, 0, 0, 0),   // placeholder
 	__ATTR(ac_power, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(battery_critical, 0600, wakeup_event_show, wakeup_event_store),
+	__ATTR(gp_timer, 0600, wakeup_event_show, wakeup_event_store),
 	__ATTR(all, 0600, wakeup_all_show, wakeup_all_store)
 };
 
@@ -581,11 +598,11 @@ static DEFINE_RWLOCK(wakeup_event_lock);
 
 static ssize_t wakeup_event_show(struct kobject *s, struct kobj_attribute *attr, char *buf) 
 {
-	u8 data;
+	unsigned int data;
 	unsigned char shift = attr - wakeup_event_attr;
 
 	read_lock(&wakeup_event_lock);
-	olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &data, 1);
+	olpc_ec_mask_read(&data);
 	read_unlock(&wakeup_event_lock);
 
 	return sprintf(buf, "%d\n", (data >> shift) & 1);
@@ -593,7 +610,7 @@ static ssize_t wakeup_event_show(struct kobject *s, struct kobj_attribute *attr,
 
 static ssize_t wakeup_event_store(struct kobject *s, struct kobj_attribute *attr, const char *buf, size_t n)
 {
-	u8 data;
+	unsigned int data;
 	unsigned enabled;
 	unsigned char shift = attr - wakeup_event_attr;
 
@@ -601,14 +618,14 @@ static ssize_t wakeup_event_store(struct kobject *s, struct kobj_attribute *attr
 		return -EINVAL;
 
 	write_lock(&wakeup_event_lock);
-	olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &data, 1);
+	olpc_ec_mask_read(&data);
 
 	if (enabled)
 		data |= 1 << shift;
 	else
 		data &= ~(1 << shift);
 
-	olpc_ec_cmd(EC_WRITE_SCI_MASK, &data, 1, NULL, 0);
+	olpc_ec_mask_write(data);
 	write_unlock(&wakeup_event_lock);
 
 	return n;
@@ -616,13 +633,17 @@ static ssize_t wakeup_event_store(struct kobject *s, struct kobj_attribute *attr
 
 static ssize_t wakeup_all_show(struct kobject *s, struct kobj_attribute *attr, char *buf) 
 {
-	u8 data;
+	unsigned int data;
+	unsigned int all = EC_SCI_SRC_ALL;
 
 	read_lock(&wakeup_event_lock);
-	olpc_ec_cmd(EC_READ_SCI_MASK, NULL, 0, &data, 1);
+	olpc_ec_mask_read(&data);
 	read_unlock(&wakeup_event_lock);
 
-	if (data == 0xff) 
+	if (olpc_platform_info.ecver < WIDE_SCI_VERSION)
+		all &= 0xff;
+
+	if (data == all) 
 		return sprintf(buf, "1\n");
 	else
 		return sprintf(buf, "0\n");
@@ -631,20 +652,20 @@ static ssize_t wakeup_all_show(struct kobject *s, struct kobj_attribute *attr, c
 static ssize_t wakeup_all_store(struct kobject *s, struct kobj_attribute *attr, const char *buf, size_t n)
 {
 	unsigned enabled;
-	u8 data;
+	unsigned int data;
 
 	if (sscanf(buf, "%d\n", &enabled) != 1)
 		return -EINVAL;
 
 	if (enabled == 1)
-		data = 0xff;
+		data = EC_SCI_SRC_ALL;
 	else if (!enabled)
 		data = 0;
 	else
 		return -EINVAL;
 
 	write_lock(&wakeup_event_lock);
-	olpc_ec_cmd(EC_WRITE_SCI_MASK, &data, 1, NULL, 0);
+	olpc_ec_mask_write(data);
 	write_unlock(&wakeup_event_lock);
 
 	return n;
@@ -655,9 +676,12 @@ static struct attribute * olpc_wakeup_event_attributes[] = {
 	&wakeup_event_attr[1].attr,
 	&wakeup_event_attr[2].attr,
 	&wakeup_event_attr[3].attr,
-	&wakeup_event_attr[4].attr,
-	&wakeup_event_attr[5].attr,
+	/* xo-1 ebook */
+	/* xo-1 wlan */
 	&wakeup_event_attr[6].attr,
+	&wakeup_event_attr[7].attr,
+	&wakeup_event_attr[8].attr,
+	&wakeup_event_attr[9].attr,
 	NULL
 };
 
@@ -851,7 +875,7 @@ static int olpc_pm_init(void)
 	acpi_register_wakeup_examine_callback(olpc_pm_wakeup_discover);
 
 	/* Enable wakeup from all events */
-	olpc_ec_mask_set(EC_SCI_SRC_ALL);
+	olpc_ec_mask_write(EC_SCI_SRC_ALL);
 
 	sysfs_create_group(power_kobj, &olpc_attrs);
 	sysfs_create_group(power_kobj, &olpc_wakeup_event_attrs);

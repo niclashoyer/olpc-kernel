@@ -106,7 +106,7 @@ static int olpc_ec_sci_query(unsigned int *scivalp)
 static void process_sci_queue(struct work_struct *propagate_events)
 {
 	unsigned int scival = 0;
-	unsigned char battery_events = 0;
+	unsigned int battery_events = 0;
 	int ret;
 
 	while(1) {
@@ -487,18 +487,17 @@ static struct kobj_attribute ec_cmd_attr =
 	__ATTR(ec, 0644, user_ec_cmd_show, user_ec_cmd_store);
 
 
-#ifdef EC_MS_TIMER_CMDS
 
 
-static unsigned long ec_timer_value;
+static unsigned long ec_gptimer_value;
 
-static ssize_t ec_timer_show(struct kobject *s, struct kobj_attribute *attr,
+static ssize_t ec_gptimer_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf)
 {
-	return sprintf(buf, "%lu\n", ec_timer_value);
+	return sprintf(buf, "%lu\n", ec_gptimer_value);
 }
 
-static ssize_t ec_timer_store(struct kobject *s, struct kobj_attribute *attr,
+static ssize_t ec_gptimer_store(struct kobject *s, struct kobj_attribute *attr,
 		const char *buf, size_t n)
 {
 	unsigned long val;
@@ -509,8 +508,7 @@ static ssize_t ec_timer_store(struct kobject *s, struct kobj_attribute *attr,
 	}
 	if (val == 0) {
 		olpc_ec_cmd(EC_CLEAR_GP_WAKEUP, NULL, 0, NULL, 0);
-		ec_timer_value = 0;
-		printk(KERN_DEBUG PREFIX "EC wakeup timer cleared\n");
+		ec_gptimer_value = 0;
 	}
 	else {
 		ec_cmd[3] = (val & 0xff);
@@ -518,14 +516,14 @@ static ssize_t ec_timer_store(struct kobject *s, struct kobj_attribute *attr,
 		ec_cmd[1] = (val & 0xff0000) >> 16;
 		ec_cmd[0] = (val & 0xff000000) >> 24;
 		olpc_ec_cmd(EC_SET_GP_WAKEUP, ec_cmd, 4, NULL, 0);
-		ec_timer_value = val;
-		printk(KERN_DEBUG PREFIX "EC wakeup timer set, %lu ms\n", val);
+		ec_gptimer_value = val;
 	}
+	printk(KERN_DEBUG PREFIX "EC general purpose timer %s, %lu ms\n",
+		val ? "set" : "cleared", val);
 	return n;
 }
-static struct kobj_attribute ec_timer_attr =
-	__ATTR(wake-timer, 0644, ec_timer_show, ec_timer_store);
-#endif
+static struct kobj_attribute ec_gptimer_attr =
+	__ATTR(gp-timer, 0644, ec_gptimer_show, ec_gptimer_store);
 
 static struct kobj_attribute wakeup_attr =
 	__ATTR(wakeup-source, 0400, wakeup_show, NULL);
@@ -560,9 +558,7 @@ static struct kobj_attribute ofw_hooks_attr =
 
 static struct attribute * olpc_attributes[] = {
 	&ec_cmd_attr.attr,
-#ifdef EC_MS_TIMER_CMDS
-	&ec_timer_attr.attr,
-#endif
+	&ec_gptimer_attr.attr,
 	&wakeup_attr.attr,
 	&wake_on_close_attr.attr,
 #ifdef OFW_HOOKS

@@ -1,5 +1,5 @@
 /*
- * Copyright © 2009       VIA Technology, Inc.
+ * Copyright (c) 2009,2010       One Laptop per Child
  *
  * This program is free software.  You can redistribute it and/or
  * modify it under the terms of version 2 of the GNU General Public

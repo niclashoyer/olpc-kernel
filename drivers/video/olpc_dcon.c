@@ -85,6 +85,8 @@ static unsigned short dcon_disp_mode;
 
 /* Variables used during switches */
 static int dcon_switched;
+static struct timespec dcon_irq_time;
+static struct timespec dcon_load_time; 
 
 static DECLARE_WAIT_QUEUE_HEAD(dcon_wait_queue);
 
@@ -319,6 +321,24 @@ static void dcon_sleep(int state)
 	/* We should turn off some stuff in the framebuffer - but what? */
 }
 
+/* the DCON seems to get confused if we change DCONLOAD too
+ * frequently -- i.e., approximately faster than frame time. 
+ * normally we don't change it this fast, so in general we won't
+ * delay here.
+ */
+void dcon_load_holdoff(void)
+{
+	struct timespec delta_t, now;
+	while(1) {
+		getnstimeofday(&now);
+		delta_t = timespec_sub(now, dcon_load_time);
+		if (delta_t.tv_sec != 0 ||
+			delta_t.tv_nsec > NSEC_PER_MSEC * 20) {
+			break;
+		}
+		mdelay(4);
+	}
+}
 /* Set the source of the display (CPU or DCON) */
 
 static void dcon_source_switch(struct work_struct *work)
@@ -329,8 +349,9 @@ static void dcon_source_switch(struct work_struct *work)
 	if (dcon_source == source)
 		return;
 
-	dcon_switched = 0;
+	dcon_load_holdoff();
 
+	dcon_switched = 0;
 
 	switch (source) {
 	case DCON_SOURCE_CPU:
@@ -369,12 +390,15 @@ static void dcon_source_switch(struct work_struct *work)
 
 		/* And turn off the DCON */
 		pdata->set_dconload(1);
+		getnstimeofday(&dcon_load_time);
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
 		break;
 	case DCON_SOURCE_DCON:
 	{
 		int t;
+		struct timespec delta_t;
+
 		printk("dcon_source_switch to DCON\n");
 
 		add_wait_queue(&dcon_wait_queue, &wait);
@@ -382,13 +406,37 @@ static void dcon_source_switch(struct work_struct *work)
 
 		/* Clear DCONLOAD - this implies that the DCON is in control */
 		pdata->set_dconload(0);
+		getnstimeofday(&dcon_load_time);
 
 		t = schedule_timeout(HZ/2);
 		remove_wait_queue(&dcon_wait_queue, &wait);
 		set_current_state(TASK_RUNNING);
 
-		if (!dcon_switched)
+		if (!dcon_switched) {
 			printk(KERN_ERR "olpc-dcon: Timeout entering DCON mode; expect a screen glitch.\n");
+		} else {
+			/* sometimes the DCON doesn't follow its own rules,
+			 * and doesn't wait for two vsync pulses before
+			 * ack'ing the frame load with an IRQ.  the result
+			 * is that the display shows the *previously*
+			 * loaded frame.  we can detect this by looking at
+			 * the time between asserting DCONLOAD and the IRQ --
+			 * if it's less than 20msec, then the DCON couldn't
+			 * have seen two VSYNC pulses.  in that case we
+			 * deassert and reassert, and hope for the best. 
+			 * see http://dev.laptop.org/ticket/9664
+			 */
+			delta_t = timespec_sub(dcon_irq_time, dcon_load_time);
+			if (dcon_switched && delta_t.tv_sec == 0 &&
+					delta_t.tv_nsec < NSEC_PER_MSEC * 20) {
+				printk(KERN_ERR "olpc-dcon: missed loading, retrying\n");
+				pdata->set_dconload(1);
+				mdelay(41);
+				pdata->set_dconload(0);
+				getnstimeofday(&dcon_load_time);
+				mdelay(41);
+			}
+		}
 
 		acquire_console_sem();
 		if (fb_blank(fbinfo, FB_BLANK_POWERDOWN))
@@ -508,17 +556,27 @@ static ssize_t dcon_freeze_store(struct device *dev,
 	struct device_attribute *attr, const char *buf, size_t count)
 {
 	int output;
-	int rc = -EINVAL;
 
 	if (_strtoul(buf, count, &output))
-		return rc;
+		return -EINVAL;
 
 	printk("dcon_freeze_store: %d\n", output);
 
-	dcon_set_source(output ? DCON_SOURCE_DCON : DCON_SOURCE_CPU);
-	rc = count;
+	switch (output) {
+	case 0:
+		dcon_set_source(DCON_SOURCE_CPU);
+		break;
+	case 1:
+		dcon_set_source_sync(DCON_SOURCE_DCON);
+		break;
+	case 2:  // normally unused
+		dcon_set_source(DCON_SOURCE_DCON);
+		break;
+	default:
+		return -EINVAL;
+	}
 
-	return rc;
+	return count;
 }
 
 static ssize_t dcon_resumeline_store(struct device *dev,
@@ -727,7 +785,7 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	int status = pdata->read_status();
 
 	if (status == -1)
-	    	return IRQ_NONE;
+		return IRQ_NONE;
 
 	switch (status & 3) {
 	case 3:
@@ -737,16 +795,21 @@ static irqreturn_t dcon_interrupt(int irq, void *id)
 	case 2:	/* switch to DCON mode */
 	case 1: /* switch to CPU mode */
 		dcon_switched = 1;
+		getnstimeofday(&dcon_irq_time);
 		wake_up(&dcon_wait_queue);
 		break;
 
 	case 0:
-	    	/* workaround resume case:  the DCON (on 1.5) doesn't
+		/* workaround resume case:  the DCON (on 1.5) doesn't
 		 * ever assert status 0x01 when switching to CPU mode
-		 * during resume.
+		 * during resume.  this is because DCONLOAD is de-asserted
+		 * _immediately_ upon exiting S3, so the actual release
+		 * of the DCON happened long before this point.
+		 * see http://dev.laptop.org/ticket/9869
 		 */
 		if (dcon_source != dcon_pending && !dcon_switched) {
 			dcon_switched = 1;
+			getnstimeofday(&dcon_irq_time);
 			wake_up(&dcon_wait_queue);
 			printk(KERN_DEBUG "olpc-dcon: switching w/ status 0/0\n");
 		} else {

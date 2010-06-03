@@ -91,8 +91,8 @@
 #define VIA_REG_DSTCOLORKEY_M1  0x04C       /* as same as VIA_REG_FG */
 #define VIA_REG_BGCOLOR_M1      0x050
 #define VIA_REG_SRCCOLORKEY_M1  0x050       /* as same as VIA_REG_BG */
-#define VIA_REG_MONOPATFGC_M1   0x058       /* Add BG color of Pattern. */
-#define VIA_REG_MONOPATBGC_M1   0x05C       /* Add FG color of Pattern. */
+#define VIA_REG_MONOPATFGC_M1   0x058       /* Add FG color of Pattern. */
+#define VIA_REG_MONOPATBGC_M1   0x05C       /* Add BG color of Pattern. */
 #define VIA_REG_COLORPAT_M1     0x100       /* from 0x100 to 0x1ff */
 
 /* VIA_REG_PITCH(0x38): Pitch Setting */
@@ -198,6 +198,22 @@
 #define VIA_VR_QUEUE_BUSY_M1   0x00000004  /* Virtual Queue is busy */
 
 #define MAXLOOP                 0xFFFFFF
+
+
+enum via_reg_lookup {
+    REG_GECMD,
+    REG_GEMODE,
+    REG_SRCPOS,
+    REG_DSTPOS,
+    REG_DIMENSION,
+    REG_FGCOLOR,
+    REG_BGCOLOR,
+    REG_SRCBASE,
+    REG_DSTBASE,
+    REG_PITCH,
+    REG_MONOPATFGC,
+    REG_MONOPATBGC
+};
 
 void viafb_2d_writel(u_int32_t val, u_int32_t reg);
 void viafb_init_accel(void);

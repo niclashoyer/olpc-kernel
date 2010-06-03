@@ -896,14 +896,14 @@ static void viafb_fillrect(struct fb_info *info,
 	viafb_set_2d_mode(info);
 
 	/* BitBlt Destination Address */
-	viafb_2d_writel(((rect->dy << 16) | rect->dx), VIA_REG_DSTPOS);
+	viafb_2d_writel(((rect->dy << 16) | rect->dx), REG_DSTPOS);
 	/* Dimension: width & height */
 	viafb_2d_writel((((rect->height - 1) << 16) | (rect->width - 1)),
-			VIA_REG_DIMENSION);
+			REG_DIMENSION);
 	/* Forground color or Destination color */
-	viafb_2d_writel(col, VIA_REG_FGCOLOR);
+	viafb_2d_writel(col, REG_MONOPATFGC);
 	/* GE Command */
-	viafb_2d_writel((0x01 | 0x2000 | (rop << 24)), VIA_REG_GECMD);
+	viafb_2d_writel((0x01 | 0x2000 | (rop << 24)), REG_GECMD);
 
 }
 
@@ -938,14 +938,14 @@ static void viafb_copyarea(struct fb_info *info,
 	viafb_set_2d_mode(info);
 
 	/* BitBlt Source Address */
-	viafb_2d_writel(((sy << 16) | sx), VIA_REG_SRCPOS);
+	viafb_2d_writel(((sy << 16) | sx), REG_SRCPOS);
 	/* BitBlt Destination Address */
-	viafb_2d_writel(((dy << 16) | dx), VIA_REG_DSTPOS);
+	viafb_2d_writel(((dy << 16) | dx), REG_DSTPOS);
 	/* Dimension: width & height */
 	viafb_2d_writel((((area->height - 1) << 16) | (area->width - 1)),
-			VIA_REG_DIMENSION);
+			REG_DIMENSION);
 	/* GE Command */
-	viafb_2d_writel((0x01 | direction | (0xCC << 24)), VIA_REG_GECMD);
+	viafb_2d_writel((0x01 | direction | (0xCC << 24)), REG_GECMD);
 
 }
 
@@ -981,18 +981,18 @@ static void viafb_imageblit(struct fb_info *info,
 	viafb_set_2d_mode(info);
 
 	/* BitBlt Source Address */
-	viafb_2d_writel(0x0, VIA_REG_SRCPOS);
+	viafb_2d_writel(0x0, REG_SRCPOS);
 	/* BitBlt Destination Address */
-	viafb_2d_writel(((image->dy << 16) | image->dx), VIA_REG_DSTPOS);
+	viafb_2d_writel(((image->dy << 16) | image->dx), REG_DSTPOS);
 	/* Dimension: width & height */
 	viafb_2d_writel((((image->height - 1) << 16) | (image->width - 1)),
-			VIA_REG_DIMENSION);
+			REG_DIMENSION);
 	/* fb color */
-	viafb_2d_writel(fg_col, VIA_REG_FGCOLOR);
+	viafb_2d_writel(fg_col, REG_FGCOLOR);
 	/* bg color */
-	viafb_2d_writel(bg_col, VIA_REG_BGCOLOR);
+	viafb_2d_writel(bg_col, REG_BGCOLOR);
 	/* GE Command */
-	viafb_2d_writel(0xCC020142, VIA_REG_GECMD);
+	viafb_2d_writel(0xCC020142, REG_GECMD);
 
 	for (i = 0; i < size / 4; i++) {
 		writel(*udata, viaparinfo->io_virt + VIA_MMIO_BLTBASE);

@@ -20,26 +20,36 @@
  */
 #include "global.h"
 
+static u_int8_t via_eng_reg[] = {
+	[REG_GECMD]		= VIA_REG_GECMD,
+	[REG_GEMODE]	= VIA_REG_GEMODE,
+	[REG_SRCPOS]	= VIA_REG_SRCPOS,
+	[REG_DSTPOS]	= VIA_REG_DSTPOS,
+	[REG_DIMENSION]	= VIA_REG_DIMENSION,
+	[REG_FGCOLOR]	= VIA_REG_FGCOLOR,
+	[REG_BGCOLOR]	= VIA_REG_BGCOLOR,
+	[REG_SRCBASE]	= VIA_REG_SRCBASE,
+	[REG_DSTBASE]	= VIA_REG_DSTBASE,
+	[REG_PITCH]		= VIA_REG_PITCH,
+	[REG_MONOPATFGC]	= VIA_REG_FGCOLOR,
+	[REG_MONOPATBGC]	= VIA_REG_BGCOLOR,
+};
+
 /* Somehow, the M1 engine has the registers in slightly different
  * locations than previous 2D acceleration engines */
 static u_int8_t via_m1_eng_reg[] = {
-	[VIA_REG_GECMD]		= VIA_REG_GECMD_M1,
-	[VIA_REG_GEMODE]	= VIA_REG_GEMODE_M1,
-	[VIA_REG_SRCPOS]	= VIA_REG_SRCPOS_M1,
-	[VIA_REG_DSTPOS]	= VIA_REG_DSTPOS_M1,
-	[VIA_REG_DIMENSION]	= VIA_REG_DIMENSION_M1,
-	[VIA_REG_PATADDR]	= VIA_REG_PATADDR_M1,
-	[VIA_REG_FGCOLOR]	= VIA_REG_FGCOLOR_M1,
-	[VIA_REG_BGCOLOR]	= VIA_REG_BGCOLOR_M1,
-	[VIA_REG_CLIPTL]	= VIA_REG_CLIPTL_M1,
-	[VIA_REG_CLIPBR]	= VIA_REG_CLIPBR_M1,
-	[VIA_REG_OFFSET]	= VIA_REG_OFFSET_M1,
-	[VIA_REG_KEYCONTROL]	= VIA_REG_KEYCONTROL_M1,
-	[VIA_REG_SRCBASE]	= VIA_REG_SRCBASE_M1,
-	[VIA_REG_DSTBASE]	= VIA_REG_DSTBASE_M1,
-	[VIA_REG_PITCH]		= VIA_REG_PITCH_M1,
-	[VIA_REG_MONOPAT0]	= VIA_REG_MONOPAT0_M1,
-	[VIA_REG_MONOPAT1]	= VIA_REG_MONOPAT1_M1,
+	[REG_GECMD]		= VIA_REG_GECMD_M1,
+	[REG_GEMODE]	= VIA_REG_GEMODE_M1,
+	[REG_SRCPOS]	= VIA_REG_SRCPOS_M1,
+	[REG_DSTPOS]	= VIA_REG_DSTPOS_M1,
+	[REG_DIMENSION]	= VIA_REG_DIMENSION_M1,
+	[REG_FGCOLOR]	= VIA_REG_FGCOLOR_M1,
+	[REG_BGCOLOR]	= VIA_REG_BGCOLOR_M1,
+	[REG_SRCBASE]	= VIA_REG_SRCBASE_M1,
+	[REG_DSTBASE]	= VIA_REG_DSTBASE_M1,
+	[REG_PITCH]		= VIA_REG_PITCH_M1,
+	[REG_MONOPATFGC]	= VIA_REG_MONOPATFGC_M1,
+	[REG_MONOPATBGC]	= VIA_REG_MONOPATBGC_M1,
 };
 
 #if defined(CONFIG_FB_VIA_CAMERA) || defined(CONFIG_FB_VIA_CAMERA_MODULE)
@@ -64,6 +74,8 @@ void viafb_2d_writel(u_int32_t val, u_int32_t reg)
 	if (viaparinfo->chip_info->twod_engine == VIA_2D_ENG_M1 &&
 	    reg < ARRAY_SIZE(via_m1_eng_reg))
 		reg = via_m1_eng_reg[reg];
+	else if (reg < ARRAY_SIZE(via_eng_reg))
+		reg = via_eng_reg[reg];
 
 	writel(val, viaparinfo->io_virt + reg);
 }
@@ -272,19 +284,19 @@ void viafb_set_2d_mode(struct fb_info *info)
 		dwGEMode |= VIA_GEM_8bpp;
 		break;
 	}
-	viafb_2d_writel(dwGEMode, VIA_REG_GEMODE);
+	viafb_2d_writel(dwGEMode, REG_GEMODE);
 
 	/* Set source and destination base */
 	base = ((void *)info->screen_base - viafb_FB_MM);
-	viafb_2d_writel(base >> 3, VIA_REG_SRCBASE);
-	viafb_2d_writel(base >> 3, VIA_REG_DSTBASE);
+	viafb_2d_writel(base >> 3, REG_SRCBASE);
+	viafb_2d_writel(base >> 3, REG_DSTBASE);
 
 	/* Set source and destination pitch (128bit aligned) */
 	pitch = (viaparinfo->hres * viaparinfo->bpp >> 3) >> 3;
 	pitch_reg = pitch | (pitch << 16);
 	if (viaparinfo->chip_info->twod_engine != VIA_2D_ENG_M1)
 		pitch_reg |= VIA_PITCH_ENABLE;
-	viafb_2d_writel(pitch_reg, VIA_REG_PITCH);
+	viafb_2d_writel(pitch_reg, REG_PITCH);
 }
 
 void viafb_hw_cursor_init(void)

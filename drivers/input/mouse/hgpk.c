@@ -5,6 +5,7 @@
  * Authors:
  *   Zephaniah E. Hull
  *   Andres Salomon <dilinger@debian.org>
+ *   Paul Fox <pgf@laptop.org>
  *
  * This driver is partly based on the ALPS driver, which is:
  *
@@ -36,13 +37,13 @@
  * touchpad.  mouse reports are still relative.
  */
 
-// enable to cause the PT mode to give true absolute reports, on
-// a separate device.
+/* enable this cause the PT mode to give true absolute reports, on
+ * a separate device.  */
 #undef PENTABLET_IS_ABSOLUTE
 
 #define ILLEGAL_XY 999999
 
-// enable to cause the PT mode to only use the center third of the pad
+/* enable this to cause the PT mode to only use the center third of the pad */
 #undef CENTER_AREA_ONLY
 #ifdef CENTER_AREA_ONLY
 #define USEFUL_LEFT 333
@@ -136,7 +137,7 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
 	avx = abs(x);
 	avy = abs(y);
 
-	// discard if too big, or half that but > 4 times the prev delta
+	/* discard if too big, or half that but > 4 times the prev delta */
 	if (avx > discard_threshold ||
 		(avx > discard_threshold/2 && ((avx / 4) > priv->xlast))) {
 		hgpk_err(psmouse, "detected %dpx jump in x\n", x);
@@ -195,7 +196,7 @@ static int hgpk_discard_decay_hack(struct psmouse *psmouse, int x, int y)
  * scheme for detecting spews.
  */
 static void hgpk_spewing_hack(struct psmouse *psmouse,
-			      int l, int r, int x, int y)
+				int l, int r, int x, int y)
 {
 	struct hgpk_data *priv = psmouse->private;
 
@@ -320,8 +321,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 			pt_down = !!(packet[2] & 2);
 			if (tpdebug) {
 				hgpk_dbg(psmouse, "ptmode: l=%d r=%d p=%d x=%d y=%d z=%d\n",
-					    left, right, pt_down,
-					    x, y, z);
+					left, right, pt_down,
+					x, y, z);
 			}
 
 			if (pt_down) {
@@ -344,9 +345,9 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 #endif
 				}
 			} else {
-			    priv->isdown = 0;
+				priv->isdown = 0;
 #ifndef PENTABLET_IS_ABSOLUTE
-	    		    priv->xlast = priv->ylast = ILLEGAL_XY;
+				priv->xlast = priv->ylast = ILLEGAL_XY;
 #endif
 			}
 
@@ -369,8 +370,8 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 
 		if (tpdebug) {
 			hgpk_dbg(psmouse, "l=%d r=%d p=%d g=%d x=%d y=%d z=%d\n",
-				    left, right, pt_down, down,
-				    x, y, z);
+				left, right, pt_down, down,
+				x, y, z);
 		}
 
 		if (!down) {
@@ -396,7 +397,7 @@ static void hgpk_process_packet(struct psmouse *psmouse)
 					if (tpdebug)
 						hgpk_dbg(psmouse, "hard spew detected\n");
 					psmouse_queue_work(psmouse, &priv->recalib_wq,
-						    msecs_to_jiffies(spew_delay));
+						msecs_to_jiffies(spew_delay));
 				}
 
 				if (tpdebug)
@@ -538,8 +539,8 @@ static int hgpk_gspt_mode(struct psmouse *psmouse)
 	 * GS mode: F2, F2, F2, E6
 	 */
 	if (ps2_command(ps2dev, NULL, 0xF2) ||
-			ps2_command(ps2dev, NULL, 0xF2) ||
-			ps2_command(ps2dev, NULL, 0xF2))
+		ps2_command(ps2dev, NULL, 0xF2) ||
+		ps2_command(ps2dev, NULL, 0xF2))
 		return -EIO;
 
 	if (ps2_command(ps2dev, NULL, priv->ptmode ? 0xE7 : 0xE6))
@@ -565,22 +566,23 @@ static int hgpk_select_mode(struct psmouse *psmouse)
 
 	if (priv->advanced) {
 
-	    if (tpdebug)
-		    hgpk_dbg(psmouse, "hgpk_select_mode: advanced\n");
+		if (tpdebug)
+			hgpk_dbg(psmouse, "hgpk_select_mode: advanced\n");
 
-	    /* Switch to 'Advanced mode.', four disables in a row. */
-	    if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
-			    ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE))
-		    return -1;
+		/* Switch to 'Advanced mode.', four disables in a row. */
+		if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE) ||
+			ps2_command(ps2dev, NULL, PSMOUSE_CMD_DISABLE)) {
+			return -1;
+		}
 
-	    priv->xlast = priv->ylast = ILLEGAL_XY;
+		priv->xlast = priv->ylast = ILLEGAL_XY;
 
-	    if (hgpk_gspt_mode(psmouse)) {
-		    hgpk_warn(psmouse, "Failed to set PT mode\n");
-		    return -1;
-	    }
+		if (hgpk_gspt_mode(psmouse)) {
+			hgpk_warn(psmouse, "Failed to set PT mode\n");
+			return -1;
+		}
 	}
 
 	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
@@ -620,9 +622,9 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 
 	/* send the recalibrate request */
 	if (ps2_command(ps2dev, NULL, 0xf5) ||
-	    ps2_command(ps2dev, NULL, 0xf5) ||
-	    ps2_command(ps2dev, NULL, 0xe6) ||
-	    ps2_command(ps2dev, NULL, 0xf5)) {
+		ps2_command(ps2dev, NULL, 0xf5) ||
+		ps2_command(ps2dev, NULL, 0xe6) ||
+		ps2_command(ps2dev, NULL, 0xf5)) {
 		return -1;
 	}
 
@@ -707,8 +709,8 @@ static int hgpk_toggle_powersave(struct psmouse *psmouse, int enable)
 		hgpk_dbg(psmouse, "Powering off touchpad.\n");
 
 		if (ps2_command(ps2dev, NULL, 0xec) ||
-		    ps2_command(ps2dev, NULL, 0xec) ||
-		    ps2_command(ps2dev, NULL, 0xea)) {
+			ps2_command(ps2dev, NULL, 0xec) ||
+			ps2_command(ps2dev, NULL, 0xea)) {
 			return -1;
 		}
 
@@ -787,7 +789,7 @@ static ssize_t hgpk_set_powered(struct psmouse *psmouse, void *data,
 }
 
 __PSMOUSE_DEFINE_ATTR(powered, S_IWUSR | S_IRUGO, NULL,
-		      hgpk_show_powered, hgpk_set_powered, 0);
+		  hgpk_show_powered, hgpk_set_powered, 0);
 
 static ssize_t hgpk_show_ptmode(struct psmouse *psmouse, void *data, char *buf)
 {
@@ -807,16 +809,14 @@ static ssize_t hgpk_set_ptmode(struct psmouse *psmouse, void *data,
 	if (err || value > 1)
 		return -EINVAL;
 
-	// if (value != priv->ptmode) {
-		priv->pending_ptmode = value;
-		psmouse_queue_work(psmouse, &priv->ptmode_switch_wq, 0);
-	// }
+	priv->pending_ptmode = value;
+	psmouse_queue_work(psmouse, &priv->ptmode_switch_wq, 0);
 
 	return err ? err : count;
 }
 
 __PSMOUSE_DEFINE_ATTR(ptmode, S_IWUSR | S_IRUGO, NULL,
-		      hgpk_show_ptmode, hgpk_set_ptmode, 0);
+			hgpk_show_ptmode, hgpk_set_ptmode, 0);
 
 static ssize_t hgpk_trigger_recal_show(struct psmouse *psmouse,
 		void *data, char *buf)
@@ -825,7 +825,7 @@ static ssize_t hgpk_trigger_recal_show(struct psmouse *psmouse,
 }
 
 static ssize_t hgpk_trigger_recal(struct psmouse *psmouse, void *data,
-				const char *buf, size_t count)
+			const char *buf, size_t count)
 {
 	struct hgpk_data *priv = psmouse->private;
 	unsigned long value;
@@ -845,7 +845,7 @@ static ssize_t hgpk_trigger_recal(struct psmouse *psmouse, void *data,
 }
 
 __PSMOUSE_DEFINE_ATTR(recalibrate, S_IWUSR | S_IRUGO, NULL,
-		      hgpk_trigger_recal_show, hgpk_trigger_recal, 0);
+		  hgpk_trigger_recal_show, hgpk_trigger_recal, 0);
 
 static void hgpk_disconnect(struct psmouse *psmouse)
 {
@@ -878,7 +878,7 @@ static void hgpk_ptmode_switch(struct work_struct *work)
 				priv->pending_ptmode, jiffies);
 
 	if (priv->pending_ptmode == priv->ptmode &&
-	    priv->pending_ptmode == priv->advanced) {
+		priv->pending_ptmode == priv->advanced) {
 		hgpk_dbg(psmouse, "Already in target mode, no-op.\n");
 		return;
 	}
@@ -926,7 +926,7 @@ static int hgpk_register(struct psmouse *psmouse)
 	int err;
 
 #ifdef PENTABLET_IS_ABSOLUTE
-	// use a separate device for the absolute tablet
+	/* use a separate device for the absolute tablet */
 	struct input_dev *pt;
 	pt = input_allocate_device();
 	if (!pt)
@@ -964,15 +964,16 @@ static int hgpk_register(struct psmouse *psmouse)
 
 	__set_bit(BTN_LEFT, pt->keybit);
 	__set_bit(BTN_RIGHT, pt->keybit);
-	// __set_bit(BTN_TOUCH, pt->keybit);
 
 
-	// the edge of the pad is sloppy.  report 5 points less
-	// movement than we have, to be _sure_ we can touch the
-	// edges of the screen.
+	/*
+	 * the edge of the pad is sloppy.  report 5 points less
+	 * movement than we have, to be _sure_ we can touch the
+	 * edges of the screen.
+	 */
 	input_set_abs_params(pt, ABS_X, 5, USEFUL_LEFT - 5, 0, 0);
 	input_set_abs_params(pt, ABS_Y, 5, 235, 0, 0);
-        input_set_abs_params(pt, ABS_PRESSURE, 0, 127, 0, 0);
+	input_set_abs_params(pt, ABS_PRESSURE, 0, 127, 0, 0);
 
 	if (input_register_device(pt)) {
 		hgpk_err(psmouse, "Failed to register PenTablet\n");
@@ -1083,9 +1084,9 @@ static enum hgpk_model_t hgpk_get_model(struct psmouse *psmouse)
 
 	/* E7, E7, E7, E9 gets us a 3 byte identifier */
 	if (ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
-	    ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
-	    ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
-	    ps2_command(ps2dev, param, PSMOUSE_CMD_GETINFO)) {
+		ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
+		ps2_command(ps2dev,  NULL, PSMOUSE_CMD_SETSCALE21) ||
+		ps2_command(ps2dev, param, PSMOUSE_CMD_GETINFO)) {
 		return -EIO;
 	}
 

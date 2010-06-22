@@ -54,3 +54,39 @@ void list_del(struct list_head *entry)
 	entry->prev = LIST_POISON2;
 }
 EXPORT_SYMBOL(list_del);
+
+int list_empty(const struct list_head *head)
+{
+	if (head->next == head) {
+	    WARN(head->prev != head, "list_empty corruption.  head->next "
+	    "is head (%p), but head->prev (%p) is not.\n", head, head->prev);
+	    return 1;
+	} else {
+	    WARN(head->prev == head, "list_empty corruption.  head->prev "
+	    "is head (%p), but head->next (%p) is not.\n", head, head->next);
+	    return 0;
+	}
+}
+EXPORT_SYMBOL(list_empty);
+
+void list_audit(const struct list_head *head)
+{
+	if (!list_empty(head)) {
+		const struct list_head *p, *op;
+		int m;
+		p = head;
+		op = head->prev;
+		m = 1000;
+		while (p->next != head && m) {
+	    		WARN(p->prev != op, "list_audit corruption. "
+				"p->prev (%p) should be op (%p).  "
+				"p is %p, p->next %p, head %p, m %d\n",
+				p->prev, op, p, p->next, head, m);
+			op = p;
+			p = p->next;
+			m--;
+		}
+		WARN(!m, "list_audit incomplete. p is %p, head %p\n", p, head);
+	}
+}
+EXPORT_SYMBOL(list_audit);

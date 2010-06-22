@@ -31,6 +31,11 @@ static inline void INIT_LIST_HEAD(struct list_head *list)
 	list->prev = list;
 }
 
+#ifndef CONFIG_DEBUG_LIST
+static inline void list_audit(const struct list_head *head) { }
+#else
+extern void list_audit(const struct list_head *head);
+#endif
 /*
  * Insert a new entry between two known consecutive entries.
  *
@@ -181,10 +186,14 @@ static inline int list_is_last(const struct list_head *list,
  * list_empty - tests whether a list is empty
  * @head: the list to test.
  */
+#ifndef CONFIG_DEBUG_LIST
 static inline int list_empty(const struct list_head *head)
 {
 	return head->next == head;
 }
+#else
+extern int list_empty(const struct list_head *head);
+#endif
 
 /**
  * list_empty_careful - tests whether a list is empty and not being modified

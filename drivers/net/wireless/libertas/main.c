@@ -653,14 +653,13 @@ int lbs_suspend(struct lbs_private *priv)
 	if (priv->psstate == PS_STATE_FULL_POWER) {
 		ret = __lbs_cmd(priv, CMD_802_11_HOST_SLEEP_ACTIVATE, &cmd,
 				sizeof(cmd), lbs_ret_host_sleep_activate, 0);
-		if (ret)
+		if (ret) {
 			lbs_pr_info("HOST_SLEEP_ACTIVATE failed: %d\n", ret);
-	}
-
-	if (!wait_event_interruptible_timeout(priv->host_sleep_q,
+		} else if (!wait_event_interruptible_timeout(priv->host_sleep_q,
 				priv->is_host_sleep_activated, (10 * HZ))) {
-		lbs_pr_err("host_sleep_q: timer expired\n");
-		ret = -1;
+			lbs_pr_err("host_sleep_q: timer expired\n");
+			ret = -1;
+		}
 	}
 	priv->fw_ready = 0;
 	netif_device_detach(priv->dev);

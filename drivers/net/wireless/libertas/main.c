@@ -661,7 +661,6 @@ int lbs_suspend(struct lbs_private *priv)
 			ret = -1;
 		}
 	}
-	priv->fw_ready = 0;
 	netif_device_detach(priv->dev);
 	if (priv->mesh_dev)
 		netif_device_detach(priv->mesh_dev);
@@ -677,7 +676,6 @@ int lbs_resume(struct lbs_private *priv)
 
 	lbs_deb_enter(LBS_DEB_FW);
 
-	priv->fw_ready = 1;
 	priv->wol_criteria = EHS_REMOVE_WAKEUP;
 
 	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,

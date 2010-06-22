@@ -845,7 +845,9 @@ static int lbs_thread(void *data)
 
 				/* Stick it back at the _top_ of the pending queue
 				   for immediate resubmission */
+				spin_lock_irq(&priv->driver_lock);
 				list_add(&cmdnode->list, &priv->cmdpendingq);
+				spin_unlock_irq(&priv->driver_lock);
 			}
 		}
 		priv->cmd_timed_out = 0;

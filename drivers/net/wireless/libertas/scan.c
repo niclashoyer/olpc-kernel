@@ -633,6 +633,7 @@ out2:
 	priv->scan_channel = 0;
 
 out:
+	lbs_deb_scan("scan_channel %d\n", priv->scan_channel);
 	if (priv->connect_status == LBS_CONNECTED && !priv->tx_pending_len)
 		netif_wake_queue(priv->dev);
 
@@ -1160,8 +1161,10 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 	lbs_deb_enter(LBS_DEB_WEXT);
 
 	/* iwlist should wait until the current scan is finished */
-	if (priv->scan_channel)
-		return -EAGAIN;
+	if (priv->scan_channel) {
+		err = -EAGAIN;
+		goto out;
+	}
 
 	/* Update RSSI if current BSS is a locally created ad-hoc BSS */
 	if ((priv->mode == IW_MODE_ADHOC) && priv->adhoccreate) {
@@ -1203,6 +1206,7 @@ int lbs_get_scan(struct net_device *dev, struct iw_request_info *info,
 
 	dwrq->length = (ev - extra);
 	dwrq->flags = 0;
+
 out:
 	lbs_deb_leave_args(LBS_DEB_WEXT, "ret %d", err);
 	return err;

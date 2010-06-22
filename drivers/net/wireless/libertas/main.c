@@ -990,7 +990,7 @@ int lbs_resume(struct lbs_private *priv)
 	lbs_deb_enter(LBS_DEB_FW);
 
 	priv->fw_ready = 1;
-	priv->wol_criteria |= EHS_REMOVE_WAKEUP;
+	priv->wol_criteria = EHS_REMOVE_WAKEUP;
 
 	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,
 			(struct wol_config *)NULL);
@@ -1238,7 +1238,7 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 	sprintf(priv->mesh_ssid, "mesh");
 	priv->mesh_ssid_len = 4;
 
-	priv->wol_criteria = 0xffffffff;
+	priv->wol_criteria = EHS_REMOVE_WAKEUP;
 	priv->wol_gpio = 0xff;
 	priv->wol_gap = 20;
 	priv->ehs_remove_supported = 1;

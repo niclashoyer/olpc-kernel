@@ -85,6 +85,7 @@ struct lbs_private {
 	/* Host sleep*/
 	int is_host_sleep_configured;
 	int is_host_sleep_activated;
+	int is_host_suspending;
 	wait_queue_head_t host_sleep_q;
 
 	/* Hardware access */

@@ -449,6 +449,8 @@ static int lbs_thread(void *data)
 			shouldsleep = 1;	/* We need to wait until we're _told_ to die */
 		else if (priv->psstate == PS_STATE_SLEEP)
 			shouldsleep = 1;	/* Sleep mode. Nothing we can do till it wakes */
+		else if (priv->is_host_suspending)
+			shouldsleep = 1;	/* suspending */
 		else if (priv->cmd_timed_out)
 			shouldsleep = 0;	/* Command timed out. Recover */
 		else if (!priv->fw_ready)
@@ -581,7 +583,8 @@ static int lbs_thread(void *data)
 		    (priv->psstate == PS_STATE_PRE_SLEEP))
 			continue;
 
-		if (priv->is_deep_sleep)
+		/* This changes during response processing */
+		if (priv->is_deep_sleep || priv->is_host_suspending)
 			continue;
 
 		/* Execute the next command */
@@ -631,6 +634,7 @@ static int lbs_ret_host_sleep_activate(struct lbs_private *priv,
 {
 	lbs_deb_enter(LBS_DEB_FW);
 	priv->is_host_sleep_activated = 1;
+	priv->is_host_suspending = 1;  /* suppress acting on queued cmds */
 	wake_up_interruptible(&priv->host_sleep_q);
 	lbs_deb_leave(LBS_DEB_FW);
 	return 0;
@@ -665,7 +669,11 @@ int lbs_suspend(struct lbs_private *priv)
 	if (priv->mesh_dev)
 		netif_device_detach(priv->mesh_dev);
 
+	if (ret)
+		priv->is_host_suspending = 0;  /* defensive */
+
 	lbs_deb_leave_args(LBS_DEB_FW, "ret %d", ret);
+
 	return ret;
 }
 EXPORT_SYMBOL_GPL(lbs_suspend);
@@ -677,6 +685,8 @@ int lbs_resume(struct lbs_private *priv)
 	lbs_deb_enter(LBS_DEB_FW);
 
 	priv->wol_criteria = EHS_REMOVE_WAKEUP;
+
+	priv->is_host_suspending = 0;
 
 	ret = lbs_host_sleep_cfg(priv, priv->wol_criteria,
 			(struct wol_config *)NULL);
@@ -847,6 +857,7 @@ static int lbs_init_adapter(struct lbs_private *priv)
 	priv->authtype_auto = 1;
 	priv->is_host_sleep_configured = 0;
 	priv->is_host_sleep_activated = 0;
+	priv->is_host_suspending = 0;
 	init_waitqueue_head(&priv->host_sleep_q);
 
 	mutex_init(&priv->lock);
@@ -1046,6 +1057,7 @@ void lbs_remove_card(struct lbs_private *priv)
 
 	priv->is_host_sleep_configured = 0;
 	priv->is_host_sleep_activated = 0;
+	priv->is_host_suspending = 0;
 	wake_up_interruptible(&priv->host_sleep_q);
 
 	/* Stop the thread servicing the interrupts */

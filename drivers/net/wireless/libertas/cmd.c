@@ -738,9 +738,11 @@ static void lbs_queue_cmd(struct lbs_private *priv,
 		}
 	}
 
-	if (le16_to_cpu(cmdnode->cmdbuf->command) ==
-				CMD_802_11_WAKEUP_CONFIRM)
+	switch (le16_to_cpu(cmdnode->cmdbuf->command)) {
+	case CMD_802_11_WAKEUP_CONFIRM:
+	case CMD_802_11_HOST_SLEEP_ACTIVATE:
 		addtail = 0;
+	}
 
 	spin_lock_irqsave(&priv->driver_lock, flags);
 

@@ -50,7 +50,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define xen_target vmlinuz
 %define xen_image vmlinuz
 
-%define KVERREL %{PACKAGE_VERSION}-%{PACKAGE_RELEASE}
+%define KVERREL %{version}-%{release}
 %define hdrarch %_target_cpu
 
 # groups of related archs

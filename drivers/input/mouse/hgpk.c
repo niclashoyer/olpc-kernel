@@ -1007,7 +1007,7 @@ static int hgpk_register(struct psmouse *psmouse)
 	err = device_create_file(&psmouse->ps2dev.serio->dev,
 				 &psmouse_attr_ptmode.dattr);
 	if (err) {
-		hgpk_err(psmouse, "Failed creating 'powered' sysfs node\n");
+		hgpk_err(psmouse, "Failed creating 'ptmode' sysfs node\n");
 		device_remove_file(&psmouse->ps2dev.serio->dev,
 				&psmouse_attr_powered.dattr);
 #ifdef PENTABLET_IS_ABSOLUTE

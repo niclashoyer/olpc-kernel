@@ -321,6 +321,13 @@ config VIDEO_OV7670
 	  OV7670 VGA camera.  It currently only works with the M88ALP01
 	  controller.
 
+config VIDEO_OV7670_DEFAULT_MAX_FRAME_RATE
+	int "OV7670 default maximum frame rate"
+	default 30
+	---help---
+	  Set this to the maximum frame rate supported by the hardware. This is
+	  a function of the external clock, and cannot be autodetected.
+
 config VIDEO_MT9V011
 	tristate "Micron mt9v011 sensor support"
 	depends on I2C && VIDEO_V4L2

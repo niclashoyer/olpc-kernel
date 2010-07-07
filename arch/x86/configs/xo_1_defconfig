@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.31.6
-# Sat Jan 30 21:47:08 2010
+# Wed Jul  7 17:24:56 2010
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1533,6 +1533,7 @@ CONFIG_VIDEO_CAPTURE_DRIVERS=y
 # CONFIG_VIDEO_BT866 is not set
 # CONFIG_VIDEO_KS0127 is not set
 CONFIG_VIDEO_OV7670=y
+CONFIG_VIDEO_OV7670_DEFAULT_MAX_FRAME_RATE=45
 # CONFIG_VIDEO_MT9V011 is not set
 # CONFIG_VIDEO_TCM825X is not set
 # CONFIG_VIDEO_SAA7110 is not set

@@ -31,10 +31,9 @@ MODULE_PARM_DESC(debug, "Debug level (0-1)");
 
 /*
  * What is our fastest frame rate?  It's a function of how the chip
- * is clocked, and we can't really know.  Assume 30fps unless told
- * otherwise.
+ * is clocked, and we can't really know. 
  */
-static int max_frame_rate = 90;
+static int max_frame_rate = CONFIG_VIDEO_OV7670_DEFAULT_MAX_FRAME_RATE;
 module_param(max_frame_rate, int, 0444);
 MODULE_PARM_DESC(max_frame_rate, "Maximum hardware frame rate");
 

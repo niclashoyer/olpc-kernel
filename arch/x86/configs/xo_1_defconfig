@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.31.6
-# Fri Jul  9 16:37:51 2010
+# Sat Jul 10 16:34:34 2010
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -683,7 +683,9 @@ CONFIG_MAC80211_RC_DEFAULT="minstrel"
 # CONFIG_MAC80211_DEBUGFS is not set
 # CONFIG_MAC80211_DEBUG_MENU is not set
 # CONFIG_WIMAX is not set
-# CONFIG_RFKILL is not set
+CONFIG_RFKILL=y
+CONFIG_RFKILL_LEDS=y
+# CONFIG_RFKILL_INPUT is not set
 # CONFIG_NET_9P is not set
 
 #
@@ -1153,6 +1155,7 @@ CONFIG_USB_ARMLINUX=y
 CONFIG_USB_EPSON2888=y
 # CONFIG_USB_KC2190 is not set
 CONFIG_USB_NET_ZAURUS=m
+# CONFIG_USB_HSO is not set
 # CONFIG_USB_NET_INT51X1 is not set
 # CONFIG_WAN is not set
 # CONFIG_FDDI is not set
@@ -2140,6 +2143,7 @@ CONFIG_RTC_DRV_CMOS=y
 #
 # CONFIG_STAGING is not set
 CONFIG_X86_PLATFORM_DEVICES=y
+CONFIG_OLPC_RFKILL=y
 
 #
 # Firmware Drivers

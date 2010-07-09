@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.31.6
-# Wed Jul  7 17:26:39 2010
+# Sat Jul 10 16:41:31 2010
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -2181,7 +2181,7 @@ CONFIG_X86_PLATFORM_DEVICES=y
 # CONFIG_ACPI_ASUS is not set
 # CONFIG_ACPI_TOSHIBA is not set
 CONFIG_OLPC_SWITCH_XO_1_5=y
-CONFIG_OLPC_RFKILL_XO_1_5=y
+CONFIG_OLPC_RFKILL=y
 
 #
 # Firmware Drivers

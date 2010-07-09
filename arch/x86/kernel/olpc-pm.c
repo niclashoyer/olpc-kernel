@@ -713,16 +713,27 @@ static ssize_t wlan_enabled_show(struct kobject *s, struct kobj_attribute *attr,
 	return sprintf(buf, "%u\n", olpc_ec_wlan_enabled());
 }
 
+#ifdef CONFIG_OLPC_RFKILL
+extern void olpc_rfkill_block_xo_1(bool);
+extern void olpc_rfkill_device_add_xo_1(void);
+#else
+void olpc_rfkill_block_xo_1(bool) { }
+void olpc_rfkill_device_add_xo_1(void) { }
+#endif
+
 static ssize_t wlan_enabled_store(struct kobject *s, struct kobj_attribute *attr,
 		const char *buf, size_t n)
 {
 	unsigned int val;
 	if (!sscanf(buf, "%u", &val) == 1)
 		return -EINVAL;
-	if (val == 1)
+	if (val == 1) {
 		olpc_ec_enable_wlan();
-	else if (val == 0)
+		olpc_rfkill_block_xo_1(0);
+	} else if (val == 0) {
 		olpc_ec_disable_wlan();
+		olpc_rfkill_block_xo_1(1);
+	}
 	return n;
 }
 
@@ -1104,6 +1115,8 @@ static int __init olpc_platform_init(void)
 
 	(void)platform_device_register(&olpc_lid_dev);
 	device_init_wakeup(&olpc_lid_dev.dev, 1);
+
+	olpc_rfkill_device_add_xo_1();
 
 	return 0;
 }

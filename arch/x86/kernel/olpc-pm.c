@@ -238,6 +238,29 @@ void olpc_deregister_battery_callback(void)
 }
 EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 
+void olpc_ec_disable_wlan(void)
+{
+	if (!wlan_enabled)
+		return;
+	olpc_ec_cmd(EC_WLAN_ENTER_RESET, NULL, 0, NULL, 0);
+	wlan_enabled = 0;
+}
+EXPORT_SYMBOL_GPL(olpc_ec_disable_wlan);
+
+void olpc_ec_enable_wlan(void)
+{
+	if (wlan_enabled)
+		return;
+	olpc_ec_cmd(EC_WLAN_LEAVE_RESET, NULL, 0, NULL, 0);
+	wlan_enabled = 1;
+}
+EXPORT_SYMBOL_GPL(olpc_ec_enable_wlan);
+
+int olpc_ec_wlan_enabled(void)
+{
+	return wlan_enabled;
+}
+EXPORT_SYMBOL_GPL(olpc_ec_wlan_enabled);
 
 static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 {
@@ -691,24 +714,19 @@ static ssize_t wackup_show(struct kobject *s, struct kobj_attribute *attr,
 static ssize_t wlan_enabled_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf)
 {
-	return sprintf(buf, "%u\n", wlan_enabled);
+	return sprintf(buf, "%u\n", olpc_ec_wlan_enabled());
 }
 
 static ssize_t wlan_enabled_store(struct kobject *s, struct kobj_attribute *attr,
 		const char *buf, size_t n)
 {
 	unsigned int val;
-	if (!sscanf(buf, "%u", &val) == 1) {
+	if (!sscanf(buf, "%u", &val) == 1)
 		return -EINVAL;
-	}
-	if (val == 1) {
-		olpc_ec_cmd(EC_WLAN_LEAVE_RESET, NULL, 0, NULL, 0);
-		wlan_enabled = 1;
-	}
-	else if (val == 0) {
-		olpc_ec_cmd(EC_WLAN_ENTER_RESET, NULL, 0, NULL, 0);
-		wlan_enabled = 0;
-	}
+	if (val == 1)
+		olpc_ec_enable_wlan();
+	else if (val == 0)
+		olpc_ec_disable_wlan();
 	return n;
 }
 

@@ -240,8 +240,6 @@ EXPORT_SYMBOL_GPL(olpc_deregister_battery_callback);
 
 void olpc_ec_disable_wlan(void)
 {
-	if (!wlan_enabled)
-		return;
 	olpc_ec_cmd(EC_WLAN_ENTER_RESET, NULL, 0, NULL, 0);
 	wlan_enabled = 0;
 }
@@ -249,8 +247,6 @@ EXPORT_SYMBOL_GPL(olpc_ec_disable_wlan);
 
 void olpc_ec_enable_wlan(void)
 {
-	if (wlan_enabled)
-		return;
 	olpc_ec_cmd(EC_WLAN_LEAVE_RESET, NULL, 0, NULL, 0);
 	wlan_enabled = 1;
 }

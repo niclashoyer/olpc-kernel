@@ -37,6 +37,38 @@
 
 #include "../../mmc/host/sdhci.h"
 
+static struct rfkill *olpc_rfkill;
+
+#ifdef CONFIG_OLPC_XO_1
+
+void olpc_rfkill_block_xo_1(bool blocked)
+{
+	rfkill_set_sw_state(olpc_rfkill, blocked);
+}
+EXPORT_SYMBOL(olpc_rfkill_block_xo_1);
+
+void olpc_rfkill_device_add_xo_1(void)
+{
+	struct platform_device *pdev =
+		platform_device_alloc("olpc-rfkill", 0);
+
+	platform_device_add(pdev);
+}
+EXPORT_SYMBOL(olpc_rfkill_device_add_xo_1);
+
+
+static int olpc_rfkill_set_block(void *data, bool blocked)
+{
+	if (blocked && olpc_ec_wlan_enabled())
+		olpc_ec_disable_wlan();
+	else if (!blocked && !olpc_ec_wlan_enabled())
+		olpc_ec_enable_wlan();
+
+	return 0;
+}
+
+#else
+#ifdef CONFIG_OLPC_XO_1_5
 
 bool olpc_rfkill_state;
 
@@ -56,6 +88,9 @@ static int olpc_rfkill_set_block(void *data, bool blocked)
 	return 0;
 }
 
+#endif
+#endif
+
 static const struct rfkill_ops olpc_rfkill_ops = {
 	.set_block = olpc_rfkill_set_block,
 };
@@ -64,11 +99,11 @@ static int olpc_rfkill_probe(struct platform_device *pdev)
 {
 	int ret;
 
-	struct rfkill *olpc_rfkill = rfkill_alloc("OLPC", 
-				   &pdev->dev, 
-				   RFKILL_TYPE_WLAN,
-				   &olpc_rfkill_ops,
-				   pdev->dev.platform_data);	
+	olpc_rfkill = rfkill_alloc("OLPC",
+			   &pdev->dev, 
+			   RFKILL_TYPE_WLAN,
+			   &olpc_rfkill_ops,
+			   pdev->dev.platform_data);	
 
 	if (!olpc_rfkill)
 		return -ENOMEM;

@@ -690,7 +690,8 @@ static struct ov7670_win_size {
 		.vstop		= 494,
 		.regs 		= NULL,
 	},
-	/* QCIF */
+#if 0
+	/* QCIF - disabled because it only shows a small portion of sensor FOV */
 	{
 		.width		= QCIF_WIDTH,
 		.height		= QCIF_HEIGHT,
@@ -701,6 +702,7 @@ static struct ov7670_win_size {
 		.vstop		= 494,
 		.regs 		= ov7670_qcif_regs,
 	},
+#endif
 };
 
 #define N_WIN_SIZES (ARRAY_SIZE(ov7670_win_sizes))

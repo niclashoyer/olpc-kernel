@@ -68,6 +68,9 @@ static struct backlight_device *dcon_bl_dev;
 
 static struct fb_info *fbinfo;
 
+/* set this to 1 while controlling fb blank state from this driver */
+static int ignore_fb_events = 0;
+
 /* Current source, initialized at probe time */
 static int dcon_source;
 
@@ -380,12 +383,15 @@ static void dcon_source_switch(struct work_struct *work)
 		 * For now, we just hope..
 		 */
 		acquire_console_sem();
+		ignore_fb_events = 1;
 		if (fb_blank(fbinfo, FB_BLANK_UNBLANK)) {
+			ignore_fb_events = 0;
 			release_console_sem();
 			printk(KERN_ERR "olpc-dcon:  Failed to enter CPU mode\n");
 			dcon_pending = DCON_SOURCE_DCON;
 			return;
 		}
+		ignore_fb_events = 0;
 		release_console_sem();
 
 		/* And turn off the DCON */
@@ -439,8 +445,10 @@ static void dcon_source_switch(struct work_struct *work)
 		}
 
 		acquire_console_sem();
+		ignore_fb_events = 1;
 		if (fb_blank(fbinfo, FB_BLANK_POWERDOWN))
 			printk(KERN_ERR "olpc-dcon:  couldn't blank fb!\n");
+		ignore_fb_events = 0;
 		release_console_sem();
 
 		printk(KERN_INFO "olpc-dcon: The DCON has control\n");
@@ -661,6 +669,22 @@ static struct notifier_block dcon_panic_nb = {
 	.notifier_call = unfreeze_on_panic,
 };
 
+/* when framebuffer sleeps due to external source (e.g. user idle), power down
+ * the DCON. also power up when the framebuffer comes back to life. */
+static int fb_notifier_callback(struct notifier_block *self, unsigned long event, void *data)
+{
+	struct fb_event *evdata = data;
+	int *blank = (int *) evdata->data;
+	if (event != FB_EVENT_BLANK || ignore_fb_events)
+		return 0;
+	dcon_sleep((*blank) ? DCON_SLEEP : DCON_ACTIVE);
+	return 0;
+}
+
+static struct notifier_block fb_nb = {
+	.notifier_call = fb_notifier_callback,
+};
+
 static int dcon_detect(struct i2c_client *client, int kind, struct i2c_board_info *info)
 {
 	strlcpy(info->type, "olpc_dcon", I2C_NAME_SIZE);
@@ -721,6 +745,7 @@ static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	register_reboot_notifier(&dcon_nb);
 	console_event_register(&dcon_console_nb);
 	atomic_notifier_chain_register(&panic_notifier_list, &dcon_panic_nb);
+	fb_register_client(&fb_nb);
 
 	return 0;
 
@@ -738,6 +763,7 @@ static int dcon_remove(struct i2c_client *client)
 {
 	dcon_client = NULL;
 
+	fb_unregister_client(&fb_nb);
 	unregister_reboot_notifier(&dcon_nb);
 	console_event_unregister(&dcon_console_nb);
 	atomic_notifier_chain_unregister(&panic_notifier_list, &dcon_panic_nb);

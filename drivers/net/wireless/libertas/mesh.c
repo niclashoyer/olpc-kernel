@@ -6,6 +6,7 @@
 #include <linux/kthread.h>
 #include <linux/kfifo.h>
 
+#include "ioctl.h"
 #include "mesh.h"
 #include "decl.h"
 #include "cmd.h"
@@ -338,6 +339,7 @@ static const struct net_device_ops mesh_netdev_ops = {
 	.ndo_start_xmit		= lbs_hard_start_xmit,
 	.ndo_set_mac_address	= lbs_set_mac_address,
 	.ndo_set_multicast_list = lbs_set_multicast_list,
+	.ndo_do_ioctl = lbs_do_ioctl,
 };
 
 /**

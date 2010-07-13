@@ -4,6 +4,7 @@ libertas-y += cmd.o
 libertas-y += cmdresp.o
 libertas-y += debugfs.o
 libertas-y += ethtool.o
+libertas-y += ioctl.o
 libertas-y += main.o
 libertas-y += rx.o
 libertas-y += scan.o

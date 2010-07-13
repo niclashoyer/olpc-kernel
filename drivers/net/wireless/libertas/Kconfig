@@ -5,6 +5,7 @@ config LIBERTAS
 	select WEXT_SPY
 	select LIB80211
 	select FW_LOADER
+    select WEXT_PRIV
 	---help---
 	  A library for Marvell Libertas 8xxx devices.
 

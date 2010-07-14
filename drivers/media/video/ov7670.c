@@ -677,7 +677,9 @@ static struct ov7670_win_size {
 		.vstop		= 494,
 		.regs 		= NULL,
 	},
-	/* QVGA */
+#if 0
+	/* QVGA - disabled due to ugly green line.
+	 * http://dev.laptop.org/ticket/10231 */
 	{
 		.width		= QVGA_WIDTH,
 		.height		= QVGA_HEIGHT,
@@ -688,6 +690,7 @@ static struct ov7670_win_size {
 		.vstop		= 494,
 		.regs 		= NULL,
 	},
+#endif
 #if 0
 	/* QCIF - disabled because it only shows a small portion of sensor FOV */
 	{

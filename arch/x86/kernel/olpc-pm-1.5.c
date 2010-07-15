@@ -322,7 +322,8 @@ static void invoke_battery_callback(unsigned long events)
 	cbk = battery_callback;
 	spin_unlock(&battery_callback_lock);
 
-	cbk(events);
+	if (cbk)
+		cbk(events);
 }
 
 void olpc_register_battery_callback(void (*f)(unsigned long))

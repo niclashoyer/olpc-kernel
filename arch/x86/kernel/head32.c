@@ -14,11 +14,27 @@
 #include <asm/bios_ebda.h>
 #include <asm/trampoline.h>
 
+/* Added some really early boot debugging in order to diagnose
+ * http://dev.laptop.org/ticket/9100 on XO-1 */
+static void log_serial(char c)
+{
+#ifdef CONFIG_OLPC_XO_1
+	while ((inb(0x3fd) & 0x20) == 0)
+		;
+	outb(c, 0x3f8);
+	while ((inb(0x3fd) & 0x40) == 0)
+		;
+#endif
+}
+
 void __init i386_start_kernel(void)
 {
+log_serial('a');
 	reserve_trampoline_memory();
+log_serial('b');
 
 	reserve_early(__pa_symbol(&_text), __pa_symbol(&__bss_stop), "TEXT DATA BSS");
+log_serial('c');
 
 #ifdef CONFIG_BLK_DEV_INITRD
 	/* Reserve INITRD */
@@ -29,7 +45,9 @@ void __init i386_start_kernel(void)
 		reserve_early(ramdisk_image, ramdisk_end, "RAMDISK");
 	}
 #endif
+log_serial('d');
 	reserve_ebda_region();
+log_serial('e');
 
 	/*
 	 * At this point everything still needed from the boot loader

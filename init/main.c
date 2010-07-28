@@ -547,39 +547,65 @@ static void __init mm_init(void)
 	vmalloc_init();
 }
 
+/* Added some really early boot debugging in order to diagnose
+ * http://dev.laptop.org/ticket/9100 on XO-1 */
+static void log_serial(char c)
+{
+#ifdef CONFIG_OLPC_XO_1
+	while ((inb(0x3fd) & 0x20) == 0)
+		;
+	outb(c, 0x3f8);
+	while ((inb(0x3fd) & 0x40) == 0)
+		;
+#endif
+}
+
 asmlinkage void __init start_kernel(void)
 {
 	char * command_line;
 	extern struct kernel_param __start___param[], __stop___param[];
+log_serial('A');
 
 	smp_setup_processor_id();
 
+log_serial('B');
 	/*
 	 * Need to run as early as possible, to initialize the
 	 * lockdep hash:
 	 */
 	lockdep_init();
+log_serial('C');
 	debug_objects_early_init();
+log_serial('D');
 
 	/*
 	 * Set up the the initial canary ASAP:
 	 */
 	boot_init_stack_canary();
+log_serial('E');
 
 	cgroup_init_early();
+log_serial('F');
 
 	local_irq_disable();
+log_serial('G');
 	early_boot_irqs_off();
+log_serial('H');
 	early_init_irq_lock_class();
+log_serial('I');
 
 /*
  * Interrupts are still disabled. Do necessary setups, then
  * enable them
  */
 	lock_kernel();
+log_serial('J');
 	tick_init();
+log_serial('K');
 	boot_cpu_init();
+log_serial('L');
 	page_address_init();
+log_serial('M');
 	printk(KERN_NOTICE "%s", linux_banner);
 	setup_arch(&command_line);
 	mm_init_owner(&init_mm, &init_task);

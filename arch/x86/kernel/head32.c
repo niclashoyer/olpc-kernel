@@ -28,8 +28,22 @@ static void __init i386_default_early_setup(void)
 	reserve_ebda_region();
 }
 
+/* Added some really early boot debugging in order to diagnose
+ * http://dev.laptop.org/ticket/9100 on XO-1 */
+static void log_serial(char c)
+{
+#ifdef CONFIG_OLPC_XO_1
+	while ((inb(0x3fd) & 0x20) == 0)
+		;
+	outb(c, 0x3f8);
+	while ((inb(0x3fd) & 0x40) == 0)
+		;
+#endif
+}
+
 void __init i386_start_kernel(void)
 {
+log_serial('a');
 #ifdef CONFIG_X86_TRAMPOLINE
 	/*
 	 * But first pinch a few for the stack/trampoline stuff
@@ -39,8 +53,10 @@ void __init i386_start_kernel(void)
 	reserve_early_overlap_ok(PAGE_SIZE, PAGE_SIZE + PAGE_SIZE,
 					 "EX TRAMPOLINE");
 #endif
+log_serial('b');
 
 	reserve_early(__pa_symbol(&_text), __pa_symbol(&__bss_stop), "TEXT DATA BSS");
+log_serial('c');
 
 #ifdef CONFIG_BLK_DEV_INITRD
 	/* Reserve INITRD */
@@ -53,6 +69,7 @@ void __init i386_start_kernel(void)
 	}
 #endif
 
+log_serial('d');
 	/* Call the subarch specific early setup function */
 	switch (boot_params.hdr.hardware_subarch) {
 	case X86_SUBARCH_MRST:
@@ -62,6 +79,7 @@ void __init i386_start_kernel(void)
 		i386_default_early_setup();
 		break;
 	}
+log_serial('e');
 
 	/*
 	 * At this point everything still needed from the boot loader

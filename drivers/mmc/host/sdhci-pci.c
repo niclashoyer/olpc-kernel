@@ -769,7 +769,7 @@ static int __devinit sdhci_pci_probe(struct pci_dev *pdev,
 
 		chip->slots[i] = slot;
 
-#ifdef CONFIG_OLPC_RFKILL_XO_1_5
+#if defined(CONFIG_OLPC_XO_1_5) && defined(CONFIG_OLPC_RFKILL)
 		if (i == 1) {
 			struct platform_device *pdev =
 				platform_device_alloc("olpc-rfkill", 0);

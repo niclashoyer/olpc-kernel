@@ -1301,7 +1301,7 @@ EXPORT_SYMBOL(mmc_suspend_host);
 int mmc_resume_host(struct mmc_host *host)
 {
 	int err = 0;
-#ifdef CONFIG_OLPC_RFKILL_XO_1_5
+#if defined(CONFIG_OLPC_XO_1_5) && defined(CONFIG_OLPC_RFKILL)
 	extern bool olpc_rfkill_state;
 #endif
 
@@ -1332,7 +1332,7 @@ int mmc_resume_host(struct mmc_host *host)
 	 * We add a slight delay here so that resume can progress
 	 * in parallel.
 	 */
-#ifdef CONFIG_OLPC_RFKILL_XO_1_5
+#if defined(CONFIG_OLPC_XO_1_5) && defined(CONFIG_OLPC_RFKILL)
 	if (!olpc_rfkill_state)		/* Only rescan if not SW-blocked */
 #endif
 	mmc_detect_change(host, 1);

@@ -28,6 +28,11 @@
 #include <linux/mmc/mmc.h>
 #include <linux/mmc/sd.h>
 
+#ifdef CONFIG_OLPC_XO_1_5
+#include <linux/gpio.h>
+#include <asm/olpc.h>
+#endif
+
 #include "core.h"
 #include "bus.h"
 #include "host.h"
@@ -1050,6 +1055,14 @@ void mmc_detect_change(struct mmc_host *host, unsigned long delay)
 
 EXPORT_SYMBOL(mmc_detect_change);
 
+#ifdef CONFIG_OLPC_XO_1_5
+void mmc_wlan_reset_olpc_card(int level)
+{
+	// printk("mmc_sdio_reset: wlan reset %d\n", level);
+	gpio_set_value(VX855_GPIO(0), level);
+}
+#endif
+
 
 void mmc_rescan(struct work_struct *work)
 {
@@ -1088,7 +1101,18 @@ void mmc_rescan(struct work_struct *work)
 
 	mmc_claim_host(host);
 
+#ifdef CONFIG_OLPC_XO_1_5
+	if (!strcmp(mmc_hostname(host),"mmc1")) {
+		mmc_wlan_reset_olpc_card(0);
+		mmc_power_up(host);
+		mmc_wlan_reset_olpc_card(1);
+	} else {
+		mmc_power_up(host);
+	}
+#else
 	mmc_power_up(host);
+#endif
+
 	sdio_reset(host);
 	mmc_go_idle(host);
 

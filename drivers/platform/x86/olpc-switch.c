@@ -36,6 +36,8 @@
 #include <acpi/acpi_bus.h>
 #include <acpi/acpi_drivers.h>
 
+#define PREFIX "OLPC ACPI:"
+
 #define OLPC_SWITCH_CLASS		"olpc-switch"
 #define OLPC_SWITCH_FILE_INFO		"info"
 #define OLPC_SWITCH_FILE_STATE		"state"
@@ -338,11 +340,12 @@ static int olpc_switch_add(struct acpi_device *device)
 
 	if (device->wakeup.flags.valid) {
 		/* Button's GPE is run-wake GPE */
-		acpi_set_gpe_type(device->wakeup.gpe_device,
+		acpi_set_gpe(device->wakeup.gpe_device,
 				  device->wakeup.gpe_number,
-				  ACPI_GPE_TYPE_WAKE_RUN);
+				  ACPI_GPE_ENABLE);
 		acpi_enable_gpe(device->wakeup.gpe_device,
-				device->wakeup.gpe_number);
+				device->wakeup.gpe_number,
+				ACPI_GPE_TYPE_WAKE_RUN);
 		device->wakeup.state.enabled = 1;
 	}
 

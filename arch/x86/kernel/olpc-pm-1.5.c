@@ -727,8 +727,8 @@ static int olpc_pm_install_handlers(struct olpc_pm *ec)
 				  &olpc_pm_gpe_handler, ec);
 	if (ACPI_FAILURE(status))
 		return -ENODEV;
-	acpi_set_gpe_type(NULL, ec->gpe, ACPI_GPE_TYPE_WAKE_RUN);
-	acpi_enable_gpe(NULL, ec->gpe);
+	acpi_set_gpe(NULL, ec->gpe, ACPI_GPE_ENABLE);
+	acpi_enable_gpe(NULL, ec->gpe, ACPI_GPE_TYPE_WAKE_RUN);
 
 	set_bit(OLPC_PM_FLAGS_HANDLERS_INSTALLED, &ec->flags);
 	return 0;
@@ -797,6 +797,8 @@ static int olpc_pm_remove(struct acpi_device *device, int type)
 		return -EINVAL;
 
 	ec = acpi_driver_data(device);
+	olpc_pm_remove_handlers(ec);
+
 	// olpc_pm_remove_fs(device);
 	device->driver_data = NULL;
 	kfree(ec);
@@ -821,19 +823,6 @@ static int olpc_pm_start(struct acpi_device *device)
 	return ret;
 }
 
-static int olpc_pm_stop(struct acpi_device *device, int type)
-{
-	struct olpc_pm *ec;
-	if (!device)
-		return -EINVAL;
-	ec = acpi_driver_data(device);
-	if (!ec)
-		return -EINVAL;
-	olpc_pm_remove_handlers(ec);
-
-	return 0;
-}
-
 static struct acpi_driver olpc_pm_driver = {
 	.name = "olpc_pm",
 	.class = OLPC_PM_CLASS,
@@ -842,7 +831,6 @@ static struct acpi_driver olpc_pm_driver = {
 		.add = olpc_pm_add,
 		.remove = olpc_pm_remove,
 		.start = olpc_pm_start,
-		.stop = olpc_pm_stop,
 	},
 };
 

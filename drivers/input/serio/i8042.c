@@ -970,17 +970,13 @@ static int i8042_resume(struct platform_device *dev)
 
 #ifdef CONFIG_OLPC
 	/* OLPC leaves the hardware powered up during suspend */
-	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_5_Ax)))
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
 		goto out;
+#endif
 
-	if (!olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3))) {
-#endif
-		error = i8042_controller_check();
-		if (error)
-			return error;
-#ifdef CONFIG_OLPC
-	}
-#endif
+	error = i8042_controller_check();
+	if (error)
+		return error;
 
 	error = i8042_controller_selftest();
 	if (error)

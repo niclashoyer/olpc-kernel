@@ -15,6 +15,8 @@
 #include <linux/module.h>
 #include <linux/interrupt.h>
 #include <linux/platform_device.h>
+#include <linux/interrupt.h>
+#include <linux/pci.h>
 #include <linux/list.h>
 #include <linux/pm.h>
 
@@ -201,10 +203,8 @@ void viafb_release_dma(void)
 EXPORT_SYMBOL_GPL(viafb_release_dma);
 
 
-#if 0
 /*
- * Copy a single buffer from FB memory, synchronously.  This code works
- * but is not currently used.
+ * Copy a single buffer from FB memory, synchronously.
  */
 void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len)
 {
@@ -241,7 +241,6 @@ void viafb_dma_copy_out(unsigned int offset, dma_addr_t paddr, int len)
 	mutex_unlock(&viafb_dma_lock);
 }
 EXPORT_SYMBOL_GPL(viafb_dma_copy_out);
-#endif
 
 /*
  * Do a scatter/gather DMA copy from FB memory.  You must have done
@@ -308,9 +307,7 @@ int viafb_dma_copy_out_sg(unsigned int offset, struct scatterlist *sg, int nsg)
 	 * longer: the interrupts seem to jump the gun a little and we
 	 * get corrupted frames sometimes.
 	 */
-	wait_for_completion_timeout(&viafb_dma_completion, 1);
-	msleep(1);
-	if ((viafb_mmio_read(VDMA_CSR0)&VDMA_C_DONE) == 0)
+	if (wait_for_completion_timeout(&viafb_dma_completion, 5) <= 0)
 		printk(KERN_ERR "VIA DMA timeout!\n");
 	/*
 	 * Clean up and we're done.
@@ -561,7 +558,6 @@ static void __devexit via_teardown_subdevs(void)
 		}
 }
 
-
 /*
  * Power management functions
  */
@@ -629,7 +625,7 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	ret = pci_enable_device(pdev);
 	if (ret)
 		return ret;
-
+	viafb_pci_dev = pdev;
 #ifdef CONFIG_PM
 	INIT_LIST_HEAD(&viafb_pm_hooks);
 #endif
@@ -650,9 +646,11 @@ static int __devinit via_pci_probe(struct pci_dev *pdev,
 	 * some things fail.
 	 */
 	viafb_int_init();
+	viafb_dma_users = 0;
 	via_setup_subdevs(&global_dev);
 	/*
-	 * Set up the framebuffer device
+	 * Set up the frame buffer device first; there is still
+	 * a bunch of "core" stuff done there.
 	 */
 	ret = via_fb_pci_probe(&global_dev);
 	if (ret)

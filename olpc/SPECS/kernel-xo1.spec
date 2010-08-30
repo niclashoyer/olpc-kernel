@@ -855,12 +855,16 @@ then
     /usr/sbin/module_upgrade %{rpmversion}-%{release} || exit $?
 fi
 depmod -ae -F /boot/System.map-%{KVERREL} %{KVERREL} || exit $?
-/sbin/dracut --force -m "00dash 20olpc-bootanim 95rootfs-block 95terminfo 95udev-rules 99base" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
+/sbin/dracut --force -m "dash olpc-boot rootfs-block terminfo udev-rules base" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
+/sbin/dracut --force -m "dash olpc-activation rootfs-block terminfo udev-rules base" /boot/actrd-%{KVERREL}.img %{KVERREL} || exit $?
 if [ -f /boot/vmlinuz-%{KVERREL} ]; then
 	(cd /boot && ln -sf vmlinuz-%{KVERREL} vmlinuz)
 fi
 if [ -f /boot/initrd-%{KVERREL}.img ]; then
 	(cd /boot && ln -sf initrd-%{KVERREL}.img initrd.img)
+fi
+if [ -f /boot/actrd-%{KVERREL}.img ]; then
+	(cd /boot && ln -sf actrd-%{KVERREL}.img actrd.img)
 fi
 
 %post devel

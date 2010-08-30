@@ -28,7 +28,7 @@ SPECFILE_XO_1	= $(SPECSDIR)/kernel-xo1.spec
 SPECFILE_XO_1_5	= $(SPECSDIR)/kernel-xo1.5.spec
 
 # Symlink
-KERNELDIR	= linux-$(VERSION).$(PATCHLEVEL).$(SUBLEVEL)
+KERNELDIR	= linux-$(VERSION).$(PATCHLEVEL).$(SUBLEVEL)$(EXTRAVERSION)
 
 # Kernel tarball for RPM
 TARBALL		= $(SOURCESDIR)/olpc-2.6.tar.bz2
@@ -71,6 +71,7 @@ xo_1-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1) $(RPMCONFIGFILE_XO_1)
 	$(RPM) -ba $(SPECFILE_XO_1) \
 	--target=i586 \
 	--define "sublevel $(SUBLEVEL)" \
+	--define "extraversion $(EXTRAVERSION)" \
 	--define "_builddir $(BUILDDIR)" \
 	--define "_rpmdir $(RPMSDIR)" \
 	--define "_sourcedir $(SOURCESDIR)" \
@@ -88,6 +89,7 @@ xo_1_5-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1_5) $(RPMCONFIGFILE_XO_1_5)
 	$(RPM) -ba $(SPECFILE_XO_1_5) \
 	--target=i586 \
 	--define "sublevel $(SUBLEVEL)" \
+	--define "extraversion $(EXTRAVERSION)" \
 	--define "_builddir $(BUILDDIR)" \
 	--define "_rpmdir $(RPMSDIR)" \
 	--define "_sourcedir $(SOURCESDIR)" \

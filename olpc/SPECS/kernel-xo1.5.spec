@@ -29,18 +29,14 @@ Summary: The Linux kernel (the core of the Linux operating system)
 #% define dist .XX
 #% define rhel Y
 
-# This makes my brain hurt.  Rpmbuild makes me very very angry.  I'm going
-# to think about fluffy bunnies now.
-# %define sublevel %(if [ ! -f %{_builddir}/v ]; then tar jxvf %{_sourcedir}/olpc-2.6.tar.bz2 -O -K --wildcards 'linux-2.6.[0-9][0-9]/Makefile' 2>/dev/null | head | sed -ne 's/^.*SUBLEVEL[[:space:]]*=[[:space:]]*\\([0-9]\\+\\).*$/\\1/p' > %{_builddir}/v; fi; cat %{_builddir}/v)
-
 #
 # Polite request for people who spin their own kernel rpms:
 # please modify the "release" field in a way that identifies
 # that the kernel isn't the stock distribution kernel, for example by
 # adding some text to the end of the version number.
 #
-%define kversion 2.6.%{sublevel}
-%define rpmversion 2.6.%{sublevel}_xo1.5
+%define kversion 2.6.%{sublevel}%{extraversion}
+%define rpmversion 2.6.%{sublevel}%{extraversion}_xo1.5
 %define release %(date "+%Y%m%d.%H%M").%{?dist}.%{?head}
 %define signmodules 0
 %define xen_hv_cset 11616
@@ -508,7 +504,7 @@ Config=kernel-xo1.5-custom.config
     echo BUILDING A KERNEL FOR $Flavour %{_target_cpu}...
 
     # make sure EXTRAVERSION says what we want it to say
-    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = _xo1.5-%{release}$Flavour/" Makefile
+    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = %{extraversion}_xo1.5-%{release}$Flavour/" Makefile
 
     # and now to start the build process
 

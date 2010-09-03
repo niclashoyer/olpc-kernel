@@ -225,7 +225,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # Packages that need to be installed before the kernel is, because the %post
 # scripts use them.
 #
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware, kernel-firmware >= %{rpmversion}-%{release}, dracut, dracut-modules-olpc >= 0.2.0
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware, kernel-firmware >= %{rpmversion}-%{release}, dracut, dracut-modules-olpc >= 0.5.1
 
 Name: kernel
 Group: System Environment/Kernel

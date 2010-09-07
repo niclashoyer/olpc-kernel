@@ -25,6 +25,10 @@
 
 #include <asm/io.h>
 
+#ifdef CONFIG_OLPC
+#include <asm/olpc.h>
+#endif
+
 MODULE_AUTHOR("Vojtech Pavlik <vojtech@suse.cz>");
 MODULE_DESCRIPTION("i8042 keyboard and mouse controller driver");
 MODULE_LICENSE("GPL");
@@ -1100,6 +1104,12 @@ static void i8042_dritek_enable(void)
 
 static int i8042_pm_reset(struct device *dev)
 {
+#ifdef CONFIG_OLPC
+	/* Anything newer than B2 remains powered; no reset needed */
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
+
 	i8042_controller_reset();
 
 	return 0;
@@ -1113,6 +1123,12 @@ static int i8042_pm_reset(struct device *dev)
 static int i8042_pm_restore(struct device *dev)
 {
 	int error;
+
+#ifdef CONFIG_OLPC
+	/* OLPC leaves the hardware powered up during suspend */
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		goto out;
+#endif
 
 	error = i8042_controller_check();
 	if (error)
@@ -1157,6 +1173,7 @@ static int i8042_pm_restore(struct device *dev)
 	if (i8042_ports[I8042_KBD_PORT_NO].serio)
 		i8042_enable_kbd_port();
 
+out:
 	i8042_interrupt(0, NULL);
 
 	return 0;

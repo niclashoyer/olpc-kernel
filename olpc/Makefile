@@ -55,13 +55,14 @@ $(RPMCONFIGFILE_XO_1_5) : $(CONFIG_SRC_XO_1_5)
 # Create a tarball out of the gittree
 #
 olpc-tarball $(TARBALL):
+	@echo "Making tarball..."
 	mkdir -p $(SOURCESDIR) && \
 	cd $(SOURCESDIR) && \
 	rm -f $(KERNELDIR) && \
 	ln -s $(srctree) $(KERNELDIR) && \
 	tar -X $(OLPCBUILDBASE)/.tarignore -X $(srctree)/.gitignore \
 		--exclude=$(KERNELDIR)/include/asm \
-		--exclude=olpc/SOURCES/$(KERNELDIR) -hvcjf $(TARBALL) $(KERNELDIR)/
+		--exclude=olpc/SOURCES/$(KERNELDIR) -hcjf $(TARBALL) $(KERNELDIR)/
 
 #
 # The XO Kernel RPM and its ingredients

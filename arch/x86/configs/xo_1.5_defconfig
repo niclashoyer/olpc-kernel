@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
-# Linux kernel version: 2.6.35.3
-# Tue Aug 24 16:16:25 2010
+# Linux kernel version: 2.6.35.4
+# Sun Oct 10 11:06:25 2010
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -2650,7 +2650,7 @@ CONFIG_DEBUG_SPINLOCK_SLEEP=y
 CONFIG_STACKTRACE=y
 # CONFIG_DEBUG_KOBJECT is not set
 # CONFIG_DEBUG_BUGVERBOSE is not set
-CONFIG_DEBUG_INFO=y
+# CONFIG_DEBUG_INFO is not set
 CONFIG_DEBUG_VM=y
 # CONFIG_DEBUG_VIRTUAL is not set
 CONFIG_DEBUG_WRITECOUNT=y

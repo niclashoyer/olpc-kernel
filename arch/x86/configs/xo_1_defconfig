@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.31.6
-# Sat Jul 10 16:34:34 2010
+# Sat Oct 23 22:09:05 2010
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -2013,7 +2013,7 @@ CONFIG_USB_SERIAL_OPTION=m
 # CONFIG_USB_APPLEDISPLAY is not set
 CONFIG_USB_SISUSBVGA=m
 CONFIG_USB_SISUSBVGA_CON=y
-# CONFIG_USB_LD is not set
+CONFIG_USB_LD=m
 # CONFIG_USB_TRANCEVIBRATOR is not set
 # CONFIG_USB_IOWARRIOR is not set
 # CONFIG_USB_TEST is not set

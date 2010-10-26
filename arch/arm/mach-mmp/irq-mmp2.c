@@ -154,4 +154,6 @@ void __init mmp2_init_icu(void)
 	irq_set_chained_handler(IRQ_MMP2_TWSI_MUX, twsi_irq_demux);
 	irq_set_chained_handler(IRQ_MMP2_MISC_MUX, misc_irq_demux);
 	irq_set_chained_handler(IRQ_MMP2_SSP_MUX, ssp_irq_demux);
+
+	writel(0, MMP2_ICU_PJ4_IRQ_GLOBAL_MASK);
 }

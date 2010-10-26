@@ -76,11 +76,10 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 	MFP_ADDR(GPIO167, 0x1e4),
 	MFP_ADDR(GPIO168, 0x1e0),
 
-	MFP_ADDR_X(TWSI1_SCL, TWSI1_SDA, 0x140),
 	MFP_ADDR_X(TWSI4_SCL, TWSI4_SDA, 0x2bc),
 
 	MFP_ADDR(PMIC_INT, 0x2c4),
-	MFP_ADDR(CLK_REQ, 0x160),
+	MFP_ADDR(G_CLK_REQ, 0x160),
 
 	MFP_ADDR_END,
 };

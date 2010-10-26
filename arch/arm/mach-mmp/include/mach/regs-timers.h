@@ -38,7 +38,7 @@
 #define TMR_CVWR(n)	(0x00A4 + ((n) << 2))
 
 #define TMR_CCR_CS_0(x)	(((x) & 0x3) << 0)
-#define TMR_CCR_CS_1(x)	(((x) & 0x7) << 2)
+#define TMR_CCR_CS_1(x)	(((x) & 0x3) << 2)
 #define TMR_CCR_CS_2(x)	(((x) & 0x3) << 5)
 
 #endif /* __ASM_MACH_REGS_TIMERS_H */

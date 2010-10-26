@@ -12,8 +12,8 @@
 #include <linux/spinlock.h>
 #include <linux/clk.h>
 #include <linux/io.h>
-
 #include <mach/regs-apbc.h>
+#include <mach/regs-apmu.h>
 #include "clock.h"
 
 static void apbc_clk_enable(struct clk *clk)
@@ -36,12 +36,24 @@ struct clkops apbc_clk_ops = {
 
 static void apmu_clk_enable(struct clk *clk)
 {
-	__raw_writel(clk->enable_val, clk->clk_rst);
+	u32 val;
+
+	val = clk->enable_val;
+	if (clk->clk_rst == (void *)APMU_SDH0)
+		val |= 0x400;
+
+	__raw_writel(val, clk->clk_rst);
 }
 
 static void apmu_clk_disable(struct clk *clk)
 {
-	__raw_writel(0, clk->clk_rst);
+	u32 val;
+
+	val = 0;
+	if (clk->clk_rst == (void *)APMU_SDH0)
+		val |= 0x400;
+
+	__raw_writel(val, clk->clk_rst);
 }
 
 struct clkops apmu_clk_ops = {

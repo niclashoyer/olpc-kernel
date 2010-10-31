@@ -24,7 +24,7 @@ int __init pxa_register_device(struct pxa_device_desc *desc,
 	if (pdev == NULL)
 		return -ENOMEM;
 
-	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(32);
+	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(64);
 
 	memset(res, 0, sizeof(res));
 

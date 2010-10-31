@@ -10,5 +10,6 @@
 #define __ASM_MACH_MEMORY_H
 
 #define PLAT_PHYS_OFFSET	UL(0x00000000)
+#define CONSISTENT_DMA_SIZE	SZ_8M
 
 #endif /* __ASM_MACH_MEMORY_H */

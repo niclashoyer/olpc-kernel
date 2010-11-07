@@ -25,8 +25,8 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # set to 0 to build the initramfs during %post on the host
 %define buildinitramfs 1
 
-%define runrd_modules dash olpc-boot rootfs-block terminfo udev-rules base
-%define actrd_modules dash olpc-activation rootfs-block terminfo udev-rules base
+%define runrd_modules dash olpc-busybox olpc-boot rootfs-block terminfo udev-rules base
+%define actrd_modules dash olpc-busybox olpc-activation rootfs-block terminfo udev-rules base
 
 # Versions of various parts
 
@@ -269,9 +269,9 @@ BuildConflicts: rhbuildsys(DiskFree) < 500Mb
 
 
 %if %{buildinitramfs}
-BuildRequires: dracut, dracut-modules-olpc >= 0.5.1
+BuildRequires: dracut, dracut-modules-olpc >= 0.5.4
 %else
-Prereq: dracut, dracut-modules-olpc >= 0.5.1
+Prereq: dracut, dracut-modules-olpc >= 0.5.4
 %endif
 
 Source0: olpc-2.6.tar.bz2
@@ -661,7 +661,7 @@ Config=kernel-xo1-custom.config
     rm -f modnames
 
 %if "%{buildinitramfs}" == "1"
-    /sbin/dracut -o ' ' --force --kmoddir $RPM_BUILD_ROOT/lib/modules/$KernelVer/ -m "%{runrd_modules}" $RPM_BUILD_ROOT/boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
+    /sbin/dracut -o ' ' --force --no-kernel --kmoddir $RPM_BUILD_ROOT/lib/modules/$KernelVer/ -m "%{runrd_modules}" $RPM_BUILD_ROOT/boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
     /sbin/dracut -o ' ' --force --kmoddir $RPM_BUILD_ROOT/lib/modules/$KernelVer/ -m "%{actrd_modules}" $RPM_BUILD_ROOT/boot/actrd-%{KVERREL}.img %{KVERREL} || exit $?
 %endif
 
@@ -870,7 +870,7 @@ then
 fi
 depmod -ae -F /boot/System.map-%{KVERREL} %{KVERREL} || exit $?
 %if "%{buildinitramfs}" == "0"
-/sbin/dracut -o ' ' --force -m "%{runrd_modules}" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
+/sbin/dracut -o ' ' --force --no-kernel -m "%{runrd_modules}" /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
 /sbin/dracut -o ' ' --force -m "%{actrd_modules}" /boot/actrd-%{KVERREL}.img %{KVERREL} || exit $?
 %endif
 if [ -f /boot/vmlinuz-%{KVERREL} ]; then

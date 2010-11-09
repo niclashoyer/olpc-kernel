@@ -302,6 +302,11 @@ static void set_dma_control0(struct pxa168fb_info *fbi)
 	x |= fbi->active ? CFG_GRA_ENA(1) : CFG_GRA_ENA(0);
 
 	/*
+	 * Allow multiple AXI burst requests.
+	 */
+	x |= 0x08000000;
+
+	/*
 	 * If we are in a pseudo-color mode, we need to enable
 	 * palette lookup.
 	 */

@@ -40,7 +40,7 @@ CONFIG_SRC_XO_1_5 = arch/x86/configs/xo_1.5_defconfig
 RPMCONFIGFILE_XO_1_5 = $(SOURCESDIR)/kernel-xo1.5-custom.config
 
 # What to clean out
-clean-dirs := $(BUILDDIR) $(RPMSDIR) $(RPMSDIR) $(SRPMSDIR)
+clean-dirs := $(BUILDDIR) $(RPMSDIR) $(SRPMSDIR)
 CLEAN_FILES += $(RPMCONFIGFILE_XO_1) $(RPMCONFIGFILE_XO_1_5) $(TARBALL) $(SOURCESDIR)/$(KERNELDIR)
 
 #
@@ -68,7 +68,7 @@ olpc-tarball $(TARBALL):
 # The XO Kernel RPM and its ingredients
 #
 xo_1-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1) $(RPMCONFIGFILE_XO_1)
-	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(SRPMSDIR); \
+	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(RPMSDIR) $(SRPMSDIR); \
 	$(RPM) -ba $(SPECFILE_XO_1) \
 	--target=i586 \
 	--define "sublevel $(SUBLEVEL)" \
@@ -86,7 +86,7 @@ xo_1-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1) $(RPMCONFIGFILE_XO_1)
 # The XO 1.5 Kernel RPM and its ingredients
 #
 xo_1_5-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1_5) $(RPMCONFIGFILE_XO_1_5)
-	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(SRPMSDIR); \
+	mkdir -p $(BUILDDIR) $(RPMSNOARCHDIR) $(RPMSDIR) $(SRPMSDIR); \
 	$(RPM) -ba $(SPECFILE_XO_1_5) \
 	--target=i586 \
 	--define "sublevel $(SUBLEVEL)" \

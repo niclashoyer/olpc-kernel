@@ -40,6 +40,10 @@
 #define PM_MODE_TEST   1
 #define PM_MODE_MAX    2
 
+
+#define WAKE_ON_OPEN  1
+#define WAKE_ON_CLOSE 2
+
 extern void do_olpc_suspend_lowlevel(void);
 
 static struct {
@@ -59,9 +63,10 @@ static struct input_dev *acpwr_inputdev;
 static struct platform_suspend_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
-static int ebook_state = -1;
 static int acpwr_state = -1;
+static int lid_state = -1;
 static u16 olpc_wakeup_mask = 0;
+static unsigned int wake_on_lid = WAKE_ON_OPEN;
 
 static unsigned int test_timeout = 0;
 static char *wackup_source = "none";
@@ -78,18 +83,21 @@ struct platform_device olpc_lid_dev = {
 	.id = -1,
 };
 
-static void set_ebook_state(int propagate)
+static int get_ebook_state(void)
 {
-	if (olpc_ec_cmd(EC_READ_EB_MODE, NULL, 0, (unsigned char *) &ebook_state, 1)) {
+	char state;
+	if (olpc_ec_cmd(EC_READ_EB_MODE, NULL, 0, (unsigned char *) &state, 1)) {
 		printk(KERN_WARNING "olpc-pm:  failed to get EBOOK state!\n");
-		ebook_state = 0;
+		state = 0;
 	}
-	ebook_state &= 1;
+	return state;  // returns true when closed
+}
 
-	if (propagate) {
-		input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
-		input_sync(ebook_inputdev);
-	}
+static void send_ebook_state(void)
+{
+	int ebook_state = get_ebook_state();
+	input_report_switch(ebook_inputdev, SW_TABLET_MODE, ebook_state);
+	input_sync(ebook_inputdev);
 }
 
 static void set_acpwr_state(int propagate)
@@ -170,7 +178,8 @@ static void process_sci_queue(struct work_struct *propagate_events)
 				    EC_SCI_SRC_BATCRIT )) {
 				battery_events |= data;
 			} else if (data == EC_SCI_SRC_EBOOK) {
-				set_ebook_state(!!propagate_events);
+				if (propagate_events)
+					send_ebook_state();
 			}
 
 			if (data == EC_SCI_SRC_ACPWR)
@@ -304,35 +313,35 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
  	 * See http://dev.laptop.org/ticket/5703 for details
  	 * on why we do what we do below, specifically the udelay().
  	 */
+	geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+
+	if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS)) {
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+	}
+
+	if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS)) {
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+	}
+
+	geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+	geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+
+	udelay(100);
+
+	lid_state = !geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
+	input_report_switch(lid_inputdev, SW_LID, lid_state);
+
+	input_sync(lid_inputdev);
+
 	if (gpe & GPIO_WAKEUP_LID) {
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-	
-		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS)) {
-			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-		}
-
-		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS)) {
-			geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
-		}
-
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-
-		udelay(100);
-
-		input_report_switch(lid_inputdev, SW_LID,
-				    !geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK));
-
-		input_sync(lid_inputdev);
-
 		if (!wackup_source)
 			wackup_source = "lid";
-
-		/* Re-enable both events */
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
+
+	/* Re-enable both events */
+	geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+	geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+	geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 
 	if (!scheduled_ec && wackup_source) {
 		// sole purpose of this work is to signal gratuitous
@@ -417,6 +426,14 @@ void olpc_fixup_wakeup(void)
 	 * Re-enable all LID events
 	 */
 	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS)) {
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		}
+		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS)) {
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+		}
+		udelay(100);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
@@ -460,13 +477,28 @@ int olpc_fixup_sleep(void)
 		olpc_wakeup_mask &= ~(CS5536_PM_PWRBTN);
 
 	/*
-	 * We only want to wakeup on lid open, not on lid close
+	 * Optionally wake on lid open or close.
 	 */
 	if (device_may_wakeup(&olpc_lid_dev.dev)) {
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		if (wake_on_lid & WAKE_ON_CLOSE)
+		    geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+		else
+		    geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
+		if (wake_on_lid & WAKE_ON_OPEN)
+		    geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+		else
+		    geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+
+		// it seems like we shouldn't have to request LID wakeups
+		// if we're not enabling either edge, but in practice, if
+		// we don't do this, we don't get any lid events at all
+		// following the resume in the neither-edge-enabled case.
 		gpio_wake_events |= GPIO_WAKEUP_LID;
+		if (wake_on_lid) {
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		} else {
+			geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+		}
 	} else {
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
@@ -708,6 +740,80 @@ static ssize_t wackup_show(struct kobject *s, struct kobj_attribute *attr,
 	return sprintf(buf, "%s\n", wackup_source ? wackup_source : "none");
 }
 
+static ssize_t wake_on_lid_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	char *when;
+	switch (wake_on_lid) {
+	case WAKE_ON_OPEN:
+		when = "open";
+		break;
+	case WAKE_ON_CLOSE:
+		when = "close";
+		break;
+	case WAKE_ON_OPEN|WAKE_ON_CLOSE:
+		when = "always";
+		break;
+	default:
+	    	when = "never";
+		break;
+	}
+	return sprintf(buf, "%s\n", when);
+}
+
+static ssize_t wake_on_lid_store(struct kobject *s, struct kobj_attribute *attr,
+		const char *buf, size_t n)
+{
+	int len;
+	char *p;
+
+	p = memchr(buf, '\n', n);
+	len = p ? p - buf : n;
+
+	if (!strncmp(buf, "never", len))
+		wake_on_lid = 0;
+	else if (!strncmp(buf, "open", len))
+		wake_on_lid = WAKE_ON_OPEN;
+	else if (!strncmp(buf, "close", len))
+		wake_on_lid = WAKE_ON_CLOSE;
+	else if (!strncmp(buf, "always", len))
+		wake_on_lid = WAKE_ON_OPEN|WAKE_ON_CLOSE;
+	else
+		return -EINVAL;
+	
+	return n;
+}
+
+
+static ssize_t lid_state_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	char *state;
+	/* state may be unknown until we start tracking it in the interrupt
+	 * handler.  better to do all the tracking there than introduce
+	 * races by also playing with the enable bits here.
+	 */
+	if (lid_state == -1)
+		state = "unknown";
+	else if (lid_state)
+		state = "closed";
+	else
+		state = "open";
+	return sprintf(buf, "%s\n", state);
+}
+
+static ssize_t ebook_state_show(struct kobject *s, struct kobj_attribute *attr,
+		char *buf)
+{
+	char *state;
+	if (get_ebook_state())
+		state = "closed";
+	else
+		state = "open";
+	return sprintf(buf, "%s\n", state);
+}
+
+
 static ssize_t wlan_enabled_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf)
 {
@@ -726,7 +832,7 @@ static ssize_t wlan_enabled_store(struct kobject *s, struct kobj_attribute *attr
 		const char *buf, size_t n)
 {
 	unsigned int val;
-	if (!sscanf(buf, "%u", &val) == 1)
+	if (sscanf(buf, "%u", &val) != 1)
 		return -EINVAL;
 	if (val == 1) {
 		olpc_ec_enable_wlan();
@@ -747,13 +853,25 @@ static struct kobj_attribute test_attr =
 static struct kobj_attribute wackup_attr =
 	__ATTR(wakeup-source, 0400, wackup_show, NULL);
 
+static struct kobj_attribute wake_on_lid_attr =
+	__ATTR(wake-on-lid, 0644, wake_on_lid_show, wake_on_lid_store);
+
+static struct kobj_attribute lid_state_attr =
+	__ATTR(lid-state, 0400, lid_state_show, NULL);
+
+static struct kobj_attribute ebook_state_attr =
+	__ATTR(ebook-state, 0400, ebook_state_show, NULL);
+
 static struct kobj_attribute wlanenabled_attr =
 	__ATTR(wlan-enabled, 0644, wlan_enabled_show, wlan_enabled_store);
 
 static struct attribute * olpc_attributes[] = {
 	&control_attr.attr,
+	&ebook_state_attr.attr,
+	&lid_state_attr.attr,
 	&test_attr.attr,
 	&wackup_attr.attr,
+	&wake_on_lid_attr.attr,
 	&wlanenabled_attr.attr,
 	NULL
 };
@@ -1036,7 +1154,7 @@ static int __init olpc_pm_init(void)
 	/* Clear pending interrupt */
 	outl(inl(acpi_base) | 0xFFFF, acpi_base);
 	process_sci_queue(0);	/* we just want to flush the queue here */
-	set_ebook_state(1);
+	send_ebook_state();
 	set_acpwr_state(1);
 
 	/* Enable the interrupt */

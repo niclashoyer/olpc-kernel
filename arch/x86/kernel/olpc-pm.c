@@ -1,4 +1,5 @@
 /* olpc-pm.c
+ * Copyright 2008, 2009, 2010 One Laptop per Child
  * © 2006 Red Hat, Inc.
  * Portions also copyright 2006 Advanced Micro Devices, Inc.
  * GPLv2
@@ -64,9 +65,12 @@ static struct platform_suspend_ops olpc_pm_ops;
 
 static int gpio_wake_events = 0;
 static int acpwr_state = -1;
-static int lid_state = -1;
-static u16 olpc_wakeup_mask = 0;
+
+static int lid_open;
+static int lid_inverted;
 static unsigned int wake_on_lid = WAKE_ON_OPEN;
+
+static u16 olpc_wakeup_mask = 0;
 
 static unsigned int test_timeout = 0;
 static char *wackup_source = "none";
@@ -268,6 +272,32 @@ int olpc_ec_wlan_enabled(void)
 }
 EXPORT_SYMBOL_GPL(olpc_ec_wlan_enabled);
 
+static void setup_lid_detection(void)
+{
+	/* the edge detector hookup on the gpio inputs on the geode is
+	 * odd, to say the least.  See http://dev.laptop.org/ticket/5703
+	 * for details, but in a nutshell:  we don't use the edge
+	 * detectors.  instead, we make use of an anomoly:  with the both
+	 * edge detectors turned off, we still get an edge event on a
+	 * positive edge transition.  to take advantage of this, we use the
+	 * front-end inverter to ensure that that's the edge we're always
+	 * going to see next.
+	 */
+
+    	int state;
+	
+	state = geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
+	lid_open = !state ^ !lid_inverted;   // x ^^ y 
+    	if (state) {
+		/* gpio is high; invert so we'll get l->h event interrupt */
+		if (lid_inverted)
+			geode_gpio_clear(OLPC_GPIO_LID, GPIO_INPUT_INVERT);
+		else
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_INPUT_INVERT);
+		lid_inverted = !lid_inverted;
+	}
+}
+
 static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 {
 	uint32_t sts, gpe = 0;
@@ -309,39 +339,18 @@ static irqreturn_t olpc_pm_interrupt(int irq, void *id)
 		scheduled_ec = 1;
 	}
 
-	/*
- 	 * See http://dev.laptop.org/ticket/5703 for details
- 	 * on why we do what we do below, specifically the udelay().
- 	 */
-	geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+	geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+	geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
 
-	if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS)) {
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-	}
+	setup_lid_detection();
 
-	if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS)) {
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
-	}
-
-	geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-	geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-
-	udelay(100);
-
-	lid_state = !geode_gpio_isset(OLPC_GPIO_LID, GPIO_READ_BACK);
-	input_report_switch(lid_inputdev, SW_LID, lid_state);
-
+	input_report_switch(lid_inputdev, SW_LID, !lid_open);
 	input_sync(lid_inputdev);
 
 	if (gpe & GPIO_WAKEUP_LID) {
 		if (!wackup_source)
 			wackup_source = "lid";
 	}
-
-	/* Re-enable both events */
-	geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-	geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-	geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 
 	if (!scheduled_ec && wackup_source) {
 		// sole purpose of this work is to signal gratuitous
@@ -426,16 +435,11 @@ void olpc_fixup_wakeup(void)
 	 * Re-enable all LID events
 	 */
 	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
-		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS)) {
-			geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
-		}
-		if (geode_gpio_isset(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS)) {
-			geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
-		}
-		udelay(100);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+		/* we don't know what may have happened while we
+		 * were asleep.  reestablish our lid setup so
+		 * we're sure to catch all transitions.
+		 */
+		setup_lid_detection();
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
 }
@@ -477,31 +481,32 @@ int olpc_fixup_sleep(void)
 		olpc_wakeup_mask &= ~(CS5536_PM_PWRBTN);
 
 	/*
-	 * Optionally wake on lid open or close.
+	 * by default we're set up for catching every lid transition for
+	 * input device reporting.  when we sleep, if we want to not wake
+	 * on an open or close transition, we we need to flip the inverter
+	 * appropriately.  (or disable events entirely if neither wakeup is
+	 * desired.)
 	 */
-	if (device_may_wakeup(&olpc_lid_dev.dev)) {
-		if (wake_on_lid & WAKE_ON_CLOSE)
-		    geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		else
-		    geode_gpio_clear(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		if (wake_on_lid & WAKE_ON_OPEN)
-		    geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
-		else
-		    geode_gpio_clear(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+	if (!wake_on_lid) { // no lid wakeups at all
 
-		// it seems like we shouldn't have to request LID wakeups
-		// if we're not enabling either edge, but in practice, if
-		// we don't do this, we don't get any lid events at all
-		// following the resume in the neither-edge-enabled case.
-		gpio_wake_events |= GPIO_WAKEUP_LID;
-		if (wake_on_lid) {
-			geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-		} else {
-			geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-		}
-	} else {
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
-		gpio_wake_events &= ~(GPIO_WAKEUP_LID);
+
+	} else if (( lid_open && !(wake_on_lid & WAKE_ON_CLOSE)) ||
+		   (!lid_open && !(wake_on_lid & WAKE_ON_OPEN))) {
+
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
+
+		if (lid_inverted)
+			geode_gpio_clear(OLPC_GPIO_LID, GPIO_INPUT_INVERT);
+		else
+			geode_gpio_set(OLPC_GPIO_LID, GPIO_INPUT_INVERT);
+		lid_inverted = !lid_inverted;
+
+		/* we may have just caused an event */
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_STS);
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_STS);
+
+		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
 	}
 
 	/* 
@@ -524,8 +529,8 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 {
 	int ret = -EINVAL;
 
-        /* Only STR is supported */
-        if (pm_state != PM_SUSPEND_MEM)
+	/* Only STR is supported */
+	if (pm_state != PM_SUSPEND_MEM)
 		goto fail;
 
 	ret = olpc_fixup_sleep();
@@ -536,8 +541,8 @@ static int olpc_pm_enter(suspend_state_t pm_state)
 	outl(gpio_wake_events, acpi_base + PM_GPE0_EN);
 	outl(0xFFFFFFFF, acpi_base + PM_GPE0_STS);
 
-        /* Save CPU state */
-        do_olpc_suspend_lowlevel();
+	/* Save CPU state */
+	do_olpc_suspend_lowlevel();
 
 	olpc_fixup_wakeup();
 
@@ -554,9 +559,6 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 	printk(KERN_ERR "olpc_do_sleep!\n"); /* this needs to remain here so
 					      * that gcc doesn't optimize
 					      * away our __va! */
-	/* FIXME: Set the SCI bits we want to wake up on here */
-
-	/* FIXME:  Set any other SCI events that we might want here */
 
 	outl((olpc_wakeup_mask << 16) | 0xFFFF, acpi_base + PM1_STS);
 
@@ -577,12 +579,12 @@ int asmlinkage olpc_do_sleep(u8 sleep_state)
 
 	}
 	else if (test_timeout > 0) {
-	  int t;
+		int t;
 
-	  /* Delay N seconds for testing purposes */
+		/* Delay N seconds for testing purposes */
 
-	  for(t = 0; t < test_timeout; t++)
-	    mdelay(1000);
+		for(t = 0; t < test_timeout; t++)
+			mdelay(1000);
 	}
 
 	return 0;
@@ -643,6 +645,9 @@ static void __init olpc_fixup_bios(void)
 
 		/* Set up to get LID events */
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_INPUT_ENABLE);
+
+		geode_gpio_clear(OLPC_GPIO_LID, GPIO_INPUT_INVERT);
+		lid_inverted = 0;
 
 		/* Clear edge detection and event enable for now */
 		geode_gpio_clear(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
@@ -718,7 +723,7 @@ static ssize_t control_store(struct kobject *s, struct kobj_attribute *attr,
 
 	return (i == PM_MODE_MAX) ? -EINVAL : n;
 }
-       
+
 static ssize_t timeout_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf) 
 {
@@ -755,7 +760,7 @@ static ssize_t wake_on_lid_show(struct kobject *s, struct kobj_attribute *attr,
 		when = "always";
 		break;
 	default:
-	    	when = "never";
+		when = "never";
 		break;
 	}
 	return sprintf(buf, "%s\n", when);
@@ -789,16 +794,10 @@ static ssize_t lid_state_show(struct kobject *s, struct kobj_attribute *attr,
 		char *buf)
 {
 	char *state;
-	/* state may be unknown until we start tracking it in the interrupt
-	 * handler.  better to do all the tracking there than introduce
-	 * races by also playing with the enable bits here.
-	 */
-	if (lid_state == -1)
-		state = "unknown";
-	else if (lid_state)
-		state = "closed";
-	else
+	if (lid_open)
 		state = "open";
+	else
+		state = "closed";
 	return sprintf(buf, "%s\n", state);
 }
 
@@ -1119,15 +1118,12 @@ static int __init olpc_pm_init(void)
 	 * real-time.  We have no sleep button, and the RTC doesn't make
 	 * sense, so set up the power button
 	 */
-
 	outl(inl(acpi_base) | ((CS5536_PM_PWRBTN) << 16), acpi_base);
 
 	if (olpc_board_at_least(olpc_board(BOARD_XO_1_B2))) {
 		gpio_wake_events |= GPIO_WAKEUP_LID;
 
-		/* Watch for both edges at startup */
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_NEGATIVE_EDGE_EN);
-		geode_gpio_set(OLPC_GPIO_LID, GPIO_POSITIVE_EDGE_EN);
+		setup_lid_detection();
 
 		/* Enable the event */
 		geode_gpio_set(OLPC_GPIO_LID, GPIO_EVENTS_ENABLE);
@@ -1255,8 +1251,8 @@ static void olpc_pm_exit(void)
 }
 
 static struct platform_suspend_ops olpc_pm_ops = {
-        .valid = olpc_pm_state_valid,
-        .enter = olpc_pm_enter,
+	.valid = olpc_pm_state_valid,
+	.enter = olpc_pm_enter,
 };
 
 module_init(olpc_pm_init);
@@ -1265,3 +1261,4 @@ module_exit(olpc_pm_exit);
 MODULE_LICENSE("GPL");
 MODULE_AUTHOR("David Woodhouse <dwmw2@infradead.org>");
 MODULE_DESCRIPTION("AMD Geode power management for OLPC CL1");
+

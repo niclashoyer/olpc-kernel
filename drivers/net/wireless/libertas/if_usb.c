@@ -210,7 +210,7 @@ static void if_usb_fw_timeo(unsigned long priv)
 static void if_usb_reset_olpc_card(struct lbs_private *priv)
 {
 	printk(KERN_CRIT "Resetting OLPC wireless via EC...\n");
-	olpc_ec_cmd(0x25, NULL, 0, NULL, 0);
+	olpc_ec_cmd(EC_WLAN_LEAVE_RESET	, NULL, 0, NULL, 0);
 }
 #endif
 

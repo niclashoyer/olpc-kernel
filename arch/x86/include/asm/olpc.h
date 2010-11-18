@@ -136,6 +136,7 @@ extern int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EC_BAT_ERRCODE		0x1f	/* uint8_t, bitmask */
 #define EC_WAKE_UP_WLAN		0x24	/* null */
 #define EC_WLAN_LEAVE_RESET	0x25	/* null */
+#define EC_SET_DCON_POWER	0x26	/* uint8_t */
 #define EC_READ_EB_MODE		0x2a	/* uint8_t */
 #define EC_SET_SCI_INHIBIT	0x32	/* null */
 #define EC_SET_SCI_INHIBIT_RELEASE	0x34	/* null */

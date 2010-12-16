@@ -1825,6 +1825,12 @@ static int viafb_resume(void *unused)
 	viafb_write_reg(CRA3, VIACR, viaparinfo->saved_crt_regs[10]);
 	viafb_lock_crt();
 
+    /* re-init 3d texture engine */
+    writel((0x00020000 | 0xfe000000),
+		   viapar->shared->vdev->engine_mmio + 0x43c);
+	for (i = 0; i <= 0x13; i++)
+        writel((u32) i << 24, viapar->shared->vdev->engine_mmio + 0x440);
+
 	fb_set_suspend(viafbinfo, 0);
 
 	release_console_sem();

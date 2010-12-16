@@ -151,7 +151,7 @@ struct viafb_par {
 
     	/* For suspend/resume */
 	video_via_regs saved_video_regs;
-	u8 saved_crt_regs[7];
+	u8 saved_crt_regs[11];
 };
 
 struct viafb_modeinfo {

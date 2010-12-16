@@ -1719,7 +1719,7 @@ static void viafb_remove_proc(struct proc_dir_entry *viafb_entry)
 static int viafb_suspend(void *unused)
 {
 	struct viafb_par *viapar = viafbinfo->par;
-	u8 i;
+	u8 i, j;
 
 	acquire_console_sem();
 
@@ -1730,6 +1730,11 @@ static int viafb_suspend(void *unused)
 	/* CR00-CR06 need to be preserved for the video overlay. */
 	for (i = 0; i <= 6; i++)
 		viaparinfo->saved_crt_regs[i] = viafb_read_reg(VIACR, i);
+
+	/* CR62-CR64,CRA3 need to be preserved for rotated shadow fb. */
+	for (i = 7, j = CR62; i <= 9; i++, j++)
+		viaparinfo->saved_crt_regs[i] = viafb_read_reg(VIACR, j);
+	viaparinfo->saved_crt_regs[10] = viafb_read_reg(VIACR, CRA3);
 
 	fb_set_suspend(viafbinfo, 1);
 	viafb_sync(viafbinfo);
@@ -1744,7 +1749,7 @@ static int viafb_resume(void *unused)
 	volatile video_via_regs  *viaVidEng = 
 		(volatile video_via_regs *)(viapar->shared->vdev->engine_mmio + 0x200);
 	video_via_regs  *localVidEng = &viaparinfo->saved_video_regs;
-	u8 i;
+	u8 i, j;
     
 	acquire_console_sem();
 
@@ -1812,6 +1817,12 @@ static int viafb_resume(void *unused)
 	viafb_unlock_crt();
 	for (i = 0; i <= 6; i++)
 		viafb_write_reg(i, VIACR, viaparinfo->saved_crt_regs[i]);
+
+	/* Restore CR62-CR64,CRA3 */
+	j = CR62;
+	for (i = 7, j = CR62; i <= 9; i++, j++)
+		viafb_write_reg(j, VIACR, viaparinfo->saved_crt_regs[i]);
+	viafb_write_reg(CRA3, VIACR, viaparinfo->saved_crt_regs[10]);
 	viafb_lock_crt();
 
 	fb_set_suspend(viafbinfo, 0);

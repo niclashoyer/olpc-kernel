@@ -549,6 +549,10 @@ static void hgpk_setup_input_device(struct input_dev *input,
 		input->phys = old_input->phys;
 		input->id = old_input->id;
 		input->dev.parent = old_input->dev.parent;
+
+		/* FIXME: Hardcode on for OLPC until final design is resolved */
+		device_init_wakeup(&input->dev,
+				   device_can_wakeup(&old_input->dev));
 	}
 
 	memset(input->evbit, 0, sizeof(input->evbit));

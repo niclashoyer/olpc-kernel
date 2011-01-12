@@ -123,19 +123,19 @@ static inline void __init write_extra_features(u32 u)
 	__asm__("mcr p15, 1, %0, c15, c1, 0" : : "r" (u));
 }
 
-static void __init disable_l2_prefetch(void)
+static void __init tauros2_set_extra_features(void)
 {
 	u32 u;
 
-	/*
-	 * Read the CPU Extra Features register and verify that the
-	 * Disable L2 Prefetch bit is set.
-	 */
 	u = read_extra_features();
-	if (!(u & 0x01000000)) {
-		printk(KERN_INFO "Tauros2: Disabling L2 prefetch.\n");
-		write_extra_features(u | 0x01000000);
-	}
+	/*Disable L2 prefetch*/
+	u |= 1<<24;
+	/*Disable L2 burst 8*/
+	u &= ~(1<<20);
+	/*Disable WCO*/
+	u &= ~(1<<8);
+	write_extra_features(u);
+	printk(KERN_INFO "Tauros2: Disable L2 prefetch, burst8 and WCO.\n");
 }
 
 static inline int __init cpuid_scheme(void)
@@ -173,7 +173,7 @@ void __init tauros2_init(void)
 	extern int processor_id;
 	char *mode;
 
-	disable_l2_prefetch();
+	tauros2_set_extra_features();
 
 #ifdef CONFIG_CPU_32v5
 	if ((processor_id & 0xff0f0000) == 0x56050000) {
@@ -258,6 +258,7 @@ void __init tauros2_init(void)
 		return;
 	}
 
+	printk(KERN_INFO "Tauros2: CP15 extra feature register: 0x%x\n", read_extra_features());
 	printk(KERN_INFO "Tauros2: L2 cache support initialised "
 			 "in %s mode.\n", mode);
 }

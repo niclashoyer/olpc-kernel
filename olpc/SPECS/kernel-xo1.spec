@@ -596,14 +596,7 @@ Config=kernel-xo1-custom.config
      if [ -d arch/%{asmarch}/include ]; then
        cp -a --parents arch/%{asmarch}/include $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/
      fi
-    mkdir -p $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-    cd include
-     cp -a acpi config crypto keys linux math-emu media mtd net pcmcia rdma rxrpc scsi sound trace video drm asm-generic $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-     asmdir=$(readlink asm)
-     cp -a $asmdir $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include/
-     pushd $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
-     ln -s $asmdir asm
-     popd
+    cp -a include $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include
     # Make sure the Makefile and version.h have a matching timestamp so that
     # external modules can be built
     touch -r $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/Makefile $RPM_BUILD_ROOT/lib/modules/$KernelVer/build/include/linux/version.h

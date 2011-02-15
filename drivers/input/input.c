@@ -1588,6 +1588,13 @@ static int input_dev_suspend(struct device *dev)
 {
 	struct input_dev *input_dev = to_input_dev(dev);
 
+#ifdef CONFIG_OLPC
+	/* FIXME: OLPC doesn't touch keyboard power in suspend/resume.
+	 * doing a reset here is undesirable and is the possible cause of problems
+	 * such as #10650 */
+	return 0;
+#endif
+
 	mutex_lock(&input_dev->mutex);
 
 	if (input_dev->users)
@@ -1602,6 +1609,12 @@ static int input_dev_resume(struct device *dev)
 {
 	struct input_dev *input_dev = to_input_dev(dev);
 
+#ifdef CONFIG_OLPC
+	/* FIXME: OLPC doesn't touch keyboard power in suspend/resume.
+	 * doing a reset here is undesirable and is the possible cause of problems
+	 * such as #10650 */
+	return 0;
+#endif
 	input_reset_device(input_dev);
 
 	return 0;

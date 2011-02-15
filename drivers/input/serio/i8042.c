@@ -1179,14 +1179,35 @@ static int i8042_pm_reset(struct device *dev)
 	return 0;
 }
 
+static int i8042_pm_suspend(struct device *dev)
+{
+	/* Disable IRQs going into suspend. Needed for OLPC to safely resume. */
+	if (i8042_kbd_irq_registered)
+		disable_irq(I8042_KBD_IRQ);
+	if (i8042_aux_irq_registered)
+		disable_irq(I8042_AUX_IRQ);
+	return i8042_pm_reset(dev);
+}
+
 static int i8042_pm_resume(struct device *dev)
 {
+	int r;
+
 	/*
 	 * On resume from S2R we always try to reset the controller
 	 * to bring it in a sane state. (In case of S2D we expect
 	 * BIOS to reset the controller for us.)
+	 * This function call will also handle any pending keypress event
+	 * (perhaps the system wakeup reason)
 	 */
-	return i8042_controller_resume(true);
+	r = i8042_controller_resume(true);
+
+	/* Enable IRQs again. Must be done last. */
+	if (i8042_kbd_irq_registered)
+		enable_irq(I8042_KBD_IRQ);
+	if (i8042_aux_irq_registered)
+		enable_irq(I8042_AUX_IRQ);
+	return r;
 }
 
 static int i8042_pm_thaw(struct device *dev)
@@ -1202,7 +1223,7 @@ static int i8042_pm_restore(struct device *dev)
 }
 
 static const struct dev_pm_ops i8042_pm_ops = {
-	.suspend	= i8042_pm_reset,
+	.suspend	= i8042_pm_suspend,
 	.resume		= i8042_pm_resume,
 	.thaw		= i8042_pm_thaw,
 	.poweroff	= i8042_pm_reset,

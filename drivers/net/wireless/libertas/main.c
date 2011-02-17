@@ -39,6 +39,10 @@ unsigned int lbs_debug;
 EXPORT_SYMBOL_GPL(lbs_debug);
 module_param_named(libertas_debug, lbs_debug, int, 0644);
 
+unsigned int lbs_disablemesh = 0;
+EXPORT_SYMBOL_GPL(lbs_disablemesh);
+module_param_named(libertas_disablemesh, lbs_disablemesh, int, 0644);
+
 
 /* This global structure is used to send the confirm_sleep command as
  * fast as possible down to the firmware. */
@@ -1347,7 +1351,11 @@ int lbs_start_card(struct lbs_private *priv)
 	/* Check mesh FW version and appropriately send the mesh start
 	 * command
 	 */
-	if (priv->mesh_fw_ver == MESH_FW_OLD) {
+	if (lbs_disablemesh) {
+		lbs_pr_info("%s: mesh disabled\n", dev->name);
+		priv->mesh_tlv = 0;
+
+	} else if (priv->mesh_fw_ver == MESH_FW_OLD) {
 		/* Enable mesh, if supported, and work out which TLV it uses.
 		   0x100 + 291 is an unofficial value used in 5.110.20.pXX
 		   0x100 + 37 is the official value used in 5.110.21.pXX

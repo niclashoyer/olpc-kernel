@@ -90,8 +90,8 @@ static void viafb_restore_seq_reg(void)
 {
 	u8 i;
 
-	for (i = 0x14; i < 0x40; i++)
-		if ((i != 0x1e) || (i != 0x1a))
+	for (i = 0x14; i <= 0x40; i++)
+		if ((i != 0x1a) || (i != 0x1e) || (i != 0x2c) || (i != 0x3d))
 			viafb_write_reg(i, VIASR, viaparinfo->saved_seq_regs[i]);
 
 	viafb_write_reg(SR42, VIASR, viaparinfo->saved_seq_regs[0x42]);

@@ -129,6 +129,25 @@ typedef struct{
 	u32 video1v_addr3;         /* 2fc */
 }  video_via_regs;
 
+typedef struct{
+	u32 subp_ctl;			   /* 3c0 */
+	u32 subp_addr;			   /* 3c4 */
+	u32 subp_palette;          /* 3c8 */
+	u32 src_data_offset;       /* 3cc */
+	u32 src_y;          	   /* 3d4 */
+	u32 src_u;           	   /* 3d8 */
+	u32 misc_ctl;              /* 3dc */
+	u32 src_linefetch;         /* 3e0 */
+	u32 mad_ctl;		       /* 3e4 */
+	u32 scal_ctl;			   /* 3e8 */
+	u32 dst_addr0;			   /* 3ec */
+	u32 dst_addr1;			   /* 3f0 */
+	u32 dst_stride;			   /* 3f4 */
+	u32 src_stride_flip;       /* 3f8 */
+	u32 dst_addr2;         	   /* 3fc */
+	u32 hqv_ctl;         	   /* 3d0 */
+}  hqv_via_regs;
+
 struct viafb_par {
 	u8 depth;
 	u32 vram_addr;
@@ -152,7 +171,14 @@ struct viafb_par {
 
     	/* For suspend/resume */
 	video_via_regs saved_video_regs;
-	u8 saved_crt_regs[11];
+	hqv_via_regs saved_hqv0_regs;
+	hqv_via_regs saved_hqv1_regs;
+	u8 saved_seq_regs[256];
+	u8 saved_crt_regs[256];
+	u8 saved_gr_regs[12];
+	u8 saved_ar_regs[14];
+	u8 saved_cur_regs[6];
+	u32 saved_gamma_table[256];
 };
 
 extern unsigned int viafb_second_virtual_yres;
@@ -175,6 +201,7 @@ void viafb_gpio_i2c_write_mask_lvds(struct lvds_setting_information
 			      *plvds_chip_info, struct IODATA io_data);
 int via_fb_pci_probe(struct viafb_dev *vdev);
 void via_fb_pci_remove(struct pci_dev *pdev);
+int viafb_sync(struct fb_info *info);
 /* Temporary */
 int viafb_init(void);
 void viafb_exit(void);

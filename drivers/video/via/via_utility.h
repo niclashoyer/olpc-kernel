@@ -29,6 +29,7 @@ bool viafb_lcd_get_support_expand_state(u32 xres, u32 yres);
 /* These function are used to access gamma table */
 void viafb_set_gamma_table(int bpp, unsigned int *gamma_table);
 void viafb_get_gamma_table(unsigned int *gamma_table);
+void viafb_disable_gamma(void);
 void viafb_get_gamma_support_state(int bpp, unsigned int *support_state);
 
 #endif /* __VIAUTILITY_H__ */

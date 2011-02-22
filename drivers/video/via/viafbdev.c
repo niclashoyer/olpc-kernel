@@ -28,6 +28,10 @@
 #define _MASTER_FILE
 #include "global.h"
 
+#ifdef CONFIG_PM
+#include "via_suspend.h"
+#endif
+
 static char *viafb_name = "Via";
 static u32 pseudo_pal[17];
 
@@ -906,7 +910,7 @@ static int viafb_cursor(struct fb_info *info, struct fb_cursor *cursor)
 	return 0;
 }
 
-static int viafb_sync(struct fb_info *info)
+int viafb_sync(struct fb_info *info)
 {
 	if (!(info->flags & FBINFO_HWACCEL_DISABLED))
 		viafb_wait_engine_idle(info);
@@ -1716,132 +1720,10 @@ static void viafb_remove_proc(struct proc_dir_entry *viafb_entry)
 #endif /* CONFIG_FB_VIA_DIRECT_PROCFS */
 
 #ifdef CONFIG_PM
-static int viafb_suspend(void *unused)
-{
-	struct viafb_par *viapar = viafbinfo->par;
-	u8 i, j;
-
-	acquire_console_sem();
-
-	memcpy_fromio((void *)&viaparinfo->saved_video_regs, 
-			viapar->shared->vdev->engine_mmio + 0x200,
-			sizeof(video_via_regs));
-
-	/* CR00-CR06 need to be preserved for the video overlay. */
-	for (i = 0; i <= 6; i++)
-		viaparinfo->saved_crt_regs[i] = viafb_read_reg(VIACR, i);
-
-	/* CR62-CR64,CRA3 need to be preserved for rotated shadow fb. */
-	for (i = 7, j = CR62; i <= 9; i++, j++)
-		viaparinfo->saved_crt_regs[i] = viafb_read_reg(VIACR, j);
-	viaparinfo->saved_crt_regs[10] = viafb_read_reg(VIACR, CRA3);
-
-	fb_set_suspend(viafbinfo, 1);
-	viafb_sync(viafbinfo);
-	release_console_sem();
-
-	return 0;
-}
-
-static int viafb_resume(void *unused)
-{
-	struct viafb_par *viapar = viafbinfo->par;
-	volatile video_via_regs  *viaVidEng = 
-		(volatile video_via_regs *)(viapar->shared->vdev->engine_mmio + 0x200);
-	video_via_regs  *localVidEng = &viaparinfo->saved_video_regs;
-	u8 i, j;
-    
-	acquire_console_sem();
-
-	/*
-	 * Following set of register restores is black magic takend
-	 * from the VIA X driver. Most of it is from the LeaveVT() and
-	 * EnterVT() path and some is gleaned by looking at other bits
-	 * of code to figure out what registers to touch.
-	 */
-	viaVidEng->alphawin_hvstart = localVidEng->alphawin_hvstart;
-	viaVidEng->alphawin_size   = localVidEng->alphawin_size;
-	viaVidEng->alphawin_ctl    = localVidEng->alphawin_ctl;
-	viaVidEng->alphafb_stride  = localVidEng->alphafb_stride;
-	viaVidEng->color_key       = localVidEng->color_key;
-	viaVidEng->alphafb_addr    = localVidEng->alphafb_addr;
-	viaVidEng->chroma_low      = localVidEng->chroma_low;
-	viaVidEng->chroma_up       = localVidEng->chroma_up;
-
-	/*VT3314 only has V3*/
-	viaVidEng->video1_ctl      = localVidEng->video1_ctl;
-	viaVidEng->video1_fetch    = localVidEng->video1_fetch;
-	viaVidEng->video1y_addr1   = localVidEng->video1y_addr1;
-	viaVidEng->video1_stride   = localVidEng->video1_stride;
-	viaVidEng->video1_hvstart  = localVidEng->video1_hvstart;
-	viaVidEng->video1_size     = localVidEng->video1_size;
-	viaVidEng->video1y_addr2   = localVidEng->video1y_addr2;
-	viaVidEng->video1_zoom     = localVidEng->video1_zoom;
-	viaVidEng->video1_mictl    = localVidEng->video1_mictl;
-	viaVidEng->video1y_addr0   = localVidEng->video1y_addr0;
-	viaVidEng->video1_fifo     = localVidEng->video1_fifo;
-	viaVidEng->video1y_addr3   = localVidEng->video1y_addr3;
-	viaVidEng->v1_source_w_h   = localVidEng->v1_source_w_h ;
-	viaVidEng->video1_CSC1     = localVidEng->video1_CSC1;
-	viaVidEng->video1_CSC2     = localVidEng->video1_CSC2;
-
-	viaVidEng->snd_color_key   = localVidEng->snd_color_key;
-	viaVidEng->v3alpha_prefifo = localVidEng->v3alpha_prefifo;
-	viaVidEng->v3alpha_fifo    = localVidEng->v3alpha_fifo;
-	viaVidEng->video3_CSC2     = localVidEng->video3_CSC2;
-	viaVidEng->video3_CSC2     = localVidEng->video3_CSC2;
-	viaVidEng->v3_source_width = localVidEng->v3_source_width;
-	viaVidEng->video3_ctl      = localVidEng->video3_ctl;
-	viaVidEng->video3_addr0    = localVidEng->video3_addr0;
-	viaVidEng->video3_addr1    = localVidEng->video3_addr1;
-	viaVidEng->video3_stride   = localVidEng->video3_stride;
-	viaVidEng->video3_hvstart  = localVidEng->video3_hvstart;
-	viaVidEng->video3_size     = localVidEng->video3_size;
-	viaVidEng->v3alpha_fetch   = localVidEng->v3alpha_fetch;
-	viaVidEng->video3_zoom     = localVidEng->video3_zoom;
-	viaVidEng->video3_mictl    = localVidEng->video3_mictl;
-	viaVidEng->video3_CSC1     = localVidEng->video3_CSC1;
-	viaVidEng->video3_CSC2     = localVidEng->video3_CSC2;    
-	viaVidEng->compose         = localVidEng->compose;
-
-	/*
-	 * This _might_ not be needed, likely text mode cursor
-	 */
-	viaVidEng->cursor_mode = localVidEng->cursor_mode;
-	viaVidEng->cursor_pos = localVidEng->cursor_pos;
-	viaVidEng->cursor_org = localVidEng->cursor_org;
-	viaVidEng->cursor_bg = localVidEng->cursor_bg;
-	viaVidEng->cursor_fg = localVidEng->cursor_fg;
-
-	/* Restore CR00-CR6 */
-	viafb_unlock_crt();
-	for (i = 0; i <= 6; i++)
-		viafb_write_reg(i, VIACR, viaparinfo->saved_crt_regs[i]);
-
-	/* Restore CR62-CR64,CRA3 */
-	j = CR62;
-	for (i = 7, j = CR62; i <= 9; i++, j++)
-		viafb_write_reg(j, VIACR, viaparinfo->saved_crt_regs[i]);
-	viafb_write_reg(CRA3, VIACR, viaparinfo->saved_crt_regs[10]);
-	viafb_lock_crt();
-
-    /* re-init 3d texture engine */
-    writel((0x00020000 | 0xfe000000),
-		   viapar->shared->vdev->engine_mmio + 0x43c);
-	for (i = 0; i <= 0x13; i++)
-        writel((u32) i << 24, viapar->shared->vdev->engine_mmio + 0x440);
-
-	fb_set_suspend(viafbinfo, 0);
-
-	release_console_sem();
-	return 0;
-}
-
 static struct viafb_pm_hooks viafb_fb_pm_hooks = {
 	.suspend = viafb_suspend,
 	.resume = viafb_resume
 };
-
 #endif
 
 static int parse_mode(const char *str, u32 *xres, u32 *yres)
@@ -2235,7 +2117,6 @@ static struct fb_ops viafb_ops = {
 	.fb_ioctl = viafb_ioctl,
 	.fb_sync = viafb_sync,
 };
-
 
 #ifdef MODULE
 module_param(viafb_mode, charp, S_IRUSR);

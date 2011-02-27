@@ -537,8 +537,10 @@ Config=kernel-xo1.5-custom.config
     mkdir -p $RPM_BUILD_ROOT/usr/lib/debug/%{image_install_path}
 %endif
     mkdir -p $RPM_BUILD_ROOT/%{image_install_path}
-    install -m 644 .config $RPM_BUILD_ROOT/boot/config-$KernelVer
-    install -m 644 System.map $RPM_BUILD_ROOT/boot/System.map-$KernelVer
+
+    # remove blank lines and comments from .config to save space, and compress
+    grep "^[^#]" .config | xz -9 > $RPM_BUILD_ROOT/boot/config-$KernelVer.xz
+
     cp $KernelImage $RPM_BUILD_ROOT/%{image_install_path}/vmlinuz-$KernelVer
     if [ -f arch/$Arch/boot/zImage.stub ]; then
       cp arch/$Arch/boot/zImage.stub $RPM_BUILD_ROOT/%{image_install_path}/zImage.stub-$KernelVer || :
@@ -852,7 +854,7 @@ if [ -x /usr/sbin/module_upgrade ]
 then
     /usr/sbin/module_upgrade %{rpmversion}-%{release} || exit $?
 fi
-depmod -ae -F /boot/System.map-%{KVERREL} %{KVERREL} || exit $?
+depmod -a %{KVERREL} || exit $?
 %if "%{buildinitramfs}" == "0"
 /sbin/dracut --conf /etc/dracut-olpc-runrd.conf --force /boot/initrd-%{KVERREL}.img %{KVERREL} || exit $?
 /sbin/dracut --conf /etc/dracut-olpc-actrd.conf --force /boot/actrd-%{KVERREL}.img %{KVERREL} || exit $?
@@ -888,8 +890,7 @@ fi
 %files
 %defattr(-,root,root)
 /%{image_install_path}/vmlinuz-%{KVERREL}
-/boot/System.map-%{KVERREL}
-/boot/config-%{KVERREL}
+/boot/config-%{KVERREL}.xz
 %dir /lib/modules/%{KVERREL}
 /lib/modules/%{KVERREL}/kernel
 /lib/modules/%{KVERREL}/build

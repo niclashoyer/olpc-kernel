@@ -445,7 +445,9 @@ static ssize_t user_ec_cmd_show(struct kobject *s, struct kobj_attribute *attr,
 	p += sprintf(p, "%02x", ec_resp[0]);
 	for (i = 1; i < ec_resp_bytes; i++)
 		p += sprintf(p, ", %02x", ec_resp[i]);
-	return sprintf(p, "\n");
+	p += sprintf(p, "\n");
+
+	return p - buf;
 }
 
 static ssize_t user_ec_cmd_store(struct kobject *s, struct kobj_attribute *attr,

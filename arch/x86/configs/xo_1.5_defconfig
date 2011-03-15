@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.35.9
-# Thu Feb  3 13:26:42 2011
+# Tue Mar 15 20:33:53 2011
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1046,7 +1046,7 @@ CONFIG_LIBERTAS=m
 # CONFIG_LIBERTAS_USB is not set
 CONFIG_LIBERTAS_SDIO=m
 # CONFIG_LIBERTAS_SPI is not set
-# CONFIG_LIBERTAS_DEBUG is not set
+CONFIG_LIBERTAS_DEBUG=y
 # CONFIG_LIBERTAS_MESH is not set
 # CONFIG_HERMES is not set
 

@@ -907,6 +907,7 @@ static struct iw_statistics *lbs_get_wireless_stats(struct net_device *dev)
 
 	memset(&log, 0, sizeof(log));
 	log.hdr.size = cpu_to_le16(sizeof(log));
+	printk("libertas: submit 802_11_GET_LOG (#10748 diag)\n");
 	ret = lbs_cmd_with_response(priv, CMD_802_11_GET_LOG, &log);
 	if (ret)
 		goto out;

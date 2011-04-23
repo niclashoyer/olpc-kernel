@@ -206,7 +206,6 @@ static void viafb_restore_video_reg(void)
 	 * EnterVT() path and some is gleaned by looking at other bits
 	 * of code to figure out what registers to touch.
 	 */
-	viaVidEng->alphawin_hvstart = localVidEng->alphawin_hvstart;
 	viaVidEng->alphawin_size   = localVidEng->alphawin_size;
 	viaVidEng->alphawin_ctl    = localVidEng->alphawin_ctl;
 	viaVidEng->alphafb_stride  = localVidEng->alphafb_stride;
@@ -527,11 +526,9 @@ int viafb_suspend(void *unused)
 	viafb_gamma_table = viaparinfo->saved_gamma_table;
 	viafb_get_gamma_table(viafb_gamma_table);
 
-	viaparinfo->saved_cur_regs[0] = readl(engine + VIA_REG_CURSOR_MODE);
+	viaparinfo->saved_cur_regs[0] = readl(engine + VIA_REG_HI_FBOFFSET);
 	viaparinfo->saved_cur_regs[1] = readl(engine + VIA_REG_CURSOR_POS);
-	viaparinfo->saved_cur_regs[2] = readl(engine + VIA_REG_CURSOR_ORG);
-	viaparinfo->saved_cur_regs[3] = readl(engine + VIA_REG_CURSOR_BG);
-	viaparinfo->saved_cur_regs[4] = readl(engine + VIA_REG_CURSOR_FG);
+	viaparinfo->saved_cur_regs[2] = readl(engine + VIA_REG_HI_CENTEROFFSET);
 
 	viafb_save_hqv_reg();
 	viafb_save_video_reg();
@@ -545,6 +542,8 @@ int viafb_suspend(void *unused)
 
 int viafb_resume(void *unused)
 {
+	struct viafb_par *viapar = viafbinfo->par;
+	void __iomem *engine = viapar->shared->vdev->engine_mmio;
 	printk(KERN_INFO "viafb_resume!\n");
 	
 	acquire_console_sem();
@@ -571,14 +570,13 @@ int viafb_resume(void *unused)
 
 	via_write_misc_reg_mask(via_read_misc_reg(), 0xFF);
 
-/*	writel(viaparinfo->saved_cur_regs[0], engine + VIA_REG_CURSOR_MODE);
-	writel(viaparinfo->saved_cur_regs[1], engine + VIA_REG_CURSOR_POS);
-	writel(viaparinfo->saved_cur_regs[2], engine + VIA_REG_CURSOR_ORG);
-	writel(viaparinfo->saved_cur_regs[3], engine + VIA_REG_CURSOR_BG);
-	writel(viaparinfo->saved_cur_regs[4], engine + VIA_REG_CURSOR_FG);
-*/
-
 	viafb_lock_crt();
+
+	/* This restores the ARGB Cursor for the XO 1.5 */
+	writel(viaparinfo->saved_cur_regs[0], engine + VIA_REG_HI_FBOFFSET);
+	writel(viaparinfo->saved_cur_regs[1], engine + VIA_REG_HI_POSSTART);
+	writel(viaparinfo->saved_cur_regs[2], engine + VIA_REG_HI_CENTEROFFSET);
+	writel(0xB6000005, engine + VIA_REG_HI_CONTROL);
 
 	viafb_init_engine(viafbinfo);
 	viafb_init_3d_engine();

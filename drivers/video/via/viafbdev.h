@@ -177,7 +177,7 @@ struct viafb_par {
 	u8 saved_crt_regs[256];
 	u8 saved_gr_regs[12];
 	u8 saved_ar_regs[14];
-	u8 saved_cur_regs[6];
+	u32 saved_cur_regs[3];
 	u32 saved_gamma_table[256];
 };
 

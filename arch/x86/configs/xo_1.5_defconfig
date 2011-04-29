@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
-# Linux kernel version: 2.6.35.9
-# Tue Mar 15 20:33:53 2011
+# Linux kernel version: 2.6.35.13
+# Sat Apr 30 00:47:08 2011
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -306,6 +306,7 @@ CONFIG_DMI=y
 # CONFIG_IOMMU_HELPER is not set
 # CONFIG_IOMMU_API is not set
 CONFIG_NR_CPUS=1
+# CONFIG_IRQ_TIME_ACCOUNTING is not set
 # CONFIG_PREEMPT_NONE is not set
 # CONFIG_PREEMPT_VOLUNTARY is not set
 CONFIG_PREEMPT=y

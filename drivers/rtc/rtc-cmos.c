@@ -850,7 +850,7 @@ static void __exit cmos_do_remove(struct device *dev)
 
 #ifdef	CONFIG_PM
 
-static int cmos_suspend(struct device *dev)
+static int cmos_suspend(struct device *dev, pm_message_t mesg)
 {
 	struct cmos_rtc	*cmos = dev_get_drvdata(dev);
 	unsigned char	tmp;
@@ -898,7 +898,7 @@ static int cmos_suspend(struct device *dev)
  */
 static inline int cmos_poweroff(struct device *dev)
 {
-	return cmos_suspend(dev);
+	return cmos_suspend(dev, PMSG_HIBERNATE);
 }
 
 static int cmos_resume(struct device *dev)
@@ -1083,7 +1083,7 @@ static void __exit cmos_pnp_remove(struct pnp_dev *pnp)
 
 static int cmos_pnp_suspend(struct pnp_dev *pnp, pm_message_t mesg)
 {
-	return cmos_suspend(&pnp->dev);
+	return cmos_suspend(&pnp->dev, mesg);
 }
 
 static int cmos_pnp_resume(struct pnp_dev *pnp)
@@ -1158,17 +1158,13 @@ static void cmos_platform_shutdown(struct platform_device *pdev)
 /* work with hotplug and coldplug */
 MODULE_ALIAS("platform:rtc_cmos");
 
-static struct dev_pm_ops cmos_pm_ops = {
-	.suspend = cmos_suspend,
-	.resume = cmos_resume,
-};
-
 static struct platform_driver cmos_platform_driver = {
 	.remove		= __exit_p(cmos_platform_remove),
 	.shutdown	= cmos_platform_shutdown,
 	.driver = {
 		.name		= (char *) driver_name,
-		.pm = &cmos_pm_ops,
+		.suspend	= cmos_suspend,
+		.resume		= cmos_resume,
 	}
 };
 

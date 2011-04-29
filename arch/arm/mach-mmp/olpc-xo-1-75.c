@@ -385,7 +385,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 static struct fb_videomode video_modes[] = {
 	/* OLPC DCON panel, 1200x900 */
 	[0] = {
-		.refresh	= 60,
+		.refresh	= 50,
 		.xres		= 1200,
 		.yres		= 900,
 		.left_margin	= 24,
@@ -451,6 +451,17 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
 
+static void olpc_xo_1_75_enable_gpuclk(void)
+{
+    struct clk * clk = NULL;
+    clk = clk_get(NULL, "GCCLK");
+//    CLOCK_VERIFY(clk);
+
+    clk_set_rate(clk, GCCLK_FREQ);
+
+    clk_enable(clk);
+}
+
 static void __init olpc_init_early(void)
 {
 	setup_olpc_ofw_mapping();
@@ -491,6 +502,8 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
+
+    olpc_xo_1_75_enable_gpuclk();
 
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);

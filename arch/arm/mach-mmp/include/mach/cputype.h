@@ -1,7 +1,9 @@
 #ifndef __ASM_MACH_CPUTYPE_H
 #define __ASM_MACH_CPUTYPE_H
 
+#include <asm/io.h>
 #include <asm/cputype.h>
+#include <mach/addr-map.h>
 
 /*
  *  CPU   Stepping   CPU_ID      CHIP_ID
@@ -49,7 +51,45 @@ static inline int cpu_is_mmp2(void)
 	return (((read_cpuid_id() >> 8) & 0xff) == 0x58);
 }
 #else
-#define cpu_is_mmp2()	(0)
+#  define __cpu_is_mmp2(id)	(0)
 #endif
+
+#define CHIP_ID         (AXI_VIRT_BASE + 0x82c00)
+#define CPU_CONF        (AXI_VIRT_BASE + 0x82c08)
+#define SOC_STEPPING    (BOOTROM_VIRT_BASE + 0x30)
+
+static inline int cpu_is_mmp2_z0(void)
+{
+    unsigned int chip_id = __raw_readl(CHIP_ID);
+    if (cpu_is_mmp2() && ((chip_id & 0x00ff0000) == 0x00f00000))
+        return 1;
+    else
+        return 0;
+}
+
+static inline int cpu_is_mmp2_z1(void)
+{
+    unsigned int chip_id = __raw_readl(CHIP_ID);
+    if (cpu_is_mmp2() && ((chip_id & 0x00ff0000) == 0x00e00000))
+        return 1;
+    else
+        return 0;
+}
+
+static inline int cpu_is_mmp2_a0(void)
+{
+    unsigned int chip_id;
+    unsigned int soc_stepping;
+
+    if (cpu_is_mmp2_z0() || cpu_is_mmp2_z1())
+        return 0;
+
+    chip_id = __raw_readl(CHIP_ID);
+    soc_stepping = __raw_readl(SOC_STEPPING);
+    if (cpu_is_mmp2() && ((chip_id & 0x00ff0000) == 0x00a00000) && (soc_stepping == 0x4130))
+        return 1;
+    else
+        return 0;
+}
 
 #endif /* __ASM_MACH_CPUTYPE_H */

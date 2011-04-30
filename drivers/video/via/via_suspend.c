@@ -529,6 +529,7 @@ int viafb_suspend(void *unused)
 	viaparinfo->saved_cur_regs[0] = readl(engine + VIA_REG_HI_FBOFFSET);
 	viaparinfo->saved_cur_regs[1] = readl(engine + VIA_REG_CURSOR_POS);
 	viaparinfo->saved_cur_regs[2] = readl(engine + VIA_REG_HI_CENTEROFFSET);
+	viaparinfo->saved_cur_regs[3] = readl(engine + VIA_REG_HI_CONTROL);
 
 	viafb_save_hqv_reg();
 	viafb_save_video_reg();
@@ -576,9 +577,15 @@ int viafb_resume(void *unused)
 	writel(viaparinfo->saved_cur_regs[0], engine + VIA_REG_HI_FBOFFSET);
 	writel(viaparinfo->saved_cur_regs[1], engine + VIA_REG_HI_POSSTART);
 	writel(viaparinfo->saved_cur_regs[2], engine + VIA_REG_HI_CENTEROFFSET);
-	writel(0xB6000005, engine + VIA_REG_HI_CONTROL);
+	writel(viaparinfo->saved_cur_regs[3], engine + VIA_REG_HI_CONTROL);
 
 	viafb_init_engine(viafbinfo);
+
+	/* We restore this Cursor register here as it was just reset
+ 	 * to 0x0 in viafb_init_engine
+ 	 */
+	writel(viaparinfo->saved_cur_regs[1], engine + VIA_REG_CURSOR_POS);
+
 	viafb_init_3d_engine();
 
 	viafb_restore_hqv_reg();

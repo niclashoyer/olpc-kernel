@@ -72,18 +72,33 @@ static int olpc_rfkill_set_block(void *data, bool blocked)
 
 bool olpc_rfkill_state;
 
-static int olpc_rfkill_set_block(void *data, bool blocked)
+static bool olpc_rfkill_pending_state;
+static struct mmc_host *rfkill_mmc_host;
+
+static void xo15_set_block_worker(struct work_struct *work)
 {
 	extern void mmc_stop_host(struct mmc_host *);
 	extern void mmc_start_host(struct mmc_host *);
-	struct sdhci_host *olpc_rfkill_host = (struct sdhci_host *)data;
 
-	if (blocked && !olpc_rfkill_state)
-		mmc_stop_host(olpc_rfkill_host->mmc);
-	else if (!blocked && olpc_rfkill_state)
-		mmc_start_host(olpc_rfkill_host->mmc);
+	if (olpc_rfkill_pending_state)
+		mmc_stop_host(rfkill_mmc_host);
+	else if (!olpc_rfkill_pending_state)
+		mmc_start_host(rfkill_mmc_host);
 
-	olpc_rfkill_state = blocked;
+	olpc_rfkill_state = olpc_rfkill_pending_state;
+}
+static DECLARE_WORK(xo15_set_block_work, xo15_set_block_worker);
+
+static int olpc_rfkill_set_block(void *data, bool blocked)
+{
+	struct sdhci_host *host = data;
+
+	if (work_pending(&xo15_set_block_work))
+		return -EAGAIN;
+
+	rfkill_mmc_host = host->mmc;
+	olpc_rfkill_pending_state = blocked;
+	schedule_work(&xo15_set_block_work);
 
 	return 0;
 }
@@ -121,6 +136,10 @@ static int olpc_rfkill_probe(struct platform_device *pdev)
 static int olpc_rfkill_remove(struct platform_device *pdev)
 {
 	struct rfkill *olpc_rfkill = platform_get_drvdata(pdev);
+
+#ifdef CONFIG_OLPC_XO_1_5
+	cancel_work_sync(&xo15_set_block_work);
+#endif
 
 	rfkill_unregister(olpc_rfkill);
 	rfkill_destroy(olpc_rfkill);

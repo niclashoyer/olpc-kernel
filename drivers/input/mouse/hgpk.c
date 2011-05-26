@@ -600,6 +600,7 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 {
 	struct ps2dev *ps2dev = &psmouse->ps2dev;
 	struct hgpk_data *priv = psmouse->private;
+	int r;
 
 	/* C-series touchpads added the recalibrate command */
 	if (psmouse->model < HGPK_MODEL_C)
@@ -619,11 +620,27 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 	psmouse_reset(psmouse);
 
 	/* send the recalibrate request */
-	if (ps2_command(ps2dev, NULL, 0xf5) ||
-	    ps2_command(ps2dev, NULL, 0xf5) ||
-	    ps2_command(ps2dev, NULL, 0xe6) ||
-	    ps2_command(ps2dev, NULL, 0xf5)) {
-		return -1;
+	r = ps2_command(ps2dev, NULL, 0xf5);
+	if (r) {
+		hgpk_err(psmouse, "Recal 0xf5 1 failed: %d\n", r);
+		return r;
+	}
+	r = ps2_command(ps2dev, NULL, 0xf5);
+	if (r) {
+		hgpk_err(psmouse, "Recal 0xf5 2 failed: %d\n", r);
+		return r;
+	}
+
+	r = ps2_command(ps2dev, NULL, 0xe6);
+	if (r) {
+		hgpk_err(psmouse, "Recal 0xe5 failed: %d\n", r);
+		return r;
+	}
+
+	r = ps2_command(ps2dev, NULL, 0xf5);
+	if (r) {
+		hgpk_err(psmouse, "Recal 0xf5 3 failed: %d\n", r);
+		return r;
 	}
 
 	/* according to ALPS, 150mS is required for recalibration */
@@ -636,8 +653,11 @@ static int hgpk_force_recalibrate(struct psmouse *psmouse)
 		return -1;
 	}
 
-	if (ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE))
-		return -1;
+	r = ps2_command(ps2dev, NULL, PSMOUSE_CMD_ENABLE);
+	if (r) {
+		hgpk_err(psmouse, "Recal enable failed: %d\n", r);
+		return r;
+	}
 
 	psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
 	if (tpdebug)

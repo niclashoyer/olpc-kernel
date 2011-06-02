@@ -80,6 +80,9 @@ static void xo15_set_block_worker(struct work_struct *work)
 	extern void mmc_stop_host(struct mmc_host *);
 	extern void mmc_start_host(struct mmc_host *);
 
+	if (olpc_rfkill_pending_state == olpc_rfkill_state)
+		return; /* nothing to do */
+
 	if (olpc_rfkill_pending_state)
 		mmc_stop_host(rfkill_mmc_host);
 	else if (!olpc_rfkill_pending_state)

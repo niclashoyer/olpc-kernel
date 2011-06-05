@@ -1,0 +1,327 @@
+/*
+ * arch/arm/mach-mmp/olpc-xo-1-75.c
+ *
+ * OLPC XO-1.75 board setup.
+ *
+ * This file is licensed under the terms of the GNU General Public
+ * License version 2.  This program is licensed "as is" without any
+ * warranty of any kind, whether express or implied.
+ */
+
+#include <linux/init.h>
+#include <linux/kernel.h>
+#include <linux/delay.h>
+#include <linux/platform_device.h>
+#include <linux/input/eeti_ts.h>
+#include <linux/io.h>
+#include <linux/gpio.h>
+#include <linux/i2c-gpio.h>
+#include <linux/olpc-ec-1-75.h>
+#include <linux/dma-mapping.h>
+#include <asm/mach-types.h>
+#include <asm/mach/arch.h>
+#include <mach/addr-map.h>
+#include <mach/mfp-mmp2.h>
+#include <mach/mmp2.h>
+#include <mach/irqs.h>
+#include <media/mmp-camera.h>
+#include <video/pxa168fb.h>
+#include <plat/sdhci.h>
+#include <linux/mmc/sdhci.h>
+#include "common.h"
+
+/* EC command handling ******************************************************/
+static DEFINE_MUTEX(ec_cmd_ptr_mutex);
+static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
+static void *ec_cmd_cookie;
+
+void olpc_xo_1_75_ec_cmd_handler_set(int (*fn)(void *cookie, u8 *cmd,
+					       u8 *resp, int resp_len),
+				     void *cookie)
+{
+	mutex_lock(&ec_cmd_ptr_mutex);
+	ec_cmd_ptr = fn;
+	ec_cmd_cookie = cookie;
+	mutex_unlock(&ec_cmd_ptr_mutex);
+}
+
+void olpc_xo_1_75_ec_cmd_handler_clear(void)
+{
+	mutex_lock(&ec_cmd_ptr_mutex);
+	ec_cmd_ptr = NULL;
+	ec_cmd_cookie = NULL;
+	mutex_unlock(&ec_cmd_ptr_mutex);
+}
+
+int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
+{
+	int ret;
+
+	mutex_lock(&ec_cmd_ptr_mutex);
+
+	ret = -EOPNOTSUPP;
+	if (ec_cmd_ptr != NULL)
+		ret = ec_cmd_ptr(ec_cmd_cookie, cmd, resp, resp_len);
+
+	mutex_unlock(&ec_cmd_ptr_mutex);
+
+	return ret;
+}
+
+
+/* platform devices *********************************************************/
+
+static struct resource olpc_xo_1_75_ec_resources[] = {
+	{
+		.start	= APB_PHYS_BASE + 0x037000,
+		.end	= APB_PHYS_BASE + 0x037fff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+		.start	= IRQ_MMP2_SSP3,
+		.end	= IRQ_MMP2_SSP3,
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+static struct olpc_ec_1_75_platform_data olpc_xo_1_75_ec_platform_data = {
+	.gpio_ack	= 125,
+	.gpio_cmd	= 155,
+};
+
+static struct platform_device olpc_xo_1_75_ec = {
+	.name		= "olpc-ec-1.75",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_ec_resources),
+	.resource	= olpc_xo_1_75_ec_resources,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_ec_platform_data,
+	},
+};
+
+static struct resource olpc_xo_1_75_ehci_resources[] = {
+	{
+		.start	= AXI_PHYS_BASE + 0x08000,
+		.end	= AXI_PHYS_BASE + 0x08fff,
+		.flags	= IORESOURCE_MEM,
+		.name	= "u2o",
+	}, {
+		.start  = IRQ_MMP2_USB_OTG,
+		.end    = IRQ_MMP2_USB_OTG,
+		.flags  = IORESOURCE_IRQ,
+	},
+};
+
+static struct platform_device olpc_xo_1_75_ehci = {
+	.name		= "pxau2o-ehci",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_ehci_resources),
+	.resource	= olpc_xo_1_75_ehci_resources,
+	.dev		= {
+		.dma_mask		= &olpc_xo_1_75_ehci.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+	},
+};
+
+static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
+	[0] = {
+		.type	= "lis3lv02d",
+		.addr 	= 0x1d,
+	},
+};
+
+/*
+ * The camera.
+ *
+ * Should anybody ever be interested, there is a second camera controller
+ * at 0xd420a800, IRQ 30 (decimal).
+ */
+static struct resource olpc_xo_1_75_camera_resources[] = {
+	{
+		.start	= 0xd420a000,	/* CCIC iomem */
+		.end	= 0xd420a800 - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "mmp-camera"
+	},
+	{
+		.start	= 0xd4282800,	/* Power/clock iomem */
+		.end	= 0xd4282800 + PAGE_SIZE - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "mmp-camera-pwr"
+	},
+	{
+		.start	= 42,
+		.end	= 42,
+		.flags	= IORESOURCE_IRQ,
+	}
+};
+
+/*
+ * The camera communicates with the sensor using the i2c-over-gpio
+ * module.  Here's how we tell that module where its lines are.
+ */
+static struct i2c_gpio_platform_data olpc_xo_1_75_cam_i2c_data = {
+	.sda_pin	= 109,
+	.scl_pin	= 108,
+	.timeout	=  HZ,
+};
+
+static struct platform_device olpc_xo_1_75_cam_i2c = {
+	.name		= "i2c-gpio",
+	.id		= 0,
+	.dev = {
+		.platform_data = &olpc_xo_1_75_cam_i2c_data
+	}
+};
+
+static struct mmp_camera_platform_data olpc_xo_1_75_camera_data = {
+	.sensor_power_gpio	= 150,
+	.sensor_reset_gpio	=  73,
+	.i2c_device		= &olpc_xo_1_75_cam_i2c
+};
+
+static struct platform_device olpc_xo_1_75_camera = {
+	.name		= "mmp-camera",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_camera_resources),
+	.resource	= olpc_xo_1_75_camera_resources,
+	.dev		= {
+		.dma_mask	= &olpc_xo_1_75_ehci.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+		.platform_data	= &olpc_xo_1_75_camera_data
+	}
+};
+
+/* SD/SDIO */
+static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
+	.max_speed	= 50000000,
+	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
+	.flags		= 0,
+	.clk_delay_cycles = 31,
+};
+
+static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
+	.max_speed	= 50000000,
+	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
+	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
+	.clk_delay_cycles = 31,
+};
+
+static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
+	.max_speed	= 50000000,
+	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
+	.flags		= 0,
+	.clk_delay_cycles = 31,
+};
+
+/* Video */
+static struct fb_videomode video_modes[] = {
+	/* OLPC DCON panel, 1200x900 */
+	[0] = {
+		.refresh	= 60,
+		.xres		= 1200,
+		.yres		= 900,
+		.left_margin	= 24,
+		.right_margin	= 26,
+		.upper_margin	= 5,
+		.lower_margin	= 4,
+		.hsync_len	= 6,
+		.vsync_len	= 3,
+		.sync		= 0,
+	},
+};
+
+static struct pxa168fb_mach_info olpc_dcon_panel = {
+	.id		= "OLPC DCON panel",
+	.num_modes	= ARRAY_SIZE(video_modes),
+	.modes		= video_modes,
+	.pix_fmt	= PIX_FMT_RGB565,
+	.dumb_mode	= PIN_MODE_DUMB_18_GPIO,
+	.panel_rbswap	= 1,
+	.active		= 1,
+};
+
+static struct eeti_ts_platform_data eeti_ts_pdata = {
+        .irq_active_high = 1,
+};
+
+static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
+	[0] = {
+		.type   = "eeti_ts",
+		.addr   = 0x0a,
+		.irq    = gpio_to_irq(99),
+		.platform_data = &eeti_ts_pdata,
+	},
+};
+
+static struct i2c_board_info olpc_xo_1_75_twsi2_info[] = {
+	[0] = {
+		.type	= "rtc_idt1338",
+		.addr 	= 0x68,
+	},
+};
+
+void olpc_xo_1_75_poweroff(void)
+{
+	u8 ec_cmd[8] = {0};
+	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_OFF;
+
+	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+}
+
+void olpc_xo_1_75_restart(char mode, const char *cmd)
+{
+	u8 ec_cmd[8] = {0};
+	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_CYCLE;
+
+	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+}
+
+static void __init olpc_xo_1_75_init(void)
+{
+	pm_power_off = olpc_xo_1_75_poweroff;
+	arm_pm_restart = olpc_xo_1_75_restart;
+
+	/* on-chip devices */
+	mmp2_add_uart(1);
+	mmp2_add_uart(3);
+	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
+	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
+	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
+	platform_device_register(&olpc_xo_1_75_ec);
+
+	platform_device_register(&olpc_xo_1_75_ehci);
+	platform_device_register(&olpc_xo_1_75_cam_i2c);
+	platform_device_register(&olpc_xo_1_75_camera);
+
+	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
+
+	gpio_request(35, "ext_sd power");
+	gpio_direction_output(35, 1);
+	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_1_75_ext_sd, sizeof(olpc_xo_1_75_ext_sd));
+
+	gpio_request(34, "wlan power");
+	gpio_direction_output(34, 1);
+	gpio_request(57, "wlan pwrdown");
+	gpio_direction_output(57, 1);
+	gpio_request(58, "wlan reset");
+	gpio_direction_output(58, 1);
+
+	/* Strobe the WLAN reset.  Spec requires >500us low. */
+	gpio_set_value(58, 0);
+	mdelay(1);
+	gpio_set_value(58, 1);
+	pxa_register_device(&mmp2_device_sdh1, &olpc_xo_1_75_wlan, sizeof(olpc_xo_1_75_wlan));
+
+	gpio_request(33, "int_usd power");
+	gpio_direction_output(33, 1);
+	pxa_register_device(&mmp2_device_sdh2, &olpc_xo_1_75_int_usd, sizeof(olpc_xo_1_75_int_usd));
+}
+
+MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
+	/* Maintainer: Lennert Buytenhek <buytenh@wantstofly.org> */
+	.boot_params	= 0x00000100,
+	.init_machine	= olpc_xo_1_75_init,
+	.map_io		= mmp_map_io,
+	.init_irq	= mmp2_init_irq,
+	.timer		= &mmp2_timer,
+MACHINE_END

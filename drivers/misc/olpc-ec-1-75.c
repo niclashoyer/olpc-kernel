@@ -1,0 +1,617 @@
+/*
+ * Driver for the OLPC XO-1.75 Embedded Controller.
+ *
+ * Copyright (C) 2010 One Laptop Per Child Foundation.
+ *
+ * Licensed under the GPL v2 or later.
+ */
+
+#include <linux/delay.h>
+#include <linux/io.h>
+#include <linux/gpio.h>
+#include <linux/interrupt.h>
+#include <linux/irq.h>
+#include <linux/slab.h>
+#include <linux/platform_device.h>
+#include <linux/serio.h>
+#include <linux/ctype.h>
+#include <linux/olpc-ec-1-75.h>
+#include <linux/pxa2xx_ssp.h>
+#include <linux/sched.h>
+
+#include <mach/olpc-xo-1-75.h>
+#include <asm/errno.h>
+
+#define CHAN_SWITCH		1
+#define CHAN_CMD_RESP		2
+#define CHAN_KEYBOARD		3
+#define CHAN_TOUCHPAD		4
+#define CHAN_EVENT		5
+#define CHAN_DEBUG		6
+
+#define EC_CMD_LEN		8
+#define EC_MAX_RESP_LEN		8
+
+#define LOG_BUF_SIZE		127
+
+#define CMD_STATE_IDLE			0
+#define CMD_STATE_WAITING_FOR_SWITCH	1
+#define CMD_STATE_CMD_IN_TX_FIFO	2
+#define CMD_STATE_CMD_SENT		3
+#define CMD_STATE_RESP_RECEIVED		4
+
+struct olpc_ec_1_75 {
+	void __iomem *base;
+	int irq;
+
+	/*
+	 * GPIOs for ACK and CMD signals.
+	 */
+	int gpio_ack;
+	int gpio_cmd;
+
+	/*
+	 * Receive state machine state.
+	 */
+	int channel;
+	int pkts_to_ignore;
+
+	/*
+	 * Command handling related state.
+	 */
+	struct mutex cmd_mutex;
+	int cmd_state;
+	wait_queue_head_t cmd_state_change_wait;
+	u8 cmd[EC_CMD_LEN];
+	int expected_resp_len;
+	u8 resp[EC_MAX_RESP_LEN];
+	int resp_len;
+
+	/*
+	 * Keyboard handling.
+	 */
+	struct mutex kb_mutex;
+	struct serio *kb_serio;
+	u8 kb_tx_queue[16];
+	int kb_tx_bytes;
+	struct work_struct kb_tx_work;
+
+	/*
+	 * Touchpad handling.
+	 */
+	struct mutex pad_mutex;
+	struct serio *pad_serio;
+	u8 pad_tx_queue[16];
+	int pad_tx_bytes;
+	struct work_struct pad_tx_work;
+
+	/*
+	 * Debug handling.
+	 */
+	char logbuf[LOG_BUF_SIZE + 1];
+	int logbuf_len;
+};
+
+
+static void olpc_ec_1_75_flush_logbuf(struct olpc_ec_1_75 *ec)
+{
+	ec->logbuf[ec->logbuf_len] = 0;
+	ec->logbuf_len = 0;
+
+	printk(KERN_DEBUG "olpc-ec-1.75: got debug string [%s]\n", ec->logbuf);
+}
+
+static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
+{
+	gpio_set_value(ec->gpio_ack, 1);
+	udelay(1);
+	gpio_set_value(ec->gpio_ack, 0);
+}
+
+static int
+olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
+{
+	int i;
+
+	if (ec->pkts_to_ignore) {
+		ec->pkts_to_ignore--;
+		if (ec->pkts_to_ignore == 0) {
+			olpc_ec_1_75_strobe_ack(ec);
+			ec->cmd_state = CMD_STATE_CMD_SENT;
+			wake_up(&ec->cmd_state_change_wait);
+		}
+		return 0;
+	}
+
+	switch (channel) {
+	case CHAN_SWITCH:
+		if (ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) {
+			for (i = 0; i < EC_CMD_LEN; i++)
+				writel(ec->cmd[i], ec->base + SSDR);
+		} else {
+			printk(KERN_ERR "olpc-ec-1.75: SWITCH packet "
+					"received but no command pending\n");
+
+			/*
+			 * Queue a dummy echo command.
+			 */
+			writel(0x52, ec->base + SSDR);
+			for (i = 1; i < EC_CMD_LEN; i++)
+				writel(0, ec->base + SSDR);
+		}
+		gpio_set_value(ec->gpio_cmd, 0);
+		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
+		ec->pkts_to_ignore = 4;
+		break;
+
+	case CHAN_CMD_RESP:
+		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
+			if (ec->resp_len < sizeof(ec->resp))
+				ec->resp[ec->resp_len++] = byte;
+
+			if (ec->resp_len == ec->expected_resp_len) {
+				ec->cmd_state = CMD_STATE_RESP_RECEIVED;
+				wake_up(&ec->cmd_state_change_wait);
+			}
+		}
+		break;
+
+	case CHAN_KEYBOARD:
+		serio_interrupt(ec->kb_serio, byte, 0);
+		break;
+
+	case CHAN_TOUCHPAD:
+		serio_interrupt(ec->pad_serio, byte, 0);
+		break;
+
+	case CHAN_EVENT:
+		printk(KERN_INFO "olpc-ec-1.75: got event %.2x\n", byte);
+		break;
+
+	case CHAN_DEBUG:
+		if (byte == '\n') {
+			olpc_ec_1_75_flush_logbuf(ec);
+		} else if (isprint(byte)) {
+			ec->logbuf[ec->logbuf_len++] = byte;
+			if (ec->logbuf_len == LOG_BUF_SIZE)
+				olpc_ec_1_75_flush_logbuf(ec);
+		}
+		break;
+
+	default:
+		printk(KERN_WARNING "olpc-ec-1.75: got byte for unknown "
+				    "channel: %d, %.2x\n", channel, byte);
+		break;
+	}
+
+	return 1;
+}
+
+static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
+{
+	struct olpc_ec_1_75 *ec = dev_id;
+	u32 sssr;
+
+	sssr = readl(ec->base + SSSR);
+
+	if (sssr & SSSR_TUR) {
+		printk(KERN_WARNING "olpc-ec-1.75: SSP reports TX underrun\n");
+		writel(SSSR_TUR, ec->base + SSSR);
+	}
+
+	if (sssr & SSSR_ROR) {
+		printk(KERN_WARNING "olpc-ec-1.75: SSP reports RX overrun\n");
+		writel(SSSR_ROR, ec->base + SSSR);
+	}
+
+	if (!(sssr & SSSR_RNE)) {
+		printk(KERN_WARNING "olpc-ec-1.75: received interrupt "
+				    "without data waiting\n");
+		return IRQ_NONE;
+	}
+
+	do {
+		u8 byte;
+
+		byte = readl(ec->base + SSDR);
+
+		if (ec->channel == -1) {
+			ec->channel = byte;
+		} else {
+			int ret;
+
+			ret = olpc_ec_1_75_received_pkt(ec, ec->channel, byte);
+			ec->channel = -1;
+
+			if (ret) {
+				/*
+				 * These bytes will be clocked out of the
+				 * TX FIFO when the next packet is received.
+				 */
+				writel(0, ec->base + SSDR);
+				writel(0, ec->base + SSDR);
+
+				olpc_ec_1_75_strobe_ack(ec);
+			}
+		}
+	} while (readl(ec->base + SSSR) & SSSR_RNE);
+
+	return IRQ_HANDLED;
+}
+
+static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
+{
+	gpio_direction_output(ec->gpio_ack, 0);
+	gpio_direction_output(ec->gpio_cmd, 0);
+
+	writel(0x00000007, APB_VIRT_BASE + 0x015058);
+	writel(0x00000003, APB_VIRT_BASE + 0x015058);
+
+	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
+	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+
+	while (readl(ec->base + SSSR) & SSSR_RNE) {
+		u8 c;
+
+		c = readl(ec->base + SSDR);
+		printk(KERN_INFO "olpc-ec-1.75: got junk byte %.8x\n", c);
+	}
+
+	/*
+	 * These bytes will be clocked out of the TX FIFO when the
+	 * first packet is received.
+	 */
+	writel(0, ec->base + SSDR);
+	writel(0, ec->base + SSDR);
+
+	/*
+	 * ACK the EC in case it is waiting for an ACK for something
+	 * it sent us while we were still setting up.
+	 */
+	olpc_ec_1_75_strobe_ack(ec);
+}
+
+static int
+olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
+{
+	struct olpc_ec_1_75 *ec = cookie;
+	int ret;
+
+	if (resp_len > sizeof(ec->resp))
+		return -EOVERFLOW;
+
+	mutex_lock(&ec->cmd_mutex);
+
+	if (ec->cmd_state != CMD_STATE_IDLE) {
+		if (printk_ratelimit())
+			printk(KERN_ERR "olpc-ec-1.75: failing command "
+					"because of prior EC protocol error\n");
+		mutex_unlock(&ec->cmd_mutex);
+		return -EIO;
+	}
+
+	ec->cmd_state = CMD_STATE_WAITING_FOR_SWITCH;
+	memcpy(ec->cmd, cmd, EC_CMD_LEN);
+	ec->expected_resp_len = resp_len;
+	ec->resp_len = 0;
+
+	gpio_set_value(ec->gpio_cmd, 1);
+
+	wait_event_timeout(ec->cmd_state_change_wait,
+			   ec->cmd_state >= CMD_STATE_CMD_SENT,
+			   msecs_to_jiffies(10000));
+
+	if (ec->cmd_state < CMD_STATE_CMD_SENT) {
+		printk(KERN_ERR "olpc-ec-1.75: EC protocol error: %s\n",
+			(ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) ?
+				"timeout waiting for SWITCH" :
+			(ec->cmd_state == CMD_STATE_CMD_IN_TX_FIFO) ?
+				"timeout waiting for command to transmit" :
+				"unknown error");
+		mutex_unlock(&ec->cmd_mutex);
+		return -EIO;
+	}
+
+	if (resp_len)
+		wait_event_timeout(ec->cmd_state_change_wait,
+				   ec->cmd_state == CMD_STATE_RESP_RECEIVED,
+				   msecs_to_jiffies(10000));
+
+	ret = 0;
+	if (resp_len && ec->cmd_state < CMD_STATE_RESP_RECEIVED) {
+		printk(KERN_INFO "olpc-ec-1.75: command 0x%.2x returned "
+				 "fewer bytes (%d) than expected (%d)\n",
+				 cmd[0], ec->resp_len, resp_len);
+		ret = -ETIMEDOUT;
+	}
+
+	if (ec->resp_len) {
+		ret = ec->resp_len;
+		memcpy(resp, ec->resp, ret);
+	}
+
+	ec->cmd_state = CMD_STATE_IDLE;
+
+	mutex_unlock(&ec->cmd_mutex);
+
+	return ret;
+}
+
+static void olpc_ec_1_75_kb_tx(struct work_struct *work)
+{
+	struct olpc_ec_1_75 *ec;
+
+	ec = container_of(work, struct olpc_ec_1_75, kb_tx_work);
+
+	mutex_lock(&ec->kb_mutex);
+
+	while (ec->kb_tx_bytes) {
+		u8 cmd[8];
+		int tosend;
+
+		tosend = ec->kb_tx_bytes;
+		if (tosend > 5)
+			tosend = 5;
+
+		cmd[0] = 0x46;
+		cmd[1] = tosend;
+		cmd[2] = 0;
+		cmd[3] = ec->kb_tx_queue[0];
+		cmd[4] = ec->kb_tx_queue[1];
+		cmd[5] = ec->kb_tx_queue[2];
+		cmd[6] = ec->kb_tx_queue[3];
+		cmd[7] = ec->kb_tx_queue[4];
+
+		olpc_xo_1_75_ec_cmd(cmd, NULL, 0);
+
+		ec->kb_tx_bytes -= tosend;
+		memmove(ec->kb_tx_queue, ec->kb_tx_queue + tosend,
+			ec->kb_tx_bytes);
+	}
+
+	mutex_unlock(&ec->kb_mutex);
+}
+
+static int olpc_ec_1_75_kb_write(struct serio *serio, unsigned char c)
+{
+	struct olpc_ec_1_75 *ec = serio->port_data;
+	int ret = 0;
+
+	mutex_lock(&ec->kb_mutex);
+
+	if (ec->kb_tx_bytes < sizeof(ec->kb_tx_queue)) {
+		ec->kb_tx_queue[ec->kb_tx_bytes] = c;
+		ec->kb_tx_bytes++;
+
+		schedule_work(&ec->kb_tx_work);
+	} else {
+		ret = -EAGAIN;
+	}
+
+	mutex_unlock(&ec->kb_mutex);
+
+	return ret;
+}
+
+static void olpc_ec_1_75_pad_tx(struct work_struct *work)
+{
+	struct olpc_ec_1_75 *ec;
+
+	ec = container_of(work, struct olpc_ec_1_75, pad_tx_work);
+
+	mutex_lock(&ec->pad_mutex);
+
+	while (ec->pad_tx_bytes) {
+		u8 cmd[8];
+		int tosend;
+
+		tosend = ec->pad_tx_bytes;
+		if (tosend > 5)
+			tosend = 5;
+
+		cmd[0] = 0x47;
+		cmd[1] = tosend;
+		cmd[2] = 0;
+		cmd[3] = ec->pad_tx_queue[0];
+		cmd[4] = ec->pad_tx_queue[1];
+		cmd[5] = ec->pad_tx_queue[2];
+		cmd[6] = ec->pad_tx_queue[3];
+		cmd[7] = ec->pad_tx_queue[4];
+
+		olpc_xo_1_75_ec_cmd(cmd, NULL, 0);
+
+		ec->pad_tx_bytes -= tosend;
+		memmove(ec->pad_tx_queue, ec->pad_tx_queue + tosend,
+			ec->pad_tx_bytes);
+	}
+
+	mutex_unlock(&ec->pad_mutex);
+}
+
+static int olpc_ec_1_75_pad_write(struct serio *serio, unsigned char c)
+{
+	struct olpc_ec_1_75 *ec = serio->port_data;
+	int ret = 0;
+
+	mutex_lock(&ec->pad_mutex);
+
+	if (ec->pad_tx_bytes < sizeof(ec->pad_tx_queue)) {
+		ec->pad_tx_queue[ec->pad_tx_bytes] = c;
+		ec->pad_tx_bytes++;
+
+		schedule_work(&ec->pad_tx_work);
+	} else {
+		ret = -EAGAIN;
+	}
+
+	mutex_unlock(&ec->pad_mutex);
+
+	return ret;
+}
+
+static int olpc_ec_1_75_probe(struct platform_device *pdev)
+{
+	struct olpc_ec_1_75_platform_data *pd;
+	struct resource *mem;
+	struct resource *irq;
+	struct olpc_ec_1_75 *ec;
+	int ret;
+
+	printk(KERN_INFO "OLPC XO-1.75 Embedded Controller driver probed\n");
+
+	pd = pdev->dev.platform_data;
+	mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+	if (pd == NULL || mem == NULL || irq == NULL) {
+		ret = -EINVAL;
+		goto out;
+	}
+
+	ec = kzalloc(sizeof(*ec), GFP_KERNEL);
+	if (ec == NULL) {
+		ret = -ENOMEM;
+		goto out;
+	}
+
+	ec->base = ioremap(mem->start, mem->end - mem->start + 1);
+	if (ec->base == NULL) {
+		ret = -ENOMEM;
+		goto out_free;
+	}
+
+	ec->irq = irq->start;
+
+	ec->gpio_ack = pd->gpio_ack;
+	ec->gpio_cmd = pd->gpio_cmd;
+
+	ec->channel = -1;
+	ec->pkts_to_ignore = 0;
+
+	mutex_init(&ec->cmd_mutex);
+	ec->cmd_state = CMD_STATE_IDLE;
+	init_waitqueue_head(&ec->cmd_state_change_wait);
+
+	mutex_init(&ec->kb_mutex);
+	ec->kb_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);	// @@@
+	ec->kb_serio->port_data = ec;
+	strcpy(ec->kb_serio->name, "ec keyboard");
+	strcpy(ec->kb_serio->phys, "ec keyboard (phys)");
+//	ec->kb_serio->write = olpc_ec_1_75_kb_write;
+	ec->kb_serio->id.type = SERIO_8042_XL;
+	ec->kb_serio->dev.parent = &pdev->dev;
+	serio_register_port(ec->kb_serio);
+	ec->kb_tx_bytes = 0;
+	INIT_WORK(&ec->kb_tx_work, olpc_ec_1_75_kb_tx);
+
+	mutex_init(&ec->pad_mutex);
+	ec->pad_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);	// @@@
+	ec->pad_serio->port_data = ec;
+	strcpy(ec->pad_serio->name, "ec touchpad");
+	strcpy(ec->pad_serio->phys, "ec touchpad (phys)");
+	ec->pad_serio->write = olpc_ec_1_75_pad_write;
+	ec->pad_serio->id.type = SERIO_PS_PSTHRU;
+	ec->pad_serio->dev.parent = &pdev->dev;
+	serio_register_port(ec->pad_serio);
+	ec->pad_tx_bytes = 0;
+	INIT_WORK(&ec->pad_tx_work, olpc_ec_1_75_pad_tx);
+
+	ec->logbuf_len = 0;
+
+
+	ret = gpio_request(ec->gpio_ack, "olpc-ec-1.75 ACK");
+	if (ret < 0) {
+		ret = -EBUSY;
+		goto out_serio;
+	}
+
+	ret = gpio_request(ec->gpio_cmd, "olpc-ec-1.75 CMD");
+	if (ret < 0) {
+		ret = -EBUSY;
+		goto out_gpio_ack;
+	}
+
+	olpc_ec_1_75_init_regs(ec);
+
+	ret = request_irq(ec->irq, olpc_ec_1_75_irq, 0, "olpc-ec-1.75", ec);
+	if (ret) {
+		printk(KERN_CRIT "olpc-ec-1.75: error requesting irq\n");
+		ret = -EBUSY;
+		goto out_gpio_cmd;
+	}
+
+	platform_set_drvdata(pdev, ec);
+
+	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
+
+	return 0;
+
+
+out_gpio_cmd:
+	gpio_free(ec->gpio_cmd);
+
+out_gpio_ack:
+	gpio_free(ec->gpio_ack);
+
+out_serio:
+	serio_unregister_port(ec->pad_serio);
+	mutex_destroy(&ec->pad_mutex);
+	serio_unregister_port(ec->kb_serio);
+	mutex_destroy(&ec->kb_mutex);
+	mutex_destroy(&ec->cmd_mutex);
+	iounmap(ec->base);
+
+out_free:
+	kfree(ec);
+
+out:
+	return ret;
+}
+
+static int olpc_ec_1_75_remove(struct platform_device *pdev)
+{
+	struct olpc_ec_1_75 *ec;
+
+	olpc_xo_1_75_ec_cmd_handler_clear();
+
+	ec = platform_get_drvdata(pdev);
+	platform_set_drvdata(pdev, NULL);
+
+	free_irq(ec->irq, ec);
+	gpio_free(ec->gpio_cmd);
+	gpio_free(ec->gpio_ack);
+	serio_unregister_port(ec->pad_serio);
+	mutex_destroy(&ec->pad_mutex);
+	serio_unregister_port(ec->kb_serio);
+	mutex_destroy(&ec->kb_mutex);
+	mutex_destroy(&ec->cmd_mutex);
+	iounmap(ec->base);
+	kfree(ec);
+
+	return 0;
+}
+
+static struct platform_driver olpc_ec_1_75_driver = {
+	.probe		= olpc_ec_1_75_probe,
+	.remove		= olpc_ec_1_75_remove,
+	.driver = {
+		.name	= "olpc-ec-1.75",
+		.owner	= THIS_MODULE,
+	},
+};
+
+static int __init olpc_ec_1_75_init_module(void)
+{
+	return platform_driver_register(&olpc_ec_1_75_driver);
+}
+module_init(olpc_ec_1_75_init_module);
+
+static void __exit olpc_ec_1_75_cleanup_module(void)
+{
+	return platform_driver_unregister(&olpc_ec_1_75_driver);
+}
+module_exit(olpc_ec_1_75_cleanup_module);
+
+MODULE_AUTHOR("Lennert Buytenhek <buytenh@wantstofly.org>");
+MODULE_LICENSE("GPL");

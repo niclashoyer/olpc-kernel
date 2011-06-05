@@ -14,6 +14,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/io.h>
+#include <linux/delay.h>
 
 #include <asm/hardware/cache-tauros2.h>
 
@@ -173,6 +174,8 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxa.3", "PXA-SDHCLK"),
 };
 
+int u2o_phy_init(u32 base);
+
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -183,6 +186,16 @@ static int __init mmp2_init(void)
 		mfp_init_addr(mmp2_addr_map);
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
+
+		/*
+		 * Enable USB AXI clock.
+		 */
+		writel(1, AXI_VIRT_BASE + 0x8285c);
+		udelay(1);
+		writel(9, AXI_VIRT_BASE + 0x8285c);
+		udelay(1);
+
+		u2o_phy_init(AXI_VIRT_BASE + 0x07000);
 	}
 
 	return 0;

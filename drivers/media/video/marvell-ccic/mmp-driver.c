@@ -18,6 +18,7 @@
 #include <linux/slab.h>
 #include <linux/videodev2.h>
 #include <media/v4l2-device.h>
+#include <media/v4l2-chip-ident.h>
 #include <media/mmp-camera.h>
 #include <linux/device.h>
 #include <linux/platform_device.h>
@@ -98,7 +99,7 @@ static struct mmp_camera *mmpcam_find_device(struct platform_device *pdev)
  */
 #define CPU_SUBSYS_PMU_BASE	0xd4282800
 #define REG_CCIC_DCGCR		0x28	/* CCIC dyn clock gate ctrl reg */
-#define REG_CCIC_CRCR		0x50	/* CCIC clk reset ctrl reg 	*/
+#define REG_CCIC_CRCR		0x50	/* CCIC clk reset ctrl reg	*/
 
 /*
  * Power control.
@@ -166,18 +167,18 @@ static int mmpcam_probe(struct platform_device *pdev)
 	struct mmp_camera_platform_data *pdata;
 	int ret;
 
-	cam = kzalloc (sizeof (*cam), GFP_KERNEL);
+	cam = kzalloc(sizeof(*cam), GFP_KERNEL);
 	if (cam == NULL)
 		return -ENOMEM;
 	cam->pdev = pdev;
 	INIT_LIST_HEAD(&cam->devlist);
 
 	mcam = &cam->mcam;
-	mcam->platform = MHP_Armada610;
 	mcam->plat_power_up = mmpcam_power_up;
 	mcam->plat_power_down = mmpcam_power_down;
 	mcam->dev = &pdev->dev;
 	mcam->use_smbus = 0;
+	mcam->chip_id = V4L2_IDENT_ARMADA610;
 	spin_lock_init(&mcam->dev_lock);
 	/*
 	 * Get our I/O memory.
@@ -232,7 +233,7 @@ static int mmpcam_probe(struct platform_device *pdev)
 	}
 	gpio_direction_output(pdata->sensor_power_gpio, 0);
 	ret = gpio_request(pdata->sensor_reset_gpio, "cam-reset");
-	if (ret){
+	if (ret) {
 		dev_err(&pdev->dev, "Can't get sensor reset gpio %d",
 				pdata->sensor_reset_gpio);
 		goto out_gpio;

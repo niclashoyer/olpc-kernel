@@ -27,14 +27,6 @@ enum mcam_state {
 #define MAX_DMA_BUFS 3
 
 /*
- * Which platform are we running on?
- */
-enum mcam_host_plat {
-	MHP_Cafe,	/* OLPC XO 1 w/Cafe controller */
-	MHP_Armada610,	/* Armada 610 processor (XO 1.75) */
-};
-
-/*
  * A description of one of our devices.
  * Locking: controlled by s_mutex.  Certain fields, however, require
  *          the dev_lock spinlock; they are marked as such by comments.
@@ -49,9 +41,10 @@ struct mcam_camera {
 	unsigned char __iomem *regs;
 	spinlock_t dev_lock;
 	struct device *dev; /* For messages, dma alloc */
-	enum mcam_host_plat platform;
+	unsigned int chip_id;
 	short int clock_speed;	/* Sensor clock speed, default 30 */
 	short int use_smbus;	/* SMBUS or straight I2c? */
+
 	/*
 	 * Callbacks from the core to the platform code.
 	 */

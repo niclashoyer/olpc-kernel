@@ -14,7 +14,7 @@ config VIDEO_MMP_CAMERA
 	select I2C_GPIO
 	---help---
 	  This is a Video4Linux2 driver for the integrated camera
-	  controller found on Marvell Armada 610 application 
-	  processors (and likely beyond).  This is the controller found 
+	  controller found on Marvell Armada 610 application
+	  processors (and likely beyond).  This is the controller found
 	  in OLPC XO 1.75 systems.
 

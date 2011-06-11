@@ -202,7 +202,7 @@ static void mcam_ctlr_dma(struct mcam_camera *cam)
 		mcam_reg_clear_bit(cam, REG_CTRL1, C1_TWOBUFS);
 	} else
 		mcam_reg_set_bit(cam, REG_CTRL1, C1_TWOBUFS);
-	if (cam->platform == MHP_Cafe)
+	if (cam->chip_id == V4L2_IDENT_CAFE)
 		mcam_reg_write(cam, REG_UBAR, 0); /* 32 bits only */
 }
 
@@ -1292,7 +1292,7 @@ static int mcam_vidioc_g_chip_ident(struct file *file, void *priv,
 	chip->ident = V4L2_IDENT_NONE;
 	chip->revision = 0;
 	if (v4l2_chip_match_host(&chip->match)) {
-		chip->ident = V4L2_IDENT_CAFE;  /* FIXME */
+		chip->ident = cam->chip_id;
 		return 0;
 	}
 	return sensor_call(cam, core, g_chip_ident, chip);
@@ -1589,7 +1589,6 @@ int mccic_register(struct mcam_camera *cam)
 	cam->sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
 			cam->i2c_adapter, &ov7670_info, NULL);
 	if (cam->sensor == NULL) {
-		printk(KERN_ERR "Sensor setup fail\n");
 		ret = -ENODEV;
 		goto out_unregister;
 	}

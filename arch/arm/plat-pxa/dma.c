@@ -341,6 +341,9 @@ static irqreturn_t dma_irq_handler(int irq, void *dev_id)
 	int i, dint = DINT;
 	struct dma_channel *channel;
 
+	if (!dint)
+		return IRQ_NONE;
+
 	while (dint) {
 		i = __ffs(dint);
 		dint &= (dint - 1);
@@ -378,7 +381,8 @@ int __init pxa_init_dma(int irq, int num_ch)
 		spin_lock_init(&dma_channels[i].lock);
 	}
 
-	ret = request_irq(irq, dma_irq_handler, IRQF_DISABLED, "DMA", NULL);
+	ret = request_irq(irq, dma_irq_handler,
+			  IRQF_DISABLED | IRQF_SHARED, "DMA", pxa_init_dma);
 	if (ret) {
 		printk (KERN_CRIT "Wow!  Can't register IRQ for DMA\n");
 		kfree(dma_channels);

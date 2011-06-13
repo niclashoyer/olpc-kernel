@@ -1,0 +1,481 @@
+/*
+ * sound/soc/mmp/mmp2-pcm.c
+ *
+ * This file is licensed under the terms of the GNU General Public
+ * License version 2.  This program is licensed "as is" without any
+ * warranty of any kind, whether express or implied.
+ */
+
+#include <linux/dma-mapping.h>
+#include <linux/slab.h>
+#include <sound/soc.h>
+#include <sound/pcm.h>
+#include <sound/pcm_params.h>
+#include <mach/addr-map.h>
+
+/*
+ * The ADMA (audio DMA) units in the MMP2 are very similar to the MDMA
+ * (memory DMA) unit, and seem to have been created by modifying the
+ * MDMA unit to hardwire it into a corresponding SSPA unit.
+ *
+ * - Contrary to what the documentation suggests in a number of places,
+ *   all ADMA descriptors have to be in audio SRAM -- descriptor fetches
+ *   are always done from offset {desc_addr[13:4],4'b0000} in audio SRAM,
+ *   and the upper 18 bits of descriptor addresses are ignored.
+ *
+ * - On channel 0, which is the playback channel, all DMA source
+ *   addresses are interpreted as being in audio SRAM, and all DMA
+ *   destination addresses are ignored entirely, as channel 0 is
+ *   hardwired to feed into the corresponding SSPA unit's TX FIFO).
+ *   Consequently, whether destination address increment or
+ *   destination address hold mode is chosen makes no difference at all.
+ *
+ * - Similarly, for the capture channel (channel 1), all DMA source
+ *   addresses are ignored, as the channel is hardwired to get its data
+ *   from the corresponding SSPA unit's RX FIFO, and all DMA destination
+ *   addresses are interpreted as being in audio SRAM.
+ */
+
+#define CH0_SRC_ADDR_OFF		0x0010
+#define CH1_DEST_ADDR_OFF		0x0024
+#define CH0_NEXT_DESC_PTR_OFF		0x0030
+#define CH1_NEXT_DESC_PTR_OFF		0x0034
+#define CH0_CTRL_OFF			0x0040
+#define CH1_CTRL_OFF			0x0044
+#define  CTRL_SSZ_8BIT			 0x00000000
+#define  CTRL_SSZ_12BIT			 0x00400000
+#define  CTRL_SSZ_16BIT			 0x00800000
+#define  CTRL_SSZ_20BIT			 0x00c00000
+#define  CTRL_SSZ_24BIT			 0x01000000
+#define  CTRL_SSZ_32BIT			 0x01400000
+#define  CTRL_ABORT			 0x00100000
+#define  CTRL_PACKMOD			 0x00010000
+#define  CTRL_CHANACT			 0x00004000
+#define  CTRL_FETCH_NEXT_DESC		 0x00002000
+#define  CTRL_CHANEN			 0x00001000
+#define  CTRL_DST_HOLD			 0x00000020
+#define  CTRL_SRC_HOLD			 0x00000008
+#define CH0_INT_MASK_OFF		0x0080
+#define CH1_INT_MASK_OFF		0x0084
+#define CH0_INT_STATUS_OFF		0x00a0
+#define CH1_INT_STATUS_OFF		0x00a4
+
+struct mmp2_pcm_priv {
+	int	id;
+	int	irq;
+	void	*regs;
+};
+
+struct mmp2_adma_desc {
+	u32	byte_count;
+	u32	src_addr;
+	u32	dst_addr;
+	u32	next_desc;
+};
+
+#define SUBSTREAM_SRAM_BYTES	4096
+#define SUBSTREAM_DESC_BYTES	256
+#define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
+
+static const struct snd_pcm_hardware mmp2_pcm_hardware = {
+	.info			= SNDRV_PCM_INFO_MMAP |
+				  SNDRV_PCM_INFO_MMAP_VALID |
+				  SNDRV_PCM_INFO_INTERLEAVED |
+				  SNDRV_PCM_INFO_PAUSE,
+
+	.formats		= SNDRV_PCM_FMTBIT_S8 |
+				  SNDRV_PCM_FMTBIT_S16_LE |
+				  SNDRV_PCM_FMTBIT_S20_3LE |
+				  SNDRV_PCM_FMTBIT_S24_LE |
+				  SNDRV_PCM_FMTBIT_S32_LE,
+
+	.rates			= SNDRV_PCM_RATE_8000_192000,
+	.rate_min		= SNDRV_PCM_RATE_8000,
+	.rate_max		= SNDRV_PCM_RATE_192000,
+
+	.channels_min		= 1,
+	.channels_max		= 2,
+
+	.buffer_bytes_max	= SUBSTREAM_AUDIO_BYTES,
+	.period_bytes_min	= 4,
+	.period_bytes_max	= SUBSTREAM_AUDIO_BYTES,
+	.periods_min		= 1,
+	.periods_max		= SUBSTREAM_DESC_BYTES /
+					sizeof(struct mmp2_adma_desc),
+};
+
+static struct mmp2_pcm_priv *
+get_mmp2_pcm_priv(struct snd_pcm_substream *substream)
+{
+	struct snd_soc_pcm_runtime *rtd = substream->private_data;
+
+	return dev_get_drvdata(rtd->platform->dev);
+}
+
+static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
+{
+	struct snd_pcm_substream *substream = dev_id;
+	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
+	void *reg;
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		reg = priv->regs + CH0_INT_STATUS_OFF;
+	else
+		reg = priv->regs + CH1_INT_STATUS_OFF;
+
+	if (__raw_readl(reg) & 1) {
+		__raw_writel(0, reg);
+		snd_pcm_period_elapsed(substream);
+		return IRQ_HANDLED;
+	}
+
+	return IRQ_NONE;
+}
+
+static int mmp2_pcm_open(struct snd_pcm_substream *substream)
+{
+	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
+	int ret;
+
+	snd_soc_set_runtime_hwparams(substream, &mmp2_pcm_hardware);
+
+	ret = request_irq(priv->irq, mmp2_pcm_dma_irq,
+			  IRQF_SHARED, "mmp2-pcm-audio", substream);
+	if (ret < 0)
+		return ret;
+
+	return 0;
+}
+
+static int mmp2_pcm_close(struct snd_pcm_substream *substream)
+{
+	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
+
+	free_irq(priv->irq, substream);
+
+	return 0;
+}
+
+static int mmp2_pcm_hw_params(struct snd_pcm_substream *substream,
+			      struct snd_pcm_hw_params *params)
+{
+	struct snd_dma_buffer *buf = &substream->dma_buffer;
+	size_t totsize = params_buffer_bytes(params);
+	size_t period = params_period_bytes(params);
+	struct mmp2_adma_desc *dma_desc;
+	dma_addr_t dma_buff_phys;
+	dma_addr_t next_desc_phys;
+
+	snd_pcm_set_runtime_buffer(substream, &substream->dma_buffer);
+	substream->runtime->dma_bytes = params_buffer_bytes(params);
+
+	dma_desc = (void *)buf->area + SUBSTREAM_AUDIO_BYTES;
+	next_desc_phys = buf->addr + SUBSTREAM_AUDIO_BYTES;
+	dma_buff_phys = buf->addr;
+	do {
+		next_desc_phys += sizeof(struct mmp2_adma_desc);
+
+		if (period > totsize)
+			period = totsize;
+
+		dma_desc->byte_count = period;
+		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+			dma_desc->src_addr = dma_buff_phys;
+			dma_desc->dst_addr = 0xffffffff;
+		} else {
+			dma_desc->src_addr = 0xffffffff;
+			dma_desc->dst_addr = dma_buff_phys;
+		}
+		dma_desc->next_desc = next_desc_phys;
+
+		dma_desc++;
+		dma_buff_phys += period;
+	} while (totsize -= period);
+	dma_desc[-1].next_desc = buf->addr + SUBSTREAM_AUDIO_BYTES;
+
+	return 0;
+}
+
+static int mmp2_pcm_hw_free(struct snd_pcm_substream *substream)
+{
+	snd_pcm_set_runtime_buffer(substream, NULL);
+
+	return 0;
+}
+
+static int mmp2_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
+{
+	u32 ctrl;
+	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
+	void *regs = priv->regs;
+	struct snd_dma_buffer *buf = &substream->dma_buffer;
+	u32 desc_addr;
+
+	switch (substream->runtime->format) {
+	case SNDRV_PCM_FORMAT_S8:
+		ctrl = CTRL_SSZ_8BIT;
+		break;
+	case SNDRV_PCM_FORMAT_S16_LE:
+		ctrl = CTRL_SSZ_16BIT;
+		break;
+	case SNDRV_PCM_FORMAT_S20_3LE:
+		ctrl = CTRL_SSZ_20BIT;
+		break;
+	case SNDRV_PCM_FORMAT_S24_LE:
+		ctrl = CTRL_SSZ_24BIT;
+		break;
+	case SNDRV_PCM_FORMAT_S32_LE:
+		ctrl = CTRL_SSZ_32BIT;
+		break;
+	default:
+		return -EINVAL;
+	}
+
+	ctrl |= CTRL_PACKMOD;
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		ctrl |= CTRL_DST_HOLD;
+	else
+		ctrl |= CTRL_SRC_HOLD;
+
+	switch (cmd) {
+	case SNDRV_PCM_TRIGGER_STOP:
+		ctrl |= CTRL_ABORT;
+		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+			__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+			__raw_writel(0, regs + CH0_INT_MASK_OFF);
+		} else {
+			__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+			__raw_writel(0, regs + CH1_INT_MASK_OFF);
+		}
+		break;
+
+	case SNDRV_PCM_TRIGGER_START:
+		desc_addr = buf->addr + SUBSTREAM_AUDIO_BYTES;
+		ctrl |= CTRL_FETCH_NEXT_DESC | CTRL_CHANEN;
+		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
+			__raw_writel(desc_addr, regs + CH0_NEXT_DESC_PTR_OFF);
+			__raw_writel(1, regs + CH0_INT_MASK_OFF);
+			__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+		} else {
+			__raw_writel(desc_addr, regs + CH1_NEXT_DESC_PTR_OFF);
+			__raw_writel(1, regs + CH1_INT_MASK_OFF);
+			__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+		}
+		break;
+
+	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+			__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+		else
+			__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+		break;
+
+	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+		ctrl |= CTRL_CHANEN;
+		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+			__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+		else
+			__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+		break;
+
+	default:
+		return -EINVAL;
+	}
+
+	return 0;
+}
+
+static snd_pcm_uframes_t mmp2_pcm_pointer(struct snd_pcm_substream *substream)
+{
+	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
+	struct snd_dma_buffer *buf = &substream->dma_buffer;
+	struct snd_pcm_runtime *runtime = substream->runtime;
+	void *addr;
+	int offset;
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		addr = priv->regs + CH0_SRC_ADDR_OFF;
+	else
+		addr = priv->regs + CH1_DEST_ADDR_OFF;
+
+	offset = __raw_readl(addr) - buf->addr;
+	if (offset == SUBSTREAM_AUDIO_BYTES)
+		offset = 0;
+
+	return bytes_to_frames(runtime, offset);
+}
+
+static int mmp2_pcm_mmap(struct snd_pcm_substream *substream,
+			 struct vm_area_struct *vma)
+{
+	struct snd_dma_buffer *buf = &substream->dma_buffer;
+
+	return dma_mmap_writecombine(substream->pcm->card->dev, vma,
+				     buf->area, buf->addr,
+				     SUBSTREAM_SRAM_BYTES);
+}
+
+static struct snd_pcm_ops mmp2_pcm_ops = {
+	.open		= mmp2_pcm_open,
+	.close		= mmp2_pcm_close,
+	.ioctl		= snd_pcm_lib_ioctl,
+	.hw_params	= mmp2_pcm_hw_params,
+	.hw_free	= mmp2_pcm_hw_free,
+	.trigger	= mmp2_pcm_trigger,
+	.pointer	= mmp2_pcm_pointer,
+	.mmap		= mmp2_pcm_mmap,
+};
+
+static u64 mmp2_pcm_dmamask = DMA_BIT_MASK(32);
+
+static int
+mmp2_pcm_preallocate_dma_buffer(struct snd_pcm *pcm, int id, int stream)
+{
+	struct snd_pcm_substream *substream = pcm->streams[stream].substream;
+	struct snd_dma_buffer *buf = &substream->dma_buffer;
+	u32 addr;
+
+	addr = 0xe0000000 + (2 * id * SUBSTREAM_SRAM_BYTES);
+	if (stream == SNDRV_PCM_STREAM_CAPTURE)
+		addr += SUBSTREAM_SRAM_BYTES;
+
+	buf->dev.type = SNDRV_DMA_TYPE_DEV;
+	buf->dev.dev = pcm->card->dev;
+	buf->area = ioremap(addr, SUBSTREAM_SRAM_BYTES);
+	buf->addr = addr;
+	buf->bytes = SUBSTREAM_AUDIO_BYTES;
+	buf->private_data = NULL;
+
+	return 0;
+}
+
+static int mmp2_pcm_new(struct snd_card *card,
+			struct snd_soc_dai *dai, struct snd_pcm *pcm)
+{
+	struct snd_soc_pcm_runtime *rtd = pcm->private_data;
+	struct mmp2_pcm_priv *priv = dev_get_drvdata(rtd->platform->dev);
+	int ret = 0;
+
+	if (!card->dev->dma_mask)
+		card->dev->dma_mask = &mmp2_pcm_dmamask;
+	if (!card->dev->coherent_dma_mask)
+		card->dev->coherent_dma_mask = DMA_BIT_MASK(64);
+
+	if (dai->driver->playback.channels_min) {
+		ret = mmp2_pcm_preallocate_dma_buffer(pcm, priv->id,
+			SNDRV_PCM_STREAM_PLAYBACK);
+		if (ret)
+			goto out;
+	}
+
+	if (dai->driver->capture.channels_min) {
+		ret = mmp2_pcm_preallocate_dma_buffer(pcm, priv->id,
+			SNDRV_PCM_STREAM_CAPTURE);
+		if (ret)
+			goto out;
+	}
+
+out:
+	return ret;
+}
+
+static void mmp2_pcm_free(struct snd_pcm *pcm)
+{
+	int stream;
+
+	for (stream = 0; stream < 2; stream++) {
+		struct snd_pcm_substream *substream;
+		struct snd_dma_buffer *buf;
+
+		substream = pcm->streams[stream].substream;
+		if (substream == NULL)
+			continue;
+
+		buf = &substream->dma_buffer;
+		if (buf->area == NULL)
+			continue;
+
+		iounmap(buf->area);
+		buf->area = NULL;
+	}
+}
+
+static struct snd_soc_platform_driver mmp2_pcm_driver = {
+	.ops		= &mmp2_pcm_ops,
+	.pcm_new	= mmp2_pcm_new,
+	.pcm_free	= mmp2_pcm_free,
+};
+
+static int __devinit
+mmp2_pcm_driver_platform_probe(struct platform_device *pdev)
+{
+	struct resource *res_mem;
+	struct resource *res_irq;
+	void *regs;
+	struct mmp2_pcm_priv *priv;
+
+	res_mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+	if (res_mem == NULL)
+		return -EINVAL;
+
+	res_irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+	if (res_irq == NULL)
+		return -EINVAL;
+
+	regs = ioremap(res_mem->start, resource_size(res_mem));
+	if (regs == NULL)
+		return -EINVAL;
+
+	priv = kzalloc(sizeof(*priv), GFP_KERNEL);
+	if (priv == NULL) {
+		iounmap(regs);
+		return -ENOMEM;
+	}
+
+	priv->id = pdev->id;
+	priv->irq = res_irq->start;
+	priv->regs = regs;
+
+	dev_set_drvdata(&pdev->dev, priv);
+
+	return snd_soc_register_platform(&pdev->dev, &mmp2_pcm_driver);
+}
+
+static int __devexit
+mmp2_pcm_driver_platform_remove(struct platform_device *pdev)
+{
+	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
+
+	iounmap(priv->regs);
+	kfree(priv);
+
+	snd_soc_unregister_platform(&pdev->dev);
+
+	return 0;
+}
+
+static struct platform_driver mmp2_pcm_audio_driver = {
+	.driver = {
+		.name	= "mmp2-pcm-audio",
+		.owner	= THIS_MODULE,
+	},
+	.probe		= mmp2_pcm_driver_platform_probe,
+	.remove		= __devexit_p(mmp2_pcm_driver_platform_remove),
+};
+
+static int __init snd_mmp2_pcm_init(void)
+{
+	return platform_driver_register(&mmp2_pcm_audio_driver);
+}
+module_init(snd_mmp2_pcm_init);
+
+static void __exit snd_mmp2_pcm_exit(void)
+{
+	platform_driver_unregister(&mmp2_pcm_audio_driver);
+}
+module_exit(snd_mmp2_pcm_exit);
+
+MODULE_AUTHOR("Lennert Buytenhek <buytenh@wantstofly.org>");
+MODULE_DESCRIPTION("Marvell MMP2 PCM DMA module");
+MODULE_LICENSE("GPL");

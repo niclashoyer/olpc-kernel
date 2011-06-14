@@ -26,7 +26,6 @@
 #include <mach/hardware.h>
 #include <mach/olpc-xo-1-75.h>
 
-#include "../codecs/alc5631.h"
 #include "mmp2-i2s.h"
 
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
@@ -62,10 +61,12 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	if (ret < 0)
 		return ret;
 
+#if 0
 	ret = snd_soc_dai_set_sysclk(codec_dai, ALC5631_SYSCLK, 0,
 		SND_SOC_CLOCK_IN);
 	if (ret < 0)
 		return ret;
+#endif
 
 	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
 		SND_SOC_CLOCK_OUT);

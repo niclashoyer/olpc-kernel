@@ -260,6 +260,13 @@ static struct i2c_board_info olpc_xo_1_75_twsi2_info[] = {
 	},
 };
 
+static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
+	[0] = {
+		.type	= "alc5631",
+		.addr	= 0x1a,
+	},
+};
+
 void olpc_xo_1_75_poweroff(void)
 {
 	u8 ec_cmd[8] = {0};
@@ -286,6 +293,7 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_uart(3);
 	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
+	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
 
@@ -315,6 +323,9 @@ static void __init olpc_xo_1_75_init(void)
 	gpio_request(33, "int_usd power");
 	gpio_direction_output(33, 1);
 	pxa_register_device(&mmp2_device_sdh2, &olpc_xo_1_75_int_usd, sizeof(olpc_xo_1_75_int_usd));
+
+	pxa_register_device(&mmp2_device_i2s0, NULL, 0);
+	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
 }
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")

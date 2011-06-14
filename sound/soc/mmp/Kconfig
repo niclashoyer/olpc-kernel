@@ -5,3 +5,11 @@ config SND_MMP2_SOC
 	  Say Y or M if you want to add support for codecs attached to
 	  the MMP2 I2S interface. You will also need to select the boards
 	  to support below.
+
+config SND_MMP2_SOC_OLPC_XO_1_75
+	tristate "SoC Audio support for OLPC XO-1.75"
+	depends on SND_MMP2_SOC
+	select SND_SOC_ALC5631
+	help
+	  Say Y if you want to add support for SoC audio on the
+	  OLPC XO-1.75.

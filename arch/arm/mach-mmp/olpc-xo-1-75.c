@@ -194,7 +194,7 @@ static struct i2c_gpio_platform_data olpc_xo_1_75_cam_i2c_data = {
 
 static struct platform_device olpc_xo_1_75_cam_i2c = {
 	.name		= "i2c-gpio",
-	.id		= 0,
+	.id		= 7,
 	.dev = {
 		.platform_data = &olpc_xo_1_75_cam_i2c_data
 	}

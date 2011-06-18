@@ -199,7 +199,7 @@ int lbs_process_command_response(struct lbs_private *priv, u8 *data, u32 len)
 	spin_lock_irqsave(&priv->driver_lock, flags);
 
 	if (!priv->cur_cmd) {
-		lbs_deb_host("CMD_RESP: cur_cmd is NULL\n");
+		lbs_pr_info("CMD_RESP: cur_cmd is NULL\n");
 		ret = -1;
 		spin_unlock_irqrestore(&priv->driver_lock, flags);
 		goto done;
@@ -301,7 +301,7 @@ int lbs_process_command_response(struct lbs_private *priv, u8 *data, u32 len)
 
 	/* If the command is not successful, cleanup and return failure */
 	if ((result != 0 || !(respcmd & 0x8000))) {
-		lbs_deb_host("CMD_RESP: error 0x%04x in command reply 0x%04x\n",
+		lbs_pr_info("CMD_RESP: error 0x%04x in command reply 0x%04x\n",
 		       result, respcmd);
 		/*
 		 * Handling errors here

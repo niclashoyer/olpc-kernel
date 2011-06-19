@@ -102,4 +102,3 @@ xo_1_5-kernel-rpm: $(TARBALL) $(SPECFILE_XO_1_5) $(RPMCONFIGFILE_XO_1_5)
 
 olpc-kernel-rpm: xo_1-kernel-rpm xo_1_5-kernel-rpm
 
-

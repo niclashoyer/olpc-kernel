@@ -68,6 +68,33 @@ int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
 	return ret;
 }
 
+int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+		unsigned char *outbuf, size_t outlen)
+{
+	int ret, i;
+
+	u8 ec_cmd[8] = {0};
+
+	ec_cmd[0] = cmd;
+	ec_cmd[1] = inlen;
+	memcpy(&ec_cmd[3], inbuf, inlen);
+
+	ret = olpc_xo_1_75_ec_cmd(ec_cmd, outbuf, outlen);
+
+#undef EC_CMD_DEBUG
+#ifdef EC_CMD_DEBUG
+	printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
+	    cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
+	for (i = 0; i < ret; i++) {
+	    printk("0x%x\n", outbuf[i]);
+	}
+#endif
+
+	if (ret == outlen) ret = 0;
+
+	return ret;
+}
+
 
 /* platform devices *********************************************************/
 

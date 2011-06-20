@@ -18,4 +18,72 @@ void olpc_xo_1_75_ec_cmd_handler_clear(void);
 int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len);
 
 
+/*
+ * wrapper for the above routine, to support "legacy" modules
+ */
+int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+		unsigned char *outbuf, size_t outlen);
+
+
+/*
+ * EC commands
+ */
+#define CMD_GET_API_VERSION              0x08  // out: u8 
+#define CMD_READ_VOLTAGE                 0x10  // out: u16, *9.76/32,    mV
+#define CMD_READ_CURRENT                 0x11  // out: s16, *15.625/120, mA
+#define CMD_READ_ACR                     0x12  // out: s16, *6250/15,    µAh
+#define CMD_READ_BATT_TEMPERATURE        0x13  // out: u16, *100/256,   deg C
+#define CMD_READ_AMBIENT_TEMPERATURE     0x14  // unimplemented, no hardware
+#define CMD_READ_BATTERY_STATUS          0x15  // out: u8, bitmask
+#define CMD_READ_SOC                     0x16  // out: u8, percentage
+#define CMD_READ_GAUGE_ID                0x17  // out: u8 * 8    
+#define CMD_READ_GAUGE_DATA              0x18  // in: u8 addr, out: u8 data 
+#define CMD_READ_BOARD_ID                0x19  // out: u16 (platform id) 
+#define CMD_READ_BATT_ERR_CODE           0x1f  // out: u8, error bitmask
+#define CMD_RESET_EC                     0x28  // none 
+#define CMD_READ_BATTERY_TYPE            0x2c  // out: u8  
+#define CMD_SET_AUTOWAK                  0x33  // out: u8 
+#define CMD_SET_EC_WAKEUP_TIMER          0x36  // in: u32, out: ? 
+#define CMD_READ_EXT_SCI_MASK            0x37  // ? 
+#define CMD_WRITE_EXT_SCI_MASK           0x38  // ? 
+#define CMD_CLEAR_EC_WAKEUP_TIMER        0x39  // none 
+#define CMD_ENABLE_RUNIN_DISCHARGE       0x3B  // none 
+#define CMD_DISABLE_RUNIN_DISCHARGE      0x3C  // none 
+#define CMD_READ_MPPT_ACTIVE             0x3d  // out: u8 
+#define CMD_READ_MPPT_LIMIT              0x3e  // out: u8 
+#define CMD_SET_MPPT_LIMIT               0x3f  // in: u8 
+#define CMD_DISABLE_MPPT                 0x40  // none 
+#define CMD_ENABLE_MPPT                  0x41  // none 
+#define CMD_READ_VIN                     0x42  // out: u16 
+#define CMD_EXT_SCI_QUERY                0x43  // ? 
+#define CMD_READ_LOCATION                0x44  // in: u16 addr, out: u8 data 
+#define CMD_WRITE_LOCATION               0x45  // in: u16 addr, u8 data 
+#define CMD_KEYBOARD_CMD                 0x46  // in: u8, out: ? 
+#define CMD_TOUCHPAD_CMD                 0x47  // in: u8, out: ? 
+#define RSP_KEYBOARD_DATA                0x48  // ? 
+#define RSP_TOUCHPAD_DATA                0x49  // ? 
+#define CMD_GET_FW_VERSION               0x4a  // out: u8 * 16 
+#define CMD_POWER_CYCLE                  0x4b  // none 
+#define CMD_POWER_OFF                    0x4c  // none 
+#define CMD_RESET_EC_SOFT                0x4d  // none 
+#define CMD_READ_GUAGE_U16               0x4e  // ? 
+#define CMD_ENABLE_MOUSE                 0x4f  // ? 
+#define CMD_JUMP_TO_UPDATE               0x50  // (A1 only)  out: u8 
+#define CMD_UPDATE_FLASH                 0x51  // (A1 only) 
+#define CMD_ECHO                         0x52  // in: u8 * 5, out: u8 * 5 
+#define CMD_GET_FW_DATE                  0x53  // out: u8 * 16 
+#define CMD_GET_FW_USER                  0x54  // out: u8 * 16 
+#define CMD_GET_FW_HASH                  0x55  // out: u8 * 16 
+#define CMD_READ_ALS                     0x56  // out: u16 
+
+
+/*
+ * EC events
+ */
+#define EVENT_AC_CHANGE            1    // AC plugged/unplugged 
+#define EVENT_BATTERY_STATUS       2    // Battery low/full/error/gone 
+#define EVENT_BATTERY_CRITICAL     3    // Battery critical voltage 
+#define EVENT_BATTERY_SOC_CHANGE   4    // 1% SOC Change 
+#define EVENT_BATTERY_ERROR        5    // "Abnormal" error, query for cause 
+
 #endif

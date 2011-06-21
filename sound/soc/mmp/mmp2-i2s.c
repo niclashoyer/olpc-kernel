@@ -107,26 +107,29 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	u32 sp_ctrl;
 	u32 val;
 
+	ctrl = 0x00000000;
+	sp_ctrl = 0x80000000;
+
 	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
 	case SND_SOC_DAIFMT_I2S:
-		ctrl = 0x00080000;
-		sp_ctrl = 0x00000000;
+		ctrl |= 0x00080000;
+		sp_ctrl |= 0x00000000;
 		break;
 	case SND_SOC_DAIFMT_LEFT_J:
-		ctrl = 0x00000000;
-		sp_ctrl = 0x00000000;
+		ctrl |= 0x00000000;
+		sp_ctrl |= 0x00000000;
 		break;
 	case SND_SOC_DAIFMT_RIGHT_J:
-		ctrl = 0x00000008;
-		sp_ctrl = 0x00000000;
+		ctrl |= 0x00000008;
+		sp_ctrl |= 0x00000000;
 		break;
 	case SND_SOC_DAIFMT_DSP_A:
-		ctrl = 0x00080000;
-		sp_ctrl = 0x00010000;
+		ctrl |= 0x00080000;
+		sp_ctrl |= 0x00010000;
 		break;
 	case SND_SOC_DAIFMT_DSP_B:
-		ctrl = 0x00000000;
-		sp_ctrl = 0x00010000;
+		ctrl |= 0x00000000;
+		sp_ctrl |= 0x00010000;
 		break;
 	default:
 		return -EINVAL;
@@ -165,7 +168,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 
 	val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
 	val &= ~0x00070000;
-	val |= 0x80000000 | sp_ctrl;
+	val |= sp_ctrl;
 	__raw_writel(val, priv->regs + RX_SP_CTRL_OFF);
 
 	val = __raw_readl(priv->regs + TX_CTRL_OFF);
@@ -175,7 +178,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 
 	val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
 	val &= ~0x00070000;
-	val |= 0x80000000 | sp_ctrl;
+	val |= sp_ctrl;
 	__raw_writel(val, priv->regs + TX_SP_CTRL_OFF);
 
 	priv->ctrl = ctrl;

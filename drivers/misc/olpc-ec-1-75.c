@@ -108,22 +108,29 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 	gpio_set_value(ec->gpio_ack, 0);
 }
 
-static int
+static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
 	int i;
 
-	if (ec->pkts_to_ignore) {
+	if (0) printk("rcv_pkt: ch %d byte 0x%x st %d pi %d rl %d erl %d\n",
+		channel, byte, ec->cmd_state, ec->pkts_to_ignore,
+		ec->resp_len, ec->expected_resp_len);
+
+	// the EC zero-fills the fifo when expecting our command,
+	// and we toss them as we read them.
+	if (channel == 0) {
 		ec->pkts_to_ignore--;
 		if (ec->pkts_to_ignore == 0) {
-			olpc_ec_1_75_strobe_ack(ec);
 			ec->cmd_state = CMD_STATE_CMD_SENT;
 			wake_up(&ec->cmd_state_change_wait);
+			olpc_ec_1_75_strobe_ack(ec);
 		}
-		return 0;
+		return;
 	}
 
 	switch (channel) {
+
 	case CHAN_SWITCH:
 		if (ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) {
 			for (i = 0; i < EC_CMD_LEN; i++)
@@ -184,14 +191,23 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 	}
 
-	return 1;
+	/* These bytes will be clocked out of the
+	 * TX FIFO when the next packet is received.
+	 */
+	writel(0, ec->base + SSDR);
+	writel(0, ec->base + SSDR);
+
+	olpc_ec_1_75_strobe_ack(ec);
+
 }
 
 static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
 {
-	struct olpc_ec_1_75 *ec = dev_id;
+	struct olpc_ec_1_75 *ec;
 	u32 sssr;
+	u8 channel, byte;
 
+	ec = dev_id;
 	sssr = readl(ec->base + SSSR);
 
 	if (sssr & SSSR_TUR) {
@@ -210,31 +226,13 @@ static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
 		return IRQ_NONE;
 	}
 
-	do {
-		u8 byte;
+	/* the fifo threshold is set to two, so there are (at least)
+	 * two bytes available.  don't read more.
+	 */
+	channel = readl(ec->base + SSDR);
+	byte = readl(ec->base + SSDR);
 
-		byte = readl(ec->base + SSDR);
-
-		if (ec->channel == -1) {
-			ec->channel = byte;
-		} else {
-			int ret;
-
-			ret = olpc_ec_1_75_received_pkt(ec, ec->channel, byte);
-			ec->channel = -1;
-
-			if (ret) {
-				/*
-				 * These bytes will be clocked out of the
-				 * TX FIFO when the next packet is received.
-				 */
-				writel(0, ec->base + SSDR);
-				writel(0, ec->base + SSDR);
-
-				olpc_ec_1_75_strobe_ack(ec);
-			}
-		}
-	} while (readl(ec->base + SSSR) & SSSR_RNE);
+	olpc_ec_1_75_received_pkt(ec, channel, byte);
 
 	return IRQ_HANDLED;
 }
@@ -374,6 +372,7 @@ static void olpc_ec_1_75_kb_tx(struct work_struct *work)
 	mutex_unlock(&ec->kb_mutex);
 }
 
+#ifdef NEEDED
 static int olpc_ec_1_75_kb_write(struct serio *serio, unsigned char c)
 {
 	struct olpc_ec_1_75 *ec = serio->port_data;
@@ -394,6 +393,7 @@ static int olpc_ec_1_75_kb_write(struct serio *serio, unsigned char c)
 
 	return ret;
 }
+#endif
 
 static void olpc_ec_1_75_pad_tx(struct work_struct *work)
 {
@@ -498,7 +498,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ec->kb_serio->port_data = ec;
 	strcpy(ec->kb_serio->name, "ec keyboard");
 	strcpy(ec->kb_serio->phys, "ec keyboard (phys)");
-//	ec->kb_serio->write = olpc_ec_1_75_kb_write;
+#ifdef NEEDED
+	ec->kb_serio->write = olpc_ec_1_75_kb_write;
+#endif
 	ec->kb_serio->id.type = SERIO_8042_XL;
 	ec->kb_serio->dev.parent = &pdev->dev;
 	serio_register_port(ec->kb_serio);

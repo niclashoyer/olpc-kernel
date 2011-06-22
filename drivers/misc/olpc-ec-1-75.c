@@ -18,6 +18,7 @@
 #include <linux/olpc-ec-1-75.h>
 #include <linux/pxa2xx_ssp.h>
 #include <linux/sched.h>
+#include <linux/power_supply.h>
 
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
@@ -94,6 +95,27 @@ struct olpc_ec_1_75 {
 	int logbuf_len;
 };
 
+
+
+static void battery_status_changed(void)
+{
+       struct power_supply *psy = power_supply_get_by_name("olpc-battery");
+
+       if (psy) {
+	       power_supply_changed(psy);
+	       put_device(psy->dev);
+       }
+}
+
+static void ac_status_changed(void)
+{
+       struct power_supply *psy = power_supply_get_by_name("olpc-ac");
+
+       if (psy) {
+	       power_supply_changed(psy);
+	       put_device(psy->dev);
+       }
+}
 
 static void olpc_ec_1_75_flush_logbuf(struct olpc_ec_1_75 *ec)
 {
@@ -183,6 +205,17 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 	case CHAN_EVENT:
 		printk(KERN_INFO "olpc-ec-1.75: got event %.2x\n", byte);
+		switch (byte) {
+		case EVENT_BATTERY_ERROR:
+		case EVENT_BATTERY_SOC_CHANGE:
+		case EVENT_BATTERY_STATUS:
+		case EVENT_BATTERY_CRITICAL:
+			battery_status_changed();
+			break;
+		case EVENT_AC_CHANGE:
+			ac_status_changed();
+			break;
+		}
 		break;
 
 	case CHAN_DEBUG:

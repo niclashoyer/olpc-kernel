@@ -83,16 +83,26 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
  */
 #define CMD_GET_API_VERSION              0x08  // out: u8 
 #define CMD_READ_VOLTAGE                 0x10  // out: u16, *9.76/32,    mV
+# define EC_BAT_VOLTAGE CMD_READ_VOLTAGE                 
 #define CMD_READ_CURRENT                 0x11  // out: s16, *15.625/120, mA
+# define EC_BAT_CURRENT CMD_READ_CURRENT                 
 #define CMD_READ_ACR                     0x12  // out: s16, *6250/15,    µAh
+# define EC_BAT_ACR CMD_READ_ACR                     
 #define CMD_READ_BATT_TEMPERATURE        0x13  // out: u16, *100/256,   deg C
+# define EC_BAT_TEMP CMD_READ_BATT_TEMPERATURE        
 #define CMD_READ_AMBIENT_TEMPERATURE     0x14  // unimplemented, no hardware
+# define EC_AMB_TEMP CMD_READ_AMBIENT_TEMPERATURE     
 #define CMD_READ_BATTERY_STATUS          0x15  // out: u8, bitmask
+# define EC_BAT_STATUS CMD_READ_BATTERY_STATUS          
 #define CMD_READ_SOC                     0x16  // out: u8, percentage
+# define EC_BAT_SOC CMD_READ_SOC                     
 #define CMD_READ_GAUGE_ID                0x17  // out: u8 * 8    
+# define EC_BAT_SERIAL CMD_READ_GAUGE_ID                
 #define CMD_READ_GAUGE_DATA              0x18  // in: u8 addr, out: u8 data 
+# define EC_BAT_EEPROM CMD_READ_GAUGE_DATA              
 #define CMD_READ_BOARD_ID                0x19  // out: u16 (platform id) 
 #define CMD_READ_BATT_ERR_CODE           0x1f  // out: u8, error bitmask
+# define EC_BAT_ERRCODE CMD_READ_BATT_ERR_CODE           
 #define CMD_RESET_EC                     0x28  // none 
 #define CMD_READ_BATTERY_TYPE            0x2c  // out: u8  
 #define CMD_SET_AUTOWAK                  0x33  // out: u8 

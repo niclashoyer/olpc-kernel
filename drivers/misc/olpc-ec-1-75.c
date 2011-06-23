@@ -28,6 +28,7 @@
 #define CHAN_TOUCHPAD		4
 #define CHAN_EVENT		5
 #define CHAN_DEBUG		6
+#define CHAN_CMD_ERROR		7
 
 #define EC_CMD_LEN		8
 #define EC_MAX_RESP_LEN		8
@@ -39,6 +40,7 @@
 #define CMD_STATE_CMD_IN_TX_FIFO	2
 #define CMD_STATE_CMD_SENT		3
 #define CMD_STATE_RESP_RECEIVED		4
+#define CMD_STATE_ERROR_RECEIVED	5
 
 struct olpc_ec_1_75 {
 	void __iomem *base;
@@ -160,6 +162,14 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 				ec->cmd_state = CMD_STATE_RESP_RECEIVED;
 				wake_up(&ec->cmd_state_change_wait);
 			}
+		}
+		break;
+	case CHAN_CMD_ERROR:
+		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
+			ec->resp[0] = byte;
+			ec->resp_len = 1;
+			ec->cmd_state = CMD_STATE_ERROR_RECEIVED;
+			wake_up(&ec->cmd_state_change_wait);
 		}
 		break;
 
@@ -314,7 +324,8 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (resp_len)
 		wait_event_timeout(ec->cmd_state_change_wait,
-				   ec->cmd_state == CMD_STATE_RESP_RECEIVED,
+				   ec->cmd_state == CMD_STATE_RESP_RECEIVED ||
+				   ec->cmd_state == CMD_STATE_ERROR_RECEIVED,
 				   msecs_to_jiffies(10000));
 
 	ret = 0;
@@ -325,9 +336,14 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		ret = -ETIMEDOUT;
 	}
 
+	if (ec->cmd_state == CMD_STATE_ERROR_RECEIVED) {
+		/* EC-provided error is in the single response byte */
+		ret = -EREMOTEIO;
+	}
+
 	if (ec->resp_len) {
-		ret = ec->resp_len;
-		memcpy(resp, ec->resp, ret);
+		memcpy(resp, ec->resp,
+			(ec->resp_len > resp_len) ? resp_len : ec->resp_len);
 	}
 
 	ec->cmd_state = CMD_STATE_IDLE;

@@ -90,8 +90,6 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	}
 #endif
 
-	if (ret == outlen) ret = 0;
-
 	return ret;
 }
 

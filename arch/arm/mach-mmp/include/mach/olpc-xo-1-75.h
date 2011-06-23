@@ -76,6 +76,12 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_GET_FW_HASH                  0x55  // out: u8 * 16 
 #define CMD_READ_ALS                     0x56  // out: u16 
 
+/*
+ * errors reported from the EC
+ */
+#define ERR_EC_BAD_COMMAND		1
+
+
 
 /*
  * EC events

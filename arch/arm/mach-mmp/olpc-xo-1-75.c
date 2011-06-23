@@ -122,11 +122,38 @@ static struct platform_device olpc_xo_1_75_ehci = {
 	},
 };
 
+/*
+ * Accelerometer
+ */
 static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
 	[0] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x1d,
 	},
+};
+
+/*
+ * Keyboard and Touchpad
+ */
+static struct resource olpc_xo_1_75_kbd_resources[] = {
+	{
+		.start	= 0xd4290040,
+		.end	= 0xd42900D0 - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "olpc-kbd"
+	},
+	{
+		.start	= IRQ_MMP2_WTM,
+		.end	= IRQ_MMP2_WTM,
+		.flags	= IORESOURCE_IRQ,
+	}
+};
+
+static struct platform_device olpc_xo_1_75_keyboard = {
+	.name 	= "olpc-kbd",
+	.id = 0,
+	.num_resources = ARRAY_SIZE(olpc_xo_1_75_kbd_resources),
+	.resource = olpc_xo_1_75_kbd_resources,
 };
 
 /*
@@ -300,6 +327,7 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_camera);
+	platform_device_register(&olpc_xo_1_75_keyboard);
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 

@@ -1,6 +1,59 @@
 #ifndef __OLPC_XO_1_75_H
 #define __OLPC_XO_1_75_H
 
+struct olpc_platform_t {
+	int flags;
+	uint32_t boardrev;
+	int ecver;
+};
+
+extern struct olpc_platform_t olpc_platform_info;
+
+#define OLPC_F_PRESENT		0x01
+#define OLPC_F_DCON		0x02
+
+/*
+ * OLPC board IDs contain the major build number within the mask 0xfff0,
+ * and the minor build number within 0x000f.  Pre-builds have a minor
+ * number less than 8, and normal builds start at 8.  For example, 0x0B10
+ * is a PreB1, and 0x0C18 is a C1.  A first digit of '0' represents XO-1
+ * or XO-1.5.  A '1' represents 1.75.  So 0x1A3 is version A3 of 1.75.
+ */
+
+static inline uint32_t olpc_board(uint8_t id)
+{
+	return (id << 4) | 0x8;
+}
+
+static inline uint32_t olpc_board_pre(uint8_t id)
+{
+	return id << 4;
+}
+
+static inline int machine_is_olpc(void)
+{
+	return (olpc_platform_info.flags & OLPC_F_PRESENT) ? 1 : 0;
+}
+
+/*
+ * XO-1/XO-1.5
+ * The "Mass Production" version of OLPC's XO is identified as being model
+ * C2.  During the prototype phase, the following models (in chronological
+ * order) were created: A1, B1, B2, B3, B4, C1.  The A1 through B2 models
+ * were based on Geode GX CPUs, and models after that were based upon
+ * Geode LX CPUs.  There were also some hand-assembled models floating
+ * around, referred to as PreB1, PreB2, etc.
+ *
+ * XO-1.75
+ * Realizing that we needed another specifier, we expanded the board-id
+ * to 2 bytes, from 1.  So numbering is similar to above, with a '1'
+ * in front.
+ */
+static inline int olpc_board_at_least(uint32_t rev)
+{
+	return olpc_platform_info.boardrev >= rev;
+}
+
 /*
  * Register and unregister a function to be used to submit commands
  * to the EC with.  Called by the olpc-ec-1-75 module.

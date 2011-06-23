@@ -24,11 +24,15 @@
 #include <mach/mfp-mmp2.h>
 #include <mach/mmp2.h>
 #include <mach/irqs.h>
+#include <mach/olpc-xo-1-75.h>
 #include <media/mmp-camera.h>
 #include <video/pxa168fb.h>
 #include <plat/sdhci.h>
 #include <linux/mmc/sdhci.h>
 #include "common.h"
+
+struct olpc_platform_t olpc_platform_info;
+EXPORT_SYMBOL_GPL(olpc_platform_info);
 
 /* EC command handling ******************************************************/
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
@@ -71,7 +75,7 @@ int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen)
 {
-	int ret, i;
+	int ret;
 
 	u8 ec_cmd[8] = {0};
 
@@ -83,10 +87,13 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 #undef EC_CMD_DEBUG
 #ifdef EC_CMD_DEBUG
-	printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
-	    cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
-	for (i = 0; i < ret; i++) {
-	    printk("0x%x\n", outbuf[i]);
+	{
+	    int i;
+	    printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
+		cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
+	    for (i = 0; i < ret; i++) {
+		printk("0x%x\n", outbuf[i]);
+	    }
 	}
 #endif
 

@@ -467,6 +467,40 @@ static int olpc_ec_1_75_pad_write(struct serio *serio, unsigned char c)
 	return ret;
 }
 
+// Note!  board-id and platform_detect came from OFW on
+// XO-1/XO-1.5, and should really do so again.  Then it can be
+// retrieved from olpc-xo-1.75.c, which initializes _much_
+// earlier.
+static u32 __init get_board_revision(void)
+{
+	__s16 rev;
+	int ret;
+
+	ret = olpc_ec_cmd(CMD_READ_BOARD_ID, NULL, 0, (void *)&rev, 2);
+	if (ret) {
+		printk(KERN_ERR "olpc-init: failed to get board id\n");
+		return 0;
+	}
+	return (le16_to_cpu(rev) << 4) | 8;
+}
+
+static void __init platform_detect(void)
+{
+	olpc_platform_info.boardrev = get_board_revision();
+
+	if (olpc_platform_info.boardrev)
+		olpc_platform_info.flags |= OLPC_F_PRESENT;
+
+	/* get the EC revision */
+	olpc_ec_cmd(CMD_GET_API_VERSION, NULL, 0,
+			(unsigned char *) &olpc_platform_info.ecver, 1);
+
+	printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
+			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
+			olpc_platform_info.boardrev >> 4,
+			olpc_platform_info.ecver);
+}
+
 static int olpc_ec_1_75_probe(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75_platform_data *pd;
@@ -562,6 +596,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	platform_set_drvdata(pdev, ec);
 
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
+
+	/* see comment above, regarding this call */
+	platform_detect();
 
 	return 0;
 

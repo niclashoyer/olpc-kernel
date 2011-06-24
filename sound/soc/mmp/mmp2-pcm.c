@@ -31,7 +31,8 @@
  *   destination address hold mode is chosen makes no difference at all.
  *
  * - Similarly, for the capture channel (channel 1), all DMA source
- *   addresses are ignored, as the channel is hardwired to get its data
+ *   addresses are ignored (except that the source addresses do need
+ *   to be 4-byte aligned), as the channel is hardwired to get its data
  *   from the corresponding SSPA unit's RX FIFO, and all DMA destination
  *   addresses are interpreted as being in audio SRAM.
  */
@@ -181,9 +182,9 @@ static int mmp2_pcm_hw_params(struct snd_pcm_substream *substream,
 		dma_desc->byte_count = period;
 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 			dma_desc->src_addr = dma_buff_phys;
-			dma_desc->dst_addr = 0xffffffff;
+			dma_desc->dst_addr = 0xfffffffc;
 		} else {
-			dma_desc->src_addr = 0xffffffff;
+			dma_desc->src_addr = 0xfffffffc;
 			dma_desc->dst_addr = dma_buff_phys;
 		}
 		dma_desc->next_desc = next_desc_phys;

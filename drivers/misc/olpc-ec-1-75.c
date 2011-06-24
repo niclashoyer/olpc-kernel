@@ -105,22 +105,22 @@ struct olpc_ec_1_75 {
 
 static void battery_status_changed(void)
 {
-       struct power_supply *psy = power_supply_get_by_name("olpc-battery");
+	struct power_supply *psy = power_supply_get_by_name("olpc-battery");
 
-       if (psy) {
-	       power_supply_changed(psy);
-	       put_device(psy->dev);
-       }
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
 }
 
 static void ac_status_changed(void)
 {
-       struct power_supply *psy = power_supply_get_by_name("olpc-ac");
+	struct power_supply *psy = power_supply_get_by_name("olpc-ac");
 
-       if (psy) {
-	       power_supply_changed(psy);
-	       put_device(psy->dev);
-       }
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
 }
 
 static void olpc_ec_1_75_flush_logbuf(struct olpc_ec_1_75 *ec)
@@ -142,10 +142,6 @@ static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
 	int i;
-
-	if (0) printk("rcv_pkt: ch %d byte 0x%x st %d pi %d rl %d erl %d\n",
-		channel, byte, ec->cmd_state, ec->pkts_to_ignore,
-		ec->resp_len, ec->expected_resp_len);
 
 	// the EC zero-fills the fifo when expecting our command,
 	// and we toss them as we read them.
@@ -286,40 +282,6 @@ static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
-{
-	gpio_direction_output(ec->gpio_ack, 0);
-	gpio_direction_output(ec->gpio_cmd, 0);
-
-	writel(0x00000007, APB_VIRT_BASE + 0x015058);
-	writel(0x00000003, APB_VIRT_BASE + 0x015058);
-
-	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
-	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
-	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
-	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
-
-	while (readl(ec->base + SSSR) & SSSR_RNE) {
-		u8 c;
-
-		c = readl(ec->base + SSDR);
-		printk(KERN_INFO "olpc-ec-1.75: got junk byte %.8x\n", c);
-	}
-
-	/*
-	 * These bytes will be clocked out of the TX FIFO when the
-	 * first packet is received.
-	 */
-	writel(0, ec->base + SSDR);
-	writel(0, ec->base + SSDR);
-
-	/*
-	 * ACK the EC in case it is waiting for an ACK for something
-	 * it sent us while we were still setting up.
-	 */
-	olpc_ec_1_75_strobe_ack(ec);
-}
-
 static int
 olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 {
@@ -450,7 +412,7 @@ static int olpc_ec_1_75_kb_write(struct serio *serio, unsigned char c)
 }
 #endif
 
-static void olpc_ec_1_75_pad_tx(struct work_struct *work)
+static void olpc_ec_1_75_tpad_tx(struct work_struct *work)
 {
 	struct olpc_ec_1_75 *ec;
 
@@ -485,7 +447,7 @@ static void olpc_ec_1_75_pad_tx(struct work_struct *work)
 	mutex_unlock(&ec->pad_mutex);
 }
 
-static int olpc_ec_1_75_pad_write(struct serio *serio, unsigned char c)
+static int olpc_ec_1_75_tpad_write(struct serio *serio, unsigned char c)
 {
 	struct olpc_ec_1_75 *ec = serio->port_data;
 	int ret = 0;
@@ -674,6 +636,40 @@ static void __init platform_detect(void)
 			olpc_platform_info.ecver);
 }
 
+static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
+{
+	gpio_direction_output(ec->gpio_ack, 0);
+	gpio_direction_output(ec->gpio_cmd, 0);
+
+	writel(0x00000007, APB_VIRT_BASE + 0x015058);
+	writel(0x00000003, APB_VIRT_BASE + 0x015058);
+
+	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
+	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+
+	while (readl(ec->base + SSSR) & SSSR_RNE) {
+		u8 c;
+
+		c = readl(ec->base + SSDR);
+		printk(KERN_INFO "olpc-ec-1.75: got junk byte %.8x\n", c);
+	}
+
+	/*
+	 * These bytes will be clocked out of the TX FIFO when the
+	 * first packet is received.
+	 */
+	writel(0, ec->base + SSDR);
+	writel(0, ec->base + SSDR);
+
+	/*
+	 * ACK the EC in case it is waiting for an ACK for something
+	 * it sent us while we were still setting up.
+	 */
+	olpc_ec_1_75_strobe_ack(ec);
+}
+
 static int olpc_ec_1_75_probe(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75_platform_data *pd;
@@ -735,12 +731,12 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ec->pad_serio->port_data = ec;
 	strcpy(ec->pad_serio->name, "ec touchpad");
 	strcpy(ec->pad_serio->phys, "ec touchpad (phys)");
-	ec->pad_serio->write = olpc_ec_1_75_pad_write;
+	ec->pad_serio->write = olpc_ec_1_75_tpad_write;
 	ec->pad_serio->id.type = SERIO_PS_PSTHRU;
 	ec->pad_serio->dev.parent = &pdev->dev;
 	serio_register_port(ec->pad_serio);
 	ec->pad_tx_bytes = 0;
-	INIT_WORK(&ec->pad_tx_work, olpc_ec_1_75_pad_tx);
+	INIT_WORK(&ec->pad_tx_work, olpc_ec_1_75_tpad_tx);
 
 	ec->logbuf_len = 0;
 

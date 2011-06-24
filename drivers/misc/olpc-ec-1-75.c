@@ -19,6 +19,7 @@
 #include <linux/pxa2xx_ssp.h>
 #include <linux/sched.h>
 #include <linux/power_supply.h>
+#include <linux/debugfs.h>
 
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
@@ -93,6 +94,11 @@ struct olpc_ec_1_75 {
 	 */
 	char logbuf[LOG_BUF_SIZE + 1];
 	int logbuf_len;
+
+	/*
+	 * debugfs interface.
+	 */
+	struct olpc_ec_1_75_debugfs *ecd;
 };
 
 
@@ -500,6 +506,140 @@ static int olpc_ec_1_75_pad_write(struct serio *serio, unsigned char c)
 	return ret;
 }
 
+/*
+ * debugfs support for "generic commands", to allow sending
+ * arbitrary EC commands from user programs
+ */
+
+#define EC_MAX_CMD_ARGS (5 + 1)   // cmd byte + 5 args
+#define EC_MAX_CMD_REPLY (8)
+static unsigned char ec_resp[EC_MAX_CMD_REPLY];
+static unsigned int ec_resp_bytes;
+
+#undef PREFIX
+#define PREFIX	"olpc_ec: "
+
+static ssize_t ec_gen_write(struct file *file, const char __user *buf,
+			size_t size, loff_t *ppos)
+{
+	int i, m;
+	unsigned char ec_cmd[EC_MAX_CMD_ARGS];
+	unsigned int ec_cmd_int[EC_MAX_CMD_ARGS];
+	char cmdbuf[64];
+	int ec_cmd_bytes;
+
+	size = simple_write_to_buffer(cmdbuf, sizeof(cmdbuf), ppos, buf, size);
+
+	m = sscanf(cmdbuf, "%x:%u %x %x %x %x %x", &ec_cmd_int[0],
+		&ec_resp_bytes,
+		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3],
+		&ec_cmd_int[4], &ec_cmd_int[5]);
+	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
+		printk(KERN_DEBUG PREFIX
+			"bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
+		return -EINVAL;
+	}
+
+	// convert scanf'd ints to char
+	for (i = 0; i < EC_MAX_CMD_ARGS; i++)
+		ec_cmd[i] = ec_cmd_int[i];
+
+	ec_cmd_bytes = m - 2;
+
+	printk(KERN_DEBUG PREFIX
+		"cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
+		ec_cmd[0], ec_cmd_bytes, ec_cmd[1], ec_cmd[2], ec_cmd[3],
+		ec_cmd[4], ec_cmd[5], ec_resp_bytes);
+
+	olpc_ec_cmd((unsigned char)ec_cmd[0],
+		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
+		ec_resp, ec_resp_bytes);
+
+	printk(KERN_DEBUG PREFIX "response "
+		"%02x %02x %02x %02x %02x %02x %02x %02x (%d bytes expected)\n",
+		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3],
+		ec_resp[4], ec_resp[5], ec_resp[6], ec_resp[7], ec_resp_bytes);
+
+	return size;
+}
+ 
+static ssize_t ec_gen_read(struct file *file, char __user *buf,
+			size_t size, loff_t *ppos)
+{
+	unsigned int i, r;
+	char *rp;
+	char respbuf[64];
+
+	rp = respbuf;
+	rp += sprintf(rp, "%02x", ec_resp[0]);
+	for (i = 1; i < ec_resp_bytes; i++)
+		rp += sprintf(rp, ", %02x", ec_resp[i]);
+	rp += sprintf(rp, "\n");
+
+	r = rp - respbuf;
+
+	return simple_read_from_buffer(buf, size, ppos, respbuf, r);
+}
+ 
+ 
+/*
+ * debugfs interface
+ */
+struct olpc_ec_1_75_debugfs {
+
+	struct dentry *ec_debugfs_dir;
+
+};
+
+static struct file_operations ec_debugfs_genops = {
+	.owner	 = THIS_MODULE,
+	.write	 = ec_gen_write,
+	.read	 = ec_gen_read,
+};
+
+char ec_debugfs_help_text[] = 
+	"generic write:   CC:N A A A A ...\n"
+	" CC is the (hex) command, N is the (optional) count of expected\n"
+	" reply bytes, and A A A A are optional (hex) arguments.\n"
+	"generic read:  will show hex reply bytes, *whether or not* they\n"
+	" came from the immediately previous command\n";
+
+struct debugfs_blob_wrapper ec_debugfs_help = {
+	ec_debugfs_help_text,
+	sizeof(ec_debugfs_help_text)
+};
+
+void setup_debugfs(struct olpc_ec_1_75 *ec)
+{
+
+	struct olpc_ec_1_75_debugfs *ecd;
+
+	ecd = kzalloc(sizeof(*ecd), GFP_KERNEL);
+	if (ecd == NULL)
+		return;
+
+	ec->ecd = ecd;
+
+	ecd->ec_debugfs_dir = debugfs_create_dir("olpc-ec", 0);
+	if (ecd->ec_debugfs_dir == ERR_PTR(-ENODEV))
+		return;
+
+	debugfs_create_file("generic", 0600,
+					ecd->ec_debugfs_dir, ecd,
+					&ec_debugfs_genops);
+
+	debugfs_create_blob("help", 0444, ecd->ec_debugfs_dir,
+					&ec_debugfs_help);
+
+}
+
+void cleanup_debugfs(struct olpc_ec_1_75_debugfs *ecd)
+{
+	if (ecd->ec_debugfs_dir)
+		debugfs_remove_recursive(ecd->ec_debugfs_dir);
+}
+
+
 // Note!  board-id and platform_detect came from OFW on
 // XO-1/XO-1.5, and should really do so again.  Then it can be
 // retrieved from olpc-xo-1.75.c, which initializes _much_
@@ -630,6 +770,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
 
+	setup_debugfs(ec);
+
+
 	/* see comment above, regarding this call */
 	platform_detect();
 
@@ -660,10 +803,12 @@ out:
 static int olpc_ec_1_75_remove(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75 *ec;
+	ec = platform_get_drvdata(pdev);
+
+	cleanup_debugfs(ec->ecd);
 
 	olpc_xo_1_75_ec_cmd_handler_clear();
 
-	ec = platform_get_drvdata(pdev);
 	platform_set_drvdata(pdev, NULL);
 
 	free_irq(ec->irq, ec);

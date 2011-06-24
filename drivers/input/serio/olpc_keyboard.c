@@ -49,26 +49,18 @@ struct olpcif {
 	void __iomem *base;
 	unsigned irq;
 };
-static int olpc_keyboard_write(struct serio *port, unsigned char val)
-{
-	struct olpcif *p = port->port_data;
-	/* Write (0 << 8) | data */
-	writel((unsigned int) val, p->base);
-	return 0;
-}
 
-static int olpc_touchpad_write(struct serio *port, unsigned char val)
+static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 {
 	struct olpcif *if_priv = port->port_data;
 	unsigned int i;
-	/* Many consecutive writes get sent to the touchpad at initialization,
-	 * so we need to make sure the previous one is complete before writing 
-	 * the subsequent one.
-	 */
+	u32 which = 0;
+
+	if (port == if_priv->padio)
+		which = 0x100; /* bit 8 is set for a touchpad write */
 	for (i=0; i < 50; i++) {
 		if ((readl(if_priv->base + COMMAND_FIFO_STATUS) & 0x03) != 3) {
-			/* Write (1 << 8) | data */
-			writel(0x100 | (unsigned int)val, if_priv->base);	
+			writel(which | (u32)val, if_priv->base);
 			return 0;
 		}
 		msleep(1);
@@ -106,7 +98,7 @@ static irqreturn_t olpc_input_rx(int irq, void *dev_id)
 	return handled;
 }
 
-static int olpc_keyboard_open(struct serio *port)
+static int olpc_kbd_pad_open(struct serio *port)
 {
 	unsigned int tmp;
 	struct olpcif *if_priv = port->port_data;
@@ -168,8 +160,8 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	if (!kb_serio)
 		goto free;
 	kb_serio->id.type	= SERIO_8042_XL;
-	kb_serio->write		= olpc_keyboard_write;
-	kb_serio->open		= olpc_keyboard_open;
+	kb_serio->write		= olpc_kbd_pad_write;
+	kb_serio->open		= olpc_kbd_pad_open;
 	kb_serio->close		= olpc_keyboard_close;
 	kb_serio->port_data 	= if_priv;
 	kb_serio->dev.parent	= &dev->dev;
@@ -177,6 +169,7 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	strlcpy(kb_serio->phys, 
 		"olpc_keyboard/serio0", sizeof(kb_serio->phys));
 	if_priv->kbio 		= kb_serio;
+
 	serio_register_port(kb_serio);
 
 	/* TOUCHPAD */
@@ -187,16 +180,17 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 		goto free;
 	}
 	pad_serio->id.type	= SERIO_PS_PSTHRU;
-	pad_serio->write	= olpc_touchpad_write;
-	pad_serio->open		= olpc_keyboard_open;
-	pad_serio->close	= olpc_keyboard_close;
+	pad_serio->write	= olpc_kbd_pad_write;
+	pad_serio->open		= olpc_kbd_pad_open;
 	pad_serio->port_data 	= if_priv;
 	pad_serio->dev.parent	= &dev->dev;
 	strlcpy(pad_serio->name, "sp touchpad", sizeof(pad_serio->name));
 	strlcpy(pad_serio->phys, 
 		"olpc_touchpad/serio0", sizeof(pad_serio->phys));
 	if_priv->padio 		= pad_serio;
+
 	serio_register_port(pad_serio);
+
 	return 0;
 free:
 	kfree(if_priv);

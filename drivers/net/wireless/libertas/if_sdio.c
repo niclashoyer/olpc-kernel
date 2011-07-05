@@ -134,6 +134,8 @@ struct if_sdio_card {
 	struct workqueue_struct	*workqueue;
 	struct work_struct	packet_worker;
 
+	struct timer_list tx_lockup_timer;
+
 	u8			rx_unit;
 };
 
@@ -817,6 +819,7 @@ static int if_sdio_host_to_card(struct lbs_private *priv,
 		break;
 	case MVMS_DAT:
 		priv->dnld_sent = DNLD_DATA_SENT;
+		mod_timer(&card->tx_lockup_timer , jiffies + (HZ * 5));
 		break;
 	default:
 		lbs_deb_sdio("unknown packet type %d\n", (int)type);
@@ -917,6 +920,13 @@ static void if_sdio_reset_card(struct lbs_private *priv)
 	schedule_work(&card_reset_work);
 }
 
+static void if_sdio_tx_lockup_fn(unsigned long data)
+{
+	struct lbs_private *priv = (struct lbs_private *) data;
+	lbs_pr_info("SDIO TX lockup detected\n");
+	if_sdio_reset_card(priv);
+}
+
 /*******************************************************************/
 /* SDIO callbacks                                                  */
 /*******************************************************************/
@@ -946,8 +956,10 @@ static void if_sdio_interrupt(struct sdio_func *func)
 	 * successfully received the command.
 	 */
 	card->priv->is_activity_detected = 1;
-	if (cause & IF_SDIO_H_INT_DNLD)
+	if (cause & IF_SDIO_H_INT_DNLD) {
+		del_timer(&card->tx_lockup_timer);
 		lbs_host_to_card_done(card->priv);
+	}
 
 
 	if (cause & IF_SDIO_H_INT_UPLD) {
@@ -1110,6 +1122,9 @@ static int if_sdio_probe(struct sdio_func *func,
 	priv->reset_deep_sleep_wakeup = if_sdio_reset_deep_sleep_wakeup;
 	priv->reset_card = if_sdio_reset_card;
 
+	setup_timer(&card->tx_lockup_timer, if_sdio_tx_lockup_fn,
+		(unsigned long) priv);
+
 	sdio_claim_host(func);
 
 	/*
@@ -1213,6 +1228,8 @@ static void if_sdio_remove(struct sdio_func *func)
 	flush_workqueue(card->workqueue);
 	destroy_workqueue(card->workqueue);
 
+	del_timer_sync(&card->tx_lockup_timer);
+
 	sdio_claim_host(func);
 	sdio_release_irq(func);
 	sdio_disable_func(func);
@@ -1256,6 +1273,8 @@ static int if_sdio_suspend(struct device *dev)
 	ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
 	if (ret)
 		return ret;
+
+	del_timer_sync(&card->tx_lockup_timer);
 
 	ret = lbs_suspend(card->priv);
 	if (ret)

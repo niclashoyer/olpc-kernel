@@ -154,5 +154,6 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EVENT_BATTERY_CRITICAL     3    // Battery critical voltage 
 #define EVENT_BATTERY_SOC_CHANGE   4    // 1% SOC Change 
 #define EVENT_BATTERY_ERROR        5    // "Abnormal" error, query for cause 
+#define EVENT_POWER_PRESSED        6    // power button was pressed 
 
 #endif

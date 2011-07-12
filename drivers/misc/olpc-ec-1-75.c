@@ -20,6 +20,7 @@
 #include <linux/sched.h>
 #include <linux/power_supply.h>
 #include <linux/debugfs.h>
+#include <linux/input.h>
 
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
@@ -88,6 +89,11 @@ struct olpc_ec_1_75 {
 	u8 pad_tx_queue[16];
 	int pad_tx_bytes;
 	struct work_struct pad_tx_work;
+
+	/*
+	 * Power button.
+	 */
+	struct input_dev *pwrbtn;
 
 	/*
 	 * Debug handling.
@@ -208,15 +214,24 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	case CHAN_EVENT:
 		printk(KERN_INFO "olpc-ec-1.75: got event %.2x\n", byte);
 		switch (byte) {
+
 		case EVENT_BATTERY_ERROR:
 		case EVENT_BATTERY_SOC_CHANGE:
 		case EVENT_BATTERY_STATUS:
 		case EVENT_BATTERY_CRITICAL:
 			battery_status_changed();
 			break;
+
 		case EVENT_AC_CHANGE:
 			ac_status_changed();
 			break;
+
+		case EVENT_POWER_PRESSED:
+			input_report_key(ec->pwrbtn, KEY_POWER, 1);
+			input_sync(ec->pwrbtn);
+			input_report_key(ec->pwrbtn, KEY_POWER, 0);
+			input_sync(ec->pwrbtn);
+		    	break;
 		}
 		break;
 
@@ -762,6 +777,24 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_cmd;
 	}
 
+	/* set up power button input device */
+	ec->pwrbtn = input_allocate_device();
+	if (!ec->pwrbtn) {
+		ret = -ENOMEM;
+		goto out_irq;
+	}
+
+	ec->pwrbtn->name = "Power Button";
+	ec->pwrbtn->dev.parent = &pdev->dev;
+
+	input_set_capability(ec->pwrbtn, EV_KEY, KEY_POWER);
+
+	ret = input_register_device(ec->pwrbtn);
+	if (ret) {
+		printk(KERN_ERR "olpc-ec-1.75: failed to register power button: %d\n", ret);
+		goto out_input;
+	}
+
 	platform_set_drvdata(pdev, ec);
 
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
@@ -774,6 +807,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	return 0;
 
+out_input:
+	input_free_device(ec->pwrbtn);
+
+out_irq:
+	free_irq(ec->irq, olpc_ec_1_75_irq);
 
 out_gpio_cmd:
 	gpio_free(ec->gpio_cmd);

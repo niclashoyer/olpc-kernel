@@ -20,12 +20,12 @@ extern struct olpc_platform_t olpc_platform_info;
  * or XO-1.5.  A '1' represents 1.75.  So 0x1A3 is version A3 of 1.75.
  */
 
-static inline uint32_t olpc_board(uint8_t id)
+static inline uint32_t olpc_board(uint16_t id)
 {
 	return (id << 4) | 0x8;
 }
 
-static inline uint32_t olpc_board_pre(uint8_t id)
+static inline uint32_t olpc_board_pre(uint16_t id)
 {
 	return id << 4;
 }

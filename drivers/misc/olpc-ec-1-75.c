@@ -25,6 +25,8 @@
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
 
+#define DRIVER_NAME "olpc-ec-1.75"
+
 #define CHAN_SWITCH		1
 #define CHAN_CMD_RESP		2
 #define CHAN_KEYBOARD		3
@@ -134,7 +136,7 @@ static void olpc_ec_1_75_flush_logbuf(struct olpc_ec_1_75 *ec)
 	ec->logbuf[ec->logbuf_len] = 0;
 	ec->logbuf_len = 0;
 
-	printk(KERN_DEBUG "olpc-ec-1.75: got debug string [%s]\n", ec->logbuf);
+	printk(KERN_DEBUG DRIVER_NAME ": got debug string [%s]\n", ec->logbuf);
 }
 
 static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
@@ -168,7 +170,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			for (i = 0; i < EC_CMD_LEN; i++)
 				writel(ec->cmd[i], ec->base + SSDR);
 		} else {
-			printk(KERN_ERR "olpc-ec-1.75: SWITCH packet "
+			printk(KERN_ERR DRIVER_NAME ": SWITCH packet "
 					"received but no command pending\n");
 
 			/*
@@ -212,7 +214,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 
 	case CHAN_EVENT:
-		printk(KERN_INFO "olpc-ec-1.75: got event %.2x\n", byte);
+		printk(KERN_INFO DRIVER_NAME ": got event %.2x\n", byte);
 		switch (byte) {
 
 		case EVENT_BATTERY_ERROR:
@@ -246,7 +248,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 
 	default:
-		printk(KERN_WARNING "olpc-ec-1.75: got byte for unknown "
+		printk(KERN_WARNING DRIVER_NAME ": got byte for unknown "
 				    "channel: %d, %.2x\n", channel, byte);
 		break;
 	}
@@ -271,17 +273,17 @@ static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
 	sssr = readl(ec->base + SSSR);
 
 	if (sssr & SSSR_TUR) {
-		printk(KERN_WARNING "olpc-ec-1.75: SSP reports TX underrun\n");
+		printk(KERN_WARNING DRIVER_NAME ": SSP reports TX underrun\n");
 		writel(SSSR_TUR, ec->base + SSSR);
 	}
 
 	if (sssr & SSSR_ROR) {
-		printk(KERN_WARNING "olpc-ec-1.75: SSP reports RX overrun\n");
+		printk(KERN_WARNING DRIVER_NAME ": SSP reports RX overrun\n");
 		writel(SSSR_ROR, ec->base + SSSR);
 	}
 
 	if (!(sssr & SSSR_RNE)) {
-		printk(KERN_WARNING "olpc-ec-1.75: received interrupt "
+		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
 				    "without data waiting\n");
 		return IRQ_NONE;
 	}
@@ -310,7 +312,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (ec->cmd_state != CMD_STATE_IDLE) {
 		if (printk_ratelimit())
-			printk(KERN_ERR "olpc-ec-1.75: failing command "
+			printk(KERN_ERR DRIVER_NAME ": failing command "
 					"because of prior EC protocol error\n");
 		mutex_unlock(&ec->cmd_mutex);
 		return -EIO;
@@ -328,7 +330,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 			   msecs_to_jiffies(10000));
 
 	if (ec->cmd_state < CMD_STATE_CMD_SENT) {
-		printk(KERN_ERR "olpc-ec-1.75: EC protocol error: %s\n",
+		printk(KERN_ERR DRIVER_NAME ": EC protocol error: %s\n",
 			(ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) ?
 				"timeout waiting for SWITCH" :
 			(ec->cmd_state == CMD_STATE_CMD_IN_TX_FIFO) ?
@@ -346,7 +348,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	ret = 0;
 	if (resp_len && ec->cmd_state < CMD_STATE_RESP_RECEIVED) {
-		printk(KERN_INFO "olpc-ec-1.75: command 0x%.2x returned "
+		printk(KERN_INFO DRIVER_NAME ": command 0x%.2x returned "
 				 "fewer bytes (%d) than expected (%d)\n",
 				 cmd[0], ec->resp_len, resp_len);
 		ret = -ETIMEDOUT;
@@ -493,9 +495,6 @@ static int olpc_ec_1_75_tpad_write(struct serio *serio, unsigned char c)
 static unsigned char ec_resp[EC_MAX_CMD_REPLY];
 static unsigned int ec_resp_bytes;
 
-#undef PREFIX
-#define PREFIX	"olpc_ec: "
-
 static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 			size_t size, loff_t *ppos)
 {
@@ -512,7 +511,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3],
 		&ec_cmd_int[4], &ec_cmd_int[5]);
 	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
-		printk(KERN_DEBUG PREFIX
+		printk(KERN_DEBUG DRIVER_NAME
 			"bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
 		return -EINVAL;
 	}
@@ -523,7 +522,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 
 	ec_cmd_bytes = m - 2;
 
-	printk(KERN_DEBUG PREFIX
+	printk(KERN_DEBUG DRIVER_NAME
 		"cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
 		ec_cmd[0], ec_cmd_bytes, ec_cmd[1], ec_cmd[2], ec_cmd[3],
 		ec_cmd[4], ec_cmd[5], ec_resp_bytes);
@@ -532,7 +531,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
 		ec_resp, ec_resp_bytes);
 
-	printk(KERN_DEBUG PREFIX "response "
+	printk(KERN_DEBUG DRIVER_NAME "response "
 		"%02x %02x %02x %02x %02x %02x %02x %02x (%d bytes expected)\n",
 		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3],
 		ec_resp[4], ec_resp[5], ec_resp[6], ec_resp[7], ec_resp_bytes);
@@ -628,7 +627,7 @@ static u32 __init get_board_revision(void)
 
 	ret = olpc_ec_cmd(CMD_READ_BOARD_ID, NULL, 0, (void *)&rev, 2);
 	if (ret) {
-		printk(KERN_ERR "olpc-init: failed to get board id\n");
+		printk(KERN_ERR DRIVER_NAME ": failed to get board id\n");
 		return 0;
 	}
 	return (le16_to_cpu(rev) << 4) | 8;
@@ -668,7 +667,7 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 		u8 c;
 
 		c = readl(ec->base + SSDR);
-		printk(KERN_INFO "olpc-ec-1.75: got junk byte %.8x\n", c);
+		printk(KERN_INFO DRIVER_NAME ": got junk byte %.8x\n", c);
 	}
 
 	/*
@@ -772,7 +771,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ret = request_irq(ec->irq, olpc_ec_1_75_irq, 0, "olpc-ec-1.75", ec);
 	if (ret) {
-		printk(KERN_CRIT "olpc-ec-1.75: error requesting irq\n");
+		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;
 		goto out_gpio_cmd;
 	}
@@ -784,14 +783,14 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_irq;
 	}
 
-	ec->pwrbtn->name = "Power Button";
+	ec->pwrbtn->name       = "Power Button";
 	ec->pwrbtn->dev.parent = &pdev->dev;
 
 	input_set_capability(ec->pwrbtn, EV_KEY, KEY_POWER);
 
 	ret = input_register_device(ec->pwrbtn);
 	if (ret) {
-		printk(KERN_ERR "olpc-ec-1.75: failed to register power button: %d\n", ret);
+		printk(KERN_ERR DRIVER_NAME ": failed to register power button: %d\n", ret);
 		goto out_input;
 	}
 
@@ -863,7 +862,7 @@ static struct platform_driver olpc_ec_1_75_driver = {
 	.probe		= olpc_ec_1_75_probe,
 	.remove		= olpc_ec_1_75_remove,
 	.driver = {
-		.name	= "olpc-ec-1.75",
+		.name	= DRIVER_NAME,
 		.owner	= THIS_MODULE,
 	},
 };

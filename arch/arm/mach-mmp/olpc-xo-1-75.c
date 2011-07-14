@@ -34,6 +34,14 @@
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
 
+int nottyS3 = 0;
+static int __init nottyS3_setup(char *__unused)
+{
+	nottyS3 = 1;
+	return 1;
+}
+__setup("nottyS3", nottyS3_setup);
+
 /* EC command handling ******************************************************/
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
 static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
@@ -347,9 +355,27 @@ static void __init olpc_xo_1_75_init(void)
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
 
-	/* on-chip devices */
-	mmp2_add_uart(1);
-	mmp2_add_uart(3);
+	/* serial ports */
+	/* don't bother creating /dev/ttyS0 -- it only appears on
+	 * an unpopulated (and difficult to install) ribbon cable connector.
+	 *  mmp2_add_uart(1);  // ttyS0: on the 20-pin jtag/debug connector
+	 */
+	mmp2_add_uart(3);  // ttyS2: normal console/debug
+	/*	
+	 * configure ttyS3 by default, since it might be useful under
+	 * linux.  this is okay even if cforth is asked to keep control of
+	 * the port, since usually the two uses can coexist -- if cforth
+	 * owns the port, it gets all input, while output from both linux
+	 * and cforth is comingled.  linux does, however, change the
+	 * baudrate when booting, so if you need cforth and for some reason
+	 * can't arrange to set the linux baud rate back to 115200 soon
+	 * enough after booting, then you can use the "nottyS3" kernel
+	 * parameter.
+	 */
+	if (!nottyS3)
+	    mmp2_add_uart(4);  // ttyS3
+
+	/* other on-chip devices */
 	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));

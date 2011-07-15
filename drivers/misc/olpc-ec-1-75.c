@@ -214,7 +214,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 
 	case CHAN_EVENT:
-		printk(KERN_INFO DRIVER_NAME ": got event %.2x\n", byte);
+		printk(KERN_DEBUG DRIVER_NAME ": got event %.2x\n", byte);
 		switch (byte) {
 
 		case EVENT_BATTERY_ERROR:
@@ -248,7 +248,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 
 	default:
-		printk(KERN_WARNING DRIVER_NAME ": got byte for unknown "
+		printk(KERN_WARNING DRIVER_NAME ": got packet for unknown "
 				    "channel: %d, %.2x\n", channel, byte);
 		break;
 	}
@@ -348,7 +348,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	ret = 0;
 	if (resp_len && ec->cmd_state < CMD_STATE_RESP_RECEIVED) {
-		printk(KERN_INFO DRIVER_NAME ": command 0x%.2x returned "
+		printk(KERN_ERR DRIVER_NAME ": command 0x%.2x returned "
 				 "fewer bytes (%d) than expected (%d)\n",
 				 cmd[0], ec->resp_len, resp_len);
 		ret = -ETIMEDOUT;
@@ -667,7 +667,7 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 		u8 c;
 
 		c = readl(ec->base + SSDR);
-		printk(KERN_INFO DRIVER_NAME ": got junk byte %.8x\n", c);
+		printk(KERN_INFO DRIVER_NAME ": got extra byte %.8x\n", c);
 	}
 
 	/*

@@ -728,6 +728,10 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	mutex_init(&ec->kb_mutex);
 	ec->kb_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);	// @@@
+	if (ec->kb_serio == NULL) {
+		ret = -ENOMEM;
+		goto out_unmap;
+	}
 	ec->kb_serio->port_data = ec;
 	strcpy(ec->kb_serio->name, "ec keyboard");
 	strcpy(ec->kb_serio->phys, "ec keyboard (phys)");
@@ -742,6 +746,10 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	mutex_init(&ec->pad_mutex);
 	ec->pad_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);	// @@@
+	if (ec->pad_serio == NULL) {
+		ret = -ENOMEM;
+		goto out_kbserio;
+	}
 	ec->pad_serio->port_data = ec;
 	strcpy(ec->pad_serio->name, "ec touchpad");
 	strcpy(ec->pad_serio->phys, "ec touchpad (phys)");
@@ -758,7 +766,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ret = gpio_request(ec->gpio_ack, "olpc-ec-1.75 ACK");
 	if (ret < 0) {
 		ret = -EBUSY;
-		goto out_serio;
+		goto out_padserio;
 	}
 
 	ret = gpio_request(ec->gpio_cmd, "olpc-ec-1.75 CMD");
@@ -818,10 +826,16 @@ out_gpio_cmd:
 out_gpio_ack:
 	gpio_free(ec->gpio_ack);
 
-out_serio:
+out_padserio:
 	serio_unregister_port(ec->pad_serio);
+	kfree(ec->pad_serio);
+
+out_kbserio:
 	mutex_destroy(&ec->pad_mutex);
 	serio_unregister_port(ec->kb_serio);
+	kfree(ec->kb_serio);
+
+out_unmap:
 	mutex_destroy(&ec->kb_mutex);
 	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);

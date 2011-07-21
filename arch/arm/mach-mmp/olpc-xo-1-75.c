@@ -352,6 +352,9 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 
 static void __init olpc_xo_1_75_init(void)
 {
+	u32 twsi6_lcr;
+	u32 __iomem *tmp;
+
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
 
@@ -412,6 +415,13 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_i2s0, NULL, 0);
 	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
+
+	/* Added this for running the accelerometer at 25kHz in A and B
+	   version boards. Write 0x1ff to the LCR for TWSI 6 */
+	tmp = ioremap (0xd4034028, 1);
+	twsi6_lcr = readl(tmp);
+	writel(twsi6_lcr | 0x1ff, tmp);
+	iounmap (tmp);
 }
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")

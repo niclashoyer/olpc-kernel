@@ -183,8 +183,15 @@ static u8 dcon_read_status_xo_1_5(void)
 	return status;
 }
 
+void dcon_deinit_xo_1_5(struct dcon_priv *dcon)
+{
+	free_irq(acpi_gbl_FADT.sci_interrupt, dcon);
+}
+
+
 struct dcon_platform_data dcon_pdata_xo_1_5 = {
 	.init = dcon_init_xo_1_5,
+	.deinit = dcon_deinit_xo_1_5,
 	.bus_stabilize_wiggle = dcon_wiggle_xo_1_5,
 	.set_dconload = dcon_set_dconload_xo_1_5,
 	.read_status = dcon_read_status_xo_1_5,

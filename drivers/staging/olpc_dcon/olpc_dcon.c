@@ -26,8 +26,10 @@
 #include <linux/uaccess.h>
 #include <linux/ctype.h>
 #include <linux/reboot.h>
-#include <asm/tsc.h>
-#include <asm/olpc.h>
+#include <linux/time.h>
+// #include <asm/olpc.h>
+#include <linux/olpc-ec-1-75.h>
+#include <mach/olpc-xo-1-75.h>
 
 #include "olpc_dcon.h"
 
@@ -710,7 +712,7 @@ static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	platform_device_unregister(dcon_device);
 	dcon_device = NULL;
  eirq:
-	free_irq(DCON_IRQ, dcon);
+	pdata->deinit(dcon);
  einit:
 	i2c_set_clientdata(client, NULL);
 	kfree(dcon);
@@ -727,7 +729,7 @@ static int dcon_remove(struct i2c_client *client)
 	unregister_reboot_notifier(&dcon->reboot_nb);
 	atomic_notifier_chain_unregister(&panic_notifier_list, &dcon_panic_nb);
 
-	free_irq(DCON_IRQ, dcon);
+	pdata->deinit(dcon);
 
 	if (dcon->bl_dev)
 		backlight_device_unregister(dcon->bl_dev);
@@ -835,6 +837,11 @@ struct i2c_driver dcon_driver = {
 
 static int __init olpc_dcon_init(void)
 {
+#ifdef CONFIG_FB_OLPC_DCON_1_75
+	/* XO-1.75 */
+	if (olpc_board_at_least(olpc_board(0x1a3)))
+		pdata = &dcon_pdata_xo_1_75;
+#endif
 #ifdef CONFIG_FB_OLPC_DCON_1_5
 	/* XO-1.5 */
 	if (olpc_board_at_least(olpc_board(0xd0)))

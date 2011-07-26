@@ -82,6 +82,7 @@ struct dcon_priv {
 
 struct dcon_platform_data {
 	int (*init)(struct dcon_priv *);
+	void (*deinit)(struct dcon_priv *dcon);
 	void (*bus_stabilize_wiggle)(void);
 	void (*set_dconload)(int);
 	u8 (*read_status)(void);
@@ -97,6 +98,10 @@ extern struct dcon_platform_data dcon_pdata_xo_1;
 
 #ifdef CONFIG_FB_OLPC_DCON_1_5
 extern struct dcon_platform_data dcon_pdata_xo_1_5;
+#endif
+
+#ifdef CONFIG_FB_OLPC_DCON_1_75
+extern struct dcon_platform_data dcon_pdata_xo_1_75;
 #endif
 
 #endif

@@ -258,6 +258,25 @@ static struct platform_device olpc_xo_1_75_camera = {
 	}
 };
 
+/*
+ * We communicate with the dcon using the i2c-over-gpio
+ * module.  Here's how we tell that module where its lines are.
+ */
+static struct i2c_gpio_platform_data olpc_xo_1_75_dcon_i2c_data = {
+	.sda_pin	= 110,
+	.scl_pin	= 161,
+	.timeout	=  HZ,
+};
+
+static struct platform_device olpc_xo_1_75_dcon_i2c = {
+	.name		= "i2c-gpio",
+	.id		= 6,
+	.dev = {
+		.platform_data = &olpc_xo_1_75_dcon_i2c_data
+	}
+};
+
+
 /* SD/SDIO */
 static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.max_speed	= 50000000,
@@ -387,6 +406,7 @@ static void __init olpc_xo_1_75_init(void)
 
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
+	platform_device_register(&olpc_xo_1_75_dcon_i2c);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 

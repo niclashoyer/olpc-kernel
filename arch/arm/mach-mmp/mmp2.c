@@ -200,6 +200,17 @@ static int __init mmp2_init(void)
 		udelay(1);
 
 		u2o_phy_init(AXI_VIRT_BASE + 0x07000);
+
+		/*
+		 * Enable audio unit power and clock.
+		 */
+		writel(0x600, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x610, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x710, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x712, AXI_VIRT_BASE + 0x8290c);
 	}
 
 	return 0;

@@ -60,7 +60,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define buildxen 0
 %define buildkdump 0
 %define all_arch_configs $RPM_SOURCE_DIR/kernel-xo1-custom.config
-%define with_firmware 1
+%define with_firmware 0
 %endif
 # Don't build 586 kernels for RHEL builds.
 %if 0%{?rhel}
@@ -229,7 +229,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # Packages that need to be installed before the kernel is, because the %post
 # scripts use them.
 #
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-usb8388-firmware, kernel-firmware >= %{rpmversion}-%{release}
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-usb8388-firmware
 
 Name: kernel
 Group: System Environment/Kernel
@@ -905,7 +905,9 @@ fi
 /lib/modules/%{KVERREL}/updates
 /lib/modules/%{KVERREL}/weak-updates
 %if "%{sublevel}" > "26"
+%if %{with_firmware}
 /lib/firmware/*
+%endif
 %endif
 %if %{buildinitramfs}
 /boot/initrd-%{KVERREL}.img

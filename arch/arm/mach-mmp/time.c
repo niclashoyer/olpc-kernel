@@ -43,6 +43,7 @@
 #define MIN_DELTA		(16)
 
 static DEFINE_CLOCK_DATA(cd);
+static u32 ticks_per_jiffy;
 
 /*
  * FIXME: the timer needs some delay to stablize the counter capture
@@ -90,17 +91,17 @@ static irqreturn_t timer_interrupt(int irq, void *dev_id)
 	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
 
 	/*
-	 * Disable timer 0.
+	 * Disable timer 0 if we are in one-shot mode.
 	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	if (c->mode == CLOCK_EVT_MODE_ONESHOT)
+		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
 
 	c->event_handler(c);
 
 	return IRQ_HANDLED;
 }
 
-static int timer_set_next_event(unsigned long delta,
-				struct clock_event_device *dev)
+static void arm_timer0(u32 value)
 {
 	unsigned long flags;
 
@@ -120,7 +121,7 @@ static int timer_set_next_event(unsigned long delta,
 	/*
 	 * Setup new clockevent timer value.
 	 */
-	__raw_writel(delta - 1, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
+	__raw_writel(value, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
 
 	/*
 	 * Enable timer 0.
@@ -128,6 +129,12 @@ static int timer_set_next_event(unsigned long delta,
 	__raw_writel(0x03, TIMERS_VIRT_BASE + TMR_CER);
 
 	local_irq_restore(flags);
+}
+
+static int timer_set_next_event(unsigned long delta,
+				struct clock_event_device *dev)
+{
+	arm_timer0(delta - 1);
 
 	return 0;
 }
@@ -135,26 +142,25 @@ static int timer_set_next_event(unsigned long delta,
 static void timer_set_mode(enum clock_event_mode mode,
 			   struct clock_event_device *dev)
 {
-	unsigned long flags;
+	if (mode == CLOCK_EVT_MODE_PERIODIC) {
+		arm_timer0(ticks_per_jiffy - 1);
+	} else {
+		/*
+		 * Disable timer 0.
+		 */
+		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
 
-	local_irq_save(flags);
-	switch (mode) {
-	case CLOCK_EVT_MODE_ONESHOT:
-	case CLOCK_EVT_MODE_UNUSED:
-	case CLOCK_EVT_MODE_SHUTDOWN:
-		/* disable the matching interrupt */
+		/*
+		 * Clear and disable timer 0 match interrupts.
+		 */
+		__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
 		__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(0));
-		break;
-	case CLOCK_EVT_MODE_RESUME:
-	case CLOCK_EVT_MODE_PERIODIC:
-		break;
 	}
-	local_irq_restore(flags);
 }
 
 static struct clock_event_device ckevt = {
 	.name		= "clockevent",
-	.features	= CLOCK_EVT_FEAT_ONESHOT,
+	.features	= CLOCK_EVT_FEAT_ONESHOT | CLOCK_EVT_FEAT_PERIODIC,
 	.shift		= 32,
 	.rating		= 200,
 	.set_next_event	= timer_set_next_event,
@@ -211,6 +217,8 @@ void __init timer_init(int irq)
 	timer_config();
 
 	init_sched_clock(&cd, mmp_update_sched_clock, 32, CLOCK_TICK_RATE);
+
+	ticks_per_jiffy = (CLOCK_TICK_RATE + HZ/2) / HZ;
 
 	ckevt.mult = div_sc(CLOCK_TICK_RATE, NSEC_PER_SEC, ckevt.shift);
 	ckevt.max_delta_ns = clockevent_delta2ns(MAX_DELTA, &ckevt);

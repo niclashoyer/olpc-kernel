@@ -22,9 +22,11 @@
 #include <linux/kernel.h>
 #include <linux/interrupt.h>
 #include <linux/clockchips.h>
+
 #include <linux/io.h>
 #include <linux/irq.h>
 #include <linux/sched.h>
+
 #include <asm/sched_clock.h>
 #include <mach/addr-map.h>
 #include <mach/regs-timers.h>
@@ -32,230 +34,156 @@
 #include <mach/irqs.h>
 #include <mach/cputype.h>
 #include <asm/mach/time.h>
+
 #include "clock.h"
 
 #define TIMERS_VIRT_BASE	TIMERS1_VIRT_BASE
 
+#define MAX_DELTA		(0xfffffffe)
+#define MIN_DELTA		(16)
 
-/*
- * MMP sched_clock implementation.
- */
 static DEFINE_CLOCK_DATA(cd);
 
-static inline uint32_t mmp_timer_read(void)
+/*
+ * FIXME: the timer needs some delay to stablize the counter capture
+ */
+static inline uint32_t timer_read(void)
 {
-	unsigned long flags;
-	int delay;
-	u32 val;
+	int delay = 100;
 
-	raw_local_irq_save(flags);
+	__raw_writel(1, TIMERS_VIRT_BASE + TMR_CVWR(0));
 
-	__raw_writel(1, TIMERS_VIRT_BASE + TMR_CVWR(1));
-
-	delay = 100;
 	while (delay--)
 		cpu_relax();
 
-	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
-
-	raw_local_irq_restore(flags);
-
-	return val;
+	return __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(0));
 }
 
 unsigned long long notrace sched_clock(void)
 {
-	u32 cyc = mmp_timer_read();
+	u32 cyc = timer_read();
 	return cyc_to_sched_clock(&cd, cyc, (u32)~0);
 }
 
 static void notrace mmp_update_sched_clock(void)
 {
-	u32 cyc = mmp_timer_read();
+	u32 cyc = timer_read();
 	update_sched_clock(&cd, cyc, (u32)~0);
 }
 
-
-/*
- * MMP clocksource implementation.
- */
-static cycle_t mmp_clksrc_read(struct clocksource *cs)
+static irqreturn_t timer_interrupt(int irq, void *dev_id)
 {
-	return mmp_timer_read();
+	struct clock_event_device *c = dev_id;
+
+	/* disable and clear pending interrupt status */
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(0));
+	__raw_writel(0x1, TIMERS_VIRT_BASE + TMR_ICR(0));
+	c->event_handler(c);
+	return IRQ_HANDLED;
 }
 
-static struct clocksource mmp_cksrc = {
-	.name		= "clocksource",
-	.rating		= 200,
-	.read		= mmp_clksrc_read,
-	.mask		= CLOCKSOURCE_MASK(32),
-	.flags		= CLOCK_SOURCE_IS_CONTINUOUS,
-};
+static int timer_set_next_event(unsigned long delta,
+				struct clock_event_device *dev)
+{
+	unsigned long flags, next;
 
+	local_irq_save(flags);
 
-/*
- * MMP clockevent implementation.
- */
-static u32 ticks_per_jiffy;
+	/* clear pending interrupt status and enable */
+	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
+	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_IER(0));
 
-static void mmp_arm_timer0(u32 value)
+	next = timer_read() + delta;
+	__raw_writel(next, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
+
+	local_irq_restore(flags);
+	return 0;
+}
+
+static void timer_set_mode(enum clock_event_mode mode,
+			   struct clock_event_device *dev)
 {
 	unsigned long flags;
 
 	local_irq_save(flags);
-
-	/*
-	 * Disable timer 0.
-	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
-
-	/*
-	 * Clear and enable timer match 0 interrupt.
-	 */
-	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
-	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_IER(0));
-
-	/*
-	 * Setup new clockevent timer value.
-	 */
-	__raw_writel(value, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
-
-	/*
-	 * Enable timer 0.
-	 */
-	__raw_writel(0x03, TIMERS_VIRT_BASE + TMR_CER);
-
+	switch (mode) {
+	case CLOCK_EVT_MODE_ONESHOT:
+	case CLOCK_EVT_MODE_UNUSED:
+	case CLOCK_EVT_MODE_SHUTDOWN:
+		/* disable the matching interrupt */
+		__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(0));
+		break;
+	case CLOCK_EVT_MODE_RESUME:
+	case CLOCK_EVT_MODE_PERIODIC:
+		break;
+	}
 	local_irq_restore(flags);
 }
 
-static int mmp_timer_set_next_event(unsigned long delta,
-				    struct clock_event_device *dev)
-{
-	mmp_arm_timer0(delta);
-
-	return 0;
-}
-
-static void
-mmp_timer_set_mode(enum clock_event_mode mode, struct clock_event_device *dev)
-{
-	if (mode == CLOCK_EVT_MODE_PERIODIC) {
-		printk(KERN_INFO "setting periodic mode\n");
-		mmp_arm_timer0(ticks_per_jiffy - 1);
-	} else {
-		printk(KERN_INFO "setting oneshot mode\n");
-
-		/*
-		 * Disable timer 0.
-		 */
-		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
-
-		/*
-		 * Clear and disable timer 0 match interrupts.
-		 */
-		__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
-		__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(0));
-	}
-}
-
-static struct clock_event_device mmp_ckevt = {
-	.name		= "mmp_clockevent",
-	.features	= CLOCK_EVT_FEAT_ONESHOT | CLOCK_EVT_FEAT_PERIODIC,
+static struct clock_event_device ckevt = {
+	.name		= "clockevent",
+	.features	= CLOCK_EVT_FEAT_ONESHOT,
 	.shift		= 32,
-	.rating		= 300,
-	.set_next_event	= mmp_timer_set_next_event,
-	.set_mode	= mmp_timer_set_mode,
+	.rating		= 200,
+	.set_next_event	= timer_set_next_event,
+	.set_mode	= timer_set_mode,
 };
 
-static irqreturn_t timer_interrupt(int irq, void *dev_id)
+static cycle_t clksrc_read(struct clocksource *cs)
 {
-	/*
-	 * Clear pending interrupt status.
-	 */
-	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
+	return timer_read();
+}
 
-	/*
-	 * Disable timer 0 if we are in one-shot mode.
-	 */
-	if (mmp_ckevt.mode != CLOCK_EVT_MODE_PERIODIC)
-		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+static struct clocksource cksrc = {
+	.name		= "clocksource",
+	.rating		= 200,
+	.read		= clksrc_read,
+	.mask		= CLOCKSOURCE_MASK(32),
+	.flags		= CLOCK_SOURCE_IS_CONTINUOUS,
+};
 
-	mmp_ckevt.event_handler(&mmp_ckevt);
+static void __init timer_config(void)
+{
+	uint32_t ccr = __raw_readl(TIMERS_VIRT_BASE + TMR_CCR);
+	uint32_t cer = __raw_readl(TIMERS_VIRT_BASE + TMR_CER);
+	uint32_t cmr = __raw_readl(TIMERS_VIRT_BASE + TMR_CMR);
 
-	return IRQ_HANDLED;
+	__raw_writel(cer & ~0x1, TIMERS_VIRT_BASE + TMR_CER); /* disable */
+
+	ccr &= (cpu_is_mmp2()) ? TMR_CCR_CS_0(0) : TMR_CCR_CS_0(3);
+	__raw_writel(ccr, TIMERS_VIRT_BASE + TMR_CCR);
+
+	/* free-running mode */
+	__raw_writel(cmr | 0x01, TIMERS_VIRT_BASE + TMR_CMR);
+
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_PLCR(0)); /* free-running */
+	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(0));  /* clear status */
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(0));
+
+	/* enable timer counter */
+	__raw_writel(cer | 0x01, TIMERS_VIRT_BASE + TMR_CER);
 }
 
 static struct irqaction timer_irq = {
 	.name		= "timer",
-	.flags		= IRQF_DISABLED | IRQF_TIMER,
+	.flags		= IRQF_DISABLED | IRQF_TIMER | IRQF_IRQPOLL,
 	.handler	= timer_interrupt,
+	.dev_id		= &ckevt,
 };
-
-
-static void __init configure_timers(void)
-{
-	/*
-	 * Disable timers 0 and 1.
-	 */
-	__raw_writel(0, TIMERS_VIRT_BASE + TMR_CER);
-
-	/*
-	 * Have timers 0 and 1 run off the configurable clock (6.5 MHz).
-	 */
-	__raw_writel(TMR_CCR_CS_0(0) | TMR_CCR_CS_1(0),
-	             TIMERS_VIRT_BASE + TMR_CCR);
-
-	/*
-	 * Set timer 0 to periodic mode, timer 1 to free-running mode.
-	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CMR);
-
-	/*
-	 * Set timer 0 to preload from match register 0, timer 1
-	 * to free-running mode.
-	 */
-	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_PLCR(0));
-	__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_PLCR(1));
-
-	/*
-	 * Set preload values to zero.
-	 */
-	__raw_writel(0, TIMERS_VIRT_BASE + TMR_PLVR(0));
-	__raw_writel(0, TIMERS_VIRT_BASE + TMR_PLVR(1));
-
-	/*
-	 * Clear interrupt status.
-	 */
-	__raw_writel(0x07, TIMERS_VIRT_BASE + TMR_ICR(0));
-	__raw_writel(0x07, TIMERS_VIRT_BASE + TMR_ICR(1));
-
-	/*
-	 * Disable interrupt enables.
-	 */
-	__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(0));
-	__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(1));
-
-	/*
-	 * Enable timer 1.
-	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
-}
 
 void __init timer_init(int irq)
 {
-	configure_timers();
+	timer_config();
 
 	init_sched_clock(&cd, mmp_update_sched_clock, 32, CLOCK_TICK_RATE);
 
-	clocksource_register_hz(&mmp_cksrc, CLOCK_TICK_RATE);
-
-	ticks_per_jiffy = (CLOCK_TICK_RATE + HZ/2) / HZ;
-
-	mmp_ckevt.mult = div_sc(CLOCK_TICK_RATE, NSEC_PER_SEC, mmp_ckevt.shift);
-	mmp_ckevt.max_delta_ns = clockevent_delta2ns(0xfffffffe, &mmp_ckevt);
-	mmp_ckevt.min_delta_ns = clockevent_delta2ns(16, &mmp_ckevt);
-	mmp_ckevt.cpumask = cpumask_of(0);
-	clockevents_register_device(&mmp_ckevt);
+	ckevt.mult = div_sc(CLOCK_TICK_RATE, NSEC_PER_SEC, ckevt.shift);
+	ckevt.max_delta_ns = clockevent_delta2ns(MAX_DELTA, &ckevt);
+	ckevt.min_delta_ns = clockevent_delta2ns(MIN_DELTA, &ckevt);
+	ckevt.cpumask = cpumask_of(0);
 
 	setup_irq(irq, &timer_irq);
+
+	clocksource_register_hz(&cksrc, CLOCK_TICK_RATE);
+	clockevents_register_device(&ckevt);
 }

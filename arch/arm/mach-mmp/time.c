@@ -49,14 +49,23 @@ static DEFINE_CLOCK_DATA(cd);
  */
 static inline uint32_t timer_read(void)
 {
-	int delay = 100;
+	unsigned long flags;
+	int delay;
+	u32 val;
+
+	raw_local_irq_save(flags);
 
 	__raw_writel(1, TIMERS_VIRT_BASE + TMR_CVWR(1));
 
+	delay = 100;
 	while (delay--)
 		cpu_relax();
 
-	return __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
+	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
+
+	raw_local_irq_restore(flags);
+
+	return val;
 }
 
 unsigned long long notrace sched_clock(void)

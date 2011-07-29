@@ -124,6 +124,8 @@ below:
 
    These are now obsolete, and should not be used.
 
+TODO: document olpc stuff (upstream will probably complain otherwise)
+
  commandline
 
    Kernel command line parameters.  Details can be found elsewhere.

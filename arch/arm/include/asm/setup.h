@@ -143,6 +143,25 @@ struct tag_memclk {
 	__u32 fmemclk;
 };
 
+/* OLPC OpenFirmware callback parameters: see arch/arm/mach-mmp/olpc_ofw.c */
+#define ATAG_OLPC_OFW	0x41000502
+
+struct tag_olpc_ofw {
+	__u32 cif_handler;	/* callback into OFW */
+
+	/* map_desc one - OFW's main memory */
+	__u32 ofw_va;
+	__u32 ofw_pfn;		/* physical address's PFN */
+	__u32 ofw_length;
+	__u32 ofw_mem_type;	/* MT_ */
+
+	/* map_desc two - OFW's frame buffer */
+	__u32 fb_va;
+	__u32 fb_pfn;		/* physical address's PFN */
+	__u32 fb_length;
+	__u32 fb_mem_type;	/* MT_ */
+};
+
 struct tag {
 	struct tag_header hdr;
 	union {
@@ -165,6 +184,11 @@ struct tag {
 		 * DC21285 specific
 		 */
 		struct tag_memclk	memclk;
+
+		/*
+		 * OLPC specific - for OLPC's OpenFirmware implementation
+		 */
+		struct tag_olpc_ofw	olpc_ofw;
 	} u;
 };
 

@@ -29,6 +29,7 @@
 #include <video/pxa168fb.h>
 #include <plat/sdhci.h>
 #include <linux/mmc/sdhci.h>
+#include <asm/olpc_ofw.h>
 #include "common.h"
 
 struct olpc_platform_t olpc_platform_info;
@@ -369,6 +370,11 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
 
+static void __init olpc_init_early(void)
+{
+	setup_olpc_ofw_mapping();
+}
+
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
@@ -451,4 +457,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.map_io		= mmp_map_io,
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
+	.init_early	= olpc_init_early,
 MACHINE_END

@@ -594,7 +594,8 @@ int lbs_scan_networks(struct lbs_private *priv, int full_scan)
 				  to_scan);
 		if (ret) {
 			lbs_pr_err("SCAN_CMD failed\n");
-			goto out2;
+			priv->scan_channel = 0;
+			goto out;
 		}
 		curr_chans += to_scan;
 		chan_count -= to_scan;
@@ -615,6 +616,10 @@ int lbs_scan_networks(struct lbs_private *priv, int full_scan)
 		}
 
 	}
+
+	/* Must be done before GIWSCAN event */
+	priv->scan_channel = 0;
+
 	memset(&wrqu, 0, sizeof(union iwreq_data));
 	wireless_send_event(priv->dev, SIOCGIWSCAN, &wrqu, NULL);
 
@@ -628,9 +633,6 @@ int lbs_scan_networks(struct lbs_private *priv, int full_scan)
 			     print_ssid(ssid, iter->ssid, iter->ssid_len));
 	mutex_unlock(&priv->lock);
 #endif
-
-out2:
-	priv->scan_channel = 0;
 
 out:
 	lbs_deb_scan("scan_channel %d\n", priv->scan_channel);

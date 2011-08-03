@@ -24,6 +24,7 @@
 #include <asm/mach/arch.h>
 #include <asm/mach-types.h>
 
+#ifdef CONFIG_OF_FLATTREE
 void __init early_init_dt_add_memory_arch(u64 base, u64 size)
 {
 	arm_add_memory(base, size);
@@ -132,6 +133,7 @@ struct machine_desc * __init setup_machine_fdt(unsigned int dt_phys)
 
 	return mdesc_best;
 }
+#endif /* CONFIG_OF_FLATTREE */
 
 /**
  * irq_create_of_mapping - Hook to resolve OF irq specifier into a Linux irq#

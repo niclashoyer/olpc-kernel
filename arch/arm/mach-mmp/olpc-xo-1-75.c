@@ -373,6 +373,7 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 static void __init olpc_init_early(void)
 {
 	setup_olpc_ofw_mapping();
+	olpc_dt_build_devicetree();
 }
 
 static void __init olpc_xo_1_75_init(void)

@@ -2031,6 +2031,8 @@ endmenu
 if ARCH_MMP
 config OLPC
 	bool "One Laptop Per Child support"
+	select OF
+	select OF_PROMTREE
 	---help---
 	  Add support for detecting the unique features of the OLPC
 	  XO hardware.

@@ -16,8 +16,11 @@ extern void setup_olpc_ofw_mapping(void);
 /* check if OFW was detected during boot */
 extern bool olpc_ofw_present(void);
 
+extern void olpc_dt_build_devicetree(void);
+
 #else /* !CONFIG_OLPC */
 static inline void setup_olpc_ofw_mapping(void) { }
+static inline void olpc_dt_build_devicetree(void) { }
 #endif /* !CONFIG_OLPC */
 
 #endif /* _ASM_ARM_OLPC_OFW_H */

@@ -1,6 +1,6 @@
 config FB_OLPC_DCON
 	tristate "One Laptop Per Child Display CONtroller support"
-	depends on ( OLPC || MACH_OLPC_XO_1_75 ) && FB
+	depends on OLPC && FB
 	select I2C
 	select BACKLIGHT_CLASS_DEVICE
 	---help---

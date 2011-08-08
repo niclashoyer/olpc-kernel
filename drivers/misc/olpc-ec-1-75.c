@@ -1,7 +1,7 @@
 /*
  * Driver for the OLPC XO-1.75 Embedded Controller.
  *
- * Copyright (C) 2010 One Laptop Per Child Foundation.
+ * Copyright (C) 2010 One Laptop per Child Foundation.
  *
  * Licensed under the GPL v2 or later.
  */
@@ -512,7 +512,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		&ec_cmd_int[4], &ec_cmd_int[5]);
 	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
 		printk(KERN_DEBUG DRIVER_NAME
-			"bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
+			": bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
 		return -EINVAL;
 	}
 
@@ -523,7 +523,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 	ec_cmd_bytes = m - 2;
 
 	printk(KERN_DEBUG DRIVER_NAME
-		"cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
+		": cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
 		ec_cmd[0], ec_cmd_bytes, ec_cmd[1], ec_cmd[2], ec_cmd[3],
 		ec_cmd[4], ec_cmd[5], ec_resp_bytes);
 
@@ -531,7 +531,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
 		ec_resp, ec_resp_bytes);
 
-	printk(KERN_DEBUG DRIVER_NAME "response "
+	printk(KERN_DEBUG DRIVER_NAME ": response "
 		"%02x %02x %02x %02x %02x %02x %02x %02x (%d bytes expected)\n",
 		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3],
 		ec_resp[4], ec_resp[5], ec_resp[6], ec_resp[7], ec_resp_bytes);

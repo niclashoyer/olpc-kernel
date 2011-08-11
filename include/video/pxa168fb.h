@@ -68,15 +68,20 @@ struct pxa168fb_info {
 	struct device		*dev;
 	struct clk		*clk;
 	struct fb_info		*info;
+    int                 id;
 
 	void __iomem		*reg_base;
 	dma_addr_t		fb_start_dma;
 	u32			pseudo_palette[16];
 
+    atomic_t        w_intr;
+    wait_queue_head_t   w_intr_wq;
+
 	int			pix_fmt;
 	unsigned		is_blanked:1;
 	unsigned		panel_rbswap:1;
 	unsigned		active:1;
+    unsigned        debug:1;
 };
 
 /*
@@ -121,5 +126,23 @@ struct pxa168fb_mach_info {
 	unsigned	active:1;
 	unsigned	enable_lcd:1;
 };
+
+struct fbi_info {
+    struct pxa168fb_info *fbi[3];
+    int xres;
+    int yres;
+    int xres_z;
+    int yres_z;
+    int bpp;
+    int xres_virtual;
+    /* flag for overlay buffer management:
+ *      *  0: wait_for_vsync at GET_FREELIST;
+ *           *  1: wait_peer @ pxa168fb_ovly_isr */
+    int flag;
+    int wait_peer;
+    int retire_err;
+};
+
+extern struct fbi_info gfx_info;
 
 #endif /* __ASM_MACH_PXA168FB_H */

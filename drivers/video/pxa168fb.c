@@ -30,8 +30,35 @@
 #include <video/pxa168fb.h>
 
 #include "pxa168fb.h"
+#include <mach/olpc-xo-1-75.h>
+
+static int vsync_check;
+static int irq_count;
+static int vsync_count;
+static int dispd_count;
+static int f0_count;
+static int f1_count;
+static int vf0_count;
+static int vf1_count;
 
 #define DEFAULT_REFRESH		60	/* Hz */
+
+struct fbi_info gfx_info;
+
+void irq_mask_set(struct pxa168fb_info *fbi, u32 mask, u32 val)
+{
+    u32 temp = readl(fbi->reg_base + SPU_IRQ_ENA);
+
+    temp &= ~mask; temp |= val;
+    writel(temp, fbi->reg_base + SPU_IRQ_ENA);
+}
+
+void irq_status_clear(struct pxa168fb_info *fbi, u32 mask)
+{
+    u32 temp = readl(fbi->reg_base + SPU_IRQ_ISR);
+
+    writel(temp & (~mask), fbi->reg_base + SPU_IRQ_ISR);
+}
 
 static int determine_best_pix_fmt(struct fb_var_screeninfo *var)
 {
@@ -539,17 +566,75 @@ static int pxa168fb_pan_display(struct fb_var_screeninfo *var,
 
 static irqreturn_t pxa168fb_handle_irq(int irq, void *dev_id)
 {
-	struct pxa168fb_info *fbi = dev_id;
-	u32 isr = readl(fbi->reg_base + SPU_IRQ_ISR);
+    struct pxa168fb_info *fbi = (struct pxa168fb_info *)dev_id;
+    u32 isr = readl(fbi->reg_base + SPU_IRQ_ISR);
+    u32 imask = readl(fbi->reg_base + SPU_IRQ_ENA);
+    u32 id, gfx, vid, sts;
 
-	if ((isr & GRA_FRAME_IRQ0_ENA_MASK)) {
+    do {
+        gfx = isr & gfx_imasks;
+        vid = isr & vid_imasks;
+        //printk(KERN_DEBUG "isr %x, gfx %x vid %x imask %x\n",
+        //  isr, gfx, vid, imask);
+        irq_status_clear(gfx_info.fbi[0], gfx | vid);
 
-		writel(isr & (~GRA_FRAME_IRQ0_ENA_MASK),
-			fbi->reg_base + SPU_IRQ_ISR);
+        /* video layer */
+        if (vid) {
+            for (id = 0; id < 1; id++) {
+                sts = imask & vid & display_done_imask(id);
+                if (sts) {
+                    // Handle overlay interrupts
+                }
+            }
+        }
 
-		return IRQ_HANDLED;
-	}
-	return IRQ_NONE;
+        /* graphics layer */
+        if (gfx) {
+            for (id = 0; id < 1; id++) {
+                if (!(fbi = gfx_info.fbi[id]))
+                    break;
+                sts = imask & gfx & (gf0_imask(id) | gf1_imask(id));
+                if (sts) {
+                    /* update registers if needed */
+                    /* wake up queue. 
+                     * atomic_set(&fbi->w_intr, 1);
+                     * wake_up(&fbi->w_intr_wq);
+                    */
+                }
+            }
+        }
+
+        if ( isr & (VSYNC_IRQ_ENA_MASK | GRA_FRAME_IRQ1_MASK)) {
+            olpc_ddr3_recal();
+        }
+
+        fbi = gfx_info.fbi[0];
+        if (vsync_check && (isr & path_imasks(fbi->debug))) {
+            id = fbi->debug;
+            irq_count++;
+            if (isr & gf0_imask(id))
+                f0_count++;
+            if (isr & gf1_imask(id))
+                f1_count++;
+            if (isr & display_done_imask(id))
+                dispd_count++;
+            if (isr & vsync_imask(id)) {
+                vsync_count++;
+                irq_status_clear(fbi, vsync_imask(id));
+            }
+            if (isr & vf0_imask(id)) {
+                vf0_count++;
+                irq_status_clear(fbi, vf0_imask(id));
+            }
+            if (isr & vf1_imask(id)) {
+                vf1_count++;
+                irq_status_clear(fbi, vf1_imask(id));
+            }
+        }
+    } while ((isr = readl(gfx_info.fbi[0]->reg_base + SPU_IRQ_ISR)) &
+             (vid_imasks | gfx_imasks));
+
+    return IRQ_HANDLED;
 }
 
 static struct fb_ops pxa168fb_ops = {
@@ -741,21 +826,29 @@ static int __devinit pxa168fb_probe(struct platform_device *pdev)
 		goto failed_free_clk;
 	}
 
+    printk(KERN_DEBUG "pxa168fb register IRQ\n");
 	/*
 	 * Register irq handler.
 	 */
-	ret = request_irq(irq, pxa168fb_handle_irq, IRQF_SHARED,
-					info->fix.id, fbi);
-	if (ret < 0) {
-		dev_err(&pdev->dev, "unable to request IRQ\n");
-		ret = -ENXIO;
-		goto failed_free_cmap;
-	}
+    if (!fbi->id) {
+        /* Clear the irq status before kernel startup */
+        irq_status_clear(fbi, 0xFFFFFFFF);
 
+    	ret = request_irq(irq, pxa168fb_handle_irq, IRQF_DISABLED,
+    					info->fix.id, fbi);
+    	if (ret < 0) {
+    		dev_err(&pdev->dev, "unable to request IRQ\n");
+    		ret = -ENXIO;
+    		goto failed_free_cmap;
+    	}
+    }
+
+    gfx_info.fbi[fbi->id] = fbi;
 	/*
-	 * Enable GFX interrupt
+	 * Enable interrupts
 	 */
-	writel(GRA_FRAME_IRQ0_ENA(0x1), fbi->reg_base + SPU_IRQ_ENA);
+    irq_mask_set(fbi, gf0_imask(fbi->id) | gf1_imask(fbi->id),
+            gf0_imask(fbi->id) | gf1_imask(fbi->id));
 
 	/*
 	 * Register framebuffer.

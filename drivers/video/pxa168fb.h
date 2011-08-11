@@ -461,6 +461,37 @@
 #define     PWRDN_IRQ_MASK			0x00020000
 #define     ERR_IRQ(irq)			((irq) << 16)
 #define     ERR_IRQ_MASK			0x00010000
+#define     CLEAN_SPU_IRQ_ISR(irq)      (irq)
+#define     CLEAN_SPU_IRQ_ISR_MASK      0x0000FFFF
+#define     TV_DMA_FRAME_IRQ0_ENA(irq)      ((irq)<<15)
+#define     TV_DMA_FRAME_IRQ0_ENA_MASK      0x00008000
+#define     TV_DMA_FRAME_IRQ1_ENA(irq)          ((irq)<<14)
+#define     TV_DMA_FRAME_IRQ1_ENA_MASK          0x00004000
+#define     TVSYNC_IRQ_ENA(irq)         ((irq)<<12)
+#define     TVSYNC_IRQ_ENA_MASK         0x00001000
+#define     TV_FRAME_IRQ0_ENA(irq)      ((irq)<<11)
+#define     TV_FRAME_IRQ0_ENA_MASK      0x00000800
+#define     TV_FRAME_IRQ1_ENA(irq)              ((irq)<<10)
+#define     TV_FRAME_IRQ1_ENA_MASK              0x00000400
+#define     TV_FRAMEDONE_ENA(irq)       ((irq)<<8)
+#define     TV_FRAMEDONE_ENA_MASK       0x00000100
+
+/* FIXME - JUST GUESS */
+#define     PN2_DMA_FRAME_IRQ0_ENA(irq)     ((irq)<<7)
+#define     PN2_DMA_FRAME_IRQ0_ENA_MASK     0x00000080
+#define     PN2_DMA_FRAME_IRQ1_ENA(irq)     ((irq)<<6)
+#define     PN2_DMA_FRAME_IRQ1_ENA_MASK     0x00000040
+#define     PN2_DMA_FF_UNDERFLOW_ENA(ff)    ((ff)<<5)
+#define     PN2_DMA_FF_UNDERFLOW_ENA_MASK   0x00000020
+#define     PN2_GRA_FRAME_IRQ0_ENA(irq)     ((irq)<<3)
+#define     PN2_GRA_FRAME_IRQ0_ENA_MASK     0x00000008
+#define     PN2_GRA_FRAME_IRQ1_ENA(irq)     ((irq)<<2)
+#define     PN2_GRA_FRAME_IRQ1_ENA_MASK     0x04000004
+#define     PN2_GRA_FF_UNDERFLOW_ENA(ff)    ((ff)<<1)
+#define     PN2_GRA_FF_UNDERFLOW_ENA_MASK   0x00000002
+#define     PN2_VSYNC_IRQ_ENA(irq)      ((irq)<<0)
+#define     PN2_SYNC_IRQ_ENA_MASK               0x00000001
+
 /* read-only */
 #define     DMA_FRAME_IRQ0_LEVEL_MASK		0x00008000
 #define     DMA_FRAME_IRQ1_LEVEL_MASK		0x00004000
@@ -477,6 +508,35 @@
 #define     GRA_FF_ALLEMPTY_MASK		0x00000002
 #define     PWRDN_IRQ_LEVEL_MASK		0x00000001
 
+#define gf0_imask(id)   ((id) ? (((id) & 1) ? TV_FRAME_IRQ0_ENA_MASK \
+        : PN2_GRA_FRAME_IRQ0_ENA_MASK) : GRA_FRAME_IRQ0_ENA_MASK)
+#define gf1_imask(id)   ((id) ? (((id) & 1) ? TV_FRAME_IRQ1_ENA_MASK \
+        : PN2_GRA_FRAME_IRQ1_ENA_MASK) : GRA_FRAME_IRQ1_ENA_MASK)
+#define vsync_imask(id) ((id) ? (((id) & 1) ? TVSYNC_IRQ_ENA_MASK \
+        : PN2_SYNC_IRQ_ENA_MASK) : VSYNC_IRQ_ENA_MASK)
+
+#define display_done_imask(id)  ((id) ? (((id) & 1) ? TV_FRAMEDONE_ENA_MASK\
+    : (PN2_DMA_FRAME_IRQ0_ENA_MASK | PN2_DMA_FRAME_IRQ1_ENA_MASK))\
+    : DUMB_FRAMEDONE_ENA_MASK)
+
+#define vf0_imask(id)   ((id) ? (((id) & 1) ? TV_DMA_FRAME_IRQ0_ENA_MASK \
+        : PN2_DMA_FRAME_IRQ0_ENA_MASK) : DMA_FRAME_IRQ0_ENA_MASK)
+#define vf1_imask(id)   ((id) ? (((id) & 1) ? TV_DMA_FRAME_IRQ1_ENA_MASK \
+        : PN2_DMA_FRAME_IRQ1_ENA_MASK) : DMA_FRAME_IRQ1_ENA_MASK)
+
+#define gfx_imasks  (gf0_imask(0) | gf1_imask(0) | gf0_imask(1) | \
+        gf1_imask(1) | VSYNC_IRQ_ENA_MASK)
+#if 1
+#define vid_imasks  (display_done_imask(0) | display_done_imask(1))
+#else
+#define vid_imasks  (display_done_imask(0) | display_done_imask(1) | \
+        vf0_imask(0) | vf1_imask(0) | vf0_imask(1) | vf1_imask(1))
+#endif
+#define pn1_imasks  (gf0_imask(0) | gf1_imask(0) | vsync_imask(0) | \
+        display_done_imask(0) | vf0_imask(0) | vf1_imask(0))
+#define tv_imasks   (gf0_imask(1) | gf1_imask(1) | vsync_imask(1) | \
+        display_done_imask(1) | vf0_imask(1) | vf1_imask(1))
+#define path_imasks(id) ((id) ? (tv_imasks) : (pn1_imasks))
 
 /*
  * defined Video Memory Color format for DMA control 0 register

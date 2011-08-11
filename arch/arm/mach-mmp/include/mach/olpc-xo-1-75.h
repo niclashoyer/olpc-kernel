@@ -156,4 +156,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EVENT_BATTERY_ERROR        5    // "Abnormal" error, query for cause 
 #define EVENT_POWER_PRESSED        6    // power button was pressed 
 
+/* schedule a recalibration of ddr3 memory; should be called every 1s(ish) */
+extern void olpc_ddr3_recal(void);
+
 #endif

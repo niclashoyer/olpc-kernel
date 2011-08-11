@@ -14,12 +14,14 @@
 #include <linux/platform_device.h>
 #include <linux/input/eeti_ts.h>
 #include <linux/io.h>
+#include <linux/reboot.h>
 #include <linux/gpio.h>
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
 #include <asm/mach-types.h>
 #include <asm/mach/arch.h>
+#include <asm/mach/map.h>
 #include <mach/addr-map.h>
 #include <mach/mfp-mmp2.h>
 #include <mach/mmp2.h>
@@ -35,6 +37,10 @@
 
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
+
+
+static void recalibrate_ddr3(struct work_struct *w);
+static DECLARE_WORK(recal_timer, recalibrate_ddr3);
 
 int nottyS3 = 0;
 static int __init nottyS3_setup(char *__unused)
@@ -413,6 +419,64 @@ static void __init olpc_init_early(void)
 	olpc_dt_build_devicetree();
 }
 
+/* We should wait at least this long before recalibrating again */
+#define MIN_RECAL_TIME (msecs_to_jiffies(1000))
+static unsigned long ddr3_recal_wait;
+
+/*
+ * Called by external code that tells us when it's safe to
+ * recalibrate so that the screen doesn't glitch.
+ */
+void olpc_ddr3_recal(void)
+{
+	/* Ensure we're not constantly recalibrating by checking a timeout */
+	if (time_before(jiffies, ddr3_recal_wait))
+		return;
+
+	/* If we're already scheduled, we're done.  Easy peasy! */
+	if (work_pending(&recal_timer))
+		return;
+
+	schedule_work(&recal_timer);
+
+	/* We're not protecting this with a lock; it's just a rough gauge */
+	ddr3_recal_wait = jiffies + MIN_RECAL_TIME;
+}
+EXPORT_SYMBOL_GPL(olpc_ddr3_recal);
+
+#define MEMCTRL_PHYS 0xd0000000
+#define MEMRECAL_PHYS 0xd1020000
+static void *memctrl_va;
+static void (*memrecal)(void *va);
+
+static void recalibrate_ddr3(struct work_struct *w)
+{
+	unsigned long flags;
+
+	if (!memrecal)
+		return;
+
+	local_fiq_disable();
+	local_irq_save(flags);
+
+//pr_warn("memrecal: %p\n", memrecal);
+	memrecal(memctrl_va);
+
+	local_irq_restore(flags);
+	local_fiq_enable();
+}
+
+static int kill_recal(struct notifier_block *nb, unsigned long e, void *p)
+{
+	cancel_work_sync(&recal_timer);
+	return 0;
+}
+
+static struct notifier_block reboot_nb = {
+	.notifier_call = kill_recal,
+	.priority = -1,
+};
+
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
@@ -420,6 +484,22 @@ static void __init olpc_xo_1_75_init(void)
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
+
+	memctrl_va = ioremap(MEMCTRL_PHYS, PAGE_SIZE);
+	if (!memctrl_va)
+		pr_err("ioremapping SRAM_MEMCTRL failed!\n");
+	else {
+		/* MEMRECAL_PHYS needs to be mapped executable; defaut
+		 * MT_DEVICE has XN bit set */
+		memrecal = __arm_ioremap(MEMRECAL_PHYS, PAGE_SIZE, MT_MEMORY);
+		if (!memrecal) {
+			pr_err("ioremapping MEMRECAL_PHYS failed!\n");
+			iounmap(memctrl_va);
+		} else {
+			ddr3_recal_wait = jiffies;
+		}
+	}
+	register_reboot_notifier(&reboot_nb);
 
 	/* serial ports */
 	/* don't bother creating /dev/ttyS0 -- it only appears on

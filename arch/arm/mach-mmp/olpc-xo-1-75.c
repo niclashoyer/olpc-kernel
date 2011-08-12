@@ -30,6 +30,7 @@
 #include <plat/sdhci.h>
 #include <linux/mmc/sdhci.h>
 #include <asm/olpc_ofw.h>
+#include <linux/i2c/lsm303dlh.h>
 #include "common.h"
 
 struct olpc_platform_t olpc_platform_info;
@@ -277,6 +278,42 @@ static struct platform_device olpc_xo_1_75_dcon_i2c = {
 	}
 };
 
+/*
+ * Compass
+ */
+static struct i2c_gpio_platform_data olpc_xo_1_75_compass_i2c_data = {
+	.sda_pin	= 5,
+	.scl_pin	= 4,
+	.udelay		= HZ,
+};
+
+static struct platform_device olpc_xo_1_75_compass_i2c = {
+	.name		= "i2c-gpio",
+	.id 		= 2,
+	.dev 		= {
+		.platform_data = &olpc_xo_1_75_compass_i2c_data,
+	}
+};
+
+struct lsm303dlh_mag_platform_data lsm303dlc_mag_plt_dat = {
+	.poll_interval 	= 100,
+	.min_interval 	= 10,
+	.h_range 	= LSM303DLH_H_4_0G,
+	.axis_map_x 	= 0,
+	.axis_map_y 	= 1,
+	.axis_map_z 	= 2,
+	.negate_x 	= 0,
+	.negate_y 	= 0,
+	.negate_z 	= 0,
+};
+
+static struct i2c_board_info olpc_xo_1_75_compass_info[] = {
+	[0] 	= {
+		.type	= "lsm303dlh_mag",
+		.addr 	= 0x1e,
+		.platform_data = &lsm303dlc_mag_plt_dat,
+	},
+};
 
 /* SD/SDIO */
 static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
@@ -416,6 +453,9 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
+	platform_device_register(&olpc_xo_1_75_compass_i2c);
+	i2c_register_board_info(2, olpc_xo_1_75_compass_info,
+				ARRAY_SIZE(olpc_xo_1_75_compass_info));
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 

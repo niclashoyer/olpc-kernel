@@ -370,8 +370,8 @@ static struct eeti_ts_platform_data eeti_ts_pdata = {
 
 static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
 	[0] = {
-		.type   = "eeti_ts",
-		.addr   = 0x0a,
+		.type   = "raydium_ts",
+		.addr   = 0x30,
 		.irq    = gpio_to_irq(99),
 		.platform_data = &eeti_ts_pdata,
 	},

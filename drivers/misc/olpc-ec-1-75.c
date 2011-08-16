@@ -637,8 +637,18 @@ static void __init platform_detect(void)
 {
 	olpc_platform_info.boardrev = get_board_revision();
 
-	if (olpc_platform_info.boardrev)
-		olpc_platform_info.flags |= OLPC_F_PRESENT;
+	if (olpc_platform_info.boardrev) {
+
+		olpc_platform_info.flags |= OLPC_F_PRESENT|OLPC_F_DCON;
+
+		/* all 1.75 machines have a DCON, but not all have the
+		 * RAM to store the frozen screen.  */
+		switch (olpc_platform_info.boardrev >> 4) {
+		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2:
+			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
+		}
+	}
+
 
 	/* get the EC revision */
 	olpc_ec_cmd(CMD_GET_API_VERSION, NULL, 0,

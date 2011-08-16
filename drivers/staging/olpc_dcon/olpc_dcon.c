@@ -494,6 +494,11 @@ static ssize_t dcon_freeze_store(struct device *dev,
 
 	printk(KERN_INFO "dcon_freeze_store: %lu\n", output);
 
+	if (olpc_missing_dcon_ram()) {
+		printk(KERN_INFO "dcon_freeze_store: no DCON ram, ignoring\n");
+		return count;
+	}
+
 	switch (output) {
 	case 0:
 		dcon_set_source(dcon, DCON_SOURCE_CPU);

@@ -13,6 +13,7 @@ struct olpc_platform_t {
 
 #define OLPC_F_PRESENT		0x01
 #define OLPC_F_DCON		0x02
+#define OLPC_F_NO_DCON_RAM	0x04
 
 #ifdef CONFIG_OLPC
 
@@ -47,6 +48,11 @@ static inline int machine_is_olpc(void)
 static inline int olpc_has_dcon(void)
 {
 	return (olpc_platform_info.flags & OLPC_F_DCON) ? 1 : 0;
+}
+
+static inline int olpc_missing_dcon_ram(void)
+{
+	return (olpc_platform_info.flags & OLPC_F_NO_DCON_RAM) ? 1 : 0;
 }
 
 /*

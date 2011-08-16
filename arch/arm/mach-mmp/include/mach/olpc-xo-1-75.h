@@ -11,6 +11,7 @@ extern struct olpc_platform_t olpc_platform_info;
 
 #define OLPC_F_PRESENT		0x01
 #define OLPC_F_DCON		0x02
+#define OLPC_F_NO_DCON_RAM	0x04
 
 /*
  * OLPC board IDs contain the major build number within the mask 0xfff0,
@@ -33,6 +34,20 @@ static inline uint32_t olpc_board_pre(uint16_t id)
 static inline int machine_is_olpc(void)
 {
 	return (olpc_platform_info.flags & OLPC_F_PRESENT) ? 1 : 0;
+}
+
+/*
+ * The DCON is OLPC's Display Controller.  It has a number of unique
+ * features that we might want to take advantage of..
+ */
+static inline int olpc_has_dcon(void)
+{
+	return (olpc_platform_info.flags & OLPC_F_DCON) ? 1 : 0;
+}
+
+static inline int olpc_missing_dcon_ram(void)
+{
+	return (olpc_platform_info.flags & OLPC_F_NO_DCON_RAM) ? 1 : 0;
 }
 
 /*

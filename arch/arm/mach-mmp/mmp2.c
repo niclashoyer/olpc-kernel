@@ -17,6 +17,7 @@
 #include <linux/platform_device.h>
 #include <linux/syscore_ops.h>
 #include <linux/interrupt.h>
+#include <linux/clk.h>
 #include <linux/delay.h>
 
 #include <asm/hardware/cache-tauros2.h>
@@ -389,7 +390,6 @@ static int __init mmp2_init(void)
 #endif
 		mfp_init_base(MFPR_VIRT_BASE);
 		mfp_init_addr(mmp2_addr_map);
-		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 
 		/*
@@ -412,6 +412,9 @@ static int __init mmp2_init(void)
 		writel(0x710, AXI_VIRT_BASE + 0x8290c);
 		udelay(10);
 		writel(0x712, AXI_VIRT_BASE + 0x8290c);
+
+		/* Enable the graphics clock */
+		clk_enable(clk_get(NULL, "GCCLK"));
 	}
 
 	return 0;

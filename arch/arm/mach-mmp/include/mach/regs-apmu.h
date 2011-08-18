@@ -17,6 +17,13 @@
 #define APMU_REG(x)	(APMU_VIRT_BASE + (x))
 
 /* Clock Reset Control */
+#define APMU_CC_SP     APMU_REG(0x000)
+#define APMU_CC_PJ     APMU_REG(0x004)
+#define APMU_DM_CC_SP  APMU_REG(0x008)
+#define APMU_DM_CC_PJ  APMU_REG(0x00c)
+#define PMUA_SP_IDLE_CFG	APMU_REG(0x014)
+#define APMU_IDLE_CFG  APMU_REG(0x018)
+#define APMU_CCIC_GATE  APMU_REG(0x028)
 #define APMU_IRE	APMU_REG(0x048)
 #define APMU_LCD	APMU_REG(0x04c)
 #define APMU_CCIC	APMU_REG(0x050)
@@ -31,9 +38,18 @@
 #define APMU_DMA	APMU_REG(0x064)
 #define APMU_GEU	APMU_REG(0x068)
 #define APMU_BUS	APMU_REG(0x06c)
+#define APMU_CCIC_DBG   APMU_REG(0x088)
+#define APMU_SRAM_PWR_DWN      APMU_REG(0x08c)
 #define APMU_SDH2	APMU_REG(0x0e8)
 #define APMU_SDH3	APMU_REG(0x0ec)
-#define APMU_GC		APMU_REG(0x0cc)
+#define APMU_MC_HW_SLP_TYPE     APMU_REG(0x0b0)
+#define APMU_MC_SLP_REQ_PJ     APMU_REG(0x0b4)
+#define APMU_SMC_CLK_RES_CTRL   APMU_REG(0x0d4)
+#define APMU_GC        APMU_REG(0x0cc)
+#define APMU_USBHSIC1  APMU_REG(0x0f8)
+#define APMU_USBHSIC2  APMU_REG(0x0fc)
+#define APMU_USBFSIC   APMU_REG(0x100)
+#define APMU_USBSPH    APMU_REG(0x05c)         /* in PXA910 */
 
 #define APMU_FNCLK_EN	(1 << 4)
 #define APMU_AXICLK_EN	(1 << 3)

@@ -5021,7 +5021,7 @@ gckOS_Reset(
 	}
 
         gckOS_SuspendInterrupt(Os);
-        gckOS_ClockOff();
+//        gckOS_ClockOff();
 
 		/* Read AQIntrAcknowledge register. */
 		gcmkVERIFY_OK(gckOS_ReadRegister(Os,
@@ -5032,7 +5032,7 @@ gckOS_Reset(
 	gcmkVERIFY_OK(gckEVENT_Interrupt(event, data));
         gcmkVERIFY_OK(gckEVENT_Notify(event, 1));
 
-        gckOS_ClockOn(0);
+//        gckOS_ClockOn(0);
         gckOS_ResumeInterrupt(Os);
 
          /*  Initialize */

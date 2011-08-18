@@ -4,6 +4,10 @@
 #include <linux/irq.h>
 #include <plat/sdhci.h>
 
+extern unsigned int jump_to_lp_sram(void *addr, void *stack, void *va_dmcu);
+extern void do_lp(void);
+extern unsigned long do_lp_sz;
+
 struct sys_timer;
 
 extern struct sys_timer mmp2_timer;

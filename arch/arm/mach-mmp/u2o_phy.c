@@ -90,8 +90,6 @@ int u2o_phy_init(u32 base)
 {
 	int count;
 
-	printk(KERN_INFO "u2o_phy_init\n");
-
 	/* Initialize the USB PHY power */
 	u2o_set(base, UTMI_CTRL, (1 << UTMI_CTRL_INPKT_DELAY_SOF_SHIFT)
 		| (1 << UTMI_CTRL_PU_REF_SHIFT));

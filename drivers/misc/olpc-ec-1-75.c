@@ -644,7 +644,7 @@ static void __init platform_detect(void)
 		/* all 1.75 machines have a DCON, but not all have the
 		 * RAM to store the frozen screen.  */
 		switch (olpc_platform_info.boardrev >> 4) {
-		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2:
+		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
 			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
 		}
 	}

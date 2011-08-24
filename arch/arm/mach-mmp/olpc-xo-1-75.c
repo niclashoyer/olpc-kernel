@@ -15,6 +15,8 @@
 #include <linux/input/eeti_ts.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
+#include <linux/gpio_keys.h>
+#include <linux/input.h>
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
@@ -196,6 +198,48 @@ static struct platform_device olpc_xo_1_75_keyboard = {
 	.id = 0,
 	.num_resources = ARRAY_SIZE(olpc_xo_1_75_kbd_resources),
 	.resource = olpc_xo_1_75_kbd_resources,
+};
+
+/*
+ * GPIO switches
+ */
+
+static struct gpio_keys_button olpc_xo_1_75_switches[] = {
+	{
+		.code			= SW_LID,
+		.type			= EV_SW,
+		.gpio			= 129,
+		.active_low		= 1,
+		.wakeup			= 1,
+		.debounce_interval	= 15, /* ms */
+		.can_disable		= 1,
+		.desc			= "lid switch",
+	},
+	{
+		.code			= SW_TABLET_MODE,
+		.type			= EV_SW,
+		.gpio			= 128,
+		.active_low		= 1,
+		.wakeup			= 1,
+		.debounce_interval	= 15, /* ms */
+		.can_disable		= 1,
+		.desc			= "ebook switch",
+	},
+};
+
+static struct gpio_keys_platform_data olpc_xo_1_75_switches_platform_data = {
+	.buttons	= olpc_xo_1_75_switches,
+	.nbuttons	= ARRAY_SIZE(olpc_xo_1_75_switches),
+	.rep		= 0,
+	.name		= "OLPC lid switches",
+};
+
+static struct platform_device olpc_xo_1_75_switches_device = {
+	.name	= "gpio-keys",
+	.id	= -1,
+	.dev 	= {
+		.platform_data	= &olpc_xo_1_75_switches_platform_data,
+	}
 };
 
 /*
@@ -451,6 +495,7 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
+	platform_device_register(&olpc_xo_1_75_switches_device);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 	platform_device_register(&olpc_xo_1_75_compass_i2c);

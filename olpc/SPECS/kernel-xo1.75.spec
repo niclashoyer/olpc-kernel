@@ -40,8 +40,8 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # that the kernel isn't the stock distribution kernel, for example by
 # adding some text to the end of the version number.
 #
-%define kversion 3.0.%{sublevel}%{extraversion}
-%define rpmversion 3.0.%{sublevel}%{extraversion}_xo1.75
+%define kversion 3.0.%{sublevel}%{?extraversion}
+%define rpmversion 3.0.%{sublevel}%{?extraversion}_xo1.75
 %define release %(date "+%Y%m%d.%H%M").%{?dist}.%{?head}
 %define signmodules 0
 %define make_target zImage
@@ -57,7 +57,6 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %if 0%{?olpc}
 %define buildxen 0
 %define buildkdump 0
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-xo1.75-custom.config
 %define with_firmware 0
 %endif
 
@@ -67,7 +66,6 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %define builddoc 1
 %define buildup 0
 %define buildheaders 0
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-*.config
 %define with_firmware 0
 %endif
 
@@ -101,14 +99,12 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %endif
 
 %ifarch x86_64
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-x86_64*.config
 %define image_install_path boot
 %define signmodules 1
 %define asmarch x86
 %endif
 
 %ifarch ppc64 ppc64iseries
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-ppc64*.config
 %define image_install_path boot
 %define signmodules 1
 %define make_target vmlinux
@@ -119,14 +115,12 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %endif
 
 %ifarch s390
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-s390*.config
 %define image_install_path boot
 %define make_target image
 %define kernel_image arch/s390/boot/image
 %endif
 
 %ifarch s390x
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-s390x.config
 %define image_install_path boot
 %define make_target image
 %define kernel_image arch/s390/boot/image
@@ -135,21 +129,18 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %endif
 
 %ifarch sparc
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-sparc.config
 %define make_target image
 %define kernel_image image
 %endif
 
 %ifarch sparc64
 %define buildsmp 1
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-sparc64*.config
 %define make_target image
 %define kernel_image image
 %define asmarch sparc
 %endif
 
 %ifarch ppc
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-ppc{-,.}*config
 %define image_install_path boot
 %define make_target vmlinux
 %define kernel_image vmlinux
@@ -160,7 +151,6 @@ Summary: The Linux kernel (the core of the Linux operating system)
 %endif
 
 %ifarch ia64
-%define all_arch_configs $RPM_SOURCE_DIR/kernel-%{kversion}-ia64*.config
 %define image_install_path boot/efi/EFI/redhat
 %define signmodules 1
 %define make_target compressed
@@ -271,8 +261,6 @@ Source12: kabitool
 Source14: find-provides
 Source15: merge.pl
 
-Source82: kernel-xo1.75-custom.config
-
 # END OF PATCH DEFINITIONS
 
 BuildRoot: %{_tmppath}/kernel-%{KVERREL}-root
@@ -367,16 +355,6 @@ fi
     rm $i.tmp
   done
 %endif
-#if a olpc kernel, apply the olpc config options
-%if 0%{?olpc}
-  for i in %{all_arch_configs}
-  do
-    mv $i $i.tmp
-    $RPM_SOURCE_DIR/merge.pl $RPM_SOURCE_DIR/kernel-xo1.75-custom.config $i.tmp > $i
-
-    rm $i.tmp
-  done
-%endif
 
 # First we unpack the kernel tarball.
 # If this isn't the first make prep, we use links to the existing clean tarball
@@ -409,11 +387,6 @@ cd linux-%{kversion}.%{_target_cpu}
 
 cp %{SOURCE10} Documentation/
 
-mkdir configs
-
-cp -f %{all_arch_configs} .
-
-
 %if 0%{?rhel}
 # don't need these for relocatable kernels
 rm -f kernel-%{kversion}-{i686,x86_64}-kdump.config
@@ -425,16 +398,6 @@ rm -f kernel-%{kversion}-*PAE*.config
 rm -f kernel-%{kversion}-*xen*.config
 rm -f kernel-%{kversion}-*kdump*.config
 %endif
-
-# now run oldconfig over all the config files
-for i in *.config
-do
-  mv $i .config
-  Arch=arm
-  make ARCH=$Arch silentoldconfig > /dev/null
-  echo "# $Arch" > configs/$i
-  cat .config >> configs/$i
-done
 
 # make sure the kernel has the sublevel we know it has. This looks weird
 # but for -pre and -rc versions we need it since we only want to use
@@ -510,17 +473,14 @@ BuildKernel() {
       DevelDir=/usr/src/kernels/%{KVERREL}-%{_target_cpu}
       DevelLink=
     fi
-Config=kernel-xo1.75-custom.config
 
     KernelVer=%{version}-%{release}$Flavour
     echo BUILDING A KERNEL FOR $Flavour %{_target_cpu}...
 
     # make sure EXTRAVERSION says what we want it to say
-    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = %{extraversion}_xo1.75-%{release}$Flavour/" Makefile
+    perl -p -i -e "s/^EXTRAVERSION.*/EXTRAVERSION = %{?extraversion}_xo1.75-%{release}$Flavour/" Makefile
 
     # and now to start the build process
-
-    cp configs/$Config .config
 
     Arch=arm
     echo USING ARCH=$Arch
@@ -529,7 +489,7 @@ Config=kernel-xo1.75-custom.config
        KernelImage=arch/$Arch/boot/zImage
     fi
 
-    make -s ARCH=$Arch silentoldconfig > /dev/null
+    make -s ARCH=$Arch xo_175_defconfig
     make -s ARCH=$Arch $crossflags %{?_smp_mflags} $MakeTarget
     make -s ARCH=$Arch $crossflags %{?_smp_mflags} modules || exit 1
 

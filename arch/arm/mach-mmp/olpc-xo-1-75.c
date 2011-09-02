@@ -20,6 +20,8 @@
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
+#include <linux/memblock.h>
+#include <linux/clk.h>
 #include <asm/mach-types.h>
 #include <asm/mach/arch.h>
 #include <mach/addr-map.h>
@@ -45,6 +47,10 @@ static int __init nottyS3_setup(char *__unused)
 	return 1;
 }
 __setup("nottyS3", nottyS3_setup);
+
+/* Graphics Memory **********************************************************/
+static phys_addr_t xo_1_75_graphics_base __initdata;
+#define XO_1_75_GRAPHICS_MEM_SIZE SZ_32M
 
 /* EC command handling ******************************************************/
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
@@ -462,6 +468,16 @@ static void olpc_xo_1_75_enable_gpuclk(void)
     clk_enable(clk);
 }
 
+static void __init olpc_xo_1_75_reserve(void)
+{
+    xo_1_75_graphics_base = memblock_alloc(XO_1_75_GRAPHICS_MEM_SIZE,
+                                           XO_1_75_GRAPHICS_MEM_SIZE);
+    memblock_free(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
+    memblock_remove(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
+    pr_info("Reserved memory (%ld bytes at 0x%08lx)\n",
+                   XO_1_75_GRAPHICS_MEM_SIZE, (unsigned long) xo_1_75_graphics_base);
+}
+
 static void __init olpc_init_early(void)
 {
 	setup_olpc_ofw_mapping();
@@ -557,4 +573,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+    .reserve    = olpc_xo_1_75_reserve,
 MACHINE_END

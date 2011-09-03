@@ -44,25 +44,14 @@ static int dcon_init_xo_1_75(struct dcon_priv *dcon)
 	}
 
 
-#ifdef LATER
 	/*
 	 * Determine the current state by reading the GPIO bit; earlier
 	 * stages of the boot process have established the state.
-	 *
-	 * Note that we read GPIO_OUPUT_VAL rather than GPIO_READ_BACK here;
-	 * this is because OFW will disable input for the pin and set a value..
-	 * READ_BACK will only contain a valid value if input is enabled and
-	 * then a value is set.  So, future readings of the pin can use
-	 * READ_BACK, but the first one cannot.  Awesome, huh?
 	 */
-	dcon->curr_src = cs5535_gpio_isset(OLPC_GPIO_DCON_LOAD, GPIO_OUTPUT_VAL)
+	dcon->curr_src = gpio_get_value(OLPC_GPIO_DCON_LOAD)
 		? DCON_SOURCE_CPU
 		: DCON_SOURCE_DCON;
 	dcon->pending_src = dcon->curr_src;
-#else
-	// assume the DCON is unfrozen
-	dcon->pending_src = dcon->curr_src = DCON_SOURCE_CPU;
-#endif
 
 	/* Set the directions for the GPIO pins */
 	gpio_direction_input(OLPC_GPIO_DCON_STAT0);

@@ -22,12 +22,12 @@ config GALCORE_NO_DMA_COHERENT
 	help
 	  Enable the NO_DMA_COHERENT option for the galcore driver
 
-config GALCORE_CONFIG_DOVE_GPU
+config GALCORE_PLATFORM_GPU
 	tristate 
 	default n
 	depends on GALCORE
 	help
-	  Enable the CONFIG_DOVE_GPU option for the galcore driver
+	  Enable the PLATFORM_GPU option for the galcore driver
 
 config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
 	tristate 

@@ -457,6 +457,47 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
 
+/*****************************************************************************
+ * GPU
+ ****************************************************************************/
+static struct resource mmp2_gpu_resources[] = {
+        {
+                .name   = "gpu_irq",
+                .start  = IRQ_MMP2_GPU,
+                .end    = IRQ_MMP2_GPU,
+                .flags  = IORESOURCE_IRQ,
+        },
+        {
+                .name   = "gpu_base",
+                .start  = MMP2_GPU_PHYS_BASE,
+                .end    = MMP2_GPU_PHYS_BASE + 0x40000 - 1,
+                .flags  = IORESOURCE_MEM,
+        },
+        {
+                .name   = "gpu_mem",
+                .start  = 0,
+                .end    = 0,
+                .flags  = IORESOURCE_MEM,
+        },
+};
+
+static struct platform_device mmp2_gpu = {
+        .name           = "galcore",
+        .id             = 0,
+        .num_resources  = ARRAY_SIZE(mmp2_gpu_resources),
+        .resource       = mmp2_gpu_resources,
+};
+
+void __init mmp2_gpu_init(void)
+{
+#ifdef CONFIG_MMP2_GPU
+        mmp2_gpu_resources[2].start = xo_1_75_graphics_base;
+        mmp2_gpu_resources[2].end = xo_1_75_graphics_base + XO_1_75_GRAPHICS_MEM_SIZE - 1;
+
+        platform_device_register(&mmp2_gpu);
+#endif
+}
+
 static void olpc_xo_1_75_enable_gpuclk(void)
 {
     struct clk * clk = NULL;
@@ -474,7 +515,7 @@ static void __init olpc_xo_1_75_reserve(void)
                                            XO_1_75_GRAPHICS_MEM_SIZE);
     memblock_free(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
     memblock_remove(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
-    pr_info("Reserved memory (%ld bytes at 0x%08lx)\n",
+    pr_info("Reserved memory (%d bytes at 0x%08lx)\n",
                    XO_1_75_GRAPHICS_MEM_SIZE, (unsigned long) xo_1_75_graphics_base);
 }
 
@@ -519,7 +560,7 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
 
-    olpc_xo_1_75_enable_gpuclk();
+	olpc_xo_1_75_enable_gpuclk();
 
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
@@ -532,6 +573,8 @@ static void __init olpc_xo_1_75_init(void)
 				ARRAY_SIZE(olpc_xo_1_75_compass_info));
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
+
+	mmp2_gpu_init();
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);

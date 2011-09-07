@@ -24,7 +24,7 @@ config GALCORE_NO_DMA_COHERENT
 
 config GALCORE_PLATFORM_GPU
 	tristate 
-	default n
+	default y
 	depends on GALCORE
 	help
 	  Enable the PLATFORM_GPU option for the galcore driver

@@ -27,6 +27,7 @@
 #include <linux/seq_file.h>
 #include <linux/mm.h>
 #include <linux/mman.h>
+#include <linux/slab.h>
 #include <linux/sched.h>
 #include <asm/atomic.h>
 #include <stdarg.h>
@@ -34,7 +35,7 @@
 #include <linux/dma-mapping.h>
 #endif /* NO_DMA_COHERENT */
 
-#if defined CONFIG_PXA_DVFM || defined CONFIG_CPU_MMP2
+#if defined CONFIG_PXA_DVFM && defined CONFIG_CPU_MMP2
 #include <mach/dvfm.h>
 #include <mach/hardware.h>
 #include <linux/delay.h>
@@ -2042,7 +2043,7 @@ gceSTATUS gckOS_CreateMutex(
 	}
 
     /* Initialize the semaphore.. Come up in unlocked state. */
-    init_MUTEX(*Mutex);
+    sema_init(*Mutex, 1);
 
 	/* Return status. */
 	return gcvSTATUS_OK;
@@ -5095,7 +5096,7 @@ gckOS_SetConstraint(
     /* Verify the arguments. */
 	gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
 
-#ifdef CONFIG_CPU_MMP2
+#if defined CONFIG_PXA_DVFM && defined CONFIG_CPU_MMP2
     if(enableDVFM)
     {
         /* disable LPM and OP1 - OP5 on mmp2 */
@@ -5175,7 +5176,7 @@ gckOS_UnSetConstraint(
     /* Verify the arguments. */
 	gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
 
-#ifdef CONFIG_CPU_MMP2
+#if defined CONFIG_PXA_DVFM && defined CONFIG_CPU_MMP2
     if(enableDVFM)
     {
         /* enable LPM and OP1 - OP5 on mmp2 */

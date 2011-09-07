@@ -26,6 +26,7 @@
 #include <linux/seq_file.h>
 #include <linux/mm.h>
 #include <linux/mman.h>
+#include <linux/slab.h>
 
 #define _GC_OBJ_ZONE	gcvZONE_DEVICE
 

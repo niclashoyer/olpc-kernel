@@ -19,14 +19,14 @@
 *****************************************************************************/
 
 
-#ifdef ENABLE_GPU_CLOCK_BY_DRIVER
-#undef ENABLE_GPU_CLOCK_BY_DRIVER
+#ifdef CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
+#undef CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
 #endif
 
-#if defined(CONFIG_DOVE_GPU)
-#define ENABLE_GPU_CLOCK_BY_DRIVER	0
+#if defined(CONFIG_GALCORE_PLATFORM_GPU)
+#define CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER	0
 #else
-#define ENABLE_GPU_CLOCK_BY_DRIVER	1
+#define CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER	1
 #endif 
 
 /* You can comment below line to use legacy driver model */
@@ -594,14 +594,14 @@ static int drv_init(void)
     int ret;
     gcoGALDEVICE device;
 
-#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+#if CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     struct clk * clk = NULL;
 #endif
 
     gcmTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
     	    	  "Entering drv_init\n");
 
-#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+#if CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     clk = clk_get(NULL, "GCCLK");
     if (IS_ERR(clk))
     {
@@ -742,7 +742,7 @@ static void __exit drv_exit(void)
 static void drv_exit(void)
 #endif
 {
-#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+#if CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     struct clk * clk = NULL;
 #endif
     gcmTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
@@ -772,7 +772,7 @@ static void drv_exit(void)
 
     gcoGALDEVICE_Destroy(galDevice);
 
-#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+#if CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     clk = clk_get(NULL, "GCCLK");
     clk_disable(clk);
 #endif
@@ -784,7 +784,7 @@ module_init(drv_init);
 module_exit(drv_exit);
 #else
 
-#ifdef CONFIG_DOVE_GPU
+#ifdef CONFIG_GALCORE_PLATFORM_GPU
 #ifndef ANDROID
 #define DEVICE_NAME "galcore"
 #else
@@ -989,7 +989,7 @@ static struct platform_driver gpu_driver = {
 	}
 };
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
 
 static struct resource gpu_resources[] = {
     {
@@ -1014,7 +1014,7 @@ static int __init gpu_init(void)
 {
 	int ret = 0;
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
 	gpu_resources[0].start = gpu_resources[0].end = irqLine;
 
 	gpu_resources[1].start = registerMemBase;
@@ -1055,7 +1055,7 @@ static int __init gpu_init(void)
 		goto out;
 	}
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
 del_dev:
 	platform_device_del(gpu_device);
 put_dev:
@@ -1070,7 +1070,7 @@ out:
 static void __exit gpu_exit(void)
 {
 	platform_driver_unregister(&gpu_driver);
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
 	platform_device_unregister(gpu_device);
 #endif
 }

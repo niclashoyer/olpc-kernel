@@ -1222,7 +1222,7 @@ gceSTATUS gckOS_AllocateNonPagedMemory(
 	mdl->dmaHandle	= virt_to_phys(vaddr);
 	mdl->kaddr		= vaddr;
 
-#if ENABLE_ARM_L2_CACHE
+#if CONFIG_GALCORE_ENABLE_ARM_L2_CACHE
 	dma_cache_maint(vaddr, size, DMA_FROM_DEVICE);
 #endif
 

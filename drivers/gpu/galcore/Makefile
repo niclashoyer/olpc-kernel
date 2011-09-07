@@ -18,11 +18,11 @@ galcore-y   :=	hal/os/linux/kernel/gc_hal_kernel_debug.o \
 		hal/kernel/gc_hal_kernel_video_memory.o \
 		arch/unified/hal/kernel/gc_hal_kernel_hardware.o 
 
-#ifeq ($(CONFIG_GALCORE_USE_3D_VG), 1)
+ifeq ($(CONFIG_GALCORE_USE_3D_VG),y)
 galcore-y   +=	hal/kernel/gc_hal_kernel_event.o
-#else
+else
 galcore-y   +=	hal/kernel/gc_hal_kernel_interrupt.o \
 		arch/unified/hal/kernel/gc_hal_kernel_hardware_command.o 
-#endif
+endif
 
 obj-$(CONFIG_GALCORE)	+= galcore.o

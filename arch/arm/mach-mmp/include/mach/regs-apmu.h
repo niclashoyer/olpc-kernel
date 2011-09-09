@@ -33,6 +33,7 @@
 #define APMU_BUS	APMU_REG(0x06c)
 #define APMU_SDH2	APMU_REG(0x0e8)
 #define APMU_SDH3	APMU_REG(0x0ec)
+#define APMU_GC		APMU_REG(0x0cc)
 
 #define APMU_FNCLK_EN	(1 << 4)
 #define APMU_AXICLK_EN	(1 << 3)
@@ -50,5 +51,10 @@
 #define APMU_PXA168_SD3_WAKE_CLR	(1 << 2)
 #define APMU_PXA168_SD2_WAKE_CLR	(1 << 1)
 #define APMU_PXA168_SD1_WAKE_CLR	(1 << 0)
+
+#define APMU_GC800_PLL1_DIV4	0x0 /*gc clk: PLL1/4; gc bus clk: PLL1/2*/
+#define APMU_GC800_PLL1_DIV6	0x50/*gc clk: PLL1/6; gc bus clk: PLL1/3*/
+#define APMU_GC800_PLL2		0xa0/*gc clk: PLL2; gc bus clk: PLL2*/
+#define APMU_GC800_PLL2_DIV2	0xf0/*gc clk: PLL2/2; gc bus clk: PLL2/2*/
 
 #endif /* __ASM_MACH_REGS_APMU_H */

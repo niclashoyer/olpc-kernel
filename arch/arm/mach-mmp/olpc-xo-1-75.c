@@ -20,6 +20,8 @@
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
+#include <linux/memblock.h>
+#include <linux/clk.h>
 #include <asm/mach-types.h>
 #include <asm/mach/arch.h>
 #include <mach/addr-map.h>
@@ -45,6 +47,10 @@ static int __init nottyS3_setup(char *__unused)
 	return 1;
 }
 __setup("nottyS3", nottyS3_setup);
+
+/* Graphics Memory **********************************************************/
+static phys_addr_t xo_1_75_graphics_base __initdata;
+#define XO_1_75_GRAPHICS_MEM_SIZE SZ_32M
 
 /* EC command handling ******************************************************/
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
@@ -385,7 +391,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 static struct fb_videomode video_modes[] = {
 	/* OLPC DCON panel, 1200x900 */
 	[0] = {
-		.refresh	= 60,
+		.refresh	= 50,
 		.xres		= 1200,
 		.yres		= 900,
 		.left_margin	= 24,
@@ -451,6 +457,70 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
 
+/*****************************************************************************
+ * GPU
+ ****************************************************************************/
+static struct resource mmp2_gpu_resources[] = {
+        {
+                .name   = "gpu_irq",
+                .start  = IRQ_MMP2_GPU,
+                .end    = IRQ_MMP2_GPU,
+                .flags  = IORESOURCE_IRQ,
+        },
+        {
+                .name   = "gpu_base",
+                .start  = MMP2_GPU_PHYS_BASE,
+                .end    = MMP2_GPU_PHYS_BASE + 0x40000 - 1,
+                .flags  = IORESOURCE_MEM,
+        },
+        {
+                .name   = "gpu_mem",
+                .start  = 0,
+                .end    = 0,
+                .flags  = IORESOURCE_MEM,
+        },
+};
+
+static struct platform_device mmp2_gpu = {
+        .name           = "galcore",
+        .id             = 0,
+        .num_resources  = ARRAY_SIZE(mmp2_gpu_resources),
+        .resource       = mmp2_gpu_resources,
+};
+
+void __init mmp2_gpu_init(void)
+{
+#ifdef CONFIG_MMP2_GPU
+        void __iomem *logical;
+        logical = ioremap_nocache(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);  
+        mmp2_gpu_resources[2].start = logical;
+        mmp2_gpu_resources[2].end = logical + XO_1_75_GRAPHICS_MEM_SIZE - 1;
+
+        platform_device_register(&mmp2_gpu);
+#endif
+}
+
+static void olpc_xo_1_75_enable_gpuclk(void)
+{
+    struct clk * clk = NULL;
+    clk = clk_get(NULL, "GCCLK");
+//    CLOCK_VERIFY(clk);
+
+    clk_set_rate(clk, GCCLK_FREQ);
+
+    clk_enable(clk);
+}
+
+static void __init olpc_xo_1_75_reserve(void)
+{
+    xo_1_75_graphics_base = memblock_alloc(XO_1_75_GRAPHICS_MEM_SIZE,
+                                           XO_1_75_GRAPHICS_MEM_SIZE);
+    memblock_free(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
+    memblock_remove(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
+    pr_info("Reserved memory (%d bytes at 0x%08lx)\n",
+                   XO_1_75_GRAPHICS_MEM_SIZE, (unsigned long) xo_1_75_graphics_base);
+}
+
 static void __init olpc_init_early(void)
 {
 	setup_olpc_ofw_mapping();
@@ -492,6 +562,8 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
 
+	olpc_xo_1_75_enable_gpuclk();
+
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
@@ -503,6 +575,8 @@ static void __init olpc_xo_1_75_init(void)
 				ARRAY_SIZE(olpc_xo_1_75_compass_info));
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
+
+	mmp2_gpu_init();
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);
@@ -544,4 +618,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+    .reserve    = olpc_xo_1_75_reserve,
 MACHINE_END

@@ -171,4 +171,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EVENT_BATTERY_ERROR        5    // "Abnormal" error, query for cause 
 #define EVENT_POWER_PRESSED        6    // power button was pressed 
 
+#define MMP2_GPU_PHYS_BASE		0xd420d000
+#define GCCLK_FREQ  315*1000*1000
+
 #endif

@@ -25,6 +25,10 @@
 #define AXI_VIRT_BASE		0xfe200000
 #define AXI_PHYS_SIZE		0x00200000
 
+#define BOOTROM_PHYS_BASE	0xffe00000
+#define BOOTROM_VIRT_BASE	0xfe600000
+#define BOOTROM_PHYS_SIZE	0x00200000
+
 /* Static Memory Controller - Chip Select 0 and 1 */
 #define SMC_CS0_PHYS_BASE	0x80000000
 #define SMC_CS0_PHYS_SIZE	0x10000000

@@ -37,6 +37,10 @@
 
 #define APMASK(i)	(GPIO_REGS_VIRT + BANK_OFF(i) + 0x9c)
 
+#define MPMU_VIRT_BASE  (APB_VIRT_BASE + 0x50000)
+#define MPMU_REG(off)   (MPMU_VIRT_BASE + (off))
+#define MPMU_PLL2_CTRL1 MPMU_REG(0x0414)
+
 static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 
 	MFP_ADDR_X(GPIO0, GPIO58, 0x54),
@@ -115,6 +119,143 @@ void __init mmp2_init_irq(void)
 	mmp2_init_gpio();
 }
 
+static void gc800_clk_enable(struct clk *clk)
+{
+	u32 tmp;
+
+    tmp = __raw_readl(clk->clk_rst);
+    tmp &= ~(0xf<<4);
+    if(!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1()){
+        /* FIXME enable OTG PHY clock to feed GC
+         * for now we rely on OFW to set this up
+         */
+        // clk_enable(&clk_usb_phy);
+        tmp |= ((2<<4) | (1<<6));
+        tmp |= ((1<<12) | (1<<14));
+        printk(KERN_DEBUG "Bus Clock: USB PLL 480MHz\n");
+        printk(KERN_DEBUG "GC Controller Clock: USB PLL 480MHz\n");
+    }else{
+        u32 pll2_speed;
+        pll2_speed = __raw_readl(MPMU_PLL2_CTRL1);
+        printk(KERN_DEBUG "GC800: PLL 0x%8x \n", pll2_speed);
+        pll2_speed = (pll2_speed >> 6) & 0x1f;
+        if(pll2_speed >= 0x10){/*PLL2 >= 650MHz*/
+            if(pll2_speed <= 0x13){ /*PLL2 <= 811MHz*/
+                if(cpu_is_mmp2_z0()){
+                    tmp |= ((3<<4) | (3<<6));
+                    printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
+                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
+                }else{
+                    tmp |= ((0<<4) | (0<<6));
+                    printk(KERN_DEBUG "Bus Clock: PLL1/4\n");
+                    printk(KERN_DEBUG "GC Controller Clock: PLL1/2\n");
+                }
+            }else{/*PLL2 >= 811MHz*/
+                if(cpu_is_mmp2_z0() || cpu_is_mmp2_z1()){
+                    tmp |= ((3<<4) | (3<<6));
+                    printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
+                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
+                }else{
+                    tmp |= ((2<<4) | (3<<6));
+                    printk(KERN_DEBUG "Bus Clock: PLL2/3\n");
+                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
+                }
+            }
+        }else if(pll2_speed >= 0xa){/*PLL2: 403MHz~650MHz*/
+            if(cpu_is_mmp2_z0() || cpu_is_mmp2_z1()){
+                tmp |= ((3<<4) | (2<<6));
+                printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
+                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
+            }else{
+                tmp |= ((3<<4) | (2<<6));
+                printk(KERN_DEBUG "Bus Clock: PLL2\n");
+                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
+            }
+        }else{/*PLL2 <= 403MHz*/
+            if(cpu_is_mmp2_z0()){
+                tmp |= ((2<<4) | (2<<6));
+                printk(KERN_DEBUG "Bus Clock: PLL2\n");
+                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
+            }else{
+                tmp |= ((0<<4) | (0<<6));
+                printk(KERN_DEBUG "Bus Clock: PLL1/4\n");
+                printk(KERN_DEBUG "GC Controller Clock: PLL1/2\n");
+            }
+        }
+    }
+
+    tmp |= (3<<9);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp |= ((1<<3) | (1<<2));
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(150);
+
+    tmp |= (1<<8);
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(1);
+    if(!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1()) {
+        if((tmp & (1<<15)) == 0){
+            tmp |= (1<<15);
+            __raw_writel(tmp, clk->clk_rst);
+        }
+    }
+
+    tmp |= (1<<0);
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(100);
+
+    tmp |= (1<<1);
+    __raw_writel(tmp, clk->clk_rst);
+    udelay(100);
+}
+
+static void gc800_clk_disable(struct clk *clk)
+{
+	u32 tmp;
+
+    tmp = __raw_readl(clk->clk_rst);
+    tmp &= ~(1<<0);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(1<<1);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(1<<8);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~((1<<2) | (1<<3));
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(3<<9);
+    __raw_writel(tmp, clk->clk_rst);
+
+    /* FIXME disable OTG PHY clock?
+     * again we need to work this out
+     */
+    // clk_disable(&clk_usb_phy);
+}
+
+static int gc800_clk_setrate(struct clk *clk, unsigned long target_rate)
+{
+	return 0;
+}
+
+static unsigned long gc800_clk_getrate(struct clk *clk)
+{
+	return 520000000;
+}
+
+struct clkops gc800_clk_ops = {
+	.enable		= gc800_clk_enable,
+	.disable	= gc800_clk_disable,
+	.setrate	= gc800_clk_setrate,
+	.getrate	= gc800_clk_getrate,
+};
+
 static void sdhc_clk_enable(struct clk *clk)
 {
 	uint32_t clk_rst;
@@ -151,13 +292,15 @@ static APBC_CLK(twsi5, MMP2_TWSI5, 0, 26000000);
 static APBC_CLK(twsi6, MMP2_TWSI6, 0, 26000000);
 
 static APMU_CLK(nand, NAND, 0xbf, 100000000);
-static APMU_CLK_OPS(sdh0, SDH0, 0x1b, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh1, SDH1, 0x1b, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh2, SDH2, 0x1b, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh3, SDH3, 0x1b, 480000000, &sdhc_clk_ops);
+static APMU_CLK_OPS(sdh0, SDH0, 480000000, &sdhc_clk_ops);
+static APMU_CLK_OPS(sdh1, SDH1, 480000000, &sdhc_clk_ops);
+static APMU_CLK_OPS(sdh2, SDH2, 480000000, &sdhc_clk_ops);
+static APMU_CLK_OPS(sdh3, SDH3, 480000000, &sdhc_clk_ops);
 
 /* 400MHz, HCLK, CLK, AXICLK */
 static APMU_CLK(lcd, LCD, 0x71b, 400000000);
+
+static APMU_CLK_OPS(gc, GC, 0, &gc800_clk_ops);
 
 static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_uart1, "pxa2xx-uart.0", NULL),
@@ -176,6 +319,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh2, "sdhci-pxa.2", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxa.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
+	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
 };
 
 int u2o_phy_init(u32 base);

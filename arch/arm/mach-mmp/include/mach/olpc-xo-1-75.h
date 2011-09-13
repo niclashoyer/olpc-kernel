@@ -144,7 +144,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_POWER_CYCLE                  0x4b  // none 
 #define CMD_POWER_OFF                    0x4c  // none 
 #define CMD_RESET_EC_SOFT                0x4d  // none 
-#define CMD_READ_GUAGE_U16               0x4e  // ? 
+#define CMD_READ_GAUGE_U16               0x4e  // ? 
 #define CMD_ENABLE_MOUSE                 0x4f  // ? 
 #define CMD_JUMP_TO_UPDATE               0x50  // (A1 only)  out: u8 
 #define CMD_UPDATE_FLASH                 0x51  // (A1 only) 

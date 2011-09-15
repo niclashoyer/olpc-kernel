@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.35.13
-# Tue May 17 17:58:41 2011
+# Thu Sep 15 11:20:52 2011
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -804,7 +804,8 @@ CONFIG_MTD_REDBOOT_DIRECTORY_BLOCK=0
 #
 CONFIG_MTD_CHAR=y
 CONFIG_MTD_BLKDEVS=y
-CONFIG_MTD_BLOCK=y
+# CONFIG_MTD_BLOCK is not set
+# CONFIG_MTD_BLOCK_RO is not set
 # CONFIG_FTL is not set
 # CONFIG_NFTL is not set
 # CONFIG_INFTL is not set

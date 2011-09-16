@@ -147,6 +147,8 @@ static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.hub_control = ehci_hub_control,
 	.bus_suspend = ehci_bus_suspend,
 	.bus_resume = ehci_bus_resume,
+
+	.clear_tt_buffer_complete = ehci_clear_tt_buffer_complete,
 };
 
 static int pxa9xx_ehci_probe(struct platform_device *pdev)

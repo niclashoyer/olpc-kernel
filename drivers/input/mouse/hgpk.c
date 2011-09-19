@@ -35,7 +35,11 @@
 #include <linux/serio.h>
 #include <linux/libps2.h>
 #include <linux/delay.h>
+#ifndef CONFIG_OLPC_EC_1_75
 #include <asm/olpc.h>
+#else
+#include <mach/olpc-xo-1-75.h>
+#endif
 
 #include "psmouse.h"
 #include "hgpk.h"

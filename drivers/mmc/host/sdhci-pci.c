@@ -629,21 +629,7 @@ static int sdhci_pci_resume (struct pci_dev *pdev)
 		ret = sdhci_resume_host(slot->host);
 		if (ret)
 			return ret;
-#ifdef HACK_SET_WAKEUP
-		if (i == 1) { /* wlan slot only */
-			printk(KERN_WARNING "sdhci_reset: wlan w/u control is 0x%x\n",
-				sdhci_readb(chip->slots[i]->host, SDHCI_WAKE_UP_CONTROL));
-		}
-#endif
 	}
-
-#ifdef HACK_SET_WAKEUP
-	{
-		u32 scratch;
-		pci_read_config_dword(pdev, PCI_PM_CONTROL_STATUS, &scratch);
-		printk(KERN_WARNING "sdhci_pci_probe: Enable PME is 0x%x\n", scratch);
-	}
-#endif
 
 	return 0;
 }

@@ -2,11 +2,13 @@ OLPCBUILDBASE	= $(srctree)/olpc
 
 # Directories
 SOURCESDIR	= $(OLPCBUILDBASE)/SOURCES
+RPMSDIR		= $(OLPCBUILDBASE)/RPMS
 
 # Kernel tarball for RPM
 TARBALL		= $(SOURCESDIR)/olpc-kernel.tar.bz2
 
 # What to clean out
+clean-dirs := $(RPMSDIR)
 CLEAN_FILES += $(TARBALL) $(SOURCESDIR)/olpc-kernel
 
 #

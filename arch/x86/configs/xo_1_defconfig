@@ -1,7 +1,7 @@
 #
 # Automatically generated make config: don't edit
 # Linux kernel version: 2.6.35.13
-# Thu Sep 15 11:20:52 2011
+# Fri Sep 23 12:38:55 2011
 #
 # CONFIG_64BIT is not set
 CONFIG_X86_32=y
@@ -1344,7 +1344,7 @@ CONFIG_MOUSE_PS2=m
 # CONFIG_MOUSE_PS2_LIFEBOOK is not set
 # CONFIG_MOUSE_PS2_TRACKPOINT is not set
 # CONFIG_MOUSE_PS2_ELANTECH is not set
-# CONFIG_MOUSE_PS2_SENTELIC is not set
+CONFIG_MOUSE_PS2_SENTELIC=y
 # CONFIG_MOUSE_PS2_TOUCHKIT is not set
 CONFIG_MOUSE_PS2_OLPC=y
 # CONFIG_MOUSE_SERIAL is not set

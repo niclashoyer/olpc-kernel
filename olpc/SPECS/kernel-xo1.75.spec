@@ -796,6 +796,8 @@ rm -f $RPM_BUILD_ROOT/usr/include/asm*/irq.h
 make INSTALL_FW_PATH=$RPM_BUILD_ROOT/lib/firmware firmware_install
 %endif
 
+install -m0644 olpc/olpc.fth $RPM_BUILD_ROOT/%{image_install_path}
+
 ###
 ### clean
 ###
@@ -854,6 +856,7 @@ fi
 %defattr(-,root,root)
 /%{image_install_path}/vmlinuz-%{KVERREL}
 /boot/config-%{KVERREL}.xz
+/boot/olpc.fth
 %dir /lib/modules/%{KVERREL}
 /lib/modules/%{KVERREL}/kernel
 /lib/modules/%{KVERREL}/build

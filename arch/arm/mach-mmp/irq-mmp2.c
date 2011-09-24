@@ -20,6 +20,24 @@
 
 #include "common.h"
 
+#ifdef CONFIG_FIQ
+void icu_fiq_enable(unsigned int irq)
+{
+	uint32_t r = __raw_readl(ICU_INT_CONF(irq));
+
+	r |= ICU_INT_ROUTE_PJ4_FIQ;
+	__raw_writel(r, ICU_INT_CONF(irq));
+}
+
+void icu_fiq_disable(unsigned int irq)
+{
+	uint32_t r = __raw_readl(ICU_INT_CONF(irq));
+
+	r &= ~ICU_INT_ROUTE_PJ4_FIQ;
+	__raw_writel(r, ICU_INT_CONF(irq));
+}
+#endif
+
 static void icu_mask_irq(struct irq_data *d)
 {
 	uint32_t r = __raw_readl(ICU_INT_CONF(d->irq));

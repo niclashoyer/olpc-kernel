@@ -16,6 +16,11 @@ extern void __init mmp2_init_icu(set_wake fn);
 extern void __init mmp2_init_irq(void);
 extern void mmp2_clear_pmic_int(void);
 
+#ifdef CONFIG_FIQ
+extern void icu_fiq_enable(unsigned int irq);
+extern void icu_fiq_disable(unsigned int irq);
+#endif
+
 #include <linux/i2c.h>
 #include <linux/i2c/pxa-i2c.h>
 #include <mach/devices.h>

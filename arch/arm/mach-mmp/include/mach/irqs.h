@@ -226,4 +226,8 @@
 
 #define NR_IRQS				(IRQ_BOARD_START)
 
+#ifdef CONFIG_FIQ
+#define FIQ_START			(0)
+#endif
+
 #endif /* __ASM_MACH_IRQS_H */

@@ -117,4 +117,12 @@ config MMP2_GPU
         default y
         help
           Say 'Y' here if you want to build the GCx00 support.
+
+config MMP2_FIQ_DEBUGGER
+	tristate "MMP2 FIQ debugger support"
+	depends on CPU_MMP2
+	select FIQ_GLUE
+	help
+	  Say 'Y' if you want to use the FIQ debugger.
+
 endif

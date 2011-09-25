@@ -8,6 +8,7 @@ obj-y				+= common.o clock.o devices.o time.o
 obj-$(CONFIG_CPU_PXA168)	+= pxa168.o irq-pxa168.o
 obj-$(CONFIG_CPU_PXA910)	+= pxa910.o irq-pxa168.o
 obj-$(CONFIG_CPU_MMP2)		+= mmp2.o irq-mmp2.o sram.o mmp2_pm.o mmp2_pm_ll.o
+obj-$(CONFIG_MMP2_FIQ_DEBUGGER)	+= mmp2_fiq_debugger.o
 
 # USB PHY support
 obj-$(CONFIG_USB_SUPPORT)	+= u2o_phy.o

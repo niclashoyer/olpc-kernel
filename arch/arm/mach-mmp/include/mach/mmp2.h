@@ -24,6 +24,18 @@ extern void icu_fiq_disable(unsigned int irq);
 #include <linux/i2c.h>
 #include <linux/i2c/pxa-i2c.h>
 #include <mach/devices.h>
+#include <linux/clk.h>
+
+#ifdef CONFIG_MMP2_FIQ_DEBUGGER
+extern int __init mmp2_fiq_debug_init(unsigned int base, struct clk *clk,
+				       int irq, int signal_irq, int wakeup_irq);
+#else
+static inline int __init mmp_fiq_debug_init(unsigned int base, struct clk *clk,
+					    int irq, int signal_irq, int wakeup_irq)
+{
+	return -ENODEV;
+}
+#endif
 
 extern struct pxa_device_desc mmp2_device_uart1;
 extern struct pxa_device_desc mmp2_device_uart2;

@@ -1249,8 +1249,7 @@ static int __init i8042_create_kbd_port(void)
 	serio->port_data	= port;
 	serio->dev.parent	= parent;
 
-	/* FIXME: Hardcode on for OLPC until final design is resolved */
-	device_init_wakeup(&serio->dev, device_can_wakeup(parent));
+	device_set_wakeup_capable(&serio->dev, device_can_wakeup(parent));
 
 	strlcpy(serio->name, "i8042 KBD port", sizeof(serio->name));
 	strlcpy(serio->phys, I8042_KBD_PHYS_DESC, sizeof(serio->phys));
@@ -1279,9 +1278,7 @@ static int __init i8042_create_aux_port(int idx)
 	serio->port_data	= port;
 	serio->dev.parent	= parent;
 
-
-	/* FIXME: Hardcode on for OLPC until final design is resolved */
-	device_init_wakeup(&serio->dev, device_can_wakeup(parent));
+	device_set_wakeup_capable(&serio->dev, device_can_wakeup(parent));
 
 	if (idx < 0) {
 		strlcpy(serio->name, "i8042 AUX port", sizeof(serio->name));
@@ -1327,6 +1324,9 @@ static void __init i8042_register_ports(void)
 				(unsigned long) I8042_COMMAND_REG,
 				i8042_ports[i].irq);
 			serio_register_port(i8042_ports[i].serio);
+
+			/* FIXME: Hardcode on for OLPC until final design is resolved */
+			device_set_wakeup_enable(&i8042_ports[i].serio->dev, true);
 		}
 	}
 }

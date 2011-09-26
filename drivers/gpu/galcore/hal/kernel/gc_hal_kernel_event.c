@@ -68,19 +68,23 @@ _GetEvent(
 						   gcvINFINITE));
 	acquired = gcvTRUE;
 
-	/* Walk through all events. */
+    /* if lastID is already NULL we can start back at 0 */
     id = Event->lastID;
-    for (i = 0; i < gcmCOUNTOF(Event->queues); ++i)
-    {
-        if (Event->queues[id].head == gcvNULL)
-        {
-            *EventID = (gctUINT8) id;
+    if (Event->queues[id].head == gcvNULL)
+        id = 0;
 
-            Event->lastID = (id + 1) % gcmCOUNTOF(Event->queues);
+    /* Walk through all events. */
+    for (i = id; i < gcmCOUNTOF(Event->queues); ++i)
+    {
+        if (Event->queues[i].head == gcvNULL)
+        {
+            *EventID = (gctUINT8) i;
+
+            Event->lastID = i;
 
             /* Save time stamp of event. */
-            Event->queues[id].stamp  = ++(Event->stamp);
-            Event->queues[id].source = Source;
+            Event->queues[i].stamp  = ++(Event->stamp);
+            Event->queues[i].source = Source;
 
             /* Release the queue mutex. */
             gcmkVERIFY_OK(gckOS_ReleaseMutex(Event->os, Event->mutexQueue));
@@ -89,8 +93,6 @@ _GetEvent(
             gcmkFOOTER_ARG("*EventID=%u", *EventID);
             return gcvSTATUS_OK;
         }
-
-        id = (id + 1) % gcmCOUNTOF(Event->queues);
     }
 
     /* Release the queue mutex. */

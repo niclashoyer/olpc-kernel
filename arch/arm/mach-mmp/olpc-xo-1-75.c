@@ -491,10 +491,8 @@ static struct platform_device mmp2_gpu = {
 void __init mmp2_gpu_init(void)
 {
 #ifdef CONFIG_MMP2_GPU
-        void __iomem *logical;
-        logical = ioremap_nocache(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);  
-        mmp2_gpu_resources[2].start = logical;
-        mmp2_gpu_resources[2].end = logical + XO_1_75_GRAPHICS_MEM_SIZE - 1;
+        mmp2_gpu_resources[2].start = xo_1_75_graphics_base;
+        mmp2_gpu_resources[2].end = xo_1_75_graphics_base + XO_1_75_GRAPHICS_MEM_SIZE - 1;
 
         platform_device_register(&mmp2_gpu);
 #endif

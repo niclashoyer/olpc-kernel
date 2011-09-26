@@ -17,6 +17,7 @@
 #include <linux/errno.h>
 #include <linux/device.h>
 #include <linux/i2c.h>
+#include <linux/gpio.h>
 #include <linux/delay.h>
 #include <linux/slab.h>
 #include <sound/initval.h>
@@ -27,6 +28,7 @@
 #include <sound/tlv.h>
 #include "alc5623.h"
 
+#define GPIO_DC_MODE		143
 #define ALC5631_RESET		0x00
 
 #define ALC5631_GBL_CLK_PLL_SOUR_SEL_BITCLK (1 << 12)
@@ -137,7 +139,13 @@ static const DECLARE_TLV_DB_SCALE(vol_tlv, -3450, 150, 0);
 static const DECLARE_TLV_DB_SCALE(vol1_tlv, -2100, 300, 0);
 static const DECLARE_TLV_DB_SCALE(vol2_tlv, -2850, 375, 0);
 static const DECLARE_TLV_DB_SCALE(adc_rec_tlv, -9562, 375, 0);
+static const DECLARE_TLV_DB_SCALE(dac_rec_tlv, -9562, 375, 0);
 
+static const unsigned int bias_tlv[] = {
+	TLV_DB_RANGE_HEAD(2),
+	0, 0, TLV_DB_SCALE_ITEM(90, 0, 0),
+	1, 1, TLV_DB_SCALE_ITEM(75, 0, 0),
+};
 static const unsigned int boost_tlv[] = {
 	TLV_DB_RANGE_HEAD(3),
 	0, 0, TLV_DB_SCALE_ITEM(0, 0, 0),
@@ -156,10 +164,36 @@ static const unsigned int boost1_tlv[] = {
 	7, 7, TLV_DB_SCALE_ITEM(5000, 0, 0),
 	8, 8, TLV_DB_SCALE_ITEM(5200, 0, 0),
 };
-static const DECLARE_TLV_DB_SCALE(dig_tlv, 0, 600, 0);
+static const unsigned int dig_tlv[] = {
+	TLV_DB_RANGE_HEAD(8),
+	0, 0, TLV_DB_SCALE_ITEM(0, 0, 0),
+	1, 1, TLV_DB_SCALE_ITEM(800, 0, 0),
+	2, 2, TLV_DB_SCALE_ITEM(2100, 0, 0),
+	3, 3, TLV_DB_SCALE_ITEM(3160, 0, 0),
+	4, 4, TLV_DB_SCALE_ITEM(3860, 0, 0),
+	5, 5, TLV_DB_SCALE_ITEM(4500, 0, 0),
+	6, 6, TLV_DB_SCALE_ITEM(5900, 0, 0),
+	7, 7, TLV_DB_SCALE_ITEM(7400, 0, 0),
+};
 
 
-static const struct snd_kcontrol_new alc5631_vol_snd_controls[] = {
+static int dc_mode_get(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *ucontrol)
+{
+	ucontrol->value.enumerated.item[0] = gpio_get_value(GPIO_DC_MODE);
+	return 0;
+
+}
+static int dc_mode_put(struct snd_kcontrol *kcontrol,
+			       struct snd_ctl_elem_value *ucontrol)
+{
+	int setting = ucontrol->value.enumerated.item[0];
+	gpio_set_value(GPIO_DC_MODE, setting);
+	return 0;
+}
+
+static const struct snd_kcontrol_new alc5623_snd_controls[] = {
+
 	SOC_DOUBLE_TLV("Speaker Playback Volume",
 			ALC5623_SPK_OUT_VOL, 8, 0, 63, 1, hp_tlv),
 	SOC_DOUBLE("Speaker Playback Switch",
@@ -168,17 +202,15 @@ static const struct snd_kcontrol_new alc5631_vol_snd_controls[] = {
 			ALC5623_HP_OUT_VOL, 8, 0, 31, 1, hp_tlv),
 	SOC_DOUBLE("Headphone Playback Switch",
 			ALC5623_HP_OUT_VOL, 15, 7, 1, 1),
-};
 
-static const struct snd_kcontrol_new alc5623_snd_controls[] = {
 	SOC_DOUBLE_TLV("Auxout Playback Volume",
 		       ALC5623_MONO_AUX_OUT_VOL, 8, 0, 31, 1, hp_tlv),
 	SOC_DOUBLE("Auxout Playback Switch",
 		   ALC5623_MONO_AUX_OUT_VOL, 15, 7, 1, 1),
-	SOC_DOUBLE_TLV("PCM Playback Volume",
-		       0x10, 8, 0, 127, 1, adc_rec_tlv),
+	SOC_DOUBLE_TLV("Master Playback Volume",
+		       0x10, 8, 0, 127, 1, dac_rec_tlv),
 
-	SOC_DOUBLE("PCM Playback Switch", 0x0C, 15, 7, 1, 1),
+	SOC_DOUBLE("Master Playback Switch", 0x0C, 15, 7, 1, 1),
 
 	SOC_DOUBLE_TLV("AuxI Capture Volume",
 		       0x0A, 8, 0, 31, 1, vol_tlv),
@@ -192,14 +224,16 @@ static const struct snd_kcontrol_new alc5623_snd_controls[] = {
 
 	SOC_DOUBLE_TLV("ADC Capture Volume",
 		       ALC5631_ADC_CONTROL2, 8, 0, 127, 1, adc_rec_tlv),
-       SOC_DOUBLE("ADC Capture Switch",
-                  ALC5631_ADC_CONTROL1, 15, 7, 1, 1),
+	SOC_DOUBLE("ADC Capture Switch",
+		   ALC5631_ADC_CONTROL1, 15, 7, 1, 1),
 
-       SOC_DOUBLE_TLV("Mic Boost Volume",
-                      ALC5623_MIC_CTRL, 12, 8, 8, 1, boost1_tlv),
+	SOC_DOUBLE_TLV("Capture Gain",
+		       0x22, 12, 8, 8, 1, boost1_tlv),
 
-	SOC_SINGLE_TLV("Digital Boost Volume",
-		       ALC5623_ADD_CTRL_REG, 4, 3, 0, dig_tlv),
+	SOC_SINGLE_TLV("Speaker AC Gain",
+		       0x40, 14, 12, 1, dig_tlv),
+
+	SOC_SINGLE_BOOL_EXT("DC Mode Enable", 0, dc_mode_get, dc_mode_put),
 };
 
 #define snd_soc_write_mask(a, b, c, d) {}
@@ -331,12 +365,13 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 	struct snd_soc_codec *codec = w->codec;
 	unsigned int l, r;
 	static unsigned int hp_out_enable=0;
+
 	l = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 11)) >> 11;
 	r = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 10)) >> 10;
 	
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMD:
-		if ((l && r)&&(hp_out_enable))  
+		if ((l && r) && (hp_out_enable))
 		{
 			close_hp_end_widgets(codec);
 			hp_depop2(codec,0);	
@@ -540,10 +575,12 @@ SND_SOC_DAPM_MIXER("SPKMIXR Mixer", ALC5631_PWR_MANAG_ADD2, 12, 0,
 
 SND_SOC_DAPM_PGA("Left SPK Vol", ALC5631_PWR_MANAG_ADD4, 15, 0, NULL, 0),
 SND_SOC_DAPM_PGA("Right SPK Vol", ALC5631_PWR_MANAG_ADD4, 14, 0, NULL, 0),
+
 SND_SOC_DAPM_PGA_E("Left HP Vol", ALC5631_PWR_MANAG_ADD4, 11, 0, NULL, 0,
 		hp_event, SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMU),
 SND_SOC_DAPM_PGA_E("Right HP Vol", ALC5631_PWR_MANAG_ADD4, 10, 0, NULL, 0,
 		hp_event, SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMU),
+
 SND_SOC_DAPM_PGA("Left Out Vol", ALC5631_PWR_MANAG_ADD4, 13, 0, NULL, 0),
 SND_SOC_DAPM_PGA("Right Out Vol", ALC5631_PWR_MANAG_ADD4, 12, 0, NULL, 0),
 
@@ -723,7 +760,7 @@ static int alc5631_probe(struct snd_soc_codec *codec)
 	snd_soc_write(codec, 0x3c, 0xe000); 
 
 	snd_soc_write(codec, 0x02, 0xc8c8);
-	snd_soc_write(codec, 0x04, 0xc0c0);
+	snd_soc_write(codec, 0x04, 0xcfcf);
 	snd_soc_write(codec, 0x06, 0xb0b0);
 	snd_soc_write(codec, 0x14, 0xb0b0);
 
@@ -735,8 +772,10 @@ static int alc5631_probe(struct snd_soc_codec *codec)
 	snd_soc_write(codec, 0x2a, 0x6c00);
 
 	snd_soc_write(codec, 0x40, 0x3e00);
+	snd_soc_write(codec, 0x68, 0xa553);
 	snd_soc_write(codec, 0x2c, 0x0000);
 	snd_soc_write(codec, 0x4a, 0x0f18);
+	snd_soc_write(codec, 0x5a, 0x4000);
 	snd_soc_write(codec, 0x0e, 0x0000); 
 
 	snd_soc_write(codec, 0x34, 0x8001);
@@ -745,8 +784,6 @@ static int alc5631_probe(struct snd_soc_codec *codec)
 
 	snd_soc_write(codec, 0x3a, 0x90e0);
 
-	snd_soc_add_controls(codec, alc5631_vol_snd_controls,
-			ARRAY_SIZE(alc5631_vol_snd_controls));
 	snd_soc_add_controls(codec, alc5623_snd_controls,
 			ARRAY_SIZE(alc5623_snd_controls));
 
@@ -1049,6 +1086,8 @@ static int alc5631_i2c_probe(struct i2c_client *client,
 		kfree(alc5631);
 	}
 
+	gpio_request(GPIO_DC_MODE, "mic-dc-mode");
+	gpio_direction_output(GPIO_DC_MODE, 1);
 	return ret;
 }
 

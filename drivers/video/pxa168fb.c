@@ -27,6 +27,7 @@
 #include <linux/clk.h>
 #include <linux/err.h>
 #include <linux/uaccess.h>
+#include <linux/gcd.h>
 #include <video/pxa168fb.h>
 
 #include "pxa168fb.h"
@@ -421,7 +422,12 @@ static int pxa168fb_set_par(struct fb_info *info)
 	else
 		info->fix.visual = FB_VISUAL_TRUECOLOR;
 	info->fix.line_length = var->xres_virtual * var->bits_per_pixel / 8;
-	info->fix.ypanstep = var->yres;
+	/* This probably needs to be refined. For now we want
+	 * to be able to pan either a fully rotated resolution
+	 * or a another full screen.  To do this we set the 
+	 * ypanstep to gcd of x and y of resolution
+	 */
+	info->fix.ypanstep = gcd(var->yres, var->xres);
 
 	/*
 	 * Disable panel output while we setup the display.

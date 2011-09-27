@@ -69,6 +69,7 @@ config KGDB_LOW_LEVEL_TRAP
 config KGDB_KDB
 	bool "KGDB_KDB: include kdb frontend for kgdb"
 	default n
+        select DBG_SYSLOG_DATA
 	help
 	  KDB frontend for kernel
 

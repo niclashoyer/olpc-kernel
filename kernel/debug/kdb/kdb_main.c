@@ -2063,7 +2063,7 @@ static int kdb_dmesg(int argc, const char **argv)
 
 	/* syslog_data[0,1] physical start, end+1.  syslog_data[2,3]
 	 * logical start, end+1. */
-	kdb_syslog_data(syslog_data);
+	dbg_syslog_data(syslog_data);
 	if (syslog_data[2] == syslog_data[3])
 		return 0;
 	logsize = syslog_data[1] - syslog_data[0];

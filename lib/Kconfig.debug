@@ -1261,3 +1261,9 @@ source "lib/Kconfig.kmemcheck"
 
 config TEST_KSTRTOX
 	tristate "Test kstrto*() family of functions at runtime"
+
+config DBG_SYSLOG_DATA
+	bool "DBG_SYSLOG_DATA: Debug access to kmesg"
+	default n
+	help
+	  This is used by various debuggers to get access to kmesg log.

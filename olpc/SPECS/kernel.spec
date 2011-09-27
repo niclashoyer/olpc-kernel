@@ -66,7 +66,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # scripts use them.
 #
 # FIXME: kernel-firmware req should be kernel-firmware >= %{rpmversion}-%{release} instead of linux-firmware
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware, linux-firmware
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, linux-firmware
 
 Name: kernel
 Group: System Environment/Kernel
@@ -87,6 +87,13 @@ Conflicts: %{package_conflicts}
 AutoReq: no
 AutoProv: yes
 
+%if "%{xoversion}" == "1"
+Requires: libertas-usb8388-firmware
+BuildRequires: libertas-usb8388-firmware
+%else
+Requires: libertas-sd8686-firmware
+BuildRequires: libertas-sd8686-firmware
+%endif
 
 BuildRequires: module-init-tools, patch >= 2.5.4, bash >= 2.03, sh-utils, tar
 BuildRequires: bzip2, findutils, gzip, m4, perl, make >= 3.78, diffutils

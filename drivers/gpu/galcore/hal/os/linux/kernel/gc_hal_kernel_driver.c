@@ -1295,6 +1295,7 @@ static struct early_suspend gpu_early_suspend_desc = {
 static int __devinit gpu_probe(struct platform_device *pdev)
 {
 	int ret = -ENODEV;
+	int err;
 	struct resource *res;
 	res = platform_get_resource_byname(pdev, IORESOURCE_IRQ,"gpu_irq");
 	if (!res) {
@@ -1318,6 +1319,19 @@ static int __devinit gpu_probe(struct platform_device *pdev)
 	}
 	contiguousBase  = res->start;
 	contiguousSize  = res->end-res->start;
+
+	err = dma_declare_coherent_memory(&pdev->dev, contiguousBase,
+			contiguousBase, contiguousSize,
+			DMA_MEMORY_MAP | DMA_MEMORY_EXCLUSIVE);
+
+	if (!err) {
+		printk(KERN_ERR "%s: Unable to set coherent memory to type coherent DMA.\n",__FUNCTION__);	
+		ret = -ENOENT;
+		goto gpu_probe_fail;
+	} else {
+		pr_info("Declared GPU DMA (%d bytes at 0x%08lx)\n",
+			contiguousSize, (unsigned long) contiguousBase);
+	}
 
 	ret = drv_init();
 	if(!ret) {

@@ -603,6 +603,7 @@ extern struct olpc_platform_t olpc_platform_info;
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
+	struct clk *debug_clk;
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
@@ -612,7 +613,14 @@ static void __init olpc_xo_1_75_init(void)
 	 * an unpopulated (and difficult to install) ribbon cable connector.
 	 *  mmp2_add_uart(1);  // ttyS0: on the 20-pin jtag/debug connector
 	 */
-	mmp2_add_uart(3);  // ttyS2: normal console/debug
+
+	debug_clk = clk_get_sys("pxa2xx-uart.2", NULL);
+	if (mmp2_fiq_debug_init(0xd4018000, debug_clk, IRQ_MMP2_UART3,
+				 IRQ_MMP2_IPC, -1)) {
+		clk_put(debug_clk);
+		mmp2_add_uart(3);  // ttyS2: normal console/debug
+	}
+
 	/*	
 	 * configure ttyS3 by default, since it might be useful under
 	 * linux.  this is okay even if cforth is asked to keep control of

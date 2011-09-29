@@ -44,11 +44,31 @@
 
 #include "fiq_debugger_ringbuf.h"
 
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+#include <linux/kgdb.h>
+#include <linux/workqueue.h>
+#include <linux/mutex.h>
+
+enum kgdb_wq_task {
+	KGDB_NONE,
+	KGDB_BREAK,
+	KGDB_ENABLE,
+	KGDB_DISABLE
+};
+
+#endif
+
 #define DEBUG_MAX 64
 #define MAX_UNHANDLED_FIQ_COUNT 1000000
 
 #define THREAD_INFO(sp) ((struct thread_info *) \
 		((unsigned long)(sp) & ~(THREAD_SIZE - 1)))
+
+enum fiq_io_direction {
+	FIQ_IO_FIQ,
+	FIQ_IO_CONSOLE,
+	FIQ_IO_KGDB,
+};
 
 struct fiq_debugger_state {
 	struct fiq_glue_handler handler;
@@ -73,7 +93,18 @@ struct fiq_debugger_state {
 	bool ignore_next_wakeup_irq;
 	struct timer_list sleep_timer;
 	bool uart_clk_enabled;
-	bool console_enable;
+	enum fiq_io_direction io_dir;
+
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	bool kgdb_enabled;
+	bool kgdb_broken_in;
+	struct mutex kgdb_mutex;
+	struct work_struct kgdb_wq;
+	enum kgdb_wq_task kgdb_task;
+	struct kobj_attribute kgdb_attr;
+	struct fiq_debugger_ringbuf *kgdb_rbuf;
+#endif
+
 	int current_cpu;
 	atomic_t unhandled_fiq_count;
 	bool in_fiq;
@@ -106,9 +137,20 @@ static bool initial_debug_enable;
 static bool initial_console_enable;
 #endif
 
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB_DEFAULT_ENABLE
+static bool initial_kgdb_enable = true;
+#else
+static bool initial_kgdb_enable;
+#endif
+#endif
+
 module_param_named(no_sleep, initial_no_sleep, bool, 0644);
 module_param_named(debug_enable, initial_debug_enable, bool, 0644);
 module_param_named(console_enable, initial_console_enable, bool, 0644);
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+module_param_named(kgdb_enable, initial_kgdb_enable, bool, 0644);
+#endif
 
 #ifdef CONFIG_FIQ_DEBUGGER_WAKEUP_IRQ_ALWAYS_ON
 static inline void enable_wakeup_irq(struct fiq_debugger_state *state) {}
@@ -336,6 +378,183 @@ static void dump_irqs(struct fiq_debugger_state *state)
 #endif
 }
 
+static bool fiq_wakeup(struct fiq_debugger_state *state)
+{
+	if (!state->uart_clk_enabled) {
+		pm_stay_awake(&state->pdev->dev);
+		if (state->clk)
+			clk_enable(state->clk);
+		state->uart_clk_enabled = true;
+		mod_timer(&state->sleep_timer, jiffies + HZ / 2);
+		return true;
+	}
+	return false;
+}
+
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+static struct fiq_debugger_state *kgdb_ref = NULL;
+
+static int kgdb_fiq_get_char(void)
+{
+	int c;
+	struct fiq_debugger_state *state = kgdb_ref;
+	if (!fiq_debugger_ringbuf_level(state->kgdb_rbuf))
+		return NO_POLL_CHAR;
+	c = fiq_debugger_ringbuf_peek(state->kgdb_rbuf, 0);
+	fiq_debugger_ringbuf_consume(state->kgdb_rbuf, 1);
+	return c;
+}
+
+static void kgdb_fiq_put_char(u8 c)
+{
+	struct fiq_debugger_state *state = kgdb_ref;
+	if (c == '\n')
+		state->pdata->uart_putc(state->pdev, '\r');
+	state->pdata->uart_putc(state->pdev, c);
+}
+
+static void kgdb_fiq_pre_exp_handler(void)
+{
+	struct fiq_debugger_state *state = kgdb_ref;
+	state->kgdb_broken_in = true;
+	state->io_dir = FIQ_IO_KGDB;
+
+	fiq_wakeup(state);
+}
+
+static void kgdb_fiq_post_exp_handler(void)
+{
+	struct fiq_debugger_state *state = kgdb_ref;
+	if (!kgdb_connected) {
+		state->kgdb_broken_in = false;
+
+		/*
+		 * Necessary. We might have returned
+		 * from KGDB because we're stepping/continuing,
+		 * and any stray output from console or such
+		 * will confuse the debugger.
+		 */
+		state->io_dir = FIQ_IO_FIQ;
+
+		/* poke sleep timer if necessary */
+		if (!state->no_sleep)
+			debug_force_irq(state);
+	}
+}
+
+static struct kgdb_io kgdb_fiq_io_ops = {
+	.name			= "kgdb_fiq",
+	.read_char		= kgdb_fiq_get_char,
+	.write_char		= kgdb_fiq_put_char,
+	.pre_exception		= kgdb_fiq_pre_exp_handler,
+	.post_exception		= kgdb_fiq_post_exp_handler,
+};
+
+static bool kgdb_enable(struct fiq_debugger_state *state)
+{
+	if (state->kgdb_enabled)
+		return true;
+
+	if(kgdb_register_io_module(&kgdb_fiq_io_ops))  {
+		debug_printf_nfiq(state,
+				  "failed to enable kgdb\n");
+		return false;
+	}
+
+	state->kgdb_enabled = true;
+	return true;
+}
+
+static void kgdb_disable(struct fiq_debugger_state *state)
+{
+	if (!state->kgdb_enabled)
+		return;
+
+	if (state->kgdb_broken_in) {
+		debug_printf_nfiq(state,
+				  "can't disable kgdb in use\n");
+		return;
+	}
+
+	kgdb_unregister_io_module(&kgdb_fiq_io_ops);
+	state->kgdb_enabled = false;
+}
+
+static void kgdb_bp(struct fiq_debugger_state *state)
+{
+	if (state->kgdb_broken_in)
+		return;
+	if (!kgdb_enable(state))
+		return;
+
+	debug_printf_nfiq(state, "kgdb debugger mode - ctrl-break twice to exit\n");
+	state->kgdb_broken_in = true;
+	kgdb_breakpoint();
+}
+
+static void kgdb_wq(struct work_struct *work)
+{
+	struct fiq_debugger_state *state =
+		container_of(work, struct fiq_debugger_state, kgdb_wq);
+
+	mutex_lock(&state->kgdb_mutex);
+	switch (state->kgdb_task) {
+	case KGDB_BREAK:
+		kgdb_bp(state);
+		break;
+	case KGDB_ENABLE:
+		kgdb_enable(state);
+		break;
+	case KGDB_DISABLE:
+		kgdb_disable(state);
+		break;
+	default:
+		break;
+	}
+	state->kgdb_task = KGDB_NONE;
+	mutex_unlock(&state->kgdb_mutex);
+}
+
+static ssize_t kgdb_sysfs_show(struct kobject *kobj,
+			       struct kobj_attribute *attr,
+			       char *buf)
+{
+	ssize_t ret;
+	struct fiq_debugger_state *state =
+		container_of(attr, struct fiq_debugger_state, kgdb_attr);
+
+	mutex_lock(&state->kgdb_mutex);
+	ret = sprintf(buf, "%s [on off break]\n",
+		      state->kgdb_enabled ? "on" : "off");
+	mutex_unlock(&state->kgdb_mutex);
+
+	return ret;
+}
+
+static ssize_t kgdb_sysfs_store(struct kobject *kobj,
+				struct kobj_attribute *attr,
+				const char *buf, size_t n)
+{
+	char cbuf[sizeof("break")];
+	struct fiq_debugger_state *state =
+		container_of(attr, struct fiq_debugger_state, kgdb_attr);
+
+	mutex_lock(&state->kgdb_mutex);
+	memset(cbuf, 0, sizeof(cbuf));
+	strncpy(cbuf, buf, sizeof(cbuf) - 1);
+	if (!strnicmp(cbuf, "on", sizeof("on") - 1))
+		kgdb_enable(state);
+	else if (!strnicmp(cbuf, "off", sizeof("off") - 1))
+		kgdb_disable(state);
+	else if (!strnicmp(cbuf, "break", sizeof("break") - 1))
+		kgdb_bp(state);
+	mutex_unlock(&state->kgdb_mutex);
+
+	return n;
+}
+#endif
+
+
 struct stacktrace_state {
 	struct fiq_debugger_state *state;
 	unsigned int depth;
@@ -465,6 +684,15 @@ static void debug_help(struct fiq_debugger_state *state)
 				" console       Switch terminal to console\n"
 				" cpu           Current CPU\n"
 				" cpu <number>  Switch to CPU<number>\n");
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	debug_printf(state, 	" kgdb          Break into or return to kgdb\n"
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB_INSECURE
+				" kgdbon        Enable kgdb\n"
+				" kgdboff       Disable kgdb\n"
+#endif
+		);
+#endif
+
 	if (!state->debug_busy) {
 		strcpy(state->debug_cmd, "help");
 		state->debug_busy = 1;
@@ -472,11 +700,13 @@ static void debug_help(struct fiq_debugger_state *state)
 	}
 }
 
-static void debug_exec(struct fiq_debugger_state *state,
+static bool debug_exec(struct fiq_debugger_state *state,
 			const char *cmd, unsigned *regs, void *svc_sp)
 {
+	bool show_prompt = true;
 	if (!strcmp(cmd, "help") || !strcmp(cmd, "?")) {
 		debug_help(state);
+		show_prompt = false;
 	} else if (!strcmp(cmd, "pc")) {
 		debug_printf(state, " pc %08x cpsr %08x mode %s\n",
 			regs[15], regs[16], mode_name(regs[16]));
@@ -499,7 +729,8 @@ static void debug_exec(struct fiq_debugger_state *state,
 	} else if (!strcmp(cmd, "nosleep")) {
 		state->no_sleep = true;
 	} else if (!strcmp(cmd, "console")) {
-		state->console_enable = true;
+		show_prompt = false;
+		state->io_dir = FIQ_IO_CONSOLE;
 		debug_printf(state, "console mode\n");
 	} else if (!strcmp(cmd, "cpu")) {
 		debug_printf(state, "cpu %d\n", state->current_cpu);
@@ -510,29 +741,42 @@ static void debug_exec(struct fiq_debugger_state *state,
 		else
 			debug_printf(state, "invalid cpu\n");
 		debug_printf(state, "cpu %d\n", state->current_cpu);
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	} else if (!strcmp(cmd, "kgdb") && state->kgdb_broken_in) {
+
+		/* The non-nested case is handled inside debug_irq. */
+		debug_printf(state, "you're back in kgdb mode\n");
+		state->io_dir = FIQ_IO_KGDB;
+		show_prompt = false;
+#endif
 	} else {
 		if (state->debug_busy) {
 			debug_printf(state,
-				"command processor busy. trying to abort.\n");
-			state->debug_abort = -1;
+				     "command processor busy - trying to abort\n");
+			state->debug_abort = 1;
 		} else {
+			show_prompt = false;
 			strcpy(state->debug_cmd, cmd);
 			state->debug_busy = 1;
 		}
 
 		debug_force_irq(state);
-
-		return;
 	}
-	if (!state->console_enable)
-		debug_prompt(state);
+
+	return show_prompt;
 }
 
 static void sleep_timer_expired(unsigned long data)
 {
 	struct fiq_debugger_state *state = (struct fiq_debugger_state *)data;
 
-	if (state->uart_clk_enabled && !state->no_sleep) {
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	if (state->kgdb_broken_in)
+		return;
+#endif
+
+	if (state->uart_clk_enabled &&
+	    !state->no_sleep) {
 		if (state->debug_enable) {
 			state->debug_enable = false;
 			debug_printf_nfiq(state, "suspending fiq debugger\n");
@@ -555,13 +799,9 @@ static irqreturn_t wakeup_irq_handler(int irq, void *dev)
 		debug_puts(state, "WAKEUP\n");
 	if (state->ignore_next_wakeup_irq)
 		state->ignore_next_wakeup_irq = false;
-	else if (!state->uart_clk_enabled) {
-		pm_stay_awake(&state->pdev->dev);
-		if (state->clk)
-			clk_enable(state->clk);
-		state->uart_clk_enabled = true;
-		disable_wakeup_irq(state);
-		mod_timer(&state->sleep_timer, jiffies + HZ / 2);
+	else {
+		if (fiq_wakeup(state))
+			disable_wakeup_irq(state);
 	}
 	return IRQ_HANDLED;
 }
@@ -593,25 +833,52 @@ static irqreturn_t debug_irq(int irq, void *dev)
 		tty_flip_buffer_push(state->tty);
 	}
 #endif
-	if (state->debug_busy) {
-		ctxt.printf = debug_printf_nfiq;
-		ctxt.cookie = state;
-		ret = 0;
+	if (state->debug_busy &&
+	    !state->debug_abort) {
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB_INSECURE
+		if (!strcmp(state->debug_cmd, "kgdbon")) {
+			state->kgdb_task = KGDB_ENABLE;
+			schedule_work(&state->kgdb_wq);
+			debug_prompt(state);
+		} else if (!strcmp(state->debug_cmd, "kgdboff")) {
+			state->kgdb_task = KGDB_DISABLE;
+			schedule_work(&state->kgdb_wq);
+			debug_prompt(state);
+		} else
+#endif
+		if (!strcmp(state->debug_cmd, "kgdb")) {
+#ifndef CONFIG_FIQ_DEBUGGER_KGDB_INSECURE
+			if (state->kgdb_enabled) {
+#endif
+				state->kgdb_task = KGDB_BREAK;
+				schedule_work(&state->kgdb_wq);
+#ifndef CONFIG_FIQ_DEBUGGER_KGDB_INSECURE
+			} else {
+				debug_prompt(state);
+			}
+#endif
+		} else {
+#endif
+			ctxt.printf = debug_printf_nfiq;
+			ctxt.cookie = state;
+			ret = 0;
 
-		if (state->pdata->platform_cmds) {
-			ret = state->pdata->platform_cmds(
-			  state->pdev,
-			  &ctxt,
-			  state->debug_cmd);
-
-		  if (ret > 0)
-			  debug_printf(state, "(\"more\" for more) ");
-
-		  debug_prompt(state);
+			if (state->pdata->platform_cmds) {
+				ret = state->pdata->platform_cmds(
+					state->pdev,
+					&ctxt,
+					state->debug_cmd);
+				if (ret > 0)
+					debug_printf(state, "(\"more\" for more) ");
+			}
+                        debug_prompt(state);
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
 		}
-
-		state->debug_busy = 0;
+#endif
 	}
+	state->debug_busy = 0;
+	state->debug_abort = 0;
 	return IRQ_HANDLED;
 }
 
@@ -627,6 +894,7 @@ static void debug_fiq(struct fiq_glue_handler *h, void *regs, void *svc_sp)
 	int c;
 	static int last_c;
 	int count = 0;
+	bool show_prompt = false;
 	unsigned int this_cpu = THREAD_INFO(svc_sp)->cpu;
 
 	if (this_cpu != state->current_cpu) {
@@ -656,13 +924,19 @@ static void debug_fiq(struct fiq_glue_handler *h, void *regs, void *svc_sp)
 				state->debug_count = 0;
 				debug_prompt(state);
 			}
-		} else if (c == FIQ_DEBUGGER_BREAK) {
-			state->console_enable = false;
+		} else if ((c == FIQ_DEBUGGER_BREAK && state->io_dir != FIQ_IO_KGDB) ||
+			   (c == FIQ_DEBUGGER_BREAK && last_c == FIQ_DEBUGGER_BREAK)) {
+			state->io_dir = FIQ_IO_FIQ;
 			debug_puts(state, "fiq debugger mode\n");
 			state->debug_count = 0;
 			debug_prompt(state);
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+		} else if (state->io_dir == FIQ_IO_KGDB) {
+			fiq_debugger_ringbuf_push(state->kgdb_rbuf, c);
+#endif
 #ifdef CONFIG_FIQ_DEBUGGER_CONSOLE
-		} else if (state->console_enable && state->tty_rbuf) {
+		} else if (state->io_dir == FIQ_IO_CONSOLE &&
+			   state->tty_rbuf) {
 			fiq_debugger_ringbuf_push(state->tty_rbuf, c);
 			debug_force_irq(state);
 #endif
@@ -686,20 +960,25 @@ static void debug_fiq(struct fiq_glue_handler *h, void *regs, void *svc_sp)
 			if (state->debug_count) {
 				state->debug_buf[state->debug_count] = 0;
 				state->debug_count = 0;
-				debug_exec(state, state->debug_buf,
+				show_prompt = debug_exec(state, state->debug_buf,
 					regs, svc_sp);
 			} else {
-				debug_prompt(state);
+				show_prompt = true;
 			}
 		}
 		last_c = c;
+
+		if (show_prompt)
+			debug_prompt(state);
 	}
+
 	debug_uart_flush(state);
 	if (state->pdata->fiq_ack)
 		state->pdata->fiq_ack(state->pdev, state->fiq);
 
 	/* poke sleep timer if necessary */
-	if (state->debug_enable && !state->no_sleep)
+	if (state->debug_enable &&
+	    !state->no_sleep)
 		debug_force_irq(state);
 
 	atomic_set(&state->unhandled_fiq_count, 0);
@@ -730,7 +1009,7 @@ static void debug_console_write(struct console *co,
 
 	state = container_of(co, struct fiq_debugger_state, console);
 
-	if (!state->console_enable)
+	if (state->io_dir != FIQ_IO_CONSOLE)
 		return;
 
 	while (count--) {
@@ -772,7 +1051,7 @@ int  fiq_tty_write(struct tty_struct *tty, const unsigned char *buf, int count)
 	int i;
 	struct fiq_debugger_state *state = tty->driver_data;
 
-	if (!state->console_enable)
+	if (state->io_dir != FIQ_IO_CONSOLE)
 		return count;
 
 	if (state->clk)
@@ -829,7 +1108,7 @@ static int fiq_debugger_tty_init(struct fiq_debugger_state *state)
 
 	state->tty_rbuf = fiq_debugger_ringbuf_alloc(1024);
 	if (!state->tty_rbuf) {
-		pr_err("Failed to allocate fiq debugger ringbuf\n");
+		pr_err("Failed to allocate fiq debugger tty ringbuf\n");
 		ret = -ENOMEM;
 		goto err;
 	}
@@ -863,7 +1142,9 @@ static int fiq_debugger_probe(struct platform_device *pdev)
 	state->pdev = pdev;
 	state->no_sleep = initial_no_sleep;
 	state->debug_enable = initial_debug_enable;
-	state->console_enable = initial_console_enable;
+	state->io_dir = initial_console_enable ?
+		FIQ_IO_CONSOLE :
+		FIQ_IO_FIQ;
 
 	state->fiq = platform_get_irq_byname(pdev, "fiq");
 	state->signal_irq = platform_get_irq_byname(pdev, "signal");
@@ -892,6 +1173,28 @@ static int fiq_debugger_probe(struct platform_device *pdev)
 		if (ret)
 			goto err_uart_init;
 	}
+
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	kgdb_ref = state;
+
+	mutex_init(&state->kgdb_mutex);
+	INIT_WORK(&state->kgdb_wq, kgdb_wq);
+	state->kgdb_rbuf = fiq_debugger_ringbuf_alloc(1024);
+	if (!state->kgdb_rbuf) {
+		pr_err("Failed to allocate fiq debugger kgdb ringbuf\n");
+		ret = -ENOMEM;
+		goto err_kgdb_alloc;
+	}
+
+	sysfs_attr_init(&state->kgdb_attr);
+	state->kgdb_attr.attr.name = "fiq_kgdb";
+	state->kgdb_attr.attr.mode = 0644;
+	state->kgdb_attr.show = kgdb_sysfs_show;
+	state->kgdb_attr.store = kgdb_sysfs_store;
+	if (sysfs_create_file(&pdev->dev.kobj,
+			      &state->kgdb_attr.attr))
+		goto err_kgdb_sysfs;
+#endif
 
 	debug_printf_nfiq(state, "<hit enter %sto activate fiq debugger>\n",
 				state->no_sleep ? "" : "twice ");
@@ -937,9 +1240,26 @@ static int fiq_debugger_probe(struct platform_device *pdev)
 	register_console(&state->console);
 	fiq_debugger_tty_init(state);
 #endif
+
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	if (initial_kgdb_enable) {
+		state->kgdb_task = KGDB_ENABLE;
+		schedule_work(&state->kgdb_wq);
+	}
+#endif
 	return 0;
 
 err_register_fiq:
+#ifdef CONFIG_FIQ_DEBUGGER_KGDB
+	sysfs_remove_file(&pdev->dev.kobj, &state->kgdb_attr.attr);
+
+err_kgdb_sysfs:
+	fiq_debugger_ringbuf_free(state->kgdb_rbuf);
+	state->kgdb_rbuf = NULL;
+
+err_kgdb_alloc:
+	kgdb_ref = NULL;
+#endif
 	if (pdata->uart_free)
 		pdata->uart_free(pdev);
 err_uart_init:

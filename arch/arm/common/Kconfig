@@ -89,3 +89,27 @@ config FIQ_DEBUGGER_CONSOLE_DEFAULT_ENABLE
 	help
 	  If enabled, this puts the fiq debugger into console mode by default.
 	  Otherwise, the fiq debugger will start out in debug mode.
+
+config FIQ_DEBUGGER_KGDB_DEFAULT_ENABLE
+	bool "Enables KGDB debugger by default"
+	depends on FIQ_DEBUGGER_KGDB
+	default n
+	help
+	  If enabled, this enables KGDB mode by default. Note that panics
+	  will enter KGDB by default.
+
+config FIQ_DEBUGGER_KGDB_INSECURE
+	bool "Allows enabling/disabling kgdb from FIQ prompt"
+	depends on FIQ_DEBUGGER_KGDB
+	default n
+	help
+	  If enabled, this will allow anyone to enable KGDB from FIQ
+	  prompt, giving read-write access to all memory through the
+	  serial port.
+
+config FIQ_DEBUGGER_KGDB
+	bool "Support for KDB/KGDB through the FIQ Mode Serial Debugger"
+	depends on FIQ_DEBUGGER && KGDB
+	default n
+	help
+	  Enables access to KDB/KGDB through the same serial port as the FIQ Mode Serial Debugger

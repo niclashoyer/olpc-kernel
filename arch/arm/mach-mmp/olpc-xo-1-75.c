@@ -294,7 +294,7 @@ static struct platform_device olpc_xo_1_75_cam_i2c = {
 
 static struct mmp_camera_platform_data olpc_xo_1_75_camera_data = {
 	.sensor_power_gpio	= 150,
-	.sensor_reset_gpio	=  73,
+	.sensor_reset_gpio	= 102,
 	.i2c_device		= &olpc_xo_1_75_cam_i2c
 };
 

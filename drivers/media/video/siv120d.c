@@ -24,11 +24,6 @@
 #include <media/v4l2-chip-ident.h>
 #include <media/siv120d.h>
 
-//MODULE_AUTHOR("Peyton Huang <peyton.huang@quantatw.com>");
-//MODULE_DESCRIPTION("A low-level driver for SETi SIV120D sensors");
-//MODULE_LICENSE("GPL");
-
-
 struct regval_list {
 	unsigned char reg_num;
 	unsigned char value;
@@ -580,3 +575,6 @@ static __exit void exit_siv120d(void)
 module_init(init_siv120d);
 module_exit(exit_siv120d);
 
+MODULE_AUTHOR("Peyton Huang <peyton.huang@quantatw.com>");
+MODULE_DESCRIPTION("A low-level driver for SETi SIV120D sensors");
+MODULE_LICENSE("GPL");

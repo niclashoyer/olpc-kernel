@@ -497,6 +497,13 @@ config VIDEO_AK881X
 	help
 	  Video output driver for AKM AK8813 and AK8814 TV encoders
 
+config VIDEO_SIV120D
+	tristate "SETi SIV120D sensor support"
+	depends on I2C && VIDEO_V4L2
+	---help---
+	  This is a Video4Linux2 sensor-level driver for the SETi SIV120D
+	  VGA camera.
+
 comment "Video improvement chips"
 
 config VIDEO_UPD64031A

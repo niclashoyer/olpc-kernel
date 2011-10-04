@@ -489,6 +489,13 @@ config VIDEO_TCM825X
 	  This is a driver for the Toshiba TCM825x VGA camera sensor.
 	  It is used for example in Nokia N800.
 
+config VIDEO_SIV120D
+	tristate "SETi SIV120D sensor support"
+	depends on I2C && VIDEO_V4L2
+	---help---
+	  This is a Video4Linux2 sensor-level driver for the SETi SIV120D
+	  VGA camera.
+
 comment "Video improvement chips"
 
 config VIDEO_UPD64031A

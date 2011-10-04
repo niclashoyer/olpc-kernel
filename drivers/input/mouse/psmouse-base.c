@@ -60,27 +60,13 @@ module_param_named(smartscroll, psmouse_smartscroll, bool, 0644);
 MODULE_PARM_DESC(smartscroll, "Logitech Smartscroll autorepeat, 1 = enabled (default), 0 = disabled.");
 
 /*
- * PS/2 - some devices allow us to disable tap-to-click
- * even in the basic PS/2 protocol. 
- * Currently Synaptics, Sentelic/FSP
+ * If we don't have the synaptics driver or don't want to use the Synaptics
+ * protocol, this provides a means (otherwise unavailable) to disable the
+ * Synaptics default tap-to-click behavior.
  */
-static unsigned int psmouse_ttc = 1;
-module_param_named(taptoclick, psmouse_ttc, bool, 0644);
-MODULE_PARM_DESC(taptoclick, "PS/2 disable tap-to-click with vendor-specific commands (where supported), 0 = disable, 1 = don't change (default).");
-
-/*
- * If we want to detect synaptics , but use bare protocol...
- */
-static unsigned int psmouse_syn_forcebare = 1;
-module_param_named(syn_forcebare, psmouse_syn_forcebare, bool, 0644);
-MODULE_PARM_DESC(syn_forcebare, "Force bare protocol on Synaptics devices, 0 = don't force, 1 = force (default)");
-
-/*
- * If we want to detect sentelic fsp, but use bare protocol...
- */
-static unsigned int psmouse_fsp_forcebare = 1;
-module_param_named(fsp_forcebare, psmouse_fsp_forcebare, bool, 0644);
-MODULE_PARM_DESC(fsp_forcebare, "Force bare protocol on Sentelic FSP devices, 0 = don't force, 1 = force (default)");
+static unsigned int psmouse_synaptic_ttc = 1;
+module_param_named(taptoclick, psmouse_synaptic_ttc, bool, 0644);
+MODULE_PARM_DESC(taptoclick, "Synaptics tap-to-click, 0 = disable, 1 = don't change (default).");
 
 static unsigned int psmouse_resetafter = 5;
 module_param_named(resetafter, psmouse_resetafter, uint, 0644);
@@ -639,7 +625,6 @@ static int psmouse_extensions(struct psmouse *psmouse,
 			      unsigned int max_proto, bool set_properties)
 {
 	bool synaptics_hardware = false;
-	bool fsp_hardware = false;
 
 /*
  * We always check for lifebook because it does not disturb mouse
@@ -673,7 +658,7 @@ static int psmouse_extensions(struct psmouse *psmouse,
  * Try activating protocol, but check if support is enabled first, since
  * we try detecting Synaptics even when protocol is disabled.
  */
-			if (!psmouse_syn_forcebare && synaptics_supported() &&
+			if (synaptics_supported() &&
 			    (!set_properties || synaptics_init(psmouse) == 0)) {
 				return PSMOUSE_SYNAPTICS;
 			}
@@ -753,19 +738,13 @@ static int psmouse_extensions(struct psmouse *psmouse,
  */
 	if (max_proto > PSMOUSE_IMEX) {
 		if (fsp_detect(psmouse, set_properties) == 0) {
-			fsp_hardware = true;
-			printk(KERN_WARNING "psmouse.c: found FSP hw\n");
-			if (psmouse_fsp_forcebare) {
-				max_proto = PSMOUSE_PS2;
-			} else if (!set_properties || fsp_init(psmouse) == 0) {
+			if (!set_properties || fsp_init(psmouse) == 0)
 				return PSMOUSE_FSP;
-
-			}
 /*
  * Init failed, try basic relative protocols
  */
+			max_proto = PSMOUSE_IMEX;
 		}
-		max_proto = PSMOUSE_IMEX;		
 	}
 
 /*
@@ -776,10 +755,10 @@ static int psmouse_extensions(struct psmouse *psmouse,
 	ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_RESET_DIS);
 	psmouse_reset(psmouse);
 
-	if (!fsp_hardware && max_proto >= PSMOUSE_IMEX && im_explorer_detect(psmouse, set_properties) == 0)
+	if (max_proto >= PSMOUSE_IMEX && im_explorer_detect(psmouse, set_properties) == 0)
 		return PSMOUSE_IMEX;
 
-	if (!fsp_hardware && max_proto >= PSMOUSE_IMPS && intellimouse_detect(psmouse, set_properties) == 0)
+	if (max_proto >= PSMOUSE_IMPS && intellimouse_detect(psmouse, set_properties) == 0)
 		return PSMOUSE_IMPS;
 
 /*
@@ -788,34 +767,23 @@ static int psmouse_extensions(struct psmouse *psmouse,
  */
 	ps2bare_detect(psmouse, set_properties);
 
-	if (synaptics_hardware || fsp_hardware) {
+	if (synaptics_hardware || !psmouse_synaptic_ttc) {
 /*
  * We detected Synaptics hardware but it did not respond to IMPS/2 probes.
  * We need to reset the touchpad because if there is a track point on the
  * pass through port it could get disabled while probing for protocol
  * extensions.
- *
- * Alternatively, there was a synaptics or fsp, and the _forcebare was in
- * effect.
- */
-		psmouse_reset(psmouse);
-
-		if (!psmouse_ttc) {
-/*
- * If "taptoclick" was specified as 0, so we try and disable it.  (Note
+ * The other possibility is that the PSMOUSE_PS2 protocol was forced
+ * with "bare", so we never tried to detect the synaptics hardware.  But
+ * "taptoclick" was also specified as 0, so we try and disable it.  (Note
  * that once tap-to-click disabled, it requires a power cycle or an
  * explicit command (during full protocol reprobe) to re-enable it.)
  */
-			if (synaptics_hardware) {
-				printk(KERN_WARNING "psmouse.c: disable synaptics tap-to-click\n");
-				psmouse_synaptics_mode_cmd(psmouse, SYN_BIT_DISABLE_GESTURE);
-			} else if (fsp_hardware) {
-				printk(KERN_WARNING "psmouse.c: disable sentelic tap-to-click\n");
-				/* 0x42 is the OPC register controlling tap to click
-				 * (Disable=0xE7, Enabled=0x87)
-				 */ 
-				fsp_reg_write(psmouse, 0x42, 0xE7);
-			}
+		psmouse_reset(psmouse);
+		if (!psmouse_synaptic_ttc) {
+			printk(KERN_WARNING "psmouse.c: %sdisable synaptics tap-to-click\n",
+				synaptics_hardware ? "detected synaptics, " : "");
+			psmouse_synaptics_mode_cmd(psmouse, SYN_BIT_DISABLE_GESTURE);
 		}
 	}
 

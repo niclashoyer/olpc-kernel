@@ -82,7 +82,6 @@ struct fsp_data {
 #ifdef CONFIG_MOUSE_PS2_SENTELIC
 extern int fsp_detect(struct psmouse *psmouse, bool set_properties);
 extern int fsp_init(struct psmouse *psmouse);
-extern int fsp_reg_write(struct psmouse *psmouse, int reg_addr, int reg_val);
 #else
 inline int fsp_detect(struct psmouse *psmouse, bool set_properties)
 {
@@ -92,11 +91,6 @@ inline int fsp_init(struct psmouse *psmouse)
 {
 	return -ENOSYS;
 }
-inline int fsp_reg_write(struct psmouse *psmouse, int reg_addr, int reg_val)
-{
-	return -ENOSYS;
-}
-
 #endif
 
 #endif	/* __KERNEL__ */

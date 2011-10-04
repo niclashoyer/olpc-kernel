@@ -49,25 +49,30 @@
 #define ALC5631_AXO1MIXER_CTRL 0x1e
 #define ALC5631_AXO2MIXER_CTRL 0x20
 
-#define ALC5631_SPK_MONO_OUT_CTRL 0x2a
-#define ALC5631_SPK_MONO_HP_OUT_CTRL 0x2c
-#define ALC5631_PWR_MANAG_ADD1 0x3a
-#define ALC5631_PWR_MANAG_ADD2 0x3b
-#define ALC5631_PWR_MANAG_ADD3 0x3c
-#define ALC5631_PWR_MANAG_ADD4 0x3e
+#define ALC5631_SPK_MONO_OUT_CTRL 	0x2a
+#define ALC5631_SPK_MONO_HP_OUT_CTRL 	0x2c
+#define ALC5631_STEREO_AD_DA_CLK_CTRL 	0x38
+#define ALC5631_PWR_MANAG_ADD1 		0x3a
+#define ALC5631_PWR_MANAG_ADD2 		0x3b
+#define ALC5631_PWR_MANAG_ADD3 		0x3c
+#define ALC5631_PWR_MANAG_ADD4 		0x3e
 #define VIRTUAL_POWER_CONTROL 		0x90
 #define ALC5631_INT_ST_IRQ_CTRL_1	0X48			//INTERNAL STATUS AND IRQ CONTROL 1
 #define ALC5631_INT_ST_IRQ_CTRL_2	0X4A			//INTERNAL STATUS AND IRQ CONTROL 1
-#define ALC5631_DEPOP_FUN_CTRL_1				0X54			//DE-POP FUNCTION CONTROL 1
-#define ALC5631_DEPOP_FUN_CTRL_2				0X56			//DE-POP FUNCTION CONTROL 2
-#define ALC5631_SOFT_VOL_CTRL 0x5c
+#define ALC5631_DEPOP_FUN_CTRL_1	0X54			//DE-POP FUNCTION CONTROL 1
+#define ALC5631_DEPOP_FUN_CTRL_2	0X56			//DE-POP FUNCTION CONTROL 2
+#define ALC5631_SOFT_VOL_CTRL 		0x5c
 #define ALC5631_FORMATS		(SNDRV_PCM_FMTBIT_S8		| \
 				 SNDRV_PCM_FMTBIT_S16_LE	| \
 				 SNDRV_PCM_FMTBIT_S24_LE	| \
 				 SNDRV_PCM_FMTBIT_S20_3LE)
 
-#define ALC5631_DAI_I2S_DL_8			(3 << 2)
-#define ALC5631_STEREO_AD_DA_CLK_CTRL 0x38
+#define ALC5631_DAI_I2S_DL_MASK			(3 <<  2)
+#define ALC5631_DAI_I2S_DL_16			(0 <<  2)
+#define ALC5631_DAI_I2S_DL_20			(1 <<  2)
+#define	ALC5631_DAI_I2S_DL_24			(2 <<  2)
+#define ALC5631_DAI_I2S_DL_8			(3 <<  2)
+
 #define ALC5631_DAI_I2S_DF_PCM_A		(2 <<  0)
 #define ALC5631_DAI_I2S_DF_PCM_B		(3 <<  0)
 #define	ALC5631_DAI_I2S_DF_LEFT			(1 <<  0)
@@ -132,7 +137,27 @@ struct alc5631_priv {
 	void *control_data;
 	struct mutex mutex;
 	unsigned int sysclk;
+	struct snd_soc_jack *jack;
 };
+#if 0
+static void print_regs(codec) {
+	printk ("REGS---\n"
+		"02: %08x\n04: %08x\n3a: %08x\n3b: %08x\n3c: %08x\n3e: %08x\n"
+		"5c: %08x\n4a: %08x\n6a: %08x\n6c: %08x\n54: %08x\n",
+		snd_soc_read(codec, 0x02),
+		snd_soc_read(codec, 0x04),
+		snd_soc_read(codec, 0x3a),
+		snd_soc_read(codec, 0x3b),
+		snd_soc_read(codec, 0x3c),
+		snd_soc_read(codec, 0x3e),
+		snd_soc_read(codec, 0x5c),
+		snd_soc_read(codec, 0x4a),
+		snd_soc_read(codec, 0x6a),
+		snd_soc_read(codec, 0x6c),
+		snd_soc_read(codec, 0x54));
+
+}
+#endif
 
 static const DECLARE_TLV_DB_SCALE(hp_tlv, -4650, 150, 0);
 static const DECLARE_TLV_DB_SCALE(vol_tlv, -3450, 150, 0);
@@ -147,10 +172,9 @@ static const unsigned int bias_tlv[] = {
 	1, 1, TLV_DB_SCALE_ITEM(75, 0, 0),
 };
 static const unsigned int boost_tlv[] = {
-	TLV_DB_RANGE_HEAD(3),
+	TLV_DB_RANGE_HEAD(2),
 	0, 0, TLV_DB_SCALE_ITEM(0, 0, 0),
 	1, 1, TLV_DB_SCALE_ITEM(2000, 0, 0),
-	2, 2, TLV_DB_SCALE_ITEM(3000, 0, 0),
 };
 static const unsigned int boost1_tlv[] = {
 	TLV_DB_RANGE_HEAD(9),
@@ -182,12 +206,13 @@ static int dc_mode_get(struct snd_kcontrol *kcontrol,
 {
 	ucontrol->value.enumerated.item[0] = gpio_get_value(GPIO_DC_MODE);
 	return 0;
-
 }
+
 static int dc_mode_put(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
 	int setting = ucontrol->value.enumerated.item[0];
+
 	gpio_set_value(GPIO_DC_MODE, setting);
 	return 0;
 }
@@ -201,7 +226,11 @@ static const struct snd_kcontrol_new alc5623_snd_controls[] = {
 	SOC_DOUBLE_TLV("Headphone Playback Volume",
 			ALC5623_HP_OUT_VOL, 8, 0, 31, 1, hp_tlv),
 	SOC_DOUBLE("Headphone Playback Switch",
-			ALC5623_HP_OUT_VOL, 15, 7, 1, 1),
+			ALC5623_HP_OUT_VOL, 14, 6, 1, 1),
+	SOC_SINGLE("MIC Bias", 0x3B, 2, 2, 1),
+
+	SOC_DOUBLE_TLV("Mic Boost",
+		       0x22, 12, 8, 15, 1, boost_tlv),
 
 	SOC_DOUBLE_TLV("Auxout Playback Volume",
 		       ALC5623_MONO_AUX_OUT_VOL, 8, 0, 31, 1, hp_tlv),
@@ -223,7 +252,10 @@ static const struct snd_kcontrol_new alc5623_snd_controls[] = {
 		       0x1E, 12, 8, 7, 1, vol1_tlv),
 
 	SOC_DOUBLE_TLV("ADC Capture Volume",
-		       ALC5631_ADC_CONTROL2, 8, 0, 127, 1, adc_rec_tlv),
+		       0x16, 8, 0, 127, 1, adc_rec_tlv),
+	SOC_DOUBLE_TLV("Capture",
+		       0x16, 8, 0, 127, 1, adc_rec_tlv),
+
 	SOC_DOUBLE("ADC Capture Switch",
 		   ALC5631_ADC_CONTROL1, 15, 7, 1, 1),
 
@@ -532,6 +564,12 @@ static const struct snd_kcontrol_new alc5631_spol_mux_control =
 SOC_DAPM_ENUM("Route", alc5631_enum[0]);
 static const struct snd_kcontrol_new alc5631_spor_mux_control = 
 SOC_DAPM_ENUM("Route", alc5631_enum[1]);
+
+static const struct snd_soc_dapm_widget alc5631_extra_dapm_widgets[] = {
+        SND_SOC_DAPM_HP("Headphone Jack", hp_event),
+	SND_SOC_DAPM_MIC("Microphone Jack", NULL),
+};
+
 static const struct snd_kcontrol_new alc5631_mono_mux_control = 
 SOC_DAPM_ENUM("Route", alc5631_enum[2]);
 
@@ -606,8 +644,6 @@ SND_SOC_DAPM_PGA_E("SPKL Amp", VIRTUAL_POWER_CONTROL, 0, 0, NULL, 0,
 SND_SOC_DAPM_PGA_E("SPKR Amp", VIRTUAL_POWER_CONTROL, 1, 0, NULL, 0,
 		spk_event, SND_SOC_DAPM_POST_PMD | SND_SOC_DAPM_POST_PMU),
 
-SND_SOC_DAPM_MICBIAS("Mic Bias1", ALC5631_PWR_MANAG_ADD2, 3, 0),
-SND_SOC_DAPM_MICBIAS("Mic Bias2", ALC5631_PWR_MANAG_ADD2, 2, 0),
 
 SND_SOC_DAPM_OUTPUT("LOUT"),
 SND_SOC_DAPM_OUTPUT("ROUT"),
@@ -759,8 +795,11 @@ static int alc5631_probe(struct snd_soc_codec *codec)
 	mdelay(80); 
 	snd_soc_write(codec, 0x3c, 0xe000); 
 
-	snd_soc_write(codec, 0x02, 0xc8c8);
-	snd_soc_write(codec, 0x04, 0xcfcf);
+	snd_soc_write(codec, 0x02,
+		      (snd_soc_read(codec, 0x02) | 0xc0c0));
+	snd_soc_write(codec, 0x04,
+		      (snd_soc_read(codec, 0x04) | 0xc0c0));
+
 	snd_soc_write(codec, 0x06, 0xb0b0);
 	snd_soc_write(codec, 0x14, 0xb0b0);
 
@@ -783,10 +822,12 @@ static int alc5631_probe(struct snd_soc_codec *codec)
 	snd_soc_write(codec, 0x38, 0x1010);
 
 	snd_soc_write(codec, 0x3a, 0x90e0);
+	snd_soc_write(codec, 0x3b, 0x0030); /* for Measure */
 
 	snd_soc_add_controls(codec, alc5623_snd_controls,
 			ARRAY_SIZE(alc5623_snd_controls));
-
+	snd_soc_dapm_new_controls(dapm, alc5631_extra_dapm_widgets,
+				  ARRAY_SIZE(alc5631_extra_dapm_widgets));
 	snd_soc_dapm_new_controls(dapm, alc5631_dapm_widgets,
 				  ARRAY_SIZE(alc5631_dapm_widgets));
 	snd_soc_dapm_add_routes(dapm, audio_map, ARRAY_SIZE(audio_map));
@@ -812,12 +853,6 @@ static struct snd_soc_codec_driver soc_codec_device_alc5631 = {
 	.reg_word_size	= 2,
 };
 
-#define ALC5631_FORMATS		(SNDRV_PCM_FMTBIT_S8		| \
-				 SNDRV_PCM_FMTBIT_S16_LE	| \
-				 SNDRV_PCM_FMTBIT_S24_LE	| \
-				 SNDRV_PCM_FMTBIT_S20_3LE)
-
-
 static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
                 struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
 {
@@ -829,18 +864,19 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 	/* set iface & srate */
 
 	iface = snd_soc_read(codec, ALC5623_DAI_CONTROL);
-	iface &= ~ALC5623_DAI_I2S_DL_MASK;
+	iface &= ~ALC5631_DAI_I2S_DL_MASK;
 
 	/* bit size */
 	switch (params_format(params)) {
+
 	case SNDRV_PCM_FORMAT_S16_LE:
-		iface |= ALC5623_DAI_I2S_DL_16;
+		iface |= ALC5631_DAI_I2S_DL_16;
 		break;
 	case SNDRV_PCM_FORMAT_S20_3LE:
-		iface |= ALC5623_DAI_I2S_DL_20;
+		iface |= ALC5631_DAI_I2S_DL_20;
 		break;
 	case SNDRV_PCM_FORMAT_S24_LE:
-		iface |= ALC5623_DAI_I2S_DL_24;
+		iface |= ALC5631_DAI_I2S_DL_24;
 		break;
 	case SNDRV_PCM_FORMAT_S8:
 		iface |= ALC5631_DAI_I2S_DL_8;
@@ -850,8 +886,6 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 	}
 
 	snd_soc_write(codec, ALC5623_DAI_CONTROL, iface);
-	// rate?
-
 	if (is_play) {
 		snd_soc_write(codec, 0x3c, 0xe000);
 		snd_soc_write(codec, 0x3a, 0x90e0);
@@ -859,9 +893,8 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 		snd_soc_write(codec, 0x3e, 0xcc00);
 		snd_soc_write(codec, 0x3a, 0x93e0);
 		snd_soc_write(codec, 0x3b, 0xf002);
-		snd_soc_write(codec, 0x02, 0x4848);
-
-
+		snd_soc_write(codec, 0x02,
+			      (snd_soc_read(codec, 0x02) & 0x7f7f));
 		snd_soc_write(codec, 0x5c, 0x0000);
 		snd_soc_write(codec, 0x4a, 0x071c);
 		snd_soc_write(codec, 0x6a, 0x0056);
@@ -876,7 +909,10 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 		snd_soc_write(codec, 0x6a, 0x0056);
 		snd_soc_write(codec, 0x6c, 0x302f);
 		snd_soc_write(codec, 0x54, 0xc003);
-		snd_soc_write(codec, 0x04, 0x4040);
+
+		snd_soc_write(codec, 0x04,
+			      (snd_soc_read(codec, 0x04) & 0x7f7f));
+
 		mdelay(160);
 		snd_soc_write(codec, 0x5c, 0x07e0);
 		snd_soc_write(codec, 0x4a, 0x0f1c);
@@ -887,8 +923,8 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 		snd_soc_write(codec, 0x4a, 0xcf1c);
 
 		snd_soc_write(codec, 0x3b, 0x0c0e);
-		snd_soc_write(codec, 0x3b, 0x0c3a); // why not 0c3e?
-		snd_soc_write(codec, 0x3a, 0x8080); // 8c80 Mon
+		snd_soc_write(codec, 0x3b, 0x0c3a);
+		snd_soc_write(codec, 0x3a, 0x8080);
 	}
 
 	return 0;
@@ -979,14 +1015,17 @@ static void alc5631_dai_shutdown(struct snd_pcm_substream *substream,
 	struct snd_soc_codec *codec = dai->codec;
 
 	if (is_play) {
-		snd_soc_write(codec, 0x02, 0xc8c8);
+		snd_soc_write(codec, 0x02,
+			      (snd_soc_read(codec, 0x02) | 0xc0c0));
+
 		snd_soc_write(codec, 0x5c, 0x0000);
 		snd_soc_write(codec, 0x4a, 0x071c);
 		snd_soc_write(codec, 0x6a, 0x0056);
 		snd_soc_write(codec, 0x6c, 0x302f);
 		snd_soc_write(codec, 0x54, 0xc003);
+		snd_soc_write(codec, 0x04,
+			      (snd_soc_read(codec, 0x04) | 0xc0c0));
 
-		snd_soc_write(codec, 0x04, 0xc0c0);
 		mdelay(150);
 		snd_soc_write(codec, 0x5c, 0x07e0);
 		snd_soc_write(codec, 0x4a, 0x0f1c);
@@ -1088,6 +1127,7 @@ static int alc5631_i2c_probe(struct i2c_client *client,
 
 	gpio_request(GPIO_DC_MODE, "mic-dc-mode");
 	gpio_direction_output(GPIO_DC_MODE, 1);
+	gpio_set_value(GPIO_DC_MODE, 0);
 	return ret;
 }
 

@@ -434,6 +434,208 @@ static int siv120d_g_chip_ident(struct v4l2_subdev *sd,
 	return v4l2_chip_ident_i2c_client(client, chip, V4L2_IDENT_UNKNOWN, 0);
 }
 
+static int siv120d_s_sat(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+static int siv120d_g_sat(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+static int siv120d_g_hue(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_brightness(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+static int siv120d_g_brightness(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_contrast(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+static int siv120d_g_contrast(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_g_hflip(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+
+static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+static int siv120d_g_vflip(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+
+static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+/*
+ *  * GAIN is split between REG_GAIN and REG_VREF[7:6].  If one believes
+ *   * the data sheet, the VREF parts should be the most significant, but
+ *    * experience shows otherwise.  There seems to be little value in
+ *     * messing with the VREF bits, so we leave them alone.
+ *      */
+static int siv120d_g_gain(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_gain(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+/*
+ *  * Tweak autogain.
+ *   */
+static int siv120d_g_autogain(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_autogain(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+/*
+ *  * Exposure is spread all over the place: top 6 bits in AECHH, middle
+ *   * 8 in AECH, and two stashed in COM1 just for the hell of it.
+ *    */
+static int siv120d_g_exp(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_exp(struct v4l2_subdev *sd, int value)
+{
+	return 0;
+}
+
+/*
+ *  * Tweak autoexposure.
+ *   */
+static int siv120d_g_autoexp(struct v4l2_subdev *sd, __s32 *value)
+{
+	return 0;
+}
+
+static int siv120d_s_autoexp(struct v4l2_subdev *sd,
+		enum v4l2_exposure_auto_type value)
+{
+	return 0;
+}
+
+static int siv120d_queryctrl(struct v4l2_subdev *sd,
+		struct v4l2_queryctrl *qc)
+{
+	/* Fill in min, max, step and default value for these controls. */
+	switch (qc->id) {
+	case V4L2_CID_BRIGHTNESS:
+		return v4l2_ctrl_query_fill(qc, 0, 255, 1, 128);
+	case V4L2_CID_CONTRAST:
+		return v4l2_ctrl_query_fill(qc, 0, 127, 1, 64);
+	case V4L2_CID_VFLIP:
+	case V4L2_CID_HFLIP:
+		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 0);
+	case V4L2_CID_SATURATION:
+		return v4l2_ctrl_query_fill(qc, 0, 256, 1, 128);
+	case V4L2_CID_HUE:
+		return v4l2_ctrl_query_fill(qc, -180, 180, 5, 0);
+	case V4L2_CID_GAIN:
+		return v4l2_ctrl_query_fill(qc, 0, 255, 1, 128);
+	case V4L2_CID_AUTOGAIN:
+		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
+	case V4L2_CID_EXPOSURE:
+		return v4l2_ctrl_query_fill(qc, 0, 65535, 1, 500);
+	case V4L2_CID_EXPOSURE_AUTO:
+		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 0);
+	}
+	return -EINVAL;
+}
+
+static int siv120d_g_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
+{
+	switch (ctrl->id) {
+	case V4L2_CID_BRIGHTNESS:
+		return siv120d_g_brightness(sd, &ctrl->value);
+	case V4L2_CID_CONTRAST:
+		return siv120d_g_contrast(sd, &ctrl->value);
+	case V4L2_CID_SATURATION:
+		return siv120d_g_sat(sd, &ctrl->value);
+	case V4L2_CID_HUE:
+		return siv120d_g_hue(sd, &ctrl->value);
+	case V4L2_CID_VFLIP:
+		return siv120d_g_vflip(sd, &ctrl->value);
+	case V4L2_CID_HFLIP:
+		return siv120d_g_hflip(sd, &ctrl->value);
+	case V4L2_CID_GAIN:
+		return siv120d_g_gain(sd, &ctrl->value);
+	case V4L2_CID_AUTOGAIN:
+		return siv120d_g_autogain(sd, &ctrl->value);
+	case V4L2_CID_EXPOSURE:
+		return siv120d_g_exp(sd, &ctrl->value);
+	case V4L2_CID_EXPOSURE_AUTO:
+		return siv120d_g_autoexp(sd, &ctrl->value);
+	}
+	return -EINVAL;
+}
+
+static int siv120d_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
+{
+	switch (ctrl->id) {
+	case V4L2_CID_BRIGHTNESS:
+		return siv120d_s_brightness(sd, ctrl->value);
+	case V4L2_CID_CONTRAST:
+		return siv120d_s_contrast(sd, ctrl->value);
+	case V4L2_CID_SATURATION:
+		return siv120d_s_sat(sd, ctrl->value);
+	case V4L2_CID_HUE:
+		return siv120d_s_hue(sd, ctrl->value);
+	case V4L2_CID_VFLIP:
+		return siv120d_s_vflip(sd, ctrl->value);
+	case V4L2_CID_HFLIP:
+		return siv120d_s_hflip(sd, ctrl->value);
+	case V4L2_CID_GAIN:
+		return siv120d_s_gain(sd, ctrl->value);
+	case V4L2_CID_AUTOGAIN:
+		return siv120d_s_autogain(sd, ctrl->value);
+	case V4L2_CID_EXPOSURE:
+		return siv120d_s_exp(sd, ctrl->value);
+	case V4L2_CID_EXPOSURE_AUTO:
+		return siv120d_s_autoexp(sd,
+				(enum v4l2_exposure_auto_type) ctrl->value);
+	}
+	return -EINVAL;
+}
+
 static int siv120d_reset(struct v4l2_subdev *sd, u32 val)
 {
 	printk("siv120d: reset!\n");
@@ -455,6 +657,69 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 
 	siv120d_switch_bank(sd, BANK_0_CONTROL);
 	siv120d_write_i2c(sd, REG_CNTR_A, 0x5);
+
+	return 0;
+}
+
+static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
+					enum v4l2_mbus_pixelcode *code)
+{
+	return 0;
+}
+
+static int siv120d_try_mbus_fmt(struct v4l2_subdev *sd,
+			    struct v4l2_mbus_framefmt *fmt)
+{
+	return 0;
+}
+
+static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
+			  struct v4l2_mbus_framefmt *fmt)
+{
+	return 0;
+}
+
+static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
+{
+	return 0;
+}
+
+static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
+{
+	return 0;
+}
+
+/*
+ *  * Frame intervals.  Since frame rates are controlled with the clock
+ *   * divider, we can only do 30/n for integer n values.  So no continuous
+ *    * or stepwise options.  Here we just pick a handful of logical values.
+ *     */
+
+static int siv120d_enum_frameintervals(struct v4l2_subdev *sd,
+		struct v4l2_frmivalenum *interval)
+{
+	if (interval->index != 0)
+		return -EINVAL;
+
+	interval->type = V4L2_FRMIVAL_TYPE_DISCRETE;
+	interval->discrete.numerator = 1;
+	interval->discrete.denominator = 30;
+
+	return 0;
+}
+
+/*
+ *  * Frame size enumeration
+ *   */
+static int siv120d_enum_framesizes(struct v4l2_subdev *sd,
+		struct v4l2_frmsizeenum *fsize)
+{
+	if(fsize->index != 0)
+		return -EINVAL;
+
+	fsize->type = V4L2_FRMSIZE_TYPE_DISCRETE;
+	fsize->discrete.width = 640;
+	fsize->discrete.height = 480;
 	return 0;
 }
 
@@ -469,10 +734,12 @@ static int siv120d_g_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *
 		return -EINVAL;
 	if (!capable(CAP_SYS_ADMIN))
 		return -EPERM;
+
 	siv120d_switch_bank(sd, (reg->reg >> 8) & 0x3);
 	ret = siv120d_read_i2c(sd, reg->reg & 0xff, &val);
 	reg->val = val;
 	reg->size = 1;
+
 	return ret;
 }
 
@@ -484,8 +751,10 @@ static int siv120d_s_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *
 		return -EINVAL;
 	if (!capable(CAP_SYS_ADMIN))
 		return -EPERM;
+
 	siv120d_switch_bank(sd, (reg->reg >> 8) & 0x3);
 	siv120d_write_i2c(sd, reg->reg & 0xff, reg->val & 0xff);
+
 	return 0;
 }
 #endif
@@ -493,9 +762,9 @@ static int siv120d_s_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *
 static const struct v4l2_subdev_core_ops siv120d_core_ops = {
 	.g_chip_ident = siv120d_g_chip_ident,
 
-//	.g_ctrl = siv120d_g_ctrl,
-//	.s_ctrl = siv120d_s_ctrl,
-//	.queryctrl = siv120d_queryctrl,
+	.g_ctrl = siv120d_g_ctrl,
+	.s_ctrl = siv120d_s_ctrl,
+	.queryctrl = siv120d_queryctrl,
 	.reset = siv120d_reset,
 	.init = siv120d_init,
 #ifdef CONFIG_VIDEO_ADV_DEBUG
@@ -506,7 +775,6 @@ static const struct v4l2_subdev_core_ops siv120d_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops siv120d_video_ops = {
-/*
 	.enum_mbus_fmt = siv120d_enum_mbus_fmt,
 	.try_mbus_fmt = siv120d_try_mbus_fmt,
 	.s_mbus_fmt = siv120d_s_mbus_fmt,
@@ -514,7 +782,6 @@ static const struct v4l2_subdev_video_ops siv120d_video_ops = {
 	.g_parm = siv120d_g_parm,
 	.enum_frameintervals = siv120d_enum_frameintervals,
 	.enum_framesizes = siv120d_enum_framesizes,
-*/
 };
 
 static const struct v4l2_subdev_ops siv120d_ops = {

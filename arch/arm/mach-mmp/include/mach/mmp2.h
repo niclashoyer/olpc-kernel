@@ -1,12 +1,14 @@
 #ifndef __ASM_MACH_MMP2_H
 #define __ASM_MACH_MMP2_H
 
+#include <linux/irq.h>
 #include <plat/sdhci.h>
 
 struct sys_timer;
 
 extern struct sys_timer mmp2_timer;
-extern void __init mmp2_init_icu(void);
+typedef int (*set_wake)(struct irq_data *, unsigned int);
+extern void __init mmp2_init_icu(set_wake fn);
 extern void __init mmp2_init_irq(void);
 extern void mmp2_clear_pmic_int(void);
 

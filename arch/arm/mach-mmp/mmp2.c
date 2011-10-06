@@ -15,6 +15,8 @@
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/platform_device.h>
+#include <linux/syscore_ops.h>
+#include <linux/interrupt.h>
 #include <linux/delay.h>
 
 #include <asm/hardware/cache-tauros2.h>
@@ -100,6 +102,9 @@ void mmp2_clear_pmic_int(void)
 	__raw_writel(data, mfpr_pmic);
 }
 
+static int mmp2_set_wake(struct irq_data *d, unsigned int on) { return 0; }
+static int mmp2_gpio_set_wake(struct irq_data *d, unsigned int on) { return 0; }
+
 static void __init mmp2_init_gpio(void)
 {
 	int i;
@@ -111,13 +116,16 @@ static void __init mmp2_init_gpio(void)
 	for (i = 0; i < 6; i++)
 		__raw_writel(0xffffffff, APMASK(i));
 
-	pxa_init_gpio(IRQ_MMP2_GPIO, 0, 167, NULL);
+	pxa_init_gpio(IRQ_MMP2_GPIO, 0, 167, mmp2_gpio_set_wake);
 }
+
+extern struct syscore_ops pxa_gpio_syscore_ops;
 
 void __init mmp2_init_irq(void)
 {
-	mmp2_init_icu();
+	mmp2_init_icu(&mmp2_set_wake);
 	mmp2_init_gpio();
+	register_syscore_ops(&pxa_gpio_syscore_ops);
 }
 
 static void gc800_clk_enable(struct clk *clk)

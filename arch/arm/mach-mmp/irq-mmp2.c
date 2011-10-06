@@ -41,6 +41,8 @@ static struct irq_chip icu_irq_chip = {
 	.irq_mask	= icu_mask_irq,
 	.irq_mask_ack	= icu_mask_irq,
 	.irq_unmask	= icu_unmask_irq,
+	.irq_enable         = icu_unmask_irq,
+	.irq_disable        = icu_mask_irq,
 };
 
 static void pmic_irq_ack(struct irq_data *d)
@@ -98,7 +100,7 @@ SECOND_IRQ_CHIP(twsi, IRQ_MMP2_TWSI_BASE, MMP2_ICU_INT17);
 SECOND_IRQ_CHIP(misc, IRQ_MMP2_MISC_BASE, MMP2_ICU_INT35);
 SECOND_IRQ_CHIP(ssp,  IRQ_MMP2_SSP_BASE,  MMP2_ICU_INT51);
 
-static void init_mux_irq(struct irq_chip *chip, int start, int num)
+static void init_mux_irq(struct irq_chip *chip, int start, int num, set_wake fn)
 {
 	int irq;
 
@@ -114,11 +116,14 @@ static void init_mux_irq(struct irq_chip *chip, int start, int num)
 		set_irq_flags(irq, IRQF_VALID);
 		irq_set_handler(irq, handle_level_irq);
 	}
+	chip->irq_set_wake = fn;
 }
 
-void __init mmp2_init_icu(void)
+void __init mmp2_init_icu(set_wake fn)
 {
 	int irq;
+
+	icu_irq_chip.irq_set_wake = fn;
 
 	for (irq = 0; irq < IRQ_MMP2_MUX_BASE; irq++) {
 		icu_mask_irq(irq_get_irq_data(irq));
@@ -143,11 +148,11 @@ void __init mmp2_init_icu(void)
 	 */
 	pmic_irq_chip.irq_ack = pmic_irq_ack;
 
-	init_mux_irq(&pmic_irq_chip, IRQ_MMP2_PMIC_BASE, 2);
-	init_mux_irq(&rtc_irq_chip, IRQ_MMP2_RTC_BASE, 2);
-	init_mux_irq(&twsi_irq_chip, IRQ_MMP2_TWSI_BASE, 5);
-	init_mux_irq(&misc_irq_chip, IRQ_MMP2_MISC_BASE, 15);
-	init_mux_irq(&ssp_irq_chip, IRQ_MMP2_SSP_BASE, 2);
+	init_mux_irq(&pmic_irq_chip, IRQ_MMP2_PMIC_BASE, 2, fn);
+	init_mux_irq(&rtc_irq_chip, IRQ_MMP2_RTC_BASE, 2, fn);
+	init_mux_irq(&twsi_irq_chip, IRQ_MMP2_TWSI_BASE, 5, fn);
+	init_mux_irq(&misc_irq_chip, IRQ_MMP2_MISC_BASE, 15, fn);
+	init_mux_irq(&ssp_irq_chip, IRQ_MMP2_SSP_BASE, 2, fn);
 
 	irq_set_chained_handler(IRQ_MMP2_PMIC_MUX, pmic_irq_demux);
 	irq_set_chained_handler(IRQ_MMP2_RTC_MUX, rtc_irq_demux);

@@ -46,6 +46,7 @@ MODULE_ALIAS("olpc-kbd");
 struct olpcif {
 	struct serio *kbio;
 	struct serio *padio;
+	struct serio *irq_owner;
 	void __iomem *base;
 	unsigned irq;
 };
@@ -102,22 +103,39 @@ static int olpc_kbd_pad_open(struct serio *port)
 {
 	unsigned int tmp;
 	struct olpcif *if_priv = port->port_data;
-	int ret = 0;
+	int ret;
 
 	ret = request_irq(if_priv->irq, olpc_input_rx, 0, "olpc-kbd", port);
-
-	if (ret == 0) {
-		/* Clear bit 0 to enable */
-		tmp = readl(if_priv->base + PJ_INTERRUPT_MASK);  
-		writel(tmp & 0xfffffffe, if_priv->base + PJ_INTERRUPT_MASK);
+	if (ret) {
+		if (!if_priv->irq_owner) {
+			/* no one's grabbed the irq.. yet we failed to grab it */
+			dev_err(port->dev.parent,
+				"request irq %d failed: %d\n", if_priv->irq, ret);
+			return ret;
+		} else {
+			/* the irq has already been grabbed; expected behavior */
+			return 0;
+		}
 	}
+
+	/* keep track of which port owns the irq resource so it doesn't leak */
+	if_priv->irq_owner = port;
+
+	/* Clear bit 0 to enable */
+	tmp = readl(if_priv->base + PJ_INTERRUPT_MASK);  
+	writel(tmp & 0xfffffffe, if_priv->base + PJ_INTERRUPT_MASK);
+
 	return 0;
 }
 
 static void olpc_keyboard_close(struct serio *port)
 {
 	struct olpcif *if_priv = port->port_data;
-	free_irq(if_priv->irq, port);
+
+	if (if_priv->irq_owner == port) {
+		free_irq(if_priv->irq, port);
+		if_priv->irq_owner = NULL;
+	}
 }
 
 static int __devinit olpc_keyboard_probe(struct platform_device *dev)
@@ -182,6 +200,7 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	pad_serio->id.type	= SERIO_PS_PSTHRU;
 	pad_serio->write	= olpc_kbd_pad_write;
 	pad_serio->open		= olpc_kbd_pad_open;
+	pad_serio->close	= olpc_keyboard_close;
 	pad_serio->port_data 	= if_priv;
 	pad_serio->dev.parent	= &dev->dev;
 	strlcpy(pad_serio->name, "sp touchpad", sizeof(pad_serio->name));

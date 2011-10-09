@@ -1096,4 +1096,14 @@ config RTC_DRV_IDT1338
 	  This driver can also be built as a module. If so, the module
 	  will be called rtc-idt1338.
 
+config RTC_DRV_MMP
+	tristate "Marvell MMP RTC driver"
+	depends on ARCH_MMP
+	help
+	  If you say Y here you will get access to the real time clock
+	  built into your MMP CPU.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called rtc-mmp.
+
 endif # RTC_CLASS

@@ -98,6 +98,25 @@ void __init mmp2_init_irq(void)
 	mmp2_init_icu();
 }
 
+static void rtc_clk_enable(struct clk *clk)
+{
+	uint32_t clk_rst;
+
+	clk_rst = APBC_APBCLK | APBC_FNCLK | APBC_FNCLKSEL(clk->fnclksel);
+	clk_rst |= 1 << 7;
+	__raw_writel(clk_rst, clk->clk_rst);
+}
+
+static void rtc_clk_disable(struct clk *clk)
+{
+	__raw_writel(0, clk->clk_rst);
+}
+
+struct clkops rtc_clk_ops = {
+	.enable         = rtc_clk_enable,
+	.disable        = rtc_clk_disable,
+};
+
 static void sdhc_clk_enable(struct clk *clk)
 {
 	uint32_t clk_rst;
@@ -135,6 +154,7 @@ static APBC_CLK(twsi6, MMP2_TWSI6, 0, 26000000);
 static APBC_CLK(gpio, MMP2_GPIO, 0, 26000000);
 
 static APMU_CLK(nand, NAND, 0xbf, 100000000);
+static APBC_CLK_OPS(rtc, MMP2_RTC, 0, 32768, &rtc_clk_ops);
 static APMU_CLK_OPS(sdh0, SDH0, 0x1b, 200000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh1, SDH1, 0x1b, 200000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh2, SDH2, 0x1b, 200000000, &sdhc_clk_ops);
@@ -154,12 +174,40 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_twsi5, "pxa2xx-i2c.4", NULL),
 	INIT_CLKREG(&clk_twsi6, "pxa2xx-i2c.5", NULL),
 	INIT_CLKREG(&clk_nand, "pxa3xx-nand", NULL),
+	INIT_CLKREG(&clk_rtc, "mmp-rtc", NULL),
 	INIT_CLKREG(&clk_gpio, "pxa-gpio", NULL),
 	INIT_CLKREG(&clk_sdh0, "sdhci-pxav3.0", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh1, "sdhci-pxav3.1", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh2, "sdhci-pxav3.2", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxav3.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
+};
+
+static struct resource mmp2_resource_rtc[] = {
+	[0] = {
+		.start  = 0xd4010000,
+		.end    = 0xd40100ff,
+		.flags  = IORESOURCE_MEM,
+	},
+	[1] = {
+		.start  = IRQ_MMP2_RTC,
+		.end    = IRQ_MMP2_RTC,
+		.flags  = IORESOURCE_IRQ,
+		.name   = "RTC_1HZ",
+	},
+	[2] = {
+		.start  = IRQ_MMP2_RTC_ALARM,
+		.end    = IRQ_MMP2_RTC_ALARM,
+		.flags  = IORESOURCE_IRQ,
+		.name   = "RTC_ALARM",
+	},
+};
+
+struct platform_device mmp2_device_rtc = {
+	.name           = "mmp-rtc",
+	.id             = -1,
+	.resource       = mmp2_resource_rtc,
+	.num_resources  = ARRAY_SIZE(mmp2_resource_rtc),
 };
 
 static int __init mmp2_init(void)

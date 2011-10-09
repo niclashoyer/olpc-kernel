@@ -599,6 +599,8 @@ static void __init olpc_xo_1_75_init(void)
 
 	mmp2_gpu_init();
 
+	platform_device_register(&mmp2_device_rtc);
+
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);
 	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_1_75_ext_sd, sizeof(olpc_xo_1_75_ext_sd));

@@ -14,6 +14,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/io.h>
+#include <linux/platform_device.h>
 #include <linux/delay.h>
 
 #include <asm/hardware/cache-tauros2.h>
@@ -256,6 +257,25 @@ struct clkops gc800_clk_ops = {
 	.getrate	= gc800_clk_getrate,
 };
 
+static void rtc_clk_enable(struct clk *clk)
+{
+	uint32_t clk_rst;
+
+	clk_rst = APBC_APBCLK | APBC_FNCLK | APBC_FNCLKSEL(clk->fnclksel);
+	clk_rst |= 1 << 7;
+	__raw_writel(clk_rst, clk->clk_rst);
+}
+
+static void rtc_clk_disable(struct clk *clk)
+{
+	__raw_writel(0, clk->clk_rst);
+}
+
+struct clkops rtc_clk_ops = {
+	.enable		= rtc_clk_enable,
+	.disable	= rtc_clk_disable,
+};
+
 static void sdhc_clk_enable(struct clk *clk)
 {
 	uint32_t clk_rst;
@@ -292,6 +312,7 @@ static APBC_CLK(twsi5, MMP2_TWSI5, 0, 26000000);
 static APBC_CLK(twsi6, MMP2_TWSI6, 0, 26000000);
 
 static APMU_CLK(nand, NAND, 0xbf, 100000000);
+static APBC_CLK_OPS(rtc, MMP2_RTC, 0, 32768, &rtc_clk_ops);
 static APMU_CLK_OPS(sdh0, SDH0, 480000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh1, SDH1, 480000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh2, SDH2, 480000000, &sdhc_clk_ops);
@@ -314,12 +335,40 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_twsi5, "pxa2xx-i2c.4", NULL),
 	INIT_CLKREG(&clk_twsi6, "pxa2xx-i2c.5", NULL),
 	INIT_CLKREG(&clk_nand, "pxa3xx-nand", NULL),
+	INIT_CLKREG(&clk_rtc, "mmp-rtc", NULL),
 	INIT_CLKREG(&clk_sdh0, "sdhci-pxa.0", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh1, "sdhci-pxa.1", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh2, "sdhci-pxa.2", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxa.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
+};
+
+static struct resource mmp2_resource_rtc[] = {
+	[0] = {
+		.start  = 0xd4010000,
+		.end    = 0xd40100ff,
+		.flags  = IORESOURCE_MEM,
+	},
+	[1] = {
+		.start  = IRQ_MMP2_RTC,
+		.end    = IRQ_MMP2_RTC,
+		.flags  = IORESOURCE_IRQ,
+		.name   = "RTC_1HZ",
+	},
+	[2] = {
+		.start  = IRQ_MMP2_RTC_ALARM,
+		.end    = IRQ_MMP2_RTC_ALARM,
+		.flags  = IORESOURCE_IRQ,
+		.name   = "RTC_ALARM",
+	},
+};
+
+struct platform_device mmp2_device_rtc = {
+	.name           = "mmp-rtc",
+	.id             = -1,
+	.resource       = mmp2_resource_rtc,
+	.num_resources  = ARRAY_SIZE(mmp2_resource_rtc),
 };
 
 int u2o_phy_init(u32 base);

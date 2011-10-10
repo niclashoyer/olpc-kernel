@@ -118,6 +118,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_READ_BOARD_ID                0x19  // out: u16 (platform id) 
 #define CMD_READ_BATT_ERR_CODE           0x1f  // out: u8, error bitmask
 # define EC_BAT_ERRCODE CMD_READ_BATT_ERR_CODE           
+#define CMD_SET_DCON_POWER               0x26  // in: u8 
 #define CMD_RESET_EC                     0x28  // none 
 #define CMD_READ_BATTERY_TYPE            0x2c  // out: u8  
 #define CMD_SET_AUTOWAK                  0x33  // out: u8 
@@ -134,10 +135,6 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_ENABLE_MPPT                  0x41  // none 
 #define CMD_READ_VIN                     0x42  // out: u16 
 #define CMD_EXT_SCI_QUERY                0x43  // ? 
-#define CMD_READ_LOCATION                0x44  // in: u16 addr, out: u8 data 
-#define CMD_WRITE_LOCATION               0x45  // in: u16 addr, u8 data 
-#define CMD_KEYBOARD_CMD                 0x46  // in: u8, out: ? 
-#define CMD_TOUCHPAD_CMD                 0x47  // in: u8, out: ? 
 #define RSP_KEYBOARD_DATA                0x48  // ? 
 #define RSP_TOUCHPAD_DATA                0x49  // ? 
 #define CMD_GET_FW_VERSION               0x4a  // out: u8 * 16 
@@ -151,8 +148,19 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_ECHO                         0x52  // in: u8 * 5, out: u8 * 5 
 #define CMD_GET_FW_DATE                  0x53  // out: u8 * 16 
 #define CMD_GET_FW_USER                  0x54  // out: u8 * 16 
-#define CMD_GET_FW_HASH                  0x55  // out: u8 * 16 
-#define CMD_READ_ALS                     0x56  // out: u16 
+#define CMD_TURN_OFF_POWER               0x55  // none (same as 0x4c)
+#define CMD_READ_OLS                     0x56  // out: u16 
+#define CMD_OLS_SMT_LEDON                0x57  // none 
+#define CMD_OLS_SMT_LEDOFF               0x58  // none 
+#define CMD_START_OLS_ASSY               0x59  // none 
+#define CMD_STOP_OLS_ASSY                0x5a  // none 
+#define CMD_OLS_SMTTEST_STOP             0x5b  // none 
+
+#define CMD_READ_LOCATION                0x60  // in: u16 addr, out: u8 data 
+#define CMD_WRITE_LOCATION               0x61  // in: u16 addr, u8 data 
+#define CMD_KEYBOARD_CMD                 0x62  // in: u8, out: ? 
+#define CMD_TOUCHPAD_CMD                 0x63  // in: u8, out: ? 
+#define CMD_GET_FW_HASH                  0x64  // out: u8 * 16 
 
 /*
  * errors reported from the EC

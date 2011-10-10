@@ -25,7 +25,7 @@ static int olpc_ols_get_power_state(struct device *dev,
 				    struct device_attribute *attr, char *buf)
 {
 	uint16_t level = 0;
-	olpc_ec_cmd(CMD_READ_ALS, NULL, 0, (void *)&level, 2);
+	olpc_ec_cmd(CMD_READ_OLS, NULL, 0, (void *)&level, 2);
 	return (sprintf(buf, "%d", level));
 }
 

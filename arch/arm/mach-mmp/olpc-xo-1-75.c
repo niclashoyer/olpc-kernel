@@ -210,7 +210,7 @@ static struct platform_device olpc_xo_1_75_keyboard = {
  * GPIO switches
  */
 
-static struct gpio_keys_button olpc_xo_1_75_switches[] = {
+static struct gpio_keys_button olpc_xo_1_75_lid_switch[] = {
 	{
 		.code			= SW_LID,
 		.type			= EV_SW,
@@ -221,6 +221,9 @@ static struct gpio_keys_button olpc_xo_1_75_switches[] = {
 		.can_disable		= 1,
 		.desc			= "lid switch",
 	},
+};
+
+static struct gpio_keys_button olpc_xo_1_75_ebook_switch[] = {
 	{
 		.code			= SW_TABLET_MODE,
 		.type			= EV_SW,
@@ -233,18 +236,31 @@ static struct gpio_keys_button olpc_xo_1_75_switches[] = {
 	},
 };
 
-static struct gpio_keys_platform_data olpc_xo_1_75_switches_platform_data = {
-	.buttons	= olpc_xo_1_75_switches,
-	.nbuttons	= ARRAY_SIZE(olpc_xo_1_75_switches),
+static struct gpio_keys_platform_data olpc_xo_1_75_lid_sw_platform_data = {
+	.buttons	= olpc_xo_1_75_lid_switch,
+	.nbuttons	= ARRAY_SIZE(olpc_xo_1_75_lid_switch),
 	.rep		= 0,
-	.name		= "OLPC lid switches",
+	.name		= "OLPC lid switch",
+};
+static struct gpio_keys_platform_data olpc_xo_1_75_ebook_sw_platform_data = {
+	.buttons	= olpc_xo_1_75_ebook_switch,
+	.nbuttons	= ARRAY_SIZE(olpc_xo_1_75_ebook_switch),
+	.rep		= 0,
+	.name		= "OLPC ebook switch",
 };
 
-static struct platform_device olpc_xo_1_75_switches_device = {
+static struct platform_device olpc_xo_1_75_lid_switch_device = {
 	.name	= "gpio-keys",
-	.id	= -1,
+	.id	= 0,
 	.dev 	= {
-		.platform_data	= &olpc_xo_1_75_switches_platform_data,
+		.platform_data	= &olpc_xo_1_75_lid_sw_platform_data,
+	}
+};
+static struct platform_device olpc_xo_1_75_ebook_switch_device = {
+	.name	= "gpio-keys",
+	.id	= 1,
+	.dev 	= {
+		.platform_data	= &olpc_xo_1_75_ebook_sw_platform_data,
 	}
 };
 
@@ -565,7 +581,8 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
-	platform_device_register(&olpc_xo_1_75_switches_device);
+	platform_device_register(&olpc_xo_1_75_lid_switch_device);
+	platform_device_register(&olpc_xo_1_75_ebook_switch_device);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 	platform_device_register(&olpc_xo_1_75_compass_i2c);

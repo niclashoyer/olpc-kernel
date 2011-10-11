@@ -402,3 +402,4 @@ MMP2_DEVICE(i2s0, "mmp2-i2s", 0, NONE, 0xd42a0c00, 0x100);
 MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
 MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
 MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+MMP2_DEVICE(vsram, "vsram", -1, NONE, 0xd1021000, 0x7000);

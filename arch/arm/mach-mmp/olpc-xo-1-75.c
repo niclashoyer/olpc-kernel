@@ -32,6 +32,7 @@
 #include <media/mmp-camera.h>
 #include <video/pxa168fb.h>
 #include <plat/sdhci.h>
+#include <mach/sram.h>
 #include <linux/mmc/sdhci.h>
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
@@ -170,6 +171,11 @@ static struct platform_device olpc_xo_1_75_ehci = {
 		.dma_mask		= &olpc_xo_1_75_ehci.dev.coherent_dma_mask,
 		.coherent_dma_mask	= DMA_BIT_MASK(32),
 	},
+};
+
+static struct sram_platdata olpc_vsram_platdata = {
+	.pool_name = "vsram",
+	.granularity = SRAM_GRANULARITY,
 };
 
 /*
@@ -616,6 +622,8 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_i2s0, NULL, 0);
 	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
+
+	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
 
 	/* Added this for running the accelerometer at 25kHz in A and B
 	   version boards. Write 0x1ff to the LCR for TWSI 6 */

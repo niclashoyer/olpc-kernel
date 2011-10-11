@@ -14,9 +14,23 @@
 #include <mach/addr-map.h>
 
 /*
- * The ADMA (audio DMA) units in the MMP2 are very similar to the MDMA
- * (memory DMA) unit, and seem to have been created by modifying the
- * MDMA unit to hardwire it into a corresponding SSPA unit.
+ * - The audio interface SSPA (Synchronous Serial Port for Audio) has a FIFO,
+ *   and data must be placed into that FIFO to be reproduced as audio, or
+ *   be recovered from that FIFO as incoming capture data.
+ *
+ * - Special audio SRAM exists at physical address 0xe0000000, which can
+ *   be accessed by the CPU with normal memory access instructions.
+ *
+ * - In order to write to the FIFO, data must first be placed in audio SRAM,
+ *   and then the special ADMA (audio DMA) unit must be invoked to copy that
+ *   data to the FIFO. Reads are similar: once data is in the FIFO, the ADMA
+ *   unit must be instructed to copy that data to audio SRAM. Note that this
+ *   ADMA unit is *not* dealing with main memory, therefore the usual Linux
+ *   DMA API cannot be used.
+ *
+ * - The ADMA (audio DMA) units in the MMP2 are very similar to the MDMA
+ *   (memory DMA) unit, and seem to have been created by modifying the
+ *   MDMA unit to hardwire it into a corresponding SSPA unit.
  *
  * - Contrary to what the documentation suggests in a number of places,
  *   all ADMA descriptors have to be in audio SRAM -- descriptor fetches
@@ -35,6 +49,22 @@
  *   to be 4-byte aligned), as the channel is hardwired to get its data
  *   from the corresponding SSPA unit's RX FIFO, and all DMA destination
  *   addresses are interpreted as being in audio SRAM.
+ *
+ * - Just to make the above crystal clear: the ADMA units *cannot* access
+ *   main memory. Their sole purpose is to move data between the audio FIFO and
+ *   the audio SRAM.
+ *
+ * - In order to access the audio SRAM, this driver uses standard memory
+ *   access - effectively memcpy(). This is suboptimal. It is possible that
+ *   the normal MDMA units can be used to copy data between main memory and
+ *   the audio SRAM. This has not been tested, but if it works, this would
+ *   be a sensible improvement to the driver - effectively allowing audio
+ *   data to flow all the way from main memory to audio SRAM to the FIFO
+ *   without requiring the CPU to copy data.
+ *
+ * - Many thanks to Mitch Bradley for painfully arriving at the above
+ *   realisations while developing the OFW driver, and also for explaining
+ *   them to us.
  */
 
 #define CH0_SRC_ADDR_OFF		0x0010
@@ -74,6 +104,7 @@ struct mmp2_adma_desc {
 	u32	next_desc;
 };
 
+#define AUDIO_SRAM_BASE			0xe0000000
 #define SUBSTREAM_SRAM_BYTES	4096
 #define SUBSTREAM_DESC_BYTES	256
 #define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
@@ -310,11 +341,9 @@ static snd_pcm_uframes_t mmp2_pcm_pointer(struct snd_pcm_substream *substream)
 static int mmp2_pcm_mmap(struct snd_pcm_substream *substream,
 			 struct vm_area_struct *vma)
 {
-	struct snd_dma_buffer *buf = &substream->dma_buffer;
-
-	return dma_mmap_writecombine(substream->pcm->card->dev, vma,
-				     buf->area, buf->addr,
-				     SUBSTREAM_SRAM_BYTES);
+	return remap_pfn_range(vma, vma->vm_start,
+			       substream->dma_buffer.addr >> PAGE_SHIFT,
+			       vma->vm_end - vma->vm_start, vma->vm_page_prot);
 }
 
 static struct snd_pcm_ops mmp2_pcm_ops = {
@@ -337,7 +366,7 @@ mmp2_pcm_preallocate_dma_buffer(struct snd_pcm *pcm, int id, int stream)
 	struct snd_dma_buffer *buf = &substream->dma_buffer;
 	u32 addr;
 
-	addr = 0xe0000000 + (2 * id * SUBSTREAM_SRAM_BYTES);
+	addr = AUDIO_SRAM_BASE + (2 * id * SUBSTREAM_SRAM_BYTES);
 	if (stream == SNDRV_PCM_STREAM_CAPTURE)
 		addr += SUBSTREAM_SRAM_BYTES;
 

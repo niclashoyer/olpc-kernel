@@ -540,11 +540,11 @@ static void __init olpc_init_early(void)
 	setup_olpc_ofw_mapping();
 	olpc_dt_build_devicetree();
 }
+extern struct olpc_platform_t olpc_platform_info;
 
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
-	u32 __iomem *tmp;
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
@@ -619,10 +619,14 @@ static void __init olpc_xo_1_75_init(void)
 
 	/* Added this for running the accelerometer at 25kHz in A and B
 	   version boards. Write 0x1ff to the LCR for TWSI 6 */
-	tmp = ioremap (0xd4034028, 1);
-	twsi6_lcr = readl(tmp);
-	writel(twsi6_lcr | 0x1ff, tmp);
-	iounmap (tmp);
+	if (!olpc_board_at_least(olpc_board(0x1c1)))
+	{
+		u32 __iomem *tmp;
+		tmp = ioremap (0xd4034028, 1);
+		twsi6_lcr = readl(tmp);
+		writel(twsi6_lcr | 0x1ff, tmp);
+		iounmap (tmp);
+	}
 }
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")

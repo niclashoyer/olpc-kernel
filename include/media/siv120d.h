@@ -29,6 +29,8 @@
 #define	REG_INFO	0x2
 #define	REG_CNTR_A	0x3
 #define	REG_CNTR_B	0x4
+#define	  CNTR_B_HFLIP	0x1
+#define	  CNTR_B_VFLIP  0x2
 #define	REG_VMODE	0x5
 /* 0x6 Reserved */
 #define	REG_CNTR_C	0x7
@@ -338,7 +340,11 @@
 #define	REG_CRGAIN	0xA9
 #define	REG_CBGAIN	0xAA
 #define	REG_BRTCNT	0xAB
+#define	  BRTCNT_SIGN	0x80
+#define	  BRTCNT_MASK	0x7F
 #define	REG_CONTGAIN	0xAC
+#define	  CONTGAIN_ENABLE 0x80
+#define	  CONTGAIN_MASK	0x3F
 #define	REG_IMGYOFST	0xAD
 #define	REG_HUECOS	0xAE
 #define	REG_HUESIN	0xAF

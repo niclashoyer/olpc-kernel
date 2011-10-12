@@ -1144,9 +1144,14 @@ static struct snd_soc_dai_driver alc5631_dai = {
 		.stream_name	= "Playback",
 		.channels_min	= 1,
 		.channels_max	= 2,
-		.rate_min	= 8000,
-		.rate_max	= 48000,
-		.rates		= SNDRV_PCM_RATE_8000_192000,
+
+		/* While the codec is capable of rates below 48000, it lacks
+		 * digital antialiasing. Anything lower than 48000 is
+		 * therefore subjected to stairstepping and sounds terrible. */
+		.rate_min	= 48000,
+		.rate_max	= 192000,
+		.rates		= SNDRV_PCM_RATE_48000 | SNDRV_PCM_RATE_96000 |
+				  SNDRV_PCM_RATE_192000,
 		.formats	= ALC5631_FORMATS,
 	},
 	.capture	= {

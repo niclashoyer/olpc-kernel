@@ -73,21 +73,32 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 		SND_SOC_CLOCK_OUT);
 	if (ret < 0)
 		return ret;
-
 	return 0;
 }
 
 static struct snd_soc_jack mic_jack;
 static struct snd_soc_jack hp_jack;
 
-static struct snd_soc_jack_gpio jack_gpios[] = {
+static struct snd_soc_jack_pin hp_jack_pins[] = {
+	{ .pin = "Headphone Jack", .mask = SND_JACK_HEADPHONE, },
+};
+
+static struct snd_soc_jack_pin mic_jack_pins[] = {
+	{ .pin = "Microphone Jack", .mask = SND_JACK_MICROPHONE, },
+};
+
+static struct snd_soc_jack_gpio mic_jack_gpios[] = {
 	{
 		.gpio		= 96,
 		.name		= "micdet-gpio",
 		.report		= SND_JACK_MICROPHONE,
 		.debounce_time	= 200,
 		.invert		= 1,
-	}, {
+	},
+};
+
+static struct snd_soc_jack_gpio hp_jack_gpios[] = {
+	{
 		.gpio		= 97,
 		.name		= "hsdet-gpio",
 		.report		= SND_JACK_HEADPHONE,
@@ -102,22 +113,27 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 	int ret;
 
 	ret = snd_soc_jack_new(codec, "Microphone Jack", SND_JACK_MICROPHONE,
-				&mic_jack);
-	if (ret)
-		goto err;
+			       &mic_jack);
+	if (ret) goto err;
+	ret = snd_soc_jack_add_pins(&mic_jack, ARRAY_SIZE(mic_jack_pins),
+				    mic_jack_pins);
+	if (ret) goto err;
+	ret = snd_soc_jack_add_gpios(&mic_jack, ARRAY_SIZE(mic_jack_gpios),
+				     mic_jack_gpios);
 
 	ret = snd_soc_jack_new(codec, "Headphone Jack", SND_JACK_HEADPHONE,
-				&hp_jack);
-	if (ret)
-		goto err;
-
-	ret = snd_soc_jack_add_gpios(&hp_jack, ARRAY_SIZE(jack_gpios),
-				jack_gpios);
-	if (ret)
-		goto err;
-
+			       &hp_jack);
+	if (ret) goto free;
+	ret = snd_soc_jack_add_pins(&hp_jack, ARRAY_SIZE(hp_jack_pins),
+				    hp_jack_pins);
+	if (ret) goto free;
+	ret = snd_soc_jack_add_gpios(&hp_jack, ARRAY_SIZE(hp_jack_gpios),
+				     hp_jack_gpios);
+	if (ret) goto free;
 	return 0;
-
+free:
+	snd_soc_jack_free_gpios(&mic_jack, ARRAY_SIZE(mic_jack_gpios),
+				mic_jack_gpios);
 err:
 	return ret;
 }
@@ -169,7 +185,12 @@ static int __init olpc_xo_1_75_init(void)
 
 static void __exit olpc_xo_1_75_exit(void)
 {
+	snd_soc_jack_free_gpios(&hp_jack, ARRAY_SIZE(hp_jack_gpios),
+				hp_jack_gpios);
+	snd_soc_jack_free_gpios(&mic_jack, ARRAY_SIZE(mic_jack_gpios),
+				mic_jack_gpios);
 	platform_device_unregister(olpc_xo_1_75_snd_device);
+
 }
 
 module_init(olpc_xo_1_75_init);

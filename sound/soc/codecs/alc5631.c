@@ -149,7 +149,7 @@ static void snd_soc_clr(struct snd_soc_codec *codec, unsigned int reg, u32 mask)
 {
   snd_soc_write(codec, reg, snd_soc_read(codec, reg) & ~mask);
 }
-
+#if 0
 static void print_regs(struct snd_soc_codec *codec) {
 	printk ("REGS---\n"
 		"02: %08x\n04: %08x\n3a: %08x\n3b: %08x\n3c: %08x\n3e: %08x\n"
@@ -166,7 +166,7 @@ static void print_regs(struct snd_soc_codec *codec) {
 		snd_soc_read(codec, 0x6c),
 		snd_soc_read(codec, 0x54));
 }
-
+#endif
 //static const DECLARE_TLV_DB_SCALE(hp_tlv, -4650, 150, 0);
 
 static const DECLARE_TLV_DB_LINEAR(hp_tlv, -4650, 1200);
@@ -269,17 +269,13 @@ static int dc_mode_put(struct snd_kcontrol *kcontrol,
 {
 	int setting = ucontrol->value.enumerated.item[0];
 	struct snd_soc_codec *codec = kcontrol->private_data;
-	u32 tmp;
 
 	if (setting != 0) {
-		printk ("Enable DC mode\n");
 	  snd_soc_clr(codec, 0x22, 0xff00);
 	  snd_soc_clr(codec, 0x40, 0x0040);
 	}
-	else {
-		printk ("Disable DC mode\n");
+	else
 	  snd_soc_write(codec, 0x22, 0x5500);
-	}
 	gpio_set_value(GPIO_DC_MODE, setting);
 	return 0;
 }
@@ -462,7 +458,7 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 	unsigned int l, r;
 	static unsigned int hp_out_enable=0;
 
-	printk (" ^^^^ Enter hp_event ^^^\n");
+	printk ("Enter hp_event\n");
 	l = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 11)) >> 11;
 	r = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 10)) >> 10;
 	
@@ -660,6 +656,8 @@ SND_SOC_DAPM_MIXER("RECMIXL Mixer", ALC5631_PWR_MANAG_ADD2, 11, 0,
 SND_SOC_DAPM_MIXER("RECMIXR Mixer", ALC5631_PWR_MANAG_ADD2, 10, 0, 
 	&alc5631_recmixr_mixer_controls[0], ARRAY_SIZE(alc5631_recmixr_mixer_controls)),
 
+SND_SOC_DAPM_MIXER("ADC Mixer", SND_SOC_NOPM, 0, 0, NULL, 0),
+
 SND_SOC_DAPM_ADC("Left ADC", "Left ADC HIFI Capture", ALC5631_PWR_MANAG_ADD1, 11, 0),
 SND_SOC_DAPM_ADC("Right ADC", "Right ADC HIFI Capture", ALC5631_PWR_MANAG_ADD1, 10, 0),
 SND_SOC_DAPM_DAC("Left DAC", "Left DAC HIFI Playback", ALC5631_PWR_MANAG_ADD1, 9, 0),
@@ -762,22 +760,22 @@ static const struct snd_soc_dapm_route audio_map[] = {
 	{"OUTMIXL Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
 	{"OUTMIXL Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
 	{"OUTMIXL Mixer", "DACL Playback Switch", "Left DAC"},
-	{"OUTMIXL Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
-	{"OUTMIXL Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
+//	{"OUTMIXL Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
+//	{"OUTMIXL Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
 	{"OUTMIXL Mixer", "MONOIN_RXP Playback Switch", "MONOIN_RXP Boost"},
-	{"OUTMIXL Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
-	{"OUTMIXL Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
-	{"OUTMIXL Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+//	{"OUTMIXL Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
+//	{"OUTMIXL Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
+//	{"OUTMIXL Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
 
 	{"OUTMIXR Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
 	{"OUTMIXR Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
 	{"OUTMIXR Mixer", "DACR Playback Switch", "Right DAC"},
-	{"OUTMIXR Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
-	{"OUTMIXR Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
+//	{"OUTMIXR Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
+//	{"OUTMIXR Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
 	{"OUTMIXR Mixer", "MONOIN_RXN Playback Switch", "MONOIN_RXN Boost"},
-	{"OUTMIXR Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
-	{"OUTMIXR Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
-	{"OUTMIXR Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+//	{"OUTMIXR Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
+//	{"OUTMIXR Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
+//	{"OUTMIXR Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
 
 	{"Left SPK Vol",  NULL, "SPKMIXL Mixer"},
 	{"Right SPK Vol",  NULL, "SPKMIXR Mixer"},
@@ -789,17 +787,16 @@ static const struct snd_soc_dapm_route audio_map[] = {
 	{"Headphone Jack", NULL, "HPOR"},
 	{"Headphone Jack", NULL, "HPOL"},
 
-	{"AXO1MIX Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
-	{"AXO1MIX Mixer", "OUTVOLL Playback Switch", "Left Out Vol"},
-	{"AXO1MIX Mixer", "OUTVOLR Playback Switch", "Right Out Vol"},
-	{"AXO1MIX Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
+//	{"AXO1MIX Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
+//	{"AXO1MIX Mixer", "OUTVOLL Playback Switch", "Left Out Vol"},
+//	{"AXO1MIX Mixer", "OUTVOLR Playback Switch", "Right Out Vol"},
+//	{"AXO1MIX Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
 
 
-	{"AXO2MIX Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
-	{"AXO2MIX Mixer", "OUTVOLL Playback Switch", "Left Out Vol"},
-	{"AXO2MIX Mixer", "OUTVOLR Playback Switch", "Right Out Vol"},
-	{"AXO2MIX Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
-
+//	{"AXO2MIX Mixer", "MIC1_BST1 Playback Switch", "Mic1 Boost"},
+//	{"AXO2MIX Mixer", "OUTVOLL Playback Switch", "Left Out Vol"},
+//	{"AXO2MIX Mixer", "OUTVOLR Playback Switch", "Right Out Vol"},
+//	{"AXO2MIX Mixer", "MIC2_BST2 Playback Switch", "Mic2 Boost"},
 
 	{"SPOLMIX Mixer", "SPKVOLL Playback Switch", "Left SPK Vol"},
 	{"SPOLMIX Mixer", "SPKVOLR Playback Switch", "Right SPK Vol"},
@@ -807,11 +804,8 @@ static const struct snd_soc_dapm_route audio_map[] = {
 	{"SPORMIX Mixer", "SPKVOLL Playback Switch", "Left SPK Vol"},
 	{"SPORMIX Mixer", "SPKVOLR Playback Switch", "Right SPK Vol"},
 
-
 	{"MONOMIX Mixer", "OUTVOLL Playback Switch", "Left Out Vol"},
 	{"MONOMIX Mixer", "OUTVOLR Playback Switch", "Right Out Vol"},
-
-
 
 	{"SPOL Mux", "SPOLMIX", "SPOLMIX Mixer"},
 	{"SPOL Mux", "MONOIN_RX", "MONO_IN"},
@@ -914,12 +908,37 @@ static int alc5631_remove(struct snd_soc_codec *codec)
 {
   return 0;
 }
+/* Debug code for Realtek has been added temporarily */
+void rt5631_reg_dump(struct snd_soc_codec *codec)
+{
+	int i, val;
+	printk (KERN_DEBUG "RT5631 Register Dump:\n");
+	for(i = 0; i < 0x7e; i++) {
+		val = snd_soc_read(codec, i);
+		if (val)
+			printk (KERN_DEBUG "\t0x%02x : 0x%04x\n", i, val);
+	}
+}
 
 static int alc5631_set_bias_level(struct snd_soc_codec *codec,
 				  enum snd_soc_bias_level level)
 {
+	switch (level) {
+	case SND_SOC_BIAS_ON:
+		rt5631_reg_dump(codec);
+		break;
+	case SND_SOC_BIAS_PREPARE:
+	case SND_SOC_BIAS_STANDBY:
+	case SND_SOC_BIAS_OFF:
+		break;
+	default:
+		break;
+	}
+	codec->dapm.bias_level = level;
+
 	return 0;
 }
+
 
 static struct snd_soc_codec_driver soc_codec_device_alc5631 = {
 	.probe		= alc5631_probe,
@@ -975,7 +994,6 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 
 		snd_soc_write(codec, 0x5c, 0x07e0);
 		snd_soc_set(codec, 0x4a, 0x0f10);
-		print_regs(codec);
 	}
 	else {
 		snd_soc_write(codec, 0x3a, 0x8080);
@@ -987,8 +1005,6 @@ static int alc5631_pcm_hw_params(struct snd_pcm_substream *substream,
 		snd_soc_write(codec, 0x3b, 0x0c0e);
 		snd_soc_set(codec, 0x3b, 0x0030);
 		snd_soc_set(codec, 0x3a, 0x0300);
-
-		print_regs(codec);
 	}
 
 	return 0;
@@ -1137,21 +1153,15 @@ static struct snd_soc_dai_ops alc5631_dai_ops = {
 	.prepare	= alc5631_dai_prepare,
 	.shutdown	= alc5631_dai_shutdown,
 };
-
 static struct snd_soc_dai_driver alc5631_dai = {
 	.name		= "alc5631-hifi",
 	.playback	= {
 		.stream_name	= "Playback",
 		.channels_min	= 1,
 		.channels_max	= 2,
-
-		/* While the codec is capable of rates below 48000, it lacks
-		 * digital antialiasing. Anything lower than 48000 is
-		 * therefore subjected to stairstepping and sounds terrible. */
-		.rate_min	= 48000,
+		.rate_min	= 16000,
 		.rate_max	= 192000,
-		.rates		= SNDRV_PCM_RATE_48000 | SNDRV_PCM_RATE_96000 |
-				  SNDRV_PCM_RATE_192000,
+		.rates		= SNDRV_PCM_RATE_8000_192000,
 		.formats	= ALC5631_FORMATS,
 	},
 	.capture	= {

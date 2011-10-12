@@ -334,8 +334,8 @@ static struct regval_list siv120d_default_IDP_regs[] = {
 struct siv120d_info {
 	struct v4l2_subdev sd;
 //	struct siv120d_format_struct *fmt;  /* Current format */
-//	unsigned char sat;		/* Saturation value */
-//	int hue;			/* Hue value */
+	unsigned int sat;		/* Saturation value */
+	int hue;			/* Hue value */
 	int min_width;			/* Filter out smaller sizes */
 	int min_height;			/* Filter out smaller sizes */
 	int clock_speed;		/* External clock speed (MHz) */
@@ -444,71 +444,259 @@ static int siv120d_g_chip_ident(struct v4l2_subdev *sd,
 	return v4l2_chip_ident_i2c_client(client, chip, V4L2_IDENT_UNKNOWN, 0);
 }
 
+#define SIN_STEP 5
+static const int siv120d_sin_table[] = {
+	0, 6, 11, 17, 22,
+	27, 32, 37, 41, 45,
+	49, 52, 55, 58, 60,
+	62, 63, 64, 64
+};
+
+static unsigned int siv120d_sine(int theta)
+{
+	int chs = 0;
+	int sine;
+
+	if (theta < 0) {
+		theta = -theta;
+		chs = 0x80;
+	}
+	if (theta <= 90)
+		sine = siv120d_sin_table[theta/SIN_STEP];
+	else {
+		theta -= 90;
+		sine = 64 - siv120d_sin_table[theta/SIN_STEP];
+	}
+	return sine ^ chs;
+}
+
+static unsigned int siv120d_cosine(int theta)
+{
+	theta = 90 - theta;
+	if (theta > 180)
+		theta -= 360;
+	else if (theta < -180)
+		theta += 360;
+	return siv120d_sine(theta);
+}
+
 static int siv120d_s_sat(struct v4l2_subdev *sd, int value)
 {
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+
+	if(value < 0 || value > 63)
+		return -ERANGE;
+
+	info->sat = value;
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_CRGAIN, value);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_CBGAIN, value);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_g_sat(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	struct siv120d_info *info = to_state(sd);
+	*value = info->sat;
 	return 0;
 }
 
 static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
 {
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+	unsigned int sinth, costh;
+
+	if (value < -180 || value > 180)
+		return -ERANGE;
+
+	info->hue = value;
+
+	sinth = siv120d_sine(value);
+	costh = siv120d_cosine(value);
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_HUECOS, (unsigned char)costh);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_HUESIN, (unsigned char)sinth);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_g_hue(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	struct siv120d_info *info = to_state(sd);
+	*value = info->hue;
 	return 0;
 }
 
 static int siv120d_s_brightness(struct v4l2_subdev *sd, int value)
 {
+	int ret;
+
+	if (value < -127 || value > 127)
+		return -ERANGE;
+
+	if(value < 0) {
+		value = -value;
+		value |= 0x80;
+	}
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_BRTCNT, (unsigned char)value);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_g_brightness(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	unsigned char tmp;
+	int ret, v;
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_BRTCNT, &tmp);
+	if(ret < 0)
+		return ret;
+
+	v = tmp & BRTCNT_MASK;
+	v = (tmp & BRTCNT_SIGN) ? -v : v;
+
 	return 0;
 }
 
 static int siv120d_s_contrast(struct v4l2_subdev *sd, int value)
 {
+	int ret;
+
+	if (value < 0 || value > 63)
+		return -ERANGE;
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_CONTGAIN,
+		(unsigned char)(value | CONTGAIN_ENABLE));
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_g_contrast(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CONTGAIN, &tmp);
+	if(ret < 0)
+		return ret;
+	*value = tmp & CONTGAIN_MASK;
 	return 0;
 }
 
 static int siv120d_g_hflip(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	if(ret < 0)
+		return ret;
+
+	*value = (tmp & CNTR_B_HFLIP) == CNTR_B_HFLIP;
+
 	return 0;
 }
 
 
 static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
 {
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	if(ret < 0)
+		return ret;
+
+	if(value)
+		tmp |= CNTR_B_HFLIP;
+	else
+		tmp &= ~CNTR_B_HFLIP;
+
+	ret = siv120d_write_i2c(sd, REG_BRTCNT, tmp);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_g_vflip(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	if(ret < 0)
+		return ret;
+
+	*value = (tmp & CNTR_B_VFLIP) == CNTR_B_VFLIP;
+
 	return 0;
 }
 
-
 static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
 {
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	if(ret < 0)
+		return ret;
+
+	if(value)
+		tmp |= CNTR_B_VFLIP;
+	else
+		tmp &= ~CNTR_B_VFLIP;
+
+	ret = siv120d_write_i2c(sd, REG_BRTCNT, tmp);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
@@ -579,14 +767,14 @@ static int siv120d_queryctrl(struct v4l2_subdev *sd,
 	/* Fill in min, max, step and default value for these controls. */
 	switch (qc->id) {
 	case V4L2_CID_BRIGHTNESS:
-		return v4l2_ctrl_query_fill(qc, 0, 255, 1, 128);
+		return v4l2_ctrl_query_fill(qc, -127, 127, 1, 0);
 	case V4L2_CID_CONTRAST:
-		return v4l2_ctrl_query_fill(qc, 0, 127, 1, 64);
+		return v4l2_ctrl_query_fill(qc, 0, 63, 1, 16);
 	case V4L2_CID_VFLIP:
 	case V4L2_CID_HFLIP:
 		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 0);
 	case V4L2_CID_SATURATION:
-		return v4l2_ctrl_query_fill(qc, 0, 256, 1, 128);
+		return v4l2_ctrl_query_fill(qc, 0, 63, 1, 32);
 	case V4L2_CID_HUE:
 		return v4l2_ctrl_query_fill(qc, -180, 180, 5, 0);
 	case V4L2_CID_GAIN:
@@ -920,7 +1108,8 @@ static int siv120d_probe(struct i2c_client *client,
 			client->addr << 1, client->adapter->name);
 
 //TODO	info->fmt = &ov7670_formats[0];
-//TODO	info->sat = 128;	/* Review this */
+	info->sat = 32;
+	info->hue = 0;
 	info->clkrc = info->clock_speed / 30;
 	return 0;
 }

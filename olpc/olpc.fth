@@ -80,7 +80,7 @@
 : olpc-fth-boot-me
    set-path-macros
    ?ofw-reflash
-   " console=ttyS2,115200 console=tty0 fbcon=font:SUN12x22 " expand$ to boot-file
+   \ " extra kernel parameters here" to boot-file
    " ${DN}${PN}\vmlinuz"    expand$ to boot-device
    " ${DN}${PN}\initrd.img" expand$ to ramdisk
    boot

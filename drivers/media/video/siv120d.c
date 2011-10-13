@@ -583,6 +583,8 @@ static int siv120d_g_brightness(struct v4l2_subdev *sd, __s32 *value)
 	v = tmp & BRTCNT_MASK;
 	v = (tmp & BRTCNT_SIGN) ? -v : v;
 
+	*value = v;
+
 	return 0;
 }
 
@@ -654,7 +656,7 @@ static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
 	else
 		tmp &= ~CNTR_B_HFLIP;
 
-	ret = siv120d_write_i2c(sd, REG_BRTCNT, tmp);
+	ret = siv120d_write_i2c(sd, REG_CNTR_B, tmp);
 	if(ret < 0)
 		return ret;
 
@@ -695,7 +697,7 @@ static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
 	else
 		tmp &= ~CNTR_B_VFLIP;
 
-	ret = siv120d_write_i2c(sd, REG_BRTCNT, tmp);
+	ret = siv120d_write_i2c(sd, REG_CNTR_B, tmp);
 	if(ret < 0)
 		return ret;
 
@@ -802,7 +804,8 @@ static int siv120d_g_autoexp(struct v4l2_subdev *sd, __s32 *value)
 	if(ret < 0)
 		return ret;
 
-	*value = (tmp & AE_CNTR_AE_ENABLE) == AE_CNTR_AE_ENABLE;
+	*value = ((tmp & AE_CNTR_AE_ENABLE) == AE_CNTR_AE_ENABLE) ?
+			V4L2_EXPOSURE_AUTO : V4L2_EXPOSURE_MANUAL;
 
 	return 0;
 }
@@ -841,6 +844,7 @@ static int siv120d_queryctrl(struct v4l2_subdev *sd,
 		struct v4l2_queryctrl *qc)
 {
 	struct siv120d_info *info = to_state(sd);
+	int ret;
 
 	/* Fill in min, max, step and default value for these controls. */
 	switch (qc->id) {
@@ -856,16 +860,19 @@ static int siv120d_queryctrl(struct v4l2_subdev *sd,
 	case V4L2_CID_HUE:
 		return v4l2_ctrl_query_fill(qc, -180, 180, 5, 0);
 	case V4L2_CID_GAIN:
+		ret = v4l2_ctrl_query_fill(qc, 0, 0x9f, 1, 8);
 		if(info->ae_enable)
 			qc->flags |= V4L2_CTRL_FLAG_INACTIVE;
-		return v4l2_ctrl_query_fill(qc, 0, 0x9f, 1, 8);
+		return ret;
 	case V4L2_CID_AUTOGAIN:
+		ret = v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
 		qc->flags |= V4L2_CTRL_FLAG_DISABLED;
-		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
+		return ret;
 	case V4L2_CID_EXPOSURE:
+		ret = v4l2_ctrl_query_fill(qc, 0, 0xff, 1, 0x80);
 		if(!info->ae_enable)
 			qc->flags |= V4L2_CTRL_FLAG_INACTIVE;
-		return v4l2_ctrl_query_fill(qc, 0, 0xff, 1, 0x80);
+		return ret;
 	case V4L2_CID_EXPOSURE_AUTO:
 		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
 	}

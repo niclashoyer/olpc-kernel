@@ -458,7 +458,6 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 	unsigned int l, r;
 	static unsigned int hp_out_enable=0;
 
-	printk ("Enter hp_event\n");
 	l = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 11)) >> 11;
 	r = (snd_soc_read(codec, ALC5631_PWR_MANAG_ADD4) & (0x01 << 10)) >> 10;
 	
@@ -908,24 +907,12 @@ static int alc5631_remove(struct snd_soc_codec *codec)
 {
   return 0;
 }
-/* Debug code for Realtek has been added temporarily */
-void rt5631_reg_dump(struct snd_soc_codec *codec)
-{
-	int i, val;
-	printk (KERN_DEBUG "RT5631 Register Dump:\n");
-	for(i = 0; i < 0x7e; i++) {
-		val = snd_soc_read(codec, i);
-		if (val)
-			printk (KERN_DEBUG "\t0x%02x : 0x%04x\n", i, val);
-	}
-}
 
 static int alc5631_set_bias_level(struct snd_soc_codec *codec,
 				  enum snd_soc_bias_level level)
 {
 	switch (level) {
 	case SND_SOC_BIAS_ON:
-		rt5631_reg_dump(codec);
 		break;
 	case SND_SOC_BIAS_PREPARE:
 	case SND_SOC_BIAS_STANDBY:

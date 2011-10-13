@@ -52,6 +52,7 @@
 
 /* --- Bank 1 AE registers --- */
 #define	REG_AE_CNTR	0x10
+#define	  AE_CNTR_AE_ENABLE 0x80
 #define	REG_MAX_SHUTSTEP 0x11
 #define	REG_Y_TARGET_N	0x12
 #define	REG_Y_TARGET_CWF 0x13

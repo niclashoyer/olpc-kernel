@@ -935,6 +935,8 @@ static int siv120d_reset(struct v4l2_subdev *sd, u32 val)
 
 static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 {
+	struct siv120d_info *info = to_state(sd);
+
 	printk("siv120d: init!\n");
 
 	siv120d_switch_bank(sd, BANK_0_CONTROL);
@@ -948,6 +950,14 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 
 	siv120d_switch_bank(sd, BANK_0_CONTROL);
 	siv120d_write_i2c(sd, REG_CNTR_A, 0x5);
+
+	/* Initialize private info */
+//TODO	info->fmt = &ov7670_formats[0];
+	info->sat = 32;
+	info->hue = 0;
+	info->clkrc = info->clock_speed / 30;
+	info->ae_enable = 1;
+	info->ae_target = 0x80;
 
 	return 0;
 }
@@ -1190,10 +1200,6 @@ static int siv120d_probe(struct i2c_client *client,
 	v4l_info(client, "chip found @ 0x%02x (%s)\n",
 			client->addr << 1, client->adapter->name);
 
-//TODO	info->fmt = &ov7670_formats[0];
-	info->sat = 32;
-	info->hue = 0;
-	info->clkrc = info->clock_speed / 30;
 	return 0;
 }
 

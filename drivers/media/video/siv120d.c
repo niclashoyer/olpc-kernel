@@ -340,6 +340,8 @@ struct siv120d_info {
 	int min_height;			/* Filter out smaller sizes */
 	int clock_speed;		/* External clock speed (MHz) */
 	u8 clkrc;			/* Clock divider value */
+	int ae_enable;			/* Auto-Exposure enabled */
+	int ae_target;			/* Target luminance for AE */
 //	bool use_smbus;			/* Use smbus I/O instead of I2C */
 };
 
@@ -700,70 +702,146 @@ static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
 	return 0;
 }
 
-/*
- *  * GAIN is split between REG_GAIN and REG_VREF[7:6].  If one believes
- *   * the data sheet, the VREF parts should be the most significant, but
- *    * experience shows otherwise.  There seems to be little value in
- *     * messing with the VREF bits, so we leave them alone.
- *      */
 static int siv120d_g_gain(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_AGAIN, &tmp);
+	if(ret < 0)
+		return ret;
+
+	*value = tmp;
+
 	return 0;
 }
 
 static int siv120d_s_gain(struct v4l2_subdev *sd, int value)
 {
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+
+	if(info->ae_enable)
+		return -EBUSY;
+
+	if (value < 0 || value > 0x9f)
+		return -ERANGE;
+
+	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_AGAIN, (unsigned char)value);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
-/*
- *  * Tweak autogain.
- *   */
 static int siv120d_g_autogain(struct v4l2_subdev *sd, __s32 *value)
 {
+	/* Not feasible for siv120d? AE also handles gain control */
 	*value = 0;
 	return 0;
 }
 
 static int siv120d_s_autogain(struct v4l2_subdev *sd, int value)
 {
+	/* Not feasible for siv120d? AE also handles gain control */
 	return 0;
 }
 
-/*
- *  * Exposure is spread all over the place: top 6 bits in AECHH, middle
- *   * 8 in AECH, and two stashed in COM1 just for the hell of it.
- *    */
 static int siv120d_g_exp(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	struct siv120d_info *info = to_state(sd);
+	*value = info->ae_target;
 	return 0;
 }
 
 static int siv120d_s_exp(struct v4l2_subdev *sd, int value)
 {
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+
+	/* Exposure target values are input parameters for AE */
+	if(!info->ae_enable)
+		return -EBUSY;
+
+	if (value < 0 || value > 0xff)
+		return -ERANGE;
+
+	info->ae_target = value;
+
+	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_Y_TARGET_N, (unsigned char)value);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_Y_TARGET_CWF, (unsigned char)value);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_write_i2c(sd, REG_Y_TARGET_A, (unsigned char)value);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
-/*
- *  * Tweak autoexposure.
- *   */
 static int siv120d_g_autoexp(struct v4l2_subdev *sd, __s32 *value)
 {
-	*value = 0;
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_AE_CNTR, &tmp);
+	if(ret < 0)
+		return ret;
+
+	*value = (tmp & AE_CNTR_AE_ENABLE) == AE_CNTR_AE_ENABLE;
+
 	return 0;
 }
 
 static int siv120d_s_autoexp(struct v4l2_subdev *sd,
 		enum v4l2_exposure_auto_type value)
 {
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+	unsigned char tmp;
+
+	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	if(ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_AE_CNTR, &tmp);
+	if(ret < 0)
+		return ret;
+
+	if(value == V4L2_EXPOSURE_AUTO) {
+		tmp |= AE_CNTR_AE_ENABLE;
+		info->ae_enable = 1;
+	}
+	else {
+		tmp &= ~AE_CNTR_AE_ENABLE;
+		info->ae_enable = 0;
+	}
+
+	ret = siv120d_write_i2c(sd, REG_AE_CNTR, tmp);
+	if(ret < 0)
+		return ret;
+
 	return 0;
 }
 
 static int siv120d_queryctrl(struct v4l2_subdev *sd,
 		struct v4l2_queryctrl *qc)
 {
+	struct siv120d_info *info = to_state(sd);
+
 	/* Fill in min, max, step and default value for these controls. */
 	switch (qc->id) {
 	case V4L2_CID_BRIGHTNESS:
@@ -778,13 +856,18 @@ static int siv120d_queryctrl(struct v4l2_subdev *sd,
 	case V4L2_CID_HUE:
 		return v4l2_ctrl_query_fill(qc, -180, 180, 5, 0);
 	case V4L2_CID_GAIN:
-		return v4l2_ctrl_query_fill(qc, 0, 255, 1, 128);
+		if(info->ae_enable)
+			qc->flags |= V4L2_CTRL_FLAG_INACTIVE;
+		return v4l2_ctrl_query_fill(qc, 0, 0x9f, 1, 8);
 	case V4L2_CID_AUTOGAIN:
+		qc->flags |= V4L2_CTRL_FLAG_DISABLED;
 		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
 	case V4L2_CID_EXPOSURE:
-		return v4l2_ctrl_query_fill(qc, 0, 65535, 1, 500);
+		if(!info->ae_enable)
+			qc->flags |= V4L2_CTRL_FLAG_INACTIVE;
+		return v4l2_ctrl_query_fill(qc, 0, 0xff, 1, 0x80);
 	case V4L2_CID_EXPOSURE_AUTO:
-		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 0);
+		return v4l2_ctrl_query_fill(qc, 0, 1, 1, 1);
 	}
 	return -EINVAL;
 }

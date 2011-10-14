@@ -51,7 +51,7 @@ __setup("nottyS3", nottyS3_setup);
 
 /* Graphics Memory **********************************************************/
 static phys_addr_t xo_1_75_graphics_base __initdata;
-#define XO_1_75_GRAPHICS_MEM_SIZE SZ_32M
+#define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
 
 /* EC command handling ******************************************************/
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);

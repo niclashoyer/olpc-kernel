@@ -591,6 +591,7 @@ static struct ov7670_format_struct {
 		.cmatrix	= { 128, -128, 0, -34, -94, 128 },
 		.bpp		= 2,
 	},
+#ifndef CONFIG_OLPC_XO_1_5 /* http://dev.laptop.org/ticket/11297 */
 	{
 		.desc		= "RGB 444",
 		.pixelformat	= V4L2_PIX_FMT_RGB444,
@@ -612,6 +613,7 @@ static struct ov7670_format_struct {
 		.cmatrix	= { 0, 0, 0, 0, 0, 0 },
 		.bpp		= 1
 	},
+#endif
 };
 #define N_OV7670_FMTS ARRAY_SIZE(ov7670_formats)
 

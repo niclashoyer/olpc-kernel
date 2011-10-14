@@ -535,6 +535,7 @@ serial_pxa_set_termios(struct uart_port *port, struct ktermios *termios,
 		up->mcr &= ~UART_MCR_AFE;
 
 	serial_out(up, UART_LCR, cval | UART_LCR_DLAB);	/* set DLAB */
+	serial_out(up, UART_DLM, quot >> 8);		/* MS of divisor */
 	serial_out(up, UART_DLL, quot & 0xff);		/* LS of divisor */
 
 	/*
@@ -542,9 +543,8 @@ serial_pxa_set_termios(struct uart_port *port, struct ktermios *termios,
 	 * Specification Update (Nov 2005)
 	 */
 	dll = serial_in(up, UART_DLL);
-	WARN_ON(dll != (quot & 0xff));
+//	WARN_ON(dll != (quot & 0xff));
 
-	serial_out(up, UART_DLM, quot >> 8);		/* MS of divisor */
 	serial_out(up, UART_LCR, cval);			/* reset DLAB */
 	up->lcr = cval;					/* Save LCR */
 	serial_pxa_set_mctrl(&up->port, up->port.mctrl);

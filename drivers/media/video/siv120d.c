@@ -1198,9 +1198,6 @@ static int siv120d_detect(struct v4l2_subdev *sd)
 	unsigned char v;
 	int ret;
 
-	ret = siv120d_init(sd, 0);
-	if (ret < 0)
-		return ret;
 	ret = siv120d_read_i2c(sd, REG_CHIPID, &v);
 	if (ret < 0)
 		return ret;
@@ -1211,6 +1208,10 @@ static int siv120d_detect(struct v4l2_subdev *sd)
 		return ret;
 	if (v != 0x13)
 		return -ENODEV;
+
+	ret = siv120d_init(sd, 0);
+	if (ret < 0)
+		return ret;
 
 	return 0;
 }

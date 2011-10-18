@@ -808,8 +808,8 @@ static int mcam_cam_init(struct mcam_camera *cam)
 	if (ret)
 		goto out;
 	cam->sensor_type = chip.ident;
-	/* TODO: Add SIV120D support */
-	if (!(cam->sensor_type == V4L2_IDENT_OV7670 || cam->sensor_type == V4L2_IDENT_UNKNOWN)) {
+	if (!(cam->sensor_type == V4L2_IDENT_OV7670 ||
+		cam->sensor_type == V4L2_IDENT_SIV120D)) {
 		cam_err(cam, "Unsupported sensor type 0x%x", cam->sensor_type);
 		ret = -EINVAL;
 		goto out;
@@ -1720,13 +1720,22 @@ static struct ov7670_config sensor_cfg = {
 
 int mccic_register(struct mcam_camera *cam)
 {
-	/* TODO: Extract i2c_board_info to board config file */
-	struct i2c_board_info siv120d_info = {
-		.type = "siv120d",
-		.addr = 0x66 >> 1,
-		.platform_data = &sensor_cfg,
+	struct i2c_board_info mcam_info[] = {
+		{
+			.type = "ov7670",
+			.addr = 0x42 >> 1,
+			.platform_data = &sensor_cfg,
+		},
+		{
+			.type = "siv120d",
+			.addr = 0x66 >> 1,
+			.platform_data = &sensor_cfg,
+		},
 	};
 	int ret;
+	int i;
+	bool sensor_found;
+	struct v4l2_subdev *sensor;
 
 	/*
 	 * Validate the requested buffer mode.
@@ -1762,12 +1771,20 @@ int mccic_register(struct mcam_camera *cam)
 	/*
 	 * Try to find the sensor.
 	 */
-	sensor_cfg.clock_speed = cam->clock_speed;
-	sensor_cfg.use_smbus = cam->use_smbus;
-	cam->sensor_addr = siv120d_info.addr;
-	cam->sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
-			cam->i2c_adapter, &siv120d_info, NULL);
-	if (cam->sensor == NULL) {
+	sensor_found = 0;
+	for(i=0; i<ARRAY_SIZE(mcam_info); i++)
+	{
+		sensor_cfg.clock_speed = cam->clock_speed;
+		sensor_cfg.use_smbus = cam->use_smbus;
+		sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
+				cam->i2c_adapter, &mcam_info[i], NULL);
+		if (sensor != NULL) {
+			sensor_found = 1;
+			cam->sensor_addr = mcam_info[i].addr;
+			cam->sensor = sensor;
+		}
+	}
+	if (!sensor_found) {
 		ret = -ENODEV;
 		goto out_unregister;
 	}

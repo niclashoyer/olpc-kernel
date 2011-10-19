@@ -28,6 +28,7 @@
 #include <mach/hardware.h>
 #include <asm/system.h>
 #include <linux/delay.h>
+#include <plat/mfp.h>
 
 MODULE_AUTHOR("Saadia Baloch <saadia@laptop.org>");
 MODULE_DESCRIPTION("OLPC 1.75 Keyboard/Touchpad Driver");
@@ -46,9 +47,10 @@ MODULE_ALIAS("olpc-kbd");
 struct olpcif {
 	struct serio *kbio;
 	struct serio *padio;
-	struct serio *irq_owner;
 	void __iomem *base;
+	struct device *dev;
 	unsigned irq;
+	unsigned long rot_mfpr, kbd_mfpr, tpad_mfpr;
 };
 
 static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
@@ -71,8 +73,7 @@ static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 
 static irqreturn_t olpc_input_rx(int irq, void *dev_id)
 {
-	struct serio *port = dev_id;
-	struct olpcif *if_priv = port->port_data;
+	struct olpcif *if_priv = dev_id;
 	unsigned int w, tmp;
 	int handled = IRQ_NONE;
 
@@ -95,6 +96,8 @@ static irqreturn_t olpc_input_rx(int irq, void *dev_id)
 		writel(0xff00, if_priv->base);
 
 		handled = IRQ_HANDLED;
+
+		pm_wakeup_event(if_priv->dev, 1000);
 	}
 	return handled;
 }
@@ -103,23 +106,6 @@ static int olpc_kbd_pad_open(struct serio *port)
 {
 	unsigned int tmp;
 	struct olpcif *if_priv = port->port_data;
-	int ret;
-
-	ret = request_irq(if_priv->irq, olpc_input_rx, 0, "olpc-kbd", port);
-	if (ret) {
-		if (!if_priv->irq_owner) {
-			/* no one's grabbed the irq.. yet we failed to grab it */
-			dev_err(port->dev.parent,
-				"request irq %d failed: %d\n", if_priv->irq, ret);
-			return ret;
-		} else {
-			/* the irq has already been grabbed; expected behavior */
-			return 0;
-		}
-	}
-
-	/* keep track of which port owns the irq resource so it doesn't leak */
-	if_priv->irq_owner = port;
 
 	/* Clear bit 0 to enable */
 	tmp = readl(if_priv->base + PJ_INTERRUPT_MASK);  
@@ -128,17 +114,7 @@ static int olpc_kbd_pad_open(struct serio *port)
 	return 0;
 }
 
-static void olpc_keyboard_close(struct serio *port)
-{
-	struct olpcif *if_priv = port->port_data;
-
-	if (if_priv->irq_owner == port) {
-		free_irq(if_priv->irq, port);
-		if_priv->irq_owner = NULL;
-	}
-}
-
-static int __devinit olpc_keyboard_probe(struct platform_device *dev)
+static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 {
 	struct serio *kb_serio, *pad_serio;
 	struct olpcif *if_priv;
@@ -148,15 +124,15 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	if_priv = kzalloc(sizeof(struct olpcif), GFP_KERNEL);
 	if (!if_priv) 
 		goto out;
-		
-        res  = platform_get_resource(dev, IORESOURCE_MEM, 0);
+
+        res  = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (res == NULL) {
-		dev_err(&dev->dev, "no iomem resource\n");
+		dev_err(&pdev->dev, "no iomem resource\n");
 		goto free;
 	}
 	if_priv->base = ioremap(res->start, resource_size(res));
 	if (if_priv->base == NULL) {
-		dev_err(&dev->dev, "MMIO ioremap failed\n");
+		dev_err(&pdev->dev, "MMIO ioremap failed\n");
 		goto free;
 	}
 
@@ -166,12 +142,19 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 		goto free;
 	}
 
-	res = platform_get_resource(dev, IORESOURCE_IRQ, 0);
+	res = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
 	if (res == NULL) {
 		ret = -ENODEV;
 		goto free;
 	}
 	if_priv->irq = res->start;
+
+	ret = request_irq(if_priv->irq, olpc_input_rx, 0, "olpc-kbd", if_priv);
+	if (ret) {
+		dev_err(&pdev->dev,
+			"request irq %d failed: %d\n", if_priv->irq, ret);
+		goto free;
+	}
 
 	/* KEYBOARD */
 	kb_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);
@@ -180,9 +163,8 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	kb_serio->id.type	= SERIO_8042_XL;
 	kb_serio->write		= olpc_kbd_pad_write;
 	kb_serio->open		= olpc_kbd_pad_open;
-	kb_serio->close		= olpc_keyboard_close;
 	kb_serio->port_data 	= if_priv;
-	kb_serio->dev.parent	= &dev->dev;
+	kb_serio->dev.parent	= &pdev->dev;
 	strlcpy(kb_serio->name, "sp keyboard", sizeof(kb_serio->name));
 	strlcpy(kb_serio->phys, 
 		"olpc_keyboard/serio0", sizeof(kb_serio->phys));
@@ -200,15 +182,19 @@ static int __devinit olpc_keyboard_probe(struct platform_device *dev)
 	pad_serio->id.type	= SERIO_PS_PSTHRU;
 	pad_serio->write	= olpc_kbd_pad_write;
 	pad_serio->open		= olpc_kbd_pad_open;
-	pad_serio->close	= olpc_keyboard_close;
 	pad_serio->port_data 	= if_priv;
-	pad_serio->dev.parent	= &dev->dev;
+	pad_serio->dev.parent	= &pdev->dev;
 	strlcpy(pad_serio->name, "sp touchpad", sizeof(pad_serio->name));
 	strlcpy(pad_serio->phys, 
 		"olpc_touchpad/serio0", sizeof(pad_serio->phys));
 	if_priv->padio 		= pad_serio;
 
 	serio_register_port(pad_serio);
+
+	if_priv->dev = &pdev->dev;
+	device_init_wakeup(if_priv->dev, 1);
+
+	platform_set_drvdata(pdev, if_priv);
 
 	return 0;
 free:
@@ -217,12 +203,64 @@ out:
 	return ret;
 }
 
-static int __devexit olpc_keyboard_remove(struct platform_device *dev)
+static int __devexit olpc_keyboard_remove(struct platform_device *pdev)
 {
-	struct serio *serio = platform_get_drvdata(dev);
-	serio_unregister_port(serio);
+	struct olpcif *if_priv = platform_get_drvdata(pdev);
+	serio_unregister_port(if_priv->kbio);
+	serio_unregister_port(if_priv->padio);
+	free_irq(if_priv->irq, if_priv);
 	return 0;
 }
+
+#ifdef CONFIG_PM
+
+#define ROTATE_MFPR	15
+#define KBDCLK_MFPR	71
+#define TPADCLK_MFPR	160
+#define WAK_FALL 0x20
+#define WAK_RISE 0x10
+
+static unsigned long mfpr_wake(int mfpr, int edge)
+{
+	unsigned long m = mfp_read(mfpr);
+	mfp_write(mfpr, (m & ~0x70) | edge);
+	return m;
+}
+
+static int olpc_keyboard_pm_suspend(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpcif *if_priv = platform_get_drvdata(pdev);
+
+	if (device_may_wakeup(dev)) {
+
+		if_priv->rot_mfpr = mfpr_wake(ROTATE_MFPR, WAK_FALL|WAK_RISE);
+		if_priv->kbd_mfpr = mfpr_wake(KBDCLK_MFPR, WAK_FALL);
+		if_priv->tpad_mfpr = mfpr_wake(TPADCLK_MFPR, WAK_FALL);
+	}
+
+	return 0;
+}
+
+static int olpc_keyboard_pm_resume(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpcif *if_priv = platform_get_drvdata(pdev);
+
+	if (device_may_wakeup(dev)) {
+		mfp_write(ROTATE_MFPR, if_priv->rot_mfpr);
+		mfp_write(KBDCLK_MFPR, if_priv->kbd_mfpr);
+		mfp_write(TPADCLK_MFPR, if_priv->tpad_mfpr);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_keyboard_pm_ops = {
+	.suspend	= olpc_keyboard_pm_suspend,
+	.resume		= olpc_keyboard_pm_resume,
+};
+#endif // CONFIG_PM
 
 static struct platform_driver olpc_keyboard_driver = {
 	.probe		= olpc_keyboard_probe,
@@ -230,6 +268,9 @@ static struct platform_driver olpc_keyboard_driver = {
 	.driver		= {
 		.name	= "olpc-kbd",
 		.owner	= THIS_MODULE,
+#ifdef CONFIG_PM
+		.pm	= &olpc_keyboard_pm_ops,
+#endif
 	},
 };
 

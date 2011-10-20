@@ -22,6 +22,7 @@
 #include <linux/videodev2.h>
 #include <media/v4l2-device.h>
 #include <media/v4l2-chip-ident.h>
+#include <media/v4l2-mediabus.h>
 #include <media/siv120d.h>
 
 // TODO: add debug switch
@@ -454,6 +455,7 @@ static int siv120d_s_sat(struct v4l2_subdev *sd, int value)
 
 static int siv120d_g_sat(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -464,6 +466,7 @@ static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
 
 static int siv120d_g_hue(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -474,6 +477,7 @@ static int siv120d_s_brightness(struct v4l2_subdev *sd, int value)
 
 static int siv120d_g_brightness(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -484,11 +488,13 @@ static int siv120d_s_contrast(struct v4l2_subdev *sd, int value)
 
 static int siv120d_g_contrast(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
 static int siv120d_g_hflip(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -500,6 +506,7 @@ static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
 
 static int siv120d_g_vflip(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -517,6 +524,7 @@ static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
  *      */
 static int siv120d_g_gain(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -530,6 +538,7 @@ static int siv120d_s_gain(struct v4l2_subdev *sd, int value)
  *   */
 static int siv120d_g_autogain(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -544,6 +553,7 @@ static int siv120d_s_autogain(struct v4l2_subdev *sd, int value)
  *    */
 static int siv120d_g_exp(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -557,6 +567,7 @@ static int siv120d_s_exp(struct v4l2_subdev *sd, int value)
  *   */
 static int siv120d_g_autoexp(struct v4l2_subdev *sd, __s32 *value)
 {
+	*value = 0;
 	return 0;
 }
 
@@ -677,28 +688,84 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
 					enum v4l2_mbus_pixelcode *code)
 {
+	if(index != 0)
+		return -EINVAL;
+
+	*code = V4L2_MBUS_FMT_YUYV8_2X8_LE;//V4L2_MBUS_FMT_RGB565_2X8_LE;
 	return 0;
 }
 
 static int siv120d_try_mbus_fmt(struct v4l2_subdev *sd,
 			    struct v4l2_mbus_framefmt *fmt)
 {
-	return 0;
+	if(fmt->code == V4L2_MBUS_FMT_YUYV8_2X8_LE)//if(fmt->code == V4L2_MBUS_FMT_RGB565_2X8_LE)
+	{
+		fmt->field = V4L2_FIELD_NONE;
+		fmt->width = 640;
+		fmt->height = 480;
+		fmt->colorspace = V4L2_COLORSPACE_JPEG;//V4L2_COLORSPACE_SRGB;
+		return 0;
+	}
+	return -EINVAL;
 }
 
 static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 			  struct v4l2_mbus_framefmt *fmt)
 {
-	return 0;
+	if(fmt->code == V4L2_MBUS_FMT_YUYV8_2X8_LE)//if(fmt->code == V4L2_MBUS_FMT_RGB565_2X8_LE)
+	{
+		fmt->field = V4L2_FIELD_NONE;
+		fmt->width = 640;
+		fmt->height = 480;
+		fmt->colorspace = V4L2_COLORSPACE_JPEG;//V4L2_COLORSPACE_SRGB;
+		return 0;
+	}
+	return -EINVAL;
 }
 
 static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
+	struct v4l2_captureparm *cp = &parms->parm.capture;
+	struct siv120d_info *info = to_state(sd); //TODO
+
+	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		return -EINVAL;
+
+	memset(cp, 0, sizeof(struct v4l2_captureparm));
+	cp->capability = V4L2_CAP_TIMEPERFRAME;
+	cp->timeperframe.numerator = 1;
+	cp->timeperframe.denominator = info->clock_speed;
+	if ((info->clkrc & 0x40) == 0 && (info->clkrc & 0x3f) > 1)
+		cp->timeperframe.denominator /= (info->clkrc & 0x3f);
 	return 0;
 }
 
 static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
+	struct v4l2_captureparm *cp = &parms->parm.capture;
+	struct v4l2_fract *tpf = &cp->timeperframe;
+	struct siv120d_info *info = to_state(sd); //TODO
+	int div;
+
+	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+		return -EINVAL;
+	if (cp->extendedmode != 0)
+		return -EINVAL;
+
+	if (tpf->numerator == 0 || tpf->denominator == 0)
+		div = 1;  /* Reset to full rate */
+	else
+		div = (tpf->numerator * info->clock_speed) / tpf->denominator;
+	if (div == 0)
+		div = 1;
+	else if (div > 0x3f)
+		div = 0x3f;
+	info->clkrc = (info->clkrc & 0x80) | div;
+	tpf->numerator = 1;
+	tpf->denominator = info->clock_speed / div;
+
+	// TODO write register
+
 	return 0;
 }
 

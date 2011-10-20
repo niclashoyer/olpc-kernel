@@ -331,9 +331,84 @@ static struct regval_list siv120d_default_IDP_regs[] = {
 	{0xff,	0xff},
 };
 
+static struct regval_list siv120d_yuv422_regs[] = {
+	{REG_BLK_SEL, BANK_3_IDP},
+	{REG_OUTFMT, 0x3d},
+	{0xff, 0xff},
+};
+
+static struct regval_list siv120d_rgb565_regs[] = {
+	{REG_BLK_SEL, BANK_3_IDP},
+	{REG_OUTFMT, 0xcb},
+	{0xff, 0xff},
+};
+
+static struct regval_list siv120d_vga_regs[] = {
+	{REG_BLK_SEL, BANK_0_CONTROL},
+	{REG_VMODE, 0x2},
+	{0xff, 0xff},
+};
+
+static struct regval_list siv120d_qvga_regs[] = {
+	{REG_BLK_SEL, BANK_0_CONTROL},
+	{REG_VMODE, 0x1},
+	{0xff, 0xff},
+};
+
+static struct regval_list siv120d_qqvga_regs[] = {
+	{REG_BLK_SEL, BANK_0_CONTROL},
+	{REG_VMODE, 0x0},
+	{0xff, 0xff},
+};
+
+static struct siv120d_format_struct {
+	enum v4l2_mbus_pixelcode mbus_code;
+	enum v4l2_colorspace colorspace;
+	struct regval_list *regs;
+} siv120d_formats[] = {
+	{
+		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8_LE,
+		.colorspace	= V4L2_COLORSPACE_JPEG,
+		.regs 		= siv120d_yuv422_regs,
+	},
+	{
+		.mbus_code	= V4L2_MBUS_FMT_RGB565_2X8_LE,
+		.colorspace	= V4L2_COLORSPACE_SRGB,
+		.regs		= siv120d_rgb565_regs,
+	},
+};
+#define N_SIV120D_FMTS ARRAY_SIZE(siv120d_formats)
+
+static struct siv120d_win_size {
+	int	width;
+	int	height;
+	struct regval_list *regs; /* Regs to tweak */
+/* h/vref stuff */
+} siv120d_win_sizes[] = {
+	/* VGA */
+	{
+		.width		= 640,
+		.height		= 480,
+		.regs 		= siv120d_vga_regs,
+	},
+	/* QVGA */
+	{
+		.width		= 320,
+		.height		= 240,
+		.regs 		= siv120d_qvga_regs,
+	},
+	/* QQVGA */
+	{
+		.width		= 160,
+		.height		= 120,
+		.regs 		= siv120d_qqvga_regs,
+	},
+};
+#define N_WIN_SIZES (ARRAY_SIZE(siv120d_win_sizes))
+
 struct siv120d_info {
 	struct v4l2_subdev sd;
-//	struct siv120d_format_struct *fmt;  /* Current format */
+	struct siv120d_format_struct *fmt;  /* Current format */
 	unsigned int sat;		/* Saturation value */
 	int hue;			/* Hue value */
 	int min_width;			/* Filter out smaller sizes */
@@ -959,7 +1034,7 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 	siv120d_write_i2c(sd, REG_CNTR_A, 0x5);
 
 	/* Initialize private info */
-//TODO	info->fmt = &ov7670_formats[0];
+	info->fmt = &siv120d_formats[0];
 	info->sat = 32;
 	info->hue = 0;
 	info->clkrc = info->clock_speed / 30;
@@ -972,39 +1047,83 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
 					enum v4l2_mbus_pixelcode *code)
 {
-	if(index != 0)
+	if(index >= N_SIV120D_FMTS)
 		return -EINVAL;
 
-	*code = V4L2_MBUS_FMT_YUYV8_2X8_LE;//V4L2_MBUS_FMT_RGB565_2X8_LE;
+	*code = siv120d_formats[index].mbus_code;
+	return 0;
+}
+
+static int siv120d_try_fmt_internal(struct v4l2_subdev *sd,
+		struct v4l2_mbus_framefmt *fmt,
+		struct siv120d_format_struct **ret_fmt,
+		struct siv120d_win_size **ret_wsize)
+{
+	int index;
+	struct siv120d_win_size *wsize;
+
+	for (index = 0; index < N_SIV120D_FMTS; index++)
+		if (siv120d_formats[index].mbus_code == fmt->code)
+			break;
+	if (index >= N_SIV120D_FMTS) {
+		/* default to first format */
+		index = 0;
+		fmt->code = siv120d_formats[0].mbus_code;
+	}
+	if (ret_fmt != NULL)
+		*ret_fmt = siv120d_formats + index;
+	/*
+	 * Fields: the OV devices claim to be progressive.
+	 */
+	fmt->field = V4L2_FIELD_NONE;
+	/*
+	 * Round requested image size down to the nearest
+	 * we support, but not below the smallest.
+	 */
+	for (wsize = siv120d_win_sizes; wsize < siv120d_win_sizes + N_WIN_SIZES;
+	     wsize++)
+		if (fmt->width >= wsize->width && fmt->height >= wsize->height)
+			break;
+	if (wsize >= siv120d_win_sizes + N_WIN_SIZES)
+		wsize--;   /* Take the smallest one */
+	if (ret_wsize != NULL)
+		*ret_wsize = wsize;
+	/*
+	 * Note the size we'll actually handle.
+	 */
+	fmt->width = wsize->width;
+	fmt->height = wsize->height;
+	fmt->colorspace = siv120d_formats[index].colorspace;
 	return 0;
 }
 
 static int siv120d_try_mbus_fmt(struct v4l2_subdev *sd,
 			    struct v4l2_mbus_framefmt *fmt)
 {
-	if(fmt->code == V4L2_MBUS_FMT_YUYV8_2X8_LE)//if(fmt->code == V4L2_MBUS_FMT_RGB565_2X8_LE)
-	{
-		fmt->field = V4L2_FIELD_NONE;
-		fmt->width = 640;
-		fmt->height = 480;
-		fmt->colorspace = V4L2_COLORSPACE_JPEG;//V4L2_COLORSPACE_SRGB;
-		return 0;
-	}
-	return -EINVAL;
+	return siv120d_try_fmt_internal(sd, fmt, NULL, NULL);
 }
 
 static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 			  struct v4l2_mbus_framefmt *fmt)
 {
-	if(fmt->code == V4L2_MBUS_FMT_YUYV8_2X8_LE)//if(fmt->code == V4L2_MBUS_FMT_RGB565_2X8_LE)
-	{
-		fmt->field = V4L2_FIELD_NONE;
-		fmt->width = 640;
-		fmt->height = 480;
-		fmt->colorspace = V4L2_COLORSPACE_JPEG;//V4L2_COLORSPACE_SRGB;
-		return 0;
-	}
-	return -EINVAL;
+	struct siv120d_format_struct *tfmt;
+	struct siv120d_win_size *wsize;
+	struct siv120d_info *info = to_state(sd);
+	int ret;
+
+	ret = siv120d_try_fmt_internal(sd, fmt, &tfmt, &wsize);
+
+	if (ret)
+		return ret;
+
+	/*
+	 * Now write the rest of the array.  Also store start/stops
+	 */
+	siv120d_write_array(sd, tfmt->regs);
+	siv120d_write_array(sd, wsize->regs);
+	info->fmt = tfmt;
+
+	return 0;
 }
 
 static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)

@@ -413,8 +413,6 @@ struct siv120d_info {
 	int hue;			/* Hue value */
 	int min_width;			/* Filter out smaller sizes */
 	int min_height;			/* Filter out smaller sizes */
-	int clock_speed;		/* External clock speed (MHz) */
-	u8 clkrc;			/* Clock divider value */
 	int ae_enable;			/* Auto-Exposure enabled */
 	int ae_target;			/* Target luminance for AE */
 //	bool use_smbus;			/* Use smbus I/O instead of I2C */
@@ -1037,7 +1035,6 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 	info->fmt = &siv120d_formats[0];
 	info->sat = 32;
 	info->hue = 0;
-	info->clkrc = info->clock_speed / 30;
 	info->ae_enable = 1;
 	info->ae_target = 0x80;
 
@@ -1126,57 +1123,30 @@ static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 	return 0;
 }
 
+/* siv120d seems to only support 30fps */
 static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
 	struct v4l2_captureparm *cp = &parms->parm.capture;
-	struct siv120d_info *info = to_state(sd); //TODO
 
 	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 
 	memset(cp, 0, sizeof(struct v4l2_captureparm));
-	cp->capability = V4L2_CAP_TIMEPERFRAME;
-	cp->timeperframe.numerator = 1;
-	cp->timeperframe.denominator = info->clock_speed;
-	if ((info->clkrc & 0x40) == 0 && (info->clkrc & 0x3f) > 1)
-		cp->timeperframe.denominator /= (info->clkrc & 0x3f);
+
 	return 0;
 }
 
 static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
 	struct v4l2_captureparm *cp = &parms->parm.capture;
-	struct v4l2_fract *tpf = &cp->timeperframe;
-	struct siv120d_info *info = to_state(sd); //TODO
-	int div;
 
 	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 	if (cp->extendedmode != 0)
 		return -EINVAL;
 
-	if (tpf->numerator == 0 || tpf->denominator == 0)
-		div = 1;  /* Reset to full rate */
-	else
-		div = (tpf->numerator * info->clock_speed) / tpf->denominator;
-	if (div == 0)
-		div = 1;
-	else if (div > 0x3f)
-		div = 0x3f;
-	info->clkrc = (info->clkrc & 0x80) | div;
-	tpf->numerator = 1;
-	tpf->denominator = info->clock_speed / div;
-
-	// TODO write register
-
 	return 0;
 }
-
-/*
- *  * Frame intervals.  Since frame rates are controlled with the clock
- *   * divider, we can only do 30/n for integer n values.  So no continuous
- *    * or stepwise options.  Here we just pick a handful of logical values.
- *     */
 
 static int siv120d_enum_frameintervals(struct v4l2_subdev *sd,
 		struct v4l2_frmivalenum *interval)
@@ -1197,14 +1167,30 @@ static int siv120d_enum_frameintervals(struct v4l2_subdev *sd,
 static int siv120d_enum_framesizes(struct v4l2_subdev *sd,
 		struct v4l2_frmsizeenum *fsize)
 {
-	if(fsize->index != 0)
-		return -EINVAL;
+	struct siv120d_info *info = to_state(sd);
+	int i;
+	int num_valid = -1;
+	__u32 index = fsize->index;
 
-	fsize->type = V4L2_FRMSIZE_TYPE_DISCRETE;
-	fsize->discrete.width = 640;
-	fsize->discrete.height = 480;
+	/*
+	 * If a minimum width/height was requested, filter out the capture
+	 * windows that fall outside that.
+	 */
+	for (i = 0; i < N_WIN_SIZES; i++) {
+		struct siv120d_win_size *win = &siv120d_win_sizes[index];
+		if (info->min_width && win->width < info->min_width)
+			continue;
+		if (info->min_height && win->height < info->min_height)
+			continue;
+		if (index == ++num_valid) {
+			fsize->type = V4L2_FRMSIZE_TYPE_DISCRETE;
+			fsize->discrete.width = win->width;
+			fsize->discrete.height = win->height;
+			return 0;
+		}
+	}
 
-	return 0;
+	return -EINVAL;
 }
 
 static int siv120d_detect(struct v4l2_subdev *sd)
@@ -1308,7 +1294,6 @@ static int siv120d_probe(struct i2c_client *client,
 	sd = &info->sd;
 	v4l2_i2c_subdev_init(sd, client, &siv120d_ops);
 
-	info->clock_speed = 30; /* default: a guess */
 	if (client->dev.platform_data) {
 		info->min_width = 320;
 		info->min_height = 240;

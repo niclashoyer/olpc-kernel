@@ -33,7 +33,6 @@
 #include <linux/slab.h>
 #include <linux/firmware.h>
 #include <linux/netdevice.h>
-#include <linux/gpio.h>
 #include <linux/delay.h>
 #include <linux/mmc/card.h>
 #include <linux/mmc/sdio_func.h>
@@ -1241,9 +1240,6 @@ static int if_sdio_suspend(struct device *dev)
 	if (ret)
 		return ret;
 
-	/* power off wlan - for pwr measurement mainly.. */
-	gpio_set_value(34, 0);
-
 	return sdio_set_host_pm_flags(func, MMC_PM_WAKE_SDIO_IRQ);
 }
 
@@ -1252,9 +1248,6 @@ static int if_sdio_resume(struct device *dev)
 	struct sdio_func *func = dev_to_sdio_func(dev);
 	struct if_sdio_card *card = sdio_get_drvdata(func);
 	int ret;
-
-	/* power wlan back on */
-	gpio_set_value(34, 1);
 
 	dev_info(dev, "%s: resume: we're back\n", sdio_func_id(func));
 

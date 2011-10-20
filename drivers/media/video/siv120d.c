@@ -24,6 +24,12 @@
 #include <media/v4l2-chip-ident.h>
 #include <media/siv120d.h>
 
+// TODO: add debug switch
+//static int debug;
+//module_param(debug, bool, 0644);
+//MODULE_PARM_DESC(debug, "Debug level (0-1)");
+static int debug = 1;
+
 struct regval_list {
 	unsigned char reg_num;
 	unsigned char value;
@@ -330,6 +336,14 @@ static struct regval_list siv120d_default_IDP_regs[] = {
 
 struct siv120d_info {
 	struct v4l2_subdev sd;
+//	struct siv120d_format_struct *fmt;  /* Current format */
+//	unsigned char sat;		/* Saturation value */
+//	int hue;			/* Hue value */
+	int min_width;			/* Filter out smaller sizes */
+	int min_height;			/* Filter out smaller sizes */
+	int clock_speed;		/* External clock speed (MHz) */
+	u8 clkrc;			/* Clock divider value */
+//	bool use_smbus;			/* Use smbus I/O instead of I2C */
 };
 
 static inline struct siv120d_info *to_state(struct v4l2_subdev *sd)
@@ -391,7 +405,6 @@ static int siv120d_read_i2c(struct v4l2_subdev *sd, unsigned char reg,
 	}
 	return ret;
 }
-
 
 static int siv120d_write_i2c(struct v4l2_subdev *sd, unsigned char reg,
 		unsigned char value)
@@ -720,6 +733,29 @@ static int siv120d_enum_framesizes(struct v4l2_subdev *sd,
 	fsize->type = V4L2_FRMSIZE_TYPE_DISCRETE;
 	fsize->discrete.width = 640;
 	fsize->discrete.height = 480;
+
+	return 0;
+}
+
+static int siv120d_detect(struct v4l2_subdev *sd)
+{
+	unsigned char v;
+	int ret;
+
+	ret = siv120d_init(sd, 0);
+	if (ret < 0)
+		return ret;
+	ret = siv120d_read_i2c(sd, REG_CHIPID, &v);
+	if (ret < 0)
+		return ret;
+	if (v != 0x12)
+		return -ENODEV;
+	ret = siv120d_read_i2c(sd, REG_INFO, &v);
+	if (ret < 0)
+		return ret;
+	if (v != 0x13)
+		return -ENODEV;
+
 	return 0;
 }
 
@@ -794,6 +830,7 @@ static int siv120d_probe(struct i2c_client *client,
 {
 	struct v4l2_subdev *sd;
 	struct siv120d_info *info;
+	int ret;
 
 	info = kzalloc(sizeof(struct siv120d_info), GFP_KERNEL);
 	if (info == NULL)
@@ -801,6 +838,27 @@ static int siv120d_probe(struct i2c_client *client,
 	sd = &info->sd;
 	v4l2_i2c_subdev_init(sd, client, &siv120d_ops);
 
+	info->clock_speed = 30; /* default: a guess */
+	if (client->dev.platform_data) {
+		info->min_width = 320;
+		info->min_height = 240;
+	}
+
+	/* Make sure it's an siv120d */
+	ret = siv120d_detect(sd);
+	if (ret) {
+		v4l_dbg(1, debug, client,
+			"chip found @ 0x%x (%s) is not an siv120d chip.\n",
+			client->addr << 1, client->adapter->name);
+		kfree(info);
+		return ret;
+	}
+	v4l_info(client, "chip found @ 0x%02x (%s)\n",
+			client->addr << 1, client->adapter->name);
+
+//TODO	info->fmt = &ov7670_formats[0];
+//TODO	info->sat = 128;	/* Review this */
+	info->clkrc = info->clock_speed / 30;
 	return 0;
 }
 

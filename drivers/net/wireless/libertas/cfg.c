@@ -2171,6 +2171,10 @@ void lbs_scan_deinit(struct lbs_private *priv)
 {
 	lbs_deb_enter(LBS_DEB_CFG80211);
 	cancel_delayed_work_sync(&priv->scan_work);
+	if (priv->scan_req) {
+		pr_warn("scan_work cancelled but scan_req is still set!\n");
+		dump_stack();
+	}
 }
 
 

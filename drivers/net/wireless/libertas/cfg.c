@@ -790,6 +790,10 @@ static int lbs_cfg_scan(struct wiphy *wiphy,
 		ret = -EAGAIN;
 		goto out;
 	}
+	if (!request) {
+		pr_err("argh, passed a NULL scan request.\n");
+		dump_stack();
+	}
 
 	_internal_start_scan(priv, false, request);
 

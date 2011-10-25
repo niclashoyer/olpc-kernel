@@ -671,6 +671,12 @@ static void lbs_scan_worker(struct work_struct *work)
 
 	lbs_deb_enter(LBS_DEB_SCAN);
 
+	if (!priv->scan_req) {
+		pr_err("No scan req!\n");
+		dump_stack();
+		goto out_no_scan_cmd;
+	}
+
 	scan_cmd = kzalloc(LBS_SCAN_MAX_CMD_SIZE, GFP_KERNEL);
 	if (scan_cmd == NULL)
 		goto out_no_scan_cmd;

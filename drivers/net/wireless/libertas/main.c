@@ -146,10 +146,8 @@ static int lbs_eth_stop(struct net_device *dev)
 
 	schedule_work(&priv->mcast_work);
 	cancel_delayed_work_sync(&priv->scan_work);
-	if (priv->scan_req) {
-		cfg80211_scan_done(priv->scan_req, false);
-		priv->scan_req = NULL;
-	}
+	if (priv->scan_req)
+		lbs_scan_done(priv);
 
 	lbs_deb_leave(LBS_DEB_NET);
 	return 0;

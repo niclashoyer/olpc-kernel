@@ -459,15 +459,22 @@ void __init mfp_init_addr(struct mfp_addr_map *map);
 
 /*
  * mfp_{read, write}()	- for direct read/write access to the MFPR register
+ * mfp_setedge()	- modify wakeup conditions for a single MFPR register
  * mfp_config()		- for configuring a group of MFPR registers
  * mfp_config_lpm()	- configuring all low power MFPR registers for suspend
  * mfp_config_run()	- configuring all run time  MFPR registers after resume
  */
 unsigned long mfp_read(int mfp);
 void mfp_write(int mfp, unsigned long mfpr_val);
+unsigned long mfp_setedge(int mfp, int edge);
 void mfp_config(unsigned long *mfp_cfgs, int num);
 void mfp_config_run(void);
 void mfp_config_lpm(void);
+
+#define MFP_SETEDGE_NONE	0
+#define MFP_SETEDGE_RISING	1
+#define MFP_SETEDGE_FALLING	2
+#define MFP_SETEDGE_BOTH	3
 #endif /* CONFIG_PXA3xx || CONFIG_PXA95x || CONFIG_ARCH_MMP */
 
 #endif /* __ASM_PLAT_MFP_H */

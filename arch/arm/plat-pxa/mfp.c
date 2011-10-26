@@ -40,6 +40,7 @@
 #define MFPR_EDGE_RISE		(MFPR_EDGE_RISE_EN)
 #define MFPR_EDGE_FALL		(MFPR_EDGE_FALL_EN)
 #define MFPR_EDGE_BOTH		(MFPR_EDGE_RISE | MFPR_EDGE_FALL)
+#define MFPR_EDGE_MASK		(MFPR_EDGE_CLEAR|MFPR_EDGE_FALL_EN|MFPR_EDGE_RISE_EN)
 
 /*
  * Table that determines the low power modes outputs, with actual settings
@@ -227,6 +228,15 @@ void mfp_write(int mfp, unsigned long val)
 	mfpr_writel(mfp_table[mfp].mfpr_off, val);
 	mfpr_sync();
 	spin_unlock_irqrestore(&mfp_spin_lock, flags);
+}
+
+// edge:  0 none, 1 rising, 2 falling, 3 both
+// returns previous value
+unsigned long mfp_setedge(int mfp, int edge)
+{
+	unsigned long m = mfp_read(mfp);
+	mfp_write(mfp, (m & ~MFPR_EDGE_MASK) | mfpr_edge[edge]);
+	return m;
 }
 
 void __init mfp_init_base(unsigned long mfpr_base)

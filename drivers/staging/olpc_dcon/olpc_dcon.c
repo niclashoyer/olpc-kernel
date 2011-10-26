@@ -159,12 +159,12 @@ power_up:
 		msleep(10); /* we'll be conservative */
 	}
 
-	pdata->bus_stabilize_wiggle();
-
-	for (x = -1, timeout = 50; timeout && x < 0; timeout--) {
-		msleep(1);
+	for (x = -1, timeout = 5; timeout && x < 0; timeout--) {
+		pdata->bus_stabilize_wiggle();
+		msleep(10);
 		x = dcon_read(dcon, DCON_REG_ID);
 	}
+
 	if (x < 0) {
 		printk(KERN_ERR "olpc-dcon:  unable to stabilize dcon's "
 				"smbus, reasserting power and praying.\n");

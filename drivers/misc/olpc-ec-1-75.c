@@ -6,6 +6,8 @@
  * Licensed under the GPL v2 or later.
  */
 
+#undef INCLUDE_EC_KBD
+
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
@@ -83,6 +85,7 @@ struct olpc_ec_1_75 {
 	u8 resp[EC_MAX_RESP_LEN];
 	int resp_len;
 
+#ifdef INCLUDE_EC_KBD
 	/*
 	 * Keyboard handling.
 	 */
@@ -100,6 +103,7 @@ struct olpc_ec_1_75 {
 	u8 pad_tx_queue[16];
 	int pad_tx_bytes;
 	struct work_struct pad_tx_work;
+#endif
 
 	/*
 	 * Power button.
@@ -214,6 +218,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		}
 		break;
 
+#ifdef INCLUDE_EC_KBD
 	case CHAN_KEYBOARD:
 		serio_interrupt(ec->kb_serio, byte, 0);
 		break;
@@ -221,6 +226,13 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	case CHAN_TOUCHPAD:
 		serio_interrupt(ec->pad_serio, byte, 0);
 		break;
+#else
+	case CHAN_KEYBOARD:
+	case CHAN_TOUCHPAD:
+		printk(KERN_WARNING DRIVER_NAME ": EC-connected kbd/tpad not supported\n");
+		break;
+
+#endif
 
 	case CHAN_EVENT:
 		printk(KERN_DEBUG DRIVER_NAME ": got event %.2x\n", byte);
@@ -386,6 +398,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	return ret;
 }
 
+#ifdef INCLUDE_EC_KBD
 static void olpc_ec_1_75_kb_tx(struct work_struct *work)
 {
 	struct olpc_ec_1_75 *ec;
@@ -499,6 +512,7 @@ static int olpc_ec_1_75_tpad_write(struct serio *serio, unsigned char c)
 
 	return ret;
 }
+#endif
 
 /*
  * debugfs support for "generic commands", to allow sending
@@ -759,6 +773,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ec->cmd_state = CMD_STATE_IDLE;
 	init_waitqueue_head(&ec->cmd_state_change_wait);
 
+#ifdef INCLUDE_EC_KBD
 	mutex_init(&ec->kb_mutex);
 	ec->kb_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);	// @@@
 	if (ec->kb_serio == NULL) {
@@ -792,6 +807,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	serio_register_port(ec->pad_serio);
 	ec->pad_tx_bytes = 0;
 	INIT_WORK(&ec->pad_tx_work, olpc_ec_1_75_tpad_tx);
+#endif
 
 	ec->logbuf_len = 0;
 
@@ -799,7 +815,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ret = gpio_request(ec->gpio_ack, "olpc-ec-1.75 ACK");
 	if (ret < 0) {
 		ret = -EBUSY;
+#ifdef INCLUDE_EC_KBD
 		goto out_padserio;
+#else
+		goto out_unmap;
+#endif
 	}
 
 	ret = gpio_request(ec->gpio_cmd, "olpc-ec-1.75 CMD");
@@ -880,6 +900,7 @@ out_gpio_cmd:
 out_gpio_ack:
 	gpio_free(ec->gpio_ack);
 
+#ifdef INCLUDE_EC_KBD
 out_padserio:
 	serio_unregister_port(ec->pad_serio);
 	kfree(ec->pad_serio);
@@ -888,9 +909,12 @@ out_kbserio:
 	mutex_destroy(&ec->pad_mutex);
 	serio_unregister_port(ec->kb_serio);
 	kfree(ec->kb_serio);
+#endif
 
 out_unmap:
+#ifdef INCLUDE_EC_KBD
 	mutex_destroy(&ec->kb_mutex);
+#endif
 	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);
 
@@ -921,10 +945,12 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 	gpio_free(ec->gpio_cmd);
 	gpio_free(ec->gpio_ack);
 
+#ifdef INCLUDE_EC_KBD
 	serio_unregister_port(ec->pad_serio);
 	mutex_destroy(&ec->pad_mutex);
 	serio_unregister_port(ec->kb_serio);
 	mutex_destroy(&ec->kb_mutex);
+#endif
 
 	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);

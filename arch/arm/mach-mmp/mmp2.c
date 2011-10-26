@@ -102,8 +102,15 @@ void mmp2_clear_pmic_int(void)
 	__raw_writel(data, mfpr_pmic);
 }
 
-static int mmp2_set_wake(struct irq_data *d, unsigned int on) { return 0; }
-static int mmp2_gpio_set_wake(struct irq_data *d, unsigned int on) { return 0; }
+static int mmp2_set_wake(struct irq_data *d, unsigned int on)
+{
+	printk(KERN_DEBUG "useless call to mmp2_set_wake(%d, %d)\n", d->irq, on);
+	return 0;
+}
+static int mmp2_gpio_set_wake(struct irq_data *d, unsigned int on) {
+	printk(KERN_DEBUG "useless call to mmp2_gpio_set_wake(%d, %d)\n", d->irq, on);
+	return 0;
+}
 
 static void __init mmp2_init_gpio(void)
 {

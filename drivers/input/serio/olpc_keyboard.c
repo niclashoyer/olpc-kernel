@@ -35,6 +35,16 @@ MODULE_DESCRIPTION("OLPC 1.75 Keyboard/Touchpad Driver");
 MODULE_LICENSE("GPL");
 MODULE_ALIAS("olpc-kbd");
 
+static bool olpc_kbd_debug;
+module_param_named(debug, olpc_kbd_debug, bool, 0600);
+MODULE_PARM_DESC(debug, "Turn debugging mode on and off");
+
+#define dbg(format, arg...)							\
+	do {									\
+		if (olpc_kbd_debug)						\
+			printk(KERN_DEBUG KBUILD_MODNAME ": " format, ##arg);	\
+	} while (0)
+
 /*
  * These are all offset from the SECURE_PROCESSOR_COMMAND register
  * in the Wireless Trusted Module.
@@ -61,6 +71,7 @@ static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 
 	if (port == if_priv->padio)
 		which = 0x100; /* bit 8 is set for a touchpad write */
+	dbg("olpc_kbd_pad_write which=%x val=%x\n", which, val);
 	for (i=0; i < 50; i++) {
 		if ((readl(if_priv->base + COMMAND_FIFO_STATUS) & 0x03) != 3) {
 			writel(which | (u32)val, if_priv->base);
@@ -68,6 +79,8 @@ static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 		}
 		msleep(1);
 	}
+	dbg("olpc_kbd_pad_write timeout, status=%lx\n",
+	    readl(if_priv->base + COMMAND_FIFO_STATUS));
 	return -1;
 }
 
@@ -87,6 +100,8 @@ static irqreturn_t olpc_input_rx(int irq, void *dev_id)
 	tmp = readl(if_priv->base + PJ_RST_INTERRUPT);
 	if ((tmp & 0x1) == 1) {
 		w = readl(if_priv->base + COMMAND_RETURN_STATUS);
+		dbg("olpc_input_rx %x\n", w);
+
 		if ((w & 0xff00) == 0) 
 			serio_interrupt(if_priv->kbio, w & 0xff, 0);
 		else 
@@ -106,6 +121,7 @@ static int olpc_kbd_pad_open(struct serio *port)
 {
 	unsigned int tmp;
 	struct olpcif *if_priv = port->port_data;
+	dbg("olpc_kbd_pad_open\n");
 
 	/* Clear bit 0 to enable */
 	tmp = readl(if_priv->base + PJ_INTERRUPT_MASK);  

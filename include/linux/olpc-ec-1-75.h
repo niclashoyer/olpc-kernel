@@ -15,6 +15,7 @@
 struct olpc_ec_1_75_platform_data {
 	int	gpio_ack;
 	int	gpio_cmd;
+	int	gpio_ecirq;
 };
 
 

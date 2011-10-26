@@ -22,6 +22,7 @@
 #include <linux/debugfs.h>
 #include <linux/input.h>
 
+#include <plat/mfp.h>
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
 
@@ -49,13 +50,21 @@
 
 struct olpc_ec_1_75 {
 	void __iomem *base;
-	int irq;
+
+	int ssp_irq;
 
 	/*
 	 * GPIOs for ACK and CMD signals.
 	 */
 	int gpio_ack;
 	int gpio_cmd;
+
+	/*
+	 * GPIO for the EC's wakeup signal, and a place
+	 * to save pin config when enabling wakeups.
+	 */
+	int gpio_ecirq;
+	unsigned long save_ecirq_mfpr;
 
 	/*
 	 * Receive state machine state.
@@ -263,7 +272,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 }
 
-static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
+static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
 	u32 sssr;
@@ -296,6 +305,12 @@ static irqreturn_t olpc_ec_1_75_irq(int irq, void *dev_id)
 
 	olpc_ec_1_75_received_pkt(ec, channel, byte);
 
+	return IRQ_HANDLED;
+}
+
+static irqreturn_t olpc_ec_1_75_ecirq_handle(int irq, void *dev_id)
+{
+	printk(KERN_DEBUG "got ec irq\n");
 	return IRQ_HANDLED;
 }
 
@@ -660,10 +675,16 @@ static void __init platform_detect(void)
 			olpc_platform_info.ecver);
 }
 
+
 static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 {
+
+	mfp_write(ec->gpio_ecirq, 0xc1);  // FIXME should be unncessary after OFW fix
+
 	gpio_direction_output(ec->gpio_ack, 0);
 	gpio_direction_output(ec->gpio_cmd, 0);
+
+	gpio_direction_input(ec->gpio_ecirq);
 
 	writel(0x00000007, APB_VIRT_BASE + 0x015058);
 	writel(0x00000003, APB_VIRT_BASE + 0x015058);
@@ -724,10 +745,12 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_free;
 	}
 
-	ec->irq = irq->start;
+	ec->ssp_irq = irq->start;
 
 	ec->gpio_ack = pd->gpio_ack;
 	ec->gpio_cmd = pd->gpio_cmd;
+
+	ec->gpio_ecirq = pd->gpio_ecirq;
 
 	ec->channel = -1;
 	ec->pkts_to_ignore = 0;
@@ -785,13 +808,19 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ack;
 	}
 
+	ret = gpio_request(ec->gpio_ecirq, "olpc-ec-1.75 EC_IRQ");
+	if (ret < 0) {
+		ret = -EBUSY;
+		goto out_gpio_cmd;
+	}
+
 	olpc_ec_1_75_init_regs(ec);
 
-	ret = request_irq(ec->irq, olpc_ec_1_75_irq, 0, "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0,  "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;
-		goto out_gpio_cmd;
+		goto out_gpio_ecirq;
 	}
 
 	/* set up power button input device */
@@ -809,10 +838,19 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	ret = input_register_device(ec->pwrbtn);
 	if (ret) {
 		printk(KERN_ERR DRIVER_NAME ": failed to register power button: %d\n", ret);
-		goto out_input;
+		goto out_input_alloc;
+	}
+
+	ret = request_irq(gpio_to_irq(ec->gpio_ecirq), olpc_ec_1_75_ecirq_handle,
+		IRQF_TRIGGER_FALLING|IRQF_SHARED|IRQF_NO_SUSPEND, "olpc EC irq", ec);
+	if (ret) {
+		printk(KERN_CRIT DRIVER_NAME ": error requesting EC irq\n");
+		ret = -EBUSY;
+		goto out_input_reg;
 	}
 
 	platform_set_drvdata(pdev, ec);
+	device_init_wakeup(&pdev->dev, 1);
 
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
 
@@ -824,11 +862,17 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	return 0;
 
-out_input:
+out_input_reg:
+	input_unregister_device(ec->pwrbtn);
+
+out_input_alloc:
 	input_free_device(ec->pwrbtn);
 
 out_irq:
-	free_irq(ec->irq, olpc_ec_1_75_irq);
+	free_irq(ec->ssp_irq, ec);
+
+out_gpio_ecirq:
+	gpio_free(ec->gpio_ecirq);
 
 out_gpio_cmd:
 	gpio_free(ec->gpio_cmd);
@@ -868,13 +912,20 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, NULL);
 
-	free_irq(ec->irq, ec);
+	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
+	gpio_free(ec->gpio_ecirq);
+
+	input_unregister_device(ec->pwrbtn);
+	input_free_device(ec->pwrbtn);
+	free_irq(ec->ssp_irq, ec);
 	gpio_free(ec->gpio_cmd);
 	gpio_free(ec->gpio_ack);
+
 	serio_unregister_port(ec->pad_serio);
 	mutex_destroy(&ec->pad_mutex);
 	serio_unregister_port(ec->kb_serio);
 	mutex_destroy(&ec->kb_mutex);
+
 	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);
 	kfree(ec);
@@ -882,12 +933,53 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef CONFIG_PM
+static int olpc_ec_1_75_suspend(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
+
+	/* it's not clear that being able to disable EC wakeups is
+	 * such a great idea, since that will disable even the use
+	 * of the power button to wake us up.  if we really need
+	 * to suppress the battery and AC events, we'll need to
+	 * create an EC command to do so.
+	 */
+
+	if (device_may_wakeup(&pdev->dev)) {
+		ec->save_ecirq_mfpr = mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_FALLING);
+	}
+
+	return 0;
+}
+
+static int olpc_ec_1_75_resume(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
+
+	if (device_may_wakeup(&pdev->dev)) {
+		mfp_write(ec->gpio_ecirq, ec->save_ecirq_mfpr);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_ec_1_75_pm_ops = {
+	.suspend	= olpc_ec_1_75_suspend,
+	.resume		= olpc_ec_1_75_resume,
+};
+#endif
+
 static struct platform_driver olpc_ec_1_75_driver = {
 	.probe		= olpc_ec_1_75_probe,
 	.remove		= olpc_ec_1_75_remove,
 	.driver = {
 		.name	= DRIVER_NAME,
 		.owner	= THIS_MODULE,
+#ifdef CONFIG_PM
+		.pm = &olpc_ec_1_75_pm_ops,
+#endif
 	},
 };
 

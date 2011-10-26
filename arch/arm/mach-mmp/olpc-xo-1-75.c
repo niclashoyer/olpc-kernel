@@ -137,6 +137,7 @@ static struct resource olpc_xo_1_75_ec_resources[] = {
 static struct olpc_ec_1_75_platform_data olpc_xo_1_75_ec_platform_data = {
 	.gpio_ack	= 125,
 	.gpio_cmd	= 155,
+	.gpio_ecirq	= 154,
 };
 
 static struct platform_device olpc_xo_1_75_ec = {

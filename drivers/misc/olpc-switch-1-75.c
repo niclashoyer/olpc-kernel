@@ -16,11 +16,11 @@
 #include <linux/olpc-ec-1-75.h>
 #include <linux/input.h>
 
+#include <plat/mfp.h>
 #include <mach/olpc-xo-1-75.h>
 #include <asm/errno.h>
 
-#define DRIVER_NAME "olpc-switch-1.75"
-
+#define DRIVER_NAME "olpc-switch"
 
 struct olpc_switch_1_75 {
 	/*
@@ -28,6 +28,10 @@ struct olpc_switch_1_75 {
 	 */
 	int gpio_ebook;
 	int gpio_lid;
+	unsigned long save_ebook_mfpr;
+	unsigned long save_lid_mfpr;
+
+	unsigned int wake_on_close;
 
 	int ebook_state;
 	int lid_state;
@@ -35,6 +39,7 @@ struct olpc_switch_1_75 {
 	struct input_dev *lid_dev;
 	struct input_dev *ebook_dev;
 };
+
 
 struct olpc_switch_1_75_platform_data {
 	int	gpio_ebook;
@@ -47,13 +52,40 @@ static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data =
 };
 
 static struct platform_device olpc_xo_1_75_switch = {
-	.name		= "olpc-switch-1.75",
+	.name		= DRIVER_NAME,
 	.id		= 0,
 	.dev		= {
 		.platform_data	= &olpc_xo_1_75_switch_platform_data,
 	},
 };
 
+ 
+static ssize_t wake_on_close_show(struct device *dev, struct device_attribute *attr,
+		char *buf)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+
+	return sprintf(buf, "%u\n", sw->wake_on_close);
+}
+
+static ssize_t wake_on_close_store(struct device *dev, struct device_attribute *attr,
+		const char *buf, size_t n)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+	unsigned int val;
+
+	if (sscanf(buf, "%u", &val) != 1 || val > 1)
+		return -EINVAL;
+
+	sw->wake_on_close = !!val;
+
+	return n;
+}
+
+static struct device_attribute dev_attr_wake_on_close =
+    __ATTR(wake-on-close, S_IRUGO|S_IWUSR, wake_on_close_show, wake_on_close_store);
 
 /*
  * ebook and lid switch support
@@ -206,6 +238,8 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, sw);
 
+	device_init_wakeup(&pdev->dev, 1);
+
 	return 0;
 
 out_irq_ebook:
@@ -229,9 +263,7 @@ out:
 
 static int olpc_switch_1_75_remove(struct platform_device *pdev)
 {
-	struct olpc_switch_1_75  *sw;
-
-	sw = platform_get_drvdata(pdev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
 
 	platform_set_drvdata(pdev, NULL);
 
@@ -245,19 +277,65 @@ static int olpc_switch_1_75_remove(struct platform_device *pdev)
 	return 0;
 }
 
+static int olpc_switch_1_75_suspend(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75 *sw = platform_get_drvdata(pdev);
+
+	if (device_may_wakeup(&pdev->dev)) {
+
+		sw->save_ebook_mfpr = mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_BOTH);
+
+		if (sw->wake_on_close)
+		    sw->save_lid_mfpr = mfp_setedge(sw->gpio_lid, MFP_SETEDGE_BOTH);
+		else
+		    sw->save_lid_mfpr = mfp_setedge(sw->gpio_lid, MFP_SETEDGE_RISING);
+	}
+
+	return 0;
+}
+
+static int olpc_switch_1_75_resume(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75 *sw = platform_get_drvdata(pdev);
+
+	if (device_may_wakeup(&pdev->dev)) {
+		mfp_write(sw->gpio_ebook, sw->save_ebook_mfpr);
+		mfp_write(sw->gpio_lid, sw->save_lid_mfpr);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_switch_1_75_pm_ops = {
+	.suspend	= olpc_switch_1_75_suspend,
+	.resume		= olpc_switch_1_75_resume,
+};
 static struct platform_driver olpc_switch_1_75_driver = {
 	.probe		= olpc_switch_1_75_probe,
 	.remove		= olpc_switch_1_75_remove,
 	.driver = {
 		.name	= DRIVER_NAME,
 		.owner	= THIS_MODULE,
+		.pm = &olpc_switch_1_75_pm_ops,
 	},
 };
 
 static int __init olpc_switch_1_75_init_module(void)
 {
-	return platform_device_register(&olpc_xo_1_75_switch) ||
-		platform_driver_register(&olpc_switch_1_75_driver);
+	int ret;
+	struct platform_device *pdev;
+
+	pdev = &olpc_xo_1_75_switch;
+
+	platform_device_register(&olpc_xo_1_75_switch);
+
+	ret = platform_driver_register(&olpc_switch_1_75_driver);
+	if (ret)
+		return ret;
+
+	return sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
 }
 module_init(olpc_switch_1_75_init_module);
 

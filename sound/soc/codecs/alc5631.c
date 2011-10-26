@@ -1688,7 +1688,7 @@ static struct rt5631_init_reg init_list[] = {
 	{RT5631_STEREO_DAC_VOL_2	, 0x0000},
 	{RT5631_AUX_IN_VOL		, 0x0000},
 	{RT5631_ADC_REC_MIXER		, 0xb0b0},
-	{RT5631_MIC_CTRL_2		, 0x7500},
+	{RT5631_MIC_CTRL_2		, 0x7700},
 	{RT5631_OUTMIXER_L_CTRL		, 0xdfC0},
 	{RT5631_OUTMIXER_R_CTRL		, 0xdfC0},
 	{RT5631_SPK_MIXER_CTRL		, 0xd8d8},
@@ -1697,7 +1697,7 @@ static struct rt5631_init_reg init_list[] = {
 	{RT5631_GEN_PUR_CTRL_REG	, 0x4e00},
 	{RT5631_SPK_MONO_HP_OUT_CTRL	, 0x0000},
 	{RT5631_INT_ST_IRQ_CTRL_2	, 0x4f18},
-	{RT5631_MIC_CTRL_1	        , 0x8080},
+	{RT5631_MIC_CTRL_1	        , 0x0000},
 };
 
 #define RT5631_INIT_REG_LEN ARRAY_SIZE(init_list)

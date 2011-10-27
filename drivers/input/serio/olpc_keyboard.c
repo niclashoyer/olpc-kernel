@@ -79,7 +79,7 @@ static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 		}
 		msleep(1);
 	}
-	dbg("olpc_kbd_pad_write timeout, status=%lx\n",
+	dbg("olpc_kbd_pad_write timeout, status=%x\n",
 	    readl(if_priv->base + COMMAND_FIFO_STATUS));
 	return -1;
 }

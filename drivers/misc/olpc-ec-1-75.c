@@ -106,6 +106,12 @@ struct olpc_ec_1_75 {
 #endif
 
 	/*
+	 * Battery/AC
+	 */
+	struct work_struct battery_status_changed_work;
+	struct work_struct ac_status_changed_work;
+
+	/*
 	 * Power button.
 	 */
 	struct input_dev *pwrbtn;
@@ -123,8 +129,11 @@ struct olpc_ec_1_75 {
 };
 
 
-
-static void battery_status_changed(void)
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ */
+static void battery_status_changed(struct work_struct *work)
 {
 	struct power_supply *psy = power_supply_get_by_name("olpc-battery");
 
@@ -134,7 +143,11 @@ static void battery_status_changed(void)
 	}
 }
 
-static void ac_status_changed(void)
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ */
+static void ac_status_changed(struct work_struct *work)
 {
 	struct power_supply *psy = power_supply_get_by_name("olpc-ac");
 
@@ -242,11 +255,11 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		case EVENT_BATTERY_SOC_CHANGE:
 		case EVENT_BATTERY_STATUS:
 		case EVENT_BATTERY_CRITICAL:
-			battery_status_changed();
+			schedule_work(&ec->battery_status_changed_work);
 			break;
 
 		case EVENT_AC_CHANGE:
-			ac_status_changed();
+			schedule_work(&ec->ac_status_changed_work);
 			break;
 
 		case EVENT_POWER_PRESSED:
@@ -868,6 +881,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		ret = -EBUSY;
 		goto out_input_reg;
 	}
+
+	INIT_WORK(&ec->battery_status_changed_work, battery_status_changed);
+	INIT_WORK(&ec->ac_status_changed_work, ac_status_changed);
 
 	platform_set_drvdata(pdev, ec);
 	device_init_wakeup(&pdev->dev, 1);

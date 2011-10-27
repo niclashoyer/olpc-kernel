@@ -13,7 +13,7 @@
 #include <sound/soc.h>
 #include <mach/addr-map.h>
 #include "mmp2-i2s.h"
-
+#include <asm/delay.h>
 /*
  * - Reading from the SSPA RX FIFO via the SSPA_RX_DATA register and
  *   writing to the TX FIFO via the SSPA_TX_DATA register doesn't appear
@@ -36,7 +36,7 @@
 #define PMUM_ISCCR1		(APB_VIRT_BASE + 0x50040)
 #define PMUM_ISCCR2		(APB_VIRT_BASE + 0x50044)
 #define SSPA_AUD_CTRL0		(AXI_VIRT_BASE + 0xa0c34)
-
+#define PMUA_AUDIO_CLK_RES_CTRL (AXI_VIRT_BASE + 0x8290c)
 #define RX_CTRL_OFF		0x0008
 #define RX_SP_CTRL_OFF		0x000c
 #define RX_FIFO_UL_OFF		0x0010
@@ -51,6 +51,22 @@ struct mmp2_i2s_priv {
 	u32	ctrl;
 	u32	sp_ctrl;
 };
+
+static void mmp2_reset_clock_control(void)
+{
+	// Reinitialize main clock to the SSPA each time codec is turned on.
+	u32 val;
+	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
+
+	__raw_writel(val | 0x600, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	__raw_writel(val | 0x610, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	__raw_writel(val | 0x710, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	__raw_writel(val | 0x712, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+}
 
 static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 			       int clk_id, unsigned int freq, int dir)
@@ -96,7 +112,6 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 		val |=  0x00800000;
 	}
 	__raw_writel(val, SSPA_AUD_CTRL0);
-
 	return 0;
 }
 
@@ -309,11 +324,14 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 
 	return 0;
 }
-static int mmp2_i2s_startup(struct snd_pcm_substream *stream, struct snd_soc_dai *dai)
+static int mmp2_i2s_startup(struct snd_pcm_substream *stream,
+			    struct snd_soc_dai *dai)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	__raw_writel(0x80000004, priv->regs + TX_SP_CTRL_OFF);
-	__raw_writel(0x80000004, priv->regs + RX_SP_CTRL_OFF);
+	mmp2_reset_clock_control();
+	__raw_writel(0x80000006, priv->regs + TX_SP_CTRL_OFF);
+	__raw_writel(0x80000006, priv->regs + RX_SP_CTRL_OFF);
+
 	return 0;
 }
 

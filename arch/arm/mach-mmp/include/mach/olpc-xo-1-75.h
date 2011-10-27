@@ -161,6 +161,8 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_KEYBOARD_CMD                 0x62  // in: u8, out: ? 
 #define CMD_TOUCHPAD_CMD                 0x63  // in: u8, out: ? 
 #define CMD_GET_FW_HASH                  0x64  // out: u8 * 16 
+#define CMD_SUSPEND_HINT                 0x65  // in: u8
+
 
 /*
  * errors reported from the EC

@@ -285,10 +285,10 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_VOL_MASK, 1, in_vol_tlv),
 	/* DAC */
-	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
+	SOC_DOUBLE_TLV("Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-	SOC_DOUBLE("PCM Playback Switch", RT5631_STEREO_DAC_VOL_1,
+	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
@@ -389,6 +389,7 @@ static int check_vdac_to_outmix(struct snd_soc_dapm_widget *source,
 	return ret;
 }
 #endif
+#if 0
 static int check_adcl_select(struct snd_soc_dapm_widget *source,
 			 struct snd_soc_dapm_widget *sink)
 {
@@ -412,7 +413,7 @@ static int check_adcr_select(struct snd_soc_dapm_widget *source,
 			ret = 1;
 	return ret;
 }
-
+#endif
 /**
  * onebit_depop_power_stage - auto depop in power stage.
  * @enable: power on/off

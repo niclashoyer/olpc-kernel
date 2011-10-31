@@ -442,7 +442,7 @@ static int siv120d_switch_bank(struct v4l2_subdev *sd, unsigned char bank)
 	msg.buf = data;
 	ret = i2c_transfer(client->adapter, &msg, 1);
 	if (ret < 0) {
-		printk(KERN_ERR "Error %d on register bank switching\n", ret);
+		v4l_err(client, "Error %d on register bank switching\n", ret);
 		return ret;
 	}
 
@@ -466,7 +466,7 @@ static int siv120d_read_i2c(struct v4l2_subdev *sd, unsigned char reg,
 	msg.buf = &data;
 	ret = i2c_transfer(client->adapter, &msg, 1);
 	if (ret < 0) {
-		printk(KERN_ERR "Error %d on register write\n", ret);
+		v4l_err(client, "Error %d on register write\n", ret);
 		return ret;
 	}
 	/*
@@ -1011,15 +1011,17 @@ static int siv120d_s_ctrl(struct v4l2_subdev *sd, struct v4l2_control *ctrl)
 
 static int siv120d_reset(struct v4l2_subdev *sd, u32 val)
 {
-	printk("siv120d: reset!\n");
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
+	v4l_info(client, "reset...\n");
 	return 0;
 }
 
 static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 {
+	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct siv120d_info *info = to_state(sd);
 
-	printk("siv120d: init!\n");
+	v4l_info(client, "init...\n");
 
 	siv120d_switch_bank(sd, BANK_0_CONTROL);
 	siv120d_write_array(sd, siv120d_default_control_regs);

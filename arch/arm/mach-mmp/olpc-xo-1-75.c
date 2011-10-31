@@ -187,6 +187,11 @@ static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x1d,
 	},
+	[1] = {
+		.type	= "lis3lv02d",
+		.addr 	= 0x19,
+	},
+
 };
 
 /*

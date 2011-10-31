@@ -32,6 +32,7 @@ struct olpc_switch_1_75 {
 	unsigned long save_lid_mfpr;
 
 	unsigned int wake_on_close;
+	unsigned int wake_on_ebook;
 
 	int ebook_state;
 	int lid_state;
@@ -84,8 +85,34 @@ static ssize_t wake_on_close_store(struct device *dev, struct device_attribute *
 	return n;
 }
 
+static ssize_t wake_on_ebook_show(struct device *dev, struct device_attribute *attr,
+		char *buf)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+
+	return sprintf(buf, "%u\n", sw->wake_on_ebook);
+}
+
+static ssize_t wake_on_ebook_store(struct device *dev, struct device_attribute *attr,
+		const char *buf, size_t n)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+	unsigned int val;
+
+	if (sscanf(buf, "%u", &val) != 1 || val > 1)
+		return -EINVAL;
+
+	sw->wake_on_ebook = !!val;
+
+	return n;
+}
+
 static struct device_attribute dev_attr_wake_on_close =
     __ATTR(wake-on-close, S_IRUGO|S_IWUSR, wake_on_close_show, wake_on_close_store);
+static struct device_attribute dev_attr_wake_on_ebook =
+    __ATTR(wake-on-ebook, S_IRUGO|S_IWUSR, wake_on_ebook_show, wake_on_ebook_store);
 
 /*
  * ebook and lid switch support
@@ -284,12 +311,19 @@ static int olpc_switch_1_75_suspend(struct device *dev)
 
 	if (device_may_wakeup(&pdev->dev)) {
 
-		sw->save_ebook_mfpr = mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_BOTH);
+		if (sw->wake_on_ebook)
+		    sw->save_ebook_mfpr =
+			mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_BOTH);
+		else
+		    sw->save_ebook_mfpr =
+			mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_NONE);
 
 		if (sw->wake_on_close)
-		    sw->save_lid_mfpr = mfp_setedge(sw->gpio_lid, MFP_SETEDGE_BOTH);
+		    sw->save_lid_mfpr =
+			mfp_setedge(sw->gpio_lid, MFP_SETEDGE_BOTH);
 		else
-		    sw->save_lid_mfpr = mfp_setedge(sw->gpio_lid, MFP_SETEDGE_RISING);
+		    sw->save_lid_mfpr =
+			mfp_setedge(sw->gpio_lid, MFP_SETEDGE_RISING);
 	}
 
 	return 0;
@@ -335,7 +369,23 @@ static int __init olpc_switch_1_75_init_module(void)
 	if (ret)
 		return ret;
 
-	return sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
+	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
+	if (ret) 
+		goto w_o_c_fail;
+
+	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
+	if (ret)
+		goto ebk_fail;
+
+	return 0;
+
+    ebk_fail:
+	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
+
+    w_o_c_fail:
+	platform_driver_unregister(&olpc_switch_1_75_driver);
+
+	return ret;
 }
 module_init(olpc_switch_1_75_init_module);
 

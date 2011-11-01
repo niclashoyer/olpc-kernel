@@ -847,8 +847,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_cmd;
 	}
 
-	olpc_ec_1_75_init_regs(ec);
-
 	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0,  "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
@@ -887,6 +885,8 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, ec);
 	device_init_wakeup(&pdev->dev, 1);
+
+	olpc_ec_1_75_init_regs(ec);
 
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
 

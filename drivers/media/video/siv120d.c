@@ -362,19 +362,22 @@ static struct regval_list siv120d_qqvga_regs[] = {
 };
 
 static struct siv120d_format_struct {
-	enum v4l2_mbus_pixelcode mbus_code;
-	enum v4l2_colorspace colorspace;
+	__u8 *desc;
+	__u32 pixelformat;
 	struct regval_list *regs;
+	int bpp;   /* Bytes per pixel */
 } siv120d_formats[] = {
 	{
-		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8_LE,
-		.colorspace	= V4L2_COLORSPACE_JPEG,
+		.desc		= "YUYV 4:2:2",
+		.pixelformat	= V4L2_PIX_FMT_YUYV,
 		.regs 		= siv120d_yuv422_regs,
+		.bpp		= 2,
 	},
 	{
-		.mbus_code	= V4L2_MBUS_FMT_RGB565_2X8_LE,
-		.colorspace	= V4L2_COLORSPACE_SRGB,
+		.desc		= "RGB 565",
+		.pixelformat	= V4L2_PIX_FMT_RGB565,
 		.regs		= siv120d_rgb565_regs,
+		.bpp		= 2,
 	},
 };
 #define N_SIV120D_FMTS ARRAY_SIZE(siv120d_formats)
@@ -1040,45 +1043,50 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 	return 0;
 }
 
-static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
-					enum v4l2_mbus_pixelcode *code)
+static int siv120d_enum_fmt(struct v4l2_subdev *sd, struct v4l2_fmtdesc *fmt)
 {
-	if(index >= N_SIV120D_FMTS)
+	struct siv120d_format_struct *ofmt;
+
+	if (fmt->index >= N_SIV120D_FMTS)
 		return -EINVAL;
 
-	*code = siv120d_formats[index].mbus_code;
+	ofmt = siv120d_formats + fmt->index;
+	fmt->flags = 0;
+	strcpy(fmt->description, ofmt->desc);
+	fmt->pixelformat = ofmt->pixelformat;
 	return 0;
 }
 
 static int siv120d_try_fmt_internal(struct v4l2_subdev *sd,
-		struct v4l2_mbus_framefmt *fmt,
+		struct v4l2_format *fmt,
 		struct siv120d_format_struct **ret_fmt,
 		struct siv120d_win_size **ret_wsize)
 {
 	int index;
 	struct siv120d_win_size *wsize;
+	struct v4l2_pix_format *pix = &fmt->fmt.pix;
 
 	for (index = 0; index < N_SIV120D_FMTS; index++)
-		if (siv120d_formats[index].mbus_code == fmt->code)
+		if (siv120d_formats[index].pixelformat == pix->pixelformat)
 			break;
 	if (index >= N_SIV120D_FMTS) {
 		/* default to first format */
 		index = 0;
-		fmt->code = siv120d_formats[0].mbus_code;
+		pix->pixelformat = siv120d_formats[0].pixelformat;
 	}
 	if (ret_fmt != NULL)
 		*ret_fmt = siv120d_formats + index;
 	/*
 	 * Fields: the OV devices claim to be progressive.
 	 */
-	fmt->field = V4L2_FIELD_NONE;
+	pix->field = V4L2_FIELD_NONE;
 	/*
 	 * Round requested image size down to the nearest
 	 * we support, but not below the smallest.
 	 */
 	for (wsize = siv120d_win_sizes; wsize < siv120d_win_sizes + N_WIN_SIZES;
 	     wsize++)
-		if (fmt->width >= wsize->width && fmt->height >= wsize->height)
+		if (pix->width >= wsize->width && pix->height >= wsize->height)
 			break;
 	if (wsize >= siv120d_win_sizes + N_WIN_SIZES)
 		wsize--;   /* Take the smallest one */
@@ -1087,20 +1095,19 @@ static int siv120d_try_fmt_internal(struct v4l2_subdev *sd,
 	/*
 	 * Note the size we'll actually handle.
 	 */
-	fmt->width = wsize->width;
-	fmt->height = wsize->height;
-	fmt->colorspace = siv120d_formats[index].colorspace;
+	pix->width = wsize->width;
+	pix->height = wsize->height;
+	pix->bytesperline = pix->width*siv120d_formats[index].bpp;
+	pix->sizeimage = pix->height*pix->bytesperline;
 	return 0;
 }
 
-static int siv120d_try_mbus_fmt(struct v4l2_subdev *sd,
-			    struct v4l2_mbus_framefmt *fmt)
+static int siv120d_try_fmt(struct v4l2_subdev *sd, struct v4l2_format *fmt)
 {
 	return siv120d_try_fmt_internal(sd, fmt, NULL, NULL);
 }
 
-static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
-			  struct v4l2_mbus_framefmt *fmt)
+static int siv120d_s_fmt(struct v4l2_subdev *sd, struct v4l2_format *fmt)
 {
 	struct siv120d_format_struct *tfmt;
 	struct siv120d_win_size *wsize;
@@ -1267,9 +1274,9 @@ static const struct v4l2_subdev_core_ops siv120d_core_ops = {
 };
 
 static const struct v4l2_subdev_video_ops siv120d_video_ops = {
-	.enum_mbus_fmt = siv120d_enum_mbus_fmt,
-	.try_mbus_fmt = siv120d_try_mbus_fmt,
-	.s_mbus_fmt = siv120d_s_mbus_fmt,
+	.enum_fmt = siv120d_enum_fmt,
+	.try_fmt = siv120d_try_fmt,
+	.s_fmt = siv120d_s_fmt,
 	.s_parm = siv120d_s_parm,
 	.g_parm = siv120d_g_parm,
 	.enum_frameintervals = siv120d_enum_frameintervals,

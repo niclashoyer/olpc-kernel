@@ -488,6 +488,7 @@ static void viacam_set_scale(struct via_camera *cam)
 static void viacam_ctlr_image(struct via_camera *cam)
 {
 	int cicreg;
+	unsigned int h_range = 0x06200120, v_range = 0x01de0000;
 
 	/*
 	 * Disable clock before messing with stuff - from the via
@@ -498,8 +499,15 @@ static void viacam_ctlr_image(struct via_camera *cam)
 	/*
 	 * Disable a bunch of stuff.
 	 */
-	viacam_write_reg(cam, VCR_HORRANGE, 0x06200120);  // via driver
-	viacam_write_reg(cam, VCR_VERTRANGE, 0x01de0000); // via driver
+	if(cam->sensor_type == V4L2_IDENT_OV7670) {
+		h_range = 0x06200120;
+		v_range = 0x01de0000;
+	} else if(cam->sensor_type == V4L2_IDENT_SIV120D) {
+		h_range = 0x06380138;
+		v_range = 0x01df0000;
+	}
+	viacam_write_reg(cam, VCR_HORRANGE, h_range);  // via driver
+	viacam_write_reg(cam, VCR_VERTRANGE, v_range); // via driver
 	viacam_set_scale(cam);
 //	viacam_write_reg(cam, VCR_VBIHOR, 0);
 //	viacam_write_reg(cam, VCR_VBIVERT, 0);

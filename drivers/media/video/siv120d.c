@@ -515,8 +515,7 @@ static int siv120d_g_chip_ident(struct v4l2_subdev *sd,
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 
-	/* TODO: add V4L2_IDENT_SIV120D to v4l2-chip-ident.h later */
-	return v4l2_chip_ident_i2c_client(client, chip, V4L2_IDENT_UNKNOWN, 0);
+	return v4l2_chip_ident_i2c_client(client, chip, V4L2_IDENT_SIV120D, 0);
 }
 
 #define SIN_STEP 5

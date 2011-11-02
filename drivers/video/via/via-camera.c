@@ -67,6 +67,7 @@ static struct via_camera {
 	struct v4l2_device v4l2_dev;
 	struct video_device vdev;
 	struct v4l2_subdev *sensor;
+	u32 sensor_type;
 	struct platform_device *platdev;
 	struct viafb_dev *viadev;
 	struct mutex lock;
@@ -235,7 +236,7 @@ static int viacam_configure_sensor(struct via_camera *cam)
 	/*
 	 * OV7670 does weird things if flip is set *before* format...
 	 */
-	if (ret == 0)
+	if (ret == 0 && cam->sensor_type == V4L2_IDENT_OV7670)
 		ret = viacam_set_flip(cam);
 	return ret;
 }
@@ -1293,6 +1294,20 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	int ret;
 	struct i2c_adapter *sensor_adapter;
 	struct viafb_dev *viadev = pdev->dev.platform_data;
+	struct i2c_board_info sensor_info[] = {
+		{
+			.type = "ov7670",
+			.addr = 0x42 >> 1,
+		},
+		{
+			.type = "siv120d",
+			.addr = 0x66 >> 1,
+		},
+	};
+	int i;
+	bool sensor_found;
+	struct v4l2_subdev *sensor;
+	struct v4l2_dbg_chip_ident chip;
 
 	/*
 	 * Note that there are actually two capture channels on
@@ -1362,9 +1377,24 @@ static __devinit int viacam_probe(struct platform_device *pdev)
 	 * is OLPC-specific.  0x42 assumption is ov7670-specific.
 	 */
 	sensor_adapter = viafb_find_i2c_adapter(VIA_PORT_31);
-	cam->sensor = v4l2_i2c_new_subdev(&cam->v4l2_dev, sensor_adapter,
-			"ov7670", "ov7670", 0x42 >> 1, NULL);
-	if (cam->sensor == NULL) {
+	sensor_found = 0;
+	for(i=0; i<ARRAY_SIZE(sensor_info); i++)
+	{
+		sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
+				sensor_adapter, sensor_info[i].type, 
+				&sensor_info[i], NULL);
+		if (sensor != NULL) {
+			sensor_found = 1;
+			cam->sensor = sensor;
+			chip.ident = V4L2_IDENT_NONE;
+			chip.match.type = V4L2_CHIP_MATCH_I2C_ADDR;
+			chip.match.addr = sensor_info[i].addr;
+			ret = sensor_call(cam, core, g_chip_ident, &chip);
+			cam->sensor_type = chip.ident;
+			break;
+		}
+	}
+	if (!sensor_found) {
 		dev_err(&pdev->dev, "Unable to find the sensor!\n");
 		ret = -ENODEV;
 		goto out_power_down;

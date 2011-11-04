@@ -111,6 +111,15 @@ ENTRY(do_lp)
 	mov	r1, #USER_SR_REQ_EXIT
 	str	r1, [r11, #USER_INITIATED_COMMAND0]
 
+	@ Issue a DLL reset request
+	ldr	r1, [r11, #SDRAM_CTRL1]
+	orr	r1, r1, #DLL_RESET
+	str	r1, [r11, #SDRAM_CTRL1]
+	@ Do this in two steps so as to not fill literal pool!
+	ldr	r1, =USER_LMR0_REQ
+	orr	r1, r1, #CHIP_SELECT_0
+	str	r1, [r11, #USER_INITIATED_COMMAND0]
+
 	@ This delay gives the DLLs in both the memory controller and the DRAM
 	@ time to recalibrate themselves.  512 memory clocks is the spec for both.
 	@ Empirically, 0x180 spins from uncached SRAM seems to be enough -

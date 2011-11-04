@@ -96,12 +96,6 @@ ENTRY(do_lp)
 @	mov	r1, #PHY_SYNC_EN
 @	str	r1, [r11, #PHY_CTRL14]
 
-	@ Maximize the DLL reset delay
-	@ XXX: this will be included in newer OFWs - remove at that point.
-	ldr	r1, [r11, #PHY_CTRL13]
-	orr	r1, r1, #DLL_RESET_TIMER(0xf)
-	str	r1, [r11, #PHY_CTRL13]
-
 	mov	r1, #PHY_DLL_RST
 	str	r1, [r11, #PHY_CTRL14]
 	mov	r1, #DLL_UPDATE_EN
@@ -111,20 +105,11 @@ ENTRY(do_lp)
 	mov	r1, #USER_SR_REQ_EXIT
 	str	r1, [r11, #USER_INITIATED_COMMAND0]
 
-	@ Issue a DLL reset request
-	ldr	r1, [r11, #SDRAM_CTRL1]
-	orr	r1, r1, #DLL_RESET
-	str	r1, [r11, #SDRAM_CTRL1]
-	@ Do this in two steps so as to not fill literal pool!
-	ldr	r1, =USER_LMR0_REQ
-	orr	r1, r1, #CHIP_SELECT_0
-	str	r1, [r11, #USER_INITIATED_COMMAND0]
-
 	@ This delay gives the DLLs in both the memory controller and the DRAM
 	@ time to recalibrate themselves.  512 memory clocks is the spec for both.
 	@ Empirically, 0x180 spins from uncached SRAM seems to be enough -
 	@ using 0x300 for safety
-	mov	r1, #0x300
+	mov	r1, #0x1000
 1:	subs	r1, r1, #1
 	bne	1b
 

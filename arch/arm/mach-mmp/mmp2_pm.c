@@ -18,6 +18,7 @@
 #include <asm/sizes.h>
 #include <asm/io.h>
 #include <asm/fncpy.h>
+#include <asm/olpc_ofw.h>
 #include <mach/sram.h>
 #include <mach/mmp2.h>
 #include <mach/regs-mpmu.h>
@@ -29,6 +30,9 @@
 #include <mach/mmp2_dvfm.h>
 
 #define DDR_MEM_CTRL_BASE       0xd0000000 /* this comes from mach/pxa168fb.h */
+
+#define WAIT while ((*(volatile unsigned long *)0xfe018014 & 0x40) == 0) {}
+#define EMIT(c) *(volatile unsigned long *)0xfe018000 = (unsigned long)(c); WAIT
 
 //#define DEBUG_MMP2_PM
 
@@ -75,9 +79,14 @@ static u32 mpmu_apcr, idle_cfg;
 static void mmp2_cpu_do_idle(void)
 {
 	__raw_writel(0x1, MMP2_ICU_PJ4_IRQ_GLOBAL_MASK);	/* 0x110 */
+//	__raw_writel(0x1, ICU_REG(0x10c));      /* MMP2_ICU_SP_IRQ_GLOBAL_MASK */
+
+//	EMIT('A');
 	jump_to_lp_sram((void *)(sram_addr + 0xc00), (void *)(sram_addr + 0xe00), va_dmcu);
+	EMIT('B');
 	__raw_writel(mpmu_apcr, MPMU_APCR);		/* 0x1000 */
 	__raw_writel(idle_cfg, APMU_IDLE_CFG);		/* 0x18 */
+	EMIT('b');
 }
 
 static void setup_wakeup_sources(void)
@@ -520,10 +529,19 @@ static void pm_mpmu_clk_enable(void)
 	__raw_writel(isccr2, MPMU_ISCCR2);
 }
 
+static void enter_ofw(void)
+{
+	const void *args[] = { };
+	void *res[] = { };
+
+	olpc_ofw("enter", args, res);
+}
+
 static int mmp2_pm_enter(suspend_state_t state)
 {
         unsigned int temp;
 
+//	enter_ofw();
         temp = __raw_readl(ICU_INT_CONF(IRQ_MMP2_PMIC_MUX));
         if (!(temp & ICU_INT_ROUTE_PJ4_IRQ)) {
                 printk("############# %s: PMIC interrupt is handling ##############\n", __func__);
@@ -583,18 +601,23 @@ pr_err("PMUA_DISPLAY1_CLK_RES_CTRL: %x\n", temp);	/* 0x1fd0286 on brownstone */
 	pm_mpmu_clk_disable();
 
         mmp2_cpu_do_idle();
+	EMIT('c');
 
 	/* enable clocks */
 	pm_mpmu_clk_enable();
+	EMIT('C');
 	pm_apmu_clk_enable();
+	EMIT('D');
 	pm_scu_clk_enable();
+	EMIT('E');
 	pm_apbc_clk_enable();
+	EMIT('F');
 	pm_twsi_clk_enable();
 
+	EMIT('G');
 	/* enable audio island */
 	temp = 0x712;
 	__raw_writel(temp, APMU_REG(0x010c));
-
 
         /*
          * mmp2_cpu_enable_l2(0);
@@ -610,6 +633,7 @@ pr_err("PMUA_DISPLAY1_CLK_RES_CTRL: %x\n", temp);	/* 0x1fd0286 on brownstone */
 	/* turn on timers & clear irq */
         __raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_IER(0));
 	__raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_ICR(0));
+	EMIT('H');
 
 	return 0;
 }

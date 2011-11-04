@@ -60,7 +60,7 @@ struct olpcif {
 	void __iomem *base;
 	struct device *dev;
 	unsigned irq;
-	unsigned long rot_mfpr, kbd_mfpr, tpad_mfpr;
+	unsigned long save_kbd_mfpr, save_tpad_mfpr, save_kpad_mfpr[8];
 };
 
 static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
@@ -230,18 +230,9 @@ static int __devexit olpc_keyboard_remove(struct platform_device *pdev)
 
 #ifdef CONFIG_PM
 
-#define ROTATE_MFPR	15
 #define KBDCLK_MFPR	71
 #define TPADCLK_MFPR	160
-#define WAK_FALL 0x20
-#define WAK_RISE 0x10
-
-static unsigned long mfpr_wake(int mfpr, int edge)
-{
-	unsigned long m = mfp_read(mfpr);
-	mfp_write(mfpr, (m & ~0x70) | edge);
-	return m;
-}
+#define KPAD_START_MFPR	15   // 9 pins, through #23
 
 static int olpc_keyboard_pm_suspend(struct device *dev)
 {
@@ -249,10 +240,12 @@ static int olpc_keyboard_pm_suspend(struct device *dev)
 	struct olpcif *if_priv = platform_get_drvdata(pdev);
 
 	if (device_may_wakeup(dev)) {
+		int i, pin;
 
-		if_priv->rot_mfpr = mfpr_wake(ROTATE_MFPR, WAK_FALL|WAK_RISE);
-		if_priv->kbd_mfpr = mfpr_wake(KBDCLK_MFPR, WAK_FALL);
-		if_priv->tpad_mfpr = mfpr_wake(TPADCLK_MFPR, WAK_FALL);
+		if_priv->save_kbd_mfpr = mfp_setedge(KBDCLK_MFPR, MFP_SETEDGE_FALLING);
+		if_priv->save_tpad_mfpr = mfp_setedge(TPADCLK_MFPR, MFP_SETEDGE_FALLING);
+		for (i = 0, pin = KPAD_START_MFPR; i < 8; i++, pin++)
+		    if_priv->save_kpad_mfpr[i] = mfp_setedge(pin, MFP_SETEDGE_FALLING);
 	}
 
 	return 0;
@@ -264,9 +257,12 @@ static int olpc_keyboard_pm_resume(struct device *dev)
 	struct olpcif *if_priv = platform_get_drvdata(pdev);
 
 	if (device_may_wakeup(dev)) {
-		mfp_write(ROTATE_MFPR, if_priv->rot_mfpr);
-		mfp_write(KBDCLK_MFPR, if_priv->kbd_mfpr);
-		mfp_write(TPADCLK_MFPR, if_priv->tpad_mfpr);
+		int i, pin;
+
+		mfp_write(KBDCLK_MFPR, if_priv->save_kbd_mfpr);
+		mfp_write(TPADCLK_MFPR, if_priv->save_tpad_mfpr);
+		for (i = 0, pin = KPAD_START_MFPR; i < 8; i++, pin++)
+		    mfp_write(pin, if_priv->save_kpad_mfpr[i]);
 	}
 
 	return 0;

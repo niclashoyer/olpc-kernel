@@ -28,6 +28,9 @@
 #include <linux/libps2.h>
 #include <linux/mutex.h>
 #include <linux/dmi.h>
+#ifdef CONFIG_OLPC
+#include <mach/olpc-xo-1-75.h>
+#endif
 
 #define DRIVER_DESC	"AT and PS/2 keyboard driver"
 
@@ -535,6 +538,10 @@ static int atkbd_set_repeat_rate(struct atkbd *atkbd)
 	struct input_dev *dev = atkbd->dev;
 	unsigned char param;
 	int i = 0, j = 0;
+#ifdef CONFIG_OLPC
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
 
 	while (i < ARRAY_SIZE(period) - 1 && period[i] < dev->rep[REP_PERIOD])
 		i++;
@@ -552,6 +559,10 @@ static int atkbd_set_leds(struct atkbd *atkbd)
 {
 	struct input_dev *dev = atkbd->dev;
 	unsigned char param[2];
+#ifdef CONFIG_OLPC
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
 
 	param[0] = (test_bit(LED_SCROLLL, dev->led) ? 1 : 0)
 		 | (test_bit(LED_NUML,    dev->led) ? 2 : 0)
@@ -805,6 +816,11 @@ static int atkbd_reset_state(struct atkbd *atkbd)
 {
         struct ps2dev *ps2dev = &atkbd->ps2dev;
 	unsigned char param[1];
+
+#ifdef CONFIG_OLPC
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
 
 /*
  * Set the LEDs to a predefined state (all off).

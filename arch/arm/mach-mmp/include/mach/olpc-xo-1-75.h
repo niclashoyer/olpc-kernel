@@ -7,11 +7,35 @@ struct olpc_platform_t {
 	int ecver;
 };
 
-extern struct olpc_platform_t olpc_platform_info;
-
 #define OLPC_F_PRESENT		0x01
 #define OLPC_F_DCON		0x02
 #define OLPC_F_NO_DCON_RAM	0x04
+
+/*
+ * for XO-1, the revision in hex is equivalent to the common name
+ * for the revision -- i.e. board B3 has revision 0xb3.  with the
+ * introduction of XO 1.5 boards, the EC will no longer increment
+ * the first nibble of the ID, since otherwise we'll run out of
+ * namespace too soon.  so we'll start mapping with macros from
+ * 0xd0 onwards.
+ */
+#define BOARD_XO_1_B1	0xb1
+#define BOARD_XO_1_B2	0xb2
+#define BOARD_XO_1_B3	0xb3
+#define BOARD_XO_1_C1	0xc1
+#define BOARD_XO_1_C2	0xc2
+
+#define BOARD_XO_1_5_Ax	0xd0   // A0 and A1 boards have the same ID
+#define BOARD_XO_1_5_B1	0xd1
+#define BOARD_XO_1_5_B2	0xd1   // B2 are also 0xd1.  all B1 were destroyed.
+#define BOARD_XO_1_5_B3	0xd2
+#define BOARD_XO_1_5_C1	0xd3   // initial factory build (12/2009)
+#define BOARD_XO_1_5_C2	0xd4   // ramp production (2/2010)
+
+// FIXME -- add 1.75 board ids, and move all of this platform
+// stuff to a proper home.
+
+extern struct olpc_platform_t olpc_platform_info;
 
 /*
  * OLPC board IDs contain the major build number within the mask 0xfff0,

@@ -37,6 +37,10 @@
 #include <linux/workqueue.h>
 #include <linux/mutex.h>
 
+#ifdef CONFIG_OLPC
+#include <mach/olpc-xo-1-75.h>
+#endif
+
 MODULE_AUTHOR("Vojtech Pavlik <vojtech@ucw.cz>");
 MODULE_DESCRIPTION("Serio abstraction core");
 MODULE_LICENSE("GPL");
@@ -935,6 +939,11 @@ static int serio_suspend(struct device *dev)
 {
 	struct serio *serio = to_serio_port(dev);
 
+#ifdef CONFIG_OLPC
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
+
 	serio_cleanup(serio);
 
 	return 0;
@@ -943,6 +952,11 @@ static int serio_suspend(struct device *dev)
 static int serio_resume(struct device *dev)
 {
 	struct serio *serio = to_serio_port(dev);
+
+#ifdef CONFIG_OLPC
+	if (olpc_board_at_least(olpc_board_pre(BOARD_XO_1_B3)))
+		return 0;
+#endif
 
 	/*
 	 * Driver reconnect can take a while, so better let kseriod

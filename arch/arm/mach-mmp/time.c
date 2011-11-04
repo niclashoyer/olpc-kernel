@@ -201,6 +201,9 @@ static void __init timer_config(void)
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(1));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(1));
 
+	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(2));  /* clear status */
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(2));
+
 	/* enable timer 1 counter */
 	__raw_writel(0x2, TIMERS_VIRT_BASE + TMR_CER);
 }

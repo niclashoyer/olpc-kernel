@@ -267,6 +267,14 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			input_sync(ec->pwrbtn);
 			input_report_key(ec->pwrbtn, KEY_POWER, 0);
 			input_sync(ec->pwrbtn);
+
+		case EVENT_POWER_PRESS_WAKE:
+			// this is a bit of a hack.  this causes
+			// power/wakeup_count for the olpc-ec driver
+			// to increment _only_ for power button wakeups.
+			// other events (battery/ac) will cause wakeups
+			// but won't be counted.
+			pm_wakeup_event(ec->pwrbtn->dev.parent, 1000);
 		    	break;
 		}
 		break;
@@ -847,7 +855,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_cmd;
 	}
 
-	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0,  "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;

@@ -395,7 +395,7 @@ CONFIG_PHYSICAL_START=0x400000
 CONFIG_PHYSICAL_ALIGN=0x100000
 # CONFIG_COMPAT_VDSO is not set
 CONFIG_CMDLINE_BOOL=y
-CONFIG_CMDLINE="console=ttyS0,115200 console=tty0 fbcon=font:SUN12x22 video=viafb:viafb_mode=1200x900,viafb_bpp=24,viafb_active_dev=LCD,viafb_lcd_panel_id=23 no_console_suspend reboot=acpi selinux=0"
+CONFIG_CMDLINE="console=ttyS0,115200 console=tty0 fbcon=font:SUN12x22 no_console_suspend selinux=0"
 # CONFIG_CMDLINE_OVERRIDE is not set
 
 #

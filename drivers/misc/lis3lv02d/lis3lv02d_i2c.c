@@ -83,7 +83,7 @@ static int lis3_i2c_init(struct lis3lv02d *lis3)
 		lis3_reg_ctrl(lis3, LIS3_REG_ON);
 
 	lis3->read(lis3, WHO_AM_I, &reg);
-	if (reg != lis3->whoami)
+	if ((lis3->whoami != WAI_16B) && (reg != lis3->whoami))
 		printk(KERN_ERR "lis3: power on failure\n");
 
 	/* power up the device */
@@ -156,16 +156,18 @@ static int __devinit lis3lv02d_i2c_probe(struct i2c_client *client,
 	if (lis3_dev.reg_ctrl)
 		lis3_reg_ctrl(&lis3_dev, LIS3_REG_ON);
 
+	if (client->addr == LIS3DHTR_I2C_ADDR) {
+		lis3_dev.whoami = WAI_16B;
+		lis3_dev.blkread = lis3_i2c_blockread;
+	}
+
 	ret = lis3lv02d_init_device(&lis3_dev);
 
 	if (lis3_dev.reg_ctrl)
 		lis3_reg_ctrl(&lis3_dev, LIS3_REG_OFF);
 
-	if (ret == 0) {
-		if (client->addr == LIS3DHTR_I2C_ADDR)
-			lis3_dev.whoami = WAI_16B;
-		return 0;
-	}
+	if (ret == 0)
+		return ret;
 fail:
 	if (pdata && pdata->release_resources)
 		pdata->release_resources();

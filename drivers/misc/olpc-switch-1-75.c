@@ -39,6 +39,8 @@ struct olpc_switch_1_75 {
 
 	struct input_dev *lid_dev;
 	struct input_dev *ebook_dev;
+
+	struct platform_device *pdev;
 };
 
 
@@ -125,6 +127,7 @@ static irqreturn_t olpc_switch_1_75_ebook_irq(int irq, void *dev_id)
 	sw->ebook_state = gpio_get_value(sw->gpio_ebook);
 	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !sw->ebook_state);
 	input_sync(sw->ebook_dev);
+	pm_wakeup_event(&sw->pdev->dev, 1000);
 
 	return IRQ_HANDLED;
 }
@@ -137,6 +140,7 @@ static irqreturn_t olpc_switch_1_75_lid_irq(int irq, void *dev_id)
 	sw->lid_state = gpio_get_value(sw->gpio_lid);
 	input_report_switch(sw->lid_dev, SW_LID, !sw->lid_state);
 	input_sync(sw->lid_dev);
+	pm_wakeup_event(&sw->pdev->dev, 1000);
 
 	return IRQ_HANDLED;
 }
@@ -168,7 +172,7 @@ static int alloc_inputdevs(struct olpc_switch_1_75 *sw)
 
 	ret = input_register_device(sw->lid_dev);
 	if (ret) {
-		printk(KERN_ERR "olpc-pm:  failed to register lid input device: %d\n", ret);
+		printk(KERN_ERR "olpc-switch:  failed to register lid input device: %d\n", ret);
 		goto err;
 	}
 
@@ -183,7 +187,7 @@ static int alloc_inputdevs(struct olpc_switch_1_75 *sw)
 
 	ret = input_register_device(sw->ebook_dev);
 	if (ret) {
-		printk(KERN_ERR "olpc-pm:  failed to register ebook input device: %d\n", ret);
+		printk(KERN_ERR "olpc-switch:  failed to register ebook input device: %d\n", ret);
 		goto err;
 	}
 
@@ -263,6 +267,7 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 		goto out_irq_ebook;
 	}
 
+	sw->pdev = pdev;
 	platform_set_drvdata(pdev, sw);
 
 	device_init_wakeup(&pdev->dev, 1);

@@ -63,6 +63,11 @@ jump_to_lp_sram:
 	ldr	r0, [r12]
 	ldr	r1, [r11, #0x110]
 
+@	mov	r9, #0xfe000000
+@	orr	r9, r9, #0x19000	@ GPIO 3
+@	mov	r1, #0x8		@ GPIO 3
+@	str	r1, [r9, #0x18]		@ Set
+
 	@ jump into do_lp
 	mov	lr, pc
 	mov	pc, r12
@@ -105,11 +110,13 @@ ENTRY(do_lp)
 	mov	r1, #USER_SR_REQ_EXIT
 	str	r1, [r11, #USER_INITIATED_COMMAND0]
 
+@	mov	r1, #0x8	@ GPIO 3
+@	str	r1, [r9, #0x24]	@ Clr
+
 	@ This delay gives the DLLs in both the memory controller and the DRAM
 	@ time to recalibrate themselves.  512 memory clocks is the spec for both.
-	@ Empirically, 0x180 spins from uncached SRAM seems to be enough -
-	@ using 0x300 for safety
-	mov	r1, #0x1000
+	@ The value below was determined empirically, by repeated suspend/resume.
+	mov	r1, #0x3000
 1:	subs	r1, r1, #1
 	bne	1b
 

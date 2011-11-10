@@ -144,6 +144,8 @@ static irqreturn_t mmp_rtc_interrupt(int irq, void *dev_id)
 
 	spin_unlock(&mmp_rtc_lock);
 
+	pm_wakeup_event(&pdev->dev, 1000);
+
 	return IRQ_HANDLED;
 }
 

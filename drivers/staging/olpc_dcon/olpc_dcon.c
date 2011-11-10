@@ -753,15 +753,10 @@ static int dcon_suspend(struct i2c_client *client, pm_message_t state)
 {
 	struct dcon_priv *dcon = i2c_get_clientdata(client);
 
-	/* for 1.75 power draw tests... sleep dcon during suspend */
-	dcon_sleep(dcon, true);
-
-#if 0
 	if (!dcon->asleep) {
 		/* Set up the DCON to have the source */
 		dcon_set_source_sync(dcon, DCON_SOURCE_DCON);
 	}
-#endif
 
 	return 0;
 }
@@ -770,15 +765,10 @@ static int dcon_resume(struct i2c_client *client)
 {
 	struct dcon_priv *dcon = i2c_get_clientdata(client);
 
-	/* for 1.75 power draw tests... sleep dcon during suspend */
-	dcon_sleep(dcon, false);
-
-#if 0
 	if (!dcon->asleep) {
 		dcon_bus_stabilize(dcon, 0);
 		dcon_set_source(dcon, DCON_SOURCE_CPU);
 	}
-#endif
 
 	return 0;
 }

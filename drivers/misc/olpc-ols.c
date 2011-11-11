@@ -10,32 +10,199 @@
  *  (at your option) any later version.
  */
 
+/*
+ * The "level" sysfs node reports the current OLS reading.  This is a raw
+ * value, representing a decay time in milliseconds of charge applied to a
+ * reverse-biased light-emitting diode.  Bright light causes short values,
+ * darkness long values.
+ *
+ * The "low_lim" and "high_lim" values control the operation of the input
+ * device.  The device implements a virtual switch, whcih turns "on" when
+ * the low_lim threshold is crossed, and "off" when crossing the high_lim
+ * threshold.  If either threshold is zero, no input events are sent.
+ *
+ * "ceiling" limits the maximum value which will be recorded by the EC. 
+ * The maximum value will be the larger of "ceiling" and "high_lim". 
+ * Normally "ceiling" will be kept small, since the notification device is
+ * the primary driver access, and values larger than "high_lim" aren't
+ * useful in that case.  But if a bigger range of values is desired in
+ * "level", "ceiling" can be raised.
+ *
+ * (It's desireable to keep the time spent recording the decay time to a
+ * minimum, not only to decrease latency, because the OLS diode is adjacent
+ * to the storage LED, which has to be disabled for the duration of the
+ * measurement.)
+ */
+
 #include <linux/module.h>
 #include <linux/init.h>
 #include <linux/slab.h>
 #include <linux/mutex.h>
 #include <linux/delay.h>
 #include <linux/platform_device.h>
+#include <linux/input.h>
 #include <mach/olpc-xo-1-75.h>
+
+#define SW_OLS_BRIGHT SW_CAMERA_LENS_COVER	
+
+void olpc_register_ols_callback(void (*f)(unsigned int));
+void olpc_deregister_ols_callback(void);
 
 typedef __le16 ecword_t;
 #define ecword_to_cpu(w) le16_to_cpu(w)
 
-static int olpc_ols_get_power_state(struct device *dev,
+struct olpc_ols {
+	struct input_dev *ols_notify;
+	int low_lim;
+	int high_lim;
+	int ceiling;
+};
+
+static struct olpc_ols *ols;
+
+static int olpc_ols_show_level(struct device *dev,
 				    struct device_attribute *attr, char *buf)
 {
 	uint16_t level = 0;
-	olpc_ec_cmd(CMD_READ_OLS, NULL, 0, (void *)&level, 2);
-	return (sprintf(buf, "%d", level));
+	int ret;
+
+	ret = olpc_ec_cmd(CMD_READ_OLS, NULL, 0, (void *)&level, 2);
+
+	return sprintf(buf, "%d\n", level);
 }
 
-static DEVICE_ATTR(power_state, S_IRUGO,
-		   olpc_ols_get_power_state, NULL);
+
+static void olpc_ols_set_limits(void)
+{
+	int ret;
+	unsigned char args[4];
+	args[0] = ols->low_lim & 0xff;
+	args[1] = (ols->low_lim >> 8) & 0xff;
+	args[2] = ols->high_lim & 0xff;
+	args[3] = (ols->high_lim >> 8) & 0xff;
+	ret = olpc_ec_cmd(CMD_OLS_SET_LIMITS, args, 4, NULL, 0);
+	if (ret) {
+		ols->low_lim = ols->high_lim = 0;
+	}
+}
+
+static void olpc_ols_get_limits(void)
+{
+	int ret;
+	unsigned char args[4];
+	if (ols->high_lim == -1 || ols->low_lim == -1) {
+		ret = olpc_ec_cmd(CMD_OLS_GET_LIMITS, NULL, 0, args, 4);
+		if (ret) {
+			ols->low_lim = 0;
+			ols->high_lim = 0;
+			return;
+		}
+		ols->low_lim = (args[1] << 8) | args[0];
+		ols->high_lim = (args[3] << 8) | args[2];
+	}
+}
+
+static int olpc_ols_show_low_lim(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	olpc_ols_get_limits();
+	return sprintf(buf, "%d\n", ols->low_lim);
+}
+
+static ssize_t olpc_ols_store_low_lim(struct device *dev,
+		 struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned int tmp;
+	if (sscanf(buf, "%u", &tmp) != 1)
+		return -EINVAL;
+
+	olpc_ols_get_limits();
+	ols->low_lim = tmp;
+	olpc_ols_set_limits();
+
+	return count;
+}
+
+static int olpc_ols_show_high_lim(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	olpc_ols_get_limits();
+	return sprintf(buf, "%d\n", ols->high_lim);
+}
+
+static ssize_t olpc_ols_store_high_lim(struct device *dev,
+		 struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned int tmp;
+	if (sscanf(buf, "%u", &tmp) != 1)
+		return -EINVAL;
+
+	olpc_ols_get_limits();
+	ols->high_lim = tmp;
+	olpc_ols_set_limits();
+
+	return count;
+}
+
+static int olpc_ols_show_ceiling(struct device *dev,
+				    struct device_attribute *attr, char *buf)
+{
+	int ret;
+	unsigned char args[2];
+	if (ols->ceiling == -1) {
+		ret = olpc_ec_cmd(CMD_OLS_GET_CEILING, NULL, 0, args, 2);
+		if (ret)
+			ols->ceiling = 0;
+		else
+			ols->ceiling = (args[1] << 8) | args[0];
+	}
+	return sprintf(buf, "%d\n", ols->ceiling);
+}
+
+static ssize_t olpc_ols_store_ceiling(struct device *dev,
+		 struct device_attribute *attr, const char *buf, size_t count)
+{
+	int ret;
+	unsigned char args[4];
+	unsigned int tmp;
+
+	if (sscanf(buf, "%u", &tmp) != 1)
+		return -EINVAL;
+
+	ols->ceiling = tmp;
+	args[0] = ols->ceiling & 0xff;
+	args[1] = (ols->ceiling >> 8) & 0xff;
+	ret = olpc_ec_cmd(CMD_OLS_SET_CEILING, args, 2, NULL, 0);
+	if (ret)
+		ols->ceiling = 0;
+
+	return count;
+}
+
+/* note: name-change transition.  power_state will go away soon. */
+static DEVICE_ATTR(power_state, 0444,
+		olpc_ols_show_level, NULL);
+static DEVICE_ATTR(level, 0444,
+		olpc_ols_show_level, NULL);
+static DEVICE_ATTR(high_lim, 0644,
+		olpc_ols_show_high_lim, olpc_ols_store_high_lim);
+static DEVICE_ATTR(low_lim, 0644,
+		olpc_ols_show_low_lim, olpc_ols_store_low_lim);
+static DEVICE_ATTR(ceiling, 0644,
+		olpc_ols_show_ceiling, olpc_ols_store_ceiling);
+
+static const struct attribute *olpc_ols_attrs[] = {
+	&dev_attr_power_state.attr,
+	&dev_attr_level.attr,
+	&dev_attr_low_lim.attr,
+	&dev_attr_high_lim.attr,
+	&dev_attr_ceiling.attr,
+	NULL,
+};
 
 static int __devexit olpc_ols_remove(struct platform_device *pdev)
 {
-	sysfs_remove_file(&pdev->dev.kobj,
-				&dev_attr_power_state.attr);
+	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
 	return 0;
 }
 
@@ -47,24 +214,80 @@ static struct platform_driver olpc_ols_driver = {
 	.remove	= __devexit_p(olpc_ols_remove),
 };
 
+static void olpc_ols_notify(unsigned int is_low)
+{
+	input_report_switch(ols->ols_notify, SW_OLS_BRIGHT, is_low);
+	input_sync(ols->ols_notify);
+}
+
 static int __init olpc_ols_init(void)
 {
 	struct platform_device *pdev;
+	int ret;
+
+	ols = kzalloc(sizeof(*ols), GFP_KERNEL);
+	if (ols == NULL) {
+		return -ENOMEM;
+	}
+
+	ols->high_lim = -1;
+	ols->low_lim = -1;
+	ols->ceiling = -1;
 
 	pdev = platform_device_register_simple("olpc-ols", 0, NULL, 0);
 	if (pdev == NULL)
 		return -ENODEV;
-	else
-		return(sysfs_create_file(&pdev->dev.kobj, 
-					 &dev_attr_power_state.attr));
+
+	ret = sysfs_create_files(&pdev->dev.kobj, olpc_ols_attrs);
+	if (ret)
+		goto out1;
+
+	/* set up ols notification input device */
+	ols->ols_notify = input_allocate_device();
+	if (!ols->ols_notify) {
+		ret = -ENOMEM;
+		goto out2;
+	}
+
+	ols->ols_notify->name       = "OLPC OLS notify";
+	ols->ols_notify->dev.parent = &pdev->dev;
+
+	set_bit(EV_SW, ols->ols_notify->evbit);
+	set_bit(SW_OLS_BRIGHT, ols->ols_notify->swbit);
+
+	ret = input_register_device(ols->ols_notify);
+	if (ret) {
+		printk(KERN_ERR "olpc-ols: failed to register notify input device: %d\n", ret);
+		goto out3;
+	}
+
+	olpc_register_ols_callback(olpc_ols_notify);
+
+	return 0;
+
+    out3:
+	input_free_device(ols->ols_notify);
+    out2:
+	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
+    out1:
+	olpc_deregister_ols_callback();
+	platform_driver_unregister(&olpc_ols_driver);
+	return ret;
 
 }
 static void __exit olpc_ols_exit(void)
 {
+	input_free_device(ols->ols_notify);
+	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_high.attr);
+	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_low.attr);
+	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_level.attr);
+	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_power_state.attr);
+	olpc_deregister_ols_callback();
 	platform_driver_unregister(&olpc_ols_driver);
 }
 
 MODULE_AUTHOR("Saadia Baloch <saadia@laptop.org>");
+MODULE_AUTHOR("Paul Fox <pgf@laptop.org>");
 MODULE_DESCRIPTION("OLPC EC outdoor light sensor driver");
 MODULE_LICENSE("GPL v2");
 MODULE_VERSION("1.0");

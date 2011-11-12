@@ -603,6 +603,9 @@ static int __devinit pxa168fb_init_mode(struct fb_info *info,
 	total_h = var->yres + var->upper_margin + var->lower_margin +
 		  var->vsync_len;
 
+	if (m->refresh)
+		refresh = m->refresh;
+
 	div_result = 1000000000000ll;
 	do_div(div_result, total_w * total_h * refresh);
 	var->pixclock = (u32)div_result;

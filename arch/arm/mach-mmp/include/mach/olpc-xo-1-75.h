@@ -186,6 +186,11 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_TOUCHPAD_CMD                 0x63  // in: u8, out: ? 
 #define CMD_GET_FW_HASH                  0x64  // out: u8 * 16 
 #define CMD_SUSPEND_HINT                 0x65  // in: u8
+#define CMD_ENABLE_WAKE_AUTORESET        0x68  // in: u8
+#define CMD_OLS_SET_LIMITS               0x69  // in: u16, u16
+#define CMD_OLS_GET_LIMITS               0x6a  // out: u16, u16
+#define CMD_OLS_SET_CEILING              0x6b  // in: u16
+#define CMD_OLS_GET_CEILING              0x6c  // out: u16
 
 
 /*
@@ -206,6 +211,8 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EVENT_POWER_PRESSED        6    // power button was pressed 
 #define EVENT_POWER_PRESS_WAKE     7    // power button pressed during sleep
 #define EVENT_TIMED_HOST_WAKE      8    // Host wake timer
+#define EVENT_OLS_HIGH_LIMIT       9    // OLS crossed dark threshold
+#define EVENT_OLS_LOW_LIMIT       10    // OLS crossed light threshold
 
 #define MMP2_GPU_PHYS_BASE		0xd420d000
 #define GCCLK_FREQ  315*1000*1000

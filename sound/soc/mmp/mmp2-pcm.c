@@ -130,7 +130,7 @@ static const struct snd_pcm_hardware mmp2_pcm_hardware = {
 
 	.buffer_bytes_max	= SUBSTREAM_AUDIO_BYTES,
 	.period_bytes_min	= 4,
-	.period_bytes_max	= SUBSTREAM_AUDIO_BYTES,
+	.period_bytes_max	= SUBSTREAM_AUDIO_BYTES/2,
 	.periods_min		= 1,
 	.periods_max		= SUBSTREAM_DESC_BYTES /
 					sizeof(struct mmp2_adma_desc),

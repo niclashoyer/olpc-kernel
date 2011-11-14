@@ -110,6 +110,8 @@ struct olpc_ec_1_75 {
 	 */
 	struct work_struct battery_status_changed_work;
 	struct work_struct ac_status_changed_work;
+	struct work_struct ols_report_low;
+	struct work_struct ols_report_high;
 
 	/*
 	 * Power button.
@@ -128,6 +130,47 @@ struct olpc_ec_1_75 {
 	struct olpc_ec_1_75_debugfs *ecd;
 };
 
+static void (*ols_callback)(unsigned int);
+static DEFINE_SPINLOCK(ols_callback_lock);
+
+static void invoke_ols_callback(unsigned int is_low)
+{
+	void (*cbk)(unsigned int);
+	
+	spin_lock(&ols_callback_lock);
+	cbk = ols_callback;
+	spin_unlock(&ols_callback_lock);
+
+	if (cbk)
+		cbk(is_low);
+}
+
+static void ols_report_low(struct work_struct *work)
+{
+	invoke_ols_callback(1);
+}
+
+static void ols_report_high(struct work_struct *work)
+{
+	invoke_ols_callback(0);
+}
+
+
+void olpc_register_ols_callback(void (*f)(unsigned int))
+{
+	spin_lock(&ols_callback_lock);
+	ols_callback = f;
+	spin_unlock(&ols_callback_lock);
+}
+EXPORT_SYMBOL_GPL(olpc_register_ols_callback);
+
+void olpc_deregister_ols_callback(void)
+{
+	spin_lock(&ols_callback_lock);
+	ols_callback = NULL;
+	spin_unlock(&ols_callback_lock);
+}
+EXPORT_SYMBOL_GPL(olpc_deregister_ols_callback);
 
 /*
  * Must not be run from IRQ context, because power_supply_get_by_name
@@ -260,6 +303,14 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		case EVENT_AC_CHANGE:
 			schedule_work(&ec->ac_status_changed_work);
+			break;
+
+		case EVENT_OLS_LOW_LIMIT:
+			schedule_work(&ec->ols_report_low);
+			break;
+
+		case EVENT_OLS_HIGH_LIMIT:
+			schedule_work(&ec->ols_report_high);
 			break;
 
 		case EVENT_POWER_PRESSED:
@@ -635,7 +686,7 @@ struct debugfs_blob_wrapper ec_debugfs_help = {
 	sizeof(ec_debugfs_help_text)
 };
 
-void setup_debugfs(struct olpc_ec_1_75 *ec)
+static void setup_debugfs(struct olpc_ec_1_75 *ec)
 {
 
 	struct olpc_ec_1_75_debugfs *ecd;
@@ -659,7 +710,7 @@ void setup_debugfs(struct olpc_ec_1_75 *ec)
 
 }
 
-void cleanup_debugfs(struct olpc_ec_1_75_debugfs *ecd)
+static void cleanup_debugfs(struct olpc_ec_1_75_debugfs *ecd)
 {
 	if (ecd->ec_debugfs_dir)
 		debugfs_remove_recursive(ecd->ec_debugfs_dir);
@@ -890,6 +941,8 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	INIT_WORK(&ec->battery_status_changed_work, battery_status_changed);
 	INIT_WORK(&ec->ac_status_changed_work, ac_status_changed);
+	INIT_WORK(&ec->ols_report_low, ols_report_low);
+	INIT_WORK(&ec->ols_report_high, ols_report_high);
 
 	platform_set_drvdata(pdev, ec);
 	device_init_wakeup(&pdev->dev, 1);

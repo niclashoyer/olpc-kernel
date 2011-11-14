@@ -56,10 +56,6 @@ jump_to_lp_sram:
 	@ TODO: stack is unused, can nuke this arg later
 	mov	sp, r1		@ r1 = stack
 
-	@ force various translations into the TLB
-	ldr	r0, [r12]
-	ldr	r1, [r11, #0x110]
-
 	@ jump into do_lp
 	mov	lr, pc
 	mov	pc, r12
@@ -70,6 +66,19 @@ jump_to_lp_sram:
 
 	.align  3
 ENTRY(do_lp)
+	@ Flush the TLB, ensure that there are no outstanding requests
+	mov	r0, #0
+	mcr	p15, 0, r0, c7, c10, 4		@ drain write buffer
+	mcr	p15, 0, r0, c7, c10, 5		@ flush D&I TLB
+	mcr	p15, 0, r0, c8, c7, 0
+	mcr	p15, 0, r0, c8, c5, 0
+	mcr	p15, 0, r0, c8, c6, 0
+
+	@ force needed translations into the TLB
+	ldr	r1, [r11]
+	dsb
+	@ TLB should now be in a known state
+
 	mov	r1, #BLOCK_ALL_DATA_REQUESTS
 	str	r1, [r11, #SDRAM_CTRL14]
 
@@ -83,15 +92,9 @@ ENTRY(do_lp)
 			PHY_ADCM_ZPDRV_4_5 | PHY_ADCM_ZPDRV_6)
 	str	r1, [r11, #PHY_CTRL8]
 
-	dsb				@ data synchronization barrier
 	wfi				@ wait for interrupt
 
 	str	r3, [r11, #PHY_CTRL8]
-
-@ The most recent init sequence that the memory controller designers gave us
-@ omits PHY_SYNC_EN
-@	mov	r1, #PHY_SYNC_EN
-@	str	r1, [r11, #PHY_CTRL14]
 
 	mov	r1, #PHY_DLL_RST
 	str	r1, [r11, #PHY_CTRL14]

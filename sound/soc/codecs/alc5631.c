@@ -323,6 +323,7 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	/* SPK Ratio Gain Control */
 	SOC_ENUM("SPK Ratio Control", rt5631_spk_ratio_enum),
 };
+
 #ifdef PLL
 static int check_sysclk1_source(struct snd_soc_dapm_widget *source,
 			 struct snd_soc_dapm_widget *sink)
@@ -1410,7 +1411,6 @@ struct coeff_clk_div coeff_div[] = {
 	{22579200,  22050 * 32,  22050,  0x5000},
 	{22579200,  22050 * 64,  22050,  0x4000},
 };
-#ifdef PLL
 static int get_coeff(int mclk, int rate, int timesofbclk)
 {
 	int i;
@@ -1422,7 +1422,6 @@ static int get_coeff(int mclk, int rate, int timesofbclk)
 	}
 	return -EINVAL;
 }
-#endif
 
 static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 		struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
@@ -1431,22 +1430,18 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 	struct snd_soc_codec *codec = rtd->codec;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 	int timesofbclk = 32;
-#ifdef PLL	
 	int coeff;
-#endif
 	unsigned int iface = 0;
 
 	dev_dbg(codec->dev, "enter %s\n", __func__);
 
 	rt5631->rx_rate = params_rate(params);
 	rt5631->bclk_rate = rt5631->rx_rate * timesofbclk;
-#ifdef PLL
 	coeff = get_coeff(rt5631->sysclk, rt5631->rx_rate, timesofbclk);
 	if (coeff < 0) {
 		dev_err(codec->dev, "Fail to get coeff\n");
 		return -EINVAL;
 	}
-#endif
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_S16_LE:
 		break;
@@ -1465,10 +1460,8 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 	snd_soc_update_bits(codec, RT5631_SDP_CTRL,
 		RT5631_SDP_I2S_DL_MASK, iface);
-#ifdef PLL
 	snd_soc_write(codec, RT5631_STEREO_AD_DA_CLK_CTRL,
 				coeff_div[coeff].reg_val);
-#endif
 
 	return 0;
 }
@@ -1539,7 +1532,6 @@ static int rt5631_hifi_codec_set_dai_fmt(struct snd_soc_dai *codec_dai,
 static int rt5631_hifi_codec_set_dai_sysclk(struct snd_soc_dai *codec_dai,
 				int clk_id, unsigned int freq, int dir)
 {
-#ifdef PLL
 	struct snd_soc_codec *codec = codec_dai->codec;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
@@ -1551,9 +1543,6 @@ static int rt5631_hifi_codec_set_dai_sysclk(struct snd_soc_dai *codec_dai,
 	}
 
 	return -EINVAL;
-#else
-	return 0;
-#endif
 }
 #ifdef PLL
 static int rt5631_codec_set_dai_pll(struct snd_soc_dai *codec_dai, int pll_id,
@@ -1828,7 +1817,6 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 			.stream_name = "HIFI Playback",
 			.channels_min = 1,
 			.channels_max = 2,
-			
 			.rate_min	= 16000,
 			.rate_max	= 192000,
 			.rates		= SNDRV_PCM_RATE_8000_192000,

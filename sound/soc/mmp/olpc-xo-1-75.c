@@ -37,10 +37,8 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_soc_dai *codec_dai = rtd->codec_dai;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
 	unsigned int clk = 0;
-	int bfs, rfs, ret;
-#ifdef PLL
-	u32 pll_out, psr, pll_in;
-#endif
+	int bfs, rfs = 256, ret;
+	u32 pll_out;
 
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_U8:
@@ -63,13 +61,13 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	case 96000:
 		clk = 12288000;
 		rfs = 256;
-	  break;
+		break;
 	case 22050:
 	case 44100:
 	case 88200:
 		clk = 11289600;
 		rfs = 256;
-	  break;
+		break;
 	case 64000:
 		clk = 12288000;
 		rfs = 384;
@@ -77,55 +75,83 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	case 11025:
 		clk = 11289600;
 		rfs = 512;
-	  break;
+		break;
 	}
-#ifdef PLL
+
 	pll_out = params_rate(params) * rfs;
-#endif
+
 	/* Set the Codec DAI configuration */
 	ret = snd_soc_dai_set_fmt(codec_dai, SND_SOC_DAIFMT_I2S
-					 | SND_SOC_DAIFMT_NB_NF
-					 | SND_SOC_DAIFMT_CBS_CFS);
+				  | SND_SOC_DAIFMT_NB_NF
+				  | SND_SOC_DAIFMT_CBS_CFS);
 	if (ret < 0) return ret;
 
 	/* Set the AP DAI configuration */
 	ret = snd_soc_dai_set_fmt(cpu_dai, SND_SOC_DAIFMT_I2S
-					 | SND_SOC_DAIFMT_NB_NF
-					 | SND_SOC_DAIFMT_CBS_CFS);
+				  | SND_SOC_DAIFMT_NB_NF
+				  | SND_SOC_DAIFMT_CBS_CFS);
 	if (ret < 0) return ret;
-#ifdef PLL
-	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out,
-			SND_SOC_CLOCK_OUT);
 
+	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out,
+				     SND_SOC_CLOCK_OUT);
 	if (ret < 0) {
 		pr_err("codec_dai sysclk err!\n");
 		return ret;
 	}
-#else
+
 	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
-		SND_SOC_CLOCK_OUT);
+				     SND_SOC_CLOCK_OUT);
 	if (ret < 0)
 		return ret;
-#endif
+
 	return 0;
 }
+
+static const struct snd_soc_dapm_widget olpc_xo_1_75_dapm_widgets[] = {
+	SND_SOC_DAPM_HP("Headphone Jack", NULL),
+	SND_SOC_DAPM_MIC("Mic Jack", NULL),
+};
+static const struct snd_soc_dapm_route audio_map[] = {
+	{"Headphone Jack", NULL, "HPOL"},
+	{"Headphone Jack", NULL, "HPOR"},
+	{"MIC2", NULL, "Mic Jack"},
+};
+
 
 static struct snd_soc_jack mic_jack;
 static struct snd_soc_jack hp_jack;
 
-static struct snd_soc_jack_gpio jack_gpios[] = {
+static struct snd_soc_jack_pin hp_jack_pins[] = {
+	{
+		.pin	= "Headphone Jack",
+		.mask	= SND_JACK_HEADPHONE,
+	},
+
+};
+
+static struct snd_soc_jack_pin mic_jack_pins[] = {
+	{
+		.pin	= "Mic Jack",
+		.mask	= SND_JACK_MICROPHONE,
+	},
+};
+
+static struct snd_soc_jack_gpio hp_jack_gpios[] = {
+	{
+		.gpio		= 97,
+		.name		= "hsdet-gpio",
+		.report		= SND_JACK_HEADPHONE,
+		.debounce_time	= 200,
+	},
+};
+
+static struct snd_soc_jack_gpio mic_jack_gpios[] = {
 	{
 		.gpio		= 96,
 		.name		= "micdet-gpio",
 		.report		= SND_JACK_MICROPHONE,
 		.debounce_time	= 200,
-		.invert		= 1,
-	}, {
-		.gpio		= 97,
-		.name		= "hsdet-gpio",
-		.report		= SND_JACK_HEADPHONE,
-		.debounce_time	= 200,
-		.invert		= 1,
+
 	},
 };
 
@@ -136,25 +162,52 @@ static struct snd_soc_ops olpc_xo_1_75_ops = {
 static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 {
 	struct snd_soc_codec *codec = rtd->codec;
+	struct snd_soc_dapm_context *dapm = &codec->dapm;
+
 	int ret;
 
-	ret = snd_soc_jack_new(codec, "Microphone Jack", SND_JACK_MICROPHONE,
-				&mic_jack);
+	/* Add olpc_xo_175 specific widgets */
+	ret = snd_soc_dapm_new_controls(dapm, olpc_xo_1_75_dapm_widgets,
+					ARRAY_SIZE(olpc_xo_1_75_dapm_widgets));
+	if (ret)
+		return ret;
+
+	snd_soc_dapm_enable_pin(dapm, "Headphone Jack");
+	snd_soc_dapm_enable_pin(dapm, "Mic Jack");
+	snd_soc_dapm_sync(dapm);
+
+	ret = snd_soc_dapm_add_routes(dapm, audio_map,
+				      ARRAY_SIZE(audio_map));
+	if (ret)
+		return ret;
+
+
+	ret = snd_soc_jack_new(codec, "Mic Jack", SND_JACK_MICROPHONE,
+			       &mic_jack);
 	if (ret)
 		goto err;
 
 	ret = snd_soc_jack_new(codec, "Headphone Jack", SND_JACK_HEADPHONE,
-				&hp_jack);
+			       &hp_jack);
 	if (ret)
 		goto err;
 
-	ret = snd_soc_jack_add_gpios(&hp_jack, ARRAY_SIZE(jack_gpios),
-				jack_gpios);
+	snd_soc_jack_add_pins(&hp_jack, ARRAY_SIZE(hp_jack_pins),
+			      hp_jack_pins);
+
+	ret = snd_soc_jack_add_gpios(&hp_jack, ARRAY_SIZE(hp_jack_gpios),
+				     hp_jack_gpios);
 	if (ret)
 		goto err;
 
+	snd_soc_jack_add_pins(&mic_jack, ARRAY_SIZE(mic_jack_pins),
+			      mic_jack_pins);
+
+	ret = snd_soc_jack_add_gpios(&mic_jack, ARRAY_SIZE(mic_jack_gpios),
+				     mic_jack_gpios);
+	if (ret)
+		goto err;
 	return 0;
-
 err:
 	return ret;
 }

@@ -354,7 +354,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
-	.flags		= 0,
+	.flags		= PXA_FLAG_CARD_PERMANENT,
 	.clk_delay_cycles = 31,
 };
 

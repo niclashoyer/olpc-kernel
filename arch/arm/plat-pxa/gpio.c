@@ -300,9 +300,6 @@ static int pxa_gpio_suspend(void)
 	struct pxa_gpio_chip *c;
 	int gpio;
 
-	/* power off wlan - for pwr measurement mainly.. */
-	gpio_set_value(34, 0);
-
 	for_each_gpio_chip(gpio, c) {
 		c->saved_gplr = __raw_readl(c->regbase + GPLR_OFFSET);
 		c->saved_gpdr = __raw_readl(c->regbase + GPDR_OFFSET);
@@ -329,9 +326,6 @@ static void pxa_gpio_resume(void)
 		__raw_writel(c->saved_gfer, c->regbase + GFER_OFFSET);
 		__raw_writel(c->saved_gpdr, c->regbase + GPDR_OFFSET);
 	}
-
-	/* power wlan back on */
-	gpio_set_value(34, 1);
 }
 #else
 #define pxa_gpio_suspend	NULL

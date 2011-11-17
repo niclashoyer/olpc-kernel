@@ -20,9 +20,6 @@
 /* Board design supports 8-bit data on SD/SDIO BUS */
 #define PXA_FLAG_SD_8_BIT_CAPABLE_SLOT (1<<2)
 
-/* Host is nonremovable */
-#define PXA_FLAG_CARD_PERMANENT (1<<3)
-
 /*
  * struct pxa_sdhci_platdata() - Platform device data for PXA SDHCI
  * @max_speed: the maximum speed supported

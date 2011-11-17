@@ -193,12 +193,6 @@ static int __devinit sdhci_pxa_probe(struct platform_device *pdev)
 	/* enable 1/8V DDR capable */
 	host->mmc->caps |= MMC_CAP_1_8V_DDR;
 
-	if (pdata->flags & PXA_FLAG_CARD_PERMANENT) {
-		/* on-chip device */
-		host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
-		host->mmc->caps |= MMC_CAP_NONREMOVABLE;
-	}
-
 	/* If slot design supports 8 bit data, indicate this to MMC. */
 	if (pdata->flags & PXA_FLAG_SD_8_BIT_CAPABLE_SLOT)
 		host->mmc->caps |= MMC_CAP_8_BIT_DATA;

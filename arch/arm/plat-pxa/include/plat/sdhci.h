@@ -34,6 +34,7 @@ struct sdhci_pxa_platdata {
 	unsigned int	max_speed;
 	unsigned int	quirks;
 	unsigned int	flags;
+	unsigned int	caps;
 	unsigned int	clk_delay_cycles;
 };
 

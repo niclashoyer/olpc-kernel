@@ -34,6 +34,7 @@
 #include <plat/sdhci.h>
 #include <mach/sram.h>
 #include <linux/mmc/sdhci.h>
+#include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
 #include "common.h"
@@ -341,6 +342,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
+	.caps		= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -348,6 +350,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
+	.caps		= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -355,6 +358,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_CARD_PERMANENT,
+	.caps		= 0,
 	.clk_delay_cycles = 31,
 };
 

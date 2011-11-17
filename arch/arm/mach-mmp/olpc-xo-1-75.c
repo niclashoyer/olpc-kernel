@@ -360,7 +360,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
-	.caps		= MMC_CAP_NONREMOVABLE,
+	.caps		= MMC_CAP_NONREMOVABLE | MMC_CAP_8_BIT_DATA,
 	.pm_flags	= 0,
 	.clk_delay_cycles = 31,
 };

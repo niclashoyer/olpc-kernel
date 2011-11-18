@@ -238,14 +238,16 @@ static int olpc_keyboard_pm_suspend(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpcif *if_priv = platform_get_drvdata(pdev);
+	int i;
 
 	if (device_may_wakeup(dev)) {
-		int i, pin;
-
-		if_priv->save_kbd_mfpr = mfp_setedge(KBDCLK_MFPR, MFP_SETEDGE_FALLING);
-		if_priv->save_tpad_mfpr = mfp_setedge(TPADCLK_MFPR, MFP_SETEDGE_FALLING);
-		for (i = 0, pin = KPAD_START_MFPR; i < 8; i++, pin++)
-		    if_priv->save_kpad_mfpr[i] = mfp_setedge(pin, MFP_SETEDGE_FALLING);
+		if_priv->save_kbd_mfpr =
+			mfp_setedge(KBDCLK_MFPR, MFP_SETEDGE_FALLING);
+		if_priv->save_tpad_mfpr =
+			mfp_setedge(TPADCLK_MFPR, MFP_SETEDGE_FALLING);
+		for (i = 0; i < 9; i++)
+		    if_priv->save_kpad_mfpr[i] =
+		    	mfp_setedge(KPAD_START_MFPR + i, MFP_SETEDGE_FALLING);
 	}
 
 	return 0;
@@ -255,14 +257,13 @@ static int olpc_keyboard_pm_resume(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpcif *if_priv = platform_get_drvdata(pdev);
+	int i;
 
 	if (device_may_wakeup(dev)) {
-		int i, pin;
-
 		mfp_write(KBDCLK_MFPR, if_priv->save_kbd_mfpr);
 		mfp_write(TPADCLK_MFPR, if_priv->save_tpad_mfpr);
-		for (i = 0, pin = KPAD_START_MFPR; i < 8; i++, pin++)
-		    mfp_write(pin, if_priv->save_kpad_mfpr[i]);
+		for (i = 0; i < 9; i++)
+		    mfp_write(KPAD_START_MFPR + i, if_priv->save_kpad_mfpr[i]);
 	}
 
 	return 0;

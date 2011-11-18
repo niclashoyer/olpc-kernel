@@ -545,6 +545,9 @@ static int snd_pcm_sw_params(struct snd_pcm_substream *substream,
 		if (params->silence_threshold > runtime->buffer_size)
 			return -EINVAL;
 	}
+	/* XXX; this should really be EINVAL, I think */
+	if (params->start_threshold > runtime->buffer_size)
+		params->start_threshold = runtime->buffer_size;
 	err = 0;
 	snd_pcm_stream_lock_irq(substream);
 	runtime->tstamp_mode = params->tstamp_mode;

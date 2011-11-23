@@ -20,6 +20,7 @@
 #include <linux/slab.h>
 #include <linux/fb.h>
 #include <linux/delay.h>
+#include <linux/suspend.h>
 #include <linux/init.h>
 #include <linux/ioport.h>
 #include <linux/platform_device.h>
@@ -765,6 +766,11 @@ static int __devinit pxa168fb_probe(struct platform_device *pdev)
 	 * Enable GFX interrupt
 	 */
 	writel(GRA_FRAME_IRQ0_ENA(0x1), fbi->reg_base + SPU_IRQ_ENA);
+
+	/*
+	 * Disable VT switching during a suspend.
+	 */
+	pm_set_vt_switch(0);
 
 	/*
 	 * Register framebuffer.

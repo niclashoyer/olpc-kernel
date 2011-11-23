@@ -34,6 +34,7 @@
 #include <plat/sdhci.h>
 #include <mach/sram.h>
 #include <linux/mmc/sdhci.h>
+#include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
 #include "common.h"
@@ -341,6 +342,8 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
+	.caps		= 0,
+	.pm_flags	= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -348,6 +351,8 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
+	.caps		= MMC_CAP_NONREMOVABLE,
+	.pm_flags	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
 	.clk_delay_cycles = 31,
 };
 
@@ -355,6 +360,8 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
+	.caps		= MMC_CAP_NONREMOVABLE | MMC_CAP_8_BIT_DATA,
+	.pm_flags	= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -490,10 +497,63 @@ static void __init olpc_xo_1_75_reserve(void)
                    XO_1_75_GRAPHICS_MEM_SIZE, (unsigned long) xo_1_75_graphics_base);
 }
 
+/*
+ * TODO: platform_detect() and friends are probably the same here as in
+ * arch/x86/platform/olpc/olpc.c.  Share code if possible.
+ */
+
+static bool __init check_ofw_architecture(struct device_node *root)
+{
+	const char *olpc_arch;
+	int propsize;
+
+	olpc_arch = of_get_property(root, "architecture", &propsize);
+return true;
+/* TODO: this *should* be OLPC, but earlier versions of OFW set it to "Marvell,Armada 610".  When a new OFW
+ * is released that fixes this, change this back to checking for the string "OLPC". */
+	//return propsize == 5 && strncmp("OLPC", olpc_arch, 5) == 0;
+}
+
+static u32 __init get_board_revision(struct device_node *root)
+{
+	int propsize;
+	const __be32 *rev;
+
+	rev = of_get_property(root, "board-revision-int", &propsize);
+	if (propsize != 4)
+		return 0;
+
+	return be32_to_cpu(*rev);
+}
+
+static bool __init platform_detect(void)
+{
+	struct device_node *root = of_find_node_by_path("/");
+	bool success;
+
+	if (!root)
+		return false;
+
+	success = check_ofw_architecture(root);
+	if (success) {
+		olpc_platform_info.boardrev = get_board_revision(root);
+		olpc_platform_info.flags |= OLPC_F_PRESENT;
+	}
+
+	of_node_put(root);
+	return success;
+}
+
 static void __init olpc_init_early(void)
 {
 	setup_olpc_ofw_mapping();
 	olpc_dt_build_devicetree();
+
+	platform_detect();
+
+	/* assume B1 and above models always have a DCON */
+	if (olpc_board_at_least(olpc_board(0xb1)))
+		olpc_platform_info.flags |= OLPC_F_DCON;
 }
 extern struct olpc_platform_t olpc_platform_info;
 

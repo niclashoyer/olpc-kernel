@@ -570,31 +570,9 @@ static void cleanup_debugfs(struct olpc_ec_1_75_debugfs *ecd)
 }
 
 
-// Note!  board-id and platform_detect came from OFW on
-// XO-1/XO-1.5, and should really do so again.  Then it can be
-// retrieved from olpc-xo-1.75.c, which initializes _much_
-// earlier.
-static u32 __init get_board_revision(void)
-{
-	__s16 rev;
-	int ret;
-
-	ret = olpc_ec_cmd(CMD_READ_BOARD_ID, NULL, 0, (void *)&rev, 2);
-	if (ret) {
-		printk(KERN_ERR DRIVER_NAME ": failed to get board id\n");
-		return 0;
-	}
-	return (le16_to_cpu(rev) << 4) | 8;
-}
-
 static void __init platform_detect(void)
 {
-	olpc_platform_info.boardrev = get_board_revision();
-
 	if (olpc_platform_info.boardrev) {
-
-		olpc_platform_info.flags |= OLPC_F_PRESENT|OLPC_F_DCON;
-
 		/* all 1.75 machines have a DCON, but not all have the
 		 * RAM to store the frozen screen.  */
 		switch (olpc_platform_info.boardrev >> 4) {
@@ -603,7 +581,7 @@ static void __init platform_detect(void)
 		}
 	}
 
-
+/* TODO: EC revision should be fetched from OFW in all OLPC revisions */
 	/* get the EC revision */
 	olpc_ec_cmd(CMD_GET_API_VERSION, NULL, 0,
 			(unsigned char *) &olpc_platform_info.ecver, 1);

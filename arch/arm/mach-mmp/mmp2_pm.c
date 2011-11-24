@@ -279,7 +279,6 @@ static void pm_scu_clk_enable(void)
 static unsigned int display1;
 static u32 sdh0_clk, sdh1_clk, sdh2_clk, smc_clk, nf_clk, mspro_clk;
 static u32 audio_clk, glb_clk, usb_clk, wtm_clk;
-static struct clk *gc_clk;
 
 int u2o_phy_init(u32 base);
 int u2o_phy_deinit(u32 base);
@@ -313,15 +312,6 @@ static void pm_apmu_clk_disable(void)
         val = wtm_clk & ~(0x1b);
 pr_err("PMUA_WTM_CLK_RES_CTRL: %x\n", val);
 	__raw_writel(val, APMU_REG(0x0068));
-#endif
-
-#if 1
-	if (gc_clk)
-		clk_disable(gc_clk);
-//	gc_clk = __raw_readl(APMU_REG(0x00cc));
-//        val = gc_clk & ~(0x860f);
-//pr_err("PMUA_GC_CLK_RES_CTRL: %x\n", val);
-//	__raw_writel(val, APMU_REG(0x00cc));
 #endif
 
         mspro_clk = __raw_readl(APMU_REG(0x00d8));  /* PMUA_MSPRO_CLK_RES_CTRL */
@@ -411,14 +401,6 @@ static void pm_apmu_clk_enable(void)
         val = wtm_clk;
 pr_err("PMUA_WTM_CLK_RES_CTRL: %x\n", val);
 	__raw_writel(val, APMU_REG(0x0068));
-#endif
-
-#if 1
-	if (gc_clk)
-		clk_enable(gc_clk);
-//        val = gc_clk;
-//pr_err("PMUA_GC_CLK_RES_CTRL: %x\n", val);
-//	__raw_writel(val, APMU_REG(0x00cc));
 #endif
 
 #if 0
@@ -632,12 +614,6 @@ static int __init mmp2_pm_init(void)
 		/* TODO: don't leak sram */
 		return -EIO;
 
-	}
-
-	gc_clk = clk_get(NULL, "GCCLK");
-	if (IS_ERR(gc_clk)) {
-		pr_err("failed to get GCCLK\n");
-		gc_clk = NULL;
 	}
 
 	/* use 32kHz clock instead of VCXO for slow clock */

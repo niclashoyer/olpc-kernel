@@ -476,17 +476,6 @@ void __init mmp2_gpu_init(void)
 #endif
 }
 
-static void olpc_xo_1_75_enable_gpuclk(void)
-{
-    struct clk * clk = NULL;
-    clk = clk_get(NULL, "GCCLK");
-//    CLOCK_VERIFY(clk);
-
-    clk_set_rate(clk, GCCLK_FREQ);
-
-    clk_enable(clk);
-}
-
 static void __init olpc_xo_1_75_reserve(void)
 {
     xo_1_75_graphics_base = memblock_alloc(XO_1_75_GRAPHICS_MEM_SIZE,
@@ -590,8 +579,6 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
-
-	olpc_xo_1_75_enable_gpuclk();
 
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);

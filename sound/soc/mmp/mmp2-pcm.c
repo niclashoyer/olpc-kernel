@@ -110,10 +110,18 @@ struct mmp2_adma_desc {
  * playback and capture buffers, leading to 8K for each.
  *
  * 256 bytes for descriptors allows 16 periods, which is plenty.
+ *
+ * ...except that on the XO 1.75 we know that the second device will
+ * never exist, so we dedicate the full ADMA area to device 0.
  */
 #define AUDIO_SRAM_BASE			0xe0000000
+#ifdef CONFIG_MMP2_AUDIO_SINGLE_DEV
+#define SUBSTREAM_SRAM_BYTES	16384
+#define SUBSTREAM_DESC_BYTES	512
+#else
 #define SUBSTREAM_SRAM_BYTES	8192
 #define SUBSTREAM_DESC_BYTES	256
+#endif
 #define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
 
 static const struct snd_pcm_hardware mmp2_pcm_hardware = {

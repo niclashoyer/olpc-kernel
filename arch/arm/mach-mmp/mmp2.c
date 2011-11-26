@@ -414,7 +414,14 @@ MMP2_DEVICE(sdh2, "sdhci-pxa", 2, MMC3, 0xd4281000, 0x120);
 MMP2_DEVICE(sdh3, "sdhci-pxa", 3, MMC4, 0xd4281800, 0x120);
 MMP2_DEVICE(fb, "pxa168-fb", 0, LCD, 0xd420b000, 0x400);
 MMP2_DEVICE(i2s0, "mmp2-i2s", 0, NONE, 0xd42a0c00, 0x100);
-MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
 MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
+/*
+ * Audio devices divide the 32K ADMA space; in cases where we know
+ * that the second device won't exist, so we compile it out and
+ * use the full ADMA area for the remaining device.
+ */
+#ifdef CONFIG_MMP2_AUDIO_SINGLE_DEV
 MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
+#endif
 MMP2_DEVICE(vsram, "vsram", -1, NONE, 0xd1021000, 0x7000);

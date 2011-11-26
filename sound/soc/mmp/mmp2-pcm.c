@@ -104,8 +104,15 @@ struct mmp2_adma_desc {
 	u32	next_desc;
 };
 
+/*
+ * The audio DMA area is 32K; it is divided equally between the two
+ * possible audio devices.  Each device then splits it further into
+ * playback and capture buffers, leading to 8K for each.
+ *
+ * 256 bytes for descriptors allows 16 periods, which is plenty.
+ */
 #define AUDIO_SRAM_BASE			0xe0000000
-#define SUBSTREAM_SRAM_BYTES	4096
+#define SUBSTREAM_SRAM_BYTES	8192
 #define SUBSTREAM_DESC_BYTES	256
 #define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
 

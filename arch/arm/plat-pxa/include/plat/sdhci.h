@@ -29,7 +29,7 @@ struct sdhci_pxa_platdata {
 	unsigned int	quirks;
 	unsigned int	flags;
 	unsigned int	caps;
-	unsigned int	pm_flags;
+	unsigned int	pm_caps;
 	unsigned int	clk_delay_cycles;
 };
 

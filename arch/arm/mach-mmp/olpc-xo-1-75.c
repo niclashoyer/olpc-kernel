@@ -343,7 +343,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
 	.caps		= 0,
-	.pm_flags	= 0,
+	.pm_caps	= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -352,7 +352,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
-	.pm_flags	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
+	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
 	.clk_delay_cycles = 31,
 };
 
@@ -361,7 +361,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
 	.caps		= MMC_CAP_NONREMOVABLE | MMC_CAP_8_BIT_DATA,
-	.pm_flags	= 0,
+	.pm_caps	= 0,
 	.clk_delay_cycles = 31,
 };
 

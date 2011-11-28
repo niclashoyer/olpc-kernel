@@ -1,15 +1,40 @@
+@ Low-level code, executed from SRAM, for deep sleep.
+@
+@ It is possible to put the chip into deep sleep state by executing
+@ WFI directly from DRAM, because the hardware can automatically
+@ invoke the self-refresh enter and exit processes while the CPU
+@ is blocked inside the WFI instruction.  However, the memory address
+@ and command drivers remain on during that mode, wasting power that
+@ is dissipated in those drivers and their termination resistors.
+@
+@ To avoid that power loss (without using external hardware to put
+@ the termination nets into a high-impedance state), we use software
+@ to put the DRAM into self-refresh, then turn off the drivers prior
+@ to executing the WFI instruction.  After the WFI returns, we turn
+@ the drivers back on and take the DRAM out of self-refresh.
+@
+@ This software must execute from SRAM (alternatively, it could be locked
+@ into L1 cache) to avoid DRAM accesses while the DRAM is in self-refresh.
+@ The SRAM must be mapped non-cached.  Otherwise, a cache line refill
+@ inside the code could displace a dirty L2 cache line, causing a
+@ writeback to DRAM while DRAM is inaccessible.
+@
+@ One additional benefit of this SRAM/software strategy, compared to
+@ to the WFI-from-DRAM/hardware-termination-disable strategy, is that
+@ it permits us to update the memory controller's DLL upon wakeup.
+@ It's possible that the hardware auto-wakeup might update the DLL
+@ automatically, but the manual is unclear on that point, so it
+@ seems prudent to do it explicitly.
+
 #include <linux/linkage.h>
 #include <asm/assembler.h>
 
 #define SDRAM_CTRL1			0x80
-#define		DLL_RESET		1<<6
+#define		APS_EN			1<<31
 
 #define USER_INITIATED_COMMAND0		0x120
 #define		USER_SR_REQ_ENTER	1<<6	
 #define		USER_SR_REQ_EXIT	1<<7
-#define		USER_LMR0_REQ		1<<8
-#define		CHIP_SELECT_0		1<<24
-#define		CHIP_SELECT_1		1<<25
 
 #define PHY_CTRL8			0x1e0
 #define		PHY_ADCM_ZNDRV_0_3	1<<20
@@ -22,25 +47,28 @@
 #define		PHY_ADCM_ZPDRV_7	1<<27
 
 #define PHY_CTRL14			0x240
-#define		PHY_PLL_RST		1<<28
-#define		PHY_DLL_RST		1<<29
 #define		DLL_UPDATE_EN		1<<30
-#define		PHY_SYNC_EN		1<<31
-
 
 #define SDRAM_CTRL14			0x7e0
 #define		BLOCK_ALL_DATA_REQUESTS	1<<0
 
 
-	.global do_lp, jump_to_lp_sram
+.global jump_to_lp_sram
 
 @******************************************************************
 @
 @ jump_to_lp_sram
+@	This wrapper executes from DRAM and calls the SRAM-resident
+@	code.  This wrapper is not entirely necessary, since the
+@	SRAM code (do_lp) needs no stack storage, using only
+@	r0-r3, which need not be saved according to the ARM ABI.
+@	do_lp could thus be called directly from C.  We retain
+@	this wrapper in case do_lp should change and need additional
+@	registers that would have to be saved on the stack.
 @
 @ Inputs:
 @	r0 = start address of relocated program
-@	r1 = start address of stack
+@	r1 = start address of stack (unused)
 @	r2 = va of dmcu
 @
 @ Outputs:
@@ -48,74 +76,80 @@
 @
 
 jump_to_lp_sram:
-	stmfd	sp!, {r1 - r12, lr}
+	stmfd	sp!, {lr}	@ Save registers on the DRAM stack
+	
+	mov	lr, pc		@ Get the return address into LR
+	mov	pc, r0		@ Jump to the SRAM code
 
-	mov	r12, r0		@ r12 = va of do_lp
-	mov	r11, r2		@ r11 = va of dmcu
-	mov	r10, sp
-	@ TODO: stack is unused, can nuke this arg later
-	mov	sp, r1		@ r1 = stack
+	ldmfd	sp!, {pc}	@ Restore registers and return to C code
 
-	@ jump into do_lp
-	mov	lr, pc
-	mov	pc, r12
+@******************************************************************
+@
+@ do_lp - SRAM-resident code to perform low-level suspend/resume
+@
+@ Inputs:
+@	r2 - va of dmcu
+@ Outputs:
+@	None
+@ Kills:
+@	r0, r1, r3
+@
 
-	@ return to C code
-	mov	sp, r10
-	ldmfd	sp!, {r1 - r12, pc}
-
-	.align  3
+.global do_lp
+.align  3
 ENTRY(do_lp)
-	@ Flush the TLB, ensure that there are no outstanding requests
-	mov	r0, #0
-	mcr	p15, 0, r0, c7, c10, 4		@ drain write buffer
-	mcr	p15, 0, r0, c7, c10, 5		@ flush D&I TLB
-	mcr	p15, 0, r0, c8, c7, 0
-	mcr	p15, 0, r0, c8, c5, 0
-	mcr	p15, 0, r0, c8, c6, 0
+	@ Block external access to memory controller
+	@ This is mainly precautionary, as all DMA devices should be
+	@ turned off prior to the execution of this code.  If the CPU
+	@ instigates any DRAM accesses (e.g. L2 cache writebacks as
+	@ described above) while access is blocked, the system will hang.
+	@ So it's important to get the external code right, ensuring
+	@ that no accesses are attempted.
+	mov	r0, #BLOCK_ALL_DATA_REQUESTS
+	str	r0, [r2, #SDRAM_CTRL14]
 
-	@ force needed translations into the TLB
-	ldr	r1, [r11]
-	dsb
-	@ TLB should now be in a known state
-
-	mov	r1, #BLOCK_ALL_DATA_REQUESTS
-	str	r1, [r11, #SDRAM_CTRL14]
+	@ Ensure that auto-power-saving is off, as it breaks self-refresh
+	ldr	r3, [r2, #SDRAM_CTRL1]	@ R3 saves old value for later
+	bic	r0, r3, #APS_EN		@ Auto power saving enable off
+	str	r0, [r2, #SDRAM_CTRL1]
 
 	@ Enter self-refresh mode
-	mov	r1, #USER_SR_REQ_ENTER
-	str	r1, [r11, #USER_INITIATED_COMMAND0]
+	mov	r0, #USER_SR_REQ_ENTER
+	str	r0, [r2, #USER_INITIATED_COMMAND0]
 
-	ldr	r3, [r11, #PHY_CTRL8]
-	bic	r1, r3, #(PHY_ADCM_ZNDRV_0_3 | PHY_ADCM_ZNDRV_4_5 | \
-			PHY_ADCM_ZNDRV_6 | PHY_ADCM_ZPDRV_0_3 | \
-			PHY_ADCM_ZPDRV_4_5 | PHY_ADCM_ZPDRV_6)
-	str	r1, [r11, #PHY_CTRL8]
+	@ Turn off ADCMD drivers to save power
+	ldr	r1, [r2, #PHY_CTRL8]	@ R1 saves old value for later
+	bic	r0, r1, #(PHY_ADCM_ZNDRV_0_3 \
+			| PHY_ADCM_ZNDRV_4_5 \
+			| PHY_ADCM_ZNDRV_6   \
+			| PHY_ADCM_ZNDRV_7   \
+			| PHY_ADCM_ZPDRV_0_3 \
+			| PHY_ADCM_ZPDRV_4_5 \
+			| PHY_ADCM_ZPDRV_6   \
+			| PHY_ADCM_ZPDRV_7)
+	str	r0, [r2, #PHY_CTRL8]
 
+	dsb				@ data synchronization barrier
 	wfi				@ wait for interrupt
 
-	str	r3, [r11, #PHY_CTRL8]
+	@ Restore ADCMD driver settings
+	str	r1, [r2, #PHY_CTRL8]
+	dsb
 
-	mov	r1, #PHY_DLL_RST
-	str	r1, [r11, #PHY_CTRL14]
-	mov	r1, #DLL_UPDATE_EN
-	str	r1, [r11, #PHY_CTRL14]
+	@ Update the DLL delay in the SoC PHY
+	mov	r0, #DLL_UPDATE_EN
+	str	r0, [r2, #PHY_CTRL14]
 
 	@ Exit self-refresh mode
-	mov	r1, #USER_SR_REQ_EXIT
-	str	r1, [r11, #USER_INITIATED_COMMAND0]
+	mov	r0, #USER_SR_REQ_EXIT
+	str	r0, [r2, #USER_INITIATED_COMMAND0]
 
-	@ This delay gives the DLLs in both the memory controller and the DRAM
-	@ time to recalibrate themselves.  512 memory clocks is the spec for both.
-	@ Empirically, 0x180 spins from uncached SRAM seems to be enough -
-	@ using 0x1000 for safety
-	mov	r1, #0x1000
-1:	subs	r1, r1, #1
-	bne	1b
+	@ Restore auto-power-saving bit
+	str	r3, [r2, #SDRAM_CTRL1]
 
-	@ unblock data requests
-	mov	r1, #0x0
-	str	r1, [r11, #SDRAM_CTRL14]
+	@ Unblock external access to memory controller
+	mov	r0, #0x0
+	str	r0, [r2, #SDRAM_CTRL14]
 
 	mov	pc, lr
 

@@ -1,5 +1,5 @@
 /*
- * Real Time Clock interface for StrongARM SA1x00 and XScale PXA2xx
+ * Real Time Clock interface for Marvell MMP2
  *
  * Copyright (c) 2000 Nils Faerber
  *
@@ -16,7 +16,8 @@
  *   by Richard Purdie <rpurdie@rpsys.net>
  *
  * Support RTC on Marvell MMP
- *   by Bin Yang <bin.yang@marvell.com>
+ *   Bin Yang <bin.yang@marvell.com>
+ *   Paul Fox <pgf@laptop.org>
  *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License
@@ -149,24 +150,6 @@ static irqreturn_t mmp_rtc_interrupt(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-static int mmp_rtc_open(struct device *dev)
-{
-	spin_lock_irq(&mmp_rtc_lock);
-	enable_irq(irq_1hz);
-	enable_irq(irq_alrm);
-	spin_unlock_irq(&mmp_rtc_lock);
-	return 0;
-}
-
-static void mmp_rtc_release(struct device *dev)
-{
-	spin_lock_irq(&mmp_rtc_lock);
-	disable_irq(irq_1hz);
-	disable_irq(irq_alrm);
-	spin_unlock_irq(&mmp_rtc_lock);
-}
-
-
 static int mmp_rtc_ioctl(struct device *dev, unsigned int cmd,
 		unsigned long arg)
 {
@@ -276,8 +259,6 @@ static int mmp_rtc_proc(struct device *dev, struct seq_file *seq)
 }
 
 static const struct rtc_class_ops mmp_rtc_ops = {
-	.open = mmp_rtc_open,
-	.release = mmp_rtc_release,
 	.ioctl = mmp_rtc_ioctl,
 	.read_time = mmp_rtc_read_time,
 	.set_time = mmp_rtc_set_time,
@@ -312,26 +293,6 @@ static int mmp_rtc_probe(struct platform_device *pdev)
 	}
 	clk_enable(clk);
 
-	ret = request_irq(irq_1hz, mmp_rtc_interrupt, IRQF_DISABLED,
-				"rtc 1Hz", dev);
-	if (ret) {
-		dev_err(dev, "IRQ %d already in use.\n", irq_1hz);
-		irq_1hz = irq_alrm = -1;
-		ret = -ENXIO;
-		goto err;
-	}
-	disable_irq(irq_1hz);
-
-	ret = request_irq(irq_alrm, mmp_rtc_interrupt, IRQF_DISABLED,
-				"rtc Alrm", dev);
-	if (ret) {
-		dev_err(dev, "IRQ %d already in use.\n", irq_alrm);
-		irq_alrm = -1;
-		ret = -ENXIO;
-		goto err;
-	}
-	disable_irq(irq_alrm);
-
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (res == NULL) {
 		dev_err(&pdev->dev, "failed to get I/O memory\n");
@@ -349,6 +310,27 @@ static int mmp_rtc_probe(struct platform_device *pdev)
 	rtc_base = ioremap(res->start, res_size(res));
 	if (rtc_base == NULL) {
 		dev_err(&pdev->dev, "failed to remap I/O memory\n");
+		ret = -ENXIO;
+		goto err;
+	}
+
+	/* Clear any pending interrupts */
+	RTSR = RTSR_AL | RTSR_HZ;
+
+	ret = request_irq(irq_1hz, mmp_rtc_interrupt, IRQF_DISABLED,
+				"rtc 1Hz", dev);
+	if (ret) {
+		dev_err(dev, "IRQ %d already in use.\n", irq_1hz);
+		irq_1hz = irq_alrm = -1;
+		ret = -ENXIO;
+		goto err;
+	}
+
+	ret = request_irq(irq_alrm, mmp_rtc_interrupt, IRQF_DISABLED,
+				"rtc Alrm", dev);
+	if (ret) {
+		dev_err(dev, "IRQ %d already in use.\n", irq_alrm);
+		irq_alrm = -1;
 		ret = -ENXIO;
 		goto err;
 	}

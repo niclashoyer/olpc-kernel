@@ -75,8 +75,7 @@ static u32 mpmu_apcr, idle_cfg;
 static void mmp2_cpu_do_idle(void)
 {
 	__raw_writel(0x1, MMP2_ICU_PJ4_IRQ_GLOBAL_MASK);	/* 0x110 */
-	cpu_do_idle();
-//	jump_to_lp_sram((void *)(sram_addr + 0xc00), (void *)(sram_addr + 0xe00), va_dmcu);
+	jump_to_lp_sram((void *)(sram_addr + 0xc00), (void *)(sram_addr + 0xe00), va_dmcu);
 	__raw_writel(mpmu_apcr, MPMU_APCR);		/* 0x1000 */
 	__raw_writel(idle_cfg, APMU_IDLE_CFG);		/* 0x18 */
 }

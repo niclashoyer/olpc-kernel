@@ -277,7 +277,7 @@ static void pm_scu_clk_enable(void)
 
 static unsigned int display1;
 static u32 sdh0_clk, sdh1_clk, sdh2_clk, smc_clk, nf_clk, mspro_clk;
-static u32 audio_clk, glb_clk, usb_clk, wtm_clk;
+static u32 audio_clk, glb_clk, wtm_clk;
 
 int u2o_phy_init(u32 base);
 int u2o_phy_deinit(u32 base);
@@ -355,9 +355,7 @@ pr_err("PMUA_DISPLAY1_CLK_RES_CTRL: %x\n", val);
         //__raw_writel(0x0, 0xfe282868);        /* PMUA_WTM_CLK_RES_CTRL */
 
 	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
-	usb_clk = __raw_readl(APMU_REG(0x005c));          /* PMUA_USB_CLK_RES_CTRL */
-        val = usb_clk & ~(0x9);
-        __raw_writel(val, APMU_REG(0x005c));
+	clk_disable(clk_get(NULL, "USBCLK"));
 }
 
 static void pm_apmu_clk_enable(void)
@@ -371,12 +369,7 @@ static void pm_apmu_clk_enable(void)
 13:11 < MitchBradley> (c) reinit the USB PHY (sequence of operations)
 13:24 < MitchBradley> oh, there is also (d) repeat the standard platform-independent USB host controller init
 */
-        val = usb_clk & ~8;
-        __raw_writel(val, APMU_REG(0x005c));
-	udelay(1);
-	val = usb_clk;
-        __raw_writel(val, APMU_REG(0x005c));
-	udelay(1);
+	clk_enable(clk_get(NULL, "USBCLK"));
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000); /* XXX: move this to later in boot? */
 
 

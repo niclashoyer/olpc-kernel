@@ -281,6 +281,8 @@ static APMU_CLK_OPS(sdh0, SDH0, 480000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh1, SDH1, 480000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh2, SDH2, 480000000, &sdhc_clk_ops);
 static APMU_CLK_OPS(sdh3, SDH3, 480000000, &sdhc_clk_ops);
+/* for some reason, android APMU_USB uses enable_val of 0x1b, disable with &= ~0x18 */
+static APMU_CLK(u2o, USB, 0x9, 480000000);
 
 /* 400MHz, HCLK, CLK, AXICLK */
 static APMU_CLK(lcd, LCD, 0x71b, 400000000);
@@ -306,6 +308,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxa.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
+	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
 };
 
 static struct resource mmp2_resource_rtc[] = {
@@ -347,14 +350,8 @@ static int __init mmp2_init(void)
 		mfp_init_addr(mmp2_addr_map);
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 
-		/*
-		 * Enable USB AXI clock.
-		 */
-		writel(1, AXI_VIRT_BASE + 0x8285c);
-		udelay(1);
-		writel(9, AXI_VIRT_BASE + 0x8285c);
-		udelay(1);
-
+		/* Enable the USB clock; GC clock depends upon this */
+		clk_enable(clk_get(NULL, "USBCLK"));
 		u2o_phy_init(AXI_VIRT_BASE + 0x07000);
 
 		/*

@@ -80,6 +80,10 @@ static int idt1338_set_time(struct device *dev, struct rtc_time *tm)
 	u8 buf[BYTE_NUM];
 	int err = 0;
 
+	printk (KERN_DEBUG "idt1338: set time to Y=%d M=%d D=%d,  %d:%d:%d\n",
+		tm->tm_year - 100 + 2000, tm->tm_mon + 1, tm->tm_mday,
+		tm->tm_hour, tm->tm_min, tm->tm_sec);
+
 	buf[RTC_SECONDS] 	= bin2bcd(tm->tm_sec) & 0x7f;
 	buf[RTC_MINUTES]	= bin2bcd(tm->tm_min) & 0x7f;
 	/* Retain 24 hour mode by keeping bit 6 of HOURS register low */

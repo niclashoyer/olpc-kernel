@@ -27,6 +27,7 @@
 #include <linux/mm.h>
 #include <linux/mman.h>
 #include <linux/slab.h>
+#include <asm/mach/map.h>
 
 #define _GC_OBJ_ZONE	gcvZONE_DEVICE
 
@@ -795,7 +796,7 @@ gckGALDEVICE_Construct(
 
 			device->contiguousPhysical = (gctPHYS_ADDR) ContiguousBase;
 			device->contiguousSize     = ContiguousSize;
-			device->contiguousBase     = (gctPOINTER) ioremap_nocache(ContiguousBase, ContiguousSize);
+			device->contiguousBase     = (gctPOINTER) __arm_ioremap(ContiguousBase, ContiguousSize, MT_MEMORY_NONCACHED);
 			device->contiguousMapped   = gcvTRUE;
 
 			if (device->contiguousBase == gcvNULL)

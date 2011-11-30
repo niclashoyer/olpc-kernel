@@ -21,6 +21,7 @@
 
 #include <linux/kernel.h>
 #include <linux/module.h>
+#include <linux/gpio.h>
 #include <linux/platform_device.h>
 #include <linux/clk.h>
 
@@ -108,6 +109,20 @@ static irqreturn_t pxa9xx_ehci_irq (struct usb_hcd *hcd)
 	return ehci_irq(hcd);
 }
 
+static int xehci_bus_resume(struct usb_hcd *hcd)
+{
+	struct ehci_hcd	*ehci = hcd_to_ehci(hcd);
+	int r;
+
+	pxa9xx_u2o_host_enable(ehci);
+
+        pr_err("%s: ehci:%p, ehci->regs: %p\n", __func__, ehci, ehci->regs);
+	r = ehci_bus_resume(hcd);
+        pr_err("%s: ehci:%p, ehci->regs: %p\n", __func__, ehci, ehci->regs);
+
+	return r;
+}
+
 
 static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.description = hcd_name,
@@ -146,7 +161,7 @@ static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.hub_status_data = ehci_hub_status_data,
 	.hub_control = ehci_hub_control,
 	.bus_suspend = ehci_bus_suspend,
-	.bus_resume = ehci_bus_resume,
+	.bus_resume = xehci_bus_resume,
 
 	.clear_tt_buffer_complete = ehci_clear_tt_buffer_complete,
 };
@@ -208,6 +223,8 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	ehci->caps = hcd->regs;
 	ehci->regs = hcd->regs +
 		HC_LENGTH(ehci, ehci_readl(ehci, &ehci->caps->hc_capbase));
+pr_err("%s: ehci:%p, ehci->regs=%p\n", __func__, ehci, ehci->regs);
+
 
 	/*
 	 * cache this readonly data; minimize chip reads
@@ -222,6 +239,10 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	}
 
 //	clk_disable(clk_get(NULL, "USBCLK"));
+
+	/* usb power toggle gpio */
+	gpio_request(146, "pxau2o-ehci");
+	gpio_direction_output(146, 1);
 
 	return 0;
 
@@ -241,6 +262,8 @@ static int pxa9xx_ehci_remove(struct platform_device *dev)
 	if (HC_IS_RUNNING(hcd->state))
 		hcd->state = HC_STATE_QUIESCING;
 
+	gpio_free(146);
+
 	usb_disconnect(&hcd->self.root_hub);
 	hcd->driver->stop (hcd);
 	
@@ -251,12 +274,58 @@ static int pxa9xx_ehci_remove(struct platform_device *dev)
 	return 0;
 }
 
+static int pxa9xx_driver_suspend(struct platform_device *pdev,
+		pm_message_t message)
+{
+	/* TODO: core platform code should pass up callback hooks for
+	 * things like resetting power (via gpio) */
+
+	clk_disable(clk_get(NULL, "USBPHYCLK"));
+
+// XXX: does this make a power difference?
+//	gpio_set_value(146, 0);
+
+	/*
+	 * Graphics Clock depends upon this; allow lower level platform
+	 * code to handle clocks.
+	 * clk_disable(clk_get(NULL, "USBCLK"));
+	 */
+
+	return 0;
+}
+
+static int pxa9xx_driver_resume(struct platform_device *pdev)
+{
+	struct ehci_hcd *ehci = dev_get_drvdata(&pdev->dev);
+
+        pr_err("ehci:%p, ehci->regs: %p\n", ehci, ehci->regs);
+
+	/*
+	 * Clock will have been enabled already by the time we get here.
+	 * clk_enable(clk_get(NULL, "USBCLK"));
+	 */
+
+	/* toggle usb power */
+	gpio_set_value(146, 0);
+	msleep(10);
+	gpio_set_value(146, 1);
+
+	/* finally, handle phy init */
+	clk_enable(clk_get(NULL, "USBPHYCLK"));
+
+	//pxa9xx_ehci_setup(hcd);
+
+	return 0;
+}
+
 MODULE_ALIAS("pxau2o-ehci");
 
 static struct platform_driver pxa_u2o_ehci_driver = {
 	.probe = pxa9xx_ehci_probe,
 	.remove = pxa9xx_ehci_remove,
 	.shutdown = usb_hcd_platform_shutdown,
+	.suspend = pxa9xx_driver_suspend,
+	.resume = pxa9xx_driver_resume,
 	.driver = {
 		.name = "pxau2o-ehci",
 		.bus = &platform_bus_type

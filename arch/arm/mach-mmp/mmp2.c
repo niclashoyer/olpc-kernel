@@ -263,6 +263,32 @@ struct clkops sdhc_clk_ops = {
 	.disable	= sdhc_clk_disable,
 };
 
+int u2o_phy_init(u32 base);
+int u2o_phy_deinit(u32 base);
+
+static void u2o_phy_clk_enable(struct clk *clk)
+{
+	/* clk_enable(&clk_u2o); */	// lower-level code handles clk_u2o
+pr_err("%s\n", __func__);
+	u2o_phy_init(AXI_VIRT_BASE + 0x07000);
+}
+
+static void u2o_phy_clk_disable(struct clk *clk)
+{
+pr_err("%s\n", __func__);
+	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
+	/* clk_disable(&clk_u2o); */	// lower-level code handles clk_u2o
+}
+
+static struct clkops clkops_u2o_phy = {
+	.enable = u2o_phy_clk_enable,
+	.disable = u2o_phy_clk_disable,
+};
+	
+static struct clk clk_u2o_phy = {
+	.ops = &clkops_u2o_phy,
+};
+
 /* APB peripheral clocks */
 static APBC_CLK(uart1, MMP2_UART1, 1, 26000000);
 static APBC_CLK(uart2, MMP2_UART2, 1, 26000000);
@@ -309,6 +335,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
 	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
+	INIT_CLKREG(&clk_u2o_phy, NULL, "USBPHYCLK"),
 };
 
 static struct resource mmp2_resource_rtc[] = {
@@ -338,8 +365,6 @@ struct platform_device mmp2_device_rtc = {
 	.num_resources  = ARRAY_SIZE(mmp2_resource_rtc),
 };
 
-int u2o_phy_init(u32 base);
-
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -352,7 +377,7 @@ static int __init mmp2_init(void)
 
 		/* Enable the USB clock; GC clock depends upon this */
 		clk_enable(clk_get(NULL, "USBCLK"));
-		u2o_phy_init(AXI_VIRT_BASE + 0x07000);
+		clk_enable(clk_get(NULL, "USBPHYCLK"));
 
 		/*
 		 * Enable audio unit power and clock.

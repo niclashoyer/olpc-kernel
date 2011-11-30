@@ -343,7 +343,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
 	.caps		= 0,
-	.pm_flags	= 0,
+	.pm_caps	= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -352,7 +352,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
-	.pm_flags	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
+	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
 	.clk_delay_cycles = 31,
 };
 
@@ -361,7 +361,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= 0,
 	.caps		= MMC_CAP_NONREMOVABLE | MMC_CAP_8_BIT_DATA,
-	.pm_flags	= 0,
+	.pm_caps	= 0,
 	.clk_delay_cycles = 31,
 };
 
@@ -476,17 +476,6 @@ void __init mmp2_gpu_init(void)
 #endif
 }
 
-static void olpc_xo_1_75_enable_gpuclk(void)
-{
-    struct clk * clk = NULL;
-    clk = clk_get(NULL, "GCCLK");
-//    CLOCK_VERIFY(clk);
-
-    clk_set_rate(clk, GCCLK_FREQ);
-
-    clk_enable(clk);
-}
-
 static void __init olpc_xo_1_75_reserve(void)
 {
     xo_1_75_graphics_base = memblock_alloc(XO_1_75_GRAPHICS_MEM_SIZE,
@@ -590,8 +579,6 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
-
-	olpc_xo_1_75_enable_gpuclk();
 
 	platform_device_register(&olpc_xo_1_75_ehci);
 	platform_device_register(&olpc_xo_1_75_cam_i2c);

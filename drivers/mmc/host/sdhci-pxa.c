@@ -187,8 +187,8 @@ static int __devinit sdhci_pxa_probe(struct platform_device *pdev)
 	if (pdata->caps)
 		host->mmc->caps |= pdata->caps;
 
-	if (pdata->pm_flags)
-		host->mmc->pm_flags |= pdata->pm_flags;
+	if (pdata->pm_caps)
+		host->mmc->pm_caps |= pdata->pm_caps;
 
 	/* enable 1/8V DDR capable */
 	host->mmc->caps |= MMC_CAP_1_8V_DDR;

@@ -596,15 +596,14 @@ static void __init platform_detect(void)
 static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 {
 
-	mfp_write(ec->gpio_ecirq, 0xc1);  // FIXME should be unncessary after OFW fix
-
 	gpio_direction_output(ec->gpio_ack, 0);
 	gpio_direction_output(ec->gpio_cmd, 0);
 
 	gpio_direction_input(ec->gpio_ecirq);
 
-	writel(0x00000007, APB_VIRT_BASE + 0x015058);
-	writel(0x00000003, APB_VIRT_BASE + 0x015058);
+#define APBC_SSP3_CLK_RST  (APB_VIRT_BASE + 0x015058)
+	writel(0x00000007, APBC_SSP3_CLK_RST);
+	writel(0x00000003, APBC_SSP3_CLK_RST);
 
 	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
@@ -678,6 +677,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->logbuf_len = 0;
 
+	// shut down the hardware before we start
+	writel(0, ec->base + SSCR0);
+	writel(0, ec->base + SSCR1);
 
 	ret = gpio_request(ec->gpio_ack, "olpc-ec-1.75 ACK");
 	if (ret < 0) {

@@ -142,7 +142,6 @@ static void gc800_clk_enable(struct clk *clk)
 
     tmp = __raw_readl(clk->clk_rst);
     tmp &= ~(0xf<<4);
-    if(!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1()){
         /* FIXME enable OTG PHY clock to feed GC
          * for now we rely on OFW to set this up
          */
@@ -151,55 +150,6 @@ static void gc800_clk_enable(struct clk *clk)
         tmp |= ((1<<12) | (1<<14));
         printk(KERN_DEBUG "Bus Clock: USB PLL 480MHz\n");
         printk(KERN_DEBUG "GC Controller Clock: USB PLL 480MHz\n");
-    }else{
-        u32 pll2_speed;
-        pll2_speed = __raw_readl(MPMU_PLL2_CTRL1);
-        printk(KERN_DEBUG "GC800: PLL 0x%8x \n", pll2_speed);
-        pll2_speed = (pll2_speed >> 6) & 0x1f;
-        if(pll2_speed >= 0x10){/*PLL2 >= 650MHz*/
-            if(pll2_speed <= 0x13){ /*PLL2 <= 811MHz*/
-                if(cpu_is_mmp2_z0()){
-                    tmp |= ((3<<4) | (3<<6));
-                    printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
-                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
-                }else{
-                    tmp |= ((0<<4) | (0<<6));
-                    printk(KERN_DEBUG "Bus Clock: PLL1/4\n");
-                    printk(KERN_DEBUG "GC Controller Clock: PLL1/2\n");
-                }
-            }else{/*PLL2 >= 811MHz*/
-                if(cpu_is_mmp2_z0() || cpu_is_mmp2_z1()){
-                    tmp |= ((3<<4) | (3<<6));
-                    printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
-                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
-                }else{
-                    tmp |= ((2<<4) | (3<<6));
-                    printk(KERN_DEBUG "Bus Clock: PLL2/3\n");
-                    printk(KERN_DEBUG "GC Controller Clock: PLL2/2\n");
-                }
-            }
-        }else if(pll2_speed >= 0xa){/*PLL2: 403MHz~650MHz*/
-            if(cpu_is_mmp2_z0() || cpu_is_mmp2_z1()){
-                tmp |= ((3<<4) | (2<<6));
-                printk(KERN_DEBUG "Bus Clock: PLL2/2\n");
-                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
-            }else{
-                tmp |= ((3<<4) | (2<<6));
-                printk(KERN_DEBUG "Bus Clock: PLL2\n");
-                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
-            }
-        }else{/*PLL2 <= 403MHz*/
-            if(cpu_is_mmp2_z0()){
-                tmp |= ((2<<4) | (2<<6));
-                printk(KERN_DEBUG "Bus Clock: PLL2\n");
-                printk(KERN_DEBUG "GC Controller Clock: PLL2\n");
-            }else{
-                tmp |= ((0<<4) | (0<<6));
-                printk(KERN_DEBUG "Bus Clock: PLL1/4\n");
-                printk(KERN_DEBUG "GC Controller Clock: PLL1/2\n");
-            }
-        }
-    }
 
     tmp |= (3<<9);
     __raw_writel(tmp, clk->clk_rst);
@@ -213,12 +163,10 @@ static void gc800_clk_enable(struct clk *clk)
     __raw_writel(tmp, clk->clk_rst);
 
     udelay(1);
-    if(!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1()) {
         if((tmp & (1<<15)) == 0){
             tmp |= (1<<15);
             __raw_writel(tmp, clk->clk_rst);
         }
-    }
 
     tmp |= (1<<0);
     __raw_writel(tmp, clk->clk_rst);
@@ -466,7 +414,14 @@ MMP2_DEVICE(sdh2, "sdhci-pxa", 2, MMC3, 0xd4281000, 0x120);
 MMP2_DEVICE(sdh3, "sdhci-pxa", 3, MMC4, 0xd4281800, 0x120);
 MMP2_DEVICE(fb, "pxa168-fb", 0, LCD, 0xd420b000, 0x400);
 MMP2_DEVICE(i2s0, "mmp2-i2s", 0, NONE, 0xd42a0c00, 0x100);
-MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
 MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
+/*
+ * Audio devices divide the 32K ADMA space; in cases where we know
+ * that the second device won't exist, so we compile it out and
+ * use the full ADMA area for the remaining device.
+ */
+#ifdef CONFIG_MMP2_AUDIO_SINGLE_DEV
 MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
+#endif
 MMP2_DEVICE(vsram, "vsram", -1, NONE, 0xd1021000, 0x7000);

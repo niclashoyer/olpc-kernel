@@ -215,6 +215,5 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define EVENT_OLS_LOW_LIMIT       10    // OLS crossed light threshold
 
 #define MMP2_GPU_PHYS_BASE		0xd420d000
-#define GCCLK_FREQ  315*1000*1000
 
 #endif

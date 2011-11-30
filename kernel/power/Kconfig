@@ -148,19 +148,6 @@ config CAN_PM_TRACE
 	def_bool y
 	depends on PM_DEBUG && PM_SLEEP
 
-config DISABLE_SUSPEND_VT_SWITCH
-        bool "Disable the console switch prior to suspend (DANGEROUS)"
-        depends on VT_CONSOLE && PM && EXPERIMENTAL && OLPC
-        default n
-        ---help---
-        This option disables the automatic switch to VT console that happens
-        prior to Linux going into a suspend/sleep.  Your video card/framebuffer
-        must be able to properly restore the display (even if X is doing
-        something crazy!) in this scenario.  This is useful for saving
-        precious milliseconds during suspend and resume.
-
-        If unsure, say N.
-
 config PM_TRACE
 	bool
 	help

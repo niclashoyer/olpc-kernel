@@ -194,10 +194,32 @@ static int mmp2_pcm_open(struct snd_pcm_substream *substream)
 	return 0;
 }
 
+/*
+ * Reset the device to a quiescent state.
+ */
+static void mmp2_pcm_reset(void *regs)
+{
+	int ctrl;
+
+	/*
+	 * Disable both channels and mask interrupts.
+	 */
+	ctrl = __raw_readl(regs + CH0_CTRL_OFF);
+	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
+	__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+	__raw_writel(0, regs + CH0_INT_MASK_OFF);
+
+	ctrl = __raw_readl(regs + CH1_CTRL_OFF);
+	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
+	__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+	__raw_writel(0, regs + CH1_INT_MASK_OFF);
+}
+
 static int mmp2_pcm_close(struct snd_pcm_substream *substream)
 {
 	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
 
+	mmp2_pcm_reset(priv->regs);
 	free_irq(priv->irq, substream);
 
 	return 0;
@@ -471,6 +493,7 @@ mmp2_pcm_driver_platform_probe(struct platform_device *pdev)
 	regs = ioremap(res_mem->start, resource_size(res_mem));
 	if (regs == NULL)
 		return -EINVAL;
+	mmp2_pcm_reset(regs);
 
 	priv = kzalloc(sizeof(*priv), GFP_KERNEL);
 	if (priv == NULL) {

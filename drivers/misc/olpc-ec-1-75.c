@@ -842,8 +842,8 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 	
-	if (!olpc_board_at_least(olpc_board(0x1b4)))
-	    olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
+	// always send the resume hint
+	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
 
 	if (device_may_wakeup(&pdev->dev)) {
 		mfp_write(ec->gpio_ecirq, ec->save_ecirq_mfpr);

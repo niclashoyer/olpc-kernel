@@ -1,6 +1,8 @@
 #ifndef __RTCODEC5631_H__
 #define __RTCODEC5631_H__
 
+extern int alc5631_spkr_mute(struct snd_soc_codec *codec, int mute);
+
 
 #define RT5631_RESET				0x00
 #define RT5631_SPK_OUT_VOL			0x02

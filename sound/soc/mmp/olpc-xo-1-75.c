@@ -24,6 +24,8 @@
 #include <sound/soc-dapm.h>
 #include <sound/jack.h>
 
+#include "../codecs/alc5631.h"
+
 #include <asm/mach-types.h>
 #include <mach/hardware.h>
 #include <mach/olpc-xo-1-75.h>
@@ -107,8 +109,22 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
+/* olpc_xo_1_75 dapm event handlers */
+static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
+        struct snd_kcontrol *k, int event)
+{
+	struct snd_soc_codec *codec = w->dapm->codec;
+
+        if (SND_SOC_DAPM_EVENT_ON(event)) {
+                alc5631_spkr_mute(codec, 1);
+        } else {
+                alc5631_spkr_mute(codec, 0);
+	}
+        return 0;
+}
+
 static const struct snd_soc_dapm_widget olpc_xo_1_75_dapm_widgets[] = {
-	SND_SOC_DAPM_HP("Headphone Jack", NULL),
+	SND_SOC_DAPM_HP("Headphone Jack", olpc_xo_1_75_hp_event),
 	SND_SOC_DAPM_MIC("Mic Jack", NULL),
 };
 static const struct snd_soc_dapm_route audio_map[] = {

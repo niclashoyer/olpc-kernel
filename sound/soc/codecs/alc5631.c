@@ -42,6 +42,7 @@ struct rt5631_priv {
 	int rx_rate;
 	int bclk_rate;
 	int dmic_used_flag;
+	int spkr_mute;
 };
 
 static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
@@ -1465,6 +1466,7 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 	return 0;
 }
+
 static int alc5631_mute(struct snd_soc_dai *dai, int mute)
 {
 	struct snd_soc_codec *codec = dai->codec;
@@ -1474,6 +1476,26 @@ static int alc5631_mute(struct snd_soc_dai *dai, int mute)
 	else 
 		snd_soc_update_bits(codec, RT5631_ADC_CTRL_1, 0x8080, 0);
 
+	return 0;
+}
+
+int alc5631_spkr_mute(struct snd_soc_codec *codec, int mute)
+{
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	if (mute) {
+		rt5631->spkr_mute = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
+		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
+				RT5631_L_MUTE | RT5631_R_MUTE,
+				RT5631_L_MUTE | RT5631_R_MUTE);
+	} else {
+		if (!rt5631->spkr_mute)
+			rt5631->spkr_mute = 0; 
+		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
+				RT5631_L_MUTE | RT5631_R_MUTE,
+				rt5631->spkr_mute);
+	}
+
+	msleep(100);
 	return 0;
 }
 

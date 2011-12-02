@@ -269,13 +269,11 @@ int u2o_phy_deinit(u32 base);
 static void u2o_phy_clk_enable(struct clk *clk)
 {
 	/* clk_enable(&clk_u2o); */	// lower-level code handles clk_u2o
-pr_err("%s\n", __func__);
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000);
 }
 
 static void u2o_phy_clk_disable(struct clk *clk)
 {
-pr_err("%s\n", __func__);
 	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
 	/* clk_disable(&clk_u2o); */	// lower-level code handles clk_u2o
 }

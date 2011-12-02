@@ -109,25 +109,15 @@ static irqreturn_t pxa9xx_ehci_irq (struct usb_hcd *hcd)
 	return ehci_irq(hcd);
 }
 
-static int xehci_bus_resume(struct usb_hcd *hcd)
-{
-	struct ehci_hcd	*ehci = hcd_to_ehci(hcd);
-	int r;
-
-	pxa9xx_u2o_host_enable(ehci);
-
-        pr_err("%s: ehci:%p, ehci->regs: %p\n", __func__, ehci, ehci->regs);
-	r = ehci_bus_resume(hcd);
-        pr_err("%s: ehci:%p, ehci->regs: %p\n", __func__, ehci, ehci->regs);
-
-	return r;
-}
-
+struct pxa9xxx_ehci_hcd {
+	struct ehci_hcd ehci_hcd;
+	u8 port_speed;
+};
 
 static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.description = hcd_name,
 	.product_desc = "pxa9xx ehci",
-	.hcd_priv_size = sizeof(struct ehci_hcd),
+	.hcd_priv_size = sizeof(struct pxa9xxx_ehci_hcd),
 
 	/*
 	 * generic hardware linkage
@@ -161,7 +151,7 @@ static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.hub_status_data = ehci_hub_status_data,
 	.hub_control = ehci_hub_control,
 	.bus_suspend = ehci_bus_suspend,
-	.bus_resume = xehci_bus_resume,
+	.bus_resume = ehci_bus_resume,
 
 	.clear_tt_buffer_complete = ehci_clear_tt_buffer_complete,
 };
@@ -223,8 +213,6 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	ehci->caps = hcd->regs;
 	ehci->regs = hcd->regs +
 		HC_LENGTH(ehci, ehci_readl(ehci, &ehci->caps->hc_capbase));
-pr_err("%s: ehci:%p, ehci->regs=%p\n", __func__, ehci, ehci->regs);
-
 
 	/*
 	 * cache this readonly data; minimize chip reads
@@ -238,6 +226,7 @@ pr_err("%s: ehci:%p, ehci->regs=%p\n", __func__, ehci, ehci->regs);
 		goto err2;
 	}
 
+	platform_set_drvdata(pdev, ehci);
 //	clk_disable(clk_get(NULL, "USBCLK"));
 
 	/* usb power toggle gpio */
@@ -274,16 +263,35 @@ static int pxa9xx_ehci_remove(struct platform_device *dev)
 	return 0;
 }
 
+static void pxa9xx_ehci_shutdown(struct platform_device *pdev)
+{
+	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct usb_hcd *hcd = ehci_to_hcd(ehci);
+
+	if (hcd->driver->shutdown)
+		hcd->driver->shutdown(hcd);
+}
+
 static int pxa9xx_driver_suspend(struct platform_device *pdev,
 		pm_message_t message)
 {
+	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
+	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct usb_hcd *hcd = ehci_to_hcd(ehci);
+	struct ehci_regs __iomem *hc_reg = ehci->regs;
+	unsigned long flags;
+
 	/* TODO: core platform code should pass up callback hooks for
 	 * things like resetting power (via gpio) */
 
-	clk_disable(clk_get(NULL, "USBPHYCLK"));
+	spin_lock_irqsave(&ehci->lock, flags);
+	pxa_ehci->port_speed = (ehci_readl(ehci, &hc_reg->port_status[0]) >> 26) & 0x3;
+	ehci_halt(ehci);
+	clear_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+	spin_unlock_irqrestore(&ehci->lock, flags);
 
-// XXX: does this make a power difference?
-//	gpio_set_value(146, 0);
+	clk_disable(clk_get(NULL, "USBPHYCLK"));
+	gpio_set_value(146, 0);
 
 	/*
 	 * Graphics Clock depends upon this; allow lower level platform
@@ -296,9 +304,11 @@ static int pxa9xx_driver_suspend(struct platform_device *pdev,
 
 static int pxa9xx_driver_resume(struct platform_device *pdev)
 {
-	struct ehci_hcd *ehci = dev_get_drvdata(&pdev->dev);
-
-        pr_err("ehci:%p, ehci->regs: %p\n", ehci, ehci->regs);
+	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
+	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct usb_hcd *hcd = ehci_to_hcd(ehci);
+	struct ehci_regs __iomem *hc_reg = ehci->regs;
+	u32 val;
 
 	/*
 	 * Clock will have been enabled already by the time we get here.
@@ -310,11 +320,81 @@ static int pxa9xx_driver_resume(struct platform_device *pdev)
 	msleep(10);
 	gpio_set_value(146, 1);
 
-	/* finally, handle phy init */
+	/* handle phy init */
 	clk_enable(clk_get(NULL, "USBPHYCLK"));
 
-	//pxa9xx_ehci_setup(hcd);
+	set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
+	pxa9xx_u2o_host_enable(ehci);
 
+	/* XXX: Enable host mode? */
+	// tdi_reset(ehci);
+
+	/* Enable USB Port Power */
+	val = ehci_readl(ehci, &hc_reg->port_status[0]);
+	val |= PORT_POWER;
+	ehci_writel(ehci, val, &hc_reg->port_status[0]);
+	udelay(20);
+
+	/*
+	 * Full speed (0) = 6<<16
+	 * Low speed (1) = 7<<16
+	 * High speed (2) = 5<<16
+	 */
+	if (pxa_ehci->port_speed >= 0x3)
+		return 0;	/* invalid/unknown value */
+	else if (pxa_ehci->port_speed == 0x2)
+		pxa_ehci->port_speed = 5;
+	else
+		pxa_ehci->port_speed += 6;
+
+	/* Force USB controller to port_speed before suspend */
+	if (!ehci_readl(ehci, &hc_reg->async_next)) {
+		val = ehci_readl(ehci, &hc_reg->port_status[0]);
+		val &= ~(0xf << 16);
+		val |= pxa_ehci->port_speed << 16;
+		ehci_writel(ehci, val, &hc_reg->port_status[0]);
+		udelay(20);
+		/* Disable Test Mode */
+		val = ehci_readl(ehci, &hc_reg->port_status[0]);
+		val &= ~(0xf << 16);
+		ehci_writel(ehci, val, &hc_reg->port_status[0]);
+		udelay(20);
+	}
+
+	/* Wait for PORT_CONNECT assert */
+	if (handshake(ehci, &hc_reg->port_status[0],
+			PORT_CONNECT, PORT_CONNECT, 5000)) {
+		pr_err("%s:waiting for PORT_CONNECT timeout!\n", __func__);
+		return 0;
+	}
+	/* Wait for PORT_PE assert */
+	if (handshake(ehci, &hc_reg->port_status[0],
+			PORT_PE, PORT_PE, 5000)) {
+		pr_err("%s:waiting for PORT_PE timeout!\n", __func__);
+		return 0;
+	}
+
+	/* Port change detect */
+	val = ehci_readl(ehci, &hc_reg->status);
+	val |= STS_PCD;
+	ehci_writel(ehci, val, &hc_reg->status);
+
+	/* Place USB Controller in Suspend Mode,
+	 * will resume later */
+	val = ehci_readl(ehci, &hc_reg->port_status[0]);
+	if ((val & PORT_POWER) && (val & PORT_PE)) {
+		val |= PORT_SUSPEND;
+		ehci_writel(ehci, val, &hc_reg->port_status[0]);
+		/* Wait for PORT_SUSPEND assert */
+		if (handshake(ehci, &hc_reg->port_status[0],
+				PORT_SUSPEND, PORT_SUSPEND, 5000)) {
+			pr_err("%s:waiting for PORT_SUSPEND timeout!\n",
+					__func__);
+			return 0;
+		}
+	}
+
+	//tegra_ehci_restart(hcd);
 	return 0;
 }
 
@@ -323,7 +403,7 @@ MODULE_ALIAS("pxau2o-ehci");
 static struct platform_driver pxa_u2o_ehci_driver = {
 	.probe = pxa9xx_ehci_probe,
 	.remove = pxa9xx_ehci_remove,
-	.shutdown = usb_hcd_platform_shutdown,
+	.shutdown = pxa9xx_ehci_shutdown,
 	.suspend = pxa9xx_driver_suspend,
 	.resume = pxa9xx_driver_resume,
 	.driver = {

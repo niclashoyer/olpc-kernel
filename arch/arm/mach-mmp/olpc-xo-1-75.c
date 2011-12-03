@@ -498,7 +498,14 @@ static bool __init check_ofw_architecture(struct device_node *root)
 
 	olpc_arch = of_get_property(root, "architecture", &propsize);
 
-	return propsize == 5 && strncmp("OLPC", olpc_arch, 5) == 0;
+	if (propsize != 5 || strncmp("OLPC", olpc_arch, 5) != 0)
+	{
+	    printk(KERN_WARNING 
+		"Firmware 'architecture' property incorrect, expecting 'OLPC'\n");
+	    return 0;
+	}
+
+	return 1;
 }
 
 static u32 __init get_of_int(struct device_node *root, char *name)
@@ -507,7 +514,7 @@ static u32 __init get_of_int(struct device_node *root, char *name)
 	const __be32 *rev;
 
 	rev = of_get_property(root, name, &propsize);
-	if (propsize < 1)
+	if (propsize != 4)
 		return 0;
 
 	return be32_to_cpu(*rev);
@@ -521,17 +528,27 @@ static bool __init platform_detect(void)
 	if (!root)
 		return false;
 
+	/* TODO:  this platform_detect() has a lot in common with that
+	 * in arch/x86/platform/olpc/olpc.c.  they should share
+	 */
+
+	/* integer properties from the device tree are big endian, and
+	 * have length 4.  string properties are null terminated, have
+	 * no newline, and the length includes the null.
+	 */
 	success = check_ofw_architecture(root);
 	if (success) {
 		olpc_platform_info.boardrev = get_of_int(root, "board-revision-int");
 		olpc_platform_info.ecver = get_of_int(root, "ec-version"); 
 		olpc_platform_info.flags |= OLPC_F_PRESENT;
-	}
 
-	printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
+		printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
 			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
 			olpc_platform_info.boardrev >> 4,
 			olpc_platform_info.ecver);
+	} else {
+		printk(KERN_WARNING "Board revision unknown!\n");
+	}
 
 	if (olpc_platform_info.boardrev) {
 		/* all 1.75 machines have a DCON, but not all have the

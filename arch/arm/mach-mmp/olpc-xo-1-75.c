@@ -497,19 +497,17 @@ static bool __init check_ofw_architecture(struct device_node *root)
 	int propsize;
 
 	olpc_arch = of_get_property(root, "architecture", &propsize);
-return true;
-/* TODO: this *should* be OLPC, but earlier versions of OFW set it to "Marvell,Armada 610".  When a new OFW
- * is released that fixes this, change this back to checking for the string "OLPC". */
-	//return propsize == 5 && strncmp("OLPC", olpc_arch, 5) == 0;
+
+	return propsize == 5 && strncmp("OLPC", olpc_arch, 5) == 0;
 }
 
-static u32 __init get_board_revision(struct device_node *root)
+static u32 __init get_of_int(struct device_node *root, char *name)
 {
 	int propsize;
 	const __be32 *rev;
 
-	rev = of_get_property(root, "board-revision-int", &propsize);
-	if (propsize != 4)
+	rev = of_get_property(root, name, &propsize);
+	if (propsize < 1)
 		return 0;
 
 	return be32_to_cpu(*rev);
@@ -525,11 +523,27 @@ static bool __init platform_detect(void)
 
 	success = check_ofw_architecture(root);
 	if (success) {
-		olpc_platform_info.boardrev = get_board_revision(root);
+		olpc_platform_info.boardrev = get_of_int(root, "board-revision-int");
+		olpc_platform_info.ecver = get_of_int(root, "ec-version"); 
 		olpc_platform_info.flags |= OLPC_F_PRESENT;
 	}
 
+	printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
+			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
+			olpc_platform_info.boardrev >> 4,
+			olpc_platform_info.ecver);
+
+	if (olpc_platform_info.boardrev) {
+		/* all 1.75 machines have a DCON, but not all have the
+		 * RAM to store the frozen screen.  */
+		switch (olpc_platform_info.boardrev >> 4) {
+		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
+			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
+		}
+	}
+
 	of_node_put(root);
+
 	return success;
 }
 

@@ -569,30 +569,6 @@ static void cleanup_debugfs(struct olpc_ec_1_75_debugfs *ecd)
 		debugfs_remove_recursive(ecd->ec_debugfs_dir);
 }
 
-
-static void __init platform_detect(void)
-{
-	if (olpc_platform_info.boardrev) {
-		/* all 1.75 machines have a DCON, but not all have the
-		 * RAM to store the frozen screen.  */
-		switch (olpc_platform_info.boardrev >> 4) {
-		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
-			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
-		}
-	}
-
-/* TODO: EC revision should be fetched from OFW in all OLPC revisions */
-	/* get the EC revision */
-	olpc_ec_cmd(CMD_GET_API_VERSION, NULL, 0,
-			(unsigned char *) &olpc_platform_info.ecver, 1);
-
-	printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
-			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
-			olpc_platform_info.boardrev >> 4,
-			olpc_platform_info.ecver);
-}
-
-
 static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 {
 
@@ -745,10 +721,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	olpc_xo_1_75_ec_cmd_handler_set(olpc_ec_1_75_cmd, ec);
 
 	setup_debugfs(ec);
-
-
-	/* see comment above, regarding this call */
-	platform_detect();
 
 	return 0;
 

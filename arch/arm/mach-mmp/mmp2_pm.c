@@ -362,16 +362,8 @@ static void pm_apmu_clk_enable(void)
 {
         unsigned int val;
 
-/*
-13:11 < MitchBradley> jnettlet: I found that, to reenable USB after wake, I had to (a) enable clock to the USB block 
-                      by writing 9 to APMU register 0x5c
-13:11 < MitchBradley> (b) reset the USB hub by pulsing GPIO 146 low
-13:11 < MitchBradley> (c) reinit the USB PHY (sequence of operations)
-13:24 < MitchBradley> oh, there is also (d) repeat the standard platform-independent USB host controller init
-*/
 	clk_enable(clk_get(NULL, "USBCLK"));
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000); /* XXX: move this to later in boot? */
-
 
         val = sdh0_clk;
 	__raw_writel(val, APMU_REG(0x0054));

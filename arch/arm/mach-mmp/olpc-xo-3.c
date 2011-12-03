@@ -1,5 +1,5 @@
 /*
- * arch/arm/mach-mmp/olpc-xo-1-75.c
+ * arch/arm/mach-mmp/olpc-xo-3.c
  *
  * OLPC XO-1.75 board setup.
  *
@@ -18,7 +18,7 @@
 #include <linux/gpio_keys.h>
 #include <linux/input.h>
 #include <linux/i2c-gpio.h>
-#include <linux/olpc-ec-1-75.h>
+#include <linux/olpc-ec-1-75.h>  // still good for xo-3    fixme
 #include <linux/dma-mapping.h>
 #include <linux/memblock.h>
 #include <linux/clk.h>
@@ -28,7 +28,7 @@
 #include <mach/mfp-mmp2.h>
 #include <mach/mmp2.h>
 #include <mach/irqs.h>
-#include <mach/olpc-xo-1-75.h>
+#include <mach/olpc-xo-1-75.h>  // still good for xo-3    fixme
 #include <media/mmp-camera.h>
 #include <video/pxa168fb.h>
 #include <plat/sdhci.h>
@@ -39,10 +39,8 @@
 #include <linux/i2c/lsm303dlh.h>
 #include "common.h"
 
-struct olpc_platform_t olpc_platform_info;
-EXPORT_SYMBOL_GPL(olpc_platform_info);
 
-int nottyS3 = 0;
+static int nottyS3 = 0;
 static int __init nottyS3_setup(char *__unused)
 {
 	nottyS3 = 1;
@@ -53,73 +51,6 @@ __setup("nottyS3", nottyS3_setup);
 /* Graphics Memory **********************************************************/
 static phys_addr_t xo_3_graphics_base __initdata;
 #define XO_3_GRAPHICS_MEM_SIZE SZ_64M
-
-/* EC command handling ******************************************************/
-static DEFINE_MUTEX(ec_cmd_ptr_mutex);
-static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
-static void *ec_cmd_cookie;
-
-void olpc_xo_3_ec_cmd_handler_set(int (*fn)(void *cookie, u8 *cmd,
-					       u8 *resp, int resp_len),
-				     void *cookie)
-{
-	mutex_lock(&ec_cmd_ptr_mutex);
-	ec_cmd_ptr = fn;
-	ec_cmd_cookie = cookie;
-	mutex_unlock(&ec_cmd_ptr_mutex);
-}
-
-void olpc_xo_3_ec_cmd_handler_clear(void)
-{
-	mutex_lock(&ec_cmd_ptr_mutex);
-	ec_cmd_ptr = NULL;
-	ec_cmd_cookie = NULL;
-	mutex_unlock(&ec_cmd_ptr_mutex);
-}
-
-int olpc_xo_3_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
-{
-	int ret;
-
-	mutex_lock(&ec_cmd_ptr_mutex);
-
-	ret = -EOPNOTSUPP;
-	if (ec_cmd_ptr != NULL)
-		ret = ec_cmd_ptr(ec_cmd_cookie, cmd, resp, resp_len);
-
-	mutex_unlock(&ec_cmd_ptr_mutex);
-
-	return ret;
-}
-
-int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
-		unsigned char *outbuf, size_t outlen)
-{
-	int ret;
-
-	u8 ec_cmd[8] = {0};
-
-	ec_cmd[0] = cmd;
-	ec_cmd[1] = inlen;
-	memcpy(&ec_cmd[3], inbuf, inlen);
-
-	ret = olpc_xo_3_ec_cmd(ec_cmd, outbuf, outlen);
-
-#undef EC_CMD_DEBUG
-#ifdef EC_CMD_DEBUG
-	{
-	    int i;
-	    printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
-		cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
-	    for (i = 0; i < ret; i++) {
-		printk("0x%x\n", outbuf[i]);
-	    }
-	}
-#endif
-
-	return ret;
-}
-
 
 /* platform devices *********************************************************/
 
@@ -135,14 +66,14 @@ static struct resource olpc_xo_3_ec_resources[] = {
 	},
 };
 
-static struct olpc_ec_3_platform_data olpc_xo_3_ec_platform_data = {
+static struct olpc_ec_1_75_platform_data olpc_xo_3_ec_platform_data = {
 	.gpio_ack	= 125,
 	.gpio_cmd	= 155,
 	.gpio_ecirq	= 154,
 };
 
 static struct platform_device olpc_xo_3_ec = {
-	.name		= "olpc-ec-1.75",
+	.name		= "olpc-ec-1.75",  // FIXME -- rename
 	.id		= 0,
 	.num_resources	= ARRAY_SIZE(olpc_xo_3_ec_resources),
 	.resource	= olpc_xo_3_ec_resources,
@@ -195,30 +126,6 @@ static struct i2c_board_info olpc_xo_3_twsi6_info[] = {
 
 };
 
-/*
- * Keyboard and Touchpad
- */
-static struct resource olpc_xo_3_kbd_resources[] = {
-	{
-		.start	= 0xd4290040,
-		.end	= 0xd42900D0 - 1,
-		.flags	= IORESOURCE_MEM,
-		.name	= "olpc-kbd"
-	},
-	{
-		.start	= IRQ_MMP2_WTM,
-		.end	= IRQ_MMP2_WTM,
-		.flags	= IORESOURCE_IRQ,
-	}
-};
-
-static struct platform_device olpc_xo_3_keyboard = {
-	.name 	= "olpc-kbd",
-	.id = 0,
-	.num_resources = ARRAY_SIZE(olpc_xo_3_kbd_resources),
-	.resource = olpc_xo_3_kbd_resources,
-};
-
 
 /*
  * The camera.
@@ -251,8 +158,8 @@ static struct resource olpc_xo_3_camera_resources[] = {
  * module.  Here's how we tell that module where its lines are.
  */
 static struct i2c_gpio_platform_data olpc_xo_3_cam_i2c_data = {
-	.sda_pin	= 109,
-	.scl_pin	= 108,
+	.sda_pin	= 5,
+	.scl_pin	= 4,
 	.timeout	=  HZ,
 };
 
@@ -265,8 +172,9 @@ static struct platform_device olpc_xo_3_cam_i2c = {
 };
 
 static struct mmp_camera_platform_data olpc_xo_3_camera_data = {
+	// .sensor_camera_powerdown = 9  // unimp, for 2nd source camera
 	.sensor_power_gpio	= 150,
-	.sensor_reset_gpio	= 102,
+	.sensor_reset_gpio	= 10,
 	.i2c_device		= &olpc_xo_3_cam_i2c
 };
 
@@ -282,13 +190,14 @@ static struct platform_device olpc_xo_3_camera = {
 	}
 };
 
+#ifdef LATER
 /*
  * We communicate with the dcon using the i2c-over-gpio
  * module.  Here's how we tell that module where its lines are.
  */
 static struct i2c_gpio_platform_data olpc_xo_3_dcon_i2c_data = {
-	.sda_pin	= 110,
-	.scl_pin	= 161,
+	.sda_pin	= ???,
+	.scl_pin	= ???,
 	.timeout	=  HZ,
 };
 
@@ -299,44 +208,9 @@ static struct platform_device olpc_xo_3_dcon_i2c = {
 		.platform_data = &olpc_xo_3_dcon_i2c_data
 	}
 };
+#endif
 
-/*
- * Compass
- */
-static struct i2c_gpio_platform_data olpc_xo_3_compass_i2c_data = {
-	.sda_pin	= 5,
-	.scl_pin	= 4,
-	.udelay		= HZ,
-};
-
-static struct platform_device olpc_xo_3_compass_i2c = {
-	.name		= "i2c-gpio",
-	.id 		= 2,
-	.dev 		= {
-		.platform_data = &olpc_xo_3_compass_i2c_data,
-	}
-};
-
-struct lsm303dlh_mag_platform_data lsm303dlc_mag_plt_dat = {
-	.poll_interval 	= 100,
-	.min_interval 	= 10,
-	.h_range 	= LSM303DLH_H_4_0G,
-	.axis_map_x 	= 0,
-	.axis_map_y 	= 1,
-	.axis_map_z 	= 2,
-	.negate_x 	= 0,
-	.negate_y 	= 0,
-	.negate_z 	= 0,
-};
-
-static struct i2c_board_info olpc_xo_3_compass_info[] = {
-	[0] 	= {
-		.type	= "lsm303dlh_mag",
-		.addr 	= 0x1e,
-		.platform_data = &lsm303dlc_mag_plt_dat,
-	},
-};
-
+#ifdef HAVE_EXT_SD
 /* SD/SDIO */
 static struct sdhci_pxa_platdata olpc_xo_3_ext_sd = {
 	.max_speed	= 50000000,
@@ -346,6 +220,7 @@ static struct sdhci_pxa_platdata olpc_xo_3_ext_sd = {
 	.pm_caps	= 0,
 	.clk_delay_cycles = 31,
 };
+#endif
 
 static struct sdhci_pxa_platdata olpc_xo_3_wlan = {
 	.max_speed	= 50000000,
@@ -365,6 +240,7 @@ static struct sdhci_pxa_platdata olpc_xo_3_int_usd = {
 	.clk_delay_cycles = 31,
 };
 
+#ifdef LATER
 /* Video */
 static struct fb_videomode video_modes[] = {
 	/* OLPC DCON panel, 1200x900 */
@@ -391,6 +267,7 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 	.panel_rbswap	= 1,
 	.active		= 1,
 };
+#endif
 
 static struct eeti_ts_platform_data eeti_ts_pdata = {
         .irq_active_high = 1,
@@ -419,21 +296,9 @@ static struct i2c_board_info olpc_xo_3_twsi1_info[] = {
 	},
 };
 
-void olpc_xo_3_poweroff(void)
-{
-	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_3_CMD_POWER_OFF;
-
-	olpc_xo_3_ec_cmd(ec_cmd, NULL, 0);
-}
-
-void olpc_xo_3_restart(char mode, const char *cmd)
-{
-	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_3_CMD_POWER_CYCLE;
-
-	olpc_xo_3_ec_cmd(ec_cmd, NULL, 0);
-}
+// FIXME -- should be in a common file.
+extern void olpc_xo_1_75_poweroff(void);
+extern void olpc_xo_1_75_restart(char mode, const char *cmd);
 
 /*****************************************************************************
  * GPU
@@ -466,7 +331,7 @@ static struct platform_device mmp2_gpu = {
         .resource       = mmp2_gpu_resources,
 };
 
-void __init mmp2_gpu_init(void)
+static void __init mmp2_gpu_init(void)
 {
 #ifdef CONFIG_MMP2_GPU
         mmp2_gpu_resources[2].start = xo_3_graphics_base;
@@ -540,9 +405,11 @@ static void __init olpc_init_early(void)
 
 	platform_detect();
 
-	/* assume B1 and above models always have a DCON */
-	if (olpc_board_at_least(olpc_board(0xb1)))
+#ifdef LATER
+	if (olpc_board_at_least(olpc_board(???)))
 		olpc_platform_info.flags |= OLPC_F_DCON;
+#endif
+
 }
 extern struct olpc_platform_t olpc_platform_info;
 
@@ -550,8 +417,8 @@ static void __init olpc_xo_3_init(void)
 {
 	u32 twsi6_lcr;
 
-	pm_power_off = olpc_xo_3_poweroff;
-	arm_pm_restart = olpc_xo_3_restart;
+	pm_power_off = olpc_xo_1_75_poweroff;
+	arm_pm_restart = olpc_xo_1_75_restart;
 
 	/* serial ports */
 	/* don't bother creating /dev/ttyS0 -- it only appears on
@@ -582,22 +449,24 @@ static void __init olpc_xo_3_init(void)
 
 	platform_device_register(&olpc_xo_3_ehci);
 	platform_device_register(&olpc_xo_3_cam_i2c);
+#ifdef LATER
 	platform_device_register(&olpc_xo_3_dcon_i2c);
+#endif
 	platform_device_register(&olpc_xo_3_camera);
-	platform_device_register(&olpc_xo_3_keyboard);
-	platform_device_register(&olpc_xo_3_compass_i2c);
-	i2c_register_board_info(2, olpc_xo_3_compass_info,
-				ARRAY_SIZE(olpc_xo_3_compass_info));
 
+#ifdef LATER
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
+#endif
 
 	mmp2_gpu_init();
 
 	platform_device_register(&mmp2_device_rtc);
 
+#ifdef HAVE_EXT_SD
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);
 	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_3_ext_sd, sizeof(olpc_xo_3_ext_sd));
+#endif
 
 	gpio_request(34, "wlan power");
 	gpio_direction_output(34, 1);
@@ -633,7 +502,7 @@ static void __init olpc_xo_3_init(void)
 	}
 }
 
-MACHINE_START(OLPC_XO_3, "OLPC XO-1.75")
+MACHINE_START(OLPC_XO_3, "OLPC XO-3")
 	.boot_params	= 0x00000100,
 	.init_machine	= olpc_xo_3_init,
 	.map_io		= mmp_map_io,

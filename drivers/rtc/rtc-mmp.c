@@ -25,6 +25,15 @@
  * 2 of the License, or (at your option) any later version.
  */
 
+/*
+ * OLPC note:  when it comes time to attempt upstreaming the changes
+ * made here to properly support pm_wakeup_event() operation, see
+ * this thread for initial discussion:
+ *  http://groups.google.com/group/rtc-linux/browse_thread/thread/a6e6e18c2883ff7a
+ * -pgf
+ */
+
+
 #include <linux/platform_device.h>
 #include <linux/module.h>
 #include <linux/rtc.h>

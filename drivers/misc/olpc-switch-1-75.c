@@ -43,26 +43,12 @@ struct olpc_switch_1_75 {
 	struct platform_device *pdev;
 };
 
-
 struct olpc_switch_1_75_platform_data {
 	int	gpio_ebook;
 	int	gpio_lid;
 };
-
-static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data = {
-	.gpio_ebook	= 128,
-	.gpio_lid	= 129,
-};
-
-static struct platform_device olpc_xo_1_75_switch = {
-	.name		= DRIVER_NAME,
-	.id		= 0,
-	.dev		= {
-		.platform_data	= &olpc_xo_1_75_switch_platform_data,
-	},
-};
-
  
+
 static ssize_t wake_on_close_show(struct device *dev, struct device_attribute *attr,
 		char *buf)
 {
@@ -247,6 +233,14 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ebook;
 	}
 
+	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
+	if (ret) 
+		goto out_sysfs_woc;
+
+	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
+	if (ret)
+		goto out_sysfs_ebook;
+
 	olpc_switch_init_regs(sw);
 
 	ret = request_irq(gpio_to_irq(sw->gpio_ebook), olpc_switch_1_75_ebook_irq,
@@ -273,6 +267,12 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 	device_init_wakeup(&pdev->dev, 1);
 
 	return 0;
+
+out_sysfs_ebook:
+	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
+
+out_sysfs_woc:
+	free_irq(gpio_to_irq(sw->gpio_lid), olpc_switch_1_75_lid_irq);
 
 out_irq_ebook:
 	free_irq(gpio_to_irq(sw->gpio_ebook), olpc_switch_1_75_ebook_irq);
@@ -363,34 +363,8 @@ static struct platform_driver olpc_switch_1_75_driver = {
 
 static int __init olpc_switch_1_75_init_module(void)
 {
-	int ret;
-	struct platform_device *pdev;
+	return platform_driver_register(&olpc_switch_1_75_driver);
 
-	pdev = &olpc_xo_1_75_switch;
-
-	platform_device_register(&olpc_xo_1_75_switch);
-
-	ret = platform_driver_register(&olpc_switch_1_75_driver);
-	if (ret)
-		return ret;
-
-	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
-	if (ret) 
-		goto w_o_c_fail;
-
-	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
-	if (ret)
-		goto ebk_fail;
-
-	return 0;
-
-    ebk_fail:
-	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
-
-    w_o_c_fail:
-	platform_driver_unregister(&olpc_switch_1_75_driver);
-
-	return ret;
 }
 module_init(olpc_switch_1_75_init_module);
 

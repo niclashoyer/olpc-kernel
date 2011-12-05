@@ -42,7 +42,7 @@
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
 
-int nottyS3 = 0;
+static int nottyS3 = 0;
 static int __init nottyS3_setup(char *__unused)
 {
 	nottyS3 = 1;
@@ -55,6 +55,7 @@ static phys_addr_t xo_1_75_graphics_base __initdata;
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
 
 /* EC command handling ******************************************************/
+// NOTE! this is shared with xo-3 currently
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
 static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
 static void *ec_cmd_cookie;
@@ -265,6 +266,7 @@ static struct platform_device olpc_xo_1_75_cam_i2c = {
 };
 
 static struct mmp_camera_platform_data olpc_xo_1_75_camera_data = {
+	// .sensor_camera_powerdown = 144  // unimp, for 2nd source camera
 	.sensor_power_gpio	= 150,
 	.sensor_reset_gpio	= 102,
 	.i2c_device		= &olpc_xo_1_75_cam_i2c
@@ -422,7 +424,7 @@ static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
 void olpc_xo_1_75_poweroff(void)
 {
 	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_OFF;
+	ec_cmd[0] = CMD_POWER_OFF;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
@@ -430,7 +432,7 @@ void olpc_xo_1_75_poweroff(void)
 void olpc_xo_1_75_restart(char mode, const char *cmd)
 {
 	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_CYCLE;
+	ec_cmd[0] = CMD_POWER_CYCLE;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
@@ -466,7 +468,7 @@ static struct platform_device mmp2_gpu = {
         .resource       = mmp2_gpu_resources,
 };
 
-void __init mmp2_gpu_init(void)
+static void __init mmp2_gpu_init(void)
 {
 #ifdef CONFIG_MMP2_GPU
         mmp2_gpu_resources[2].start = xo_1_75_graphics_base;

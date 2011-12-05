@@ -38,6 +38,7 @@
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
 #include <linux/pwm_backlight.h>
+#include <video/platform_lcd.h>
 #include "common.h"
 
 
@@ -268,6 +269,90 @@ static struct pxa168fb_mach_info olpc_panel = {
 	.active		= 1,
 };
 
+
+/* LCD Panel */
+/* if this code lasts longer than the A-level boards, it should
+ * move elsewhere.  and grow some more error checking.
+ */
+
+#define LCDVCC_EN    138
+#define LCD_RST_     130
+#define STBYB_       135
+#define EN_LCD_PWR   129
+static struct gpio lcd_gpios[] = {
+	{ LCDVCC_EN,	GPIOF_OUT_INIT_LOW, "lcdvcc_en" },
+	{ LCD_RST_,	GPIOF_OUT_INIT_LOW, "lcd_reset#" },
+	{ STBYB_,	GPIOF_OUT_INIT_LOW, "stbyb#" },
+	// do this one manually, so we can read current value first:
+	// { EN_LCD_PWR,	GPIOF_OUT_INIT_LOW,  "ec_lcd_pwr" },
+};
+
+
+void lcd_configure_io(void)
+{
+	static int configure_done;
+
+	if (configure_done) return;
+
+	configure_done = 1;
+
+	gpio_request(EN_LCD_PWR, "en_lcd_pwr#");
+
+	if (gpio_get_value(EN_LCD_PWR))     // LCD already on ?
+		return;
+
+	gpio_direction_output(EN_LCD_PWR, 0);
+
+	gpio_request_array(ARRAY_AND_SIZE(lcd_gpios));
+}
+
+void xo_3_lcd_on(void)
+{
+	/* start the sequence */
+	gpio_set_value(LCDVCC_EN, 1);
+	gpio_set_value(STBYB_, 1);
+	udelay(500);
+	gpio_set_value(LCD_RST_, 1);
+	gpio_set_value(EN_LCD_PWR, 1);
+	msleep(50);
+	gpio_set_value(LCD_RST_, 0);
+	udelay(50);
+	gpio_set_value(LCD_RST_, 1);
+	msleep(120);  // leave time before backlight, per datasheet
+}
+
+void xo_3_lcd_off(void)
+{
+	gpio_set_value(STBYB_, 0);
+	msleep(100);
+	gpio_set_value(EN_LCD_PWR, 0);
+	msleep(50);
+	gpio_set_value(LCD_RST_, 0);
+	gpio_set_value(LCDVCC_EN, 0);
+}
+
+static void lcd_set_power(struct plat_lcd_data *pd, unsigned int power)
+{
+	lcd_configure_io();
+	if (power)
+		xo_3_lcd_on();
+	else
+		xo_3_lcd_off();
+}
+
+static struct plat_lcd_data lcd_data = {
+	.set_power = lcd_set_power,
+};
+
+static struct platform_device xo3_lcd = {
+	.name = "platform-lcd",
+	.id   = -1,
+	.dev  = {
+		.platform_data = &lcd_data,
+		// .parent        = &mmp2_device_fb.dev,
+	},
+};
+
 /*
  * Backlight
  */
@@ -488,6 +573,7 @@ static void __init olpc_xo_3_init(void)
 #ifdef LATER
 	platform_device_register(&olpc_xo_3_dcon_i2c);
 #endif
+	platform_device_register(&xo3_lcd);
 	platform_device_register(&xo3_backlight);
 
 	platform_device_register(&olpc_xo_3_camera);

@@ -240,10 +240,9 @@ static struct sdhci_pxa_platdata olpc_xo_3_int_usd = {
 	.clk_delay_cycles = 31,
 };
 
-#ifdef LATER
 /* Video */
 static struct fb_videomode video_modes[] = {
-	/* OLPC XO-3 DCON panel, 1024x768 */
+	/* OLPC XO-3 A1 panel, 1024x768 */
 	[0] = {
 		.refresh	= 50,
 		.xres		= 1024,
@@ -258,8 +257,8 @@ static struct fb_videomode video_modes[] = {
 	},
 };
 
-static struct pxa168fb_mach_info olpc_dcon_panel = {
-	.id		= "OLPC DCON panel",
+static struct pxa168fb_mach_info olpc_panel = {
+	.id		= "OLPC panel",
 	.num_modes	= ARRAY_SIZE(video_modes),
 	.modes		= video_modes,
 	.pix_fmt	= PIX_FMT_RGB565,
@@ -267,7 +266,6 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 	.panel_rbswap	= 1,
 	.active		= 1,
 };
-#endif
 
 static struct eeti_ts_platform_data eeti_ts_pdata = {
         .irq_active_high = 1,
@@ -454,9 +452,7 @@ static void __init olpc_xo_3_init(void)
 #endif
 	platform_device_register(&olpc_xo_3_camera);
 
-#ifdef LATER
-	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
-#endif
+	pxa_register_device(&mmp2_device_fb, &olpc_panel, sizeof(olpc_panel));
 
 	mmp2_gpu_init();
 

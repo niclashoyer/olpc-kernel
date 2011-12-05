@@ -9,9 +9,6 @@
 #ifndef __OLPC_EC_1_75_H
 #define __OLPC_EC_1_75_H
 
-#define OLPC_EC_1_75_CMD_POWER_CYCLE	0x4b
-#define OLPC_EC_1_75_CMD_POWER_OFF	0x4c
-
 struct olpc_ec_1_75_platform_data {
 	int	gpio_ack;
 	int	gpio_cmd;

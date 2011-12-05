@@ -37,6 +37,7 @@
 #include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
+#include <linux/pwm_backlight.h>
 #include "common.h"
 
 
@@ -267,6 +268,42 @@ static struct pxa168fb_mach_info olpc_panel = {
 	.active		= 1,
 };
 
+/*
+ * Backlight
+ */
+static struct resource mmp2_resource_pwm2[] = {
+	[0] = {
+		.start	= 0x40b00000,
+		.end	= 0x40b0000f,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+struct platform_device mmp2_device_pwm2 = {
+	.name		= "mmp2-pwm2",
+	.id		= 0,
+	.resource	= mmp2_resource_pwm2,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_pwm2),
+};
+
+
+static struct platform_pwm_backlight_data xo3_backlight_data = {
+	.pwm_id         = 1,
+	.max_brightness = 200,
+	.dft_brightness = 100,
+	.pwm_period_ns  = 30923,
+};
+
+static struct platform_device xo3_backlight = {
+	.name = "pwm-backlight",
+	.id   = -1,
+	.dev  = {
+		.parent        = &mmp2_device_pwm2.dev,
+		.platform_data = &xo3_backlight_data,
+	},
+};
+
+
 static struct eeti_ts_platform_data eeti_ts_pdata = {
         .irq_active_high = 1,
 };
@@ -443,6 +480,7 @@ static void __init olpc_xo_3_init(void)
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_3_twsi2_info));
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_3_twsi1_info));
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_3_twsi6_info));
+
 	platform_device_register(&olpc_xo_3_ec);
 
 	platform_device_register(&olpc_xo_3_ehci);
@@ -450,6 +488,8 @@ static void __init olpc_xo_3_init(void)
 #ifdef LATER
 	platform_device_register(&olpc_xo_3_dcon_i2c);
 #endif
+	platform_device_register(&xo3_backlight);
+
 	platform_device_register(&olpc_xo_3_camera);
 
 	pxa_register_device(&mmp2_device_fb, &olpc_panel, sizeof(olpc_panel));

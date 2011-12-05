@@ -243,16 +243,16 @@ static struct sdhci_pxa_platdata olpc_xo_3_int_usd = {
 #ifdef LATER
 /* Video */
 static struct fb_videomode video_modes[] = {
-	/* OLPC DCON panel, 1200x900 */
+	/* OLPC XO-3 DCON panel, 1024x768 */
 	[0] = {
 		.refresh	= 50,
-		.xres		= 1200,
-		.yres		= 900,
+		.xres		= 1024,
+		.yres		= 768,
 		.left_margin	= 24,
-		.right_margin	= 26,
+		.right_margin	= 288,
 		.upper_margin	= 5,
-		.lower_margin	= 4,
-		.hsync_len	= 6,
+		.lower_margin	= 30,
+		.hsync_len	= 8,
 		.vsync_len	= 3,
 		.sync		= 0,
 	},

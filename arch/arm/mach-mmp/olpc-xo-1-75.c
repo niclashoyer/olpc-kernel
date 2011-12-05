@@ -259,6 +259,28 @@ static struct platform_device olpc_xo_1_75_keyboard = {
 
 
 /*
+ * Lid and ebook switches
+ */
+struct olpc_switch_1_75_platform_data {
+	int	gpio_ebook;
+	int	gpio_lid;
+};
+
+static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data = {
+	.gpio_ebook	= 128,
+	.gpio_lid	= 129,
+};
+
+static struct platform_device olpc_xo_1_75_switch = {
+	.name		= "olpc-switch",
+	.id		= 0,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_switch_platform_data,
+	},
+};
+
+
+/*
  * The camera.
  *
  * Should anybody ever be interested, there is a second camera controller
@@ -689,6 +711,7 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
+	platform_device_register(&olpc_xo_1_75_switch);
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 

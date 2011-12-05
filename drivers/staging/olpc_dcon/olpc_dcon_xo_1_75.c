@@ -16,6 +16,9 @@
 #include <linux/delay.h>
 
 
+// #ifdef CONFIG_MACH_OLPC_XO_1_75
+// #warning FIXME -- dcon gpio lines will change for xo-3
+// #endif
 #define OLPC_GPIO_DCON_STAT0	100
 #define OLPC_GPIO_DCON_STAT1	101
 #define OLPC_GPIO_DCON_IRQ	124

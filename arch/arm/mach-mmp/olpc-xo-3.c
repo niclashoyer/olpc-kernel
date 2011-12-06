@@ -393,15 +393,16 @@ static struct platform_device xo_3_lcd = {
 /*
  * Backlight
  */
+#ifdef LATER_USE_PWM
 static struct resource mmp2_resource_pwm2[] = {
 	[0] = {
-		.start	= 0x40b00000,
-		.end	= 0x40b0000f,
+		.start	= 0xd401a400,
+		.end	= 0xd401a40f,
 		.flags	= IORESOURCE_MEM,
 	},
 };
 
-struct platform_device mmp2_device_pwm2 = {
+static struct platform_device mmp2_device_pwm2 = {
 	.name		= "mmp2-pwm2",
 	.id		= 0,
 	.resource	= mmp2_resource_pwm2,
@@ -424,6 +425,41 @@ static struct platform_device xo_3_backlight = {
 		.platform_data = &xo_3_backlight_data,
 	},
 };
+
+void xo_3_backlight_init(void)
+{
+}
+
+#else
+static void xo_3_bl_set_intensity(int intensity)
+{
+	if (intensity)
+		gpio_set_value(49, 1);
+	else
+		gpio_set_value(49, 0);
+}
+
+static struct generic_bl_info xo_3_bl_info = {
+	.name			= "xo-3-bl",
+	.max_intensity		= 1,
+	.default_intensity	= 0,
+	.set_bl_intensity	= xo_3_bl_set_intensity,
+};
+
+static struct platform_device xo_3_backlight = {
+	.name			= "generic-bl",
+	.id			= 1,
+	.dev = {
+		.platform_data	= &xo_3_bl_info,
+	},
+};
+
+void xo_3_backlight_init(void)
+{
+	gpio_request(49, "backlight");
+	gpio_direction_output(49, 0);
+}
+#endif
 
 
 static struct eeti_ts_platform_data eeti_ts_pdata = {
@@ -611,6 +647,8 @@ static void __init olpc_xo_3_init(void)
 	platform_device_register(&olpc_xo_3_dcon_i2c);
 #endif
 	platform_device_register(&xo_3_lcd);
+
+	xo_3_backlight_init();
 	platform_device_register(&xo_3_backlight);
 
 	platform_device_register(&olpc_xo_3_camera);

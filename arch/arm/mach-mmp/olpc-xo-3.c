@@ -242,11 +242,41 @@ static struct sdhci_pxa_platdata olpc_xo_3_int_usd = {
 	.clk_delay_cycles = 31,
 };
 
+#ifdef PREVIOUS_DCON
+/* Video */
+static struct fb_videomode video_modes[] = {
+	/* OLPC DCON panel, 1200x900 */
+	[0] = {
+		.refresh	= 50,
+		.xres		= 1200,
+		.yres		= 900,
+		.left_margin	= 24,
+		.right_margin	= 26,
+		.upper_margin	= 5,
+		.lower_margin	= 4,
+		.hsync_len	= 6,
+		.vsync_len	= 3,
+		.sync		= 0,
+	},
+};
+
+static struct pxa168fb_mach_info olpc_dcon_panel = {
+	.id		= "OLPC DCON panel",
+	.num_modes	= ARRAY_SIZE(video_modes),
+	.modes		= video_modes,
+	.pix_fmt	= PIX_FMT_RGB565,
+	.dumb_mode	= PIN_MODE_DUMB_18_GPIO,
+	.panel_rbswap	= 1,
+	.active		= 1,
+};
+
+#else
+
 /* Video */
 static struct fb_videomode video_modes[] = {
 	/* OLPC XO-3 A1 panel, 1024x768 */
 	[0] = {
-		.refresh	= 50,
+		.refresh	= 60,
 		.xres		= 1024,
 		.yres		= 768,
 		.left_margin	= 24,
@@ -268,6 +298,7 @@ static struct pxa168fb_mach_info olpc_panel = {
 	.panel_rbswap	= 1,
 	.active		= 1,
 };
+#endif
 
 
 /* LCD Panel */
@@ -288,25 +319,30 @@ static struct gpio lcd_gpios[] = {
 };
 
 
-void lcd_configure_io(void)
+static void xo_3_lcd_configure_io(int turn_on)
 {
 	static int configure_done;
+	static int have_en_lcd_pwr;
 
-	if (configure_done) return;
+	if (!have_en_lcd_pwr) {
+		gpio_request(EN_LCD_PWR, "en_lcd_pwr#");
+		have_en_lcd_pwr = 1;
+	}
 
-	configure_done = 1;
-
-	gpio_request(EN_LCD_PWR, "en_lcd_pwr#");
-
-	if (gpio_get_value(EN_LCD_PWR))     // LCD already on ?
+	if (turn_on && gpio_get_value(EN_LCD_PWR)) {     // LCD already on ?
+		printk(KERN_DEBUG "xo_3_lcd_configure_io: LCD already on\n");
 		return;
+	}
 
-	gpio_direction_output(EN_LCD_PWR, 0);
-
-	gpio_request_array(ARRAY_AND_SIZE(lcd_gpios));
+	if (!configure_done) {
+	        printk(KERN_DEBUG "xo_3_lcd_configure_io -- configuring\n");
+		gpio_direction_output(EN_LCD_PWR, 0);
+		gpio_request_array(ARRAY_AND_SIZE(lcd_gpios));
+		configure_done = 1;
+	}
 }
 
-void xo_3_lcd_on(void)
+static void xo_3_lcd_on(void)
 {
 	/* start the sequence */
 	gpio_set_value(LCDVCC_EN, 1);
@@ -321,7 +357,7 @@ void xo_3_lcd_on(void)
 	msleep(120);  // leave time before backlight, per datasheet
 }
 
-void xo_3_lcd_off(void)
+static void xo_3_lcd_off(void)
 {
 	gpio_set_value(STBYB_, 0);
 	msleep(100);
@@ -331,9 +367,10 @@ void xo_3_lcd_off(void)
 	gpio_set_value(LCDVCC_EN, 0);
 }
 
-static void lcd_set_power(struct plat_lcd_data *pd, unsigned int power)
+static void xo_3_lcd_set_power(struct plat_lcd_data *pd, unsigned int power)
 {
-	lcd_configure_io();
+	printk(KERN_DEBUG "xo_3_lcd_set_power:  setting power %d\n", power);
+	xo_3_lcd_configure_io(power);
 	if (power)
 		xo_3_lcd_on();
 	else
@@ -341,10 +378,10 @@ static void lcd_set_power(struct plat_lcd_data *pd, unsigned int power)
 }
 
 static struct plat_lcd_data lcd_data = {
-	.set_power = lcd_set_power,
+	.set_power = xo_3_lcd_set_power,
 };
 
-static struct platform_device xo3_lcd = {
+static struct platform_device xo_3_lcd = {
 	.name = "platform-lcd",
 	.id   = -1,
 	.dev  = {
@@ -372,19 +409,19 @@ struct platform_device mmp2_device_pwm2 = {
 };
 
 
-static struct platform_pwm_backlight_data xo3_backlight_data = {
+static struct platform_pwm_backlight_data xo_3_backlight_data = {
 	.pwm_id         = 1,
 	.max_brightness = 200,
 	.dft_brightness = 100,
 	.pwm_period_ns  = 30923,
 };
 
-static struct platform_device xo3_backlight = {
+static struct platform_device xo_3_backlight = {
 	.name = "pwm-backlight",
 	.id   = -1,
 	.dev  = {
 		.parent        = &mmp2_device_pwm2.dev,
-		.platform_data = &xo3_backlight_data,
+		.platform_data = &xo_3_backlight_data,
 	},
 };
 
@@ -573,8 +610,8 @@ static void __init olpc_xo_3_init(void)
 #ifdef LATER
 	platform_device_register(&olpc_xo_3_dcon_i2c);
 #endif
-	platform_device_register(&xo3_lcd);
-	platform_device_register(&xo3_backlight);
+	platform_device_register(&xo_3_lcd);
+	platform_device_register(&xo_3_backlight);
 
 	platform_device_register(&olpc_xo_3_camera);
 

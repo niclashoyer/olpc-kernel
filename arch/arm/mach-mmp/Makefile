@@ -10,8 +10,7 @@ obj-$(CONFIG_CPU_PXA910)	+= pxa910.o irq-pxa168.o
 obj-$(CONFIG_CPU_MMP2)		+= mmp2.o irq-mmp2.o sram.o mmp2_pm.o mmp2_pm_ll.o
 
 # USB PHY support
-#obj-$(CONFIG_USB_SUPPORT)	+= u2o_phy.o
-obj-$(CONFIG_OLPC)	+= u2o_phy.o
+obj-$(CONFIG_USB_SUPPORT)	+= u2o_phy.o
 
 # board support
 obj-$(CONFIG_MACH_ASPENITE)	+= aspenite.o

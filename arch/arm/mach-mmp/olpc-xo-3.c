@@ -39,6 +39,9 @@
 #include <linux/i2c/lsm303dlh.h>
 #include <linux/pwm_backlight.h>
 #include <video/platform_lcd.h>
+#ifdef LATER_USE_PWM
+#include "linux/pwm_backlight.h"
+#endif
 #include "common.h"
 
 
@@ -400,6 +403,11 @@ static struct platform_device xo_3_lcd = {
  * Backlight
  */
 #ifdef LATER_USE_PWM
+
+/* this code currently requires other changes to kernel PWM
+ * infrastructure from Marvell.  in particular, there's a quirk
+ * -- PWM1 must be enabled and reset before PWM will work.
+ */
 static struct resource mmp2_resource_pwm2[] = {
 	[0] = {
 		.start	= 0xd401a400,
@@ -409,17 +417,17 @@ static struct resource mmp2_resource_pwm2[] = {
 };
 
 static struct platform_device mmp2_device_pwm2 = {
-	.name		= "mmp2-pwm2",
-	.id		= 0,
+	.name		= "mmp2-pwm",
+	.id		= 1,
 	.resource	= mmp2_resource_pwm2,
 	.num_resources	= ARRAY_SIZE(mmp2_resource_pwm2),
 };
 
 
-static struct platform_pwm_backlight_data xo_3_backlight_data = {
+static struct platform_pwm_backlight_data xo_3_pwm_backlight_data = {
 	.pwm_id         = 1,
-	.max_brightness = 200,
-	.dft_brightness = 100,
+	.max_brightness = 16,
+	.dft_brightness = 16,
 	.pwm_period_ns  = 30923,
 };
 
@@ -428,27 +436,39 @@ static struct platform_device xo_3_backlight = {
 	.id   = -1,
 	.dev  = {
 		.parent        = &mmp2_device_pwm2.dev,
-		.platform_data = &xo_3_backlight_data,
+		.platform_data = &xo_3_pwm_backlight_data,
 	},
 };
 
-void xo_3_backlight_init(void)
+static void xo_3_backlight_init(void)
 {
+    platform_device_register(&mmp2_device_pwm2);
 }
 
 #else
+
+
+/*
+ * shortcut to working PWM brightness control:  this depends on
+ * OFW having initialized the PWM2 controller correctly.  it's
+ * not clear whether future board revs will use this form of
+ * backlight control, so i'd rather not bring in all the changes
+ * necessary to support "real" setup until we know.
+ */
+#define PWM2_DUTY_CYCLE 0xd401a404
+static u32 __iomem *xo_3_duty_cycle;
+
 static void xo_3_bl_set_intensity(int intensity)
 {
-	if (intensity)
-		gpio_set_value(49, 1);
-	else
-		gpio_set_value(49, 0);
+	printk(KERN_DEBUG "xo_3_lcd_set_power:  intensity %d\n", intensity);
+
+	writel(0x11 * intensity, xo_3_duty_cycle);
 }
 
 static struct generic_bl_info xo_3_bl_info = {
 	.name			= "xo-3-bl",
-	.max_intensity		= 1,
-	.default_intensity	= 1,
+	.max_intensity		= 15,
+	.default_intensity	= 15,
 	.set_bl_intensity	= xo_3_bl_set_intensity,
 };
 
@@ -460,12 +480,12 @@ static struct platform_device xo_3_backlight = {
 	},
 };
 
-void xo_3_backlight_init(void)
+static void xo_3_backlight_init(void)
 {
-	gpio_request(49, "backlight");
-	gpio_direction_output(49, 0);
+	 xo_3_duty_cycle = ioremap(PWM2_DUTY_CYCLE , 1);
 }
-#endif
+
+#endif  // LATER_USE_PWM
 
 
 static struct eeti_ts_platform_data eeti_ts_pdata = {

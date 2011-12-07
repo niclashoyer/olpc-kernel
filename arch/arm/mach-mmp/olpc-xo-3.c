@@ -442,7 +442,7 @@ static void xo_3_bl_set_intensity(int intensity)
 static struct generic_bl_info xo_3_bl_info = {
 	.name			= "xo-3-bl",
 	.max_intensity		= 1,
-	.default_intensity	= 0,
+	.default_intensity	= 1,
 	.set_bl_intensity	= xo_3_bl_set_intensity,
 };
 

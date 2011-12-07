@@ -157,7 +157,7 @@ static void mmp2_pm_enter_lowpower_mode(void)
 
 	val = idle_cfg | PMUA_MOH_PWRDWN | PMUA_MOH_IDLE | 0x000a0000;
 	val &= ~(0x3 << 28);	/* enable isolation controlled by processor */
-	val |= PMUA_MOH_DIS_MC_SW_REQ | PMUA_MOH_MC_WAKE_EN;	/* MC hw sleep type/auto wakeup */
+	val |= PMUA_MOH_DIS_MC_SW_REQ /*| PMUA_MOH_MC_WAKE_EN*/;	/* MC hw sleep type/auto wakeup */
 	__raw_writel(val, APMU_IDLE_CFG);			/* 0x18 */
 
 	__raw_writel(0xfe086000, MPMU_APCR);		/* 0x18 */

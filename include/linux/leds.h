@@ -169,6 +169,12 @@ extern void ledtrig_ide_activity(void);
 #define ledtrig_ide_activity() do {} while(0)
 #endif
 
+#ifdef CONFIG_LEDS_TRIGGER_MMC_BLOCK
+extern void ledtrig_mmc_activity(void);
+#else
+#define ledtrig_mmc_activity() do {} while(0)
+#endif
+
 /*
  * Generic LED platform data for describing LED names and default triggers.
  */

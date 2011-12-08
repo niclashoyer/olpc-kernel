@@ -1290,6 +1290,10 @@ static int mmc_blk_issue_rw_rq(struct mmc_queue *mq, struct request *rqc)
 	if (!rqc && !mq->mqrq_prev->req)
 		return 0;
 
+#ifdef CONFIG_LEDS_TRIGGER_MMC_BLOCK
+	ledtrig_mmc_activity();
+#endif
+
 	do {
 		if (rqc) {
 			/*

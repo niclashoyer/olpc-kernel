@@ -189,6 +189,7 @@ static struct gpio_led olpc_xo_1_75_leds[] = {
                 .name                   = "storage",
                 .active_low             = 0,
                 .gpio                   = 10,
+		.default_trigger	= "mmc-block",
         },
 };
 

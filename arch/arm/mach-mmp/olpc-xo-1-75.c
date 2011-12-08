@@ -181,6 +181,29 @@ static struct sram_platdata olpc_vsram_platdata = {
 };
 
 /*
+ * LEDS
+ */
+
+static struct gpio_led olpc_xo_1_75_leds[] = {
+        {
+                .name                   = "storage",
+                .active_low             = 0,
+                .gpio                   = 10,
+        },
+};
+
+static struct gpio_led_platform_data olpc_xo_1_75_led_data = {
+        .num_leds = ARRAY_SIZE(olpc_xo_1_75_leds),
+        .leds = olpc_xo_1_75_leds,
+};
+
+static struct platform_device olpc_xo_1_75_leds_device = {
+        .name                   = "leds-gpio",
+        .id                     = -1,
+        .dev.platform_data      = &olpc_xo_1_75_led_data,
+};
+
+/*
  * Accelerometer
  */
 static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
@@ -625,6 +648,7 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_gpu_init();
 
 	platform_device_register(&mmp2_device_rtc);
+	platform_device_register(&olpc_xo_1_75_leds_device);
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);

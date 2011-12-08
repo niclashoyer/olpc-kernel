@@ -306,12 +306,16 @@ static struct pxa168fb_mach_info olpc_panel = {
  * move elsewhere.  and grow some more error checking.
  */
 
-#define LCDVCC_EN    138
-#define LCD_RST_     130
-#define STBYB_       135
-#define EN_LCD_PWR   129
+// early boards used one pin, but the pullup made the screen flash
+// at boot.  the new pin is pulled down at boot.  we assert both.
+#define LCDVCC_EN     33
+#define LCDVCC_EN_old 138
+#define LCD_RST_      130
+#define STBYB_        135
+#define EN_LCD_PWR    129
 static struct gpio lcd_gpios[] = {
 	{ LCDVCC_EN,	GPIOF_OUT_INIT_LOW, "lcdvcc_en" },
+	{ LCDVCC_EN_old,GPIOF_OUT_INIT_LOW, "lcdvcc_en_old" },
 	{ LCD_RST_,	GPIOF_OUT_INIT_LOW, "lcd_reset#" },
 	{ STBYB_,	GPIOF_OUT_INIT_LOW, "stbyb#" },
 	// do this one manually, so we can read current value first:
@@ -346,6 +350,7 @@ static void xo_3_lcd_on(void)
 {
 	/* start the sequence */
 	gpio_set_value(LCDVCC_EN, 1);
+	gpio_set_value(LCDVCC_EN_old, 1);
 	gpio_set_value(STBYB_, 1);
 	udelay(500);
 	gpio_set_value(LCD_RST_, 1);
@@ -365,6 +370,7 @@ static void xo_3_lcd_off(void)
 	msleep(50);
 	gpio_set_value(LCD_RST_, 0);
 	gpio_set_value(LCDVCC_EN, 0);
+	gpio_set_value(LCDVCC_EN_old, 0);
 }
 
 static void xo_3_lcd_set_power(struct plat_lcd_data *pd, unsigned int power)

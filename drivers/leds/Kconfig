@@ -428,6 +428,14 @@ config LEDS_TRIGGER_IDE_DISK
 	  This allows LEDs to be controlled by IDE disk activity.
 	  If unsure, say Y.
 
+config LEDS_TRIGGER_MMC_BLOCK
+	bool "LED MMC Block Device Trigger"
+	depends on MMC_BLOCK
+	depends on LEDS_TRIGGERS
+	help
+	  This allows LEDs to be controlled by MMC block device activity.
+	  If unsure, say Y.
+
 config LEDS_TRIGGER_HEARTBEAT
 	tristate "LED Heartbeat Trigger"
 	depends on LEDS_TRIGGERS

@@ -685,6 +685,10 @@ static int mmc_blk_issue_rw_rq(struct mmc_queue *mq, struct request *req)
 		(rq_data_dir(req) == WRITE) &&
 		(md->flags & MMC_BLK_REL_WR);
 
+#ifdef CONFIG_LEDS_TRIGGER_MMC_BLOCK
+	ledtrig_mmc_activity();
+#endif
+
 	do {
 		struct mmc_command cmd = {0};
 		u32 readcmd, writecmd, status = 0;

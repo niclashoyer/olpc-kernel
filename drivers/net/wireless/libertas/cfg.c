@@ -689,6 +689,14 @@ static void lbs_scan_worker(struct work_struct *work)
 	/* prepare fixed part of scan command */
 	tlv = scan_cmd->tlvbuffer;
 
+	if (!priv->scan_req) {
+		pr_err("priv->scan_req is NULL!  internal_scan=%d,stopping=%d,scan_channel=%d,delayed_work_pending=%d,jiffies-last_scan=%lx\n",
+				priv->internal_scan, priv->stopping,
+				priv->scan_channel, delayed_work_pending(&priv->scan_work),
+				jiffies - priv->last_scan);
+		BUG_ON(1);
+	}
+
 	/* add SSID TLV */
 	if (priv->scan_req->n_ssids)
 		tlv += lbs_add_ssid_tlv(tlv,

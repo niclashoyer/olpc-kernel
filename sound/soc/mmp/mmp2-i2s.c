@@ -44,6 +44,20 @@
 #define TX_SP_CTRL_OFF		0x008c
 #define TX_FIFO_LL_OFF		0x0090
 
+/*
+ * Rx/Tx serial port control register bits.
+ */
+#define SPC_PLEASE		0x80000000  /* Needed to write bits 4-27 */
+/* 20-27: frame sync width */
+#define SPC_INT_CLOCK		0x00040000  /* Internal/external clock */
+#define SPC_CLK_TRAILING	0x00020000  /* 1 = trailing-edge clock */
+#define SPC_CLK_FSP_LOW		0x00010000  /* 1 = active low fsync */
+/* 4-15: frame sync active */
+#define SPC_FIFO_FLUSH		0x00000004  /* Flush the FIFO */
+#define SPC_RESET		0x00000002  /* Reset clk registers */
+#define SPC_ENABLE		0x00000001  /* Enable the device */
+
+
 struct mmp2_i2s_priv {
 	int	id;
 	void	*regs;
@@ -52,19 +66,32 @@ struct mmp2_i2s_priv {
 	u32	sp_ctrl;
 };
 
+/*
+ * Some of the fields from the Audio bus clock/reset control register.
+ * For all of these bits, 1 = normal operation.
+ */
+#define	PMUA_AUDIO_PWRUP	0x0600	/* Power up audio */
+#define PMUA_AUDIO_ISB		0x0100  /* Audio controller isolation */
+#define PMUA_AUDIO_CLK_EN	0x0010	/* Clock enable */
+#define PMUA_AUDIO_RST		0x0002	/* Audio bus reset (release) */
+
 static void mmp2_reset_clock_control(void)
 {
 	// Reinitialize main clock to the SSPA each time codec is turned on.
 	u32 val;
-	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
 
-	__raw_writel(val | 0x600, PMUA_AUDIO_CLK_RES_CTRL);
+	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
+	val |= PMUA_AUDIO_PWRUP;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
-	__raw_writel(val | 0x610, PMUA_AUDIO_CLK_RES_CTRL);
+	val |= PMUA_AUDIO_CLK_EN;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
-	__raw_writel(val | 0x710, PMUA_AUDIO_CLK_RES_CTRL);
+	val |= PMUA_AUDIO_ISB;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
-	__raw_writel(val | 0x712, PMUA_AUDIO_CLK_RES_CTRL);
+	val |= PMUA_AUDIO_RST;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
 }
 
@@ -123,7 +150,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	u32 val;
 
 	ctrl = 0x00000000;
-	sp_ctrl = 0x80000000;
+	sp_ctrl = SPC_PLEASE;
 
 	switch (fmt & SND_SOC_DAIFMT_FORMAT_MASK) {
 	case SND_SOC_DAIFMT_I2S:
@@ -140,11 +167,11 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		break;
 	case SND_SOC_DAIFMT_DSP_A:
 		ctrl |= 0x00080000;
-		sp_ctrl |= 0x00010000;
+		sp_ctrl |= SPC_CLK_FSP_LOW;
 		break;
 	case SND_SOC_DAIFMT_DSP_B:
 		ctrl |= 0x00000000;
-		sp_ctrl |= 0x00010000;
+		sp_ctrl |= SPC_CLK_FSP_LOW;
 		break;
 	default:
 		return -EINVAL;
@@ -155,13 +182,13 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	case SND_SOC_DAIFMT_NB_NF:
 		break;
 	case SND_SOC_DAIFMT_NB_IF:
-		sp_ctrl ^= 0x00010000;
+		sp_ctrl ^= SPC_CLK_FSP_LOW;
 		break;
 	case SND_SOC_DAIFMT_IB_NF:
-		sp_ctrl ^= 0x00020000;
+		sp_ctrl ^= SPC_CLK_TRAILING;
 		break;
 	case SND_SOC_DAIFMT_IB_IF:
-		sp_ctrl ^= 0x00030000;
+		sp_ctrl ^= (SPC_CLK_FSP_LOW | SPC_CLK_TRAILING);
 		break;
 	default:
 		return -EINVAL;
@@ -169,7 +196,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 
 	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
 	case SND_SOC_DAIFMT_CBS_CFS:
-		sp_ctrl ^= 0x00040000;
+		sp_ctrl ^= SPC_INT_CLOCK;
 		break;
 	case SND_SOC_DAIFMT_CBM_CFM:
 		break;
@@ -177,7 +204,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		return -EINVAL;
 	}
 
-	sp_ctrl |= 0x00010000; // Sync bit
+	sp_ctrl |= SPC_CLK_FSP_LOW; // Sync bit
 
 	val = __raw_readl(priv->regs + RX_CTRL_OFF);
 	val &= ~0x00080008;
@@ -185,7 +212,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	__raw_writel(val, priv->regs + RX_CTRL_OFF);
 
 	val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
-	val &= ~0x00070000;
+	val &= ~(SPC_CLK_FSP_LOW|SPC_CLK_TRAILING|SPC_INT_CLOCK);
 	val |= sp_ctrl;
 	__raw_writel(val, priv->regs + RX_SP_CTRL_OFF);
 
@@ -195,7 +222,7 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	__raw_writel(val, priv->regs + TX_CTRL_OFF);
 
 	val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
-	val &= ~0x00070000;
+	val &= ~(SPC_CLK_FSP_LOW|SPC_CLK_TRAILING|SPC_INT_CLOCK);
 	val |= sp_ctrl;
 	__raw_writel(val, priv->regs + TX_SP_CTRL_OFF);
 
@@ -254,20 +281,20 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 		__raw_writel(ctrl, priv->regs + TX_CTRL_OFF);
 		/* If playback, tx is master, and rx is slave */
-		tmp = sp_ctrl | 0x40000;
-		__raw_writel(tmp | 0x80000000, priv->regs + TX_SP_CTRL_OFF);
+		tmp = sp_ctrl | SPC_INT_CLOCK | SPC_PLEASE;
+		__raw_writel(tmp, priv->regs + TX_SP_CTRL_OFF);
 
-		tmp = __raw_readl(priv->regs + RX_SP_CTRL_OFF) & ~0x40000;
-		__raw_writel(tmp | 0x80000000, priv->regs + RX_SP_CTRL_OFF);
+		tmp = __raw_readl(priv->regs + RX_SP_CTRL_OFF) & ~SPC_INT_CLOCK;
+		__raw_writel(tmp | SPC_PLEASE, priv->regs + RX_SP_CTRL_OFF);
 	} else {
 		__raw_writel(ctrl, priv->regs + RX_CTRL_OFF);
 
 		/* If capture, rx is master, and tx is slave */
-		tmp = sp_ctrl | 0x40000;
-		__raw_writel(tmp | 0x80000000, priv->regs + RX_SP_CTRL_OFF);
+		tmp = sp_ctrl | SPC_INT_CLOCK | SPC_PLEASE;
+		__raw_writel(tmp, priv->regs + RX_SP_CTRL_OFF);
 
-		tmp = __raw_readl(priv->regs + TX_SP_CTRL_OFF) & ~0x40000;
-		__raw_writel(tmp | 0x80000000, priv->regs + TX_SP_CTRL_OFF);
+		tmp = __raw_readl(priv->regs + TX_SP_CTRL_OFF) & ~SPC_INT_CLOCK;
+		__raw_writel(tmp | SPC_PLEASE, priv->regs + TX_SP_CTRL_OFF);
 	}
 
 	bitclk = 2 * params_rate(params) * bits;
@@ -286,10 +313,10 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	/* For recording, we enforce setting the clock before setting record 
 	   bits in codec, therefore the following is done this early. */
 	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
-		ctrl = priv->regs + RX_SP_CTRL_OFF;
-		val = __raw_readl(ctrl);
-		val |= 0x00000001;
-		__raw_writel(val, ctrl);
+		void *reg = priv->regs + RX_SP_CTRL_OFF;
+		val = __raw_readl(reg);
+		val |= SPC_ENABLE;
+		__raw_writel(val, reg);
 	}
 
 	return 0;
@@ -299,7 +326,7 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 			    struct snd_soc_dai *dai)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	u32 *ctrl;
+	void *ctrl;
 	u32 val;
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
@@ -320,8 +347,6 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 	} else {
 		return -EINVAL;
 	}
-
-
 	return 0;
 }
 static int mmp2_i2s_startup(struct snd_pcm_substream *stream,
@@ -329,8 +354,8 @@ static int mmp2_i2s_startup(struct snd_pcm_substream *stream,
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
 	mmp2_reset_clock_control();
-	__raw_writel(0x80000006, priv->regs + TX_SP_CTRL_OFF);
-	__raw_writel(0x80000006, priv->regs + RX_SP_CTRL_OFF);
+	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + TX_SP_CTRL_OFF);
+	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + RX_SP_CTRL_OFF);
 
 	return 0;
 }

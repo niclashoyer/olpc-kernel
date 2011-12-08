@@ -1023,6 +1023,10 @@ static int mmc_blk_err_check(struct mmc_card *card,
 		return MMC_BLK_ABORT;
 	}
 
+#ifdef CONFIG_LEDS_TRIGGER_MMC_BLOCK
+	ledtrig_mmc_activity();
+#endif
+
 	/*
 	 * Everything else is either success, or a data error of some
 	 * kind.  If it was a write, we may have transitioned to

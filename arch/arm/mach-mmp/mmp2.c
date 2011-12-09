@@ -240,29 +240,6 @@ struct clkops rtc_clk_ops = {
 	.disable	= rtc_clk_disable,
 };
 
-static void sdhc_clk_enable(struct clk *clk)
-{
-	uint32_t clk_rst;
-
-	clk_rst  =  __raw_readl(clk->clk_rst);
-	clk_rst |= clk->enable_val;
-	__raw_writel(clk_rst, clk->clk_rst);
-}
-
-static void sdhc_clk_disable(struct clk *clk)
-{
-	uint32_t clk_rst;
-
-	clk_rst  =  __raw_readl(clk->clk_rst);
-	clk_rst &= ~clk->enable_val;
-	__raw_writel(clk_rst, clk->clk_rst);
-}
-
-struct clkops sdhc_clk_ops = {
-	.enable		= sdhc_clk_enable,
-	.disable	= sdhc_clk_disable,
-};
-
 int u2o_phy_init(u32 base);
 int u2o_phy_deinit(u32 base);
 
@@ -301,10 +278,10 @@ static APBC_CLK(twsi6, MMP2_TWSI6, 0, 26000000);
 
 static APMU_CLK(nand, NAND, 0xbf, 100000000);
 static APBC_CLK_OPS(rtc, MMP2_RTC, 0, 32768, &rtc_clk_ops);
-static APMU_CLK_OPS(sdh0, SDH0, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh1, SDH1, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh2, SDH2, 480000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh3, SDH3, 480000000, &sdhc_clk_ops);
+static APMU_CLK(sdh0, SDH0, 0x1b, 480000000);
+static APMU_CLK(sdh1, SDH1, 0x1b, 480000000);
+static APMU_CLK(sdh2, SDH2, 0x1b, 480000000);
+static APMU_CLK(sdh3, SDH3, 0x1b, 480000000);
 /* for some reason, android APMU_USB uses enable_val of 0x1b, disable with &= ~0x18 */
 static APMU_CLK(u2o, USB, 0x9, 480000000);
 

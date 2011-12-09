@@ -276,7 +276,7 @@ static void pm_scu_clk_enable(void)
 }
 
 static unsigned int display1;
-static u32 sdh0_clk, sdh1_clk, sdh2_clk, smc_clk, nf_clk, mspro_clk;
+static u32 smc_clk, nf_clk, mspro_clk;
 static u32 audio_clk, glb_clk, wtm_clk;
 
 int u2o_phy_init(u32 base);
@@ -285,18 +285,6 @@ int u2o_phy_deinit(u32 base);
 static void pm_apmu_clk_disable(void)
 {
         unsigned int val;
-
-	sdh0_clk = __raw_readl(APMU_REG(0x0054));
-	val = sdh0_clk & ~(0x1b);
-	__raw_writel(val, APMU_REG(0x0054));
-
-        sdh1_clk = __raw_readl(APMU_REG(0x0058));
-	val = sdh1_clk & ~(0x1b);
-	__raw_writel(val, APMU_REG(0x0058));
-
-        sdh2_clk = __raw_readl(APMU_REG(0x00e8));
-	val = sdh2_clk & ~(0x1b);
-	__raw_writel(val, APMU_REG(0x00e8));
 
         smc_clk = __raw_readl(APMU_REG(0x00d4));
         val = smc_clk & ~(0x1b);
@@ -364,15 +352,6 @@ static void pm_apmu_clk_enable(void)
 
 	clk_enable(clk_get(NULL, "USBCLK"));
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000); /* XXX: move this to later in boot? */
-
-        val = sdh0_clk;
-	__raw_writel(val, APMU_REG(0x0054));
-
-        val = sdh1_clk;
-	__raw_writel(val, APMU_REG(0x0058));
-
-        val = sdh2_clk;
-	__raw_writel(val, APMU_REG(0x00e8));
 
         val = smc_clk;
 	__raw_writel(val, APMU_REG(0x00d4));

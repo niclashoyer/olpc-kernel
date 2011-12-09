@@ -1470,12 +1470,24 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 static int alc5631_mute(struct snd_soc_dai *dai, int mute)
 {
 	struct snd_soc_codec *codec = dai->codec;
+	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
+	bool is_capture =  tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
+
 	if (mute) {
 		snd_soc_update_bits(codec, RT5631_ADC_CTRL_1, 0x8080, 0x8080);
+		if (is_capture)
+			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
+					    RT5631_PWR_MICBIAS1_VOL |
+					    RT5631_PWR_MICBIAS2_VOL,
+					    0);
 	}
-	else 
+	else {
 		snd_soc_update_bits(codec, RT5631_ADC_CTRL_1, 0x8080, 0);
-
+		if (is_capture)
+			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
+					    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
+					    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL);
+	}
 	return 0;
 }
 
@@ -1629,31 +1641,20 @@ static int rt5631_codec_set_dai_pll(struct snd_soc_dai *codec_dai, int pll_id,
 }
 #endif
 
-static void rt5631_hifi_shutdown(struct snd_pcm_substream *substream,
-			       struct snd_soc_dai *dai)
-{
-	int is_capture = substream->stream == SNDRV_PCM_STREAM_CAPTURE;
-	struct snd_soc_codec *codec = dai->codec;
-
-	if (is_capture) {
-		/* Turn off mic bias */
-		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
-				    0);
-	}
-}
 static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			enum snd_soc_bias_level level)
 {
 	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
-	bool is_capture =  tmp & 0x0c00;
+	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
 
 	switch (level) {
 	case SND_SOC_BIAS_ON:
 		if (is_capture)
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-					    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
-					    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL);
+					    RT5631_PWR_MICBIAS1_VOL |
+					    RT5631_PWR_MICBIAS2_VOL,
+					    RT5631_PWR_MICBIAS1_VOL |
+					    RT5631_PWR_MICBIAS2_VOL);
 
 		break;
 	case SND_SOC_BIAS_PREPARE:
@@ -1662,8 +1663,10 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 	case SND_SOC_BIAS_STANDBY:
 		if (codec->dapm.bias_level == SND_SOC_BIAS_OFF) {
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
-					    RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
-					    RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
+					    RT5631_PWR_VREF |
+					    RT5631_PWR_MAIN_BIAS,
+					    RT5631_PWR_VREF |
+					    RT5631_PWR_MAIN_BIAS);
 			msleep(80);
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 					    RT5631_PWR_FAST_VREF_CTRL,
@@ -1828,7 +1831,6 @@ struct snd_soc_dai_ops rt5631_ops = {
 #ifdef PLL
 	.set_pll 	= rt5631_codec_set_dai_pll,
 #endif
-	.shutdown	= rt5631_hifi_shutdown,
 };
 
 struct snd_soc_dai_driver rt5631_dai[] = {

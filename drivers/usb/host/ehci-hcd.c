@@ -1291,6 +1291,15 @@ MODULE_LICENSE ("GPL");
 #define	PLATFORM_DRIVER		pxa_u2o_ehci_driver
 #endif
 
+#ifdef CONFIG_USB_EHCI_PXA_U2H
+#include "ehci-pxa-u2h.c"
+#ifndef PLATFORM_DRIVER
+#define PLATFORM_DRIVER		pxau2h_ehci_driver
+#else
+#define PLATFORM_DRIVER2	pxau2h_ehci_driver
+#endif
+#endif
+
 #if !defined(PCI_DRIVER) && !defined(PLATFORM_DRIVER) && \
     !defined(PS3_SYSTEM_BUS_DRIVER) && !defined(OF_PLATFORM_DRIVER) && \
     !defined(XILINX_OF_PLATFORM_DRIVER)
@@ -1328,6 +1337,12 @@ static int __init ehci_hcd_init(void)
 	retval = platform_driver_register(&PLATFORM_DRIVER);
 	if (retval < 0)
 		goto clean0;
+#endif
+
+#ifdef PLATFORM_DRIVER2
+	retval = platform_driver_register(&PLATFORM_DRIVER2);
+	if (retval < 0)
+		goto clean0_2;
 #endif
 
 #ifdef PCI_DRIVER
@@ -1370,6 +1385,10 @@ clean2:
 #ifdef PCI_DRIVER
 	pci_unregister_driver(&PCI_DRIVER);
 clean1:
+#endif
+#ifdef PLATFORM_DRIVER2
+	platform_driver_unregister(&PLATFORM_DRIVER2);
+clean0_2:
 #endif
 #ifdef PLATFORM_DRIVER
 	platform_driver_unregister(&PLATFORM_DRIVER);

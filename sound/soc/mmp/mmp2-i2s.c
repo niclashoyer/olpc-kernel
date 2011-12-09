@@ -8,6 +8,7 @@
 
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
+#include <linux/pm.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
@@ -64,6 +65,12 @@ struct mmp2_i2s_priv {
 	int	mclk;
 	u32	ctrl;
 	u32	sp_ctrl;
+#ifdef CONFIG_PM
+	/* Values of registers saved over a suspend */
+	u32	s_isccr1, s_isccr2, s_aud_ctrl0;
+	u32	s_rx_ctrl, s_rx_sp_ctrl;
+	u32	s_tx_ctrl, s_tx_sp_ctrl;
+#endif
 };
 
 /*
@@ -94,6 +101,20 @@ static void mmp2_reset_clock_control(void)
 	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
 }
+
+/*
+ * Power down the SSPA.
+ */
+static void mmp2_i2s_power_down(void)
+{
+	u32 reg = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
+
+	reg &= ~(PMUA_AUDIO_PWRUP | PMUA_AUDIO_CLK_EN | PMUA_AUDIO_ISB |
+			PMUA_AUDIO_RST);
+	__raw_writel(reg, PMUA_AUDIO_CLK_RES_CTRL);
+}
+
+
 
 static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 			       int clk_id, unsigned int freq, int dir)
@@ -346,7 +367,8 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 		__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, ctrl);
 		__raw_writel(val | SPC_ENABLE, ctrl);
 
-	} else if (cmd == SNDRV_PCM_TRIGGER_STOP) {
+	} else if (cmd == SNDRV_PCM_TRIGGER_STOP ||
+			cmd == SNDRV_PCM_TRIGGER_SUSPEND) {
 		val &= ~SPC_ENABLE;
 		__raw_writel(val, ctrl);
 	} else {
@@ -389,9 +411,61 @@ static int mmp2_i2s_remove(struct snd_soc_dai *dai)
 	return 0;
 }
 
+#ifdef CONFIG_PM
+/*
+ * Suspend the device.  Here we save the registers but leave it
+ * powered up in case somebody tries to access it (yes, that does
+ * happen).
+ */
+static int mmp2_i2s_suspend(struct snd_soc_dai *dai)
+{
+	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
+
+	priv->s_isccr1 = __raw_readl(PMUM_ISCCR1);
+	priv->s_isccr2 = __raw_readl(PMUM_ISCCR2);
+	priv->s_aud_ctrl0 = __raw_readl(SSPA_AUD_CTRL0);
+	priv->s_rx_ctrl = __raw_readl(priv->regs + RX_CTRL_OFF);
+	priv->s_rx_sp_ctrl = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
+	priv->s_tx_ctrl = __raw_readl(priv->regs + TX_CTRL_OFF);
+	priv->s_tx_sp_ctrl = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
+	return 0;
+}
+
+static int mmp2_i2s_resume(struct snd_soc_dai *dai)
+{
+	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
+
+	/*
+	 * Reset everything to a known, powered-up state.
+	 */
+	mmp2_reset_clock_control();
+	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + TX_SP_CTRL_OFF);
+	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + RX_SP_CTRL_OFF);
+	mmp2_i2s_probe(dai);
+	/*
+	 * Then reload the saved registers.
+	 */
+	__raw_writel(priv->s_isccr1, PMUM_ISCCR1);
+	__raw_writel(priv->s_isccr2, PMUM_ISCCR2);
+	__raw_writel(priv->s_aud_ctrl0, SSPA_AUD_CTRL0);
+	__raw_writel(priv->s_rx_ctrl, priv->regs + RX_CTRL_OFF);
+	__raw_writel(priv->s_rx_sp_ctrl | SPC_PLEASE,
+			priv->regs + RX_SP_CTRL_OFF);
+	__raw_writel(priv->s_tx_ctrl, priv->regs + TX_CTRL_OFF);
+	__raw_writel(priv->s_tx_sp_ctrl | SPC_PLEASE,
+			priv->regs + TX_SP_CTRL_OFF);
+	return 0;
+}
+#endif /* CONFIG_PM */
+
+
 static struct snd_soc_dai_driver mmp2_i2s_dai = {
 	.probe			= mmp2_i2s_probe,
 	.remove			= mmp2_i2s_remove,
+#ifdef CONFIG_PM
+	.suspend		= mmp2_i2s_suspend,
+	.resume			= mmp2_i2s_resume,
+#endif
 	.playback		= {
 		.channels_min	= 1,
 		.channels_max	= 2,
@@ -451,9 +525,28 @@ static int __devexit mmp2_i2s_drv_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef CONFIG_PM
+static int mmp2_i2s_drv_suspend(struct platform_device *pdev,
+	pm_message_t state)
+{
+	if (state.event == PM_EVENT_SUSPEND)
+		mmp2_i2s_power_down();
+	return 0;
+}
+
+static int mmp2_i2s_drv_resume(struct platform_device *pdev)
+{
+	return 0;
+}
+#endif
+
 static struct platform_driver mmp2_i2s_driver = {
 	.probe		= mmp2_i2s_drv_probe,
 	.remove		= __devexit_p(mmp2_i2s_drv_remove),
+#ifdef CONFIG_PM
+	.suspend	= mmp2_i2s_drv_suspend,
+	.resume		= mmp2_i2s_drv_resume,
+#endif
 	.driver		= {
 		.name	= "mmp2-i2s",
 		.owner	= THIS_MODULE,

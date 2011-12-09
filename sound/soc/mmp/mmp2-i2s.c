@@ -336,13 +336,18 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 
 	val = __raw_readl(ctrl);
 	if (cmd == SNDRV_PCM_TRIGGER_START) {
-		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
-			val |= 0x00000001;
-			__raw_writel(val, ctrl);
-		}
+		/*
+		 * jc: The original code only set ENABLE for the playback
+		 * case.  We need to set it also for capture after a
+		 * resume, and, in any case, not setting enable caused
+		 * mysterious weirdness while recording occasionally
+		 * (things would just stop).
+		 */
+		__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, ctrl);
+		__raw_writel(val | SPC_ENABLE, ctrl);
 
 	} else if (cmd == SNDRV_PCM_TRIGGER_STOP) {
-		val &= ~0x00000001;
+		val &= ~SPC_ENABLE;
 		__raw_writel(val, ctrl);
 	} else {
 		return -EINVAL;

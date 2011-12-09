@@ -313,6 +313,9 @@ static APMU_CLK(lcd, LCD, 0x71b, 400000000);
 
 static APMU_CLK_OPS(gc, GC, 0, &gc800_clk_ops);
 
+/* usb fsic clock */
+static APMU_CLK(fsic, USBFSIC, 0x1b, 480000000);
+
 static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_uart1, "pxa2xx-uart.0", NULL),
 	INIT_CLKREG(&clk_uart2, "pxa2xx-uart.1", NULL),
@@ -334,6 +337,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
 	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
 	INIT_CLKREG(&clk_u2o_phy, NULL, "USBPHYCLK"),
+	INIT_CLKREG(&clk_fsic, NULL, "FSICCLK"),
 };
 
 static struct resource mmp2_resource_rtc[] = {

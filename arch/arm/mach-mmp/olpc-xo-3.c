@@ -37,6 +37,8 @@
 #include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include <linux/i2c/lsm303dlh.h>
+#include <plat/pxa_u2o.h>
+#include <mach/regs-mpmu.h>
 #include <linux/pwm_backlight.h>
 #include <video/platform_lcd.h>
 #ifdef LATER_USE_PWM
@@ -110,6 +112,142 @@ static struct platform_device olpc_xo_3_ehci = {
 		.coherent_dma_mask	= DMA_BIT_MASK(32),
 	},
 };
+
+#ifdef CONFIG_USB_EHCI_PXA_U2H
+
+/**********************************************************************/
+
+static struct resource xo_3_ehci_sph3_resources[] = {
+	/* reg base */
+	[0] = {
+		.start  = PXA688_SPH3_REGBASE,
+		.end    = PXA688_SPH3_REGBASE + USB_REG_RANGE,
+		.flags  = IORESOURCE_MEM,
+		.name   = "u2h",
+	},
+	/* phybase */
+	[1] = {
+		.start  = PXA688_FSIC_PHYBASE,
+		.end    = PXA688_FSIC_PHYBASE + USB_PHY_RANGE,
+		.flags  = IORESOURCE_MEM,
+		.name   = "u2hphy",
+	},
+	[2] = {
+		.start  = IRQ_MMP2_USB_FS,
+		.end    = IRQ_MMP2_USB_FS,
+		.flags  = IORESOURCE_IRQ,
+	},
+};
+
+static struct platform_device xo_3_ehci_sph3_device = {
+	.name		= "pxau2h-ehci",
+	.id		= -1,
+	.dev		= {
+		.dma_mask = &xo_3_ehci_sph3_device.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+	},
+
+	.num_resources	= ARRAY_SIZE(xo_3_ehci_sph3_resources),
+	.resource	= xo_3_ehci_sph3_resources,
+};
+
+static int mmp2_ulpi_init(unsigned int base, unsigned int phy)
+{
+	u32 val;
+
+	/* select ULPI interface in USB FSIC */
+	printk(" select ULPI interface in USB FSIC\n");
+	val = __raw_readl(phy + FSIC_MISC);
+	val |= 1<<27;
+	__raw_writel(val, phy + FSIC_MISC);
+
+	printk("%s FSIC_MISC 0x%x FSIC_CTRL 0x%x\n",
+		__func__, __raw_readl(phy + FSIC_MISC),
+		__raw_readl(phy + FSIC_CTRL));
+
+	return 0;
+}
+
+
+static int xo_3_ulpi_reset(void)
+{
+	int ulpi_rst = 146;
+
+	if (gpio_request(ulpi_rst, "ulpi_reset")) {
+		printk(KERN_ERR "Request GPIO failed,"
+				"gpio: %d\n", ulpi_rst);
+		return -EIO;
+	}
+
+	gpio_direction_output(ulpi_rst, 0);    /* reset */
+	mdelay(5);
+	gpio_direction_output(ulpi_rst, 1);    /* out of reset */
+	// gpio_free(ulpi_rst);
+	gpio_export(ulpi_rst, 0);
+
+	return 0;
+}
+
+static int xo_3_ulpi_phy_init(void)
+{
+	int ulpi_pwron = 127;
+
+	if (gpio_request(ulpi_pwron, "ulpi power on")) {
+		printk(KERN_ERR "Request GPIO failed,"
+				"gpio: %d\n", ulpi_pwron);
+		return -EIO;
+	}
+	gpio_direction_output(ulpi_pwron, 0);    /* enable */
+	// gpio_free(ulpi_pwron);
+	gpio_export(ulpi_pwron, 0);
+
+	return 0;
+}
+
+static int xo_3_fsic_enable(unsigned int base, unsigned phy)
+{
+	xo_3_ulpi_phy_init();
+
+	/* pull PHY out of reset */
+	xo_3_ulpi_reset();
+
+	return 0;
+}
+
+static int xo_3_ulpi_init(unsigned int base, unsigned phy)
+{
+	mmp2_ulpi_init(base, phy);
+
+	xo_3_ulpi_reset();
+
+	return 0;
+}
+
+static struct pxa_usb_plat_info xo_3_fsic_info = {
+	.phy_init	= xo_3_fsic_enable,
+	.plat_init	= xo_3_ulpi_init,
+	.clk_name	= "FSICCLK",
+};
+
+static void xo_3_ehci_u2h_fsic_init(void)
+{
+	struct platform_device *pdev = &xo_3_ehci_sph3_device;
+	int ret;
+
+	ret = platform_device_add_data(pdev, &xo_3_fsic_info,
+			sizeof(struct pxa_usb_plat_info));
+	if (ret) {
+		printk("platform_device_add_data fail: %d\n", ret);
+		return;
+	}
+
+	printk("registering &xo_3_ehci_sph3_device\n");
+	platform_device_register(&xo_3_ehci_sph3_device);
+}
+
+#else
+static void xo_3_ehci_u2h_fsic_init(void) {}
+#endif	/* CONFIG_USB_EHCI_PXA_U2H */
 
 static struct sram_platdata olpc_vsram_platdata = {
 	.pool_name = "vsram",
@@ -668,6 +806,8 @@ static void __init olpc_xo_3_init(void)
 	platform_device_register(&olpc_xo_3_ec);
 
 	platform_device_register(&olpc_xo_3_ehci);
+	xo_3_ehci_u2h_fsic_init();
+
 	platform_device_register(&olpc_xo_3_cam_i2c);
 #ifdef LATER
 	platform_device_register(&olpc_xo_3_dcon_i2c);

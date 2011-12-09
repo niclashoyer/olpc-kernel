@@ -91,10 +91,25 @@
 #define CH0_INT_STATUS_OFF		0x00a0
 #define CH1_INT_STATUS_OFF		0x00a4
 
+/*
+ * Hackery to work around some extreme IRQ weirdness.  In short: sometimes
+ * the second DMA controller decides to start interrupting without any
+ * real provocation.  It happens predictably at suspend time, but can
+ * come about at other times as well.  Note that this happens even though
+ * IRQs from that device are masked.  The "solution" is to read the
+ * status register once on spurious interrupts to make it shut up.  That
+ * requires device 0 to reach into device 1's registers, since device 1
+ * is not active or even existing in the system.
+ */
+#define OLPC_IRQ_HACK
+
 struct mmp2_pcm_priv {
 	int	id;
 	int	irq;
 	void	*regs;
+#ifdef OLPC_IRQ_HACK
+	void	*d1regs;
+#endif
 };
 
 struct mmp2_adma_desc {
@@ -175,7 +190,22 @@ static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
 		snd_pcm_period_elapsed(substream);
 		return IRQ_HANDLED;
 	}
-
+#ifdef OLPC_IRQ_HACK
+	/*
+	 * If we got interrupted for an unknown reason, take a quick
+	 * peak at what the other audio device is saying.  Simply reading
+	 * the registers will be enough to shut it up.  What we'll see
+	 * in the log is that this device is signaling an interrupt, even
+	 * though IRQs are masked.  Such fun.
+	 */
+	if ((__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF) & 0x01) ||
+	    (__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF) & 0x01))
+		printk(KERN_ERR "mmp2 spurious d2 int pb %x/%x ca %x/%x\n",
+				__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF),
+				__raw_readl(priv->d1regs + CH0_INT_MASK_OFF),
+				__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF),
+				__raw_readl(priv->d1regs + CH1_INT_MASK_OFF));
+#endif
 	return IRQ_NONE;
 }
 
@@ -208,11 +238,15 @@ static void mmp2_pcm_reset(void *regs)
 	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
 	__raw_writel(ctrl, regs + CH0_CTRL_OFF);
 	__raw_writel(0, regs + CH0_INT_MASK_OFF);
+	__raw_readl(regs + CH0_INT_STATUS_OFF);
+	__raw_writel(0, regs + CH0_INT_STATUS_OFF);
 
 	ctrl = __raw_readl(regs + CH1_CTRL_OFF);
 	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
 	__raw_writel(ctrl, regs + CH1_CTRL_OFF);
 	__raw_writel(0, regs + CH1_INT_MASK_OFF);
+	__raw_readl(regs + CH1_INT_STATUS_OFF);
+	__raw_writel(0, regs + CH1_INT_STATUS_OFF);
 }
 
 static int mmp2_pcm_close(struct snd_pcm_substream *substream)
@@ -507,6 +541,10 @@ mmp2_pcm_driver_platform_probe(struct platform_device *pdev)
 
 	dev_set_drvdata(&pdev->dev, priv);
 
+#ifdef OLPC_IRQ_HACK
+	if (priv->id == 0)
+		priv->d1regs = ioremap(0xd42a0900, 0x100);
+#endif
 	return snd_soc_register_platform(&pdev->dev, &mmp2_pcm_driver);
 }
 

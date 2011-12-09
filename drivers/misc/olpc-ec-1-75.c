@@ -474,17 +474,18 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		&ec_resp_bytes,
 		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3],
 		&ec_cmd_int[4], &ec_cmd_int[5]);
-	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
+	if (m < 2 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
 		printk(KERN_DEBUG DRIVER_NAME
 			": bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
+		ec_resp_bytes = 0;
 		return -EINVAL;
 	}
 
 	// convert scanf'd ints to char
-	for (i = 0; i < EC_MAX_CMD_ARGS; i++)
+	ec_cmd_bytes = m - 2;
+	for (i = 0; i < ec_cmd_bytes; i++)
 		ec_cmd[i] = ec_cmd_int[i];
 
-	ec_cmd_bytes = m - 2;
 
 	printk(KERN_DEBUG DRIVER_NAME
 		": cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
@@ -509,6 +510,9 @@ static ssize_t ec_gen_read(struct file *file, char __user *buf,
 	unsigned int i, r;
 	char *rp;
 	char respbuf[64];
+
+	if (ec_resp_bytes > EC_MAX_CMD_REPLY)
+	    ec_resp_bytes = EC_MAX_CMD_REPLY;
 
 	rp = respbuf;
 	rp += sprintf(rp, "%02x", ec_resp[0]);

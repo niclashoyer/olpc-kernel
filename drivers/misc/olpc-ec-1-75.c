@@ -379,8 +379,9 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (ec->cmd_state != CMD_STATE_IDLE) {
 		if (printk_ratelimit())
-			printk(KERN_ERR DRIVER_NAME ": failing command "
-					"because of prior EC protocol error\n");
+			printk(KERN_ERR DRIVER_NAME ": command when cmd_state != IDLE  "
+					"resetting cmd_state\n");
+		ec->cmd_state = CMD_STATE_IDLE;
 		mutex_unlock(&ec->cmd_mutex);
 		return -EIO;
 	}
@@ -403,6 +404,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 			(ec->cmd_state == CMD_STATE_CMD_IN_TX_FIFO) ?
 				"timeout waiting for command to transmit" :
 				"unknown error");
+		ec->cmd_state = CMD_STATE_IDLE;
 		mutex_unlock(&ec->cmd_mutex);
 		return -EIO;
 	}
@@ -418,6 +420,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		printk(KERN_ERR DRIVER_NAME ": command 0x%.2x returned "
 				 "fewer bytes (%d) than expected (%d)\n",
 				 cmd[0], ec->resp_len, resp_len);
+		ec->cmd_state = CMD_STATE_IDLE;
 		ret = -ETIMEDOUT;
 	}
 

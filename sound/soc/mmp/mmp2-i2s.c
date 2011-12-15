@@ -9,6 +9,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
 #include <linux/pm.h>
+#include <linux/delay.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
 #include <sound/soc.h>
@@ -125,6 +126,11 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	if (clk_id != MMP2_I2S_SYSCLK || dir != SND_SOC_CLOCK_OUT)
 		return -EINVAL;
 
+	/*
+	 * jc: This code sets bit 28, which is documented as reserved.
+	 * Changing the code to 0xc0000000 doesn't appear to change
+	 * anything, though.
+	 */
 	if (freq == 11289600) {
 		/*
 		 * 99666667 Hz * 64 / 565 = 11289676 Hz.
@@ -421,8 +427,14 @@ static int mmp2_i2s_suspend(struct snd_soc_dai *dai)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
 
+	/*
+	 * Note that ISCCRn are saved/restored in mmp2_pm.c as well;
+	 * we almost certainly don't need both.
+	 */
 	priv->s_isccr1 = __raw_readl(PMUM_ISCCR1);
+	writel(priv->s_isccr1 & 0x7fffffff, PMUM_ISCCR1);
 	priv->s_isccr2 = __raw_readl(PMUM_ISCCR2);
+	writel(priv->s_isccr2 & 0x7fffffff, PMUM_ISCCR2);
 	priv->s_aud_ctrl0 = __raw_readl(SSPA_AUD_CTRL0);
 	priv->s_rx_ctrl = __raw_readl(priv->regs + RX_CTRL_OFF);
 	priv->s_rx_sp_ctrl = __raw_readl(priv->regs + RX_SP_CTRL_OFF);

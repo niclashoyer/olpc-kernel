@@ -9,6 +9,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
 #include <linux/pm.h>
+#include <linux/delay.h>
 #include <sound/soc.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
@@ -181,6 +182,7 @@ static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
 	struct snd_pcm_substream *substream = dev_id;
 	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
 	void *reg;
+	u32 irq0, irq1;
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 		reg = priv->regs + CH0_INT_STATUS_OFF;
@@ -200,13 +202,15 @@ static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
 	 * in the log is that this device is signaling an interrupt, even
 	 * though IRQs are masked.  Such fun.
 	 */
-	if ((__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF) & 0x01) ||
-	    (__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF) & 0x01))
+	irq0 = __raw_readl(priv->d1regs + CH0_INT_STATUS_OFF);
+	irq1 = __raw_readl(priv->d1regs + CH1_INT_STATUS_OFF);
+	if ((irq0 & 0x01) || (irq1 & 0x01)) {
 		printk(KERN_ERR "mmp2 spurious d2 int pb %x/%x ca %x/%x\n",
-				__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF),
-				__raw_readl(priv->d1regs + CH0_INT_MASK_OFF),
-				__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF),
-				__raw_readl(priv->d1regs + CH1_INT_MASK_OFF));
+			irq0, __raw_readl(priv->d1regs + CH0_INT_MASK_OFF),
+			irq1, __raw_readl(priv->d1regs + CH1_INT_MASK_OFF));
+		__raw_writel(0, priv->d1regs + CH0_INT_STATUS_OFF);
+		__raw_writel(0, priv->d1regs + CH1_INT_STATUS_OFF);
+	}
 #endif
 	return IRQ_NONE;
 }
@@ -227,6 +231,39 @@ static int mmp2_pcm_open(struct snd_pcm_substream *substream)
 }
 
 /*
+ * Wait until the device is demonstrably not running the DMA engine or
+ * asserting an interrupt.
+ */
+static void mmp2_pcm_wait_idle(void *regs, int channel)
+{
+	int off = channel ? CH1_CTRL_OFF : CH0_CTRL_OFF;
+	int count = 0;
+
+	/*
+	 * In practice we don't seem to loop here; these bits clear
+	 * almost immediately.
+	 */
+	while (__raw_readl(regs + off) & (CTRL_CHANACT|CTRL_ABORT)) {
+		if (++count > 100000) {
+			printk(KERN_ERR "Timeout: mmp2 pcm DMA abort\n");
+			return;
+		}
+		udelay(10);
+	}
+	/*
+	 * Sometimes we do find an unwanted IRQ pending.
+	 */
+	off = channel ? CH1_INT_STATUS_OFF : CH0_INT_STATUS_OFF;
+	while (__raw_readl(regs + off) & 0x01) {
+		if (++count > 100000) {
+			printk(KERN_ERR "Timeout: mmp2 pcm IRQ clear\n");
+			return;
+		}
+		__raw_writel(0, regs + off);
+	}
+}
+
+/*
  * Reset the device to a quiescent state.
  */
 static void mmp2_pcm_reset(void *regs)
@@ -242,6 +279,7 @@ static void mmp2_pcm_reset(void *regs)
 	__raw_writel(0, regs + CH0_INT_MASK_OFF);
 	__raw_readl(regs + CH0_INT_STATUS_OFF);
 	__raw_writel(0, regs + CH0_INT_STATUS_OFF);
+	mmp2_pcm_wait_idle(regs, 0);
 
 	ctrl = __raw_readl(regs + CH1_CTRL_OFF);
 	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
@@ -249,6 +287,7 @@ static void mmp2_pcm_reset(void *regs)
 	__raw_writel(0, regs + CH1_INT_MASK_OFF);
 	__raw_readl(regs + CH1_INT_STATUS_OFF);
 	__raw_writel(0, regs + CH1_INT_STATUS_OFF);
+	mmp2_pcm_wait_idle(regs, 1);
 }
 
 static int mmp2_pcm_close(struct snd_pcm_substream *substream)
@@ -359,9 +398,11 @@ static int mmp2_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 			__raw_writel(ctrl, regs + CH0_CTRL_OFF);
 			__raw_writel(0, regs + CH0_INT_MASK_OFF);
+			mmp2_pcm_wait_idle(regs, 0);
 		} else {
 			__raw_writel(ctrl, regs + CH1_CTRL_OFF);
 			__raw_writel(0, regs + CH1_INT_MASK_OFF);
+			mmp2_pcm_wait_idle(regs, 1);
 		}
 		break;
 
@@ -600,6 +641,9 @@ static int mmp2_pcm_platform_suspend(struct platform_device *pdev,
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
 
 	mmp2_pcm_reset(priv->regs);
+#ifdef OLPC_IRQ_HACK
+	mmp2_pcm_reset(priv->d1regs);
+#endif
 	return 0;
 }
 
@@ -608,6 +652,9 @@ static int mmp2_pcm_platform_resume(struct platform_device *pdev)
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
 
 	mmp2_pcm_reset(priv->regs);
+#ifdef OLPC_IRQ_HACK
+	mmp2_pcm_reset(priv->d1regs);
+#endif
 	return 0;
 }
 #endif

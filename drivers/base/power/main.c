@@ -16,6 +16,7 @@
  * domain dependencies may differ from the ancestral dependencies that the
  * subsystem list maintains.
  */
+#define DEBUG 1
 
 #include <linux/device.h>
 #include <linux/kallsyms.h>
@@ -850,6 +851,7 @@ static int __device_suspend(struct device *dev, pm_message_t state, bool async)
 
 	if (pm_wakeup_pending()) {
 		async_error = -EBUSY;
+		pm_dev_dbg(dev, state, "pm_wakeup_pending -EBUSY ");
 		goto Unlock;
 	}
 
@@ -953,6 +955,7 @@ int dpm_suspend(pm_message_t state)
 			put_device(dev);
 			break;
 		}
+
 		if (!list_empty(&dev->power.entry))
 			list_move(&dev->power.entry, &dpm_suspended_list);
 		put_device(dev);

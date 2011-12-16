@@ -531,8 +531,9 @@ void __pm_wakeup_event(struct wakeup_source *ws, unsigned int msec)
 	if (!expires)
 		expires = 1;
 
-	pr_info("Added a wakeup event for %s expiring at %u\n",
-		 ws->name, expires);
+	if (printk_ratelimit())
+		pr_info("Added a wakeup event for %s expiring at %lu\n",
+			 ws->name, expires);
 
 	if (time_after(expires, ws->timer_expires)) {
 		mod_timer(&ws->timer, expires);

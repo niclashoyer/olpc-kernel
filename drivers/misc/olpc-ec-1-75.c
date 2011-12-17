@@ -70,7 +70,6 @@ struct olpc_ec_1_75 {
 	/*
 	 * Receive state machine state.
 	 */
-	int channel;
 	int pkts_to_ignore;
 
 	/*
@@ -647,7 +646,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->gpio_ecirq = pd->gpio_ecirq;
 
-	ec->channel = -1;
 	ec->pkts_to_ignore = 0;
 
 	mutex_init(&ec->cmd_mutex);

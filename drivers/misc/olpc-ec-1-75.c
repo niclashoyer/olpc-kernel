@@ -101,6 +101,9 @@ struct olpc_ec_1_75 {
 	struct work_struct ols_report_low;
 	struct work_struct ols_report_high;
 
+	struct work_struct ec_reset;
+	atomic_t resetting;
+
 	/*
 	 * Power button.
 	 */
@@ -209,6 +212,10 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	unsigned long flags;
 	int i;
 
+	/* ignore interrupts in the middle of a reset */
+	if (unlikely(atomic_read(&ec->resetting)))
+		return;
+	
 	switch (channel) {
 
 	case CHAN_NONE:
@@ -231,13 +238,9 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		if (ec->cmd_state != CMD_STATE_WAITING_FOR_SWITCH) {
 			printk(KERN_ERR DRIVER_NAME ": SWITCH packet "
 					"received but no command pending\n");
-
-			/* TODO: schedule a reset instead of this crap */
-			/*
-			 * Queue a dummy echo command.
-			 */
-			memset(ec->cmd, 0, sizeof(ec->cmd));
-			ec->cmd[0] = 0x52;
+			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+			schedule_work(&ec->ec_reset);
+			break;
 		}
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
 		ec->pkts_to_ignore = 4;
@@ -405,6 +408,15 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	if (resp_len > sizeof(ec->resp))
 		return -EOVERFLOW;
 
+	if (atomic_read(&ec->resetting)) {
+		/*
+		 * Whoops, we just walked in on the EC in the
+		 * bathroom.  Our bad!
+		 * Should we have a better failure mode here?
+		 */
+		return -EBUSY;
+	}
+
 	/* initialize the state machine */
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
@@ -422,7 +434,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	/* the irq handler should do the rest */
 	if (!wait_for_completion_timeout(&ec->cmd_done,
 			msecs_to_jiffies(10000))) {
-		/* TODO: schedule a reset of the EC */
+		/* TODO: schedule a reset of the EC? */
 		pr_err(DRIVER_NAME ": EC cmd error: timeout waiting for STATE 0x%d\n",
 				ec->cmd_state);
 		return -ETIMEDOUT;
@@ -470,6 +482,31 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	return ret;
 }
 
+/*
+ * If we get the EC in a confused state (at least regarding
+ * the communications protocol), this will do a reset to
+ * unconfuse it.
+ */
+static void olpc_ec_1_75_reset(struct work_struct *work)
+{
+	struct olpc_ec_1_75 *ec = container_of(work, struct olpc_ec_1_75,
+			ec_reset);
+
+	pr_err(DRIVER_NAME ": resetting the EC\n");
+
+	/* ensure GPIOs don't get changed out from under us */
+	atomic_inc(&ec->resetting);
+
+	/* leaving ACK deasserted for 100mS will ensure a reset */
+	gpio_set_value(ec->gpio_ack, 0);
+	msleep(100);
+	gpio_set_value(ec->gpio_ack, 1);
+	
+	atomic_dec(&ec->resetting);
+
+	/* issue an echo cmd to restart */
+	olpc_ec_cmd(0x52, NULL, 0, NULL, 0);
+}
 
 /*
  * debugfs support for "generic commands", to allow sending
@@ -681,6 +718,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	spin_lock_init(&ec->cmd_state_lock);
 	ec->cmd_state = CMD_STATE_IDLE;
 	init_completion(&ec->cmd_done);
+	atomic_set(&ec->resetting, 0);
 
 	ec->logbuf_len = 0;
 
@@ -743,6 +781,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	INIT_WORK(&ec->ac_status_changed_work, ac_status_changed);
 	INIT_WORK(&ec->ols_report_low, ols_report_low);
 	INIT_WORK(&ec->ols_report_high, ols_report_high);
+	INIT_WORK(&ec->ec_reset, olpc_ec_1_75_reset);
 
 	platform_set_drvdata(pdev, ec);
 	device_init_wakeup(&pdev->dev, 1);
@@ -789,6 +828,8 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75 *ec;
 	ec = platform_get_drvdata(pdev);
+
+	cancel_work_sync(&ec->ec_reset);
 
 	cleanup_debugfs(ec->ecd);
 

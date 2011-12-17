@@ -1,6 +1,9 @@
 /*
  * Driver for the OLPC XO-1.75 Embedded Controller.
  *
+ * The EC protocol is documented at:
+ * http://wiki.laptop.org/go/XO_1.75_HOST_to_EC_Protocol
+ *
  * Copyright (C) 2010 One Laptop per Child Foundation.
  *
  * Licensed under the GPL v2 or later.

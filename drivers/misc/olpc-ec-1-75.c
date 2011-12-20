@@ -404,6 +404,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (resp_len > sizeof(ec->resp))
 		return -EOVERFLOW;
+pr_err("%s: enter\n", __func__);
 
 	/* initialize the state machine */
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);
@@ -425,6 +426,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		/* TODO: schedule a reset of the EC */
 		pr_err(DRIVER_NAME ": EC cmd error: timeout waiting for STATE 0x%d\n",
 				ec->cmd_state);
+pr_err("%s: exit w/ -ETIMEDOUT\n", __func__);
 		return -ETIMEDOUT;
 	}
 
@@ -466,6 +468,8 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	}
 
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+pr_err("%s: exit\n", __func__);
+
 
 	return ret;
 }
@@ -846,7 +850,10 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	unsigned char x;
 	
 	// always send the resume hint
+pr_err("%s: sending EC cmd\n", __func__);
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
+pr_err("%s: done sending EC cmd\n", __func__);
+
 
 	if (device_may_wakeup(&pdev->dev)) {
 		mfp_write(ec->gpio_ecirq, ec->save_ecirq_mfpr);

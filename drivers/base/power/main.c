@@ -550,6 +550,7 @@ static int device_resume(struct device *dev, pm_message_t state, bool async)
 		if (dev->bus->pm) {
 			pm_dev_dbg(dev, state, "");
 			error = pm_op(dev, dev->bus->pm, state);
+			pm_dev_dbg(dev, state, error ? "error! " : "done ");
 		} else if (dev->bus->resume) {
 			pm_dev_dbg(dev, state, "legacy ");
 			error = legacy_resume(dev, dev->bus->resume);

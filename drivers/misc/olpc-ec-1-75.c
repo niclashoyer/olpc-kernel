@@ -15,8 +15,6 @@
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
 #include <linux/irq.h>
-#include <linux/spinlock.h>
-#include <linux/completion.h>
 #include <linux/slab.h>
 #include <linux/platform_device.h>
 #include <linux/serio.h>
@@ -85,9 +83,9 @@ struct olpc_ec_1_75 {
 	/*
 	 * Command handling related state.
 	 */
-	spinlock_t cmd_state_lock;
+	struct mutex cmd_mutex;
 	int cmd_state;
-	struct completion cmd_done;
+	wait_queue_head_t cmd_state_change_wait;
 	u8 cmd[EC_CMD_LEN];
 	int expected_resp_len;
 	u8 resp[EC_MAX_RESP_LEN];
@@ -206,75 +204,60 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
-	unsigned long flags;
 	int i;
 
-	switch (channel) {
-
-	case CHAN_NONE:
-		// the EC zero-fills the fifo when expecting our command,
-		// and we toss them as we read them.
+	// the EC zero-fills the fifo when expecting our command,
+	// and we toss them as we read them.
+	if (channel == 0) {
 		ec->pkts_to_ignore--;
 		if (ec->pkts_to_ignore == 0) {
-			spin_lock_irqsave(&ec->cmd_state_lock, flags);
 			ec->cmd_state = CMD_STATE_CMD_SENT;
-			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-			if (!ec->expected_resp_len)
-				complete(&ec->cmd_done);
+			wake_up(&ec->cmd_state_change_wait);
 			olpc_ec_1_75_strobe_ack(ec);
 		}
 		return;
+	}
+
+	switch (channel) {
 
 	case CHAN_SWITCH:
-		spin_lock_irqsave(&ec->cmd_state_lock, flags);
-
-		if (ec->cmd_state != CMD_STATE_WAITING_FOR_SWITCH) {
+		if (ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) {
+			for (i = 0; i < EC_CMD_LEN; i++)
+				writel(ec->cmd[i], ec->base + SSDR);
+		} else {
 			printk(KERN_ERR DRIVER_NAME ": SWITCH packet "
 					"received but no command pending\n");
 
-			/* TODO: schedule a reset instead of this crap */
 			/*
 			 * Queue a dummy echo command.
 			 */
-			memset(ec->cmd, 0, sizeof(ec->cmd));
-			ec->cmd[0] = 0x52;
+			writel(0x52, ec->base + SSDR);
+			for (i = 1; i < EC_CMD_LEN; i++)
+				writel(0, ec->base + SSDR);
 		}
+		gpio_set_value(ec->gpio_cmd, 0);
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
 		ec->pkts_to_ignore = 4;
-
-		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-
-		for (i = 0; i < EC_CMD_LEN; i++)
-			writel(ec->cmd[i], ec->base + SSDR);
-		gpio_set_value(ec->gpio_cmd, 0);
 		break;
 
 	case CHAN_CMD_RESP:
-		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
 			if (ec->resp_len < sizeof(ec->resp))
 				ec->resp[ec->resp_len++] = byte;
 
 			if (ec->resp_len == ec->expected_resp_len) {
 				ec->cmd_state = CMD_STATE_RESP_RECEIVED;
-				complete(&ec->cmd_done);
+				wake_up(&ec->cmd_state_change_wait);
 			}
-		} else {
-			if (printk_ratelimit())
-				pr_err(DRIVER_NAME ": spurious response packet?\n");
 		}
-		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 		break;
-
 	case CHAN_CMD_ERROR:
-		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
 			ec->resp[0] = byte;
 			ec->resp_len = 1;
 			ec->cmd_state = CMD_STATE_ERROR_RECEIVED;
-			complete(&ec->cmd_done);
+			wake_up(&ec->cmd_state_change_wait);
 		}
-		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 		break;
 
 	case CHAN_KEYBOARD:
@@ -390,84 +373,77 @@ static irqreturn_t olpc_ec_1_75_ecirq_handle(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-/*
- * This function is protected with a mutex.  We can safely assume that
- * there will be only one instance of this function running at a time.
- * There's only 1 EC per machine, of course.
- */
 static int
 olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 {
 	struct olpc_ec_1_75 *ec = cookie;
-	unsigned long flags;
-	int ret = 0;
-
-	BUG_ON(!completion_done(&ec->cmd_done));
+	int ret;
 
 	if (resp_len > sizeof(ec->resp))
 		return -EOVERFLOW;
 
-	/* initialize the state machine */
-	spin_lock_irqsave(&ec->cmd_state_lock, flags);
+	mutex_lock(&ec->cmd_mutex);
 
-	init_completion(&ec->cmd_done);
+	if (ec->cmd_state != CMD_STATE_IDLE) {
+		if (printk_ratelimit())
+			printk(KERN_ERR DRIVER_NAME ": command when cmd_state != IDLE  "
+					"resetting cmd_state\n");
+		ec->cmd_state = CMD_STATE_IDLE;
+		mutex_unlock(&ec->cmd_mutex);
+		return -EIO;
+	}
+
 	ec->cmd_state = CMD_STATE_WAITING_FOR_SWITCH;
 	memcpy(ec->cmd, cmd, EC_CMD_LEN);
 	ec->expected_resp_len = resp_len;
 	ec->resp_len = 0;
 
-	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-
-	/* tickle the cmd gpio to get things started */
 	gpio_set_value(ec->gpio_cmd, 1);
 
-	/* the irq handler should do the rest */
-	if (!wait_for_completion_timeout(&ec->cmd_done,
-			msecs_to_jiffies(10000))) {
-		/* TODO: schedule a reset of the EC */
-		pr_err(DRIVER_NAME ": EC cmd error: timeout waiting for %d\n",
-				ec->cmd_state);
-		return -ETIMEDOUT;
+	wait_event_timeout(ec->cmd_state_change_wait,
+			   ec->cmd_state >= CMD_STATE_CMD_SENT,
+			   msecs_to_jiffies(10000));
+
+	if (ec->cmd_state < CMD_STATE_CMD_SENT) {
+		printk(KERN_ERR DRIVER_NAME ": EC protocol error: %s\n",
+			(ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) ?
+				"timeout waiting for SWITCH" :
+			(ec->cmd_state == CMD_STATE_CMD_IN_TX_FIFO) ?
+				"timeout waiting for command to transmit" :
+				"unknown error");
+		ec->cmd_state = CMD_STATE_IDLE;
+		mutex_unlock(&ec->cmd_mutex);
+		return -EIO;
 	}
 
-	/*
-	 * Work around a protocol bug; if we're not getting data back from
-	 * the EC, then we'll wake up immediately after the EC gets the
-	 * command packet.  However, the EC won't yet have determined the
-	 * validity of the command packet.  So, wait some additional mS for
-	 * error reports from the EC, just in case.
-	 */
 	if (resp_len)
-		msleep(5);
+		wait_event_timeout(ec->cmd_state_change_wait,
+				   ec->cmd_state == CMD_STATE_RESP_RECEIVED ||
+				   ec->cmd_state == CMD_STATE_ERROR_RECEIVED,
+				   msecs_to_jiffies(10000));
 
-	spin_lock_irqsave(&ec->cmd_state_lock, flags);
-
-	switch (ec->cmd_state) {
-	case CMD_STATE_CMD_SENT:
-		if (!resp_len)
-			break;	/* success */
-
+	ret = 0;
+	if (resp_len && ec->cmd_state < CMD_STATE_RESP_RECEIVED) {
 		printk(KERN_ERR DRIVER_NAME ": command 0x%.2x returned "
 				 "fewer bytes (%d) than expected (%d)\n",
 				 cmd[0], ec->resp_len, resp_len);
+		ec->cmd_state = CMD_STATE_IDLE;
 		ret = -ETIMEDOUT;
-		break;
-	
-	case CMD_STATE_ERROR_RECEIVED:
-		/* EC-provided error is in the single response byte */
-		ret = -EREMOTEIO;
-		break;
-
-	CMD_STATE_RESP_RECEIVED:
-		memcpy(resp, ec->resp,
-			(ec->resp_len > resp_len) ? resp_len : ec->resp_len);
-		break;
-
-	default:
-		BUG_ON(1);
 	}
 
-	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+	if (ec->cmd_state == CMD_STATE_ERROR_RECEIVED) {
+		/* EC-provided error is in the single response byte */
+		ret = -EREMOTEIO;
+	}
+
+	if (ec->resp_len) {
+		memcpy(resp, ec->resp,
+			(ec->resp_len > resp_len) ? resp_len : ec->resp_len);
+	}
+
+	ec->cmd_state = CMD_STATE_IDLE;
+
+	mutex_unlock(&ec->cmd_mutex);
 
 	return ret;
 }
@@ -680,9 +656,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->pkts_to_ignore = 0;
 
-	spin_lock_init(&ec->cmd_state_lock);
+	mutex_init(&ec->cmd_mutex);
 	ec->cmd_state = CMD_STATE_IDLE;
-	init_completion(&ec->cmd_done);
+	init_waitqueue_head(&ec->cmd_state_change_wait);
 
 	ec->logbuf_len = 0;
 

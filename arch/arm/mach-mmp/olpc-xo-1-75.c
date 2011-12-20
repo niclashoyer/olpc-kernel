@@ -12,7 +12,6 @@
 #include <linux/kernel.h>
 #include <linux/delay.h>
 #include <linux/platform_device.h>
-#include <linux/input/eeti_ts.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
 #include <linux/gpio_keys.h>
@@ -416,16 +415,12 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 	.active		= 1,
 };
 
-static struct eeti_ts_platform_data eeti_ts_pdata = {
-        .irq_active_high = 1,
-};
-
 static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
 	[0] = {
 		.type   = "raydium_ts",
 		.addr   = 0x30,
+		.flags  = I2C_CLIENT_WAKE,
 		.irq    = gpio_to_irq(99),
-		.platform_data = &eeti_ts_pdata,
 	},
 };
 

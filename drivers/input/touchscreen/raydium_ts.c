@@ -74,6 +74,9 @@ struct raydium_ts_priv {
 	int protocol_ver;
 	struct workqueue_struct *irq_work_queue;
 	struct work_struct irq_work;
+#ifdef CONFIG_MACH_OLPC_XO_1_75
+	int save_mfpr;
+#endif
 };
 
 
@@ -291,6 +294,9 @@ raydium_suspend(struct device *dev)
 	printk(KERN_DEBUG "%s, disable i2c irq\n", __func__);
 
 	if (device_may_wakeup(&client->dev)) {
+#ifdef CONFIG_MACH_OLPC_XO_1_75
+		priv->save_mfpr = mfp_setedge(99, MFP_SETEDGE_BOTH);
+#endif
 		enable_irq_wake(priv->client->irq);
 	}
 
@@ -306,6 +312,9 @@ raydium_resume(struct device *dev)
 	enable_irq(priv->client->irq);
 
 	if (device_may_wakeup(&client->dev)) {
+#ifdef CONFIG_MACH_OLPC_XO_1_75
+		mfp_write(99, priv->save_mfpr);
+#endif
 		disable_irq_wake(priv->client->irq);
 	}
 

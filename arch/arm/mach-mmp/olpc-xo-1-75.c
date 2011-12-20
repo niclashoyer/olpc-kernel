@@ -636,9 +636,9 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_ec);
 
 	//platform_device_register(&olpc_xo_1_75_ehci);
-	//platform_device_register(&olpc_xo_1_75_cam_i2c);
+	platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
-	//platform_device_register(&olpc_xo_1_75_camera);
+	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 	/*platform_device_register(&olpc_xo_1_75_compass_i2c);
 	i2c_register_board_info(2, olpc_xo_1_75_compass_info,
@@ -647,7 +647,7 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 
-	// mmp2_gpu_init();
+	mmp2_gpu_init();
 
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
@@ -700,5 +700,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
-//    .reserve    = olpc_xo_1_75_reserve,
+	.reserve    = olpc_xo_1_75_reserve,
 MACHINE_END

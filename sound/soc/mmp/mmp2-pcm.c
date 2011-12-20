@@ -248,6 +248,7 @@ static void mmp2_pcm_wait_idle(void *regs, int channel)
 			printk(KERN_ERR "Timeout: mmp2 pcm DMA abort\n");
 			return;
 		}
+if (count % 10)pr_err("%s: chan %d: loop #%d waiting for CTRL_CHANACT|CTRL_ABORT (val=%x)\n", __func__, channel, count, __raw_readl(regs + off) & (CTLR_CHANACT|CTLR_ABORT));
 		udelay(10);
 	}
 	/*
@@ -259,6 +260,7 @@ static void mmp2_pcm_wait_idle(void *regs, int channel)
 			printk(KERN_ERR "Timeout: mmp2 pcm IRQ clear\n");
 			return;
 		}
+if (count % 10)pr_err("%s: chan %d: loop #%d while pending IRQ\n", __func__, channel, count);
 		__raw_writel(0, regs + off);
 	}
 }
@@ -651,10 +653,14 @@ static int mmp2_pcm_platform_resume(struct platform_device *pdev)
 {
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
 
+pr_err("%s: mmp2_pcm_reset(regs);\n", __func__);
 	mmp2_pcm_reset(priv->regs);
 #ifdef OLPC_IRQ_HACK
+pr_err("%s: mmp2_pcm_reset(d1regs);\n", __func__);
 	mmp2_pcm_reset(priv->d1regs);
 #endif
+pr_err("%s: done\n", __func__);
+
 	return 0;
 }
 #endif

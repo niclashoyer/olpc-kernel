@@ -8,7 +8,6 @@
 
 #include <linux/dma-mapping.h>
 #include <linux/slab.h>
-#include <linux/pm.h>
 #include <sound/soc.h>
 #include <sound/pcm.h>
 #include <sound/pcm_params.h>
@@ -92,26 +91,10 @@
 #define CH0_INT_STATUS_OFF		0x00a0
 #define CH1_INT_STATUS_OFF		0x00a4
 
-/*
- * Hackery to work around some extreme IRQ weirdness.  In short: sometimes
- * the second DMA controller decides to start interrupting without any
- * real provocation.  It happens predictably at suspend time, but can
- * come about at other times as well.  Note that this happens even though
- * IRQs from that device are masked.  The "solution" is to read the
- * status register once on spurious interrupts to make it shut up.  That
- * requires device 0 to reach into device 1's registers, since device 1
- * is not active or even existing in the system.
- */
-#define OLPC_IRQ_HACK
-
 struct mmp2_pcm_priv {
 	int	id;
 	int	irq;
-	size_t	period;
 	void	*regs;
-#ifdef OLPC_IRQ_HACK
-	void	*d1regs;
-#endif
 };
 
 struct mmp2_adma_desc {
@@ -192,22 +175,7 @@ static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
 		snd_pcm_period_elapsed(substream);
 		return IRQ_HANDLED;
 	}
-#ifdef OLPC_IRQ_HACK
-	/*
-	 * If we got interrupted for an unknown reason, take a quick
-	 * peak at what the other audio device is saying.  Simply reading
-	 * the registers will be enough to shut it up.  What we'll see
-	 * in the log is that this device is signaling an interrupt, even
-	 * though IRQs are masked.  Such fun.
-	 */
-	if ((__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF) & 0x01) ||
-	    (__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF) & 0x01))
-		printk(KERN_ERR "mmp2 spurious d2 int pb %x/%x ca %x/%x\n",
-				__raw_readl(priv->d1regs + CH0_INT_STATUS_OFF),
-				__raw_readl(priv->d1regs + CH0_INT_MASK_OFF),
-				__raw_readl(priv->d1regs + CH1_INT_STATUS_OFF),
-				__raw_readl(priv->d1regs + CH1_INT_MASK_OFF));
-#endif
+
 	return IRQ_NONE;
 }
 
@@ -240,15 +208,11 @@ static void mmp2_pcm_reset(void *regs)
 	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
 	__raw_writel(ctrl, regs + CH0_CTRL_OFF);
 	__raw_writel(0, regs + CH0_INT_MASK_OFF);
-	__raw_readl(regs + CH0_INT_STATUS_OFF);
-	__raw_writel(0, regs + CH0_INT_STATUS_OFF);
 
 	ctrl = __raw_readl(regs + CH1_CTRL_OFF);
 	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
 	__raw_writel(ctrl, regs + CH1_CTRL_OFF);
 	__raw_writel(0, regs + CH1_INT_MASK_OFF);
-	__raw_readl(regs + CH1_INT_STATUS_OFF);
-	__raw_writel(0, regs + CH1_INT_STATUS_OFF);
 }
 
 static int mmp2_pcm_close(struct snd_pcm_substream *substream)
@@ -261,17 +225,18 @@ static int mmp2_pcm_close(struct snd_pcm_substream *substream)
 	return 0;
 }
 
-/*
- * Organize the DMA descriptors according to the period that ALSA
- * has selected for us.
- */
-static void mmp2_pcm_setup_dma(struct snd_pcm_substream *substream,
-		size_t period)
+static int mmp2_pcm_hw_params(struct snd_pcm_substream *substream,
+			      struct snd_pcm_hw_params *params)
 {
 	struct snd_dma_buffer *buf = &substream->dma_buffer;
-	size_t totsize = substream->runtime->dma_bytes;
+	size_t totsize = params_buffer_bytes(params);
+	size_t period = params_period_bytes(params);
 	struct mmp2_adma_desc *dma_desc;
-	dma_addr_t dma_buff_phys, next_desc_phys;
+	dma_addr_t dma_buff_phys;
+	dma_addr_t next_desc_phys;
+
+	snd_pcm_set_runtime_buffer(substream, &substream->dma_buffer);
+	substream->runtime->dma_bytes = params_buffer_bytes(params);
 
 	dma_desc = (void *)buf->area + SUBSTREAM_AUDIO_BYTES;
 	next_desc_phys = buf->addr + SUBSTREAM_AUDIO_BYTES;
@@ -291,21 +256,11 @@ static void mmp2_pcm_setup_dma(struct snd_pcm_substream *substream,
 			dma_desc->dst_addr = dma_buff_phys;
 		}
 		dma_desc->next_desc = next_desc_phys;
+
 		dma_desc++;
 		dma_buff_phys += period;
 	} while (totsize -= period);
 	dma_desc[-1].next_desc = buf->addr + SUBSTREAM_AUDIO_BYTES;
-}
-
-
-static int mmp2_pcm_hw_params(struct snd_pcm_substream *substream,
-			      struct snd_pcm_hw_params *params)
-{
-	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
-
-	priv->period = params_period_bytes(params);
-	snd_pcm_set_runtime_buffer(substream, &substream->dma_buffer);
-	substream->runtime->dma_bytes = params_buffer_bytes(params);
 
 	return 0;
 }
@@ -353,7 +308,6 @@ static int mmp2_pcm_trigger(struct snd_pcm_substream *substream, int cmd)
 		ctrl |= CTRL_SRC_HOLD;
 
 	switch (cmd) {
-	case SNDRV_PCM_TRIGGER_SUSPEND:
 	case SNDRV_PCM_TRIGGER_STOP:
 		ctrl |= CTRL_ABORT;
 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
@@ -421,20 +375,6 @@ static snd_pcm_uframes_t mmp2_pcm_pointer(struct snd_pcm_substream *substream)
 	return bytes_to_frames(runtime, offset);
 }
 
-/*
- * Use the prepare callback to set up the DMA registers.  The key
- * subtle point is that prepare() will be called after a resume, while
- * almost nothing else will.  Suspending the system wipes the ADMA area,
- * so we need to reinitialize things afterward.
- */
-static int mmp2_pcm_prepare(struct snd_pcm_substream *substream)
-{
-	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
-
-	mmp2_pcm_setup_dma(substream, priv->period);
-	return 0;
-}
-
 static int mmp2_pcm_mmap(struct snd_pcm_substream *substream,
 			 struct vm_area_struct *vma)
 {
@@ -448,7 +388,6 @@ static struct snd_pcm_ops mmp2_pcm_ops = {
 	.close		= mmp2_pcm_close,
 	.ioctl		= snd_pcm_lib_ioctl,
 	.hw_params	= mmp2_pcm_hw_params,
-	.prepare	= mmp2_pcm_prepare,
 	.hw_free	= mmp2_pcm_hw_free,
 	.trigger	= mmp2_pcm_trigger,
 	.pointer	= mmp2_pcm_pointer,
@@ -568,10 +507,6 @@ mmp2_pcm_driver_platform_probe(struct platform_device *pdev)
 
 	dev_set_drvdata(&pdev->dev, priv);
 
-#ifdef OLPC_IRQ_HACK
-	if (priv->id == 0)
-		priv->d1regs = ioremap(0xd42a0900, 0x100);
-#endif
 	return snd_soc_register_platform(&pdev->dev, &mmp2_pcm_driver);
 }
 
@@ -588,30 +523,6 @@ mmp2_pcm_driver_platform_remove(struct platform_device *pdev)
 	return 0;
 }
 
-#ifdef CONFIG_PM
-/*
- * All we really do for platform-level suspend and resume is to stomp
- * on the device to ensure it won't start interrupting at inopportune
- * times.
- */
-static int mmp2_pcm_platform_suspend(struct platform_device *pdev,
-	pm_message_t state)
-{
-	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
-
-	mmp2_pcm_reset(priv->regs);
-	return 0;
-}
-
-static int mmp2_pcm_platform_resume(struct platform_device *pdev)
-{
-	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
-
-	mmp2_pcm_reset(priv->regs);
-	return 0;
-}
-#endif
-
 static struct platform_driver mmp2_pcm_audio_driver = {
 	.driver = {
 		.name	= "mmp2-pcm-audio",
@@ -619,10 +530,6 @@ static struct platform_driver mmp2_pcm_audio_driver = {
 	},
 	.probe		= mmp2_pcm_driver_platform_probe,
 	.remove		= __devexit_p(mmp2_pcm_driver_platform_remove),
-#ifdef CONFIG_PM
-	.suspend	= mmp2_pcm_platform_suspend,
-	.resume		= mmp2_pcm_platform_resume,
-#endif
 };
 
 static int __init snd_mmp2_pcm_init(void)

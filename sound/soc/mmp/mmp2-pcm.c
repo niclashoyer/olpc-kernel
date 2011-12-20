@@ -248,7 +248,7 @@ static void mmp2_pcm_wait_idle(void *regs, int channel)
 			printk(KERN_ERR "Timeout: mmp2 pcm DMA abort\n");
 			return;
 		}
-if (count % 10)pr_err("%s: chan %d: loop #%d waiting for CTRL_CHANACT|CTRL_ABORT (val=%x)\n", __func__, channel, count, __raw_readl(regs + off) & (CTLR_CHANACT|CTLR_ABORT));
+if (count % 10)pr_err("%s: chan %d: loop #%d waiting for CTRL_CHANACT|CTRL_ABORT (val=%x)\n", __func__, channel, count, __raw_readl(regs + off) & (CTRL_CHANACT|CTRL_ABORT));
 		udelay(10);
 	}
 	/*

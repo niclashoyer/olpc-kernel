@@ -343,16 +343,20 @@ pr_err("PMUA_DISPLAY1_CLK_RES_CTRL: %x\n", val);
 
         //__raw_writel(0x0, 0xfe282868);        /* PMUA_WTM_CLK_RES_CTRL */
 
+#ifdef CONFIG_USB_SUPPORT
 	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
 	clk_disable(clk_get(NULL, "USBCLK"));
+#endif
 }
 
 static void pm_apmu_clk_enable(void)
 {
         unsigned int val;
 
+#ifdef CONFIG_USB_SUPPORT
 	clk_enable(clk_get(NULL, "USBCLK"));
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000); /* XXX: move this to later in boot? */
+#endif
 
         val = smc_clk;
 	__raw_writel(val, APMU_REG(0x00d4));
@@ -566,12 +570,14 @@ static int __init mmp2_pm_init(void)
 
 	suspend_set_ops(&mmp2_pm_ops);
 
+#if 0
 	if (map_sram()) {
 		pr_err("failed to map sram!\n");
 		return -EIO;
 	}
 	lp = sram_addr + 0xc00;
 	fncpy((void *)lp, &do_lp, do_lp_sz);
+#endif
 	va_dmcu = ioremap(DDR_MEM_CTRL_BASE, 0xfff);
 	if (!va_dmcu) {
 		pr_err("failed to ioremap DDR_MEM_CTRL base!\n");

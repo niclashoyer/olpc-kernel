@@ -19,6 +19,7 @@
 #include <linux/io.h>
 #include <asm/thread_notify.h>
 
+#ifdef CONFIG_IWMMXT
 static int iwmmxt_do(struct notifier_block *self, unsigned long cmd, void *t)
 {
 	struct thread_info *thread = t;
@@ -48,7 +49,7 @@ static int iwmmxt_do(struct notifier_block *self, unsigned long cmd, void *t)
 static struct notifier_block iwmmxt_notifier_block = {
 	.notifier_call	= iwmmxt_do,
 };
-
+#endif
 
 static u32 __init pj4_cp_access_read(void)
 {
@@ -84,9 +85,11 @@ static int __init pj4_cp0_init(void)
 	cp_access = pj4_cp_access_read() & ~0xf;
 	pj4_cp_access_write(cp_access);
 
+#ifdef CONFIG_IWMMXT
 	printk(KERN_INFO "PJ4 iWMMXt coprocessor enabled.\n");
 	elf_hwcap |= HWCAP_IWMMXT;
 	thread_register_notifier(&iwmmxt_notifier_block);
+#endif
 
 	return 0;
 }

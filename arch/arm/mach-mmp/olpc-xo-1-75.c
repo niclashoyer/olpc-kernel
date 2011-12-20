@@ -635,18 +635,19 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
 	platform_device_register(&olpc_xo_1_75_ec);
 
-	platform_device_register(&olpc_xo_1_75_ehci);
-	platform_device_register(&olpc_xo_1_75_cam_i2c);
+	//platform_device_register(&olpc_xo_1_75_ehci);
+	//platform_device_register(&olpc_xo_1_75_cam_i2c);
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
-	platform_device_register(&olpc_xo_1_75_camera);
+	//platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
-	platform_device_register(&olpc_xo_1_75_compass_i2c);
+	/*platform_device_register(&olpc_xo_1_75_compass_i2c);
 	i2c_register_board_info(2, olpc_xo_1_75_compass_info,
 				ARRAY_SIZE(olpc_xo_1_75_compass_info));
+	*/
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 
-	mmp2_gpu_init();
+	// mmp2_gpu_init();
 
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
@@ -655,6 +656,7 @@ static void __init olpc_xo_1_75_init(void)
 	gpio_direction_output(35, 1);
 	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_1_75_ext_sd, sizeof(olpc_xo_1_75_ext_sd));
 
+#if 1
 	gpio_request(34, "wlan power");
 	gpio_direction_output(34, 1);
 	gpio_request(57, "wlan pwrdown");
@@ -667,15 +669,16 @@ static void __init olpc_xo_1_75_init(void)
 	mdelay(1);
 	gpio_set_value(58, 1);
 	pxa_register_device(&mmp2_device_sdh1, &olpc_xo_1_75_wlan, sizeof(olpc_xo_1_75_wlan));
+#endif
 
 	gpio_request(33, "int_usd power");
 	gpio_direction_output(33, 1);
 	pxa_register_device(&mmp2_device_sdh2, &olpc_xo_1_75_int_usd, sizeof(olpc_xo_1_75_int_usd));
 
-	pxa_register_device(&mmp2_device_i2s0, NULL, 0);
-	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
+	//pxa_register_device(&mmp2_device_i2s0, NULL, 0);
+	//pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
 
-	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
+	//pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
 
 	/* Added this for running the accelerometer at 25kHz in A and B
 	   version boards. Write 0x1ff to the LCR for TWSI 6 */
@@ -697,5 +700,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
-    .reserve    = olpc_xo_1_75_reserve,
+//    .reserve    = olpc_xo_1_75_reserve,
 MACHINE_END

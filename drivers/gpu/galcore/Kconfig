@@ -10,7 +10,6 @@ menuconfig GALCORE
 
 config GALCORE_ENABLE_ARM_L2_CACHE
 	tristate 
-	default y
 	depends on GALCORE
 	help
 	  Enable the ENABLE_ARM_L2_CACHE option for the galcore driver
@@ -24,7 +23,6 @@ config GALCORE_NO_DMA_COHERENT
 
 config GALCORE_PLATFORM_GPU
 	tristate 
-	default y
 	depends on GALCORE
 	help
 	  Enable the PLATFORM_GPU option for the galcore driver
@@ -38,7 +36,6 @@ config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
 
 config GALCORE_USE_3D_VG
 	tristate 
-	default y
 	depends on GALCORE
 	help
 	  Enable the USE_3D_VG option for the galcore driver

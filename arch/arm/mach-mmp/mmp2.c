@@ -240,6 +240,7 @@ struct clkops rtc_clk_ops = {
 	.disable	= rtc_clk_disable,
 };
 
+#ifdef CONFIG_USB_SUPPORT
 int u2o_phy_init(u32 base);
 int u2o_phy_deinit(u32 base);
 
@@ -263,6 +264,7 @@ static struct clkops clkops_u2o_phy = {
 static struct clk clk_u2o_phy = {
 	.ops = &clkops_u2o_phy,
 };
+#endif
 
 /* APB peripheral clocks */
 static APBC_CLK(uart1, MMP2_UART1, 1, 26000000);
@@ -310,7 +312,9 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
 	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
+#ifdef CONFIG_USB_SUPPORT
 	INIT_CLKREG(&clk_u2o_phy, NULL, "USBPHYCLK"),
+#endif
 };
 
 static struct resource mmp2_resource_rtc[] = {

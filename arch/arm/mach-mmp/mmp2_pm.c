@@ -74,11 +74,13 @@ static u32 mpmu_apcr, idle_cfg;
 
 static void mmp2_cpu_do_idle(void)
 {
+	pr_info("mmp2_cpu_do_idle: ENTERING\n");
 	__raw_writel(0x1, MMP2_ICU_PJ4_IRQ_GLOBAL_MASK);	/* 0x110 */
 	cpu_do_idle();
 //	jump_to_lp_sram((void *)(sram_addr + 0xc00), (void *)(sram_addr + 0xe00), va_dmcu);
 	__raw_writel(mpmu_apcr, MPMU_APCR);		/* 0x1000 */
 	__raw_writel(idle_cfg, APMU_IDLE_CFG);		/* 0x18 */
+	pr_info("mmp2_cpu_do_idle: LEAVING\n");
 }
 
 static void setup_wakeup_sources(void)
@@ -133,6 +135,7 @@ static void setup_wakeup_sources(void)
 static void mmp2_pm_enter_lowpower_mode(void)
 {
 	u32 val;
+	pr_info("mmp2_pm_enter_lowerpower_mode: ENTERING\n");
 
 	__raw_writel(0xfe086000, PMUM_PCR_SP);		/* 0x0 */
 	__raw_writel(0x80200020, PMUA_SP_IDLE_CFG);	/* 0x14 */
@@ -162,6 +165,7 @@ static void mmp2_pm_enter_lowpower_mode(void)
 	__raw_writel(val, APMU_IDLE_CFG);			/* 0x18 */
 
 	__raw_writel(0xfe086000, MPMU_APCR);		/* 0x18 */
+	pr_info("mmp2_pm_enter_lowerpower_mode: LEAVING\n");
 }
 
 static void apbc_set_rst(unsigned int addr, bool enable_reset)
@@ -462,6 +466,7 @@ static void pm_mpmu_clk_enable(void)
 static int mmp2_pm_enter(suspend_state_t state)
 {
         unsigned int temp;
+	pr_info("mmp2_pm_enter: ENTERING\n");
 
         temp = __raw_readl(ICU_INT_CONF(IRQ_MMP2_PMIC_MUX));
         if (!(temp & ICU_INT_ROUTE_PJ4_IRQ)) {
@@ -538,6 +543,7 @@ static int mmp2_pm_enter(suspend_state_t state)
         __raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_IER(0));
 	__raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_ICR(0));
 
+	pr_info("mmp2_pm_enter: LEAVING\n");
 	return 0;
 }
 
@@ -566,6 +572,7 @@ static int __init mmp2_pm_init(void)
 {
 	unsigned long lp;
 
+	pr_info("mmp2_pm_init: SETTING UP PM!!!!\n");
 	/* XXX: verify CPU */
 
 	suspend_set_ops(&mmp2_pm_ops);

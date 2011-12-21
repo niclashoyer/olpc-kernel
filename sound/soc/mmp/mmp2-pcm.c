@@ -649,12 +649,6 @@ static int mmp2_pcm_platform_suspend(struct platform_device *pdev,
 
 static int mmp2_pcm_platform_resume(struct platform_device *pdev)
 {
-	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
-
-	mmp2_pcm_reset(priv->regs);
-#ifdef OLPC_IRQ_HACK
-	mmp2_pcm_reset(priv->d1regs);
-#endif
 	return 0;
 }
 #endif

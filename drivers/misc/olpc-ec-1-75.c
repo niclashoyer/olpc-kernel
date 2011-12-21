@@ -732,7 +732,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	}
 
 	ret = request_irq(gpio_to_irq(ec->gpio_ecirq), olpc_ec_1_75_ecirq_handle,
-		IRQF_TRIGGER_FALLING|IRQF_SHARED|IRQF_NO_SUSPEND, "olpc EC irq", ec);
+		IRQF_TRIGGER_FALLING|IRQF_SHARED, "olpc EC irq", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting EC irq\n");
 		ret = -EBUSY;

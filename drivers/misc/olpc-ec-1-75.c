@@ -404,7 +404,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (resp_len > sizeof(ec->resp))
 		return -EOVERFLOW;
-pr_err("%s(0x%x): enter\n", __func__, *cmd);
+pr_err("%s: enter\n", __func__);
 
 	/* initialize the state machine */
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);

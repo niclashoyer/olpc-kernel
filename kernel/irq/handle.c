@@ -173,9 +173,7 @@ irqreturn_t handle_irq_event(struct irq_desc *desc)
 	irqd_set(&desc->irq_data, IRQD_IRQ_INPROGRESS);
 	raw_spin_unlock(&desc->lock);
 
-//pr_err("%s: irq %d\n", __func__, desc->irq_data.irq);
 	ret = handle_irq_event_percpu(desc, action);
-//pr_err("%s: irq %d done\n", __func__, desc->irq_data.irq);
 
 	raw_spin_lock(&desc->lock);
 	irqd_clear(&desc->irq_data, IRQD_IRQ_INPROGRESS);

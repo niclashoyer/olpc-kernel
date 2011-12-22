@@ -210,6 +210,7 @@ static irqreturn_t mmp2_pcm_dma_irq(int irq, void *dev_id)
 			irq1, __raw_readl(priv->d1regs + CH1_INT_MASK_OFF));
 		__raw_writel(0, priv->d1regs + CH0_INT_STATUS_OFF);
 		__raw_writel(0, priv->d1regs + CH1_INT_STATUS_OFF);
+		return IRQ_HANDLED;
 	}
 #endif
 	return IRQ_NONE;

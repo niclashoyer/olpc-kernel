@@ -514,11 +514,6 @@ static int mmp2_pm_enter(suspend_state_t state)
 	pm_apbc_clk_enable();
 	pm_twsi_clk_enable();
 
-	/* enable audio island */
-	temp = 0x712;
-	__raw_writel(temp, APMU_REG(0x010c));
-
-
         /*
          * mmp2_cpu_enable_l2(0);
          */
@@ -550,6 +545,19 @@ static void mmp2_pm_finish(void)
 	 */
 pr_err("%s\n", __func__);
 	__raw_writel(0x1, MPMU_VRCR);
+
+	/* enable audio island */
+pr_err("%s: Enable audio island\n", __func__);
+
+	__raw_writel(0x0600, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0610, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0710, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0712, APMU_REG(0x010c));
+	udelay(10);
+pr_err("%s: Done\n", __func__);
 }
 
 static struct platform_suspend_ops mmp2_pm_ops = {

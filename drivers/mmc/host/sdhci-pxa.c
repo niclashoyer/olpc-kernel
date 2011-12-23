@@ -37,8 +37,6 @@ struct sdhci_pxa {
 	struct sdhci_pxa_platdata	*pdata;
 	struct clk			*clk;
 	struct resource			*res;
-
-	u8 clk_enable;
 };
 
 /*****************************************************************************\
@@ -49,23 +47,17 @@ struct sdhci_pxa {
 static void set_clock(struct sdhci_host *host, unsigned int clock)
 {
 	struct sdhci_pxa *pxa = sdhci_priv(host);
-	u32 tmp = 0;
+	struct sdhci_pxa_platdata *pdata = pxa->pdata;
 
-	if (clock == 0) {
-		if (pxa->clk_enable) {
-			clk_disable(pxa->clk);
-			pxa->clk_enable = 0;
-		}
-	} else {
-		if (0 == pxa->clk_enable) {
-			if (pxa->pdata->flags & PXA_FLAG_DISABLE_CLOCK_GATING) {
-				tmp = readl(host->ioaddr + SD_FIFO_PARAM);
-				tmp |= DIS_PAD_SD_CLK_GATE;
-				writel(tmp, host->ioaddr + SD_FIFO_PARAM);
-			}
-			clk_enable(pxa->clk);
-			pxa->clk_enable = 1;
-		}
+	if (!clock)
+		return;
+
+	if (pdata->flags & PXA_FLAG_DISABLE_CLOCK_GATING) {
+		u32 tmp;
+
+		tmp = readl(host->ioaddr + SD_FIFO_PARAM);
+		tmp |= DIS_PAD_SD_CLK_GATE;
+		writel(tmp, host->ioaddr + SD_FIFO_PARAM);
 	}
 }
 
@@ -147,7 +139,6 @@ static int __devinit sdhci_pxa_probe(struct platform_device *pdev)
 	pxa = sdhci_priv(host);
 	pxa->host = host;
 	pxa->pdata = pdata;
-	pxa->clk_enable = 0;
 
 	pxa->clk = clk_get(dev, "PXA-SDHCLK");
 	if (IS_ERR(pxa->clk)) {
@@ -155,6 +146,7 @@ static int __devinit sdhci_pxa_probe(struct platform_device *pdev)
 		ret = PTR_ERR(pxa->clk);
 		goto out;
 	}
+	clk_enable(pxa->clk);
 
 	pxa->res = request_mem_region(iomem->start, resource_size(iomem),
 				      mmc_hostname(host->mmc));
@@ -207,6 +199,8 @@ static int __devinit sdhci_pxa_probe(struct platform_device *pdev)
 	return 0;
 out:
 	if (host) {
+		if (pxa->clk)
+			clk_disable(pxa->clk);
 		clk_put(pxa->clk);
 		if (host->ioaddr)
 			iounmap(host->ioaddr);
@@ -238,10 +232,7 @@ static int __devexit sdhci_pxa_remove(struct platform_device *pdev)
 		if (pxa->res)
 			release_mem_region(pxa->res->start,
 					   resource_size(pxa->res));
-		if (pxa->clk_enable) {
-			clk_disable(pxa->clk);
-			pxa->clk_enable = 0;
-		}
+		clk_disable(pxa->clk);
 		clk_put(pxa->clk);
 
 		sdhci_free_host(host);
@@ -255,14 +246,23 @@ static int __devexit sdhci_pxa_remove(struct platform_device *pdev)
 static int sdhci_pxa_suspend(struct platform_device *dev, pm_message_t state)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
+	struct sdhci_pxa *pxa = sdhci_priv(host);
+	int err;
 
-	return sdhci_suspend_host(host, state);
+	err = sdhci_suspend_host(host, state);
+	if (!err)
+		clk_disable(pxa->clk);
+
+	return err;
 }
 
 static int sdhci_pxa_resume(struct platform_device *dev)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
+	struct sdhci_pxa *pxa = sdhci_priv(host);
 
+
+	clk_enable(pxa->clk);
 	return sdhci_resume_host(host);
 }
 #else

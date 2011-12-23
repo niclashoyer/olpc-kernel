@@ -32,6 +32,11 @@
 #define SD_FIFO_PARAM		0x104
 #define DIS_PAD_SD_CLK_GATE	0x400
 
+#define SD_CLOCK_AND_BURST_SIZE_SETUP	0x10A
+#define SDCLK_SEL		0x100
+#define SDCLK_DELAY_SHIFT	9
+#define SDCLK_DELAY_MASK	0x1f
+
 struct sdhci_pxa {
 	struct sdhci_host		*host;
 	struct sdhci_pxa_platdata	*pdata;
@@ -51,6 +56,16 @@ static void set_clock(struct sdhci_host *host, unsigned int clock)
 
 	if (!clock)
 		return;
+
+	if (pdata->clk_delay_cycles) {
+		u16 t;
+
+		t = readw(host->ioaddr + SD_CLOCK_AND_BURST_SIZE_SETUP);
+		t &= ~(SDCLK_DELAY_MASK << SDCLK_DELAY_SHIFT);
+		t |= (pdata->clk_delay_cycles & SDCLK_DELAY_MASK) << SDCLK_DELAY_SHIFT;
+		t |= SDCLK_SEL;
+		writew(t, host->ioaddr + SD_CLOCK_AND_BURST_SIZE_SETUP);
+	}
 
 	if (pdata->flags & PXA_FLAG_DISABLE_CLOCK_GATING) {
 		u32 tmp;

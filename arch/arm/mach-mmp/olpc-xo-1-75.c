@@ -377,7 +377,6 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
 	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
-	.clk_delay_cycles = 31,
 };
 
 static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {

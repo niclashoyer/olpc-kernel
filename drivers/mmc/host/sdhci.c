@@ -25,6 +25,7 @@
 
 #include <linux/mmc/mmc.h>
 #include <linux/mmc/host.h>
+#include <linux/mmc/card.h>
 
 #include "sdhci.h"
 
@@ -2247,9 +2248,13 @@ int sdhci_suspend_host(struct sdhci_host *host, pm_message_t state)
 	if (ret)
 		return ret;
 
+	mmc_claim_host(host->mmc);
+	if (host->mmc->card)
+		host->mmc->card->disabled = true;
 	sdhci_clear_set_irqs(host, SDHCI_INT_ALL_MASK, 0);
 
 	free_irq(host->irq, host);
+	mmc_release_host(host->mmc);
 
 	if (host->vmmc)
 		ret = regulator_disable(host->vmmc);
@@ -2279,6 +2284,8 @@ int sdhci_resume_host(struct sdhci_host *host)
 			  mmc_hostname(host->mmc), host);
 	if (ret)
 		return ret;
+	if (host->mmc->card)
+		host->mmc->card->disabled = false;
 
 	sdhci_init(host, (host->mmc->pm_flags & MMC_PM_KEEP_POWER));
 	mmiowb();

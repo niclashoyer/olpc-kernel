@@ -376,7 +376,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
-	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
+	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ | MMC_PM_SKIP_RESUME_PROBE,
 };
 
 static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {

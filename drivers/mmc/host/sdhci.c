@@ -1419,6 +1419,14 @@ static void sdhci_set_ios(struct mmc_host *mmc, struct mmc_ios *ios)
 	if(host->quirks & SDHCI_QUIRK_RESET_CMD_DATA_ON_IOS)
 		sdhci_reset(host, SDHCI_RESET_CMD | SDHCI_RESET_DATA);
 
+	if (mmc->caps & MMC_CAP_CLOCK_GATE) {
+		u16 con;
+
+		con = sdhci_readw(host, SDHCI_HOST_CONTROL2);
+		con |= SDHCI_CTRL_AINT;
+		sdhci_writew(host, con, SDHCI_HOST_CONTROL2);
+        }
+
 out:
 	mmiowb();
 	spin_unlock_irqrestore(&host->lock, flags);
@@ -2359,6 +2367,11 @@ int sdhci_add_host(struct sdhci_host *host)
 
 	caps[1] = (host->version >= SDHCI_SPEC_300) ?
 		sdhci_readl(host, SDHCI_CAPABILITIES_1) : 0;
+
+	if (mmc->caps & MMC_CAP_CLOCK_GATE) {
+		if (!(caps[0] & SDHCI_CAN_ASYNC_INT))
+			mmc->caps &= ~MMC_CAP_CLOCK_GATE;
+	}
 
 	if (host->quirks & SDHCI_QUIRK_FORCE_DMA)
 		host->flags |= SDHCI_USE_SDMA;

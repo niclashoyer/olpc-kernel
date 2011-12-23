@@ -33,6 +33,11 @@ static int process_sdio_pending_irqs(struct mmc_card *card)
 	unsigned char pending;
 	struct sdio_func *func;
 
+	if (card->disabled) {
+		pr_warn("%s: IRQ arrived after controller was suspended, ignoring.\n", mmc_card_id(card));
+		return 0;
+	}
+
 	/*
 	 * Optimization, if there is only 1 function interrupt registered
 	 * call irq handler directly

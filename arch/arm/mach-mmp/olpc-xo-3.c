@@ -627,8 +627,8 @@ static void xo_3_backlight_init(void)
 
 static struct i2c_board_info olpc_xo_3_twsi4_info[] = {
 	[0] = {
-		.type   = "raydium_ts",
-		.addr   = 0x30,
+		.type   = "exc7200_ts",
+		.addr   = 0x04,
 		.flags  = I2C_CLIENT_WAKE,
 		.irq    = gpio_to_irq(99),
 	},

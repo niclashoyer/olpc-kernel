@@ -52,6 +52,10 @@
 #include <mach/mfp-mmp2.h>
 
 #define EXC7200_FLIP 0
+#ifdef CONFIG_MACH_OLPC_XO_3
+#undef EXC7200_FLIP
+#define EXC7200_FLIP 1
+#endif
 
 static int flip_x = EXC7200_FLIP;
 module_param(flip_x, bool, 0644);

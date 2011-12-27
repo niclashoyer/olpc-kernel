@@ -67,6 +67,9 @@ struct exc7200_ts_priv {
 	struct work_struct work;
 	struct mutex mutex;
 	int irq;
+#ifdef CONFIG_MACH_OLPC_XO_3
+	int save_mfpr;
+#endif
 };
 
 #define EXC7200_MAXVAL	32767
@@ -345,6 +348,9 @@ MARK;
 	mutex_unlock(&input_dev->mutex);
 
 	if (device_may_wakeup(&client->dev)) {
+#ifdef CONFIG_MACH_OLPC_XO_3
+		priv->save_mfpr = mfp_setedge(irq_to_gpio(priv->client->irq), MFP_SETEDGE_FALLING);
+#endif
 		enable_irq_wake(priv->irq);
 	}
 
@@ -359,6 +365,9 @@ static int exc7200_ts_resume(struct device *dev)
 MARK;
 
 	if (device_may_wakeup(&client->dev)) {
+#ifdef CONFIG_MACH_OLPC_XO_3
+		mfp_write(irq_to_gpio(priv->client->irq), priv->save_mfpr);
+#endif
 		disable_irq_wake(priv->irq);
 	}
 

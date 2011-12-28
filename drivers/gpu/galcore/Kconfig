@@ -3,7 +3,7 @@
 #
 
 menuconfig VIVANTE_GC_SUPPORT
-        bool "Vivante graphics controller support"
+        tristate "Vivante graphics controller support"
         help
           Enable this to be able to choose and configure the driver for
           controlling the Vivante graphics controller. 

@@ -31,6 +31,7 @@ typedef struct _gckGALDEVICE
     /* Objects. */
     gckOS               os;
     gckKERNEL           kernels[gcdCORE_COUNT];
+    struct device       *dev;
 
     /* Attributes. */
     gctSIZE_T           internalSize;

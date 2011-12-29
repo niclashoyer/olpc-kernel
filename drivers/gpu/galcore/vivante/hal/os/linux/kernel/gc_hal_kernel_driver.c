@@ -643,7 +643,7 @@ OnError:
 #if !USE_PLATFORM_DRIVER
 static int __init drv_init(void)
 #else
-static int drv_init(void)
+static int drv_init(struct platform_device *pdev)
 #endif
 {
     int ret;
@@ -806,6 +806,7 @@ static int drv_init(void)
     device_create(device_class, NULL, MKDEV(major, 0), "galcore");
 #endif
 
+    device->dev = &pdev->dev;
     galDevice = device;
     gpuClass  = device_class;
 
@@ -920,7 +921,7 @@ static int __devinit gpu_probe(struct platform_device *pdev)
     contiguousBase = res->start;
     contiguousSize = res->end - res->start + 1;
 
-    ret = drv_init();
+    ret = drv_init(pdev);
 
     if (!ret)
     {

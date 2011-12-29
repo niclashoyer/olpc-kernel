@@ -787,7 +787,7 @@ static int drv_init(void)
     }
 
     /* Create the device class. */
-    device_class = class_create(THIS_MODULE, "graphics_class");
+    device_class = class_create(THIS_MODULE, "v_graphics_class");
 
     if (IS_ERR(device_class))
     {
@@ -1022,7 +1022,7 @@ static struct platform_driver gpu_driver = {
     }
 };
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
 static struct resource gpu_resources[] = {
     {
         .name   = "gpu_irq",
@@ -1045,7 +1045,7 @@ static int __init gpu_init(void)
 {
     int ret = 0;
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
     gpu_resources[0].start = gpu_resources[0].end = irqLine;
 
     gpu_resources[1].start = registerMemBase;
@@ -1086,7 +1086,7 @@ static int __init gpu_init(void)
         goto out;
     }
 
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
     platform_device_del(gpu_device);
 put_dev:
     platform_device_put(gpu_device);
@@ -1099,7 +1099,7 @@ out:
 static void __exit gpu_exit(void)
 {
     platform_driver_unregister(&gpu_driver);
-#ifndef CONFIG_DOVE_GPU
+#ifndef CONFIG_GALCORE_PLATFORM_GPU
     platform_device_unregister(gpu_device);
 #endif
 }

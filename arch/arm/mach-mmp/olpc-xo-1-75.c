@@ -567,8 +567,10 @@ static bool __init platform_detect(void)
 	struct device_node *root = of_find_node_by_path("/");
 	bool success;
 
-	if (!root)
+	if (!root) {
+		printk(KERN_WARNING "No device tree root found\n");
 		return false;
+	}
 
 	/* TODO:  this platform_detect() has a lot in common with that
 	 * in arch/x86/platform/olpc/olpc.c.  they should share
@@ -592,9 +594,12 @@ static bool __init platform_detect(void)
 		printk(KERN_WARNING "Board revision unknown!\n");
 	}
 
-	if (olpc_platform_info.boardrev) {
-		/* all 1.75 machines have a DCON, but not all have the
-		 * RAM to store the frozen screen.  */
+	if (olpc_board_at_least(olpc_board(0xb1))) {
+
+		/* B1 and above models have a DCON */
+		olpc_platform_info.flags |= OLPC_F_DCON;
+
+		/* but not all have the RAM to store the frozen screen */
 		switch (olpc_platform_info.boardrev >> 4) {
 		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
 			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
@@ -613,9 +618,6 @@ static void __init olpc_init_early(void)
 
 	platform_detect();
 
-	/* assume B1 and above models always have a DCON */
-	if (olpc_board_at_least(olpc_board(0xb1)))
-		olpc_platform_info.flags |= OLPC_F_DCON;
 }
 extern struct olpc_platform_t olpc_platform_info;
 

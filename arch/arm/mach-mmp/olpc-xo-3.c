@@ -714,18 +714,23 @@ static bool __init check_ofw_architecture(struct device_node *root)
 	int propsize;
 
 	olpc_arch = of_get_property(root, "architecture", &propsize);
-return true;
-/* TODO: this *should* be OLPC, but earlier versions of OFW set it to "Marvell,Armada 610".  When a new OFW
- * is released that fixes this, change this back to checking for the string "OLPC". */
-	//return propsize == 5 && strncmp("OLPC", olpc_arch, 5) == 0;
+
+	if (propsize != 5 || strncmp("OLPC", olpc_arch, 5) != 0)
+	{
+	    printk(KERN_WARNING 
+		"Firmware 'architecture' property incorrect, expecting 'OLPC'\n");
+	    return 0;
+	}
+
+	return 1;
 }
 
-static u32 __init get_board_revision(struct device_node *root)
+static u32 __init get_of_int(struct device_node *root, char *name)
 {
 	int propsize;
 	const __be32 *rev;
 
-	rev = of_get_property(root, "board-revision-int", &propsize);
+	rev = of_get_property(root, name, &propsize);
 	if (propsize != 4)
 		return 0;
 
@@ -737,16 +742,48 @@ static bool __init platform_detect(void)
 	struct device_node *root = of_find_node_by_path("/");
 	bool success;
 
-	if (!root)
+	if (!root) {
+		printk(KERN_WARNING "No device tree root found\n");
 		return false;
-
-	success = check_ofw_architecture(root);
-	if (success) {
-		olpc_platform_info.boardrev = get_board_revision(root);
-		olpc_platform_info.flags |= OLPC_F_PRESENT;
 	}
 
+
+	/* TODO:  this platform_detect() has a lot in common with that
+	 * in arch/x86/platform/olpc/olpc.c.  they should share
+	 */
+
+	/* integer properties from the device tree are big endian, and
+	 * have length 4.  string properties are null terminated, have
+	 * no newline, and the length includes the null.
+	 */
+	success = check_ofw_architecture(root);
+	if (success) {
+		olpc_platform_info.boardrev = get_of_int(root, "board-revision-int");
+		olpc_platform_info.ecver = get_of_int(root, "ec-version"); 
+		olpc_platform_info.flags |= OLPC_F_PRESENT;
+
+		printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
+			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
+			olpc_platform_info.boardrev >> 4,
+			olpc_platform_info.ecver);
+	} else {
+		printk(KERN_WARNING "Board revision unknown!\n");
+	}
+
+#ifdef LATER   // FIXME
+	if (olpc_board_at_least(olpc_board(???))) {
+		olpc_platform_info.flags |= OLPC_F_DCON;
+
+		/* not all have * RAM to store the frozen screen.  */
+		switch (olpc_platform_info.boardrev >> 4) {
+		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
+			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
+		}
+	}
+#endif
+
 	of_node_put(root);
+
 	return success;
 }
 
@@ -756,11 +793,6 @@ static void __init olpc_init_early(void)
 	olpc_dt_build_devicetree();
 
 	platform_detect();
-
-#ifdef LATER
-	if (olpc_board_at_least(olpc_board(???)))
-		olpc_platform_info.flags |= OLPC_F_DCON;
-#endif
 
 }
 extern struct olpc_platform_t olpc_platform_info;

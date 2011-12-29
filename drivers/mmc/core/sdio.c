@@ -660,10 +660,18 @@ static int mmc_sdio_resume(struct mmc_host *host)
 	 */
 
 	/* No need to reinitialize powered-resumed nonremovable cards */
-	if (mmc_card_is_removable(host) || !mmc_card_keep_power(host))
+	if (mmc_card_is_removable(host) || !mmc_card_keep_power(host)) {
+		printk(KERN_ALERT "mmc_sdio_init_card in resume\n");
 		err = mmc_sdio_init_card(host, host->ocr, host->card,
 					mmc_card_keep_power(host));
-	else if (mmc_card_keep_power(host) && mmc_card_wake_sdio_irq(host)
+		if (!err) {
+			err = sdio_enable_4bit_bus(host->card);
+			if (err > 0) {
+				mmc_set_bus_width(host, MMC_BUS_WIDTH_4);
+				err = 0;
+			}
+		}
+	} else if (mmc_card_keep_power(host) && mmc_card_wake_sdio_irq(host)
 			&& !(host->pm_flags & MMC_PM_SKIP_RESUME_PROBE)) {
 		/* We may have switched to 1-bit mode during suspend */
 		err = sdio_enable_4bit_bus(host->card);

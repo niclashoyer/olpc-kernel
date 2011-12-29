@@ -1,15 +1,9 @@
 /*
  *
- * FIXME -- file header needs update.    - pgf
+ * Touch Screen driver for EETI's EXC7200 I2C touchscreen controller
  *
- * Touch Screen driver for EETI's I2C connected touch screen panels
+ * Based on eeti_ts.c, migor_ts.c, and raydium_ts.c:
  *   Copyright (c) 2009 Daniel Mack <daniel@caiaq.de>
- *
- * See EETI's software guide for the protocol specification:
- *   http://home.eeti.com.tw/web20/eg/guide.htm
- *
- * Based on migor_ts.c
- * Based on migor_ts.c
  *   Copyright (c) 2008 Magnus Damm
  *   Copyright (c) 2007 Ujjwal Pande <ujjwal@kenati.com>
  *
@@ -27,16 +21,6 @@
  * License along with this library; if not, write to the Free Software
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
-
-#define Mfmt "MARK:%d %s()"
-#define Marg __LINE__, __func__
-#define xMARK printk(Mfmt "\n", Marg)
-#define xMARK1(n) printk(Mfmt " '%s' is 0x%lx\n", Marg, #n, (unsigned long)(n))
-#define xMARK2(n,m) printk(Mfmt " '%s' is 0x%lx, '%s' is 0x%lx\n", Marg, #n, (unsigned long)(n), #m, (unsigned long)(m))
-#define MARKs(s) printk(Mfmt " '%s' is %s\n", Marg, #s, s)
-#define MARK
-#define MARK1(n)
-#define MARK2(n, m)
 
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -85,7 +69,6 @@ static int exc7200_i2c_process_and_report(struct exc7200_ts_priv *priv)
 	char buf[8];
 	unsigned int x, y, z, pressed, contact;
 	int ret = 0;
-// MARK;
 
 	mutex_lock(&priv->mutex);
 
@@ -94,14 +77,7 @@ static int exc7200_i2c_process_and_report(struct exc7200_ts_priv *priv)
 		goto out;
 	}
 
-// MARK2(buf[0], buf[2]);
-	// printk("exc7200: %02x %02x %02x %02x %02x %02x %02x %02x\n",
-	// 	buf[0], buf[1], buf[2], buf[3],
-	// 	buf[4], buf[5], buf[6], buf[7]
-	// );
-
 	if (buf[0] != 4) {  // 4 for multitouch, 1 for single touch
-MARK;
 		goto out;
 	}
 
@@ -121,7 +97,6 @@ MARK;
      */
 
 	if (!(buf[1] & 0x80) || !(buf[1] & 2)) {
-MARK;
 		goto out;
 	}
 
@@ -184,7 +159,6 @@ static irqreturn_t exc7200_ts_isr(int irq, void *dev_id)
 {
 	struct exc7200_ts_priv *priv = dev_id;
 
-MARK;
 	disable_irq_nosync(irq);
 	schedule_work(&priv->work);
 
@@ -193,13 +167,11 @@ MARK;
 
 static void exc7200_ts_start(struct exc7200_ts_priv *priv)
 {
-MARK;
 	enable_irq(priv->irq);
 }
 
 static void exc7200_ts_stop(struct exc7200_ts_priv *priv)
 {
-MARK;
 	disable_irq(priv->irq);
 	cancel_work_sync(&priv->work);
 }
@@ -207,7 +179,6 @@ MARK;
 static int exc7200_ts_open(struct input_dev *dev)
 {
 	struct exc7200_ts_priv *priv = input_get_drvdata(dev);
-MARK;
 
 	exc7200_ts_start(priv);
 
@@ -217,7 +188,6 @@ MARK;
 static void exc7200_ts_close(struct input_dev *dev)
 {
 	struct exc7200_ts_priv *priv = input_get_drvdata(dev);
-MARK;
 
 	exc7200_ts_stop(priv);
 }
@@ -228,7 +198,6 @@ static int __devinit exc7200_ts_probe(struct i2c_client *client,
 	struct exc7200_ts_priv *priv;
 	struct input_dev *input;
 	int err = -ENOMEM;
-MARK;
 
 	/*
 	 * FIXME -- is there a way to probe the EXC7200?
@@ -275,11 +244,9 @@ MARK;
 		kfree(priv);
 		return -1;
 	}
-MARK1(client->addr);
 
 	priv->input = input;
 	priv->irq = client->irq;
-MARK2(client->irq, irq_to_gpio(priv->irq));
 
 	INIT_WORK(&priv->work, exc7200_i2c_irq_work_queue_func);
 	i2c_set_clientdata(client, priv);
@@ -317,7 +284,6 @@ err0:
 static int __devexit exc7200_ts_remove(struct i2c_client *client)
 {
 	struct exc7200_ts_priv *priv = i2c_get_clientdata(client);
-MARK;
 
 	free_irq(priv->irq, priv);
 	/*
@@ -338,7 +304,6 @@ static int exc7200_ts_suspend(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct exc7200_ts_priv *priv = i2c_get_clientdata(client);
 	struct input_dev *input_dev = priv->input;
-MARK;
 
 	mutex_lock(&input_dev->mutex);
 
@@ -362,7 +327,6 @@ static int exc7200_ts_resume(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct exc7200_ts_priv *priv = i2c_get_clientdata(client);
 	struct input_dev *input_dev = priv->input;
-MARK;
 
 	if (device_may_wakeup(&client->dev)) {
 #ifdef CONFIG_MACH_OLPC_XO_3
@@ -404,13 +368,11 @@ static struct i2c_driver exc7200_ts_driver = {
 
 static int __init exc7200_ts_init(void)
 {
-MARK;
 	return i2c_add_driver(&exc7200_ts_driver);
 }
 
 static void __exit exc7200_ts_exit(void)
 {
-MARK;
 	i2c_del_driver(&exc7200_ts_driver);
 }
 

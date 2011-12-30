@@ -79,6 +79,12 @@ typedef struct _gckGALDEVICE
     struct task_struct  *pmThreadCtxts;
     gctBOOL             pmThreadInitializeds;
 #endif
+
+    /* GC memory profile */
+    gctSIZE_T           reservedMem;
+    gctINT32            vidMemUsage;
+    gctINT32            contiguousMemUsage;
+    gctINT32            virtualMemUsage;
 }
 * gckGALDEVICE;
 

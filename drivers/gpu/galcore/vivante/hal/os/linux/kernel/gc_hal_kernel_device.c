@@ -808,6 +808,12 @@ gckGALDEVICE_Construct(
     /* Return pointer to the device. */
     * Device = device;
 
+    /* Init GC memory profile. */
+    device->reservedMem = device->contiguousSize  + device->externalSize;
+    device->vidMemUsage = 0;
+    device->contiguousMemUsage = 0;
+    device->virtualMemUsage = 0;
+
     gcmkFOOTER_ARG("*Device=0x%x", * Device);
     return gcvSTATUS_OK;
 

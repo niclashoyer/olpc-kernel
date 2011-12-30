@@ -101,6 +101,73 @@ module_param(showArgs, int, 0644);
     module_param(coreClock, ulong, 0644);
 #endif
 
+#if CONFIG_GALCORE_PROC
+#include <linux/proc_fs.h>
+
+#define GC_PROC_FILE    "driver/gc"
+
+static struct proc_dir_entry * gc_proc_file;
+
+/* cat /proc/driver/gc will print gc related msg */
+static ssize_t gc_proc_read(struct file *file,
+                            char __user *buffer, size_t count, loff_t *offset)
+{
+        gceSTATUS status;
+        ssize_t len = 0;
+        char buf[1000];
+        gctUINT32 idle;
+        gctBOOL   isIdle;
+	int i;
+
+	for (i=0; i < gcdCORE_COUNT; i++) { 
+           if (galDevice->kernels[i]) {
+               gcmkONERROR(gckHARDWARE_GetIdle(galDevice->kernels[i]->hardware, gcvFALSE, &idle));
+               gcmkONERROR(gckHARDWARE_QueryIdle(galDevice->kernels[i]->hardware, &isIdle));
+               len += sprintf(buf+len, "idle register: 0x%02x, hardware is %s\n", idle, (gcvTRUE == isIdle)?"idle":"busy");
+	   }
+        }
+
+        len += sprintf(buf+len, "GC memory usage profile:\n");
+
+        len += sprintf(buf+len, "Total reserved video memory: %ld KB\n", galDevice->reservedMem/1024);
+
+        len += sprintf(buf+len, "Used video mem: %d KB\tcontiguous: %d KB\tvirtual: %d KB\n", galDevice->vidMemUsage/1024,
+                       galDevice->contiguousMemUsage/1024, galDevice->virtualMemUsage/1024);
+
+/*
+        if (galDevice->kernel->mmu)
+                len += sprintf(buf+len, "MMU Entries usage(PageCount): Total(%d), Used(%d)\n", galDevice->kernel->mmu->pageTableEntries,galDevice->kernel->mmu->pageTableUsedEntries);
+*/
+
+        return simple_read_from_buffer(buffer, count, offset, buf, len);
+
+OnError:
+        return 0;
+}
+
+static struct file_operations gc_proc_ops = {
+        .read = gc_proc_read,
+        .write = NULL,
+};
+
+static void create_gc_proc_file(void)
+{
+        gc_proc_file = create_proc_entry(GC_PROC_FILE, 0644, gcvNULL);
+        if (gc_proc_file) {
+                gc_proc_file->proc_fops = &gc_proc_ops;
+        } else
+                gcmkPRINT("[galcore] proc file create failed!\n");
+}
+
+static void remove_gc_proc_file(void)
+{
+        remove_proc_entry(GC_PROC_FILE, gcvNULL);
+}
+
+#endif
+
+
+
 static int drv_open(
     struct inode* inode,
     struct file* filp
@@ -926,7 +993,9 @@ static int __devinit gpu_probe(struct platform_device *pdev)
     if (!ret)
     {
         platform_set_drvdata(pdev, galDevice);
-
+#ifdef CONFIG_GALCORE_PROC
+	create_gc_proc_file();
+#endif
         gcmkFOOTER_NO();
         return ret;
     }
@@ -940,6 +1009,11 @@ static int __devinit gpu_remove(struct platform_device *pdev)
 {
     gcmkHEADER();
     drv_exit();
+
+#ifdef CONFIG_GALCORE_PROC
+    remove_gc_proc_file();
+#endif
+
     gcmkFOOTER_NO();
     return 0;
 }

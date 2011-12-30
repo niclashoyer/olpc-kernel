@@ -534,6 +534,16 @@ gckOS_AtomicExchangePtr(
     OUT gctPOINTER * OldValue
     );
 
+/* Update video memory usage. */
+gceSTATUS
+gckOS_UpdateVidMemUsage(
+    IN gckOS Os,
+    IN gctBOOL IsAllocated,
+    IN gctBOOL IsVirtual,
+    IN gctBOOL IsContiguous,
+    IN gctSIZE_T Bytes
+    );
+
 #if gcdSMP
 gceSTATUS
 gckOS_AtomSetMask(

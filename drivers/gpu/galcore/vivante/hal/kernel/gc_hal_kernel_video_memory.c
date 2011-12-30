@@ -1091,6 +1091,9 @@ gckVIDMEM_AllocateLinear(
                    "Allocated %u bytes @ 0x%x [0x%08X]",
                    node->VidMem.bytes, node, node->VidMem.offset);
 
+    /* Update video memory usage. */
+    gckOS_UpdateVidMemUsage(Memory->os, gcvTRUE, gcvFALSE, gcvFALSE, node->VidMem.bytes);
+
     /* Success. */
     gcmkFOOTER_ARG("*Node=0x%x", *Node);
     return gcvSTATUS_OK;
@@ -1134,6 +1137,7 @@ gckVIDMEM_Free(
     gctBOOL mutexAcquired = gcvFALSE;
     gckOS os = gcvFALSE;
     gctBOOL acquired = gcvFALSE;
+    gctSIZE_T bytes = 0;
     gctINT32 i, totalLocked;
 
     gcmkHEADER_ARG("Node=0x%x", Node);
@@ -1172,6 +1176,7 @@ gckVIDMEM_Free(
             gckOS_AcquireMutex(memory->os, memory->mutex, gcvINFINITE));
 
         mutexAcquired = gcvTRUE;
+        bytes = Node->VidMem.bytes;
 
 #ifdef __QNXNTO__
 #if !gcdUSE_VIDMEM_PER_PID
@@ -1235,6 +1240,9 @@ gckVIDMEM_Free(
                 gcmkASSERT(node->VidMem.prevFree != node);
             }
         }
+
+        /* Update video memory usage. */
+	gckOS_UpdateVidMemUsage(memory->os, gcvFALSE, gcvFALSE, gcvFALSE, bytes);
 
         /* Release the mutex. */
         gcmkVERIFY_OK(gckOS_ReleaseMutex(memory->os, memory->mutex));

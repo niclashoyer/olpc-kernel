@@ -2100,6 +2100,10 @@ gckOS_AllocateNonPagedMemory(
         Os->mdlTail = mdl;
     }
 
+    /* Update contiguous or virtual memory usage. */
+    if (mdl)
+        gckOS_UpdateVidMemUsage(Os, gcvTRUE, gcvTRUE, mdl->contiguous, bytes);       
+
     MEMORY_UNLOCK(Os);
 
     /* Success. */
@@ -2275,6 +2279,10 @@ gceSTATUS gckOS_FreeNonPagedMemory(
         }
     }
 
+    /* Update contiguous or virtual memory usage. */
+    if (mdl)
+        gckOS_UpdateVidMemUsage(Os, gcvFALSE, gcvTRUE, mdl->contiguous,
+                                (mdl->numPages * PAGE_SIZE));
     MEMORY_UNLOCK(Os);
 
     gcmkVERIFY_OK(_DestroyMdl(mdl));
@@ -3271,6 +3279,62 @@ gckOS_AtomicExchangePtr(
     return gcvSTATUS_OK;
 }
 
+/*******************************************************************************
+**
+**      gckOS_UpdateVidMemUsage
+**
+**      Update video memory usage.
+**
+**      INPUT:
+**
+**              gckOS Os
+**                      Pointer to an gckOS object.
+**
+**      IN gctBOOL IsAllocated
+**          Specifies whether this call is following allocate or free memory.
+**
+**              IN gctSIZE_T Bytes
+**                      Specifies the bytes to allocate or free.
+**
+**      OUTPUT:
+**
+**              Nothing.
+*/
+gceSTATUS
+gckOS_UpdateVidMemUsage(
+    IN gckOS Os,
+    IN gctBOOL IsAllocated,
+    IN gctBOOL IsVirtual,
+    IN gctBOOL IsContiguous,
+    IN gctSIZE_T Bytes
+)
+{
+    gcmkHEADER_ARG("Os=0x%X", Os);
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
+
+    /* Update memory usage. */
+    if (IsVirtual && IsContiguous) {
+	if (IsAllocated)
+            Os->device->contiguousMemUsage += Bytes;
+        else
+            Os->device->contiguousMemUsage -= Bytes;
+    } else if (IsVirtual) {
+	if (IsAllocated)
+            Os->device->virtualMemUsage += Bytes;
+        else
+            Os->device->virtualMemUsage -= Bytes;
+    } else {
+	if (IsAllocated)
+            Os->device->vidMemUsage += Bytes;
+        else
+            Os->device->vidMemUsage -= Bytes;
+    }
+
+    /* Success. */
+    return gcvSTATUS_OK;
+}
+
 #if gcdSMP
 /*******************************************************************************
 **
@@ -3967,6 +4031,10 @@ gckOS_AllocatePagedMemoryEx(
 
     MEMORY_UNLOCK(Os);
 
+    /* Update contiguous or virtual memory usage. */
+    if (mdl)
+        gckOS_UpdateVidMemUsage(Os, gcvTRUE, gcvTRUE, mdl->contiguous, bytes);       
+
     /* Success. */
     gcmkFOOTER_ARG("*Physical=0x%X", *Physical);
     return gcvSTATUS_OK;
@@ -4076,6 +4144,11 @@ gckOS_FreePagedMemory(
     }
 
     MEMORY_UNLOCK(Os);
+
+    /* Update contiguous or virtual memory usage. */
+    if (mdl)
+        gckOS_UpdateVidMemUsage(Os, gcvFALSE, gcvTRUE, mdl->contiguous,
+                                (mdl->numPages * PAGE_SIZE));       
 
     /* Free the structure... */
     gcmkVERIFY_OK(_DestroyMdl(mdl));

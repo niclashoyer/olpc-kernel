@@ -1913,7 +1913,11 @@ gckOS_AllocateNonPagedMemory(
         addr = dma_alloc_coherent(Os->device->dev,
                 mdl->numPages * PAGE_SIZE,
                 &mdl->dmaHandle,
+#ifdef CONFIG_CMA
+                GFP_ATOMIC);
+#else
                 GFP_KERNEL | __GFP_NOWARN);
+#endif
     }
 #else
     size    = mdl->numPages * PAGE_SIZE;

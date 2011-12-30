@@ -259,10 +259,6 @@ static struct sram_platdata olpc_vsram_platdata = {
 static struct i2c_board_info olpc_xo_3_twsi6_info[] = {
 	[0] = {
 		.type	= "lis3lv02d",
-		.addr 	= 0x1d,
-	},
-	[1] = {
-		.type	= "lis3lv02d",
 		.addr 	= 0x19,
 	},
 

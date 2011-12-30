@@ -207,12 +207,14 @@ static struct platform_device olpc_xo_1_75_leds_device = {
 /*
  * Accelerometer
  */
-static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
+static struct i2c_board_info olpc_xo_1_75_B_twsi6_info[] = {
 	[0] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x1d,
 	},
-	[1] = {
+};
+static struct i2c_board_info olpc_xo_1_75_C_twsi6_info[] = {
+	[0] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x19,
 	},
@@ -652,7 +654,24 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
-	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
+
+	if (!olpc_board_at_least(olpc_board(0x1c1)))
+	{
+		/* The accelerometer on most A and B boards needs to run at
+		 * 25kHz, due to lack of i2c pullups.  Write 0x1ff to the
+		 * LCR for TWSI 6.  It's also (on most boards) an
+		 * older chip, with a different address.
+		 */
+		u32 __iomem *tmp;
+		tmp = ioremap (0xd4034028, 1);
+		twsi6_lcr = readl(tmp);
+		writel(twsi6_lcr | 0x1ff, tmp);
+		iounmap (tmp);
+		mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_B_twsi6_info));
+	} else {
+		mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_C_twsi6_info));
+	}
+
 	platform_device_register(&olpc_xo_1_75_ec);
 
 	platform_device_register(&olpc_xo_1_75_ehci);
@@ -698,16 +717,6 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
 
-	/* Added this for running the accelerometer at 25kHz in A and B
-	   version boards. Write 0x1ff to the LCR for TWSI 6 */
-	if (!olpc_board_at_least(olpc_board(0x1c1)))
-	{
-		u32 __iomem *tmp;
-		tmp = ioremap (0xd4034028, 1);
-		twsi6_lcr = readl(tmp);
-		writel(twsi6_lcr | 0x1ff, tmp);
-		iounmap (tmp);
-	}
 }
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")

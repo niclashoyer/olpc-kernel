@@ -72,15 +72,18 @@
 /*
  * LIS3LV02D spec says 1024 LSBs corresponds 1 G -> 1LSB is 1000/1024 mG
  * LIS302D spec says: 18 mG / digit
+ * LIS3DHTR is 16 lsb per mG  (at 2G fullscale)
  * LIS3_ACCURACY is used to increase accuracy of the intermediate
  * calculation results.
  */
 #define LIS3_ACCURACY			1024
 /* Sensitivity values for -2G +2G scale */
 #define LIS3_SENSITIVITY_12B		((LIS3_ACCURACY * 1000) / 1024)
-#define LIS3_SENSITIVITY_16B		1
+#define LIS3_SENSITIVITY_16B		(LIS3_ACCURACY * 1000 / 16 / 1024)
 #define LIS3_SENSITIVITY_8B		(18 * LIS3_ACCURACY)
 
+#define LIS3_DEFAULT_FUZZ_16B		32
+#define LIS3_DEFAULT_FLAT_16B		32
 #define LIS3_DEFAULT_FUZZ_12B		3
 #define LIS3_DEFAULT_FLAT_12B		3
 #define LIS3_DEFAULT_FUZZ_8B		1
@@ -140,7 +143,7 @@ static s16 lis3lv02d_read_16(struct lis3lv02d *lis3, int reg)
 
 	lis3->read(lis3, reg - 1, &lo);
 	lis3->read(lis3, reg, &hi);
-	return (s16)((hi << 16) | lo);
+	return (s16)((hi << 8) | lo);
 }
 
 /**
@@ -652,7 +655,10 @@ int lis3lv02d_joystick_enable(void)
 
 	set_bit(EV_ABS, input_dev->evbit);
 	max_val = (lis3_dev.mdps_max_val * lis3_dev.scale) / LIS3_ACCURACY;
-	if (lis3_dev.whoami == WAI_12B) {
+	if (lis3_dev.whoami == WAI_16B) {
+		fuzz = LIS3_DEFAULT_FUZZ_16B;
+		flat = LIS3_DEFAULT_FLAT_16B;
+	} else if (lis3_dev.whoami == WAI_12B) {
 		fuzz = LIS3_DEFAULT_FUZZ_12B;
 		flat = LIS3_DEFAULT_FLAT_12B;
 	} else {
@@ -661,6 +667,8 @@ int lis3lv02d_joystick_enable(void)
 	}
 	fuzz = (fuzz * lis3_dev.scale) / LIS3_ACCURACY;
 	flat = (flat * lis3_dev.scale) / LIS3_ACCURACY;
+
+printk("%s: max_val %d fuzz %d flat %d\n", __func__, max_val, fuzz, flat);
 
 	input_set_abs_params(input_dev, ABS_X, -max_val, max_val, fuzz, flat);
 	input_set_abs_params(input_dev, ABS_Y, -max_val, max_val, fuzz, flat);
@@ -926,7 +934,7 @@ int lis3lv02d_init_device(struct lis3lv02d *dev)
 	case WAI_16B:
 		pr_info("16 bits sensor found\n");
 		dev->read_data = lis3lv02d_read_16;
-		dev->mdps_max_val = 2048;
+		dev->mdps_max_val = 32768;
 		dev->pwron_delay = LIS3_PWRON_DELAY_WAI_8B;
 		dev->odrs = lis3_16_rates;
 		dev->odr_mask = CTRL1_ODR0|CTRL1_ODR1|CTRL1_ODR2|CTRL1_ODR3;

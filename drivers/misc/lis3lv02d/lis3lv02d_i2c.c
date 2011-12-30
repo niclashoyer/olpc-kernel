@@ -158,6 +158,10 @@ static int __devinit lis3lv02d_i2c_probe(struct i2c_client *client,
 
 	if (client->addr == LIS3DHTR_I2C_ADDR) {
 		lis3_dev.whoami = WAI_16B;
+		// FIXME --
+		// i think this could be forced using LIS3_USE_BLOCK_READ
+		// in pdata->driver_features.
+		// also, we should set the BDU bit in CTRL_REG4.
 		lis3_dev.blkread = lis3_i2c_blockread;
 	}
 

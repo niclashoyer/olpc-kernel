@@ -210,7 +210,8 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	// and we toss them as we read them.
 	if (channel == 0) {
 		ec->pkts_to_ignore--;
-		if (ec->pkts_to_ignore == 0) {
+		WARN_ON(ec->pkts_to_ignore < 0);
+		if (ec->pkts_to_ignore <= 0) {
 			ec->cmd_state = CMD_STATE_CMD_SENT;
 			wake_up(&ec->cmd_state_change_wait);
 			olpc_ec_1_75_strobe_ack(ec);
@@ -350,11 +351,18 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 		writel(SSSR_ROR, ec->base + SSSR);
 	}
 
-	if (!(sssr & SSSR_RNE)) {
+	if (!(sssr & SSSR_RNE))
 		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
 				    "without data waiting\n");
-		return IRQ_NONE;
-	}
+
+	/*
+	 * If there was a communications error (possibly caused by a delayed
+	 * interrupt somewhere), it's likely that the EC has since moved on.
+	 * Don't process this packet, don't ACK it; just deal with the
+	 * interrupt handler and go back to living la vida loca.
+	 */
+	if (sssr & (SSSR_TUR|SSSR_ROR|SSSR_RNE))
+		return IRQ_HANDLED;
 
 	/* the fifo threshold is set to two, so there are (at least)
 	 * two bytes available.  don't read more.
@@ -797,11 +805,7 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 
-	/* give B3 and earlier boards a hint that we're going
-	 * into suspend since they can't tell otherwise.
-	 */
-	if (!olpc_board_at_least(olpc_board(0x1b4)))
-	    olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 1, &x), 1, NULL, 0);
+	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 1, &x), 1, NULL, 0);
 
 	/* it's not clear that being able to disable EC wakeups is
 	 * such a great idea, since that will disable even the use
@@ -823,7 +827,6 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 	
-	// always send the resume hint
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
 
 	if (device_may_wakeup(&pdev->dev)) {

@@ -113,7 +113,10 @@ static irqreturn_t olpc_input_rx(int irq, void *dev_id)
 		handled = IRQ_HANDLED;
 
 		pm_wakeup_event(if_priv->dev, 1000);
+	} else {
+		pr_warn(KBUILD_MODNAME ": spurious interrupt?\n");
 	}
+	
 	return handled;
 }
 

@@ -210,7 +210,8 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	// and we toss them as we read them.
 	if (channel == 0) {
 		ec->pkts_to_ignore--;
-		if (ec->pkts_to_ignore == 0) {
+		WARN_ON(ec->pkts_to_ignore < 0);
+		if (ec->pkts_to_ignore <= 0) {
 			ec->cmd_state = CMD_STATE_CMD_SENT;
 			wake_up(&ec->cmd_state_change_wait);
 			olpc_ec_1_75_strobe_ack(ec);

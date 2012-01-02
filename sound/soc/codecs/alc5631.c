@@ -1494,6 +1494,9 @@ static int alc5631_mute(struct snd_soc_dai *dai, int mute)
 int alc5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 {
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	pr_info("SETTING SPEAKER MUTE TO %d\n", mute);
+
 	if (mute) {
 		rt5631->spkr_mute = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
 		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
@@ -1803,13 +1806,19 @@ static int rt5631_remove(struct snd_soc_codec *codec)
 #ifdef CONFIG_PM
 static int rt5631_suspend(struct snd_soc_codec *codec, pm_message_t state)
 {
+	alc5631_spkr_mute(codec, 1);
+
 	rt5631_set_bias_level(codec, SND_SOC_BIAS_OFF);
+
 	return 0;
 }
 
 static int rt5631_resume(struct snd_soc_codec *codec)
 {
 	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
+
+	alc5631_spkr_mute(codec, 0);
+
 	return 0;
 }
 #else

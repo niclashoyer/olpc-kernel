@@ -351,18 +351,11 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 		writel(SSSR_ROR, ec->base + SSSR);
 	}
 
-	if (!(sssr & SSSR_RNE))
+	if (!(sssr & SSSR_RNE)) {
 		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
 				    "without data waiting\n");
-
-	/*
-	 * If there was a communications error (possibly caused by a delayed
-	 * interrupt somewhere), it's likely that the EC has since moved on.
-	 * Don't process this packet, don't ACK it; just deal with the
-	 * interrupt handler and go back to living la vida loca.
-	 */
-	if (sssr & (SSSR_TUR|SSSR_ROR|SSSR_RNE))
-		return IRQ_HANDLED;
+		return IRQ_NONE;
+	}
 
 	/* the fifo threshold is set to two, so there are (at least)
 	 * two bytes available.  don't read more.

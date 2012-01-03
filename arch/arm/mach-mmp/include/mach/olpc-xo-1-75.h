@@ -118,7 +118,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 
 
 /*
- * EC commands
+ * EC commands (from http://dev.laptop.org/git/users/rsmith/ec-1.75/tree/ec_cmd.h)
  */
 #define CMD_GET_API_VERSION              0x08  // out: u8 
 #define CMD_READ_VOLTAGE                 0x10  // out: u16, *9.76/32,    mV
@@ -179,6 +179,10 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_START_OLS_ASSY               0x59  // none 
 #define CMD_STOP_OLS_ASSY                0x5a  // none 
 #define CMD_OLS_SMTTEST_STOP             0x5b  // none 
+#define CMD_READ_VIN_SCALED              0x5c  // out: u16
+#define CMD_READ_BAT_MIN_W               0x5d  // out: u16
+#define CMD_READ_BAR_MAX_W               0x5e  // out: u16
+#define CMD_RESET_BAT_MINMAX_W           0x5f  // none
 
 #define CMD_READ_LOCATION                0x60  // in: u16 addr, out: u8 data 
 #define CMD_WRITE_LOCATION               0x61  // in: u16 addr, u8 data 
@@ -186,6 +190,8 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 #define CMD_TOUCHPAD_CMD                 0x63  // in: u8, out: ? 
 #define CMD_GET_FW_HASH                  0x64  // out: u8 * 16 
 #define CMD_SUSPEND_HINT                 0x65  // in: u8
+#define CMD_ENABLE_WAKE_TIMER            0x66  // in: u8
+#define CMD_SET_WAKE_TIMER               0x67  // in: 32
 #define CMD_ENABLE_WAKE_AUTORESET        0x68  // in: u8
 #define CMD_OLS_SET_LIMITS               0x69  // in: u16, u16
 #define CMD_OLS_GET_LIMITS               0x6a  // out: u16, u16

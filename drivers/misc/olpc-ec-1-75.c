@@ -516,8 +516,22 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	/* ensure a valid command and return bytes */
 	nr_bytes = olpc_ec_1_75_is_valid_cmd(cmd[0]);
 	if (nr_bytes < 0) {
-		pr_err(DRIVER_NAME ": Invalid EC command 0x%x!\n", cmd[0]);
-		return -EINVAL;
+		if (printk_ratelimit())
+			pr_err(DRIVER_NAME ": Unknown EC command 0x%x\n",
+					cmd[0]);
+
+		/*
+		 * Assume the best in our callers, and allow unknown commands
+		 * through.  I'm not the charitable type, but it was beaten
+		 * into me.  Just maintain a minimum standard of sanity..
+		 */
+
+		if (resp_len > sizeof(ec->resp)) {
+			pr_err(DRIVER_NAME ": response len %d too big!\n",
+					resp_len);
+			return -EOVERFLOW;
+		}
+		nr_bytes = resp_len;
 	}
 	if (resp_len > nr_bytes)
 		resp_len = nr_bytes;

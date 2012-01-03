@@ -111,7 +111,7 @@ int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 	    int i;
 	    printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
 		cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
-	    for (i = 0; i < ret; i++) {
+	    for (i = 0; i < outlen; i++) {
 		printk("0x%x\n", outbuf[i]);
 	    }
 	}

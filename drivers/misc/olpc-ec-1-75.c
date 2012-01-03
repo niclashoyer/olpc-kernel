@@ -413,6 +413,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 				"timeout waiting for command to transmit" :
 				"unknown error");
 		ec->cmd_state = CMD_STATE_IDLE;
+		gpio_set_value(ec->gpio_cmd, 0);
 		mutex_unlock(&ec->cmd_mutex);
 		return -EIO;
 	}

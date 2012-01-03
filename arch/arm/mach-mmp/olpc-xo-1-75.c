@@ -615,11 +615,13 @@ static void __init olpc_xo_1_75_init(void)
 	 */
 
 	debug_clk = clk_get_sys("pxa2xx-uart.2", NULL);
+#ifdef CONFIG_MMP2_FIQ_DEBUGGER
 	if (mmp2_fiq_debug_init(0xd4018000, debug_clk, IRQ_MMP2_UART3,
 				 IRQ_MMP2_IPC, -1)) {
 		clk_put(debug_clk);
 		mmp2_add_uart(3);  // ttyS2: normal console/debug
 	}
+#endif
 
 	/*	
 	 * configure ttyS3 by default, since it might be useful under

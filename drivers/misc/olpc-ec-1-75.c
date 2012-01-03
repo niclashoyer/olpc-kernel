@@ -950,9 +950,18 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
-	unsigned char x;
+	unsigned char hintargs[5];
 
-	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 1, &x), 1, NULL, 0);
+	static unsigned int suspend_count;
+	
+	suspend_count++;
+	printk(KERN_DEBUG "%s: suspend sync %08x\n", __func__, suspend_count);
+
+	// first byte is 1 to indicate suspend, the rest is an
+	// integer counter.
+	hintargs[0] = 1;
+	memcpy(&hintargs[1], &suspend_count, 4);
+	olpc_ec_cmd(CMD_SUSPEND_HINT, hintargs, 5, NULL, 0);
 
 	/* it's not clear that being able to disable EC wakeups is
 	 * such a great idea, since that will disable even the use

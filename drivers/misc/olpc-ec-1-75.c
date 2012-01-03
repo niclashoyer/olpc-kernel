@@ -15,6 +15,8 @@
 #include <linux/gpio.h>
 #include <linux/interrupt.h>
 #include <linux/irq.h>
+#include <linux/spinlock.h>
+#include <linux/completion.h>
 #include <linux/slab.h>
 #include <linux/platform_device.h>
 #include <linux/serio.h>
@@ -32,6 +34,9 @@
 
 #define DRIVER_NAME "olpc-ec-1.75"
 
+static bool ec_debug;
+module_param(ec_debug, bool, 0644);
+
 enum ec_chan_t {
 	CHAN_NONE = 0,
 	CHAN_SWITCH,
@@ -44,7 +49,7 @@ enum ec_chan_t {
 };
 
 #define EC_CMD_LEN		8
-#define EC_MAX_RESP_LEN		8
+#define EC_MAX_RESP_LEN		16
 
 #define LOG_BUF_SIZE		127
 
@@ -83,9 +88,10 @@ struct olpc_ec_1_75 {
 	/*
 	 * Command handling related state.
 	 */
-	struct mutex cmd_mutex;
+	spinlock_t cmd_state_lock;
 	int cmd_state;
-	wait_queue_head_t cmd_state_change_wait;
+	bool cmd_running;
+	struct completion cmd_done;
 	u8 cmd[EC_CMD_LEN];
 	int expected_resp_len;
 	u8 resp[EC_MAX_RESP_LEN];
@@ -204,61 +210,89 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
+	unsigned long flags;
 	int i;
-
-	// the EC zero-fills the fifo when expecting our command,
-	// and we toss them as we read them.
-	if (channel == 0) {
-		ec->pkts_to_ignore--;
-		WARN_ON(ec->pkts_to_ignore < 0);
-		if (ec->pkts_to_ignore <= 0) {
-			ec->cmd_state = CMD_STATE_CMD_SENT;
-			wake_up(&ec->cmd_state_change_wait);
-			olpc_ec_1_75_strobe_ack(ec);
-		}
-		return;
-	}
 
 	switch (channel) {
 
-	case CHAN_SWITCH:
-		if (ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) {
-			for (i = 0; i < EC_CMD_LEN; i++)
-				writel(ec->cmd[i], ec->base + SSDR);
-		} else {
-			printk(KERN_ERR DRIVER_NAME ": SWITCH packet "
-					"received but no command pending\n");
+	case CHAN_NONE:
+		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
-			/*
-			 * Queue a dummy echo command.
-			 */
-			writel(0x52, ec->base + SSDR);
-			for (i = 1; i < EC_CMD_LEN; i++)
-				writel(0, ec->base + SSDR);
+		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_IN_TX_FIFO) {
+			pr_err(DRIVER_NAME ": spurious FIFO read packet? (%d,%d)\n",
+					ec->cmd_running, ec->cmd_state);
+			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+			return;
 		}
-		gpio_set_value(ec->gpio_cmd, 0);
+		if (ec->pkts_to_ignore < 1)
+			pr_err(DRIVER_NAME ": more packets than expected! (%d)\n",
+					ec->pkts_to_ignore);
+
+		// the EC zero-fills the fifo when expecting our command,
+		// and we toss them as we read them.
+		ec->pkts_to_ignore--;
+		if (ec->pkts_to_ignore <= 0) {
+			ec->cmd_state = CMD_STATE_CMD_SENT;
+			if (!ec->expected_resp_len)
+				complete(&ec->cmd_done);
+			olpc_ec_1_75_strobe_ack(ec);
+		}
+
+		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+		return;
+
+	case CHAN_SWITCH:
+		spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+		if (!ec->cmd_running ||
+				ec->cmd_state != CMD_STATE_WAITING_FOR_SWITCH) {
+			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+			pr_err(DRIVER_NAME ": spurious SWITCH packet? (%d,%d)\n",
+					ec->cmd_running, ec->cmd_state);
+			break;
+		}
+
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
 		ec->pkts_to_ignore = 4;
+		for (i = 0; i < EC_CMD_LEN; i++)
+			writel(ec->cmd[i], ec->base + SSDR);
+		gpio_set_value(ec->gpio_cmd, 0);
+
+		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 		break;
 
 	case CHAN_CMD_RESP:
-		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
-			if (ec->resp_len < sizeof(ec->resp))
-				ec->resp[ec->resp_len++] = byte;
+		spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_SENT) {
+			pr_err(DRIVER_NAME ": spurious response packet? (%d,%d)\n",
+					ec->cmd_running, ec->pkts_to_ignore);
+		} else if (ec->resp_len >= ec->expected_resp_len) {
+			pr_err(DRIVER_NAME ": too many response packets from EC?\n");
+		} else {
+			ec->resp[ec->resp_len++] = byte;
 
 			if (ec->resp_len == ec->expected_resp_len) {
 				ec->cmd_state = CMD_STATE_RESP_RECEIVED;
-				wake_up(&ec->cmd_state_change_wait);
+				complete(&ec->cmd_done);
 			}
 		}
+
+		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 		break;
+
 	case CHAN_CMD_ERROR:
-		if (ec->cmd_state == CMD_STATE_CMD_SENT) {
+		spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+		if (!ec->cmd_running) {
+			pr_err(DRIVER_NAME ": spurious cmd error packet?\n");
+		} else {
 			ec->resp[0] = byte;
 			ec->resp_len = 1;
 			ec->cmd_state = CMD_STATE_ERROR_RECEIVED;
-			wake_up(&ec->cmd_state_change_wait);
+			complete(&ec->cmd_done);
 		}
+		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 		break;
 
 	case CHAN_KEYBOARD:
@@ -374,78 +408,183 @@ static irqreturn_t olpc_ec_1_75_ecirq_handle(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
+struct ec_cmd_t {
+	u8 cmd;
+	u8 bytes_returned;
+};
+
+/*
+ * Accepted EC commands, and how many bytes they return.  There are plenty
+ * of EC commands that are no longer implemented, or are implemented only on
+ * certain older boards.
+ */
+static const struct ec_cmd_t olpc_ec_1_75_cmds[] = {
+	{ CMD_GET_API_VERSION, 1 },
+	{ CMD_READ_VOLTAGE, 2 },
+	{ CMD_READ_CURRENT, 2 },
+	{ CMD_READ_ACR, 2 },
+	{ CMD_READ_BATT_TEMPERATURE, 2 },
+	{ CMD_READ_BATTERY_STATUS, 1 },
+	{ CMD_READ_SOC, 1 },
+	{ CMD_READ_GAUGE_ID, 8 },
+	{ CMD_READ_GAUGE_DATA, 1 },
+	{ CMD_READ_BOARD_ID, 2 },
+	{ CMD_READ_BATT_ERR_CODE, 1 },
+	{ CMD_SET_DCON_POWER, 0 },
+	{ CMD_RESET_EC, 0 },
+	{ CMD_READ_BATTERY_TYPE, 1 },
+	{ CMD_ENABLE_RUNIN_DISCHARGE, 0 },
+	{ CMD_DISABLE_RUNIN_DISCHARGE, 0 },
+	{ CMD_READ_MPPT_ACTIVE, 1 },
+	{ CMD_READ_MPPT_LIMIT, 1 },
+	{ CMD_SET_MPPT_LIMIT, 0 },
+	{ CMD_DISABLE_MPPT, 0 },
+	{ CMD_ENABLE_MPPT, 0 },
+	{ CMD_READ_VIN, 2 },
+	{ CMD_GET_FW_VERSION, 16 },
+	{ CMD_POWER_CYCLE, 0 },
+	{ CMD_POWER_OFF, 0 },
+	{ CMD_RESET_EC_SOFT, 0 },
+#ifdef A1_ONLY
+	{ CMD_JUMP_TO_UPDATE, 1 },
+	{ CMD_UPDATE_FLASH, 0 },
+#endif
+	{ CMD_ECHO, 5 },
+	{ CMD_GET_FW_DATE, 16 },
+	{ CMD_GET_FW_USER, 16 },
+	{ CMD_TURN_OFF_POWER, 0 },
+	{ CMD_READ_OLS, 2 },
+	{ CMD_OLS_SMT_LEDON, 0 },
+	{ CMD_OLS_SMT_LEDOFF, 0 },
+	{ CMD_START_OLS_ASSY, 0 },
+	{ CMD_STOP_OLS_ASSY, 0 },
+	{ CMD_OLS_SMTTEST_STOP, 0 },
+	{ CMD_READ_VIN_SCALED, 2 },
+	{ CMD_READ_BAT_MIN_W, 2 },
+	{ CMD_READ_BAR_MAX_W, 2 },
+	{ CMD_RESET_BAT_MINMAX_W, 0 },
+
+	{ CMD_READ_LOCATION, 1 },
+	{ CMD_WRITE_LOCATION, 0 },
+	{ CMD_GET_FW_HASH, 16 },
+	{ CMD_SUSPEND_HINT, 0 },
+	{ CMD_ENABLE_WAKE_TIMER, 0 },
+	{ CMD_SET_WAKE_TIMER, 0 },
+	{ CMD_ENABLE_WAKE_AUTORESET, 0 },
+	{ CMD_OLS_SET_LIMITS, 0 },
+	{ CMD_OLS_GET_LIMITS, 4 },
+	{ CMD_OLS_SET_CEILING, 0 },
+	{ CMD_OLS_GET_CEILING, 2 },
+
+	{ 0 },
+};
+
+static int olpc_ec_1_75_is_valid_cmd(u8 cmd)
+{
+	const struct ec_cmd_t *p;
+
+	for (p = olpc_ec_1_75_cmds; p->cmd; p++) {
+		if (p->cmd == cmd)
+			return p->bytes_returned;
+	}
+
+	return -1;
+}
+
+/*
+ * This function is protected with a mutex.  We can safely assume that
+ * there will be only one instance of this function running at a time.
+ * One of the ways in which we enforce this is by waiting until we get
+ * all response bytes back from the EC, rather than just the number that
+ * the caller requests (otherwise, we might start a new command while an
+ * old command's response bytes are still incoming).
+ */
 static int
 olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 {
 	struct olpc_ec_1_75 *ec = cookie;
-	int ret;
+	unsigned long flags;
+	int nr_bytes;
+	int ret = 0;
 
-	if (resp_len > sizeof(ec->resp))
-		return -EOVERFLOW;
+	if (ec_debug)
+		pr_info(DRIVER_NAME ": CMD %x, %d bytes expected\n",
+				cmd[0], resp_len);
 
-	mutex_lock(&ec->cmd_mutex);
+	memset(resp, 0, resp_len);
 
-	if (ec->cmd_state != CMD_STATE_IDLE) {
-		if (printk_ratelimit())
-			printk(KERN_ERR DRIVER_NAME ": command when cmd_state != IDLE  "
-					"resetting cmd_state\n");
-		ec->cmd_state = CMD_STATE_IDLE;
-		mutex_unlock(&ec->cmd_mutex);
-		return -EIO;
+	/* ensure a valid command and return bytes */
+	nr_bytes = olpc_ec_1_75_is_valid_cmd(cmd[0]);
+	if (nr_bytes < 0) {
+		pr_err(DRIVER_NAME ": Invalid EC command 0x%x!\n", cmd[0]);
+		return -EINVAL;
 	}
+	if (resp_len > nr_bytes)
+		resp_len = nr_bytes;
 
+	spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+	/* initialize the state machine */
+	init_completion(&ec->cmd_done);
+	ec->cmd_running = true;
 	ec->cmd_state = CMD_STATE_WAITING_FOR_SWITCH;
 	memcpy(ec->cmd, cmd, EC_CMD_LEN);
-	ec->expected_resp_len = resp_len;
+	ec->expected_resp_len = nr_bytes;
 	ec->resp_len = 0;
+	ec->pkts_to_ignore = 0;
 
+	/* tickle the cmd gpio to get things started */
 	gpio_set_value(ec->gpio_cmd, 1);
 
-	wait_event_timeout(ec->cmd_state_change_wait,
-			   ec->cmd_state >= CMD_STATE_CMD_SENT,
-			   msecs_to_jiffies(10000));
+	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 
-	if (ec->cmd_state < CMD_STATE_CMD_SENT) {
-		printk(KERN_ERR DRIVER_NAME ": EC protocol error: %s\n",
-			(ec->cmd_state == CMD_STATE_WAITING_FOR_SWITCH) ?
-				"timeout waiting for SWITCH" :
-			(ec->cmd_state == CMD_STATE_CMD_IN_TX_FIFO) ?
-				"timeout waiting for command to transmit" :
-				"unknown error");
-		ec->cmd_state = CMD_STATE_IDLE;
+	/* the irq handler should do the rest */
+	if (!wait_for_completion_timeout(&ec->cmd_done,
+			msecs_to_jiffies(4000))) {
+		/* TODO: schedule a reset of the EC */
+		pr_err(DRIVER_NAME ": EC cmd error: timeout in STATE %d\n",
+				ec->cmd_state);
 		gpio_set_value(ec->gpio_cmd, 0);
-		mutex_unlock(&ec->cmd_mutex);
-		return -EIO;
+		return -ETIMEDOUT;
 	}
 
-	if (resp_len)
-		wait_event_timeout(ec->cmd_state_change_wait,
-				   ec->cmd_state == CMD_STATE_RESP_RECEIVED ||
-				   ec->cmd_state == CMD_STATE_ERROR_RECEIVED,
-				   msecs_to_jiffies(10000));
+	/*
+	 * Work around a protocol bug; if we're not getting data back from
+	 * the EC, then we'll wake up immediately after the EC gets the
+	 * command packet.  However, the EC won't yet have determined the
+	 * validity of the command packet.  So, wait some additional mS for
+	 * error reports from the EC, just in case.
+	 */
+	if (!nr_bytes)
+		msleep(5);
 
-	ret = 0;
-	if (resp_len && ec->cmd_state < CMD_STATE_RESP_RECEIVED) {
-		printk(KERN_ERR DRIVER_NAME ": command 0x%.2x returned "
-				 "fewer bytes (%d) than expected (%d)\n",
-				 cmd[0], ec->resp_len, resp_len);
-		ec->cmd_state = CMD_STATE_IDLE;
-		ret = -ETIMEDOUT;
-	}
+	spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
+	/* deal with the results.. */
 	if (ec->cmd_state == CMD_STATE_ERROR_RECEIVED) {
 		/* EC-provided error is in the single response byte */
+		pr_err(DRIVER_NAME ": command 0x%x returned error 0x%x\n",
+				cmd[0], ec->resp[0]);
 		ret = -EREMOTEIO;
+	} else if (ec->resp_len != nr_bytes) {
+		pr_err(DRIVER_NAME ": command 0x%x returned %d bytes, expected %d bytes\n",
+				cmd[0], ec->resp_len, nr_bytes);
+		ret = -ETIMEDOUT;
+	} else {
+		/*
+		 * We may have 8 bytes in ec->resp, but we only care about
+		 * what we've been asked for.  If the caller asked for only 2
+		 * bytes, give them that.  We've guaranteed that
+		 * resp_len <= ec->resp_len and ec->resp_len == nr_bytes.
+		 */
+		memcpy(resp, ec->resp, resp_len);
 	}
 
-	if (ec->resp_len) {
-		memcpy(resp, ec->resp,
-			(ec->resp_len > resp_len) ? resp_len : ec->resp_len);
-	}
+	/* this should already be low, but just in case.. */
+	gpio_set_value(ec->gpio_cmd, 0);
+	ec->cmd_running = false;
 
-	ec->cmd_state = CMD_STATE_IDLE;
-
-	mutex_unlock(&ec->cmd_mutex);
+	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 
 	return ret;
 }
@@ -658,9 +797,9 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->pkts_to_ignore = 0;
 
-	mutex_init(&ec->cmd_mutex);
+	spin_lock_init(&ec->cmd_state_lock);
 	ec->cmd_state = CMD_STATE_IDLE;
-	init_waitqueue_head(&ec->cmd_state_change_wait);
+	init_completion(&ec->cmd_done);
 
 	ec->logbuf_len = 0;
 

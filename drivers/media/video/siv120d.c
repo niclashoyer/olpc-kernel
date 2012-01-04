@@ -414,29 +414,6 @@ static inline struct siv120d_info *to_state(struct v4l2_subdev *sd)
 	return container_of(sd, struct siv120d_info, sd);
 }
 
-static int siv120d_switch_bank(struct v4l2_subdev *sd, unsigned char bank)
-{
-        struct i2c_client *client = v4l2_get_subdevdata(sd);
-        u8 data[2] = {REG_BLK_SEL, bank};
-        struct i2c_msg msg;
-        int ret;
-
-	/*
-	 * Switch to designated bank
-	 */
-	msg.addr = client->addr;
-	msg.flags = 0;
-	msg.len = sizeof(data);
-	msg.buf = data;
-	ret = i2c_transfer(client->adapter, &msg, 1);
-	if (ret < 0) {
-		v4l_err(client, "Error %d on register bank switching\n", ret);
-		return ret;
-	}
-
-	return 0;
-}
-
 static int siv120d_read_i2c(struct v4l2_subdev *sd, unsigned char reg,
 		unsigned char *value)
 {
@@ -485,6 +462,11 @@ static int siv120d_write_i2c(struct v4l2_subdev *sd, unsigned char reg,
 	if (ret > 0)
 		ret = 0;
 	return ret;
+}
+
+static int siv120d_switch_bank(struct v4l2_subdev *sd, unsigned char bank)
+{
+	return siv120d_write_i2c(sd, REG_BLK_SEL, bank);
 }
 
 /*

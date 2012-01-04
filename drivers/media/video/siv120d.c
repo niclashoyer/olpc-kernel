@@ -24,12 +24,12 @@
 #include <media/v4l2-chip-ident.h>
 #include <media/v4l2-mediabus.h>
 #include <media/siv120d.h>
-#include <media/ov7670.h>	// TODO: Remove ov7670 dependency
+#include <media/ov7670.h>	/* TODO: Remove ov7670 dependency */
 
-// TODO: add debug switch
-//static int debug;
-//module_param(debug, bool, 0644);
-//MODULE_PARM_DESC(debug, "Debug level (0-1)");
+/* TODO: add debug switch */
+/* static int debug; */
+/* module_param(debug, bool, 0644); */
+/* MODULE_PARM_DESC(debug, "Debug level (0-1)"); */
 static int debug = 1;
 
 struct regval_list {
@@ -41,7 +41,7 @@ static struct regval_list siv120d_default_control_regs[] = {
 	/* SNR */
 	{0x04, 0x04},
 	{0x05, 0x03},
-	//{0x07, 0x33},
+	/* {0x07, 0x33}, */
 	{0x07, 0x32},
 	{0x10, 0x34},
 	{0x11, 0x27},
@@ -54,7 +54,7 @@ static struct regval_list siv120d_default_control_regs[] = {
 	{0x22, 0x01},	/* P_ROWFIL */
 	{0x23, 0x01},	/* P_VBNKT */
 
-	{0xff,	0xff},	// end marker
+	{0xff, 0xff},	/* end marker */
 };
 
 static struct regval_list siv120d_default_AE_regs[] = {
@@ -71,7 +71,7 @@ static struct regval_list siv120d_default_AE_regs[] = {
 	{0x74, 0x07},	/* anti-sat ini */
 	{0x79, 0x69},	/* anti-sat */
 
-	{0xff,	0xff},	// end marker
+	{0xff, 0xff},	/* end marker */
 };
 
 static struct regval_list siv120d_default_AWB_regs[] = {
@@ -143,7 +143,7 @@ static struct regval_list siv120d_default_AWB_regs[] = {
 	{0x69, 0xdd},	/* R D30 to D65 */
 	{0x6a, 0xa0},	/* B D30 to D65 */
 
-	{0xff,	0xff},	// end marker
+	{0xff, 0xff},	/* end marker */
 };
 
 static struct regval_list siv120d_default_IDP_regs[] = {
@@ -317,7 +317,7 @@ static struct regval_list siv120d_default_IDP_regs[] = {
 	{0xe6, 0x20},
 	{0xe7, 0x04},
 
-	{0xff,	0xff},
+	{0xff, 0xff},
 };
 
 static struct regval_list siv120d_yuv422_regs[] = {
@@ -404,7 +404,7 @@ struct siv120d_info {
 	int min_height;			/* Filter out smaller sizes */
 	int ae_enable;			/* Auto-Exposure enabled */
 	int ae_target;			/* Target luminance for AE */
-//	bool use_smbus;			/* Use smbus I/O instead of I2C */
+	/* bool use_smbus; */
 };
 
 static inline struct siv120d_info *to_state(struct v4l2_subdev *sd)
@@ -1291,7 +1291,7 @@ static int siv120d_probe(struct i2c_client *client,
 
 		info->min_width = config->min_width;
 		info->min_height = config->min_height;
-		//TODO: support smbus	info->use_smbus = config->use_smbus;
+		/* TODO: support smbus	info->use_smbus = config->use_smbus; */
 	}
 
 	/* Make sure it's an siv120d */

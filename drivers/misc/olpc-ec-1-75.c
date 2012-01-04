@@ -53,6 +53,8 @@ enum ec_chan_t {
 
 #define LOG_BUF_SIZE		127
 
+bool olpc_ec_suspended = 0;
+
 enum ec_state_t {
 	CMD_STATE_IDLE = 0,
 	CMD_STATE_WAITING_FOR_SWITCH,
@@ -973,6 +975,7 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 	if (device_may_wakeup(&pdev->dev)) {
 		ec->save_ecirq_mfpr = mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_FALLING);
 	}
+olpc_ec_suspended = true;
 
 	return 0;
 }
@@ -983,6 +986,8 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 	
+olpc_ec_suspended = false;
+
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
 
 	if (device_may_wakeup(&pdev->dev)) {

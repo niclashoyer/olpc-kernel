@@ -77,17 +77,25 @@ void olpc_xo_1_75_ec_cmd_handler_clear(void)
 	mutex_unlock(&ec_cmd_ptr_mutex);
 }
 
+extern bool olpc_ec_suspended;
 int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
 {
 	int ret;
 
+
+if (olpc_ec_suspended)
+pr_err("%s: cmd=%x: enter while suspended?\n", __func__, cmd[0]);
 	mutex_lock(&ec_cmd_ptr_mutex);
+if (olpc_ec_suspended)
+pr_err("%s: cmd=%x: mutex grabbed while suspended?\n", __func__, cmd[0]);
 
 	ret = -EOPNOTSUPP;
 	if (ec_cmd_ptr != NULL)
 		ret = ec_cmd_ptr(ec_cmd_cookie, cmd, resp, resp_len);
 
 	mutex_unlock(&ec_cmd_ptr_mutex);
+if (olpc_ec_suspended)
+pr_err("%s: cmd=%x: exit while suspended\n", __func__, cmd[0]);
 
 	return ret;
 }

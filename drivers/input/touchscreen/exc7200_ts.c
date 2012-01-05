@@ -51,10 +51,17 @@ struct exc7200_ts_priv {
 	struct work_struct work;
 	struct mutex mutex;
 	int irq;
+	int ntouches;
+	int contacts[10];
+	int single;
 #ifdef CONFIG_MACH_OLPC_XO_3
 	int save_mfpr;
 #endif
 };
+
+// special values for single
+#define NO_TOUCHES -1
+#define SINGLE_TOUCH_UP -2
 
 #define EXC7200_MAXVAL	32767
 
@@ -81,20 +88,20 @@ static int exc7200_i2c_process_and_report(struct exc7200_ts_priv *priv)
 		goto out;
 	}
 
-    /* 
-     *   ID : == 4, multitouch report
-     *   D0 : B7 = Touch Valid. B7 = 1 is valid touch
-     *       [B6:B2] = Contact ID.
-     *       B1 = In Range bit, this bit should be always 1
-     *       B0 = Down/Up bit, B0 = 1 for Touch Down, B0 = 0 for Lift Off
-     *   D1 = Low byte of X coordination
-     *   D2 = High byte of X coordination
-     *   D3 = Low byte of Y coordination
-     *   D4 = High byte of Y coordination
-     *   D5 = Low byte of Z coordination
-     *   D6 = High byte of Z coordination
-     *   D7,D8 = reserved and must be zero.
-     */
+	/* 
+	 *   ID : == 4, multitouch report
+	 *   D0 : B7 = Touch Valid. B7 = 1 is valid touch
+	 *       [B6:B2] = Contact ID.
+	 *       B1 = In Range bit, this bit should be always 1
+	 *       B0 = Down/Up bit, B0 = 1 for Touch Down, B0 = 0 for Lift Off
+	 *   D1 = Low byte of X coordination
+	 *   D2 = High byte of X coordination
+	 *   D3 = Low byte of Y coordination
+	 *   D4 = High byte of Y coordination
+	 *   D5 = Low byte of Z coordination
+	 *   D6 = High byte of Z coordination
+	 *   D7,D8 = reserved and must be zero.
+	 */
 
 	if (!(buf[1] & 0x80) || !(buf[1] & 2)) {
 		goto out;
@@ -114,13 +121,51 @@ static int exc7200_i2c_process_and_report(struct exc7200_ts_priv *priv)
 	if (flip_y)
 		y = EXC7200_MAXVAL - y;
 
-	if (pressed)
-		input_report_abs(priv->input, ABS_PRESSURE, buf[5]);
+	if (priv->ntouches == 0)
+		priv->single = NO_TOUCHES;
 
-	input_report_abs(priv->input, ABS_X, x);
-	input_report_abs(priv->input, ABS_Y, y);
-	input_report_key(priv->input, BTN_TOUCH, !!pressed);
-	input_sync(priv->input);
+	if (pressed) {
+		if (!priv->contacts[contact]) {
+			priv->contacts[contact] = 1;
+			priv->ntouches++;
+		}
+		if (priv->single == NO_TOUCHES)
+			priv->single = contact;
+	} else {
+		priv->contacts[contact] = 0;
+		priv->ntouches--;
+		if (priv->ntouches < 0)
+		    priv->ntouches = 0;
+		if (priv->single == contact)
+			priv->single = SINGLE_TOUCH_UP;
+	}
+
+	if (priv->single == contact) {
+		input_report_abs(priv->input, ABS_X, x);
+		input_report_abs(priv->input, ABS_Y, y);
+		input_report_key(priv->input, BTN_TOUCH, !!pressed);
+		input_sync(priv->input);
+	}
+
+	if (pressed) {
+		input_report_key(priv->input, ABS_MT_TRACKING_ID, contact);
+		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
+		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
+		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, z);
+		input_mt_sync(priv->input);
+	}
+
+	if (priv->ntouches == 0) {
+		input_report_key(priv->input, BTN_TOUCH, 0);
+		// input_report_key(priv->input, BTN_2, 0);
+
+		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, 0);
+		input_report_abs(priv->input, ABS_MT_POSITION_X, 0);
+		input_report_abs(priv->input, ABS_MT_POSITION_Y, 0);
+
+		input_mt_sync(priv->input);
+		input_sync(priv->input);
+	}
 
 out:
 	mutex_unlock(&priv->mutex);
@@ -151,6 +196,8 @@ exc7200_i2c_irq_work_queue_func(struct work_struct *work)
 			printk(KERN_ERR "%s, process error\n", __func__);
 		}
 	}
+
+	input_sync(priv->input);
 
 	enable_irq(priv->client->irq);
 }
@@ -230,6 +277,12 @@ static int __devinit exc7200_ts_probe(struct i2c_client *client,
 	input_set_abs_params(input, ABS_Y, 0, EXC7200_MAXVAL, 0, 0);
 	input_set_abs_params(input, ABS_PRESSURE, 0, 0xff, 0, 0);
 
+	input_set_abs_params(input, ABS_MT_POSITION_X, 0, EXC7200_MAXVAL, 0, 0);
+	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, EXC7200_MAXVAL, 0, 0);
+	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
+	input_set_abs_params(input, ABS_MT_WIDTH_MAJOR, 0, 255, 0, 0);
+	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 10, 0, 0);
+
 	input->name = client->name;
 	input->id.bustype = BUS_I2C;
 	input->dev.parent = &client->dev;
@@ -247,6 +300,9 @@ static int __devinit exc7200_ts_probe(struct i2c_client *client,
 
 	priv->input = input;
 	priv->irq = client->irq;
+
+	priv->ntouches = 0;
+	priv->single = NO_TOUCHES;
 
 	INIT_WORK(&priv->work, exc7200_i2c_irq_work_queue_func);
 	i2c_set_clientdata(client, priv);

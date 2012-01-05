@@ -403,6 +403,13 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	writel(0, ec->base + SSDR);
 	writel(0, ec->base + SSDR);
 
+	/*
+	 * Leaving ACK high should force a reset of the EC communication state
+	 * machine if held for > 20mS.  It will also stop further interrupts
+	 * from happening.  Any outstanding EC commands will time out.
+	 */
+	gpio_set_value(ec->gpio_ack, 1);
+
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 
@@ -592,6 +599,11 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		resp_len = nr_bytes;
 
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+	if (ec->flummoxed) {
+		ec->flummoxed = false;
+		gpio_set_value(ec->gpio_ack, 0);
+	}
 
 	/* initialize the state machine */
 	init_completion(&ec->cmd_done);

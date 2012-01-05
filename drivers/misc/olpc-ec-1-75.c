@@ -441,9 +441,6 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 	 */
 	if (ec->flummoxed) {
 		quiesce_ec(ec);
-		udelay(1);
-		quiesce_ec(ec);
-
 		return IRQ_HANDLED;
 	}
 

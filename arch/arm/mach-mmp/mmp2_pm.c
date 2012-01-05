@@ -561,9 +561,6 @@ static int mmp2_pm_enter(suspend_state_t state)
          * idle_cfg &= (~PMUA_MOH_SRAM_PWRDWN);
          */
 
-	temp = 0x71b;
-	__raw_writel(temp, APMU_REG(0x004c));
-
 	/* turn on timers & clear irq */
         __raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_IER(0));
 	__raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_ICR(0));
@@ -596,6 +593,8 @@ pr_err("%s: Enable audio island\n", __func__);
 	udelay(10);
 	__raw_writel(0x0712, APMU_REG(0x010c));
 	udelay(10);
+
+	__raw_writel(0x71b, APMU_REG(0x004c));
 pr_err("%s: Done\n", __func__);
 }
 

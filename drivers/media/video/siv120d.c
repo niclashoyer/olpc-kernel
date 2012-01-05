@@ -33,11 +33,11 @@
 static int debug = 1;
 
 struct regval_list {
-	unsigned char reg_num;
-	unsigned char value;
+	u16 reg_num;
+	u8 value;
 };
 
-static const struct regval_list siv120d_default_control_regs[] = {
+static const struct regval_list siv120d_default_regs[] = {
 	/* SNR */
 	{0x04, 0x04},
 	{0x05, 0x03},
@@ -54,300 +54,283 @@ static const struct regval_list siv120d_default_control_regs[] = {
 	{0x22, 0x01},	/* P_ROWFIL */
 	{0x23, 0x01},	/* P_VBNKT */
 
-	{0xff, 0xff},	/* end marker */
-};
-
-static const struct regval_list siv120d_default_AE_regs[] = {
 	/* AE */
-	{0x11, 0x14},	/* 6fps at lowlux */
-	{0x12, 0x78},	/* D65 target 0x74 */
-	{0x13, 0x78},	/* CWF target 0x74 */
-	{0x14, 0x78},	/* A target   0x74 */
-	{0x1E, 0x08},	/* ini gain  0x08 */
-	{0x34, 0x7d},
-	{0x40, 0x60},	/* Max x8 */
+	{0x111, 0x14},	/* 6fps at lowlux */
+	{0x112, 0x78},	/* D65 target 0x74 */
+	{0x113, 0x78},	/* CWF target 0x74 */
+	{0x114, 0x78},	/* A target   0x74 */
+	{0x11E, 0x08},	/* ini gain  0x08 */
+	{0x134, 0x7d},
+	{0x140, 0x60},	/* Max x8 */
 
-	{0x70, 0xd4},	/* anti-sat on */
-	{0x74, 0x07},	/* anti-sat ini */
-	{0x79, 0x69},	/* anti-sat */
+	{0x170, 0xd4},	/* anti-sat on */
+	{0x174, 0x07},	/* anti-sat ini */
+	{0x179, 0x69},	/* anti-sat */
 
-	{0xff, 0xff},	/* end marker */
-};
-
-static const struct regval_list siv120d_default_AWB_regs[] = {
 	/* AWB */
-	{0x10, 0xd0},
-	{0x11, 0xc0},
-	{0x12, 0x80},
-	{0x13, 0x7f},
-	{0x14, 0x7f},
-	{0x15, 0xfe},	/* R gain Top */
-	{0x16, 0x80},	/* R gain bottom */
-	{0x17, 0xcb},	/* B gain Top */
-	{0x18, 0x70},	/* B gain bottom 0x80 */
-	{0x19, 0x94},	/* Cr top value 0x90 */
-	{0x1a, 0x6c},	/* Cr bottom value 0x70 */
-	{0x1b, 0x94},	/* Cb top value 0x90 */
-	{0x1c, 0x6c},	/* Cb bottom value 0x70 */
-	{0x1d, 0x94},	/* 0xa0 */
-	{0x1e, 0x6c},	/* 0x60 */
-	{0x20, 0xe8},	/* AWB luminous top value */
-	{0x21, 0x30},	/* AWB luminous bottom value 0x20 */
-	{0x22, 0xa4},
-	{0x23, 0x20},
-	{0x24, 0x20},
-	{0x26, 0x0f},
-	{0x27, 0x01},	/* BRTSRT */
-	{0x28, 0xb4},	/* BRTRGNTOP result 0xad */
-	{0x29, 0xb0},	/* BRTRGNBOT */
-	{0x2a, 0x92},	/* BRTBGNTOP result 0x90 */
-	{0x2b, 0x8e},	/* BRTBGNBOT */
-	{0x2c, 0x88},	/* RGAINCONT */
-	{0x2d, 0x88},	/* BGAINCONT */
+	{0x210, 0xd0},
+	{0x211, 0xc0},
+	{0x212, 0x80},
+	{0x213, 0x7f},
+	{0x214, 0x7f},
+	{0x215, 0xfe},	/* R gain Top */
+	{0x216, 0x80},	/* R gain bottom */
+	{0x217, 0xcb},	/* B gain Top */
+	{0x218, 0x70},	/* B gain bottom 0x80 */
+	{0x219, 0x94},	/* Cr top value 0x90 */
+	{0x21a, 0x6c},	/* Cr bottom value 0x70 */
+	{0x21b, 0x94},	/* Cb top value 0x90 */
+	{0x21c, 0x6c},	/* Cb bottom value 0x70 */
+	{0x21d, 0x94},	/* 0xa0 */
+	{0x21e, 0x6c},	/* 0x60 */
+	{0x220, 0xe8},	/* AWB luminous top value */
+	{0x221, 0x30},	/* AWB luminous bottom value 0x20 */
+	{0x222, 0xa4},
+	{0x223, 0x20},
+	{0x224, 0x20},
+	{0x226, 0x0f},
+	{0x227, 0x01},	/* BRTSRT */
+	{0x228, 0xb4},	/* BRTRGNTOP result 0xad */
+	{0x229, 0xb0},	/* BRTRGNBOT */
+	{0x22a, 0x92},	/* BRTBGNTOP result 0x90 */
+	{0x22b, 0x8e},	/* BRTBGNBOT */
+	{0x22c, 0x88},	/* RGAINCONT */
+	{0x22d, 0x88},	/* BGAINCONT */
 
-	{0x30, 0x00},
-	{0x31, 0x10},
-	{0x32, 0x00},
-	{0x33, 0x10},
-	{0x34, 0x02},
-	{0x35, 0x76},
-	{0x36, 0x01},
-	{0x37, 0xd6},
-	{0x40, 0x01},
-	{0x41, 0x04},
-	{0x42, 0x08},
-	{0x43, 0x10},
-	{0x44, 0x12},
-	{0x45, 0x35},
-	{0x46, 0x64},
-	{0x50, 0x33},
-	{0x51, 0x20},
-	{0x52, 0xe5},
-	{0x53, 0xfb},
-	{0x54, 0x13},
-	{0x55, 0x26},
-	{0x56, 0x07},
-	{0x57, 0xf5},
-	{0x58, 0xea},
-	{0x59, 0x21},
+	{0x230, 0x00},
+	{0x231, 0x10},
+	{0x232, 0x00},
+	{0x233, 0x10},
+	{0x234, 0x02},
+	{0x235, 0x76},
+	{0x236, 0x01},
+	{0x237, 0xd6},
+	{0x240, 0x01},
+	{0x241, 0x04},
+	{0x242, 0x08},
+	{0x243, 0x10},
+	{0x244, 0x12},
+	{0x245, 0x35},
+	{0x246, 0x64},
+	{0x250, 0x33},
+	{0x251, 0x20},
+	{0x252, 0xe5},
+	{0x253, 0xfb},
+	{0x254, 0x13},
+	{0x255, 0x26},
+	{0x256, 0x07},
+	{0x257, 0xf5},
+	{0x258, 0xea},
+	{0x259, 0x21},
 
-	{0x62, 0x88},	/* G gain */
+	{0x262, 0x88},	/* G gain */
 
-	{0x63, 0xb3},	/* R D30 to D20 */
-	{0x64, 0xc3},	/* B D30 to D20 */
-	{0x65, 0xb3},	/* R D20 to D30 */
-	{0x66, 0xc3},	/* B D20 to D30 */
+	{0x263, 0xb3},	/* R D30 to D20 */
+	{0x264, 0xc3},	/* B D30 to D20 */
+	{0x265, 0xb3},	/* R D20 to D30 */
+	{0x266, 0xc3},	/* B D20 to D30 */
 
-	{0x67, 0xdd},	/* R D65 to D30 */
-	{0x68, 0xa0},	/* B D65 to D30 */
-	{0x69, 0xdd},	/* R D30 to D65 */
-	{0x6a, 0xa0},	/* B D30 to D65 */
+	{0x267, 0xdd},	/* R D65 to D30 */
+	{0x268, 0xa0},	/* B D65 to D30 */
+	{0x269, 0xdd},	/* R D30 to D65 */
+	{0x26a, 0xa0},	/* B D30 to D65 */
 
-	{0xff, 0xff},	/* end marker */
-};
-
-static const struct regval_list siv120d_default_IDP_regs[] = {
 	/* IDP */
-	{0x10, 0xff},
-	{0x11, 0x0d},
-	{0x12, 0x3d},
-	{0x14, 0x04},	/* don't change */
+	{0x310, 0xff},
+	{0x311, 0x0d},
+	{0x312, 0x3d},
+	{0x314, 0x04},	/* don't change */
 
 	/* DPCNR */
-	{0x18, 0x00},	/* DPTHR */
-	{0x19, 0x56},	/* C DP Number
+	{0x318, 0x00},	/* DPTHR */
+	{0x319, 0x56},	/* C DP Number
 			 * ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMIN */
-	{0x1A, 0x56},	/* G DP Number
+	{0x31A, 0x56},	/* G DP Number
 			 * ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMAX */
-	{0x1B, 0x12},	/* DPTHRSLP( [7:4] @ Normal | [3:0] @ Dark ) */
-	{0x1C, 0x04},	/* NRTHR */
-	{0x1D, 0x00},	/* [5:0] NRTHRMIN 0x48 */
-	{0x1E, 0x00},	/* [5:0] NRTHRMAX 0x48 */
-	{0x1F, 0x08},	/* NRTHRSLP( [7:4] @ Normal | [3:0] @ Dark )  0x2f */
-	{0x20, 0x04},	/* IllumiInfo STRTNOR */
-	{0x21, 0x0f},	/* IllumiInfo STRTDRK */
+	{0x31B, 0x12},	/* DPTHRSLP( [7:4] @ Normal | [3:0] @ Dark ) */
+	{0x31C, 0x04},	/* NRTHR */
+	{0x31D, 0x00},	/* [5:0] NRTHRMIN 0x48 */
+	{0x31E, 0x00},	/* [5:0] NRTHRMAX 0x48 */
+	{0x31F, 0x08},	/* NRTHRSLP( [7:4] @ Normal | [3:0] @ Dark )  0x2f */
+	{0x320, 0x04},	/* IllumiInfo STRTNOR */
+	{0x321, 0x0f},	/* IllumiInfo STRTDRK */
 
 	/* Gamma */
-	{0x30, 0x00},	/* 0x0 */
-	{0x31, 0x04},	/* 0x3 */
-	{0x32, 0x0b},	/* 0xb */
-	{0x33, 0x24},	/* 0x1f */
-	{0x34, 0x49},	/* 0x43 */
-	{0x35, 0x66},	/* 0x5f */
-	{0x36, 0x7c},	/* 0x74 */
-	{0x37, 0x8d},	/* 0x85 */
-	{0x38, 0x9b},	/* 0x94 */
-	{0x39, 0xaa},	/* 0xA2 */
-	{0x3a, 0xb6},	/* 0xAF */
-	{0x3b, 0xca},	/* 0xC6 */
-	{0x3c, 0xdc},	/* 0xDB */
-	{0x3d, 0xef},	/* 0xEF */
-	{0x3e, 0xf8},	/* 0xF8 */
-	{0x3f, 0xff},	/* 0xFF */
+	{0x330, 0x00},	/* 0x0 */
+	{0x331, 0x04},	/* 0x3 */
+	{0x332, 0x0b},	/* 0xb */
+	{0x333, 0x24},	/* 0x1f */
+	{0x334, 0x49},	/* 0x43 */
+	{0x335, 0x66},	/* 0x5f */
+	{0x336, 0x7c},	/* 0x74 */
+	{0x337, 0x8d},	/* 0x85 */
+	{0x338, 0x9b},	/* 0x94 */
+	{0x339, 0xaa},	/* 0xA2 */
+	{0x33a, 0xb6},	/* 0xAF */
+	{0x33b, 0xca},	/* 0xC6 */
+	{0x33c, 0xdc},	/* 0xDB */
+	{0x33d, 0xef},	/* 0xEF */
+	{0x33e, 0xf8},	/* 0xF8 */
+	{0x33f, 0xff},	/* 0xFF */
 
 	/* Shading Register Setting */
-	{0x40, 0x11},
-	{0x41, 0x11},
-	{0x42, 0x22},
-	{0x43, 0x33},
-	{0x44, 0x44},
-	{0x45, 0x55},
-	{0x46, 0x12},	/* left R gain[7:4], right R gain[3:0] */
-	{0x47, 0x20},	/* top R gain[7:4], bottom R gain[3:0] */
-	{0x48, 0x01},	/* left Gr gain[7:4], right Gr gain[3:0] 0x21 */
-	{0x49, 0x20},	/* top Gr gain[7:4], bottom Gr gain[3:0] */
-	{0x4a, 0x01},	/* left Gb gain[7:4], right Gb gain[3:0] 0x02 */
-	{0x4b, 0x20},	/* top Gb gain[7:4], bottom Gb gain[3:0] */
-	{0x4c, 0x01},	/* left B gain[7:4], right B gain[3:0] */
-	{0x4d, 0x00},	/* top B gain[7:4], bottom B gain[3:0] */
-	{0x4e, 0x04},	/* X-axis center high[3:2], Y-axis center high[1:0] */
-	{0x4f, 0x50},	/* X-axis center low[7:0] 0x50 */
-	{0x50, 0xd0},	/* Y-axis center low[7:0] 0xf6 */
-	{0x51, 0x80},	/* Shading Center Gain */
-	{0x52, 0x00},	/* Shading R Offset */
-	{0x53, 0x00},	/* Shading Gr Offset */
-	{0x54, 0x00},	/* Shading Gb Offset */
-	{0x55, 0x00},	/* Shading B Offset */
+	{0x340, 0x11},
+	{0x341, 0x11},
+	{0x342, 0x22},
+	{0x343, 0x33},
+	{0x344, 0x44},
+	{0x345, 0x55},
+	{0x346, 0x12},	/* left R gain[7:4], right R gain[3:0] */
+	{0x347, 0x20},	/* top R gain[7:4], bottom R gain[3:0] */
+	{0x348, 0x01},	/* left Gr gain[7:4], right Gr gain[3:0] 0x21 */
+	{0x349, 0x20},	/* top Gr gain[7:4], bottom Gr gain[3:0] */
+	{0x34a, 0x01},	/* left Gb gain[7:4], right Gb gain[3:0] 0x02 */
+	{0x34b, 0x20},	/* top Gb gain[7:4], bottom Gb gain[3:0] */
+	{0x34c, 0x01},	/* left B gain[7:4], right B gain[3:0] */
+	{0x34d, 0x00},	/* top B gain[7:4], bottom B gain[3:0] */
+	{0x34e, 0x04},	/* X-axis center high[3:2], Y-axis center high[1:0] */
+	{0x34f, 0x50},	/* X-axis center low[7:0] 0x50 */
+	{0x350, 0xd0},	/* Y-axis center low[7:0] 0xf6 */
+	{0x351, 0x80},	/* Shading Center Gain */
+	{0x352, 0x00},	/* Shading R Offset */
+	{0x353, 0x00},	/* Shading Gr Offset */
+	{0x354, 0x00},	/* Shading Gb Offset */
+	{0x355, 0x00},	/* Shading B Offset */
 
 	/* Interpolation */
-	{0x60, 0x57},	/* INT outdoor condition */
-	{0x61, 0xff},	/* INT normal condition */
+	{0x360, 0x57},	/* INT outdoor condition */
+	{0x361, 0xff},	/* INT normal condition */
 
-	{0x62, 0x77},	/* ASLPCTRL 7:4 GE, 3:0 YE */
-	{0x63, 0x38},	/* YDTECTRL (YE) [7] fixed, */
-	{0x64, 0x38},	/* GPEVCTRL (GE) [7] fixed, */
+	{0x362, 0x77},	/* ASLPCTRL 7:4 GE, 3:0 YE */
+	{0x363, 0x38},	/* YDTECTRL (YE) [7] fixed, */
+	{0x364, 0x38},	/* GPEVCTRL (GE) [7] fixed, */
 
-	{0x66, 0x0c},	/* SATHRMIN */
-	{0x67, 0xff},
-	{0x68, 0x04},	/* SATHRSRT */
-	{0x69, 0x08},	/* SATHRSLP */
+	{0x366, 0x0c},	/* SATHRMIN */
+	{0x367, 0xff},
+	{0x368, 0x04},	/* SATHRSRT */
+	{0x369, 0x08},	/* SATHRSLP */
 
-	{0x6a, 0xaf},	/* PTDFATHR [7] fixed, [5:0] value */
-	{0x6b, 0x78},	/* PTDLOTHR [6] fixed, [5:0] value */
+	{0x36a, 0xaf},	/* PTDFATHR [7] fixed, [5:0] value */
+	{0x36b, 0x78},	/* PTDLOTHR [6] fixed, [5:0] value */
 
-	{0x6d, 0x84},	/* YFLTCTRL */
+	{0x36d, 0x84},	/* YFLTCTRL */
 
 	/* Color matrix (D65) - Daylight */
-	{0x71, 0x42},	/* 0x40 */
-	{0x72, 0xbf},	/* 0xb9 */
-	{0x73, 0x00},	/* 0x07 */
-	{0x74, 0x0f},	/* 0x15 */
-	{0x75, 0x31},	/* 0x21 */
-	{0x76, 0x00},	/* 0x0a */
-	{0x77, 0x00},	/* 0xf8 */
-	{0x78, 0xbc},	/* 0xc5 */
-	{0x79, 0x44},	/* 0x46 */
+	{0x371, 0x42},	/* 0x40 */
+	{0x372, 0xbf},	/* 0xb9 */
+	{0x373, 0x00},	/* 0x07 */
+	{0x374, 0x0f},	/* 0x15 */
+	{0x375, 0x31},	/* 0x21 */
+	{0x376, 0x00},	/* 0x0a */
+	{0x377, 0x00},	/* 0xf8 */
+	{0x378, 0xbc},	/* 0xc5 */
+	{0x379, 0x44},	/* 0x46 */
 
 	/* Color matrix (D30) - CWF */
-	{0x7a, 0x56},	/* 0x3a */
-	{0x7b, 0xbf},	/* 0xcd */
-	{0x7c, 0xeb},	/* 0xfa */
-	{0x7d, 0x1a},	/* 0x12 */
-	{0x7e, 0x22},	/* 0x2c */
-	{0x7f, 0x04},	/* 0x02 */
-	{0x80, 0xdc},	/* 0xf7 */
-	{0x81, 0xc9},	/* 0xc7 */
-	{0x82, 0x5b},	/* 0x42 */
+	{0x37a, 0x56},	/* 0x3a */
+	{0x37b, 0xbf},	/* 0xcd */
+	{0x37c, 0xeb},	/* 0xfa */
+	{0x37d, 0x1a},	/* 0x12 */
+	{0x37e, 0x22},	/* 0x2c */
+	{0x37f, 0x04},	/* 0x02 */
+	{0x380, 0xdc},	/* 0xf7 */
+	{0x381, 0xc9},	/* 0xc7 */
+	{0x382, 0x5b},	/* 0x42 */
 
 	/* Color matrix (D20) - A */
-	{0x83, 0x4d},	/* 0x38 */
-	{0x84, 0xc0},	/* 0xc4 */
-	{0x85, 0xf3},	/* 0x04 */
-	{0x86, 0x18},	/* 0x07 */
-	{0x87, 0x24},	/* 0x25 */
-	{0x88, 0x04},	/* 0x14 */
-	{0x89, 0xe0},	/* 0xf0 */
-	{0x8a, 0xcb},	/* 0xc2 */
-	{0x8b, 0x55},	/* 0x4f */
+	{0x383, 0x4d},	/* 0x38 */
+	{0x384, 0xc0},	/* 0xc4 */
+	{0x385, 0xf3},	/* 0x04 */
+	{0x386, 0x18},	/* 0x07 */
+	{0x387, 0x24},	/* 0x25 */
+	{0x388, 0x04},	/* 0x14 */
+	{0x389, 0xe0},	/* 0xf0 */
+	{0x38a, 0xcb},	/* 0xc2 */
+	{0x38b, 0x55},	/* 0x4f */
 
-	{0x8c, 0x10},	/* CMA select */
+	{0x38c, 0x10},	/* CMA select */
 
-	{0x8d, 0xa4},	/* programmable edge */
-	{0x8e, 0x06},	/* PROGEVAL */
-	{0x8f, 0x00},	/* Cb/Cr coring */
+	{0x38d, 0xa4},	/* programmable edge */
+	{0x38e, 0x06},	/* PROGEVAL */
+	{0x38f, 0x00},	/* Cb/Cr coring */
 
-	{0x90, 0x15},	/* GEUGAIN */
-	{0x91, 0x15},	/* GEUGAIN */
-	{0x92, 0xf0},	/* Ucoring [7:4] max, [3:0] min */
-	{0x94, 0x00},	/* Uslope (1/128) */
-	{0x96, 0xf0},	/* Dcoring [7:4] max, [3:0] min */
-	{0x98, 0x00},	/* Dslope (1/128) */
+	{0x390, 0x15},	/* GEUGAIN */
+	{0x391, 0x15},	/* GEUGAIN */
+	{0x392, 0xf0},	/* Ucoring [7:4] max, [3:0] min */
+	{0x394, 0x00},	/* Uslope (1/128) */
+	{0x396, 0xf0},	/* Dcoring [7:4] max, [3:0] min */
+	{0x398, 0x00},	/* Dslope (1/128) */
 
-	{0x9a, 0x08},
-	{0x9b, 0x18},
+	{0x39a, 0x08},
+	{0x39b, 0x18},
 
-	{0x9f, 0x0c},	/* YEUGAIN */
-	{0xa0, 0x0c},	/* YEUGAIN */
-	{0xa1, 0x33},	/* Yecore [7:4]upper [3:0]down */
+	{0x39f, 0x0c},	/* YEUGAIN */
+	{0x3a0, 0x0c},	/* YEUGAIN */
+	{0x3a1, 0x33},	/* Yecore [7:4]upper [3:0]down */
 
-	{0xa9, 0x10},	/* Cr saturation 0x12 */
-	{0xaa, 0x10},	/* Cb saturation 0x12 */
-	{0xab, 0x82},	/* Brightness */
-	{0xae, 0x40},	/* Hue */
-	{0xaf, 0x86},	/* Hue */
-	{0xb9, 0x10},	/* 0x20 lowlux color */
-	{0xba, 0x20},	/* 0x10 lowlux color */
+	{0x3a9, 0x10},	/* Cr saturation 0x12 */
+	{0x3aa, 0x10},	/* Cb saturation 0x12 */
+	{0x3ab, 0x82},	/* Brightness */
+	{0x3ae, 0x40},	/* Hue */
+	{0x3af, 0x86},	/* Hue */
+	{0x3b9, 0x10},	/* 0x20 lowlux color */
+	{0x3ba, 0x20},	/* 0x10 lowlux color */
 
 	/* inverse color space conversion */
-	{0xcc, 0x40},
-	{0xcd, 0x00},
-	{0xce, 0x58},
-	{0xcf, 0x40},
-	{0xd0, 0xea},
-	{0xd1, 0xd3},
-	{0xd2, 0x40},
-	{0xd3, 0x6f},
-	{0xd4, 0x00},
+	{0x3cc, 0x40},
+	{0x3cd, 0x00},
+	{0x3ce, 0x58},
+	{0x3cf, 0x40},
+	{0x3d0, 0xea},
+	{0x3d1, 0xd3},
+	{0x3d2, 0x40},
+	{0x3d3, 0x6f},
+	{0x3d4, 0x00},
 
 	/* ee nr */
-	{0xd9, 0x08},
-	{0xda, 0x1f},
-	{0xdb, 0x05},
-	{0xdc, 0x08},
-	{0xdd, 0x3c},
-	{0xde, 0xfb},	/* NOIZCTRL */
+	{0x3d9, 0x08},
+	{0x3da, 0x1f},
+	{0x3db, 0x05},
+	{0x3dc, 0x08},
+	{0x3dd, 0x3c},
+	{0x3de, 0xfb},	/* NOIZCTRL */
 
 	/* dark offset */
-	{0xdf, 0x10},
-	{0xe0, 0x60},
-	{0xe1, 0x90},
-	{0xe2, 0x08},
-	{0xe3, 0x0a},
+	{0x3df, 0x10},
+	{0x3e0, 0x60},
+	{0x3e1, 0x90},
+	{0x3e2, 0x08},
+	{0x3e3, 0x0a},
 
 	/* memory speed */
-	{0xe5, 0x15},
-	{0xe6, 0x20},
-	{0xe7, 0x04},
+	{0x3e5, 0x15},
+	{0x3e6, 0x20},
+	{0x3e7, 0x04},
 
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_yuv422_regs[] = {
-	{REG_BLK_SEL, BANK_3_IDP},
 	{REG_OUTFMT, 0x3d},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_rgb565_regs[] = {
-	{REG_BLK_SEL, BANK_3_IDP},
 	{REG_OUTFMT, 0xcb},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_vga_regs[] = {
-	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x2},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_qvga_regs[] = {
-	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x1},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_qqvga_regs[] = {
-	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x0},
 	{0xff, 0xff},
 };
@@ -406,6 +389,8 @@ struct siv120d_info {
 	int min_height;			/* Filter out smaller sizes */
 	int ae_enable;			/* Auto-Exposure enabled */
 	int ae_target;			/* Target luminance for AE */
+	struct mutex reg_mutex;		/* Mutex for accessing registers */
+	u8 bank;			/* Current register bank */
 	/* bool use_smbus; */
 };
 
@@ -464,9 +449,54 @@ static int siv120d_write_i2c(struct v4l2_subdev *sd, unsigned char reg,
 	return ret;
 }
 
-static int siv120d_switch_bank(struct v4l2_subdev *sd, unsigned char bank)
+/*
+ * siv120d_info.reg_mutex should be held before calling this function
+ */
+static inline int siv120d_switch_bank(struct v4l2_subdev *sd, u8 bank)
 {
+	struct siv120d_info *info = to_state(sd);
+
+	if (info->bank == bank)
+		return 0;
+
+	info->bank = bank;
 	return siv120d_write_i2c(sd, REG_BLK_SEL, bank);
+}
+
+static int siv120d_write_register(struct v4l2_subdev *sd, u16 reg, u8 value)
+{
+	int ret = 0;
+	struct siv120d_info *info = to_state(sd);
+
+	mutex_lock(&info->reg_mutex);
+
+	ret = siv120d_switch_bank(sd, g_bank(reg));
+	if (ret < 0)
+		goto out;
+
+	ret = siv120d_write_i2c(sd, g_reg(reg), value);
+
+out:
+	mutex_unlock(&info->reg_mutex);
+	return ret;
+}
+
+static int siv120d_read_register(struct v4l2_subdev *sd, u16 reg, u8 *value)
+{
+	int ret = 0;
+	struct siv120d_info *info = to_state(sd);
+
+	mutex_lock(&info->reg_mutex);
+
+	ret = siv120d_switch_bank(sd, g_bank(reg));
+	if (ret < 0)
+		goto out;
+
+	ret = siv120d_read_i2c(sd, g_reg(reg), value);
+
+out:
+	mutex_unlock(&info->reg_mutex);
+	return ret;
 }
 
 /*
@@ -476,7 +506,8 @@ static int siv120d_write_array(struct v4l2_subdev *sd,
 				const struct regval_list *vals)
 {
 	while (vals->reg_num != 0xff || vals->value != 0xff) {
-		int ret = siv120d_write_i2c(sd, vals->reg_num, vals->value);
+		int ret = siv120d_write_register(sd, vals->reg_num,
+							vals->value);
 		if (ret < 0)
 			return ret;
 		vals++;
@@ -543,13 +574,10 @@ static int siv120d_s_sat(struct v4l2_subdev *sd, int value)
 
 	info->sat = value;
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	ret = siv120d_write_register(sd, REG_CRGAIN, value);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_CRGAIN, value);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_CBGAIN, value);
+	ret = siv120d_write_register(sd, REG_CBGAIN, value);
 	if(ret < 0)
 		return ret;
 
@@ -577,13 +605,10 @@ static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
 	sinth = siv120d_sine(value);
 	costh = siv120d_cosine(value);
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
+	ret = siv120d_write_register(sd, REG_HUECOS, costh);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_HUECOS, costh);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_HUESIN, sinth);
+	ret = siv120d_write_register(sd, REG_HUESIN, sinth);
 	if(ret < 0)
 		return ret;
 
@@ -609,10 +634,7 @@ static int siv120d_s_brightness(struct v4l2_subdev *sd, int value)
 		value |= 0x80;
 	}
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_BRTCNT, (unsigned char)value);
+	ret = siv120d_write_register(sd, REG_BRTCNT, (unsigned char)value);
 	if(ret < 0)
 		return ret;
 
@@ -624,10 +646,7 @@ static int siv120d_g_brightness(struct v4l2_subdev *sd, __s32 *value)
 	unsigned char tmp;
 	int ret, v;
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_BRTCNT, &tmp);
+	ret = siv120d_read_register(sd, REG_BRTCNT, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -646,10 +665,7 @@ static int siv120d_s_contrast(struct v4l2_subdev *sd, int value)
 	if (value < 0 || value > 63)
 		return -ERANGE;
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_CONTGAIN,
+	ret = siv120d_write_register(sd, REG_CONTGAIN,
 		(unsigned char)(value | CONTGAIN_ENABLE));
 	if(ret < 0)
 		return ret;
@@ -662,10 +678,7 @@ static int siv120d_g_contrast(struct v4l2_subdev *sd, __s32 *value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_3_IDP);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_CONTGAIN, &tmp);
+	ret = siv120d_read_register(sd, REG_CONTGAIN, &tmp);
 	if(ret < 0)
 		return ret;
 	*value = tmp & CONTGAIN_MASK;
@@ -677,10 +690,7 @@ static int siv120d_g_hflip(struct v4l2_subdev *sd, __s32 *value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	ret = siv120d_read_register(sd, REG_CNTR_B, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -695,10 +705,7 @@ static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	ret = siv120d_read_register(sd, REG_CNTR_B, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -707,7 +714,7 @@ static int siv120d_s_hflip(struct v4l2_subdev *sd, int value)
 	else
 		tmp &= ~CNTR_B_HFLIP;
 
-	ret = siv120d_write_i2c(sd, REG_CNTR_B, tmp);
+	ret = siv120d_write_register(sd, REG_CNTR_B, tmp);
 	if(ret < 0)
 		return ret;
 
@@ -719,10 +726,7 @@ static int siv120d_g_vflip(struct v4l2_subdev *sd, __s32 *value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	ret = siv120d_read_register(sd, REG_CNTR_B, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -736,10 +740,7 @@ static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_0_CONTROL);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_CNTR_B, &tmp);
+	ret = siv120d_read_register(sd, REG_CNTR_B, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -748,7 +749,7 @@ static int siv120d_s_vflip(struct v4l2_subdev *sd, int value)
 	else
 		tmp &= ~CNTR_B_VFLIP;
 
-	ret = siv120d_write_i2c(sd, REG_CNTR_B, tmp);
+	ret = siv120d_write_register(sd, REG_CNTR_B, tmp);
 	if(ret < 0)
 		return ret;
 
@@ -760,10 +761,7 @@ static int siv120d_g_gain(struct v4l2_subdev *sd, __s32 *value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_1_AE);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_AGAIN, &tmp);
+	ret = siv120d_read_register(sd, REG_AGAIN, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -783,10 +781,7 @@ static int siv120d_s_gain(struct v4l2_subdev *sd, int value)
 	if (value < 0 || value > 0x9f)
 		return -ERANGE;
 
-	ret = siv120d_switch_bank(sd, BANK_1_AE);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_AGAIN, (unsigned char)value);
+	ret = siv120d_write_register(sd, REG_AGAIN, (unsigned char)value);
 	if(ret < 0)
 		return ret;
 
@@ -827,16 +822,13 @@ static int siv120d_s_exp(struct v4l2_subdev *sd, int value)
 
 	info->ae_target = value;
 
-	ret = siv120d_switch_bank(sd, BANK_1_AE);
+	ret = siv120d_write_register(sd, REG_Y_TARGET_N, (unsigned char)value);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_Y_TARGET_N, (unsigned char)value);
+	ret = siv120d_write_register(sd, REG_Y_TARGET_CWF, (unsigned char)value);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_Y_TARGET_CWF, (unsigned char)value);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_write_i2c(sd, REG_Y_TARGET_A, (unsigned char)value);
+	ret = siv120d_write_register(sd, REG_Y_TARGET_A, (unsigned char)value);
 	if(ret < 0)
 		return ret;
 
@@ -848,10 +840,7 @@ static int siv120d_g_autoexp(struct v4l2_subdev *sd, __s32 *value)
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_1_AE);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_AE_CNTR, &tmp);
+	ret = siv120d_read_register(sd, REG_AE_CNTR, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -868,10 +857,7 @@ static int siv120d_s_autoexp(struct v4l2_subdev *sd,
 	int ret;
 	unsigned char tmp;
 
-	ret = siv120d_switch_bank(sd, BANK_1_AE);
-	if(ret < 0)
-		return ret;
-	ret = siv120d_read_i2c(sd, REG_AE_CNTR, &tmp);
+	ret = siv120d_read_register(sd, REG_AE_CNTR, &tmp);
 	if(ret < 0)
 		return ret;
 
@@ -884,7 +870,7 @@ static int siv120d_s_autoexp(struct v4l2_subdev *sd,
 		info->ae_enable = 0;
 	}
 
-	ret = siv120d_write_i2c(sd, REG_AE_CNTR, tmp);
+	ret = siv120d_write_register(sd, REG_AE_CNTR, tmp);
 	if(ret < 0)
 		return ret;
 
@@ -1005,17 +991,8 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 
 	v4l_info(client, "init...\n");
 
-	siv120d_switch_bank(sd, BANK_0_CONTROL);
-	siv120d_write_array(sd, siv120d_default_control_regs);
-	siv120d_switch_bank(sd, BANK_1_AE);
-	siv120d_write_array(sd, siv120d_default_AE_regs);
-	siv120d_switch_bank(sd, BANK_2_AWB);
-	siv120d_write_array(sd, siv120d_default_AWB_regs);
-	siv120d_switch_bank(sd, BANK_3_IDP);
-	siv120d_write_array(sd, siv120d_default_IDP_regs);
-
-	siv120d_switch_bank(sd, BANK_0_CONTROL);
-	siv120d_write_i2c(sd, REG_CNTR_A, 0x5);
+	siv120d_write_array(sd, siv120d_default_regs);
+	siv120d_write_register(sd, REG_CNTR_A, 0x5);
 
 	/* Initialize private info */
 	info->fmt = &siv120d_formats[0];
@@ -1178,12 +1155,12 @@ static int siv120d_detect(struct v4l2_subdev *sd)
 	unsigned char v;
 	int ret;
 
-	ret = siv120d_read_i2c(sd, REG_CHIPID, &v);
+	ret = siv120d_read_register(sd, REG_CHIPID, &v);
 	if (ret < 0)
 		return ret;
 	if (v != 0x12)
 		return -ENODEV;
-	ret = siv120d_read_i2c(sd, REG_INFO, &v);
+	ret = siv120d_read_register(sd, REG_INFO, &v);
 	if (ret < 0)
 		return ret;
 	if (v != 0x13)
@@ -1209,8 +1186,7 @@ static int siv120d_g_register(struct v4l2_subdev *sd,
 	if (!capable(CAP_SYS_ADMIN))
 		return -EPERM;
 
-	siv120d_switch_bank(sd, (reg->reg >> 8) & 0x3);
-	ret = siv120d_read_i2c(sd, reg->reg & 0xff, &val);
+	ret = siv120d_read_register(sd, reg->reg, &val);
 	reg->val = val;
 	reg->size = 1;
 
@@ -1227,8 +1203,7 @@ static int siv120d_s_register(struct v4l2_subdev *sd,
 	if (!capable(CAP_SYS_ADMIN))
 		return -EPERM;
 
-	siv120d_switch_bank(sd, (reg->reg >> 8) & 0x3);
-	siv120d_write_i2c(sd, reg->reg & 0xff, reg->val & 0xff);
+	siv120d_write_register(sd, reg->reg, reg->val);
 
 	return 0;
 }
@@ -1276,6 +1251,9 @@ static int siv120d_probe(struct i2c_client *client,
 		return -ENOMEM;
 	sd = &info->sd;
 	v4l2_i2c_subdev_init(sd, client, &siv120d_ops);
+
+	info->bank = 0xff; /* force bank switching on first register access */
+	mutex_init(&info->reg_mutex);
 
 	if (client->dev.platform_data) {
 		/* TODO: Extract i2c_board_info to board config file */

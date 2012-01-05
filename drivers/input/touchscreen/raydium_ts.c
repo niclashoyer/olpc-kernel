@@ -140,7 +140,7 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 	if (ret < 0) {
 		return ret;
 	}
-	// get correct point number, this TP support max is 4 points
+
 	len = TPbuf[0] & 0x07;
 	// printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, TPbuf[0]);
 	if (!len) {
@@ -372,7 +372,7 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
 	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
 	input_set_abs_params(input, ABS_MT_WIDTH_MAJOR, 0, 255, 0, 0);
-	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 4, 0, 0);
+	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 8, 0, 0);
 
 	input->name = DRIVER_NAME;
 	input->id.bustype = BUS_I2C;

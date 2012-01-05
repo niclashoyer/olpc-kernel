@@ -1059,6 +1059,8 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 	
+	ec->suspended = false;	/* just in case.. */
+
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
 
 	if (device_may_wakeup(&pdev->dev)) {

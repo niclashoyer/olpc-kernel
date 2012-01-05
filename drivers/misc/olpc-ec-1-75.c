@@ -68,6 +68,7 @@ struct olpc_ec_1_75 {
 	int ssp_irq;
 
 	bool flummoxed;
+	bool suspended;
 
 	/*
 	 * GPIOs for ACK and CMD signals.
@@ -169,11 +170,19 @@ EXPORT_SYMBOL_GPL(olpc_deregister_ols_callback);
 /*
  * Must not be run from IRQ context, because power_supply_get_by_name
  * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
  */
 static void battery_status_changed(struct work_struct *work)
 {
-	struct power_supply *psy = power_supply_get_by_name("olpc-battery");
+	struct olpc_ec_1_75 *ec = container_of(work, struct olpc_ec_1_75,
+			battery_status_changed_work);
+	struct power_supply *psy;
 
+	if (ec->suspended)
+		return;
+
+	psy = power_supply_get_by_name("olpc-battery");
 	if (psy) {
 		power_supply_changed(psy);
 		put_device(psy->dev);
@@ -183,11 +192,19 @@ static void battery_status_changed(struct work_struct *work)
 /*
  * Must not be run from IRQ context, because power_supply_get_by_name
  * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
  */
 static void ac_status_changed(struct work_struct *work)
 {
-	struct power_supply *psy = power_supply_get_by_name("olpc-ac");
+	struct power_supply *psy;
+	struct olpc_ec_1_75 *ec = container_of(work, struct olpc_ec_1_75,
+			ac_status_changed_work);
 
+	if (ec->suspended)
+		return;
+
+	psy = power_supply_get_by_name("olpc-ac");
 	if (psy) {
 		power_supply_changed(psy);
 		put_device(psy->dev);
@@ -557,6 +574,8 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	if (ec_debug)
 		pr_info(DRIVER_NAME ": CMD %x, %d bytes expected\n",
 				cmd[0], resp_len);
+
+	WARN_ON(ec->suspended);
 
 	memset(resp, 0, resp_len);
 
@@ -1018,15 +1037,34 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 		ec->save_ecirq_mfpr = mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_FALLING);
 	}
 
+	/*
+	 * After we've sent the suspend hint, don't allow further EC commands
+	 * to be run until we've resumed.  Userspace tasks should be frozen,
+	 * but kernel threads and interrupts could still schedule EC commands.
+	 */
+	ec->suspended = true;
+
 	return 0;
 }
 
+static int olpc_ec_1_75_resume_noirq(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
+
+	ec->suspended = false;
+
+	return 0;
+}
+	
 static int olpc_ec_1_75_resume(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char x;
 	
+	ec->suspended = false;	/* just in case.. */
+
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
 
 	if (device_may_wakeup(&pdev->dev)) {
@@ -1038,6 +1076,7 @@ static int olpc_ec_1_75_resume(struct device *dev)
 
 static const struct dev_pm_ops olpc_ec_1_75_pm_ops = {
 	.suspend	= olpc_ec_1_75_suspend,
+	.resume_noirq	= olpc_ec_1_75_resume_noirq,
 	.resume		= olpc_ec_1_75_resume,
 };
 #endif

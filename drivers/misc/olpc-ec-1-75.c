@@ -67,6 +67,8 @@ struct olpc_ec_1_75 {
 
 	int ssp_irq;
 
+	bool flummoxed;
+
 	/*
 	 * GPIOs for ACK and CMD signals.
 	 */
@@ -221,6 +223,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_IN_TX_FIFO) {
 			pr_err(DRIVER_NAME ": spurious FIFO read packet? (%d,%d)\n",
 					ec->cmd_running, ec->cmd_state);
+			ec->flummoxed = true;
 			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 			return;
 		}
@@ -246,6 +249,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		if (!ec->cmd_running ||
 				ec->cmd_state != CMD_STATE_WAITING_FOR_SWITCH) {
+			ec->flummoxed = true;
 			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 			pr_err(DRIVER_NAME ": spurious SWITCH packet? (%d,%d)\n",
 					ec->cmd_running, ec->cmd_state);
@@ -267,6 +271,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_SENT) {
 			pr_err(DRIVER_NAME ": spurious response packet? (%d,%d)\n",
 					ec->cmd_running, ec->pkts_to_ignore);
+			ec->flummoxed = true;
 		} else if (ec->resp_len >= ec->expected_resp_len) {
 			pr_err(DRIVER_NAME ": too many response packets from EC?\n");
 		} else {
@@ -286,6 +291,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		if (!ec->cmd_running) {
 			pr_err(DRIVER_NAME ": spurious cmd error packet?\n");
+			ec->flummoxed = true;
 		} else {
 			ec->resp[0] = byte;
 			ec->resp_len = 1;
@@ -366,6 +372,34 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 }
 
+static void quiesce_ec(struct olpc_ec_1_75 *ec)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+	/* leave the command line in a known state */
+	gpio_set_value(ec->gpio_cmd, 0);
+
+	/* allow the EC to move on, if it was waiting on an ACK */
+	olpc_ec_1_75_strobe_ack(ec);
+
+	/*
+	 * Leaving ACK high will tell the EC not to send us anything (so we
+	 * shouldn't get new interrupts).  Any outstanding EC commands will
+	 * time out.
+	 */
+	gpio_set_value(ec->gpio_ack, 1);
+
+	/* clear the fifo by disabling/enabling SSE */
+	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
+	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+
+	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+}
+
 static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
@@ -378,17 +412,30 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 	if (sssr & SSSR_TUR) {
 		printk(KERN_WARNING DRIVER_NAME ": SSP reports TX underrun\n");
 		writel(SSSR_TUR, ec->base + SSSR);
+		ec->flummoxed = true;
 	}
 
 	if (sssr & SSSR_ROR) {
 		printk(KERN_WARNING DRIVER_NAME ": SSP reports RX overrun\n");
 		writel(SSSR_ROR, ec->base + SSSR);
+		ec->flummoxed = true;
 	}
 
 	if (!(sssr & SSSR_RNE)) {
 		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
 				    "without data waiting\n");
-		return IRQ_NONE;
+		ec->flummoxed = true;
+	}
+
+	/*
+	 * If we're confused, ignore all packets, and keep trying to
+	 * quiesce the GPIO lines.  The EC will get the idea in short
+	 * order and return to a (non-broken) UPSTREAM mode.  Meanwhile,
+	 * any outstanding commands will simply time out.
+	 */
+	if (ec->flummoxed) {
+		quiesce_ec(ec);
+		return IRQ_HANDLED;
 	}
 
 	/* the fifo threshold is set to two, so there are (at least)
@@ -538,6 +585,11 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
+	if (ec->flummoxed) {
+		ec->flummoxed = false;
+		gpio_set_value(ec->gpio_ack, 0);
+	}
+
 	/* initialize the state machine */
 	init_completion(&ec->cmd_done);
 	ec->cmd_running = true;
@@ -546,6 +598,7 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	ec->expected_resp_len = nr_bytes;
 	ec->resp_len = 0;
 	ec->pkts_to_ignore = 0;
+	ec->flummoxed = false;
 
 	/* tickle the cmd gpio to get things started */
 	gpio_set_value(ec->gpio_cmd, 1);

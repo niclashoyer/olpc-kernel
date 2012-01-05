@@ -457,6 +457,43 @@ static void pm_mpmu_clk_enable(void)
 	__raw_writel(isccr2, MPMU_ISCCR2);
 }
 
+static void mmp2_pm_recover(void)
+{
+pr_err("%s: Enter\n", __func__);
+	unsigned int temp;
+
+	/* disable audio island */
+	temp = 0x0;
+	__raw_writel(temp, APMU_REG(0x010c));
+
+	__raw_writel(temp, APMU_REG(0x004c));
+
+
+        /* disable clocks */
+        pm_mpmu_clk_disable();
+
+	udelay(10);
+
+        /* enable clocks */
+        pm_mpmu_clk_enable();
+
+	/* enable audio island */
+	__raw_writel(0x0600, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0610, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0710, APMU_REG(0x010c));
+	udelay(10);
+	__raw_writel(0x0712, APMU_REG(0x010c));
+	udelay(10);
+
+	temp = 0x71b;
+	__raw_writel(temp, APMU_REG(0x004c));
+
+pr_err("%s: Exit\n", __func__);
+}
+
+
 static int mmp2_pm_enter(suspend_state_t state)
 {
         unsigned int temp;
@@ -564,6 +601,7 @@ pr_err("%s: Done\n", __func__);
 
 static struct platform_suspend_ops mmp2_pm_ops = {
 	.valid		= mmp2_pm_valid,
+	.recover	= mmp2_pm_recover,
 	.enter		= mmp2_pm_enter,
 	.finish		= mmp2_pm_finish,
 };

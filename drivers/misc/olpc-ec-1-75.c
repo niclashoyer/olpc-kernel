@@ -226,11 +226,55 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 	gpio_set_value(ec->gpio_ack, 0);
 }
 
+static void olpc_ec_1_75_reset_sse(struct olpc_ec_1_75 *ec)
+{
+	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
+			SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+}
+
+
+static void olpc_ec_1_75_send_command(struct olpc_ec_1_75 *ec, u8 *cmd, size_t cmdlen)
+{
+	int i;
+
+ 	/*
+	 * The falling edge on ACK (below) tells the EC to transfer exactly 8
+	 * bytes over the SPI bus.  This routine puts exactly 2 or 8 bytes into
+	 * the transmit FIFO, and the FIFO must be empty before we do so, otherwise
+	 * the EC will get the wrong bytes.  If the SoC and the EC remain in sync,
+	 * the following clause should not be invoked.  If the EC should time out
+	 * while CMD remains high - which could happen if the kernel ignores interrupts
+	 * for a long time - the EC will re-send a SWITCH packet, probably causing
+	 * a TX underrun and making the FIFO wrap around to not-empty.  In that
+	 * case, the correct recovery is to force-empty the FIFO so we put our
+	 * data in the right place.
+	 */
+	if ((readl(ec->base + SSSR) & (SSSR_TFL_MASK | SSSR_TNF)) != SSSR_TNF) {
+		pr_warning(DRIVER_NAME ": transmit FIFO not empty\n");
+
+		/* clear the fifo by disabling/enabling SSE */
+		olpc_ec_1_75_reset_sse(ec);
+	}
+
+	for (i = 0; i < cmdlen; i++)
+		writel(cmd[i], ec->base + SSDR);
+
+	olpc_ec_1_75_strobe_ack(ec);
+}
+
+static void olpc_ec_1_75_prime_fifo(struct olpc_ec_1_75 *ec)
+{
+	u8 nonce[] = {0,0};
+
+	olpc_ec_1_75_send_command(ec, nonce, sizeof(nonce));
+}
+
 static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
 	unsigned long flags;
-	int i;
 
 	switch (channel) {
 
@@ -251,7 +295,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			ec->cmd_state = CMD_STATE_CMD_SENT;
 			if (!ec->expected_resp_len)
 				complete(&ec->cmd_done);
-			olpc_ec_1_75_strobe_ack(ec);
+			olpc_ec_1_75_prime_fifo(ec);
 			ec->pkts_to_ignore = 0;
 		}
 
@@ -270,12 +314,13 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
 		ec->pkts_to_ignore = 4;
-		for (i = 0; i < EC_CMD_LEN; i++)
-			writel(ec->cmd[i], ec->base + SSDR);
+
+		/* throw command into TxFIFO */
 		gpio_set_value(ec->gpio_cmd, 0);
+		olpc_ec_1_75_send_command(ec, ec->cmd, sizeof(ec->cmd));
 
 		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-		break;
+		return;
 
 	case CHAN_CMD_RESP:
 		spin_lock_irqsave(&ec->cmd_state_lock, flags);
@@ -371,14 +416,8 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 	}
 
-	/* These bytes will be clocked out of the
-	 * TX FIFO when the next packet is received.
-	 */
-	writel(0, ec->base + SSDR);
-	writel(0, ec->base + SSDR);
-
-	olpc_ec_1_75_strobe_ack(ec);
-
+	/* most non-command packets get the TxFIFO refilled and an ACK.. */
+	olpc_ec_1_75_prime_fifo(ec);
 }
 
 static void quiesce_ec(struct olpc_ec_1_75 *ec)
@@ -401,10 +440,7 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	gpio_set_value(ec->gpio_ack, 1);
 
 	/* clear the fifo by disabling/enabling SSE */
-	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
-	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
-	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
-	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	olpc_ec_1_75_reset_sse(ec);
 
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
@@ -598,6 +634,11 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (ec->flummoxed) {
 		ec->flummoxed = false;
+
+		/* the FIFO should have two bytes in it prior to lowering ACK */
+		writel(0, ec->base + SSDR);
+		writel(0, ec->base + SSDR);
+
 		gpio_set_value(ec->gpio_ack, 0);
 	}
 
@@ -809,10 +850,7 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 	writel(0x00000007, APBC_SSP3_CLK_RST);
 	writel(0x00000003, APBC_SSP3_CLK_RST);
 
-	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
-	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
-	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
-	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	olpc_ec_1_75_reset_sse(ec);
 
 	while (readl(ec->base + SSSR) & SSSR_RNE) {
 		u8 c;
@@ -821,18 +859,7 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 		printk(KERN_INFO DRIVER_NAME ": got extra byte %.8x\n", c);
 	}
 
-	/*
-	 * These bytes will be clocked out of the TX FIFO when the
-	 * first packet is received.
-	 */
-	writel(0, ec->base + SSDR);
-	writel(0, ec->base + SSDR);
-
-	/*
-	 * ACK the EC in case it is waiting for an ACK for something
-	 * it sent us while we were still setting up.
-	 */
-	olpc_ec_1_75_strobe_ack(ec);
+	olpc_ec_1_75_prime_fifo(ec);
 }
 
 static int olpc_ec_1_75_probe(struct platform_device *pdev)

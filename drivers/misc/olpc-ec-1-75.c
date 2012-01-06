@@ -258,6 +258,8 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			ec->cmd_state = CMD_STATE_CMD_SENT;
 			if (!ec->expected_resp_len)
 				complete(&ec->cmd_done);
+			writel(0, ec->base + SSDR);
+			writel(0, ec->base + SSDR);
 			olpc_ec_1_75_strobe_ack(ec);
 		}
 
@@ -278,12 +280,16 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
 		ec->pkts_to_ignore = 4;
+		/* throw 8 byte command into TxFIFO */
 		for (i = 0; i < EC_CMD_LEN; i++)
 			writel(ec->cmd[i], ec->base + SSDR);
 		gpio_set_value(ec->gpio_cmd, 0);
 
+		/* strobe ACK, but don't add any more bytes to TxFIFO */
+		olpc_ec_1_75_strobe_ack(ec);
+
 		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-		break;
+		return;
 
 	case CHAN_CMD_RESP:
 		spin_lock_irqsave(&ec->cmd_state_lock, flags);

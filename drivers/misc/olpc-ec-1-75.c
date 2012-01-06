@@ -221,6 +221,9 @@ static void olpc_ec_1_75_flush_logbuf(struct olpc_ec_1_75 *ec)
 
 static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 {
+	/* before we ACK, we should always have at least 2 bytes in Tx FIFO */
+	WARN_ON((readl(ec->base + SSSR) >> 8 & 0xf) < 2);
+
 	gpio_set_value(ec->gpio_ack, 1);
 	udelay(1);
 	gpio_set_value(ec->gpio_ack, 0);

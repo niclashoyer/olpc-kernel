@@ -414,6 +414,10 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
 	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 
+	/* the FIFO should always have (at least) two bytes in it */
+	writel(0, ec->base + SSDR);
+	writel(0, ec->base + SSDR);
+
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 

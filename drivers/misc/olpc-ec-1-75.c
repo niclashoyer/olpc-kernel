@@ -395,20 +395,24 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 
 	spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
-	/* quiesce the GPIO lines */
+	/* leave the command line in a known state */
 	gpio_set_value(ec->gpio_cmd, 0);
+
+	/* allow the EC to move on, if it was waiting on an ACK */
 	olpc_ec_1_75_strobe_ack(ec);
 
-	/* clear the fifo */
-	writel(0, ec->base + SSDR);
-	writel(0, ec->base + SSDR);
-
 	/*
-	 * Leaving ACK high should force a reset of the EC communication state
-	 * machine if held for > 20mS.  It will also stop further interrupts
-	 * from happening.  Any outstanding EC commands will time out.
+	 * Leaving ACK high will tell the EC not to send us anything (so we
+	 * shouldn't get new interrupts).  Any outstanding EC commands will
+	 * time out.
 	 */
 	gpio_set_value(ec->gpio_ack, 1);
+
+	/* clear the fifo by disabling/enabling SSE */
+	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
+	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
+	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }

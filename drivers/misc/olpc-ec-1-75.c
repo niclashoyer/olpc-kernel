@@ -414,10 +414,6 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	       SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
 	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 
-	/* the FIFO should always have (at least) two bytes in it */
-	writel(0, ec->base + SSDR);
-	writel(0, ec->base + SSDR);
-
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 
@@ -610,6 +606,11 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	if (ec->flummoxed) {
 		ec->flummoxed = false;
+
+		/* the FIFO should have two bytes in it prior to lowering ACK */
+		writel(0, ec->base + SSDR);
+		writel(0, ec->base + SSDR);
+
 		gpio_set_value(ec->gpio_ack, 0);
 	}
 

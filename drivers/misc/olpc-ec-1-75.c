@@ -608,7 +608,10 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		pr_info(DRIVER_NAME ": CMD %x, %d bytes expected\n",
 				cmd[0], resp_len);
 
+	/* suspending in the middle of an EC command hoses things badly! */
 	WARN_ON(ec->suspended);
+	if (ec->suspended)
+		return -EBUSY;
 
 	memset(resp, 0, resp_len);
 

@@ -52,7 +52,7 @@ struct exc7200_ts_priv {
 	struct mutex mutex;
 	int irq;
 	int ntouches;
-	int contacts[10];
+	int contacts[32];
 	int single;
 #ifdef CONFIG_MACH_OLPC_XO_3
 	int save_mfpr;
@@ -63,7 +63,7 @@ struct exc7200_ts_priv {
 #define NO_TOUCHES -1
 #define SINGLE_TOUCH_UP -2
 
-#define EXC7200_MAXVAL	32767
+#define EXC7200_MAXVAL	32752
 
 static inline int exc7200_ts_irq_active(struct exc7200_ts_priv *priv)
 {

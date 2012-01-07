@@ -242,16 +242,12 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	case CHAN_NONE:
 		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
-		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_IN_TX_FIFO) {
-			pr_err(DRIVER_NAME ": spurious FIFO read packet? (%d,%d)\n",
-					ec->cmd_running, ec->cmd_state);
-			ec->flummoxed = true;
+		if (!ec->cmd_running || !ec->pkts_to_ignore) {
+			/* we can safely ignore these */
+			pr_err(DRIVER_NAME ": spurious FIFO read packet?\n");
 			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 			return;
 		}
-		if (ec->pkts_to_ignore < 1)
-			pr_err(DRIVER_NAME ": more packets than expected! (%d)\n",
-					ec->pkts_to_ignore);
 
 		// the EC zero-fills the fifo when expecting our command,
 		// and we toss them as we read them.
@@ -263,6 +259,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			writel(0, ec->base + SSDR);
 			writel(0, ec->base + SSDR);
 			olpc_ec_1_75_strobe_ack(ec);
+			ec->pkts_to_ignore = 0;
 		}
 
 		spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
@@ -271,13 +268,11 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	case CHAN_SWITCH:
 		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
-		if (!ec->cmd_running ||
-				ec->cmd_state != CMD_STATE_WAITING_FOR_SWITCH) {
-			ec->flummoxed = true;
-			spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
-			pr_err(DRIVER_NAME ": spurious SWITCH packet? (%d,%d)\n",
-					ec->cmd_running, ec->cmd_state);
-			break;
+		if (!ec->cmd_running) {
+			/* just go with the flow */
+			pr_err(DRIVER_NAME ": spurious SWITCH packet?\n");
+			memset(ec->cmd, 0, sizeof(ec->cmd));
+			ec->cmd[0] = CMD_ECHO;
 		}
 
 		ec->cmd_state = CMD_STATE_CMD_IN_TX_FIFO;
@@ -296,10 +291,8 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 	case CHAN_CMD_RESP:
 		spin_lock_irqsave(&ec->cmd_state_lock, flags);
 
-		if (!ec->cmd_running || ec->cmd_state != CMD_STATE_CMD_SENT) {
-			pr_err(DRIVER_NAME ": spurious response packet? (%d,%d)\n",
-					ec->cmd_running, ec->pkts_to_ignore);
-			ec->flummoxed = true;
+		if (!ec->cmd_running) {
+			pr_err(DRIVER_NAME ": spurious response packet?\n");
 		} else if (ec->resp_len >= ec->expected_resp_len) {
 			pr_err(DRIVER_NAME ": too many response packets from EC?\n");
 		} else {
@@ -319,7 +312,6 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 		if (!ec->cmd_running) {
 			pr_err(DRIVER_NAME ": spurious cmd error packet?\n");
-			ec->flummoxed = true;
 		} else {
 			ec->resp[0] = byte;
 			ec->resp_len = 1;
@@ -643,7 +635,6 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 	/* the irq handler should do the rest */
 	if (!wait_for_completion_timeout(&ec->cmd_done,
 			msecs_to_jiffies(4000))) {
-		/* TODO: schedule a reset of the EC */
 		pr_err(DRIVER_NAME ": EC cmd error: timeout in STATE %d\n",
 				ec->cmd_state);
 		gpio_set_value(ec->gpio_cmd, 0);

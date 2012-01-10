@@ -1779,6 +1779,8 @@ static void cwq_dec_nr_in_flight(struct cpu_workqueue_struct *cwq, int color,
 		complete(&cwq->wq->first_flusher->done);
 }
 
+extern bool olpc_xo_1_75_is_suspending;
+
 /**
  * process_one_work - process single work
  * @worker: self
@@ -1865,7 +1867,10 @@ __acquires(&gcwq->lock)
 	lock_map_acquire_read(&cwq->wq->lockdep_map);
 	lock_map_acquire(&lockdep_map);
 	trace_workqueue_execute_start(work);
+if (olpc_xo_1_75_is_suspending) pr_err("%s: worker thread %p start\n", __func__, f);
 	f(work);
+if (olpc_xo_1_75_is_suspending) pr_err("%s: worker thread %p finish\n", __func__, f);
+
 	/*
 	 * While we must be careful to not use "work" after this, the trace
 	 * point will only record its address.

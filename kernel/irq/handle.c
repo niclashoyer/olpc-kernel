@@ -164,6 +164,8 @@ handle_irq_event_percpu(struct irq_desc *desc, struct irqaction *action)
 	return retval;
 }
 
+extern bool olpc_xo_1_75_is_suspending;
+
 irqreturn_t handle_irq_event(struct irq_desc *desc)
 {
 	struct irqaction *action = desc->action;
@@ -173,7 +175,10 @@ irqreturn_t handle_irq_event(struct irq_desc *desc)
 	irqd_set(&desc->irq_data, IRQD_IRQ_INPROGRESS);
 	raw_spin_unlock(&desc->lock);
 
+/* log interrupts, but not the timer interrupt (13) which runs really frequently */
+if (olpc_xo_1_75_is_suspending && desc->irq_data.irq != 13) pr_err("%s: irq %d start\n", __func__, desc->irq_data.irq);
 	ret = handle_irq_event_percpu(desc, action);
+if (olpc_xo_1_75_is_suspending && desc->irq_data.irq != 13) pr_err("%s: irq %d finish\n", __func__, desc->irq_data.irq);
 
 	raw_spin_lock(&desc->lock);
 	irqd_clear(&desc->irq_data, IRQD_IRQ_INPROGRESS);

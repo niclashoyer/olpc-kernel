@@ -16,6 +16,7 @@
 #include <linux/io.h>
 #include <linux/gpio.h>
 #include <linux/gpio_keys.h>
+#include <linux/suspend.h>
 #include <linux/input.h>
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
@@ -600,6 +601,31 @@ static void __init olpc_init_early(void)
 }
 extern struct olpc_platform_t olpc_platform_info;
 
+
+bool olpc_xo_1_75_is_suspending;
+
+static int olpc_xo_1_75_pm_notify(struct notifier_block *nb, unsigned long ev,
+		void *d)
+{
+	switch (ev) {
+	case PM_SUSPEND_PREPARE:
+		pr_info("Suspend notifier received; enabling logging.\n");
+		olpc_xo_1_75_is_suspending = true;
+		break;
+
+	case PM_POST_SUSPEND:
+		pr_info("Resume notifier received; disabling logging.\n");
+		olpc_xo_1_75_is_suspending = false;
+		break;
+	}
+
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block notify_block = {
+	.notifier_call = olpc_xo_1_75_pm_notify,
+}; 
+
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
@@ -607,6 +633,8 @@ static void __init olpc_xo_1_75_init(void)
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
+	if (register_pm_notifier(&notify_block))
+		pr_err("%s: register_pm_notifier failed!\n", __func__);
 
 	/* serial ports */
 	/* don't bother creating /dev/ttyS0 -- it only appears on

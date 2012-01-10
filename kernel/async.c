@@ -111,6 +111,8 @@ static async_cookie_t  lowest_in_progress(struct list_head *running)
 	return ret;
 }
 
+extern bool olpc_xo_1_75_is_suspending;
+
 /*
  * pick the first pending entry and run it
  */
@@ -132,7 +134,9 @@ static void async_run_entry_fn(struct work_struct *work)
 			entry->func, task_pid_nr(current));
 		calltime = ktime_get();
 	}
+if (olpc_xo_1_75_is_suspending) pr_err("%s: worker thread %p start\n", __func__, entry->func);
 	entry->func(entry->data, entry->cookie);
+if (olpc_xo_1_75_is_suspending) pr_err("%s: worker thread %p finish\n", __func__, entry->func);
 	if (initcall_debug && system_state == SYSTEM_BOOTING) {
 		rettime = ktime_get();
 		delta = ktime_sub(rettime, calltime);

@@ -629,7 +629,9 @@ static struct notifier_block notify_block = {
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
+#ifdef CONFIG_MMP2_FIQ_DEBUGGER
 	struct clk *debug_clk;
+#endif
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
@@ -642,13 +644,15 @@ static void __init olpc_xo_1_75_init(void)
 	 *  mmp2_add_uart(1);  // ttyS0: on the 20-pin jtag/debug connector
 	 */
 
-	debug_clk = clk_get_sys("pxa2xx-uart.2", NULL);
 #ifdef CONFIG_MMP2_FIQ_DEBUGGER
+	debug_clk = clk_get_sys("pxa2xx-uart.2", NULL);
 	if (mmp2_fiq_debug_init(0xd4018000, debug_clk, IRQ_MMP2_UART3,
 				 IRQ_MMP2_IPC, -1)) {
 		clk_put(debug_clk);
 		mmp2_add_uart(3);  // ttyS2: normal console/debug
 	}
+#else
+	mmp2_add_uart(3);  // ttyS2: normal console/debug
 #endif
 
 	/*	

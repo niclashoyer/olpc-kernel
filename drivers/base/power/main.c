@@ -465,7 +465,7 @@ void dpm_resume_noirq(pm_message_t state)
 		mutex_unlock(&dpm_list_mtx);
 
 		error = device_resume_noirq(dev, state);
-pr_info("error=%d\n", errror);
+pr_info("error=%d\n", error);
 		if (error)
 			pm_dev_err(dev, state, " early", error);
 

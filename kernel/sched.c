@@ -4241,6 +4241,8 @@ pick_next_task(struct rq *rq)
 	BUG(); /* the idle class will always have a runnable task */
 }
 
+extern bool olpc_xo_1_75_is_suspending;
+
 /*
  * schedule() is the main scheduler function.
  */
@@ -4313,6 +4315,8 @@ need_resched:
 		rq->nr_switches++;
 		rq->curr = next;
 		++*switch_count;
+
+if (unlikely(olpc_xo_1_75_is_suspending)) pr_err("%s: switching to task pid %u (%p) from pid %u\n", __func__, next->pid, next, prev->pid);
 
 		context_switch(rq, prev, next); /* unlocks the rq */
 		/*

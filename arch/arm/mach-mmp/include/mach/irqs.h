@@ -137,8 +137,8 @@
 #define IRQ_MMP2_HDMI			19
 #define IRQ_MMP2_SSP3			20
 #define IRQ_MMP2_SSP4			21
-#define IRQ_MMP2_USB_HS1		22
-#define IRQ_MMP2_USB_HS2		23
+// reserved #define IRQ_MMP2_USB_HS1		22
+#define IRQ_MMP2_IO_EDGE_DETECT		23
 #define IRQ_MMP2_UART3			24
 #define IRQ_MMP2_UART1			27
 #define IRQ_MMP2_UART2			28
@@ -169,9 +169,9 @@
 #define IRQ_MMP2_MMC4			54
 #define IRQ_MMP2_MIPI_HSI		55
 #define IRQ_MMP2_MSP			58
-#define IRQ_MMP2_MIPI_SLIM_DMA		59
+// reserved #define IRQ_MMP2_MIPI_SLIM_DMA		59
 #define IRQ_MMP2_PJ4_FREQ_CHG		60
-#define IRQ_MMP2_MIPI_SLIM		62
+// reserved #define IRQ_MMP2_MIPI_SLIM		62
 #define IRQ_MMP2_SM			63
 
 #define IRQ_MMP2_MUX_BASE		64

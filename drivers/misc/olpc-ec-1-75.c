@@ -9,7 +9,6 @@
  * Licensed under the GPL v2 or later.
  */
 
-
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
@@ -367,11 +366,6 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-static irqreturn_t olpc_ec_1_75_ecirq_handle(int irq, void *dev_id)
-{
-	printk(KERN_DEBUG "got ec irq\n");
-	return IRQ_HANDLED;
-}
 
 static int
 olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
@@ -589,8 +583,6 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 	gpio_direction_output(ec->gpio_ack, 0);
 	gpio_direction_output(ec->gpio_cmd, 0);
 
-	gpio_direction_input(ec->gpio_ecirq);
-
 #define APBC_SSP3_CLK_RST  (APB_VIRT_BASE + 0x015058)
 	writel(0x00000007, APBC_SSP3_CLK_RST);
 	writel(0x00000003, APBC_SSP3_CLK_RST);
@@ -682,17 +674,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ack;
 	}
 
-	ret = gpio_request(ec->gpio_ecirq, "olpc-ec-1.75 EC_IRQ");
-	if (ret < 0) {
-		ret = -EBUSY;
-		goto out_gpio_cmd;
-	}
-
-	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, IRQF_NO_SUSPEND, "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;
-		goto out_gpio_ecirq;
+		goto out_gpio_cmd;
 	}
 
 	/* set up power button input device */
@@ -713,13 +699,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_input_alloc;
 	}
 
-	ret = request_irq(gpio_to_irq(ec->gpio_ecirq), olpc_ec_1_75_ecirq_handle,
-		IRQF_TRIGGER_FALLING|IRQF_SHARED, "olpc EC irq", ec);
-	if (ret) {
-		printk(KERN_CRIT DRIVER_NAME ": error requesting EC irq\n");
-		ret = -EBUSY;
-		goto out_input_reg;
-	}
 
 	INIT_WORK(&ec->battery_status_changed_work, battery_status_changed);
 	INIT_WORK(&ec->ac_status_changed_work, ac_status_changed);
@@ -737,17 +716,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	return 0;
 
-out_input_reg:
-	input_unregister_device(ec->pwrbtn);
-
 out_input_alloc:
 	input_free_device(ec->pwrbtn);
 
 out_irq:
 	free_irq(ec->ssp_irq, ec);
-
-out_gpio_ecirq:
-	gpio_free(ec->gpio_ecirq);
 
 out_gpio_cmd:
 	gpio_free(ec->gpio_cmd);
@@ -777,9 +750,6 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 	olpc_xo_1_75_ec_cmd_handler_clear();
 
 	platform_set_drvdata(pdev, NULL);
-
-	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
-	gpio_free(ec->gpio_ecirq);
 
 	input_unregister_device(ec->pwrbtn);
 	input_free_device(ec->pwrbtn);
@@ -866,6 +836,7 @@ static void __exit olpc_ec_1_75_cleanup_module(void)
 	return platform_driver_unregister(&olpc_ec_1_75_driver);
 }
 module_exit(olpc_ec_1_75_cleanup_module);
+
 
 MODULE_AUTHOR("Lennert Buytenhek <buytenh@wantstofly.org>");
 MODULE_LICENSE("GPL");

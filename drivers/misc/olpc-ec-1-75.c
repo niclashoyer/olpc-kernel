@@ -239,6 +239,30 @@ static void olpc_ec_1_75_reset_sse(struct olpc_ec_1_75 *ec)
 	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 }
 
+static void quiesce_ec(struct olpc_ec_1_75 *ec)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&ec->cmd_state_lock, flags);
+
+	/* leave the command line in a known state */
+	gpio_set_value(ec->gpio_cmd, 0);
+
+	/* allow the EC to move on, if it was waiting on an ACK */
+	olpc_ec_1_75_strobe_ack(ec);
+
+	/*
+	 * Leaving ACK high will tell the EC not to send us anything (so we
+	 * shouldn't get new interrupts).  Any outstanding EC commands will
+	 * time out.
+	 */
+	gpio_set_value(ec->gpio_ack, 1);
+
+	/* clear the fifo by disabling/enabling SSE */
+	olpc_ec_1_75_reset_sse(ec);
+
+	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
+}
 
 static void olpc_ec_1_75_send_command(struct olpc_ec_1_75 *ec, u8 *cmd, size_t cmdlen)
 {
@@ -259,8 +283,9 @@ static void olpc_ec_1_75_send_command(struct olpc_ec_1_75 *ec, u8 *cmd, size_t c
 	if ((readl(ec->base + SSSR) & (SSSR_TFL_MASK | SSSR_TNF)) != SSSR_TNF) {
 		pr_warning(DRIVER_NAME ": transmit FIFO not empty\n");
 
-		/* clear the fifo by disabling/enabling SSE */
-		olpc_ec_1_75_reset_sse(ec);
+		ec->flummoxed = true;
+		quiesce_ec(ec);
+		return;
 	}
 
 	for (i = 0; i < cmdlen; i++)
@@ -273,7 +298,8 @@ static void olpc_ec_1_75_prime_fifo(struct olpc_ec_1_75 *ec)
 {
 	u8 nonce[] = {0,0};
 
-	olpc_ec_1_75_send_command(ec, nonce, sizeof(nonce));
+	if (!ec->flummoxed)
+		olpc_ec_1_75_send_command(ec, nonce, sizeof(nonce));
 }
 
 static void
@@ -423,31 +449,6 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 
 	/* most non-command packets get the TxFIFO refilled and an ACK.. */
 	olpc_ec_1_75_prime_fifo(ec);
-}
-
-static void quiesce_ec(struct olpc_ec_1_75 *ec)
-{
-	unsigned long flags;
-
-	spin_lock_irqsave(&ec->cmd_state_lock, flags);
-
-	/* leave the command line in a known state */
-	gpio_set_value(ec->gpio_cmd, 0);
-
-	/* allow the EC to move on, if it was waiting on an ACK */
-	olpc_ec_1_75_strobe_ack(ec);
-
-	/*
-	 * Leaving ACK high will tell the EC not to send us anything (so we
-	 * shouldn't get new interrupts).  Any outstanding EC commands will
-	 * time out.
-	 */
-	gpio_set_value(ec->gpio_ack, 1);
-
-	/* clear the fifo by disabling/enabling SSE */
-	olpc_ec_1_75_reset_sse(ec);
-
-	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 
 static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)

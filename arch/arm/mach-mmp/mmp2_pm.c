@@ -455,9 +455,19 @@ static void pm_mpmu_clk_enable(void)
 	__raw_writel(isccr2, MPMU_ISCCR2);
 }
 
+
+static unsigned long edge_irq_routing;
+
 static int mmp2_pm_enter(suspend_state_t state)
 {
         unsigned int temp;
+
+	/*
+	 * in order for wakeups to wake not only the SoC as a whole but
+	 * also the PJ4 core, we route the Edge interrupt to the PJ4.
+	 */
+	edge_irq_routing = readl(ICU_INT_CONF(IRQ_MMP2_IO_EDGE_DETECT));
+	writel(edge_irq_routing | 0x2f, ICU_INT_CONF(IRQ_MMP2_IO_EDGE_DETECT));
 
         temp = __raw_readl(ICU_INT_CONF(IRQ_MMP2_PMIC_MUX));
         if (!(temp & ICU_INT_ROUTE_PJ4_IRQ)) {
@@ -557,6 +567,8 @@ pr_err("%s: Enable audio island\n", __func__);
 	udelay(10);
 	__raw_writel(0x0712, APMU_REG(0x010c));
 	udelay(10);
+
+	writel(edge_irq_routing, ICU_INT_CONF(IRQ_MMP2_IO_EDGE_DETECT));
 pr_err("%s: Done\n", __func__);
 }
 

@@ -24,10 +24,6 @@
 #include "gc_hal_driver.h"
 #include "gc_hal_user_context.h"
 
-#ifdef ENABLE_GPU_CLOCK_BY_DRIVER
-#undef ENABLE_GPU_CLOCK_BY_DRIVER
-#endif
-
 #if (defined CONFIG_DOVE_GPU)
 #define ENABLE_GPU_CLOCK_BY_DRIVER	0
 #else
@@ -435,14 +431,14 @@ static void remove_gc_proc_file(void)
 \******************************************************************************/
 static int drv_open(struct inode *inode, struct file *filp);
 static int drv_release(struct inode *inode, struct file *filp);
-static int drv_ioctl(struct inode *inode, struct file *filp,
-                     unsigned int ioctlCode, unsigned long arg);
+static long drv_ioctl(struct file *filp, unsigned int ioctlCode,
+		      unsigned long arg);
 static int drv_mmap(struct file * filp, struct vm_area_struct * vma);
 
 struct file_operations driver_fops = {
         .open   	= drv_open,
         .release	= drv_release,
-        .ioctl  	= drv_ioctl,
+        .unlocked_ioctl = drv_ioctl,
         .mmap   	= drv_mmap,
 };
 
@@ -532,8 +528,7 @@ int drv_release(struct inode* inode, struct file* filp)
         return 0;
 }
 
-int drv_ioctl(struct inode *inode,
-              struct file *filp,
+long drv_ioctl(struct file *filp,
                unsigned int ioctlCode,
                unsigned long arg)
 {

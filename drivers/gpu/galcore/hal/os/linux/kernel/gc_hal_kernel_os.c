@@ -1246,13 +1246,13 @@ gckOS_AllocateNonPagedMemory(
 {
         gctSIZE_T		bytes;
         gctINT			numPages;
-        gctBOOL         reservepage = gcvFALSE;
         PLINUX_MDL		mdl     = gcvNULL;
         PLINUX_MDL_MAP	mdlMap  = gcvNULL;
         gctSTRING		addr    = gcvNULL;
         gceSTATUS       status  = gcvSTATUS_OK;
 
 #ifdef NO_DMA_COHERENT
+        gctBOOL         reservepage = gcvFALSE;
         struct page *	page    = gcvNULL;
         long			size    = PAGE_SIZE, order;
         gctPOINTER		vaddr   = gcvNULL;
@@ -2029,8 +2029,12 @@ gceSTATUS gckOS_GetPhysicalAddress(
                                                                                 + ((gctUINT32)Logical - (gctUINT32)mdl->addr)));
                                 }
                         } else {
+#ifdef NO_DMA_COHERENT
+#if !ALLOC_HIGHMEM
                                 *Address = (gctUINT32)virt_to_phys(mdl->kaddr)
                                            + ((gctUINT32)Logical - (gctUINT32)mdl->addr);
+#endif
+#endif /* NO_DMA_COHERENT */
                         }
                         break;
                 }
@@ -2056,9 +2060,13 @@ gceSTATUS gckOS_GetPhysicalAddress(
                                                                                 + ((gctUINT32)Logical - (gctUINT32)mdlMap->vmaAddr)));
                                 }
                         } else {
+#ifdef NO_DMA_COHERENT
+#if !ALLOC_HIGHMEM
                                 /* Return the kernel virtual pointer based on this. */
                                 *Address = (gctUINT32)virt_to_phys(mdl->kaddr)
                                            + (gctUINT32)(Logical - mdlMap->vmaAddr);
+#endif
+#endif /* NO_DMA_COHERENT */
                         }
                         break;
                 }
@@ -2275,7 +2283,7 @@ gceSTATUS gckOS_CreateMutex(
         }
 
         /* Initialize the semaphore.. Come up in unlocked state. */
-        init_MUTEX(*Mutex);
+        sema_init(*Mutex, 1);
 
         /* Return status. */
         return gcvSTATUS_OK;

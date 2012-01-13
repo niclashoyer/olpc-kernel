@@ -868,7 +868,7 @@ gckGALDEVICE_Construct(
 #endif
 
         /* initialize the thread daemon */
-        sema_init(&device->sema, 0);
+        sema_init(&device->sema, 1);
 
         device->threadInitialized = gcvFALSE;
         device->killThread = gcvFALSE;

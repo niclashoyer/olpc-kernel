@@ -76,14 +76,14 @@
 
 static inline gctINT
 GetOrder(
-	IN gctINT numPages
-	)
+        IN gctINT numPages
+)
 {
-    gctINT order = 0;
+        gctINT order = 0;
 
-	while ((1 << order) <  numPages) order++;
+        while ((1 << order) <  numPages) order++;
 
-	return order;
+        return order;
 }
 
 #endif /* __gc_hal_kernel_linux_h_ */

@@ -26,8 +26,6 @@
 
 #if (defined CONFIG_DOVE_GPU)
 #define ENABLE_GPU_CLOCK_BY_DRIVER	0
-#else
-#define ENABLE_GPU_CLOCK_BY_DRIVER	1
 #endif
 
 /* You can comment below line to use legacy driver model */
@@ -1059,7 +1057,7 @@ static struct platform_driver gpu_driver = {
         }
 };
 
-#ifndef CONFIG_DOVE_GPU
+#if !USE_PLATFORM_DRIVER
 static struct resource gpu_resources[] = {
         {
                 .name   = "gpu_irq",
@@ -1082,7 +1080,7 @@ static int __init gpu_init(void)
 {
         int ret = 0;
 
-#ifndef CONFIG_DOVE_GPU
+#if !USE_PLATFORM_DRIVER
         gpu_resources[0].start = gpu_resources[0].end = irqLine;
 
         gpu_resources[1].start = registerMemBase;
@@ -1119,7 +1117,7 @@ static int __init gpu_init(void)
                 goto out;
         }
 
-#ifndef CONFIG_DOVE_GPU
+#if !USE_PLATFORM_DRIVER
 del_dev:
         platform_device_del(gpu_device);
 put_dev:
@@ -1134,7 +1132,7 @@ out:
 static void __exit gpu_exit(void)
 {
         platform_driver_unregister(&gpu_driver);
-#ifndef CONFIG_DOVE_GPU
+#if !USE_PLATFORM_DRIVER
         platform_device_unregister(gpu_device);
 #endif
 }

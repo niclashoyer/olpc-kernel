@@ -32,701 +32,692 @@
 extern "C" {
 #endif
 
-/******************************************************************************\
-****************************** Object Declarations *****************************
-\******************************************************************************/
+        /******************************************************************************\
+        ****************************** Object Declarations *****************************
+        \******************************************************************************/
 
-typedef struct _gcoHAL *                gcoHAL;
-typedef struct _gcoOS *                 gcoOS;
-typedef struct _gco2D *                 gco2D;
-typedef struct _gcoVG *                 gcoVG;
-typedef struct _gco3D *                 gco3D;
-typedef struct _gcoSURF *               gcoSURF;
-typedef struct _gcsSURF_INFO *          gcsSURF_INFO_PTR;
-typedef struct _gcsSURF_NODE *          gcsSURF_NODE_PTR;
-typedef struct _gcsSURF_FORMAT_INFO *   gcsSURF_FORMAT_INFO_PTR;
-typedef struct _gcsPOINT *              gcsPOINT_PTR;
-typedef struct _gcsSIZE *               gcsSIZE_PTR;
-typedef struct _gcsRECT *               gcsRECT_PTR;
-typedef struct _gcsBOUNDARY *           gcsBOUNDARY_PTR;
-typedef struct _gcoDUMP *               gcoDUMP;
-typedef struct _gcoHARDWARE *           gcoHARDWARE;
+        typedef struct _gcoHAL *                gcoHAL;
+        typedef struct _gcoOS *                 gcoOS;
+        typedef struct _gco2D *                 gco2D;
+        typedef struct _gcoVG *                 gcoVG;
+        typedef struct _gco3D *                 gco3D;
+        typedef struct _gcoSURF *               gcoSURF;
+        typedef struct _gcsSURF_INFO *          gcsSURF_INFO_PTR;
+        typedef struct _gcsSURF_NODE *          gcsSURF_NODE_PTR;
+        typedef struct _gcsSURF_FORMAT_INFO *   gcsSURF_FORMAT_INFO_PTR;
+        typedef struct _gcsPOINT *              gcsPOINT_PTR;
+        typedef struct _gcsSIZE *               gcsSIZE_PTR;
+        typedef struct _gcsRECT *               gcsRECT_PTR;
+        typedef struct _gcsBOUNDARY *           gcsBOUNDARY_PTR;
+        typedef struct _gcoDUMP *               gcoDUMP;
+        typedef struct _gcoHARDWARE *           gcoHARDWARE;
 
-/******************************************************************************\
-********************************* Enumerations *********************************
-\******************************************************************************/
+        /******************************************************************************\
+        ********************************* Enumerations *********************************
+        \******************************************************************************/
 
-/* Video memory pool type. */
-typedef enum _gcePOOL
-{
-    gcvPOOL_UNKNOWN,
-    gcvPOOL_DEFAULT,
-    gcvPOOL_LOCAL,
-    gcvPOOL_LOCAL_INTERNAL,
-    gcvPOOL_LOCAL_EXTERNAL,
-    gcvPOOL_UNIFIED,
-    gcvPOOL_SYSTEM,
-    gcvPOOL_VIRTUAL,
-    gcvPOOL_USER,
-    gcvPOOL_CONTIGUOUS
-}
-gcePOOL;
+        /* Video memory pool type. */
+        typedef enum _gcePOOL {
+                gcvPOOL_UNKNOWN,
+                gcvPOOL_DEFAULT,
+                gcvPOOL_LOCAL,
+                gcvPOOL_LOCAL_INTERNAL,
+                gcvPOOL_LOCAL_EXTERNAL,
+                gcvPOOL_UNIFIED,
+                gcvPOOL_SYSTEM,
+                gcvPOOL_VIRTUAL,
+                gcvPOOL_USER,
+                gcvPOOL_CONTIGUOUS
+        }
+        gcePOOL;
 
-/* Blending functions. */
-typedef enum _gceBLEND_FUNCTION
-{
-    gcvBLEND_ZERO,
-    gcvBLEND_ONE,
-    gcvBLEND_SOURCE_COLOR,
-    gcvBLEND_INV_SOURCE_COLOR,
-    gcvBLEND_SOURCE_ALPHA,
-    gcvBLEND_INV_SOURCE_ALPHA,
-    gcvBLEND_TARGET_COLOR,
-    gcvBLEND_INV_TARGET_COLOR,
-    gcvBLEND_TARGET_ALPHA,
-    gcvBLEND_INV_TARGET_ALPHA,
-    gcvBLEND_SOURCE_ALPHA_SATURATE,
-    gcvBLEND_CONST_COLOR,
-    gcvBLEND_INV_CONST_COLOR,
-    gcvBLEND_CONST_ALPHA,
-    gcvBLEND_INV_CONST_ALPHA,
-}
-gceBLEND_FUNCTION;
+        /* Blending functions. */
+        typedef enum _gceBLEND_FUNCTION {
+                gcvBLEND_ZERO,
+                gcvBLEND_ONE,
+                gcvBLEND_SOURCE_COLOR,
+                gcvBLEND_INV_SOURCE_COLOR,
+                gcvBLEND_SOURCE_ALPHA,
+                gcvBLEND_INV_SOURCE_ALPHA,
+                gcvBLEND_TARGET_COLOR,
+                gcvBLEND_INV_TARGET_COLOR,
+                gcvBLEND_TARGET_ALPHA,
+                gcvBLEND_INV_TARGET_ALPHA,
+                gcvBLEND_SOURCE_ALPHA_SATURATE,
+                gcvBLEND_CONST_COLOR,
+                gcvBLEND_INV_CONST_COLOR,
+                gcvBLEND_CONST_ALPHA,
+                gcvBLEND_INV_CONST_ALPHA,
+        }
+        gceBLEND_FUNCTION;
 
-/* Blending modes. */
-typedef enum _gceBLEND_MODE
-{
-    gcvBLEND_ADD,
-    gcvBLEND_SUBTRACT,
-    gcvBLEND_REVERSE_SUBTRACT,
-    gcvBLEND_MIN,
-    gcvBLEND_MAX,
-}
-gceBLEND_MODE;
+        /* Blending modes. */
+        typedef enum _gceBLEND_MODE {
+                gcvBLEND_ADD,
+                gcvBLEND_SUBTRACT,
+                gcvBLEND_REVERSE_SUBTRACT,
+                gcvBLEND_MIN,
+                gcvBLEND_MAX,
+        }
+        gceBLEND_MODE;
 
-/* API flags. */
-typedef enum _gceAPI
-{
-    gcvAPI_D3D                  = 0x1,
-    gcvAPI_OPENGL               = 0x2,
-}
-gceAPI;
+        /* API flags. */
+        typedef enum _gceAPI {
+                gcvAPI_D3D                  = 0x1,
+                gcvAPI_OPENGL               = 0x2,
+        }
+        gceAPI;
 
-/* Depth modes. */
-typedef enum _gceDEPTH_MODE
-{
-    gcvDEPTH_NONE,
-    gcvDEPTH_Z,
-    gcvDEPTH_W,
-}
-gceDEPTH_MODE;
+        /* Depth modes. */
+        typedef enum _gceDEPTH_MODE {
+                gcvDEPTH_NONE,
+                gcvDEPTH_Z,
+                gcvDEPTH_W,
+        }
+        gceDEPTH_MODE;
 
-typedef enum _gceWHERE
-{
-    gcvWHERE_COMMAND,
-    gcvWHERE_RASTER,
-    gcvWHERE_PIXEL,
-}
-gceWHERE;
+        typedef enum _gceWHERE {
+                gcvWHERE_COMMAND,
+                gcvWHERE_RASTER,
+                gcvWHERE_PIXEL,
+        }
+        gceWHERE;
 
-typedef enum _gceHOW
-{
-    gcvHOW_SEMAPHORE            = 0x1,
-    gcvHOW_STALL                = 0x2,
-    gcvHOW_SEMAPHORE_STALL      = 0x3,
-}
-gceHOW;
+        typedef enum _gceHOW {
+                gcvHOW_SEMAPHORE            = 0x1,
+                gcvHOW_STALL                = 0x2,
+                gcvHOW_SEMAPHORE_STALL      = 0x3,
+        }
+        gceHOW;
 
-/******************************************************************************\
-********************************* gcoHAL Object *********************************
-\******************************************************************************/
+        /******************************************************************************\
+        ********************************* gcoHAL Object *********************************
+        \******************************************************************************/
 
-/* Construct a new gcoHAL object. */
-gceSTATUS
-gcoHAL_Construct(
-    IN gctPOINTER Context,
-    IN gcoOS Os,
-    OUT gcoHAL * Hal
-    );
-
-/* Destroy an gcoHAL object. */
-gceSTATUS
-gcoHAL_Destroy(
-    IN gcoHAL Hal
-    );
-
-/* Get pointer to gco2D object. */
-gceSTATUS
-gcoHAL_Get2DEngine(
-    IN gcoHAL Hal,
-    OUT gco2D * Engine
-    );
-
-/* Get pointer to gcoVG object. */
-gceSTATUS
-gcoHAL_GetVGEngine(
-    IN gcoHAL Hal,
-    OUT gcoVG * Engine
-    );
-
-/* Get pointer to gco3D object. */
-gceSTATUS
-gcoHAL_Get3DEngine(
-    IN gcoHAL Hal,
-    OUT gco3D * Engine
-    );
-
-/* Verify whether the specified feature is available in hardware. */
-gceSTATUS
-gcoHAL_IsFeatureAvailable(
-    IN gcoHAL Hal,
-    IN gceFEATURE Feature
-    );
-
-/* Query the identity of the hardware. */
-gceSTATUS
-gcoHAL_QueryChipIdentity(
-    IN gcoHAL Hal,
-    OUT gceCHIPMODEL* ChipModel,
-    OUT gctUINT32* ChipRevision,
-    OUT gctUINT32* ChipFeatures,
-    OUT gctUINT32* ChipMinorFeatures
-    );
-
-/* Query the amount of video memory. */
-gceSTATUS
-gcoHAL_QueryVideoMemory(
-    IN gcoHAL Hal,
-    OUT gctPHYS_ADDR * InternalAddress,
-    OUT gctSIZE_T * InternalSize,
-    OUT gctPHYS_ADDR * ExternalAddress,
-    OUT gctSIZE_T * ExternalSize,
-    OUT gctPHYS_ADDR * ContiguousAddress,
-    OUT gctSIZE_T * ContiguousSize
-    );
-
-/* Map video memory. */
-gceSTATUS
-gcoHAL_MapMemory(
-    IN gcoHAL Hal,
-    IN gctPHYS_ADDR Physical,
-    IN gctSIZE_T NumberOfBytes,
-    OUT gctPOINTER * Logical
-    );
-
-/* Unmap video memory. */
-gceSTATUS
-gcoHAL_UnmapMemory(
-    IN gcoHAL Hal,
-    IN gctPHYS_ADDR Physical,
-    IN gctSIZE_T NumberOfBytes,
-    IN gctPOINTER Logical
-    );
-
-/* Schedule an unmap of a buffer mapped through its physical address. */
-gceSTATUS
-gcoHAL_ScheduleUnmapMemory(
-    IN gcoHAL Hal,
-    IN gctPHYS_ADDR Physical,
-    IN gctSIZE_T NumberOfBytes,
-    IN gctPOINTER Logical
-    );
-
-/* Schedule an unmap of a user buffer using event mechanism. */
-gceSTATUS
-gcoHAL_ScheduleUnmapUserMemory(
-    IN gcoHAL Hal,
-    IN gctPOINTER Info,
-    IN gctSIZE_T Size,
-    IN gctUINT32 Address,
-    IN gctPOINTER Memory
-    );
-
-/* Commit the current command buffer. */
-gceSTATUS
-gcoHAL_Commit(
-    IN gcoHAL Hal,
-    IN gctBOOL Stall
-    );
-
-gceSTATUS
-gcoHAL_Commit2(
-    IN gcoHAL Hal,
-    IN gctBOOL Stall,
-    IN gctPOINTER Buffer,
-    IN gctUINT32 Size
-    );
-
-/* Query the tile capabilities. */
-gceSTATUS
-gcoHAL_QueryTiled(
-    IN gcoHAL Hal,
-    OUT gctINT32 * TileWidth2D,
-    OUT gctINT32 * TileHeight2D,
-    OUT gctINT32 * TileWidth3D,
-    OUT gctINT32 * TileHeight3D
-    );
-
-gceSTATUS
-gcoHAL_Compact(
-    IN gcoHAL Hal
-    );
-
-gceSTATUS
-gcoHAL_ProfileStart(
-    IN gcoHAL Hal
-    );
-
-gceSTATUS
-gcoHAL_ProfileEnd(
-    IN gcoHAL Hal,
-    IN gctCONST_STRING Title
-    );
-
-/* Power Management */
-gceSTATUS
-gcoHAL_SetPowerManagementState(
-    IN gcoHAL Hal,
-    IN gceCHIPPOWERSTATE State
-    );
-
-gceSTATUS
-gcoHAL_QueryPowerManagementState(
-    IN gcoHAL Hal,
-    OUT gceCHIPPOWERSTATE *State
-    );
-
-/* Set the filter type for filter blit. */
-gceSTATUS
-gcoHAL_SetFilterType(
-    IN gcoHAL Hal,
-    IN gceFILTER_TYPE FilterType
-    );
-
-gceSTATUS
-gcoHAL_GetDump(
-    IN gcoHAL Hal,
-    OUT gcoDUMP * Dump
-    );
-
-/* Call the kernel HAL layer. */
-gceSTATUS
-gcoHAL_Call(
-    IN gcoHAL Hal,
-    IN OUT gcsHAL_INTERFACE_PTR Interface
-    );
-
-/* Schedule an event. */
-gceSTATUS
-gcoHAL_ScheduleEvent(
-    IN gcoHAL Hal,
-    IN OUT gcsHAL_INTERFACE_PTR Interface
-    );
-
-/* Destroy a surface. */
-gceSTATUS
-gcoHAL_DestroySurface(
-	IN gcoHAL Hal,
-	IN gcoSURF Surface
-	);
-
-/******************************************************************************\
-********************************** gcoOS Object *********************************
-\******************************************************************************/
-
-/* Construct a new gcoOS object. */
-gceSTATUS
-gcoOS_Construct(
-    IN gctPOINTER Context,
-    OUT gcoOS * Os
-    );
-
-/* Destroy an gcoOS object. */
-gceSTATUS
-gcoOS_Destroy(
-    IN gcoOS Os
-    );
-
-/* Get the base address for the physical memory. */
-gceSTATUS
-gcoOS_GetBaseAddress(
-    IN gcoOS Os,
-    OUT gctUINT32_PTR BaseAddress
-    );
-
-/* Allocate memory from the heap. */
-gceSTATUS
-gcoOS_Allocate(
-    IN gcoOS Os,
-    IN gctSIZE_T Bytes,
-    OUT gctPOINTER * Memory
-    );
-
-/* Free allocated memory. */
-gceSTATUS
-gcoOS_Free(
-    IN gcoOS Os,
-    IN gctPOINTER Memory
-    );
-
-/* Allocate memory. */
-gceSTATUS
-gcoOS_AllocateMemory(
-    IN gcoOS Os,
-    IN gctSIZE_T Bytes,
-    OUT gctPOINTER * Memory
-    );
-
-/* Free memory. */
-gceSTATUS
-gcoOS_FreeMemory(
-    IN gcoOS Os,
-    IN gctPOINTER Memory
-    );
-
-/* Allocate contiguous memory. */
-gceSTATUS
-gcoOS_AllocateContiguous(
-    IN gcoOS Os,
-    IN gctBOOL InUserSpace,
-    IN OUT gctSIZE_T * Bytes,
-    OUT gctPHYS_ADDR * Physical,
-    OUT gctPOINTER * Logical
-    );
-
-/* Free contiguous memory. */
-gceSTATUS
-gcoOS_FreeContiguous(
-    IN gcoOS Os,
-    IN gctPHYS_ADDR Physical,
-    IN gctPOINTER Logical,
-    IN gctSIZE_T Bytes
-    );
-
-/* Map user memory. */
-gceSTATUS
-gcoOS_MapUserMemory(
-    IN gcoOS Os,
-    IN gctPOINTER Memory,
-    IN gctSIZE_T Size,
-    OUT gctPOINTER * Info,
-    OUT gctUINT32_PTR Address
-    );
-
-/* Unmap user memory. */
-gceSTATUS
-gcoOS_UnmapUserMemory(
-    IN gcoOS Os,
-    IN gctPOINTER Memory,
-    IN gctSIZE_T Size,
-    IN gctPOINTER Info,
-    IN gctUINT32 Address
-    );
-
-/* Device I/O Control call to the kernel HAL layer. */
-gceSTATUS
-gcoOS_DeviceControl(
-    IN gcoOS Os,
-    IN gctUINT32 IoControlCode,
-    IN gctPOINTER InputBuffer,
-    IN gctSIZE_T InputBufferSize,
-    IN gctPOINTER OutputBuffer,
-    IN gctSIZE_T OutputBufferSize
-    );
-
-/* Allocate non paged memory. */
-gceSTATUS gcoOS_AllocateNonPagedMemory(
-        IN gcoOS Os,
-        IN gctBOOL InUserSpace,
-        IN OUT gctSIZE_T * Bytes,
-        OUT gctPHYS_ADDR * Physical,
-        OUT gctPOINTER * Logical
+        /* Construct a new gcoHAL object. */
+        gceSTATUS
+        gcoHAL_Construct(
+                IN gctPOINTER Context,
+                IN gcoOS Os,
+                OUT gcoHAL * Hal
         );
 
-/* Free non paged memory. */
-gceSTATUS gcoOS_FreeNonPagedMemory(
-        IN gcoOS Os,
-        IN gctSIZE_T Bytes,
-        IN gctPHYS_ADDR Physical,
-        IN gctPOINTER Logical
+        /* Destroy an gcoHAL object. */
+        gceSTATUS
+        gcoHAL_Destroy(
+                IN gcoHAL Hal
         );
 
-typedef enum _gceFILE_MODE
-{
-    gcvFILE_CREATE          = 0,
-    gcvFILE_APPEND,
-    gcvFILE_READ,
-    gcvFILE_CREATETEXT,
-    gcvFILE_APPENDTEXT,
-    gcvFILE_READTEXT,
-}
-gceFILE_MODE;
+        /* Get pointer to gco2D object. */
+        gceSTATUS
+        gcoHAL_Get2DEngine(
+                IN gcoHAL Hal,
+                OUT gco2D * Engine
+        );
 
-/* Open a file. */
-gceSTATUS
-gcoOS_Open(
-    IN gcoOS Os,
-    IN gctCONST_STRING FileName,
-    IN gceFILE_MODE Mode,
-    OUT gctFILE * File
-    );
+        /* Get pointer to gcoVG object. */
+        gceSTATUS
+        gcoHAL_GetVGEngine(
+                IN gcoHAL Hal,
+                OUT gcoVG * Engine
+        );
 
-/* Close a file. */
-gceSTATUS
-gcoOS_Close(
-    IN gcoOS Os,
-    IN gctFILE File
-    );
+        /* Get pointer to gco3D object. */
+        gceSTATUS
+        gcoHAL_Get3DEngine(
+                IN gcoHAL Hal,
+                OUT gco3D * Engine
+        );
 
-/* Read data from a file. */
-gceSTATUS
-gcoOS_Read(
-    IN gcoOS Os,
-    IN gctFILE File,
-    IN gctSIZE_T ByteCount,
-    IN gctPOINTER Data,
-    OUT gctSIZE_T * ByteRead
-    );
+        /* Verify whether the specified feature is available in hardware. */
+        gceSTATUS
+        gcoHAL_IsFeatureAvailable(
+                IN gcoHAL Hal,
+                IN gceFEATURE Feature
+        );
 
-/* Write data to a file. */
-gceSTATUS
-gcoOS_Write(
-    IN gcoOS Os,
-    IN gctFILE File,
-    IN gctSIZE_T ByteCount,
-    IN gctCONST_POINTER Data
-    );
+        /* Query the identity of the hardware. */
+        gceSTATUS
+        gcoHAL_QueryChipIdentity(
+                IN gcoHAL Hal,
+                OUT gceCHIPMODEL* ChipModel,
+                OUT gctUINT32* ChipRevision,
+                OUT gctUINT32* ChipFeatures,
+                OUT gctUINT32* ChipMinorFeatures
+        );
 
-typedef enum _gceFILE_WHENCE
-{
-    gcvFILE_SEEK_SET,
-    gcvFILE_SEEK_CUR,
-    gcvFILE_SEEK_END
-}
-gceFILE_WHENCE;
+        /* Query the amount of video memory. */
+        gceSTATUS
+        gcoHAL_QueryVideoMemory(
+                IN gcoHAL Hal,
+                OUT gctPHYS_ADDR * InternalAddress,
+                OUT gctSIZE_T * InternalSize,
+                OUT gctPHYS_ADDR * ExternalAddress,
+                OUT gctSIZE_T * ExternalSize,
+                OUT gctPHYS_ADDR * ContiguousAddress,
+                OUT gctSIZE_T * ContiguousSize
+        );
 
-/* Set the current position of a file. */
-gceSTATUS
-gcoOS_Seek(
-    IN gcoOS Os,
-    IN gctFILE File,
-    IN gctUINT32 Offset,
-    IN gceFILE_WHENCE Whence
-    );
+        /* Map video memory. */
+        gceSTATUS
+        gcoHAL_MapMemory(
+                IN gcoHAL Hal,
+                IN gctPHYS_ADDR Physical,
+                IN gctSIZE_T NumberOfBytes,
+                OUT gctPOINTER * Logical
+        );
 
-/* Set the current position of a file. */
-gceSTATUS
-gcoOS_SetPos(
-    IN gcoOS Os,
-    IN gctFILE File,
-    IN gctUINT32 Position
-    );
+        /* Unmap video memory. */
+        gceSTATUS
+        gcoHAL_UnmapMemory(
+                IN gcoHAL Hal,
+                IN gctPHYS_ADDR Physical,
+                IN gctSIZE_T NumberOfBytes,
+                IN gctPOINTER Logical
+        );
 
-/* Get the current position of a file. */
-gceSTATUS
-gcoOS_GetPos(
-    IN gcoOS Os,
-    IN gctFILE File,
-    OUT gctUINT32 * Position
-    );
+        /* Schedule an unmap of a buffer mapped through its physical address. */
+        gceSTATUS
+        gcoHAL_ScheduleUnmapMemory(
+                IN gcoHAL Hal,
+                IN gctPHYS_ADDR Physical,
+                IN gctSIZE_T NumberOfBytes,
+                IN gctPOINTER Logical
+        );
 
-/* Perform a memory copy. */
-gceSTATUS
-gcoOS_MemCopy(
-    IN gctPOINTER Destination,
-    IN gctCONST_POINTER Source,
-    IN gctSIZE_T Bytes
-    );
+        /* Schedule an unmap of a user buffer using event mechanism. */
+        gceSTATUS
+        gcoHAL_ScheduleUnmapUserMemory(
+                IN gcoHAL Hal,
+                IN gctPOINTER Info,
+                IN gctSIZE_T Size,
+                IN gctUINT32 Address,
+                IN gctPOINTER Memory
+        );
 
-/* Perform a memory fill. */
-gceSTATUS
-gcoOS_MemFill(
-    IN gctPOINTER Destination,
-    IN gctUINT8 Filler,
-    IN gctSIZE_T Bytes
-    );
+        /* Commit the current command buffer. */
+        gceSTATUS
+        gcoHAL_Commit(
+                IN gcoHAL Hal,
+                IN gctBOOL Stall
+        );
 
-/* Zero memory. */
-gceSTATUS
-gcoOS_ZeroMemory(
-    IN gctPOINTER Memory,
-    IN gctSIZE_T Bytes
-    );
+        gceSTATUS
+        gcoHAL_Commit2(
+                IN gcoHAL Hal,
+                IN gctBOOL Stall,
+                IN gctPOINTER Buffer,
+                IN gctUINT32 Size
+        );
 
-/* Find the last occurance of a character inside a string. */
-gceSTATUS
-gcoOS_StrFindReverse(
-    IN gctCONST_STRING String,
-    IN gctINT8 Character,
-    OUT gctSTRING * Output
-    );
+        /* Query the tile capabilities. */
+        gceSTATUS
+        gcoHAL_QueryTiled(
+                IN gcoHAL Hal,
+                OUT gctINT32 * TileWidth2D,
+                OUT gctINT32 * TileHeight2D,
+                OUT gctINT32 * TileWidth3D,
+                OUT gctINT32 * TileHeight3D
+        );
 
-gceSTATUS
-gcoOS_StrLen(
-    IN gctCONST_STRING String,
-    OUT gctSIZE_T * Length
-    );
+        gceSTATUS
+        gcoHAL_Compact(
+                IN gcoHAL Hal
+        );
 
-gceSTATUS
-gcoOS_StrDup(
-    IN gcoOS Os,
-    IN gctCONST_STRING String,
-    OUT gctSTRING * Target
-    );
+        gceSTATUS
+        gcoHAL_ProfileStart(
+                IN gcoHAL Hal
+        );
 
-/* Copy a string. */
-gceSTATUS
-gcoOS_StrCopySafe(
-    IN gctSTRING Destination,
-    IN gctSIZE_T DestinationSize,
-    IN gctCONST_STRING Source
-    );
+        gceSTATUS
+        gcoHAL_ProfileEnd(
+                IN gcoHAL Hal,
+                IN gctCONST_STRING Title
+        );
 
-/* Append a string. */
-gceSTATUS
-gcoOS_StrCatSafe(
-    IN gctSTRING Destination,
-    IN gctSIZE_T DestinationSize,
-    IN gctCONST_STRING Source
-    );
+        /* Power Management */
+        gceSTATUS
+        gcoHAL_SetPowerManagementState(
+                IN gcoHAL Hal,
+                IN gceCHIPPOWERSTATE State
+        );
 
-/* Compare two strings. */
-gceSTATUS
-gcoOS_StrCmp(
-    IN gctCONST_STRING String1,
-    IN gctCONST_STRING String2
-    );
+        gceSTATUS
+        gcoHAL_QueryPowerManagementState(
+                IN gcoHAL Hal,
+                OUT gceCHIPPOWERSTATE *State
+        );
 
-/* Compare characters of two strings. */
-gceSTATUS
-gcoOS_StrNCmp(
-    IN gctCONST_STRING String1,
-    IN gctCONST_STRING String2,
-    IN gctSIZE_T Count
-    );
+        /* Set the filter type for filter blit. */
+        gceSTATUS
+        gcoHAL_SetFilterType(
+                IN gcoHAL Hal,
+                IN gceFILTER_TYPE FilterType
+        );
 
-/* Convert string to float. */
-gceSTATUS
-gcoOS_StrToFloat(
-    IN gctCONST_STRING String,
-    OUT gctFLOAT * Float
-    );
+        gceSTATUS
+        gcoHAL_GetDump(
+                IN gcoHAL Hal,
+                OUT gcoDUMP * Dump
+        );
 
-/* Convert string to integer. */
-gceSTATUS
-gcoOS_StrToInt(
-    IN gctCONST_STRING String,
-    OUT gctINT * Int
-    );
+        /* Call the kernel HAL layer. */
+        gceSTATUS
+        gcoHAL_Call(
+                IN gcoHAL Hal,
+                IN OUT gcsHAL_INTERFACE_PTR Interface
+        );
 
-gceSTATUS
-gcoOS_MemCmp(
-    IN gctCONST_POINTER Memory1,
-    IN gctCONST_POINTER Memory2,
-    IN gctSIZE_T Bytes
-    );
+        /* Schedule an event. */
+        gceSTATUS
+        gcoHAL_ScheduleEvent(
+                IN gcoHAL Hal,
+                IN OUT gcsHAL_INTERFACE_PTR Interface
+        );
 
-gceSTATUS
-gcoOS_PrintStrSafe(
-    OUT gctSTRING String,
-    IN gctSIZE_T StringSize,
-    IN OUT gctUINT * Offset,
-    IN gctCONST_STRING Format,
-    ...
-    );
+        /* Destroy a surface. */
+        gceSTATUS
+        gcoHAL_DestroySurface(
+                IN gcoHAL Hal,
+                IN gcoSURF Surface
+        );
 
-gceSTATUS
-gcoOS_PrintStrVSafe(
-    OUT gctSTRING String,
-    IN gctSIZE_T StringSize,
-    IN OUT gctUINT * Offset,
-    IN gctCONST_STRING Format,
-    IN gctPOINTER Arguments
-    );
+        /******************************************************************************\
+        ********************************** gcoOS Object *********************************
+        \******************************************************************************/
 
-gceSTATUS
-gcoOS_LoadLibrary(
-    IN gcoOS Os,
-    IN gctCONST_STRING Library,
-    OUT gctHANDLE * Handle
-    );
+        /* Construct a new gcoOS object. */
+        gceSTATUS
+        gcoOS_Construct(
+                IN gctPOINTER Context,
+                OUT gcoOS * Os
+        );
 
-gceSTATUS
-gcoOS_FreeLibrary(
-    IN gcoOS Os,
-    IN gctHANDLE Handle
-    );
+        /* Destroy an gcoOS object. */
+        gceSTATUS
+        gcoOS_Destroy(
+                IN gcoOS Os
+        );
 
-gceSTATUS
-gcoOS_GetProcAddress(
-    IN gcoOS Os,
-    IN gctHANDLE Handle,
-    IN gctCONST_STRING Name,
-    OUT gctPOINTER * Function
-    );
+        /* Get the base address for the physical memory. */
+        gceSTATUS
+        gcoOS_GetBaseAddress(
+                IN gcoOS Os,
+                OUT gctUINT32_PTR BaseAddress
+        );
 
-gceSTATUS
-gcoOS_Compact(
-    IN gcoOS Os
-    );
+        /* Allocate memory from the heap. */
+        gceSTATUS
+        gcoOS_Allocate(
+                IN gcoOS Os,
+                IN gctSIZE_T Bytes,
+                OUT gctPOINTER * Memory
+        );
 
-gceSTATUS
-gcoOS_ProfileStart(
-    IN gcoOS Os
-    );
+        /* Free allocated memory. */
+        gceSTATUS
+        gcoOS_Free(
+                IN gcoOS Os,
+                IN gctPOINTER Memory
+        );
 
-gceSTATUS
-gcoOS_ProfileEnd(
-    IN gcoOS Os,
-    IN gctCONST_STRING Title
-    );
+        /* Allocate memory. */
+        gceSTATUS
+        gcoOS_AllocateMemory(
+                IN gcoOS Os,
+                IN gctSIZE_T Bytes,
+                OUT gctPOINTER * Memory
+        );
 
-gceSTATUS
-gcoOS_SetProfileSetting(
-        IN gcoOS Os,
-        IN gctBOOL Enable,
-        IN gctCONST_STRING FileName
-    );
-gctINT32
-gcoOS_GetMilliTime(
-    void
-    );
+        /* Free memory. */
+        gceSTATUS
+        gcoOS_FreeMemory(
+                IN gcoOS Os,
+                IN gctPOINTER Memory
+        );
 
-char* gcoOS_GetProgramName(char* buf, int size);
+        /* Allocate contiguous memory. */
+        gceSTATUS
+        gcoOS_AllocateContiguous(
+                IN gcoOS Os,
+                IN gctBOOL InUserSpace,
+                IN OUT gctSIZE_T * Bytes,
+                OUT gctPHYS_ADDR * Physical,
+                OUT gctPOINTER * Logical
+        );
+
+        /* Free contiguous memory. */
+        gceSTATUS
+        gcoOS_FreeContiguous(
+                IN gcoOS Os,
+                IN gctPHYS_ADDR Physical,
+                IN gctPOINTER Logical,
+                IN gctSIZE_T Bytes
+        );
+
+        /* Map user memory. */
+        gceSTATUS
+        gcoOS_MapUserMemory(
+                IN gcoOS Os,
+                IN gctPOINTER Memory,
+                IN gctSIZE_T Size,
+                OUT gctPOINTER * Info,
+                OUT gctUINT32_PTR Address
+        );
+
+        /* Unmap user memory. */
+        gceSTATUS
+        gcoOS_UnmapUserMemory(
+                IN gcoOS Os,
+                IN gctPOINTER Memory,
+                IN gctSIZE_T Size,
+                IN gctPOINTER Info,
+                IN gctUINT32 Address
+        );
+
+        /* Device I/O Control call to the kernel HAL layer. */
+        gceSTATUS
+        gcoOS_DeviceControl(
+                IN gcoOS Os,
+                IN gctUINT32 IoControlCode,
+                IN gctPOINTER InputBuffer,
+                IN gctSIZE_T InputBufferSize,
+                IN gctPOINTER OutputBuffer,
+                IN gctSIZE_T OutputBufferSize
+        );
+
+        /* Allocate non paged memory. */
+        gceSTATUS gcoOS_AllocateNonPagedMemory(
+                IN gcoOS Os,
+                IN gctBOOL InUserSpace,
+                IN OUT gctSIZE_T * Bytes,
+                OUT gctPHYS_ADDR * Physical,
+                OUT gctPOINTER * Logical
+        );
+
+        /* Free non paged memory. */
+        gceSTATUS gcoOS_FreeNonPagedMemory(
+                IN gcoOS Os,
+                IN gctSIZE_T Bytes,
+                IN gctPHYS_ADDR Physical,
+                IN gctPOINTER Logical
+        );
+
+        typedef enum _gceFILE_MODE {
+                gcvFILE_CREATE          = 0,
+                gcvFILE_APPEND,
+                gcvFILE_READ,
+                gcvFILE_CREATETEXT,
+                gcvFILE_APPENDTEXT,
+                gcvFILE_READTEXT,
+        }
+        gceFILE_MODE;
+
+        /* Open a file. */
+        gceSTATUS
+        gcoOS_Open(
+                IN gcoOS Os,
+                IN gctCONST_STRING FileName,
+                IN gceFILE_MODE Mode,
+                OUT gctFILE * File
+        );
+
+        /* Close a file. */
+        gceSTATUS
+        gcoOS_Close(
+                IN gcoOS Os,
+                IN gctFILE File
+        );
+
+        /* Read data from a file. */
+        gceSTATUS
+        gcoOS_Read(
+                IN gcoOS Os,
+                IN gctFILE File,
+                IN gctSIZE_T ByteCount,
+                IN gctPOINTER Data,
+                OUT gctSIZE_T * ByteRead
+        );
+
+        /* Write data to a file. */
+        gceSTATUS
+        gcoOS_Write(
+                IN gcoOS Os,
+                IN gctFILE File,
+                IN gctSIZE_T ByteCount,
+                IN gctCONST_POINTER Data
+        );
+
+        typedef enum _gceFILE_WHENCE {
+                gcvFILE_SEEK_SET,
+                gcvFILE_SEEK_CUR,
+                gcvFILE_SEEK_END
+        }
+        gceFILE_WHENCE;
+
+        /* Set the current position of a file. */
+        gceSTATUS
+        gcoOS_Seek(
+                IN gcoOS Os,
+                IN gctFILE File,
+                IN gctUINT32 Offset,
+                IN gceFILE_WHENCE Whence
+        );
+
+        /* Set the current position of a file. */
+        gceSTATUS
+        gcoOS_SetPos(
+                IN gcoOS Os,
+                IN gctFILE File,
+                IN gctUINT32 Position
+        );
+
+        /* Get the current position of a file. */
+        gceSTATUS
+        gcoOS_GetPos(
+                IN gcoOS Os,
+                IN gctFILE File,
+                OUT gctUINT32 * Position
+        );
+
+        /* Perform a memory copy. */
+        gceSTATUS
+        gcoOS_MemCopy(
+                IN gctPOINTER Destination,
+                IN gctCONST_POINTER Source,
+                IN gctSIZE_T Bytes
+        );
+
+        /* Perform a memory fill. */
+        gceSTATUS
+        gcoOS_MemFill(
+                IN gctPOINTER Destination,
+                IN gctUINT8 Filler,
+                IN gctSIZE_T Bytes
+        );
+
+        /* Zero memory. */
+        gceSTATUS
+        gcoOS_ZeroMemory(
+                IN gctPOINTER Memory,
+                IN gctSIZE_T Bytes
+        );
+
+        /* Find the last occurance of a character inside a string. */
+        gceSTATUS
+        gcoOS_StrFindReverse(
+                IN gctCONST_STRING String,
+                IN gctINT8 Character,
+                OUT gctSTRING * Output
+        );
+
+        gceSTATUS
+        gcoOS_StrLen(
+                IN gctCONST_STRING String,
+                OUT gctSIZE_T * Length
+        );
+
+        gceSTATUS
+        gcoOS_StrDup(
+                IN gcoOS Os,
+                IN gctCONST_STRING String,
+                OUT gctSTRING * Target
+        );
+
+        /* Copy a string. */
+        gceSTATUS
+        gcoOS_StrCopySafe(
+                IN gctSTRING Destination,
+                IN gctSIZE_T DestinationSize,
+                IN gctCONST_STRING Source
+        );
+
+        /* Append a string. */
+        gceSTATUS
+        gcoOS_StrCatSafe(
+                IN gctSTRING Destination,
+                IN gctSIZE_T DestinationSize,
+                IN gctCONST_STRING Source
+        );
+
+        /* Compare two strings. */
+        gceSTATUS
+        gcoOS_StrCmp(
+                IN gctCONST_STRING String1,
+                IN gctCONST_STRING String2
+        );
+
+        /* Compare characters of two strings. */
+        gceSTATUS
+        gcoOS_StrNCmp(
+                IN gctCONST_STRING String1,
+                IN gctCONST_STRING String2,
+                IN gctSIZE_T Count
+        );
+
+        /* Convert string to float. */
+        gceSTATUS
+        gcoOS_StrToFloat(
+                IN gctCONST_STRING String,
+                OUT gctFLOAT * Float
+        );
+
+        /* Convert string to integer. */
+        gceSTATUS
+        gcoOS_StrToInt(
+                IN gctCONST_STRING String,
+                OUT gctINT * Int
+        );
+
+        gceSTATUS
+        gcoOS_MemCmp(
+                IN gctCONST_POINTER Memory1,
+                IN gctCONST_POINTER Memory2,
+                IN gctSIZE_T Bytes
+        );
+
+        gceSTATUS
+        gcoOS_PrintStrSafe(
+                OUT gctSTRING String,
+                IN gctSIZE_T StringSize,
+                IN OUT gctUINT * Offset,
+                IN gctCONST_STRING Format,
+                ...
+        );
+
+        gceSTATUS
+        gcoOS_PrintStrVSafe(
+                OUT gctSTRING String,
+                IN gctSIZE_T StringSize,
+                IN OUT gctUINT * Offset,
+                IN gctCONST_STRING Format,
+                IN gctPOINTER Arguments
+        );
+
+        gceSTATUS
+        gcoOS_LoadLibrary(
+                IN gcoOS Os,
+                IN gctCONST_STRING Library,
+                OUT gctHANDLE * Handle
+        );
+
+        gceSTATUS
+        gcoOS_FreeLibrary(
+                IN gcoOS Os,
+                IN gctHANDLE Handle
+        );
+
+        gceSTATUS
+        gcoOS_GetProcAddress(
+                IN gcoOS Os,
+                IN gctHANDLE Handle,
+                IN gctCONST_STRING Name,
+                OUT gctPOINTER * Function
+        );
+
+        gceSTATUS
+        gcoOS_Compact(
+                IN gcoOS Os
+        );
+
+        gceSTATUS
+        gcoOS_ProfileStart(
+                IN gcoOS Os
+        );
+
+        gceSTATUS
+        gcoOS_ProfileEnd(
+                IN gcoOS Os,
+                IN gctCONST_STRING Title
+        );
+
+        gceSTATUS
+        gcoOS_SetProfileSetting(
+                IN gcoOS Os,
+                IN gctBOOL Enable,
+                IN gctCONST_STRING FileName
+        );
+        gctINT32
+        gcoOS_GetMilliTime(
+                void
+        );
+
+        char* gcoOS_GetProgramName(char* buf, int size);
 
 #if MRVL_BENCH
 
-/*
-** Check point for timer.
-** To add new profiling point, modify below two members:
-gceSTATUS
-gcoOS_SetProfileSetting(
-        IN gcoOS Os,
-        IN gctBOOL Enable,
-        IN gctCONST_STRING FileName
-        );
+        /*
+        ** Check point for timer.
+        ** To add new profiling point, modify below two members:
+        gceSTATUS
+        gcoOS_SetProfileSetting(
+                IN gcoOS Os,
+                IN gctBOOL Enable,
+                IN gctCONST_STRING FileName
+                );
 
-*/
-typedef enum _apiBenchIndex  {
-	APIBENCH_INDEX_FRAME,
-    APIBENCH_INDEX_DRAWARRAY,
-	APIBENCH_INDEX_DRAWELEMENTS,
-	APIBENCH_INDEX_BUILDSTREAM,
-	APIBENCH_INDEX_INDEXBUFFER,
-	APIBENCH_INDEX_DRAWARRAY_UPDATESTATE,
-	APIBENCH_INDEX_DRAWARRAY_UPDATESTATE1,
-    APIBENCH_INDEX_UPDATESTATE,
-    APIBENCH_INDEX_UPDATESTATE1,
-	APIBENCH_INDEX_SWAPBUFFERS,
-	APIBENCH_INDEX_DRAWIMAGE,
-	APIBENCH_INDEX_SWTEXTUREUPLOAD,
-	APIBENCH_INDEX_DIRECTTEXTURE,
-	APIBENCH_INDEX_GLEGLIMAGETEXTURE,
-	APIBENCH_INDEX_DRAWTEX,
-	APIBENCH_INDEX_BUFFERDATA,
-	APIBENCH_INDEX_BUFFERSUBDATA,
-	APIBENCH_INDEX_MAX
-}apiBenchIndex;
+        */
+        typedef enum _apiBenchIndex  {
+                APIBENCH_INDEX_FRAME,
+                APIBENCH_INDEX_DRAWARRAY,
+                APIBENCH_INDEX_DRAWELEMENTS,
+                APIBENCH_INDEX_BUILDSTREAM,
+                APIBENCH_INDEX_INDEXBUFFER,
+                APIBENCH_INDEX_DRAWARRAY_UPDATESTATE,
+                APIBENCH_INDEX_DRAWARRAY_UPDATESTATE1,
+                APIBENCH_INDEX_UPDATESTATE,
+                APIBENCH_INDEX_UPDATESTATE1,
+                APIBENCH_INDEX_SWAPBUFFERS,
+                APIBENCH_INDEX_DRAWIMAGE,
+                APIBENCH_INDEX_SWTEXTUREUPLOAD,
+                APIBENCH_INDEX_DIRECTTEXTURE,
+                APIBENCH_INDEX_GLEGLIMAGETEXTURE,
+                APIBENCH_INDEX_DRAWTEX,
+                APIBENCH_INDEX_BUFFERDATA,
+                APIBENCH_INDEX_BUFFERSUBDATA,
+                APIBENCH_INDEX_MAX
+        } apiBenchIndex;
 
 #define APIBENCHNAME { 	\
 	"Frame",			\
@@ -748,16 +739,16 @@ typedef enum _apiBenchIndex  {
 	"glBufferSubData",  \
 }
 
-/*
-** Check point for state update
-**
-*/
-typedef enum _apiBenchStateIndex {
-	APIBENCH_STATE_INDEX_FRAME,
-	APIBENCH_STATE_INDEX_TEXTURE,
-	APIBENCH_STATE_INDEX_SHADER,
-	APIBENCH_STATE_INDEX_MAX
-}apiBenchStateIndex;
+        /*
+        ** Check point for state update
+        **
+        */
+        typedef enum _apiBenchStateIndex {
+                APIBENCH_STATE_INDEX_FRAME,
+                APIBENCH_STATE_INDEX_TEXTURE,
+                APIBENCH_STATE_INDEX_SHADER,
+                APIBENCH_STATE_INDEX_MAX
+        } apiBenchStateIndex;
 
 #define APIBENCHSTATENAME {	\
 	"Frame",				\
@@ -765,1006 +756,987 @@ typedef enum _apiBenchStateIndex {
 	"Shader",				\
 }
 
- /*  Timer structure to store the profile result */
-typedef struct _gcoTIMER
-{
-	gctUINT32				start;
-	gctUINT32				end;
-	gctUINT32				totalTime;
-	gctUINT32				count;
-}gcoTIMER;
+        /*  Timer structure to store the profile result */
+        typedef struct _gcoTIMER {
+                gctUINT32				start;
+                gctUINT32				end;
+                gctUINT32				totalTime;
+                gctUINT32				count;
+        } gcoTIMER;
 
- /*  global structure for api bench */
-typedef struct _gcoAPIBENCH
-{
-	/* frame count */
-	gctUINT32			frameCount;
+        /*  global structure for api bench */
+        typedef struct _gcoAPIBENCH {
+                /* frame count */
+                gctUINT32			frameCount;
 
-	/* timer object for bench mark */
-	gcoTIMER			timer[APIBENCH_INDEX_MAX];
+                /* timer object for bench mark */
+                gcoTIMER			timer[APIBENCH_INDEX_MAX];
 
-	/* total sent command size */
-	gctUINT32			commandSize;
+                /* total sent command size */
+                gctUINT32			commandSize;
 
-	/* commit times */
-	gctUINT32			commitNumber;
+                /* commit times */
+                gctUINT32			commitNumber;
 
-	/* profile the state update, use same structure of timer */
-	gcoTIMER			stateCounter[APIBENCH_STATE_INDEX_MAX];
+                /* profile the state update, use same structure of timer */
+                gcoTIMER			stateCounter[APIBENCH_STATE_INDEX_MAX];
 
-}gcoAPIBENCH;
+        } gcoAPIBENCH;
 
- /*  Frame count to print */
+        /*  Frame count to print */
 #define PROFILE_DRIVER_FRAME_PRINT		10
 
 
-void gcoDUMP_APIBenchStart(
-	IN gcoHAL Hal,
-	IN gctUINT32 timerIndex
-	);
+        void gcoDUMP_APIBenchStart(
+                IN gcoHAL Hal,
+                IN gctUINT32 timerIndex
+        );
 
-void gcoDUMP_APIBenchEnd(
-	IN gcoHAL Hal,
-	IN gctUINT32 timerIndex
-	);
+        void gcoDUMP_APIBenchEnd(
+                IN gcoHAL Hal,
+                IN gctUINT32 timerIndex
+        );
 
-void gcoDUMP_APIBenchPrint(
-	IN gcoHAL Hal
-	);
+        void gcoDUMP_APIBenchPrint(
+                IN gcoHAL Hal
+        );
 
-void gcoDUMP_APIBenchInit(
-	IN gcoHAL Hal
-	);
+        void gcoDUMP_APIBenchInit(
+                IN gcoHAL Hal
+        );
 
-void gcoDUMP_APIBenchFrame(
-	IN gcoHAL Hal
-	);
+        void gcoDUMP_APIBenchFrame(
+                IN gcoHAL Hal
+        );
 
-void gcoDUMP_APIBenchCommand(
-	IN gcoHAL Hal,
-	IN gctUINT32 size
-	);
+        void gcoDUMP_APIBenchCommand(
+                IN gcoHAL Hal,
+                IN gctUINT32 size
+        );
 
-void gcoDUMP_APIBenchCommit(
-	IN gcoHAL Hal
-	);
+        void gcoDUMP_APIBenchCommit(
+                IN gcoHAL Hal
+        );
 
-void gcoDUMP_APIBenchStateEnd(
-	IN gcoHAL Hal,
-	IN gctUINT32 stateIndex
-	);
+        void gcoDUMP_APIBenchStateEnd(
+                IN gcoHAL Hal,
+                IN gctUINT32 stateIndex
+        );
 
-void gcoDUMP_APIBenchStateStart(
-	IN gcoHAL Hal,
-	IN gctUINT32 stateIndex
-	);
+        void gcoDUMP_APIBenchStateStart(
+                IN gcoHAL Hal,
+                IN gctUINT32 stateIndex
+        );
 
 #else
 
 
 #endif
 
-/* Query the video memory. */
-gceSTATUS
-gcoOS_QueryVideoMemory(
-    IN gcoOS Os,
-    OUT gctPHYS_ADDR * InternalAddress,
-    OUT gctSIZE_T * InternalSize,
-    OUT gctPHYS_ADDR * ExternalAddress,
-    OUT gctSIZE_T * ExternalSize,
-    OUT gctPHYS_ADDR * ContiguousAddress,
-    OUT gctSIZE_T * ContiguousSize
-    );
+        /* Query the video memory. */
+        gceSTATUS
+        gcoOS_QueryVideoMemory(
+                IN gcoOS Os,
+                OUT gctPHYS_ADDR * InternalAddress,
+                OUT gctSIZE_T * InternalSize,
+                OUT gctPHYS_ADDR * ExternalAddress,
+                OUT gctSIZE_T * ExternalSize,
+                OUT gctPHYS_ADDR * ContiguousAddress,
+                OUT gctSIZE_T * ContiguousSize
+        );
 
-/*----------------------------------------------------------------------------*/
-/*----- Atoms ----------------------------------------------------------------*/
+        /*----------------------------------------------------------------------------*/
+        /*----- Atoms ----------------------------------------------------------------*/
 
-typedef struct gcsATOM * gcsATOM_PTR;
+        typedef struct gcsATOM * gcsATOM_PTR;
 
-/* Construct an atom. */
-gceSTATUS
-gcoOS_AtomConstruct(
-    IN gcoOS Os,
-    OUT gcsATOM_PTR * Atom
-    );
+        /* Construct an atom. */
+        gceSTATUS
+        gcoOS_AtomConstruct(
+                IN gcoOS Os,
+                OUT gcsATOM_PTR * Atom
+        );
 
-/* Destroy an atom. */
-gceSTATUS
-gcoOS_AtomDestroy(
-    IN gcoOS Os,
-    IN gcsATOM_PTR Atom
-    );
+        /* Destroy an atom. */
+        gceSTATUS
+        gcoOS_AtomDestroy(
+                IN gcoOS Os,
+                IN gcsATOM_PTR Atom
+        );
 
-/* Increment an atom. */
-gceSTATUS
-gcoOS_AtomIncrement(
-    IN gcoOS Os,
-    IN gcsATOM_PTR Atom,
-    OUT gctINT32_PTR OldValue
-    );
+        /* Increment an atom. */
+        gceSTATUS
+        gcoOS_AtomIncrement(
+                IN gcoOS Os,
+                IN gcsATOM_PTR Atom,
+                OUT gctINT32_PTR OldValue
+        );
 
-/* Decrement an atom. */
-gceSTATUS
-gcoOS_AtomDecrement(
-    IN gcoOS Os,
-    IN gcsATOM_PTR Atom,
-    OUT gctINT32_PTR OldValue
-    );
+        /* Decrement an atom. */
+        gceSTATUS
+        gcoOS_AtomDecrement(
+                IN gcoOS Os,
+                IN gcsATOM_PTR Atom,
+                OUT gctINT32_PTR OldValue
+        );
 
-gctHANDLE
-gcoOS_GetCurrentProcessID(
-    void
-    );
+        gctHANDLE
+        gcoOS_GetCurrentProcessID(
+                void
+        );
 
-/*----------------------------------------------------------------------------*/
-/*----- Time -----------------------------------------------------------------*/
+        /*----------------------------------------------------------------------------*/
+        /*----- Time -----------------------------------------------------------------*/
 
-/* Get the number of milliseconds since the system started. */
-gctUINT32
-gcoOS_GetTicks(
-    void
-    );
+        /* Get the number of milliseconds since the system started. */
+        gctUINT32
+        gcoOS_GetTicks(
+                void
+        );
 
-/* Get time in microseconds. */
-gceSTATUS
-gcoOS_GetTime(
-    gctUINT64_PTR Time
-    );
+        /* Get time in microseconds. */
+        gceSTATUS
+        gcoOS_GetTime(
+                gctUINT64_PTR Time
+        );
 
-/* Get CPU usage in microseconds. */
-gceSTATUS
-gcoOS_GetCPUTime(
-    gctUINT64_PTR CPUTime
-    );
+        /* Get CPU usage in microseconds. */
+        gceSTATUS
+        gcoOS_GetCPUTime(
+                gctUINT64_PTR CPUTime
+        );
 
-/* Get memory usage. */
-gceSTATUS
-gcoOS_GetMemoryUsage(
-    gctUINT32_PTR MaxRSS,
-    gctUINT32_PTR IxRSS,
-    gctUINT32_PTR IdRSS,
-    gctUINT32_PTR IsRSS
-    );
+        /* Get memory usage. */
+        gceSTATUS
+        gcoOS_GetMemoryUsage(
+                gctUINT32_PTR MaxRSS,
+                gctUINT32_PTR IxRSS,
+                gctUINT32_PTR IdRSS,
+                gctUINT32_PTR IsRSS
+        );
 
-/* Delay a number of microseconds. */
-gceSTATUS
-gcoOS_Delay(
-    IN gcoOS Os,
-    IN gctUINT32 Delay
-    );
+        /* Delay a number of microseconds. */
+        gceSTATUS
+        gcoOS_Delay(
+                IN gcoOS Os,
+                IN gctUINT32 Delay
+        );
 
-/*----------------------------------------------------------------------------*/
-/*----- Mutexes --------------------------------------------------------------*/
+        /*----------------------------------------------------------------------------*/
+        /*----- Mutexes --------------------------------------------------------------*/
 
-/* Create a new mutex. */
-gceSTATUS
-gcoOS_CreateMutex(
-    IN gcoOS Os,
-    OUT gctPOINTER * Mutex
-    );
+        /* Create a new mutex. */
+        gceSTATUS
+        gcoOS_CreateMutex(
+                IN gcoOS Os,
+                OUT gctPOINTER * Mutex
+        );
 
-/* Delete a mutex. */
-gceSTATUS
-gcoOS_DeleteMutex(
-    IN gcoOS Os,
-    IN gctPOINTER Mutex
-    );
+        /* Delete a mutex. */
+        gceSTATUS
+        gcoOS_DeleteMutex(
+                IN gcoOS Os,
+                IN gctPOINTER Mutex
+        );
 
-/* Acquire a mutex. */
-gceSTATUS
-gcoOS_AcquireMutex(
-    IN gcoOS Os,
-    IN gctPOINTER Mutex,
-    IN gctUINT32 Timeout
-    );
+        /* Acquire a mutex. */
+        gceSTATUS
+        gcoOS_AcquireMutex(
+                IN gcoOS Os,
+                IN gctPOINTER Mutex,
+                IN gctUINT32 Timeout
+        );
 
-/* Release a mutex. */
-gceSTATUS
-gcoOS_ReleaseMutex(
-    IN gcoOS Os,
-    IN gctPOINTER Mutex
-    );
+        /* Release a mutex. */
+        gceSTATUS
+        gcoOS_ReleaseMutex(
+                IN gcoOS Os,
+                IN gctPOINTER Mutex
+        );
 
-/*----------------------------------------------------------------------------*/
-/*----- Signals --------------------------------------------------------------*/
+        /*----------------------------------------------------------------------------*/
+        /*----- Signals --------------------------------------------------------------*/
 
-/* Create a signal. */
-gceSTATUS
-gcoOS_CreateSignal(
-    IN gcoOS Os,
-    IN gctBOOL ManualReset,
-    OUT gctSIGNAL * Signal
-    );
+        /* Create a signal. */
+        gceSTATUS
+        gcoOS_CreateSignal(
+                IN gcoOS Os,
+                IN gctBOOL ManualReset,
+                OUT gctSIGNAL * Signal
+        );
 
-/* Destroy a signal. */
-gceSTATUS
-gcoOS_DestroySignal(
-    IN gcoOS Os,
-    IN gctSIGNAL Signal
-    );
+        /* Destroy a signal. */
+        gceSTATUS
+        gcoOS_DestroySignal(
+                IN gcoOS Os,
+                IN gctSIGNAL Signal
+        );
 
-/* Signal a signal. */
-gceSTATUS
-gcoOS_Signal(
-    IN gcoOS Os,
-    IN gctSIGNAL Signal,
-    IN gctBOOL State
-    );
+        /* Signal a signal. */
+        gceSTATUS
+        gcoOS_Signal(
+                IN gcoOS Os,
+                IN gctSIGNAL Signal,
+                IN gctBOOL State
+        );
 
-/* Wait for a signal. */
-gceSTATUS
-gcoOS_WaitSignal(
-    IN gcoOS Os,
-    IN gctSIGNAL Signal,
-    IN gctUINT32 Wait
-    );
+        /* Wait for a signal. */
+        gceSTATUS
+        gcoOS_WaitSignal(
+                IN gcoOS Os,
+                IN gctSIGNAL Signal,
+                IN gctUINT32 Wait
+        );
 
-/* Write a register. */
-gceSTATUS
-gcoOS_WriteRegister(
-    IN gcoOS Os,
-    IN gctUINT32 Address,
-    IN gctUINT32 Data
-    );
+        /* Write a register. */
+        gceSTATUS
+        gcoOS_WriteRegister(
+                IN gcoOS Os,
+                IN gctUINT32 Address,
+                IN gctUINT32 Data
+        );
 
-/* Read a register. */
-gceSTATUS
-gcoOS_ReadRegister(
-    IN gcoOS Os,
-    IN gctUINT32 Address,
-    OUT gctUINT32 * Data
-    );
+        /* Read a register. */
+        gceSTATUS
+        gcoOS_ReadRegister(
+                IN gcoOS Os,
+                IN gctUINT32 Address,
+                OUT gctUINT32 * Data
+        );
 
-gceSTATUS
-gcoOS_CacheFlush(
-    IN gcoOS Os,
-    IN gctPOINTER Logical,
-    IN gctSIZE_T Bytes
-    );
+        gceSTATUS
+        gcoOS_CacheFlush(
+                IN gcoOS Os,
+                IN gctPOINTER Logical,
+                IN gctSIZE_T Bytes
+        );
 
-gceSTATUS
-gcoOS_CacheInvalidate(
-    IN gcoOS Os,
-    IN gctPOINTER Logical,
-    IN gctSIZE_T Bytes
-    );
+        gceSTATUS
+        gcoOS_CacheInvalidate(
+                IN gcoOS Os,
+                IN gctPOINTER Logical,
+                IN gctSIZE_T Bytes
+        );
 
-/*******************************************************************************
-**  gcoMATH object
-*/
+        /*******************************************************************************
+        **  gcoMATH object
+        */
 
 #define gcdPI                   3.14159265358979323846f
 
-gctUINT32
-gcoMATH_Log2in5dot5(
-    IN gctINT X
-    );
-
-gctFLOAT
-gcoMATH_Sine(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Cosine(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Floor(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Ceiling(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_SquareRoot(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Log2(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Power(
-    IN gctFLOAT X,
-    IN gctFLOAT Y
-    );
-
-gctFLOAT
-gcoMATH_Modulo(
-    IN gctFLOAT X,
-    IN gctFLOAT Y
-    );
-
-gctFLOAT
-gcoMATH_Exp(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Absolute(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_ArcCosine(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Tangent(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_UInt2Float(
-    IN gctUINT X
-    );
-
-gctUINT
-gcoMATH_Float2UInt(
-    IN gctFLOAT X
-    );
-
-gctFLOAT
-gcoMATH_Multiply(
-    IN gctFLOAT X,
-    IN gctFLOAT Y
-    );
-
-/******************************************************************************\
-**************************** Coordinate Structures *****************************
-\******************************************************************************/
-
-typedef struct _gcsPOINT
-{
-    gctINT32                    x;
-    gctINT32                    y;
-}
-gcsPOINT;
-
-typedef struct _gcsSIZE
-{
-    gctINT32                    width;
-    gctINT32                    height;
-}
-gcsSIZE;
-
-typedef struct _gcsRECT
-{
-    gctINT32                    left;
-    gctINT32                    top;
-    gctINT32                    right;
-    gctINT32                    bottom;
-}
-gcsRECT;
-
-
-/******************************************************************************\
-********************************* gcoSURF Object ********************************
-\******************************************************************************/
-
-/*----------------------------------------------------------------------------*/
-/*------------------------------- gcoSURF Common ------------------------------*/
-
-/* Color format classes. */
-typedef enum _gceFORMAT_CLASS
-{
-    gcvFORMAT_CLASS_RGBA        = 4500,
-    gcvFORMAT_CLASS_YUV,
-    gcvFORMAT_CLASS_INDEX,
-    gcvFORMAT_CLASS_LUMINANCE,
-    gcvFORMAT_CLASS_BUMP,
-    gcvFORMAT_CLASS_DEPTH,
-}
-gceFORMAT_CLASS;
-
-/* Special enums for width field in gcsFORMAT_COMPONENT. */
-typedef enum _gceCOMPONENT_CONTROL
-{
-    gcvCOMPONENT_NOTPRESENT     = 0x00,
-    gcvCOMPONENT_DONTCARE       = 0x80,
-    gcvCOMPONENT_WIDTHMASK      = 0x7F,
-    gcvCOMPONENT_ODD            = 0x80
-}
-gceCOMPONENT_CONTROL;
-
-/* Color format component parameters. */
-typedef struct _gcsFORMAT_COMPONENT
-{
-    gctUINT8                    start;
-    gctUINT8                    width;
-}
-gcsFORMAT_COMPONENT;
-
-/* RGBA color format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_RGBA
-{
-    gcsFORMAT_COMPONENT         alpha;
-    gcsFORMAT_COMPONENT         red;
-    gcsFORMAT_COMPONENT         green;
-    gcsFORMAT_COMPONENT         blue;
-}
-gcsFORMAT_CLASS_TYPE_RGBA;
-
-/* YUV color format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_YUV
-{
-    gcsFORMAT_COMPONENT         y;
-    gcsFORMAT_COMPONENT         u;
-    gcsFORMAT_COMPONENT         v;
-}
-gcsFORMAT_CLASS_TYPE_YUV;
-
-/* Index color format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_INDEX
-{
-    gcsFORMAT_COMPONENT         value;
-}
-gcsFORMAT_CLASS_TYPE_INDEX;
-
-/* Luminance color format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_LUMINANCE
-{
-    gcsFORMAT_COMPONENT         alpha;
-    gcsFORMAT_COMPONENT         value;
-}
-gcsFORMAT_CLASS_TYPE_LUMINANCE;
-
-/* Bump map color format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_BUMP
-{
-    gcsFORMAT_COMPONENT         alpha;
-    gcsFORMAT_COMPONENT         l;
-    gcsFORMAT_COMPONENT         v;
-    gcsFORMAT_COMPONENT         u;
-    gcsFORMAT_COMPONENT         q;
-    gcsFORMAT_COMPONENT         w;
-}
-gcsFORMAT_CLASS_TYPE_BUMP;
-
-/* Depth and stencil format class. */
-typedef struct _gcsFORMAT_CLASS_TYPE_DEPTH
-{
-    gcsFORMAT_COMPONENT         depth;
-    gcsFORMAT_COMPONENT         stencil;
-}
-gcsFORMAT_CLASS_TYPE_DEPTH;
-
-/* Format parameters. */
-typedef struct _gcsSURF_FORMAT_INFO
-{
-    /* Format code and class. */
-    gceSURF_FORMAT              format;
-    gceFORMAT_CLASS             fmtClass;
-
-    /* The size of one pixel in bits. */
-    gctUINT8                    bitsPerPixel;
-
-    /* Component swizzle. */
-    gceSURF_SWIZZLE             swizzle;
-
-    /* Some formats have two neighbour pixels interleaved together. */
-    /* To describe such format, set the flag to 1 and add another   */
-    /* like this one describing the odd pixel format.               */
-    gctUINT8                    interleaved;
-
-    /* Format components. */
-    union
-    {
-        gcsFORMAT_CLASS_TYPE_BUMP       bump;
-        gcsFORMAT_CLASS_TYPE_RGBA       rgba;
-        gcsFORMAT_CLASS_TYPE_YUV        yuv;
-        gcsFORMAT_CLASS_TYPE_LUMINANCE  lum;
-        gcsFORMAT_CLASS_TYPE_INDEX      index;
-        gcsFORMAT_CLASS_TYPE_DEPTH      depth;
-    } u;
-}
-gcsSURF_FORMAT_INFO;
-
-/* Frame buffer information. */
-typedef struct _gcsSURF_FRAMEBUFFER
-{
-    gctPOINTER                  logical;
-    gctUINT                     width, height;
-    gctINT                      stride;
-    gceSURF_FORMAT              format;
-}
-gcsSURF_FRAMEBUFFER;
-
-/* Generic pixel component descriptors. */
-extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_XXX8;
-extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_XX8X;
-extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_X8XX;
-extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_8XXX;
-
-typedef enum _gceORIENTATION
-{
-    gcvORIENTATION_TOP_BOTTOM,
-    gcvORIENTATION_BOTTOM_TOP,
-}
-gceORIENTATION;
-
-
-/* Construct a new gcoSURF object. */
-gceSTATUS
-gcoSURF_Construct(
-    IN gcoHAL Hal,
-    IN gctUINT Width,
-    IN gctUINT Height,
-    IN gctUINT Depth,
-    IN gceSURF_TYPE Type,
-    IN gceSURF_FORMAT Format,
-    IN gcePOOL Pool,
-    OUT gcoSURF * Surface
-    );
-
-/* Destroy an gcoSURF object. */
-gceSTATUS
-gcoSURF_Destroy(
-    IN gcoSURF Surface
-    );
-
-/* Map user-allocated surface. */
-gceSTATUS
-gcoSURF_MapUserSurface(
-    IN gcoSURF Surface,
-    IN gctUINT Alignment,
-    IN gctPOINTER Logical,
-    IN gctUINT32 Physical
-    );
-
-/* Set the color type of the surface. */
-gceSTATUS
-gcoSURF_SetColorType(
-    IN gcoSURF Surface,
-    IN gceSURF_COLOR_TYPE ColorType
-    );
-
-/* Get the color type of the surface. */
-gceSTATUS
-gcoSURF_GetColorType(
-    IN gcoSURF Surface,
-    OUT gceSURF_COLOR_TYPE *ColorType
-    );
-
-/* Set the surface ration angle. */
-gceSTATUS
-gcoSURF_SetRotation(
-    IN gcoSURF Surface,
-    IN gceSURF_ROTATION Rotation
-    );
-
-/* Verify and return the state of the tile status mechanism. */
-gceSTATUS
-gcoSURF_IsTileStatusSupported(
-    IN gcoSURF Surface
-    );
-
-/* Enable tile status for the specified surface. */
-gceSTATUS
-gcoSURF_EnableTileStatus(
-    IN gcoSURF Surface
-    );
-
-/* Disable tile status for the specified surface. */
-gceSTATUS
-gcoSURF_DisableTileStatus(
-    IN gcoSURF Surface,
-    IN gctBOOL Decompress
-    );
-
-/* Get surface size. */
-gceSTATUS
-gcoSURF_GetSize(
-    IN gcoSURF Surface,
-    OUT gctUINT * Width,
-    OUT gctUINT * Height,
-    OUT gctUINT * Depth
-    );
-
-/* Get surface aligned sizes. */
-gceSTATUS
-gcoSURF_GetAlignedSize(
-    IN gcoSURF Surface,
-    OUT gctUINT * Width,
-    OUT gctUINT * Height,
-    OUT gctINT * Stride
-    );
-
-/* Get surface type and format. */
-gceSTATUS
-gcoSURF_GetFormat(
-    IN gcoSURF Surface,
-    OUT gceSURF_TYPE * Type,
-    OUT gceSURF_FORMAT * Format
-    );
-
-/* Lock the surface. */
-gceSTATUS
-gcoSURF_Lock(
-    IN gcoSURF Surface,
-    IN OUT gctUINT32 * Address,
-    IN OUT gctPOINTER * Memory
-    );
-
-/* Unlock the surface. */
-gceSTATUS
-gcoSURF_Unlock(
-    IN gcoSURF Surface,
-    IN gctPOINTER Memory
-    );
-
-/* Return pixel format parameters. */
-gceSTATUS
-gcoSURF_QueryFormat(
-    IN gceSURF_FORMAT Format,
-    OUT gcsSURF_FORMAT_INFO_PTR * Info
-    );
-
-/* Compute the color pixel mask. */
-gceSTATUS
-gcoSURF_ComputeColorMask(
-    IN gcsSURF_FORMAT_INFO_PTR Format,
-    OUT gctUINT32_PTR ColorMask
-    );
-
-/* Flush the surface. */
-gceSTATUS
-gcoSURF_Flush(
-    IN gcoSURF Surface
-    );
-
-/* Fill surface with a value. */
-gceSTATUS
-gcoSURF_Fill(
-    IN gcoSURF Surface,
-    IN gcsPOINT_PTR Origin,
-    IN gcsSIZE_PTR Size,
-    IN gctUINT32 Value,
-    IN gctUINT32 Mask
-    );
-
-/* Alpha blend two surfaces together. */
-gceSTATUS
-gcoSURF_Blend(
-    IN gcoSURF SrcSurface,
-    IN gcoSURF DestSurface,
-    IN gcsPOINT_PTR SrcOrig,
-    IN gcsPOINT_PTR DestOrigin,
-    IN gcsSIZE_PTR Size,
-    IN gceSURF_BLEND_MODE Mode
-    );
-
-/* Create a new gcoSURF wrapper object. */
-gceSTATUS
-gcoSURF_ConstructWrapper(
-    IN gcoHAL Hal,
-    OUT gcoSURF * Surface
-    );
-
-/* Set the underlying buffer for the surface wrapper. */
-gceSTATUS
-gcoSURF_SetBuffer(
-    IN gcoSURF Surface,
-    IN gceSURF_TYPE Type,
-    IN gceSURF_FORMAT Format,
-    IN gctUINT Stride,
-    IN gctPOINTER Logical,
-    IN gctUINT32 Physical
-    );
-
-/* Set the size of the surface in pixels and map the underlying buffer. */
-gceSTATUS
-gcoSURF_SetWindow(
-    IN gcoSURF Surface,
-    IN gctUINT X,
-    IN gctUINT Y,
-    IN gctUINT Width,
-    IN gctUINT Height
-    );
-
-/* Increase reference count of the surface. */
-gceSTATUS
-gcoSURF_ReferenceSurface(
-    IN gcoSURF Surface
-    );
-
-/* Get surface reference count. */
-gceSTATUS
-gcoSURF_QueryReferenceCount(
-    IN gcoSURF Surface,
-    OUT gctINT32 * ReferenceCount
-    );
-
-/* Set surface orientation. */
-gceSTATUS
-gcoSURF_SetOrientation(
-    IN gcoSURF Surface,
-    IN gceORIENTATION Orientation
-    );
-
-/* Query surface orientation. */
-gceSTATUS
-gcoSURF_QueryOrientation(
-    IN gcoSURF Surface,
-    OUT gceORIENTATION * Orientation
-    );
- /* #define DUMP_SURFACE     0 */
-
-/* Dump a buffer to a BMP file */
-int gcoOS_DumpBMP(
-                  IN gctPOINTER dumpBase,
-                  IN gctINT dumpWidth,
-                  IN gctINT dumpHeight,
-                  IN gctINT dumpStride,
-                  IN gctINT dumpBpp,
-                  IN gceSURF_FORMAT format,
-                  IN gceORIENTATION orientation,
-                  IN gctCONST_STRING fileName
-                  );
-
-
-/* Dump surface to a BMP file. */
-gceSTATUS
-gcoSURF_DumpSurface(
-	IN gcoSURF Surface,
-	IN gctBOOL bCheckOrientation,
-	IN gctCONST_STRING fileName
-	);
-
-
-/******************************************************************************\
-********************************* gcoDUMP Object ********************************
-\******************************************************************************/
-
-/* Construct a new gcoDUMP object. */
-gceSTATUS
-gcoDUMP_Construct(
-    IN gcoOS Os,
-    IN gcoHAL Hal,
-    OUT gcoDUMP * Dump
-    );
-
-/* Destroy a gcoDUMP object. */
-gceSTATUS
-gcoDUMP_Destroy(
-    IN gcoDUMP Dump
-    );
-
-/* Enable/disable dumping. */
-gceSTATUS
-gcoDUMP_Control(
-    IN gcoDUMP Dump,
-    IN gctSTRING FileName
-    );
-
-gceSTATUS
-gcoDUMP_IsEnabled(
-    IN gcoDUMP Dump,
-    OUT gctBOOL * Enabled
-    );
-
-/* Add surface. */
-gceSTATUS
-gcoDUMP_AddSurface(
-    IN gcoDUMP Dump,
-    IN gctINT32 Width,
-    IN gctINT32 Height,
-    IN gceSURF_FORMAT PixelFormat,
-    IN gctUINT32 Address,
-    IN gctSIZE_T ByteCount
-    );
-
-/* Mark the beginning of a frame. */
-gceSTATUS
-gcoDUMP_FrameBegin(
-    IN gcoDUMP Dump
-    );
-
-/* Mark the end of a frame. */
-gceSTATUS
-gcoDUMP_FrameEnd(
-    IN gcoDUMP Dump
-    );
-
-/* Dump data. */
-gceSTATUS
-gcoDUMP_DumpData(
-    IN gcoDUMP Dump,
-    IN gceDUMP_TAG Type,
-    IN gctUINT32 Address,
-    IN gctSIZE_T ByteCount,
-    IN gctCONST_POINTER Data
-    );
-
-/* Delete an address. */
-gceSTATUS
-gcoDUMP_Delete(
-    IN gcoDUMP Dump,
-    IN gctUINT32 Address
-    );
-
-/******************************************************************************\
-******************************* gcsRECT Structure ******************************
-\******************************************************************************/
-
-/* Initialize rectangle structure. */
-gceSTATUS
-gcsRECT_Set(
-    OUT gcsRECT_PTR Rect,
-    IN gctINT32 Left,
-    IN gctINT32 Top,
-    IN gctINT32 Right,
-    IN gctINT32 Bottom
-    );
-
-/* Return the width of the rectangle. */
-gceSTATUS
-gcsRECT_Width(
-    IN gcsRECT_PTR Rect,
-    OUT gctINT32 * Width
-    );
-
-/* Return the height of the rectangle. */
-gceSTATUS
-gcsRECT_Height(
-    IN gcsRECT_PTR Rect,
-    OUT gctINT32 * Height
-    );
-
-/* Ensure that top left corner is to the left and above the right bottom. */
-gceSTATUS
-gcsRECT_Normalize(
-    IN OUT gcsRECT_PTR Rect
-    );
-
-/* Compare two rectangles. */
-gceSTATUS
-gcsRECT_IsEqual(
-    IN gcsRECT_PTR Rect1,
-    IN gcsRECT_PTR Rect2,
-    OUT gctBOOL * Equal
-    );
-
-/* Compare the sizes of two rectangles. */
-gceSTATUS
-gcsRECT_IsOfEqualSize(
-    IN gcsRECT_PTR Rect1,
-    IN gcsRECT_PTR Rect2,
-    OUT gctBOOL * EqualSize
-    );
-
-
-/******************************************************************************\
-**************************** gcsBOUNDARY Structure *****************************
-\******************************************************************************/
-
-typedef struct _gcsBOUNDARY
-{
-    gctINT                      x;
-    gctINT                      y;
-    gctINT                      width;
-    gctINT                      height;
-}
-gcsBOUNDARY;
-
-/******************************************************************************\
-********************************* gcoHEAP Object ********************************
-\******************************************************************************/
-
-typedef struct _gcoHEAP *       gcoHEAP;
-
-/* Construct a new gcoHEAP object. */
-gceSTATUS
-gcoHEAP_Construct(
-    IN gcoOS Os,
-    IN gctSIZE_T AllocationSize,
-    OUT gcoHEAP * Heap
-    );
-
-/* Destroy an gcoHEAP object. */
-gceSTATUS
-gcoHEAP_Destroy(
-    IN gcoHEAP Heap
-    );
-
-/* Allocate memory. */
-gceSTATUS
-gcoHEAP_Allocate(
-    IN gcoHEAP Heap,
-    IN gctSIZE_T Bytes,
-    OUT gctPOINTER * Node
-    );
-
-/* Free memory. */
-gceSTATUS
-gcoHEAP_Free(
-    IN gcoHEAP Heap,
-    IN gctPOINTER Node
-    );
-
-/* Profile the heap. */
-gceSTATUS
-gcoHEAP_ProfileStart(
-    IN gcoHEAP Heap
-    );
-
-gceSTATUS
-gcoHEAP_ProfileEnd(
-    IN gcoHEAP Heap,
-    IN gctCONST_STRING Title
-    );
+        gctUINT32
+        gcoMATH_Log2in5dot5(
+                IN gctINT X
+        );
+
+        gctFLOAT
+        gcoMATH_Sine(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Cosine(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Floor(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Ceiling(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_SquareRoot(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Log2(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Power(
+                IN gctFLOAT X,
+                IN gctFLOAT Y
+        );
+
+        gctFLOAT
+        gcoMATH_Modulo(
+                IN gctFLOAT X,
+                IN gctFLOAT Y
+        );
+
+        gctFLOAT
+        gcoMATH_Exp(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Absolute(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_ArcCosine(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Tangent(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_UInt2Float(
+                IN gctUINT X
+        );
+
+        gctUINT
+        gcoMATH_Float2UInt(
+                IN gctFLOAT X
+        );
+
+        gctFLOAT
+        gcoMATH_Multiply(
+                IN gctFLOAT X,
+                IN gctFLOAT Y
+        );
+
+        /******************************************************************************\
+        **************************** Coordinate Structures *****************************
+        \******************************************************************************/
+
+        typedef struct _gcsPOINT {
+                gctINT32                    x;
+                gctINT32                    y;
+        }
+        gcsPOINT;
+
+        typedef struct _gcsSIZE {
+                gctINT32                    width;
+                gctINT32                    height;
+        }
+        gcsSIZE;
+
+        typedef struct _gcsRECT {
+                gctINT32                    left;
+                gctINT32                    top;
+                gctINT32                    right;
+                gctINT32                    bottom;
+        }
+        gcsRECT;
+
+
+        /******************************************************************************\
+        ********************************* gcoSURF Object ********************************
+        \******************************************************************************/
+
+        /*----------------------------------------------------------------------------*/
+        /*------------------------------- gcoSURF Common ------------------------------*/
+
+        /* Color format classes. */
+        typedef enum _gceFORMAT_CLASS {
+                gcvFORMAT_CLASS_RGBA        = 4500,
+                gcvFORMAT_CLASS_YUV,
+                gcvFORMAT_CLASS_INDEX,
+                gcvFORMAT_CLASS_LUMINANCE,
+                gcvFORMAT_CLASS_BUMP,
+                gcvFORMAT_CLASS_DEPTH,
+        }
+        gceFORMAT_CLASS;
+
+        /* Special enums for width field in gcsFORMAT_COMPONENT. */
+        typedef enum _gceCOMPONENT_CONTROL {
+                gcvCOMPONENT_NOTPRESENT     = 0x00,
+                gcvCOMPONENT_DONTCARE       = 0x80,
+                gcvCOMPONENT_WIDTHMASK      = 0x7F,
+                gcvCOMPONENT_ODD            = 0x80
+        }
+        gceCOMPONENT_CONTROL;
+
+        /* Color format component parameters. */
+        typedef struct _gcsFORMAT_COMPONENT {
+                gctUINT8                    start;
+                gctUINT8                    width;
+        }
+        gcsFORMAT_COMPONENT;
+
+        /* RGBA color format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_RGBA {
+                gcsFORMAT_COMPONENT         alpha;
+                gcsFORMAT_COMPONENT         red;
+                gcsFORMAT_COMPONENT         green;
+                gcsFORMAT_COMPONENT         blue;
+        }
+        gcsFORMAT_CLASS_TYPE_RGBA;
+
+        /* YUV color format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_YUV {
+                gcsFORMAT_COMPONENT         y;
+                gcsFORMAT_COMPONENT         u;
+                gcsFORMAT_COMPONENT         v;
+        }
+        gcsFORMAT_CLASS_TYPE_YUV;
+
+        /* Index color format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_INDEX {
+                gcsFORMAT_COMPONENT         value;
+        }
+        gcsFORMAT_CLASS_TYPE_INDEX;
+
+        /* Luminance color format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_LUMINANCE {
+                gcsFORMAT_COMPONENT         alpha;
+                gcsFORMAT_COMPONENT         value;
+        }
+        gcsFORMAT_CLASS_TYPE_LUMINANCE;
+
+        /* Bump map color format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_BUMP {
+                gcsFORMAT_COMPONENT         alpha;
+                gcsFORMAT_COMPONENT         l;
+                gcsFORMAT_COMPONENT         v;
+                gcsFORMAT_COMPONENT         u;
+                gcsFORMAT_COMPONENT         q;
+                gcsFORMAT_COMPONENT         w;
+        }
+        gcsFORMAT_CLASS_TYPE_BUMP;
+
+        /* Depth and stencil format class. */
+        typedef struct _gcsFORMAT_CLASS_TYPE_DEPTH {
+                gcsFORMAT_COMPONENT         depth;
+                gcsFORMAT_COMPONENT         stencil;
+        }
+        gcsFORMAT_CLASS_TYPE_DEPTH;
+
+        /* Format parameters. */
+        typedef struct _gcsSURF_FORMAT_INFO {
+                /* Format code and class. */
+                gceSURF_FORMAT              format;
+                gceFORMAT_CLASS             fmtClass;
+
+                /* The size of one pixel in bits. */
+                gctUINT8                    bitsPerPixel;
+
+                /* Component swizzle. */
+                gceSURF_SWIZZLE             swizzle;
+
+                /* Some formats have two neighbour pixels interleaved together. */
+                /* To describe such format, set the flag to 1 and add another   */
+                /* like this one describing the odd pixel format.               */
+                gctUINT8                    interleaved;
+
+                /* Format components. */
+                union {
+                        gcsFORMAT_CLASS_TYPE_BUMP       bump;
+                        gcsFORMAT_CLASS_TYPE_RGBA       rgba;
+                        gcsFORMAT_CLASS_TYPE_YUV        yuv;
+                        gcsFORMAT_CLASS_TYPE_LUMINANCE  lum;
+                        gcsFORMAT_CLASS_TYPE_INDEX      index;
+                        gcsFORMAT_CLASS_TYPE_DEPTH      depth;
+                } u;
+        }
+        gcsSURF_FORMAT_INFO;
+
+        /* Frame buffer information. */
+        typedef struct _gcsSURF_FRAMEBUFFER {
+                gctPOINTER                  logical;
+                gctUINT                     width, height;
+                gctINT                      stride;
+                gceSURF_FORMAT              format;
+        }
+        gcsSURF_FRAMEBUFFER;
+
+        /* Generic pixel component descriptors. */
+        extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_XXX8;
+        extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_XX8X;
+        extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_X8XX;
+        extern gcsFORMAT_COMPONENT gcvPIXEL_COMP_8XXX;
+
+        typedef enum _gceORIENTATION {
+                gcvORIENTATION_TOP_BOTTOM,
+                gcvORIENTATION_BOTTOM_TOP,
+        }
+        gceORIENTATION;
+
+
+        /* Construct a new gcoSURF object. */
+        gceSTATUS
+        gcoSURF_Construct(
+                IN gcoHAL Hal,
+                IN gctUINT Width,
+                IN gctUINT Height,
+                IN gctUINT Depth,
+                IN gceSURF_TYPE Type,
+                IN gceSURF_FORMAT Format,
+                IN gcePOOL Pool,
+                OUT gcoSURF * Surface
+        );
+
+        /* Destroy an gcoSURF object. */
+        gceSTATUS
+        gcoSURF_Destroy(
+                IN gcoSURF Surface
+        );
+
+        /* Map user-allocated surface. */
+        gceSTATUS
+        gcoSURF_MapUserSurface(
+                IN gcoSURF Surface,
+                IN gctUINT Alignment,
+                IN gctPOINTER Logical,
+                IN gctUINT32 Physical
+        );
+
+        /* Set the color type of the surface. */
+        gceSTATUS
+        gcoSURF_SetColorType(
+                IN gcoSURF Surface,
+                IN gceSURF_COLOR_TYPE ColorType
+        );
+
+        /* Get the color type of the surface. */
+        gceSTATUS
+        gcoSURF_GetColorType(
+                IN gcoSURF Surface,
+                OUT gceSURF_COLOR_TYPE *ColorType
+        );
+
+        /* Set the surface ration angle. */
+        gceSTATUS
+        gcoSURF_SetRotation(
+                IN gcoSURF Surface,
+                IN gceSURF_ROTATION Rotation
+        );
+
+        /* Verify and return the state of the tile status mechanism. */
+        gceSTATUS
+        gcoSURF_IsTileStatusSupported(
+                IN gcoSURF Surface
+        );
+
+        /* Enable tile status for the specified surface. */
+        gceSTATUS
+        gcoSURF_EnableTileStatus(
+                IN gcoSURF Surface
+        );
+
+        /* Disable tile status for the specified surface. */
+        gceSTATUS
+        gcoSURF_DisableTileStatus(
+                IN gcoSURF Surface,
+                IN gctBOOL Decompress
+        );
+
+        /* Get surface size. */
+        gceSTATUS
+        gcoSURF_GetSize(
+                IN gcoSURF Surface,
+                OUT gctUINT * Width,
+                OUT gctUINT * Height,
+                OUT gctUINT * Depth
+        );
+
+        /* Get surface aligned sizes. */
+        gceSTATUS
+        gcoSURF_GetAlignedSize(
+                IN gcoSURF Surface,
+                OUT gctUINT * Width,
+                OUT gctUINT * Height,
+                OUT gctINT * Stride
+        );
+
+        /* Get surface type and format. */
+        gceSTATUS
+        gcoSURF_GetFormat(
+                IN gcoSURF Surface,
+                OUT gceSURF_TYPE * Type,
+                OUT gceSURF_FORMAT * Format
+        );
+
+        /* Lock the surface. */
+        gceSTATUS
+        gcoSURF_Lock(
+                IN gcoSURF Surface,
+                IN OUT gctUINT32 * Address,
+                IN OUT gctPOINTER * Memory
+        );
+
+        /* Unlock the surface. */
+        gceSTATUS
+        gcoSURF_Unlock(
+                IN gcoSURF Surface,
+                IN gctPOINTER Memory
+        );
+
+        /* Return pixel format parameters. */
+        gceSTATUS
+        gcoSURF_QueryFormat(
+                IN gceSURF_FORMAT Format,
+                OUT gcsSURF_FORMAT_INFO_PTR * Info
+        );
+
+        /* Compute the color pixel mask. */
+        gceSTATUS
+        gcoSURF_ComputeColorMask(
+                IN gcsSURF_FORMAT_INFO_PTR Format,
+                OUT gctUINT32_PTR ColorMask
+        );
+
+        /* Flush the surface. */
+        gceSTATUS
+        gcoSURF_Flush(
+                IN gcoSURF Surface
+        );
+
+        /* Fill surface with a value. */
+        gceSTATUS
+        gcoSURF_Fill(
+                IN gcoSURF Surface,
+                IN gcsPOINT_PTR Origin,
+                IN gcsSIZE_PTR Size,
+                IN gctUINT32 Value,
+                IN gctUINT32 Mask
+        );
+
+        /* Alpha blend two surfaces together. */
+        gceSTATUS
+        gcoSURF_Blend(
+                IN gcoSURF SrcSurface,
+                IN gcoSURF DestSurface,
+                IN gcsPOINT_PTR SrcOrig,
+                IN gcsPOINT_PTR DestOrigin,
+                IN gcsSIZE_PTR Size,
+                IN gceSURF_BLEND_MODE Mode
+        );
+
+        /* Create a new gcoSURF wrapper object. */
+        gceSTATUS
+        gcoSURF_ConstructWrapper(
+                IN gcoHAL Hal,
+                OUT gcoSURF * Surface
+        );
+
+        /* Set the underlying buffer for the surface wrapper. */
+        gceSTATUS
+        gcoSURF_SetBuffer(
+                IN gcoSURF Surface,
+                IN gceSURF_TYPE Type,
+                IN gceSURF_FORMAT Format,
+                IN gctUINT Stride,
+                IN gctPOINTER Logical,
+                IN gctUINT32 Physical
+        );
+
+        /* Set the size of the surface in pixels and map the underlying buffer. */
+        gceSTATUS
+        gcoSURF_SetWindow(
+                IN gcoSURF Surface,
+                IN gctUINT X,
+                IN gctUINT Y,
+                IN gctUINT Width,
+                IN gctUINT Height
+        );
+
+        /* Increase reference count of the surface. */
+        gceSTATUS
+        gcoSURF_ReferenceSurface(
+                IN gcoSURF Surface
+        );
+
+        /* Get surface reference count. */
+        gceSTATUS
+        gcoSURF_QueryReferenceCount(
+                IN gcoSURF Surface,
+                OUT gctINT32 * ReferenceCount
+        );
+
+        /* Set surface orientation. */
+        gceSTATUS
+        gcoSURF_SetOrientation(
+                IN gcoSURF Surface,
+                IN gceORIENTATION Orientation
+        );
+
+        /* Query surface orientation. */
+        gceSTATUS
+        gcoSURF_QueryOrientation(
+                IN gcoSURF Surface,
+                OUT gceORIENTATION * Orientation
+        );
+        /* #define DUMP_SURFACE     0 */
+
+        /* Dump a buffer to a BMP file */
+        int gcoOS_DumpBMP(
+                IN gctPOINTER dumpBase,
+                IN gctINT dumpWidth,
+                IN gctINT dumpHeight,
+                IN gctINT dumpStride,
+                IN gctINT dumpBpp,
+                IN gceSURF_FORMAT format,
+                IN gceORIENTATION orientation,
+                IN gctCONST_STRING fileName
+        );
+
+
+        /* Dump surface to a BMP file. */
+        gceSTATUS
+        gcoSURF_DumpSurface(
+                IN gcoSURF Surface,
+                IN gctBOOL bCheckOrientation,
+                IN gctCONST_STRING fileName
+        );
+
+
+        /******************************************************************************\
+        ********************************* gcoDUMP Object ********************************
+        \******************************************************************************/
+
+        /* Construct a new gcoDUMP object. */
+        gceSTATUS
+        gcoDUMP_Construct(
+                IN gcoOS Os,
+                IN gcoHAL Hal,
+                OUT gcoDUMP * Dump
+        );
+
+        /* Destroy a gcoDUMP object. */
+        gceSTATUS
+        gcoDUMP_Destroy(
+                IN gcoDUMP Dump
+        );
+
+        /* Enable/disable dumping. */
+        gceSTATUS
+        gcoDUMP_Control(
+                IN gcoDUMP Dump,
+                IN gctSTRING FileName
+        );
+
+        gceSTATUS
+        gcoDUMP_IsEnabled(
+                IN gcoDUMP Dump,
+                OUT gctBOOL * Enabled
+        );
+
+        /* Add surface. */
+        gceSTATUS
+        gcoDUMP_AddSurface(
+                IN gcoDUMP Dump,
+                IN gctINT32 Width,
+                IN gctINT32 Height,
+                IN gceSURF_FORMAT PixelFormat,
+                IN gctUINT32 Address,
+                IN gctSIZE_T ByteCount
+        );
+
+        /* Mark the beginning of a frame. */
+        gceSTATUS
+        gcoDUMP_FrameBegin(
+                IN gcoDUMP Dump
+        );
+
+        /* Mark the end of a frame. */
+        gceSTATUS
+        gcoDUMP_FrameEnd(
+                IN gcoDUMP Dump
+        );
+
+        /* Dump data. */
+        gceSTATUS
+        gcoDUMP_DumpData(
+                IN gcoDUMP Dump,
+                IN gceDUMP_TAG Type,
+                IN gctUINT32 Address,
+                IN gctSIZE_T ByteCount,
+                IN gctCONST_POINTER Data
+        );
+
+        /* Delete an address. */
+        gceSTATUS
+        gcoDUMP_Delete(
+                IN gcoDUMP Dump,
+                IN gctUINT32 Address
+        );
+
+        /******************************************************************************\
+        ******************************* gcsRECT Structure ******************************
+        \******************************************************************************/
+
+        /* Initialize rectangle structure. */
+        gceSTATUS
+        gcsRECT_Set(
+                OUT gcsRECT_PTR Rect,
+                IN gctINT32 Left,
+                IN gctINT32 Top,
+                IN gctINT32 Right,
+                IN gctINT32 Bottom
+        );
+
+        /* Return the width of the rectangle. */
+        gceSTATUS
+        gcsRECT_Width(
+                IN gcsRECT_PTR Rect,
+                OUT gctINT32 * Width
+        );
+
+        /* Return the height of the rectangle. */
+        gceSTATUS
+        gcsRECT_Height(
+                IN gcsRECT_PTR Rect,
+                OUT gctINT32 * Height
+        );
+
+        /* Ensure that top left corner is to the left and above the right bottom. */
+        gceSTATUS
+        gcsRECT_Normalize(
+                IN OUT gcsRECT_PTR Rect
+        );
+
+        /* Compare two rectangles. */
+        gceSTATUS
+        gcsRECT_IsEqual(
+                IN gcsRECT_PTR Rect1,
+                IN gcsRECT_PTR Rect2,
+                OUT gctBOOL * Equal
+        );
+
+        /* Compare the sizes of two rectangles. */
+        gceSTATUS
+        gcsRECT_IsOfEqualSize(
+                IN gcsRECT_PTR Rect1,
+                IN gcsRECT_PTR Rect2,
+                OUT gctBOOL * EqualSize
+        );
+
+
+        /******************************************************************************\
+        **************************** gcsBOUNDARY Structure *****************************
+        \******************************************************************************/
+
+        typedef struct _gcsBOUNDARY {
+                gctINT                      x;
+                gctINT                      y;
+                gctINT                      width;
+                gctINT                      height;
+        }
+        gcsBOUNDARY;
+
+        /******************************************************************************\
+        ********************************* gcoHEAP Object ********************************
+        \******************************************************************************/
+
+        typedef struct _gcoHEAP *       gcoHEAP;
+
+        /* Construct a new gcoHEAP object. */
+        gceSTATUS
+        gcoHEAP_Construct(
+                IN gcoOS Os,
+                IN gctSIZE_T AllocationSize,
+                OUT gcoHEAP * Heap
+        );
+
+        /* Destroy an gcoHEAP object. */
+        gceSTATUS
+        gcoHEAP_Destroy(
+                IN gcoHEAP Heap
+        );
+
+        /* Allocate memory. */
+        gceSTATUS
+        gcoHEAP_Allocate(
+                IN gcoHEAP Heap,
+                IN gctSIZE_T Bytes,
+                OUT gctPOINTER * Node
+        );
+
+        /* Free memory. */
+        gceSTATUS
+        gcoHEAP_Free(
+                IN gcoHEAP Heap,
+                IN gctPOINTER Node
+        );
+
+        /* Profile the heap. */
+        gceSTATUS
+        gcoHEAP_ProfileStart(
+                IN gcoHEAP Heap
+        );
+
+        gceSTATUS
+        gcoHEAP_ProfileEnd(
+                IN gcoHEAP Heap,
+                IN gctCONST_STRING Title
+        );
 
 #if defined gcdHAL_TEST
-gceSTATUS
-gcoHEAP_Test(
-    IN gcoHEAP Heap,
-    IN gctSIZE_T Vectors,
-    IN gctSIZE_T MaxSize
-    );
+        gceSTATUS
+        gcoHEAP_Test(
+                IN gcoHEAP Heap,
+                IN gctSIZE_T Vectors,
+                IN gctSIZE_T MaxSize
+        );
 #endif
 
-/******************************************************************************\
-******************************* Debugging Macros *******************************
-\******************************************************************************/
+        /******************************************************************************\
+        ******************************* Debugging Macros *******************************
+        \******************************************************************************/
 
-void
-gcoOS_SetDebugLevel(
-    IN gctUINT32 Level
-    );
+        void
+        gcoOS_SetDebugLevel(
+                IN gctUINT32 Level
+        );
 
-void
-gcoOS_SetDebugZone(
-    IN gctUINT32 Zone
-    );
+        void
+        gcoOS_SetDebugZone(
+                IN gctUINT32 Zone
+        );
 
-void
-gcoOS_SetDebugLevelZone(
-    IN gctUINT32 Level,
-    IN gctUINT32 Zone
-    );
+        void
+        gcoOS_SetDebugLevelZone(
+                IN gctUINT32 Level,
+                IN gctUINT32 Zone
+        );
 
-void
-gcoOS_SetDebugZones(
-    IN gctUINT32 Zones,
-    IN gctBOOL Enable
-    );
+        void
+        gcoOS_SetDebugZones(
+                IN gctUINT32 Zones,
+                IN gctBOOL Enable
+        );
 
-void
-gcoOS_SetDebugFile(
-    IN gctCONST_STRING FileName
-    );
+        void
+        gcoOS_SetDebugFile(
+                IN gctCONST_STRING FileName
+        );
 
-/*******************************************************************************
-**
-**  gcmFATAL
-**
-**      Print a message to the debugger and execute a break point.
-**
-**  ARGUMENTS:
-**
-**      message Message.
-**      ...     Optional arguments.
-*/
+        /*******************************************************************************
+        **
+        **  gcmFATAL
+        **
+        **      Print a message to the debugger and execute a break point.
+        **
+        **  ARGUMENTS:
+        **
+        **      message Message.
+        **      ...     Optional arguments.
+        */
 
-void
-gckOS_DebugFatal(
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gckOS_DebugFatal(
+                IN gctCONST_STRING Message,
+                ...
+        );
 
-void
-gcoOS_DebugFatal(
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gcoOS_DebugFatal(
+                IN gctCONST_STRING Message,
+                ...
+        );
 
 #if gcdDEBUG
 #   define gcmFATAL             gcoOS_DebugFatal
@@ -1773,51 +1745,51 @@ gcoOS_DebugFatal(
 #   define gcmFATAL(...)
 #   define gcmkFATAL(...)
 #else
-    gcmINLINE static void
-    __dummy_fatal(
-        IN gctCONST_STRING Message,
-        ...
+        gcmINLINE static void
+        __dummy_fatal(
+                IN gctCONST_STRING Message,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmFATAL             __dummy_fatal
 #   define gcmkFATAL            __dummy_fatal
 #endif
 
 #define gcmENUM2TEXT(e)         case e: return #e
 
-/*******************************************************************************
-**
-**  gcmTRACE
-**
-**      Print a message to the debugfer if the correct level has been set.  In
-**      retail mode this macro does nothing.
-**
-**  ARGUMENTS:
-**
-**      level   Level of message.
-**      message Message.
-**      ...     Optional arguments.
-*/
+        /*******************************************************************************
+        **
+        **  gcmTRACE
+        **
+        **      Print a message to the debugfer if the correct level has been set.  In
+        **      retail mode this macro does nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      level   Level of message.
+        **      message Message.
+        **      ...     Optional arguments.
+        */
 #define gcvLEVEL_NONE           -1
 #define gcvLEVEL_ERROR          0
 #define gcvLEVEL_WARNING        1
 #define gcvLEVEL_INFO           2
 #define gcvLEVEL_VERBOSE        3
 
-void
-gckOS_DebugTrace(
-    IN gctUINT32 Level,
-    IN gctCONST_STRING Message,
-    ...
-    );
-void
+        void
+        gckOS_DebugTrace(
+                IN gctUINT32 Level,
+                IN gctCONST_STRING Message,
+                ...
+        );
+        void
 
-gcoOS_DebugTrace(
-    IN gctUINT32 Level,
-    IN gctCONST_STRING Message,
-    ...
-    );
+        gcoOS_DebugTrace(
+                IN gctUINT32 Level,
+                IN gctCONST_STRING Message,
+                ...
+        );
 
 #if gcdDEBUG
 #   define gcmTRACE             gcoOS_DebugTrace
@@ -1826,24 +1798,24 @@ gcoOS_DebugTrace(
 #   define gcmTRACE(...)
 #   define gcmkTRACE(...)
 #else
-    gcmINLINE static void
-    __dummy_trace(
-        IN gctUINT32 Level,
-        IN gctCONST_STRING Message,
-        ...
+        gcmINLINE static void
+        __dummy_trace(
+                IN gctUINT32 Level,
+                IN gctCONST_STRING Message,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmTRACE             __dummy_trace
 #   define gcmkTRACE            __dummy_trace
 #endif
 
-/* Debug zones. */
+        /* Debug zones. */
 #define gcvZONE_OS              (1 << 0)
 #define gcvZONE_HARDWARE        (1 << 1)
 #define gcvZONE_HEAP            (1 << 2)
 
-/* Kernel zones. */
+        /* Kernel zones. */
 #define gcvZONE_KERNEL          (1 << 3)
 #define gcvZONE_VIDMEM          (1 << 4)
 #define gcvZONE_COMMAND         (1 << 5)
@@ -1853,7 +1825,7 @@ gcoOS_DebugTrace(
 #define gcvZONE_EVENT           (1 << 9)
 #define gcvZONE_DEVICE          (1 << 10)
 
-/* User zones. */
+        /* User zones. */
 #define gcvZONE_HAL             (1 << 3)
 #define gcvZONE_BUFFER          (1 << 4)
 #define gcvZONE_CONTEXT         (1 << 5)
@@ -1868,7 +1840,7 @@ gcoOS_DebugTrace(
 #define gcvZONE_STATE           (1 << 14)
 #define gcvZONE_AUX             (1 << 15)
 
-/* API definitions. */
+        /* API definitions. */
 #define gcvZONE_API_HAL         (0 << 28)
 #define gcvZONE_API_EGL         (1 << 28)
 #define gcvZONE_API_ES11        (2 << 28)
@@ -1882,40 +1854,40 @@ gcoOS_DebugTrace(
 #define gcmZONE_GET_API(zone)   ((zone) >> 28)
 #define gcdZONE_MASK            0x0FFFFFFF
 
-/* Handy zones. */
+        /* Handy zones. */
 #define gcvZONE_NONE            0
 #define gcvZONE_ALL             gcdZONE_MASK
 
-/*******************************************************************************
-**
-**  gcmTRACE_ZONE
-**
-**      Print a message to the debugger if the correct level and zone has been
-**      set.  In retail mode this macro does nothing.
-**
-**  ARGUMENTS:
-**
-**      Level   Level of message.
-**      Zone    Zone of message.
-**      Message Message.
-**      ...     Optional arguments.
-*/
+        /*******************************************************************************
+        **
+        **  gcmTRACE_ZONE
+        **
+        **      Print a message to the debugger if the correct level and zone has been
+        **      set.  In retail mode this macro does nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      Level   Level of message.
+        **      Zone    Zone of message.
+        **      Message Message.
+        **      ...     Optional arguments.
+        */
 
-void
-gckOS_DebugTraceZone(
-    IN gctUINT32 Level,
-    IN gctUINT32 Zone,
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gckOS_DebugTraceZone(
+                IN gctUINT32 Level,
+                IN gctUINT32 Zone,
+                IN gctCONST_STRING Message,
+                ...
+        );
 
-void
-gcoOS_DebugTraceZone(
-    IN gctUINT32 Level,
-    IN gctUINT32 Zone,
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gcoOS_DebugTraceZone(
+                IN gctUINT32 Level,
+                IN gctUINT32 Zone,
+                IN gctCONST_STRING Message,
+                ...
+        );
 
 #if gcdDEBUG
 #   define gcmTRACE_ZONE            gcoOS_DebugTraceZone
@@ -1924,22 +1896,22 @@ gcoOS_DebugTraceZone(
 #   define gcmTRACE_ZONE(...)
 #   define gcmkTRACE_ZONE(...)
 #else
-    gcmINLINE static void
-    __dummy_trace_zone(
-        IN gctUINT32 Level,
-        IN gctUINT32 Zone,
-        IN gctCONST_STRING Message,
-        ...
+        gcmINLINE static void
+        __dummy_trace_zone(
+                IN gctUINT32 Level,
+                IN gctUINT32 Zone,
+                IN gctCONST_STRING Message,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmTRACE_ZONE            __dummy_trace_zone
 #   define gcmkTRACE_ZONE           __dummy_trace_zone
 #endif
 
-/******************************************************************************\
-******************************** Logging Macros ********************************
-\******************************************************************************/
+        /******************************************************************************\
+        ******************************** Logging Macros ********************************
+        \******************************************************************************/
 
 #define gcdHEADER_LEVEL             gcvLEVEL_VERBOSE
 
@@ -1952,13 +1924,13 @@ gcoOS_DebugTraceZone(
         gcmTRACE_ZONE(gcdHEADER_LEVEL, _GC_OBJ_ZONE, \
                       "++%s(%d): " Text, __FUNCTION__, __LINE__, __VA_ARGS__)
 #else
-    gcmINLINE static void
-    __dummy_header_arg(
-        IN gctCONST_STRING Text,
-        ...
+        gcmINLINE static void
+        __dummy_header_arg(
+                IN gctCONST_STRING Text,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmHEADER_ARG                __dummy_header_arg
 #endif
 
@@ -1977,13 +1949,13 @@ gcoOS_DebugTraceZone(
                       "--%s(%d): " Text, \
                       __FUNCTION__, __LINE__, __VA_ARGS__)
 #else
-    gcmINLINE static void
-    __dummy_footer_arg(
-        IN gctCONST_STRING Text,
-        ...
+        gcmINLINE static void
+        __dummy_footer_arg(
+                IN gctCONST_STRING Text,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmFOOTER_ARG                __dummy_footer_arg
 #endif
 
@@ -1996,13 +1968,13 @@ gcoOS_DebugTraceZone(
         gcmkTRACE_ZONE(gcdHEADER_LEVEL, _GC_OBJ_ZONE, \
                        "++%s(%d): " Text, __FUNCTION__, __LINE__, __VA_ARGS__)
 #else
-    gcmINLINE static void
-    __dummy_kheader_arg(
-        IN gctCONST_STRING Text,
-        ...
+        gcmINLINE static void
+        __dummy_kheader_arg(
+                IN gctCONST_STRING Text,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmkHEADER_ARG               __dummy_kheader_arg
 #endif
 
@@ -2021,211 +1993,211 @@ gcoOS_DebugTraceZone(
                        "--%s(%d): " Text, \
                        __FUNCTION__, __LINE__, __VA_ARGS__)
 #else
-    gcmINLINE static void
-    __dummy_kfooter_arg(
-        IN gctCONST_STRING Text,
-        ...
+        gcmINLINE static void
+        __dummy_kfooter_arg(
+                IN gctCONST_STRING Text,
+                ...
         )
-    {
-    }
+        {
+        }
 #   define gcmkFOOTER_ARG               __dummy_kfooter_arg
 #endif
 
 #define gcmOPT_VALUE(ptr)           (((ptr) == gcvNULL) ? 0 : *(ptr))
 #define gcmOPT_POINTER(ptr)         (((ptr) == gcvNULL) ? gcvNULL : *(ptr))
 
-void
-gcoOS_Print(
-    IN gctCONST_STRING Message,
-    ...
-    );
-void
-gckOS_Print(
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gcoOS_Print(
+                IN gctCONST_STRING Message,
+                ...
+        );
+        void
+        gckOS_Print(
+                IN gctCONST_STRING Message,
+                ...
+        );
 #define gcmPRINT                gcoOS_Print
 #define gcmkPRINT               gckOS_Print
 
-/*******************************************************************************
-**
-**  gcmDUMP
-**
-**      Print a dump message.
-**
-**  ARGUMENTS:
-**
-**      gctSTRING   Message.
-**
-**      ...         Optional arguments.
-*/
+        /*******************************************************************************
+        **
+        **  gcmDUMP
+        **
+        **      Print a dump message.
+        **
+        **  ARGUMENTS:
+        **
+        **      gctSTRING   Message.
+        **
+        **      ...         Optional arguments.
+        */
 
 #if gcdDUMP
-gceSTATUS
-gcfDump(
-    IN gcoOS Os,
-    IN gctCONST_STRING String,
-    ...
-    );
+        gceSTATUS
+        gcfDump(
+                IN gcoOS Os,
+                IN gctCONST_STRING String,
+                ...
+        );
 #  define gcmDUMP               gcfDump
 #elif gcdHAS_ELLIPSES
 #  define gcmDUMP(...)
 #else
-    gcmINLINE static void
-    __dummy_dump(
-        IN gcoOS Os,
-        IN gctCONST_STRING Message,
-        ...
+        gcmINLINE static void
+        __dummy_dump(
+                IN gcoOS Os,
+                IN gctCONST_STRING Message,
+                ...
         )
-    {
-    }
+        {
+        }
 #  define gcmDUMP               __dummy_dump
 #endif
 
-/*******************************************************************************
-**
-**  gcmDUMP_DATA
-**
-**      Add data to the dump.
-**
-**  ARGUMENTS:
-**
-**      gctSTRING Tag
-**          Tag for dump.
-**
-**      gctPOINTER Logical
-**          Logical address of buffer.
-**
-**      gctSIZE_T Bytes
-**          Number of bytes.
-*/
+        /*******************************************************************************
+        **
+        **  gcmDUMP_DATA
+        **
+        **      Add data to the dump.
+        **
+        **  ARGUMENTS:
+        **
+        **      gctSTRING Tag
+        **          Tag for dump.
+        **
+        **      gctPOINTER Logical
+        **          Logical address of buffer.
+        **
+        **      gctSIZE_T Bytes
+        **          Number of bytes.
+        */
 
 #if gcdDUMP
-geSTATUS
-gcfDumpData(
-    IN gcoOS Os,
-    IN gctSTRING Tag,
-    IN gctPOINTER Logical,
-    IN gctSIZE_T Bytes
-    );
+        geSTATUS
+        gcfDumpData(
+                IN gcoOS Os,
+                IN gctSTRING Tag,
+                IN gctPOINTER Logical,
+                IN gctSIZE_T Bytes
+        );
 #  define gcmDUMP_DATA          gcfDumpData
 #elif gcdHAS_ELLIPSES
 #  define gcmDUMP_DATA(...)
 #else
-    gcmINLINE static void
-    __dummy_dump_data(
-        IN gcoOS Os,
-        IN gctSTRING Tag,
-        IN gctPOINTER Logical,
-        IN gctSIZE_T Bytes
+        gcmINLINE static void
+        __dummy_dump_data(
+                IN gcoOS Os,
+                IN gctSTRING Tag,
+                IN gctPOINTER Logical,
+                IN gctSIZE_T Bytes
         )
-    {
-    }
+        {
+        }
 #  define gcmDUMP_DATA          __dummy_dump_data
 #endif
 
-/*******************************************************************************
-**
-**  gcmDUMP_BUFFER
-**
-**      Print a buffer to the dump.
-**
-**  ARGUMENTS:
-**
-**      gctSTRING Tag
-**          Tag for dump.
-**
-**      gctUINT32 Physical
-**          Physical address of buffer.
-**
-**      gctPOINTER Logical
-**          Logical address of buffer.
-**
-**      gctUINT32 Offset
-**          Offset into buffer.
-**
-**      gctSIZE_T Bytes
-**          Number of bytes.
-*/
+        /*******************************************************************************
+        **
+        **  gcmDUMP_BUFFER
+        **
+        **      Print a buffer to the dump.
+        **
+        **  ARGUMENTS:
+        **
+        **      gctSTRING Tag
+        **          Tag for dump.
+        **
+        **      gctUINT32 Physical
+        **          Physical address of buffer.
+        **
+        **      gctPOINTER Logical
+        **          Logical address of buffer.
+        **
+        **      gctUINT32 Offset
+        **          Offset into buffer.
+        **
+        **      gctSIZE_T Bytes
+        **          Number of bytes.
+        */
 
 #if gcdDUMP
-void gcfDumpBuffer(
-    IN gcoOS Os,
-    IN gctSTRING Tag,
-    IN gctUINT32 Physical,
-    IN gctPOINTER Logical,
-    IN gctUINT32 Offset,
-    IN gctSIZE_T Bytes
-    );
+        void gcfDumpBuffer(
+                IN gcoOS Os,
+                IN gctSTRING Tag,
+                IN gctUINT32 Physical,
+                IN gctPOINTER Logical,
+                IN gctUINT32 Offset,
+                IN gctSIZE_T Bytes
+        );
 #   define gcmDUMP_BUFFER       gcfDumpBuffer
 #elif gcdHAS_ELLIPSES
 #   define gcmDUMP_BUFFER(...)
 #else
-    gcmINLINE static void
-    __dummy_dump_buffer(
-        IN gcoOS Os,
-        IN gctSTRING Tag,
-        IN gctUINT32 Physical,
-        IN gctPOINTER Logical,
-        IN gctUINT32 Offset,
-        IN gctSIZE_T Bytes
+        gcmINLINE static void
+        __dummy_dump_buffer(
+                IN gcoOS Os,
+                IN gctSTRING Tag,
+                IN gctUINT32 Physical,
+                IN gctPOINTER Logical,
+                IN gctUINT32 Offset,
+                IN gctSIZE_T Bytes
         )
-    {
-    }
+        {
+        }
 #   define gcmDUMP_BUFFER       __dummy_dump_buffer
 #endif
 
-/*******************************************************************************
-**
-**  gcmTRACE_RELEASE
-**
-**      Print a message to the shader debugger.
-**
-**  ARGUMENTS:
-**
-**      message Message.
-**      ...     Optional arguments.
-*/
+        /*******************************************************************************
+        **
+        **  gcmTRACE_RELEASE
+        **
+        **      Print a message to the shader debugger.
+        **
+        **  ARGUMENTS:
+        **
+        **      message Message.
+        **      ...     Optional arguments.
+        */
 
 #define gcmTRACE_RELEASE                gcoOS_DebugShaderTrace
 
-void
-gcoOS_DebugShaderTrace(
-    IN gctCONST_STRING Message,
-    ...
-    );
+        void
+        gcoOS_DebugShaderTrace(
+                IN gctCONST_STRING Message,
+                ...
+        );
 
-void
-gcoOS_SetDebugShaderFiles(
-    IN gctCONST_STRING VSFileName,
-    IN gctCONST_STRING FSFileName
-    );
+        void
+        gcoOS_SetDebugShaderFiles(
+                IN gctCONST_STRING VSFileName,
+                IN gctCONST_STRING FSFileName
+        );
 
-void
-gcoOS_SetDebugShaderFileType(
-    IN gctUINT32 ShaderType
-    );
+        void
+        gcoOS_SetDebugShaderFileType(
+                IN gctUINT32 ShaderType
+        );
 
-/*******************************************************************************
-**
-**  gcmBREAK
-**
-**      Break into the debugger.  In retail mode this macro does nothing.
-**
-**  ARGUMENTS:
-**
-**      None.
-*/
+        /*******************************************************************************
+        **
+        **  gcmBREAK
+        **
+        **      Break into the debugger.  In retail mode this macro does nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      None.
+        */
 
-void
-gcoOS_DebugBreak(
-    void
-    );
+        void
+        gcoOS_DebugBreak(
+                void
+        );
 
-void
-gckOS_DebugBreak(
-    void
-    );
+        void
+        gckOS_DebugBreak(
+                void
+        );
 
 #if gcdDEBUG
 #   define gcmBREAK             gcoOS_DebugBreak
@@ -2235,17 +2207,17 @@ gckOS_DebugBreak(
 #   define gcmkBREAK()
 #endif
 
-/*******************************************************************************
-**
-**  gcmASSERT
-**
-**      Evaluate an expression and break into the debugger if the expression
-**      evaluates to false.  In retail mode this macro does nothing.
-**
-**  ARGUMENTS:
-**
-**      exp     Expression to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmASSERT
+        **
+        **      Evaluate an expression and break into the debugger if the expression
+        **      evaluates to false.  In retail mode this macro does nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      exp     Expression to evaluate.
+        */
 #if gcdDEBUG
 #   define _gcmASSERT(prefix, exp) \
         do \
@@ -2268,17 +2240,17 @@ gckOS_DebugBreak(
 #   define gcmkASSERT(exp)
 #endif
 
-/*******************************************************************************
-**
-**  gcmVERIFY
-**
-**      Verify if an expression returns true.  If the expression does not
-**      evaluates to true, an assertion will happen in debug mode.
-**
-**  ARGUMENTS:
-**
-**      exp     Expression to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY
+        **
+        **      Verify if an expression returns true.  If the expression does not
+        **      evaluates to true, an assertion will happen in debug mode.
+        **
+        **  ARGUMENTS:
+        **
+        **      exp     Expression to evaluate.
+        */
 #if gcdDEBUG
 #   define gcmVERIFY(exp)           gcmASSERT(exp)
 #   define gcmkVERIFY(exp)          gcmkASSERT(exp)
@@ -2287,27 +2259,27 @@ gckOS_DebugBreak(
 #   define gcmkVERIFY(exp)          exp
 #endif
 
-/*******************************************************************************
-**
-**  gcmVERIFY_OK
-**
-**      Verify a fucntion returns gcvSTATUS_OK.  If the function does not return
-**      gcvSTATUS_OK, an assertion will happen in debug mode.
-**
-**  ARGUMENTS:
-**
-**      func    Function to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY_OK
+        **
+        **      Verify a fucntion returns gcvSTATUS_OK.  If the function does not return
+        **      gcvSTATUS_OK, an assertion will happen in debug mode.
+        **
+        **  ARGUMENTS:
+        **
+        **      func    Function to evaluate.
+        */
 
-void
-gcoOS_Verify(
-    IN gceSTATUS Status
-    );
+        void
+        gcoOS_Verify(
+                IN gceSTATUS Status
+        );
 
-void
-gckOS_Verify(
-    IN gceSTATUS Status
-    );
+        void
+        gckOS_Verify(
+                IN gceSTATUS Status
+        );
 
 #if gcdDEBUG
 #   define gcmVERIFY_OK(func) \
@@ -2331,20 +2303,20 @@ gckOS_Verify(
 #   define gcmkVERIFY_OK(func)      func
 #endif
 
-/*******************************************************************************
-**
-**  gcmERR_BREAK
-**
-**      Executes a break statement on error.
-**
-**  ASSUMPTIONS:
-**
-**      'status' variable of gceSTATUS type must be defined.
-**
-**  ARGUMENTS:
-**
-**      func    Function to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmERR_BREAK
+        **
+        **      Executes a break statement on error.
+        **
+        **  ASSUMPTIONS:
+        **
+        **      'status' variable of gceSTATUS type must be defined.
+        **
+        **  ARGUMENTS:
+        **
+        **      func    Function to evaluate.
+        */
 #define _gcmERR_BREAK(prefix, func) \
     status = func; \
     if (gcmIS_ERROR(status)) \
@@ -2358,20 +2330,20 @@ gckOS_Verify(
 #define gcmERR_BREAK(func)          _gcmERR_BREAK(gcm, func)
 #define gcmkERR_BREAK(func)         _gcmERR_BREAK(gcmk, func)
 
-/*******************************************************************************
-**
-**  gcmERR_RETURN
-**
-**      Executes a return on error.
-**
-**  ASSUMPTIONS:
-**
-**      'status' variable of gceSTATUS type must be defined.
-**
-**  ARGUMENTS:
-**
-**      func    Function to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmERR_RETURN
+        **
+        **      Executes a return on error.
+        **
+        **  ASSUMPTIONS:
+        **
+        **      'status' variable of gceSTATUS type must be defined.
+        **
+        **  ARGUMENTS:
+        **
+        **      func    Function to evaluate.
+        */
 #define _gcmERR_RETURN(prefix, func) \
     status = func; \
     if (gcmIS_ERROR(status)) \
@@ -2385,20 +2357,20 @@ gckOS_Verify(
 #define gcmERR_RETURN(func)         _gcmERR_RETURN(gcm, func)
 #define gcmkERR_RETURN(func)        _gcmERR_RETURN(gcmk, func)
 
-/*******************************************************************************
-**
-**  gcmONERROR
-**
-**      Jump to the error handler in case there is an error.
-**
-**  ASSUMPTIONS:
-**
-**      'status' variable of gceSTATUS type must be defined.
-**
-**  ARGUMENTS:
-**
-**      func    Function to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmONERROR
+        **
+        **      Jump to the error handler in case there is an error.
+        **
+        **  ASSUMPTIONS:
+        **
+        **      'status' variable of gceSTATUS type must be defined.
+        **
+        **  ARGUMENTS:
+        **
+        **      func    Function to evaluate.
+        */
 #define _gcmONERROR(prefix, func) \
     do \
     { \
@@ -2415,16 +2387,16 @@ gckOS_Verify(
 #define gcmONERROR(func)            _gcmONERROR(gcm, func)
 #define gcmkONERROR(func)           _gcmONERROR(gcmk, func)
 
-/*******************************************************************************
-**
-**  gcmVERIFY_LOCK
-**
-**      Verifies whether the surface is locked.
-**
-**  ARGUMENTS:
-**
-**      surfaceInfo Pointer to the surface iniformational structure.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY_LOCK
+        **
+        **      Verifies whether the surface is locked.
+        **
+        **  ARGUMENTS:
+        **
+        **      surfaceInfo Pointer to the surface iniformational structure.
+        */
 #define gcmVERIFY_LOCK(surfaceInfo) \
     if (!surfaceInfo->node.valid) \
     { \
@@ -2433,16 +2405,16 @@ gckOS_Verify(
     } \
     do { } while (gcvFALSE)
 
-/*******************************************************************************
-**
-**  gcmVERIFY_NODE_LOCK
-**
-**      Verifies whether the surface node is locked.
-**
-**  ARGUMENTS:
-**
-**      surfaceInfo Pointer to the surface iniformational structure.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY_NODE_LOCK
+        **
+        **      Verifies whether the surface node is locked.
+        **
+        **  ARGUMENTS:
+        **
+        **      surfaceInfo Pointer to the surface iniformational structure.
+        */
 #define gcmVERIFY_NODE_LOCK(surfaceNode) \
     if (!surfaceNode->valid) \
     { \
@@ -2451,17 +2423,17 @@ gckOS_Verify(
     } \
     do { } while (gcvFALSE)
 
-/*******************************************************************************
-**
-**  gcmBADOBJECT_BREAK
-**
-**      Executes a break statement on bad object.
-**
-**  ARGUMENTS:
-**
-**      obj     Object to test.
-**      t       Expected type of the object.
-*/
+        /*******************************************************************************
+        **
+        **  gcmBADOBJECT_BREAK
+        **
+        **      Executes a break statement on bad object.
+        **
+        **  ARGUMENTS:
+        **
+        **      obj     Object to test.
+        **      t       Expected type of the object.
+        */
 #define gcmBADOBJECT_BREAK(obj, t) \
     if ((obj == gcvNULL) \
     ||  (((gcsOBJECT *)(obj))->type != t) \
@@ -2472,20 +2444,20 @@ gckOS_Verify(
     } \
     do { } while (gcvFALSE)
 
-/*******************************************************************************
-**
-**  gcmCHECK_STATUS
-**
-**      Executes a break statement on error.
-**
-**  ASSUMPTIONS:
-**
-**      'status' variable of gceSTATUS type must be defined.
-**
-**  ARGUMENTS:
-**
-**      func    Function to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmCHECK_STATUS
+        **
+        **      Executes a break statement on error.
+        **
+        **  ASSUMPTIONS:
+        **
+        **      'status' variable of gceSTATUS type must be defined.
+        **
+        **  ARGUMENTS:
+        **
+        **      func    Function to evaluate.
+        */
 #define _gcmCHECK_STATUS(prefix, func) \
     do \
     { \
@@ -2502,19 +2474,19 @@ gckOS_Verify(
 #define gcmCHECK_STATUS(func)       _gcmCHECK_STATUS(gcm, func)
 #define gcmkCHECK_STATUS(func)      _gcmCHECK_STATUS(gcmk, func)
 
-/*******************************************************************************
-**
-**  gcmVERIFY_ARGUMENT
-**
-**      Assert if an argument does not apply to the specified expression.  If
-**      the argument evaluates to false, gcvSTATUS_INVALID_ARGUMENT will be
-**      returned from the current function.  In retail mode this macro does
-**      nothing.
-**
-**  ARGUMENTS:
-**
-**      arg     Argument to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY_ARGUMENT
+        **
+        **      Assert if an argument does not apply to the specified expression.  If
+        **      the argument evaluates to false, gcvSTATUS_INVALID_ARGUMENT will be
+        **      returned from the current function.  In retail mode this macro does
+        **      nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      arg     Argument to evaluate.
+        */
 #ifndef EGL_API_ANDROID
 #   define _gcmVERIFY_ARGUMENT(prefix, arg) \
        do \
@@ -2535,19 +2507,19 @@ gckOS_Verify(
 #   define gcmkVERIFY_ARGUMENT(arg)
 #endif
 
-/*******************************************************************************
-**
-**  gcmVERIFY_ARGUMENT_RETURN
-**
-**      Assert if an argument does not apply to the specified expression.  If
-**      the argument evaluates to false, gcvSTATUS_INVALID_ARGUMENT will be
-**      returned from the current function.  In retail mode this macro does
-**      nothing.
-**
-**  ARGUMENTS:
-**
-**      arg     Argument to evaluate.
-*/
+        /*******************************************************************************
+        **
+        **  gcmVERIFY_ARGUMENT_RETURN
+        **
+        **      Assert if an argument does not apply to the specified expression.  If
+        **      the argument evaluates to false, gcvSTATUS_INVALID_ARGUMENT will be
+        **      returned from the current function.  In retail mode this macro does
+        **      nothing.
+        **
+        **  ARGUMENTS:
+        **
+        **      arg     Argument to evaluate.
+        */
 #ifndef EGL_API_ANDROID
 #   define _gcmVERIFY_ARGUMENT_RETURN(prefix, arg, value) \
        do \
@@ -2570,18 +2542,18 @@ gckOS_Verify(
 #   define gcmVERIFY_ARGUMENT_RETURN(arg, value)
 #   define gcmkVERIFY_ARGUMENT_RETURN(arg, value)
 #endif
-void gcoOS_Log(IN unsigned int filter, IN char* msg,
-			...
-			);
+        void gcoOS_Log(IN unsigned int filter, IN char* msg,
+                       ...
+                      );
 
-void gckOS_Log(IN unsigned int filter, IN char* msg,
-			...
-			);
+        void gckOS_Log(IN unsigned int filter, IN char* msg,
+                       ...
+                      );
 
-void gcoOS_SetLogFilter(IN unsigned int filter);
+        void gcoOS_SetLogFilter(IN unsigned int filter);
 
 
- /*  Logging service  */
+        /*  Logging service  */
 #define _GFX_LOG_ERROR_         0x00000001
 #define _GFX_LOG_WARNING_       0x00000002
 #define _GFX_LOG_EGL_API_       0x00000004

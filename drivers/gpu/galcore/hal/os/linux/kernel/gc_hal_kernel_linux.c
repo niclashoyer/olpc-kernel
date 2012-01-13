@@ -48,36 +48,36 @@
 */
 gceSTATUS
 gckKERNEL_QueryVideoMemory(
-	IN gckKERNEL Kernel,
-	OUT gcsHAL_INTERFACE * Interface
-	)
+        IN gckKERNEL Kernel,
+        OUT gcsHAL_INTERFACE * Interface
+)
 {
-	gckGALDEVICE device;
+        gckGALDEVICE device;
 
-	gcmkHEADER_ARG("Kernel=0x%p", Kernel);
+        gcmkHEADER_ARG("Kernel=0x%p", Kernel);
 
-	/* Verify the arguments. */
-	gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-	gcmkVERIFY_ARGUMENT(Interface != NULL);
+        /* Verify the arguments. */
+        gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+        gcmkVERIFY_ARGUMENT(Interface != NULL);
 
-	/* Extract the pointer to the gckGALDEVICE class. */
-	device = (gckGALDEVICE) Kernel->context;
+        /* Extract the pointer to the gckGALDEVICE class. */
+        device = (gckGALDEVICE) Kernel->context;
 
-	/* Get internal memory size and physical address. */
-	Interface->u.QueryVideoMemory.internalSize = device->internalSize;
-	Interface->u.QueryVideoMemory.internalPhysical = device->internalPhysical;
+        /* Get internal memory size and physical address. */
+        Interface->u.QueryVideoMemory.internalSize = device->internalSize;
+        Interface->u.QueryVideoMemory.internalPhysical = device->internalPhysical;
 
-	/* Get external memory size and physical address. */
-	Interface->u.QueryVideoMemory.externalSize = device->externalSize;
-	Interface->u.QueryVideoMemory.externalPhysical = device->externalPhysical;
+        /* Get external memory size and physical address. */
+        Interface->u.QueryVideoMemory.externalSize = device->externalSize;
+        Interface->u.QueryVideoMemory.externalPhysical = device->externalPhysical;
 
-	/* Get contiguous memory size and physical address. */
-	Interface->u.QueryVideoMemory.contiguousSize = device->contiguousSize;
-	Interface->u.QueryVideoMemory.contiguousPhysical = device->contiguousPhysical;
+        /* Get contiguous memory size and physical address. */
+        Interface->u.QueryVideoMemory.contiguousSize = device->contiguousSize;
+        Interface->u.QueryVideoMemory.contiguousPhysical = device->contiguousPhysical;
 
-	/* Success. */
-	gcmkFOOTER_NO();
-	return gcvSTATUS_OK;
+        /* Success. */
+        gcmkFOOTER_NO();
+        return gcvSTATUS_OK;
 }
 
 /*******************************************************************************
@@ -102,52 +102,51 @@ gckKERNEL_QueryVideoMemory(
 */
 gceSTATUS
 gckKERNEL_GetVideoMemoryPool(
-	IN gckKERNEL Kernel,
-	IN gcePOOL Pool,
-	OUT gckVIDMEM * VideoMemory
-	)
+        IN gckKERNEL Kernel,
+        IN gcePOOL Pool,
+        OUT gckVIDMEM * VideoMemory
+)
 {
-	gckGALDEVICE device;
-	gckVIDMEM videoMemory;
+        gckGALDEVICE device;
+        gckVIDMEM videoMemory;
 
-	gcmkHEADER_ARG("Kernel=0x%p Pool=%d", Kernel, Pool);
+        gcmkHEADER_ARG("Kernel=0x%p Pool=%d", Kernel, Pool);
 
-	/* Verify the arguments. */
-	gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-	gcmkVERIFY_ARGUMENT(VideoMemory != NULL);
+        /* Verify the arguments. */
+        gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+        gcmkVERIFY_ARGUMENT(VideoMemory != NULL);
 
-    /* Extract the pointer to the gckGALDEVICE class. */
-    device = (gckGALDEVICE) Kernel->context;
+        /* Extract the pointer to the gckGALDEVICE class. */
+        device = (gckGALDEVICE) Kernel->context;
 
-	/* Dispatch on pool. */
-	switch (Pool)
-	{
-	case gcvPOOL_LOCAL_INTERNAL:
-		/* Internal memory. */
-		videoMemory = device->internalVidMem;
-		break;
+        /* Dispatch on pool. */
+        switch (Pool) {
+        case gcvPOOL_LOCAL_INTERNAL:
+                /* Internal memory. */
+                videoMemory = device->internalVidMem;
+                break;
 
-	case gcvPOOL_LOCAL_EXTERNAL:
-		/* External memory. */
-		videoMemory = device->externalVidMem;
-		break;
+        case gcvPOOL_LOCAL_EXTERNAL:
+                /* External memory. */
+                videoMemory = device->externalVidMem;
+                break;
 
-	case gcvPOOL_SYSTEM:
-		/* System memory. */
-		videoMemory = device->contiguousVidMem;
-		break;
+        case gcvPOOL_SYSTEM:
+                /* System memory. */
+                videoMemory = device->contiguousVidMem;
+                break;
 
-	default:
-		/* Unknown pool. */
-		videoMemory = NULL;
-	}
+        default:
+                /* Unknown pool. */
+                videoMemory = NULL;
+        }
 
-	/* Return pointer to the gckVIDMEM object. */
-	*VideoMemory = videoMemory;
+        /* Return pointer to the gckVIDMEM object. */
+        *VideoMemory = videoMemory;
 
-	/* Return status. */
-	gcmkFOOTER_ARG("*VideoMemory=0x%p", *VideoMemory);
-	return (videoMemory == NULL) ? gcvSTATUS_OUT_OF_MEMORY : gcvSTATUS_OK;
+        /* Return status. */
+        gcmkFOOTER_ARG("*VideoMemory=0x%p", *VideoMemory);
+        return (videoMemory == NULL) ? gcvSTATUS_OUT_OF_MEMORY : gcvSTATUS_OK;
 }
 
 /*******************************************************************************
@@ -175,13 +174,13 @@ gckKERNEL_GetVideoMemoryPool(
 */
 gceSTATUS
 gckKERNEL_MapMemory(
-	IN gckKERNEL Kernel,
-	IN gctPHYS_ADDR Physical,
-	IN gctSIZE_T Bytes,
-	OUT gctPOINTER * Logical
-	)
+        IN gckKERNEL Kernel,
+        IN gctPHYS_ADDR Physical,
+        IN gctSIZE_T Bytes,
+        OUT gctPOINTER * Logical
+)
 {
-	return gckOS_MapMemory(Kernel->os, Physical, Bytes, Logical);
+        return gckOS_MapMemory(Kernel->os, Physical, Bytes, Logical);
 }
 
 /*******************************************************************************
@@ -210,13 +209,13 @@ gckKERNEL_MapMemory(
 */
 gceSTATUS
 gckKERNEL_UnmapMemory(
-	IN gckKERNEL Kernel,
-	IN gctPHYS_ADDR Physical,
-	IN gctSIZE_T Bytes,
-	IN gctPOINTER Logical
-	)
+        IN gckKERNEL Kernel,
+        IN gctPHYS_ADDR Physical,
+        IN gctSIZE_T Bytes,
+        IN gctPOINTER Logical
+)
 {
-	return gckOS_UnmapMemory(Kernel->os, Physical, Bytes, Logical);
+        return gckOS_UnmapMemory(Kernel->os, Physical, Bytes, Logical);
 }
 
 /*******************************************************************************
@@ -245,88 +244,84 @@ gckKERNEL_UnmapMemory(
 */
 gceSTATUS
 gckKERNEL_MapVideoMemory(
-	IN gckKERNEL Kernel,
-	IN gctBOOL InUserSpace,
-	IN gctUINT32 Address,
-	OUT gctPOINTER * Logical
-	)
+        IN gckKERNEL Kernel,
+        IN gctBOOL InUserSpace,
+        IN gctUINT32 Address,
+        OUT gctPOINTER * Logical
+)
 {
-    gckGALDEVICE device;
-    PLINUX_MDL mdl;
-	PLINUX_MDL_MAP mdlMap;
-    gcePOOL pool;
-    gctUINT32 offset, base;
-    gceSTATUS status;
-    gctPOINTER logical;
+        gckGALDEVICE device;
+        PLINUX_MDL mdl;
+        PLINUX_MDL_MAP mdlMap;
+        gcePOOL pool;
+        gctUINT32 offset, base;
+        gceSTATUS status;
+        gctPOINTER logical;
 
-    gcmkHEADER_ARG("Kernel=0x%p InUserSpace=%d Address=%08x",
-			   Kernel, InUserSpace, Address);
+        gcmkHEADER_ARG("Kernel=0x%p InUserSpace=%d Address=%08x",
+                       Kernel, InUserSpace, Address);
 
-    /* Verify the arguments. */
-    gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+        /* Verify the arguments. */
+        gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+        gcmkVERIFY_ARGUMENT(Logical != NULL);
 
-    /* Extract the pointer to the gckGALDEVICE class. */
-    device = (gckGALDEVICE) Kernel->context;
+        /* Extract the pointer to the gckGALDEVICE class. */
+        device = (gckGALDEVICE) Kernel->context;
 
-    /* Split the memory address into a pool type and offset. */
-    gcmkONERROR(
-	gckHARDWARE_SplitMemory(Kernel->hardware, Address, &pool, &offset));
+        /* Split the memory address into a pool type and offset. */
+        gcmkONERROR(
+                gckHARDWARE_SplitMemory(Kernel->hardware, Address, &pool, &offset));
 
-    /* Dispatch on pool. */
-    switch (pool)
-    {
-    case gcvPOOL_LOCAL_INTERNAL:
-	/* Internal memory. */
-	logical = device->internalLogical;
-	break;
+        /* Dispatch on pool. */
+        switch (pool) {
+        case gcvPOOL_LOCAL_INTERNAL:
+                /* Internal memory. */
+                logical = device->internalLogical;
+                break;
 
-    case gcvPOOL_LOCAL_EXTERNAL:
-	/* External memory. */
-	logical = device->externalLogical;
-	break;
+        case gcvPOOL_LOCAL_EXTERNAL:
+                /* External memory. */
+                logical = device->externalLogical;
+                break;
 
-    case gcvPOOL_SYSTEM:
-		/* System memory. */
-		if (device->contiguousMapped)
-		{
-			logical = device->contiguousBase;
-		}
-		else
-		{
-			mdl = (PLINUX_MDL) device->contiguousPhysical;
+        case gcvPOOL_SYSTEM:
+                /* System memory. */
+                if (device->contiguousMapped) {
+                        logical = device->contiguousBase;
+                } else {
+                        mdl = (PLINUX_MDL) device->contiguousPhysical;
 
-			mdlMap = FindMdlMap(mdl, current->tgid);
-			gcmkASSERT(mdlMap);
+                        mdlMap = FindMdlMap(mdl, current->tgid);
+                        gcmkASSERT(mdlMap);
 
-			logical = (gctPOINTER) mdlMap->vmaAddr;
-		}
+                        logical = (gctPOINTER) mdlMap->vmaAddr;
+                }
 
-		gcmkVERIFY_OK(
-			gckHARDWARE_SplitMemory(Kernel->hardware,
-									device->contiguousVidMem->baseAddress,
-									&pool,
-									&base));
+                gcmkVERIFY_OK(
+                        gckHARDWARE_SplitMemory(Kernel->hardware,
+                                                device->contiguousVidMem->baseAddress,
+                                                &pool,
+                                                &base));
 
-		offset -= base;
-		break;
+                offset -= base;
+                break;
 
-    default:
-	/* Invalid memory pool. */
-	gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
-    }
+        default:
+                /* Invalid memory pool. */
+                gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
+        }
 
-    /* Build logical address of specified address. */
-    *Logical = (gctPOINTER) ((gctUINT8_PTR) logical + offset);
+        /* Build logical address of specified address. */
+        *Logical = (gctPOINTER) ((gctUINT8_PTR) logical + offset);
 
-    /* Success. */
-    gcmkFOOTER_ARG("*Logical=0x%p", *Logical);
-    return gcvSTATUS_OK;
+        /* Success. */
+        gcmkFOOTER_ARG("*Logical=0x%p", *Logical);
+        return gcvSTATUS_OK;
 
 OnError:
-	/* Retunn the status. */
-	gcmkFOOTER();
-	return status;
+        /* Retunn the status. */
+        gcmkFOOTER();
+        return status;
 }
 
 /*******************************************************************************
@@ -349,63 +344,62 @@ OnError:
 */
 gceSTATUS
 gckKERNEL_Notify(
-	IN gckKERNEL Kernel,
-	IN gceNOTIFY Notification,
-	IN gctBOOL Data
-	)
+        IN gckKERNEL Kernel,
+        IN gceNOTIFY Notification,
+        IN gctBOOL Data
+)
 {
-	gceSTATUS status;
+        gceSTATUS status;
 
-	gcmkHEADER_ARG("Kernel=0x%p Notification=%d Data=%d",
-				   Kernel, Notification, Data);
+        gcmkHEADER_ARG("Kernel=0x%p Notification=%d Data=%d",
+                       Kernel, Notification, Data);
 
-	/* Verify the arguments. */
-	gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+        /* Verify the arguments. */
+        gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
 
-	/* Dispatch on notifcation. */
-	switch (Notification)
-	{
-	case gcvNOTIFY_INTERRUPT:
-		/* Process the interrupt. */
+        /* Dispatch on notifcation. */
+        switch (Notification) {
+        case gcvNOTIFY_INTERRUPT:
+                /* Process the interrupt. */
 #if COMMAND_PROCESSOR_VERSION > 1
-		status = gckINTERRUPT_Notify(Kernel->interrupt, Data);
+                status = gckINTERRUPT_Notify(Kernel->interrupt, Data);
 #else
-		status = gckHARDWARE_Interrupt(Kernel->hardware, Data);
+                status = gckHARDWARE_Interrupt(Kernel->hardware, Data);
 #endif
-		break;
+                break;
 
-	default:
-		status = gcvSTATUS_OK;
-		break;
-	}
+        default:
+                status = gcvSTATUS_OK;
+                break;
+        }
 
-	/* Success. */
-	gcmkFOOTER();
-	return status;
+        /* Success. */
+        gcmkFOOTER();
+        return status;
 }
 
 gceSTATUS
 gckKERNEL_QuerySettings(
-	IN gckKERNEL Kernel,
-	OUT gcsKERNEL_SETTINGS * Settings
-	)
+        IN gckKERNEL Kernel,
+        OUT gcsKERNEL_SETTINGS * Settings
+)
 {
-	gckGALDEVICE device;
+        gckGALDEVICE device;
 
-	gcmkHEADER_ARG("Kernel=0x%p", Kernel);
+        gcmkHEADER_ARG("Kernel=0x%p", Kernel);
 
-	/* Verify the arguments. */
-	gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-	gcmkVERIFY_ARGUMENT(Settings != gcvNULL);
+        /* Verify the arguments. */
+        gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+        gcmkVERIFY_ARGUMENT(Settings != gcvNULL);
 
-	/* Extract the pointer to the gckGALDEVICE class. */
-    device = (gckGALDEVICE) Kernel->context;
+        /* Extract the pointer to the gckGALDEVICE class. */
+        device = (gckGALDEVICE) Kernel->context;
 
-	/* Fill in signal. */
-	Settings->signal = device->signal;
+        /* Fill in signal. */
+        Settings->signal = device->signal;
 
-	/* Success. */
-	gcmkFOOTER_ARG("Settings->signal=%d", Settings->signal);
-	return gcvSTATUS_OK;
+        /* Success. */
+        gcmkFOOTER_ARG("Settings->signal=%d", Settings->signal);
+        return gcvSTATUS_OK;
 }
 

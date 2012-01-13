@@ -28,59 +28,58 @@
 extern "C" {
 #endif
 
-/* gckHARDWARE object. */
-struct _gckHARDWARE
-{
-    /* Object. */
-    gcsOBJECT	    	    	object;
+        /* gckHARDWARE object. */
+        struct _gckHARDWARE {
+                /* Object. */
+                gcsOBJECT	    	    	object;
 
-    /* Pointer to gctKERNEL object. */
-    gckKERNEL	    	    	kernel;
+                /* Pointer to gctKERNEL object. */
+                gckKERNEL	    	    	kernel;
 
-    /* Pointer to gctOS object. */
-    gckOS   	    	    	os;
+                /* Pointer to gctOS object. */
+                gckOS   	    	    	os;
 
-    /* Chip characteristics. */
-    gceCHIPMODEL    	    	chipModel;
-    gctUINT32	    	    	chipRevision;
-    gctUINT32	    	    	chipFeatures;
-	gctUINT32	    	    	chipMinorFeatures0;
-	gctUINT32	    	    	chipMinorFeatures1;
-    gctBOOL 	    	    	allowFastClear;
-	gctBOOL						allowCompression;
-	gctUINT32					powerBaseAddress;
-	gctBOOL						extraEventStates;
+                /* Chip characteristics. */
+                gceCHIPMODEL    	    	chipModel;
+                gctUINT32	    	    	chipRevision;
+                gctUINT32	    	    	chipFeatures;
+                gctUINT32	    	    	chipMinorFeatures0;
+                gctUINT32	    	    	chipMinorFeatures1;
+                gctBOOL 	    	    	allowFastClear;
+                gctBOOL						allowCompression;
+                gctUINT32					powerBaseAddress;
+                gctBOOL						extraEventStates;
 
-	gctUINT32					streamCount;
-	gctUINT32					registerMax;
-	gctUINT32					threadCount;
-	gctUINT32					shaderCoreCount;
-	gctUINT32					vertexCacheSize;
-	gctUINT32					vertexOutputBufferSize;
+                gctUINT32					streamCount;
+                gctUINT32					registerMax;
+                gctUINT32					threadCount;
+                gctUINT32					shaderCoreCount;
+                gctUINT32					vertexCacheSize;
+                gctUINT32					vertexOutputBufferSize;
 
-	/* Big endian */
-	gctBOOL						bigEndian;
+                /* Big endian */
+                gctBOOL						bigEndian;
 
-    /* Chip status */
-    gceCHIPPOWERSTATE			chipPowerState;
-    gctUINT32                   lastWaitLink;
+                /* Chip status */
+                gceCHIPPOWERSTATE			chipPowerState;
+                gctUINT32                   lastWaitLink;
 
-    /* force GC to hang once */
-	gctBOOL						hang;
-};
+                /* force GC to hang once */
+                gctBOOL						hang;
+        };
 
-gceSTATUS
-gckHARDWARE_GetBaseAddress(
-    IN gckHARDWARE Hardware,
-    OUT gctUINT32_PTR BaseAddress
-    );
+        gceSTATUS
+        gckHARDWARE_GetBaseAddress(
+                IN gckHARDWARE Hardware,
+                OUT gctUINT32_PTR BaseAddress
+        );
 
-gceSTATUS
-gckHARDWARE_NeedBaseAddress(
-    IN gckHARDWARE Hardware,
-    IN gctUINT32 State,
-    OUT gctBOOL_PTR NeedBase
-    );
+        gceSTATUS
+        gckHARDWARE_NeedBaseAddress(
+                IN gckHARDWARE Hardware,
+                IN gctUINT32 State,
+                OUT gctBOOL_PTR NeedBase
+        );
 
 #ifdef __cplusplus
 }

@@ -46,92 +46,82 @@ static spinlock_t _lock       = __SPIN_LOCK_UNLOCKED(x);
 
 static void
 OutputDebugString(
-    IN gctCONST_STRING String
-    )
+        IN gctCONST_STRING String
+)
 {
 #if gcdBUFFERED_OUTPUT
-    static gctCHAR outputBuffer[gcdBUFFERED_OUTPUT];
-    static gctINT outputBufferIndex = 0;
-    gctINT n, i;
+        static gctCHAR outputBuffer[gcdBUFFERED_OUTPUT];
+        static gctINT outputBufferIndex = 0;
+        gctINT n, i;
 
-    n = (String != gcvNULL) ? strlen(String) + 1 : 0;
+        n = (String != gcvNULL) ? strlen(String) + 1 : 0;
 
-    if ((n == 0) || (outputBufferIndex + n > gcmSIZEOF(outputBuffer)))
-    {
-        for (i = 0; i < outputBufferIndex; i += strlen(outputBuffer + i) + 1)
-        {
-            printk(outputBuffer + i);
+        if ((n == 0) || (outputBufferIndex + n > gcmSIZEOF(outputBuffer))) {
+                for (i = 0; i < outputBufferIndex; i += strlen(outputBuffer + i) + 1) {
+                        printk(outputBuffer + i);
+                }
+
+                outputBufferIndex = 0;
         }
 
-        outputBufferIndex = 0;
-    }
-
-    if (n > 0)
-    {
-        memcpy(outputBuffer + outputBufferIndex, String, n);
-        outputBufferIndex += n;
-    }
+        if (n > 0) {
+                memcpy(outputBuffer + outputBufferIndex, String, n);
+                outputBufferIndex += n;
+        }
 #else
-    if (String != gcvNULL)
-    {
-        printk(String);
-    }
+        if (String != gcvNULL) {
+                printk(String);
+        }
 #endif
 }
 
 static void
 _Print(
-    IN gctCONST_STRING Message,
-    IN va_list Arguments
-    )
+        IN gctCONST_STRING Message,
+        IN va_list Arguments
+)
 {
-    char buffer[1024];
-    int i, n;
+        char buffer[1024];
+        int i, n;
 
-    if (strcmp(Message, "$$FLUSH$$") == 0)
-    {
-	spin_lock(&_lock);
-	{
-		OutputDebugString(gcvNULL);
+        if (strcmp(Message, "$$FLUSH$$") == 0) {
+                spin_lock(&_lock);
+                {
+                        OutputDebugString(gcvNULL);
+                }
+                spin_unlock(&_lock);
+                return;
+        }
+
+        if (strncmp(Message, "--", 2) == 0) {
+                if (_indent == 0) {
+                        printk("ERROR: _indent=0\n");
+                }
+
+                _indent -= 2;
+        }
+
+        for (i = 0; i < _indent; ++i) {
+                buffer[i] = ' ';
+        }
+
+        /* Print message to buffer. */
+        n = vsnprintf(buffer + i, sizeof(buffer) - i, Message, Arguments);
+        if ((n <= 0) || (buffer[i + n - 1] != '\n')) {
+                /* Append new-line. */
+                strncat(buffer, "\n", sizeof(buffer));
+        }
+
+        /* Output to debugger. */
+        spin_lock(&_lock);
+        {
+                OutputDebugString(buffer);
         }
         spin_unlock(&_lock);
-        return;
-    }
 
-    if (strncmp(Message, "--", 2) == 0)
-    {
-        if (_indent == 0)
-        {
-            printk("ERROR: _indent=0\n");
+        if (strncmp(Message, "++", 2) == 0) {
+                _indent += 2;
         }
-
-        _indent -= 2;
-    }
-
-    for (i = 0; i < _indent; ++i)
-    {
-        buffer[i] = ' ';
-    }
-
-    /* Print message to buffer. */
-    n = vsnprintf(buffer + i, sizeof(buffer) - i, Message, Arguments);
-    if ((n <= 0) || (buffer[i + n - 1] != '\n'))
-    {
-        /* Append new-line. */
-        strncat(buffer, "\n", sizeof(buffer));
-    }
-
-    /* Output to debugger. */
-	spin_lock(&_lock);
-	{
-	OutputDebugString(buffer);
-    }
-    spin_unlock(&_lock);
-
-    if (strncmp(Message, "++", 2) == 0)
-    {
-        _indent += 2;
-    }
 }
 
 /******************************************************************************\
@@ -172,11 +162,11 @@ _Print(
 
 void
 gckOS_Print(
-    IN gctCONST_STRING Message,
-    ...
-    )
+        IN gctCONST_STRING Message,
+        ...
+)
 {
-    _DEBUGPRINT(Message);
+        _DEBUGPRINT(Message);
 }
 
 /*******************************************************************************
@@ -203,17 +193,16 @@ gckOS_Print(
 
 void
 gckOS_DebugTrace(
-    IN gctUINT32 Level,
-    IN gctCONST_STRING Message,
-    ...
-    )
+        IN gctUINT32 Level,
+        IN gctCONST_STRING Message,
+        ...
+)
 {
-    if (Level > _debugLevel)
-    {
-        return;
-    }
+        if (Level > _debugLevel) {
+                return;
+        }
 
-    _DEBUGPRINT(Message);
+        _DEBUGPRINT(Message);
 }
 
 /*******************************************************************************
@@ -243,18 +232,17 @@ gckOS_DebugTrace(
 
 void
 gckOS_DebugTraceZone(
-    IN gctUINT32 Level,
-    IN gctUINT32 Zone,
-    IN gctCONST_STRING Message,
-    ...
-    )
+        IN gctUINT32 Level,
+        IN gctUINT32 Zone,
+        IN gctCONST_STRING Message,
+        ...
+)
 {
-    if ((Level > _debugLevel) || !(Zone & _debugZones))
-    {
-        return;
-    }
+        if ((Level > _debugLevel) || !(Zone & _debugZones)) {
+                return;
+        }
 
-    _DEBUGPRINT(Message);
+        _DEBUGPRINT(Message);
 }
 
 /*******************************************************************************
@@ -273,10 +261,10 @@ gckOS_DebugTraceZone(
 */
 void
 gckOS_DebugBreak(
-    void
-    )
+        void
+)
 {
-    gckOS_DebugTrace(gcvLEVEL_ERROR, "gckOS_DebugBreak");
+        gckOS_DebugTrace(gcvLEVEL_ERROR, "gckOS_DebugBreak");
 }
 
 /*******************************************************************************
@@ -299,14 +287,14 @@ gckOS_DebugBreak(
 */
 void
 gckOS_DebugFatal(
-    IN gctCONST_STRING Message,
-    ...
-    )
+        IN gctCONST_STRING Message,
+        ...
+)
 {
-    _DEBUGPRINT(Message);
+        _DEBUGPRINT(Message);
 
-    /* Break into the debugger. */
-    gckOS_DebugBreak();
+        /* Break into the debugger. */
+        gckOS_DebugBreak();
 }
 
 /*******************************************************************************
@@ -327,10 +315,10 @@ gckOS_DebugFatal(
 
 void
 gckOS_SetDebugLevel(
-    IN gctUINT32 Level
-    )
+        IN gctUINT32 Level
+)
 {
-    _debugLevel = Level;
+        _debugLevel = Level;
 }
 
 /*******************************************************************************
@@ -350,10 +338,10 @@ gckOS_SetDebugLevel(
 */
 void
 gckOS_SetDebugZone(
-    IN gctUINT32 Zone
-    )
+        IN gctUINT32 Zone
+)
 {
-    _debugZones = Zone;
+        _debugZones = Zone;
 }
 
 /*******************************************************************************
@@ -377,12 +365,12 @@ gckOS_SetDebugZone(
 
 void
 gckOS_SetDebugLevelZone(
-    IN gctUINT32 Level,
-    IN gctUINT32 Zone
-    )
+        IN gctUINT32 Level,
+        IN gctUINT32 Zone
+)
 {
-    _debugLevel = Level;
-    _debugZones = Zone;
+        _debugLevel = Level;
+        _debugZones = Zone;
 }
 
 /*******************************************************************************
@@ -407,20 +395,17 @@ gckOS_SetDebugLevelZone(
 
 void
 gckOS_SetDebugZones(
-    IN gctUINT32 Zones,
-    IN gctBOOL Enable
-    )
+        IN gctUINT32 Zones,
+        IN gctBOOL Enable
+)
 {
-    if (Enable)
-    {
-        /* Enable the zones. */
-        _debugZones |= Zones;
-    }
-    else
-    {
-        /* Disable the zones. */
-        _debugZones &= ~Zones;
-    }
+        if (Enable) {
+                /* Enable the zones. */
+                _debugZones |= Zones;
+        } else {
+                /* Disable the zones. */
+                _debugZones &= ~Zones;
+        }
 }
 
 /*******************************************************************************
@@ -441,9 +426,9 @@ gckOS_SetDebugZones(
 
 void
 gckOS_Verify(
-    IN gceSTATUS Status
-    )
+        IN gceSTATUS Status
+)
 {
-    _lastError = Status;
+        _lastError = Status;
 }
 

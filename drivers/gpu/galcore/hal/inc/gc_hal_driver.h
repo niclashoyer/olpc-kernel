@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -97,7 +97,7 @@ extern "C" {
 
                 gcvHAL_GET_BASE_ADDRESS,
 
-                gcvHAL_SET_IDLE,
+                gcvHAL_SET_IDLE, /* reserved */
 
                 /* Queries. */
                 gcvHAL_QUERY_KERNEL_SETTINGS,
@@ -113,6 +113,9 @@ extern "C" {
 
                 /* Cache stuff. */
                 gcvHAL_CACHE,
+
+                gcvHAL_GC_OFF,
+                gcvHAL_GC_ON
         }
         gceHAL_COMMAND_CODES;
 
@@ -406,6 +409,9 @@ extern "C" {
 
                                 /* Reset mode. */
                                 IN gctBOOL                  manualReset;
+
+                                /* Signal ID. */
+                                IN gceSIGNAL_TYPE           signalType;
 
                                 /* Wait timedout. */
                                 IN gctUINT32                wait;

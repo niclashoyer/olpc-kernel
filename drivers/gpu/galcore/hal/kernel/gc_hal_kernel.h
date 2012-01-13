@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -69,8 +69,8 @@ extern "C" {
                 /* Pointer to gckMMU object. */
                 gckMMU						mmu;
 
-                /* Number of attached clients. */
-                gctUINT						clients;
+                /* Arom holding number of clients. */
+                gctPOINTER                  atomClients;
 
                 /* Require to notify idle status */
                 gctBOOL						notifyIdle;
@@ -131,6 +131,9 @@ extern "C" {
                 /* Context switching mutex. */
                 gctPOINTER					mutexContext;
 
+                /* Command queue power semaphore. */
+                gctPOINTER                  powerSemaphore;
+
                 /* Current command queue. */
                 struct _gcskCOMMAND_QUEUE {
                         gctSIGNAL				signal;
@@ -162,6 +165,12 @@ extern "C" {
                 gctSIZE_T					alignment;
                 gctSIZE_T					reservedHead;
                 gctSIZE_T					reservedTail;
+
+                /* Commit counter. */
+                gctPOINTER                  atomCommit;
+
+                /* Dump command buffer and link chain when GC hangs */
+                gctBOOL                     dumpCmdBuf;
         };
 
         typedef struct _gcsEVENT *		gcsEVENT_PTR;
@@ -194,6 +203,9 @@ extern "C" {
 
                 /* Pointer to tail of event queue. */
                 gcsEVENT_PTR				tail;
+
+                /* Process ID owning the event queue. */
+                gctUINT32                   processID;
         }
         gcsEVENT_QUEUE;
 
@@ -212,6 +224,9 @@ extern "C" {
 
                 /* Queue mutex. */
                 gctPOINTER					mutexQueue;
+
+                /* Event counter */
+                gctPOINTER                  atomEventRef;
 
                 /* Array of event queues. */
                 gcsEVENT_QUEUE				queues[31];
@@ -358,6 +373,7 @@ extern "C" {
                 gctPHYS_ADDR				pageTablePhysical;
                 gctUINT32_PTR				pageTableLogical;
                 gctUINT32					pageTableEntries;
+                gctINT32					pageTableUsedEntries;
 
                 /* Free entries. */
                 gctUINT32					heapList;

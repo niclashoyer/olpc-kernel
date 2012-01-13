@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -261,15 +261,18 @@ gckVIDMEM_ConstructVirtual(
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, node=0x%08x", status, node);
         /* Roll back. */
         if (node != gcvNULL) {
                 if (node->Virtual.mutex != gcvNULL) {
                         /* Destroy the mutex. */
                         gcmkVERIFY_OK(gckOS_DeleteMutex(os, node->Virtual.mutex));
+                        node->Virtual.mutex= gcvNULL;
                 }
 
                 /* Free the structure. */
                 gcmkVERIFY_OK(gckOS_Free(os, node));
+                node = gcvNULL;
         }
 
         /* Return the status. */
@@ -298,7 +301,7 @@ gckVIDMEM_DestroyVirtual(
 )
 {
         gckOS os;
-
+        gceSTATUS status;
         gcmkHEADER_ARG("Node=0x%x", Node);
 
         /* Verify the arguments. */
@@ -321,21 +324,31 @@ gckVIDMEM_DestroyVirtual(
 #endif
 
         /* Delete the mutex. */
+        if(Node->Virtual.mutex != gcvNULL) {
         gcmkVERIFY_OK(gckOS_DeleteMutex(os, Node->Virtual.mutex));
+        }
 
         if (Node->Virtual.pageTable != gcvNULL) {
                 /* Free the pages. */
-                gcmkVERIFY_OK(gckMMU_FreePages(Node->Virtual.kernel->mmu,
+                gcmkONERROR(gckMMU_FreePages(Node->Virtual.kernel->mmu,
                                                Node->Virtual.pageTable,
                                                Node->Virtual.pageCount));
         }
 
+
         /* Delete the gcuVIDMEM_NODE union. */
         gcmkVERIFY_OK(gckOS_Free(os, Node));
+        Node = gcvNULL;
 
         /* Success. */
         gcmkFOOTER_NO();
         return gcvSTATUS_OK;
+
+OnError:
+        gcmkLOG_ERROR_STATUS();
+        /* Return the status. */
+        gcmkFOOTER();
+        return status;
 }
 
 /*******************************************************************************
@@ -527,11 +540,13 @@ gckVIDMEM_Construct(
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, memory=0x%08x", status, memory);
         /* Roll back. */
         if (memory != gcvNULL) {
                 if (memory->mutex != gcvNULL) {
                         /* Delete the mutex. */
                         gcmkVERIFY_OK(gckOS_DeleteMutex(Os, memory->mutex));
+                        memory->mutex = gcvNULL;
                 }
 
                 for (i = 0; i < banks; ++i) {
@@ -542,6 +557,8 @@ OnError:
 
                 /* Free the object. */
                 gcmkVERIFY_OK(gckOS_Free(Os, memory));
+
+                memory = gcvNULL;
         }
 
         /* Return the status. */
@@ -597,13 +614,17 @@ gckVIDMEM_Destroy(
         }
 
         /* Free the mutex. */
+        if(Memory->mutex != gcvNULL) {
         gcmkVERIFY_OK(gckOS_DeleteMutex(Memory->os, Memory->mutex));
+                Memory->mutex = gcvNULL;
+        }
 
         /* Mark the object as unknown. */
         Memory->object.type = gcvOBJ_UNKNOWN;
 
         /* Free the gckVIDMEM object. */
         gcmkVERIFY_OK(gckOS_Free(Memory->os, Memory));
+        Memory = gcvNULL;
 
         /* Success. */
         gcmkFOOTER_NO();
@@ -681,6 +702,9 @@ gckVIDMEM_Allocate(
 #ifdef __QNXNTO__
         gcmkVERIFY_ARGUMENT(Handle != gcvNULL);
 #endif
+
+        if(gckOS_ForceMemAllocFail(Memory->os))
+                return gcvSTATUS_OUT_OF_MEMORY;
 
         /* Compute linear size. */
         bytes = Width * Height * Depth * BytesPerPixel;
@@ -802,6 +826,7 @@ gckVIDMEM_AllocateLinear(
         acquired = gcvTRUE;
 
         if (Bytes > Memory->freeBytes) {
+                gcmkLOG_WARNING_ARGS("Not enough video memory, Bytes=%d, Memory->freeBytes=%d", Bytes, Memory->freeBytes);
                 /* Not enough memory. */
                 gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
         }
@@ -843,6 +868,7 @@ gckVIDMEM_AllocateLinear(
         }
 
         if (node == gcvNULL) {
+                gcmkLOG_WARNING_ARGS("Can't find a free node");
                 /* Out of memory. */
                 gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
         }
@@ -892,11 +918,15 @@ gckVIDMEM_AllocateLinear(
                        "Allocated %u bytes @ 0x%x [0x%08X]",
                        node->VidMem.bytes, node, node->VidMem.offset);
 
+        /* Update video memory usage. */
+        gckOS_UpdateVidMemUsage(Memory->os, gcvTRUE, node->VidMem.bytes);
+
         /* Success. */
         gcmkFOOTER_ARG("*Node=0x%x", *Node);
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
         if (acquired) {
                 /* Release the mutex. */
                 gcmkVERIFY_OK(gckOS_ReleaseMutex(Memory->os, Memory->mutex));
@@ -931,7 +961,7 @@ gckVIDMEM_Free(
         gcuVIDMEM_NODE_PTR node;
         gceSTATUS status;
         gctBOOL acquired = gcvFALSE;
-
+        gctSIZE_T bytes = 0;
         gcmkHEADER_ARG("Node=0x%x", Node);
 
         /* Verify the arguments. */
@@ -946,6 +976,7 @@ gckVIDMEM_Free(
 
         if (Node->VidMem.memory->object.type == gcvOBJ_VIDMEM) {
                 if (Node->VidMem.locked > 0) {
+                        gcmkLOG_ERROR_ARGS("Node 0x%x is locked", Node);
                         gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_VIDMEM,
                                        "Node 0x%x is locked (%d)",
                                        Node, Node->VidMem.locked);
@@ -962,7 +993,7 @@ gckVIDMEM_Free(
                         gckOS_AcquireMutex(memory->os, memory->mutex, gcvINFINITE));
 
                 acquired = gcvTRUE;
-
+                bytes = Node->VidMem.bytes;
 #ifdef __QNXNTO__
                 /* Reset handle to 0. */
                 Node->VidMem.logical = gcvNULL;
@@ -1009,6 +1040,8 @@ gckVIDMEM_Free(
                                 gcmkASSERT(node->VidMem.prevFree != node);
                         }
                 }
+                /* Update video memory usage. */
+                gckOS_UpdateVidMemUsage(memory->os, gcvFALSE, bytes);
 
                 /* Release the mutex. */
                 gcmkVERIFY_OK(gckOS_ReleaseMutex(memory->os, memory->mutex));
@@ -1078,6 +1111,7 @@ gckVIDMEM_Free(
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
         if (acquired)
         {
                 /* Release the mutex. */
@@ -1348,6 +1382,7 @@ gckVIDMEM_Lock(
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, locked=%d, acquired=%d", status, locked, acquired);
         if (locked) {
                 if (Node->Virtual.pageTable != gcvNULL) {
                         /* Free the pages from the MMU. */
@@ -1361,14 +1396,15 @@ OnError:
 
                 /* Unlock the pages. */
 #ifdef __QNXNTO__
-                gcmkVERIFY_OK(
+                gcmkERR_RETURN(
                         gckOS_UnlockPages(os,
                                           Node->Virtual.physical,
                                           Node->Virtual.userPID,
                                           Node->Virtual.bytes,
                                           Node->Virtual.logical));
+
 #else
-                gcmkVERIFY_OK(
+                gcmkERR_RETURN(
                         gckOS_UnlockPages(os,
                                           Node->Virtual.physical,
                                           Node->Virtual.bytes,
@@ -1532,7 +1568,6 @@ gckVIDMEM_Unlock(
                                         gcmkONERROR(
                                                 gckCOMMAND_Reserve(command,
                                                                    requested,
-                                                                   gcvFALSE,
                                                                    &buffer,
                                                                    &bufferSize));
 
@@ -1558,7 +1593,7 @@ gckVIDMEM_Unlock(
 
                                         needRelease = gcvFALSE;
 
-                                        gcmkONERROR(gckCOMMAND_Execute(command, requested, gcvFALSE));
+                                        gcmkONERROR(gckCOMMAND_Execute(command, requested));
 
                                         pendingUnlock = gcvTRUE;
                                 }
@@ -1629,6 +1664,7 @@ gckVIDMEM_Unlock(
         return gcvSTATUS_OK;
 
 OnError:
+        gcmkLOG_ERROR_ARGS("status=%d, needRelease=%d, acquired=%d", status, needRelease, acquired);
         if (needRelease) {
                 gcmkVERIFY_OK(gckCOMMAND_Release(command));
         }

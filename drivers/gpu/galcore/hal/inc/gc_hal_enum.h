@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -92,6 +92,7 @@ extern "C" {
                 gcvFEATURE_VG21,
                 gcvFEATURE_VG_DOUBLE_BUFFER,
                 gcvFEATURE_MC20,
+                gcvFEATURE_SUPER_TILED,
         }
         gceFEATURE;
 
@@ -101,6 +102,12 @@ extern "C" {
                 gcvPOWER_OFF,
                 gcvPOWER_IDLE,
                 gcvPOWER_SUSPEND,
+                gcvPOWER_SUSPEND_ATPOWERON,
+                gcvPOWER_OFF_ATPOWERON,
+                gcvPOWER_IDLE_BROADCAST,
+                gcvPOWER_SUSPEND_BROADCAST,
+                gcvPOWER_OFF_BROADCAST,
+                gcvPOWER_OFF_RECOVERY,
         }
         gceCHIPPOWERSTATE;
 
@@ -485,15 +492,37 @@ extern "C" {
         typedef enum _gceENDIAN_HINT {
                 gcvENDIAN_NO_SWAP			= 0,
                 gcvENDIAN_SWAP_WORD,
-                gcvENDIAN_SWAP_DWORD,
+                gcvENDIAN_SWAP_DWORD
         }
         gceENDIAN_HINT;
 
+        /* Endian hints. */
+        typedef enum _gceTILING {
+                gcvLINEAR,
+                gcvTILED,
+                gcvSUPERTILED
+        }
+        gceTILING;
+
+        typedef enum _gceSAMPLERDIRTY {
+                gcvSAMPLER_MIN_FILTER_DIRTY,
+                gcvSAMPLER_MAG_FILTER_DIRTY,
+                gcvSAMPLER_WRAPR_DIRTY_DIRTY,
+                gcvSAMPLER_WRAPS_DIRTY_DIRTY,
+                gcvSAMPLER_WRAPT_DIRTY_DIRTY,
+                gcvSAMPLER_LODMINX_DIRTY,
+                gcvSAMPLER_LODBIASX_DIRTY,
+                gcvSAMPLER_BORDERCOLOR_DIRTY,
+                gcvSAMPLER_MIPMAP_DIRTY,
+                gcvSAMPLER_ALL_DIRTY
+        }
+        gceSAMPLERDIRTY;
         /******************************************************************************\
         ****************************** Object Declarations *****************************
         \******************************************************************************/
 
         typedef struct _gcoCONTEXT *		gcoCONTEXT;
+        typedef struct _gcoCTXBUF *			gcoCTXBUF;
         typedef struct _gcoCMDBUF *			gcoCMDBUF;
         typedef struct _gcoQUEUE *			gcoQUEUE;
         typedef struct _gcsHAL_INTERFACE *	gcsHAL_INTERFACE_PTR;

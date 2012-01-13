@@ -10,7 +10,7 @@
 #    This program is distributed in the hope that it will be useful,
 #    but WITHOUT ANY WARRANTY; without even the implied warranty of
 #    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-#    GNU General Public Lisence for more details.
+#    GNU General Public License for more details.
 #  
 #    You should have received a copy of the GNU General Public License
 #    along with this program; if not write to the Free Software
@@ -79,9 +79,17 @@ endif
 
 ifeq ($(DYNAMIC), 1)
 ifeq ($(USE_ARMCC), 1)
+ifeq ($(CONFIG_DOVE_GPU), 1)
 LFLAGS += --shared -L--soname=,$(TARGET_NAME)$(SO_SUFFIX)
 else
+LFLAGS += --shared -L--soname=,$(TARGET_NAME)
+endif
+else
+ifeq ($(CONFIG_DOVE_GPU), 1)
 LFLAGS += -Wall -shared -Wl,-soname,$(TARGET_NAME)$(SO_SUFFIX)
+else
+LFLAGS += -Wall -shared -Wl,-soname,$(TARGET_NAME)
+endif
 endif
 $(TARGET_OUTPUT): $(PREREQUISITES) $(OBJECTS)
 	$(CC) $(LFLAGS) $(OBJECTS) $(LIBS) -o $(TARGET_OUTPUT)
@@ -106,3 +114,5 @@ $(OBJ_DIR)/%.o: %.c $(PREREQUISITES)
 $(OBJ_DIR)/%.o: %.cpp $(PREREQUISITES)
 	@mkdir -p $(OBJ_DIR)
 	$(CXX) -c $(CFLAGS) -o $@ $<
+
+

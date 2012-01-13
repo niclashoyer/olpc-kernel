@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -61,8 +61,12 @@ extern "C" {
                 gctBOOL						bigEndian;
 
                 /* Chip status */
+                gctPOINTER                  powerMutex;
+                gctUINT32                   powerProcess;
+                gctUINT32                   powerThread;
                 gceCHIPPOWERSTATE			chipPowerState;
                 gctUINT32                   lastWaitLink;
+                gckRecursiveMutex           recMutexPower;
 
                 /* force GC to hang once */
                 gctBOOL						hang;

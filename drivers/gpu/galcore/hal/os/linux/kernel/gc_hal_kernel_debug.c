@@ -10,7 +10,7 @@
 *    This program is distributed in the hope that it will be useful,
 *    but WITHOUT ANY WARRANTY; without even the implied warranty of
 *    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-*    GNU General Public Lisence for more details.
+*    GNU General Public License for more details.
 *
 *    You should have received a copy of the GNU General Public License
 *    along with this program; if not write to the Free Software
@@ -42,7 +42,7 @@ static gceSTATUS  _lastError  = gcvSTATUS_OK;
 static gctUINT32  _debugLevel = gcvLEVEL_ERROR;
 static gctUINT32  _debugZones = gcvZONE_NONE;
 static gctINT     _indent     = 0;
-static spinlock_t _lock       = __SPIN_LOCK_UNLOCKED(x);
+static spinlock_t _lock       = SPIN_LOCK_UNLOCKED;
 
 static void
 OutputDebugString(

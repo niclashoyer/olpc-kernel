@@ -18,6 +18,7 @@
 # Common inlude file for Linux build.
 #
 
+USE_PLATFORM_DRIVER=1
 ################################################################
 # Arch.
 
@@ -49,26 +50,26 @@ endif
 ################################################################
 # Toolchain.
 
-ifeq ($(USE_ARMCC),1)
-	ARM_BASE		?=	/home/software/ARM
-	ARM_VERSION		?=	4.0/650
-	CROSS_COMPILE	?=	$(ARM_BASE)/RVCT/Programs/$(ARM_VERSION)/linux-pentium/arm
-	CFLAGS			+=	-I$(ARM_BASE)/RVCT/Data/$(ARM_VERSION)/include/unix
-	CC     := $(CROSS_COMPILE)cc
-	CXX    := $(CROSS_COMPILE)cc
-	AR     := $(CROSS_COMPILE)ar
-	AS     := $(CROSS_COMPILE)as
-	LD     := $(CROSS_COMPILE)link
-else
-	CROSS_COMPILE ?= arm-none-linux-gnueabi-
-	CC     := $(CROSS_COMPILE)gcc
-	CXX    := $(CROSS_COMPILE)g++
-	AR     := $(CROSS_COMPILE)ar
-	AS     := $(CROSS_COMPILE)as
-	LD     := $(CROSS_COMPILE)ld
-	RANLIB := $(CROSS_COMPILE)ranlib
-	STRIP  := $(CROSS_COMPILE)strip
-endif
+#ifeq ($(USE_ARMCC),1)
+#	ARM_BASE		?=	/home/software/ARM
+#	ARM_VERSION		?=	4.0/650
+#	CROSS_COMPILE	?=	$(ARM_BASE)/RVCT/Programs/$(ARM_VERSION)/linux-pentium/arm
+#	CFLAGS			+=	-I$(ARM_BASE)/RVCT/Data/$(ARM_VERSION)/include/unix
+#	CC     := $(CROSS_COMPILE)cc
+#	CXX    := $(CROSS_COMPILE)cc
+#	AR     := $(CROSS_COMPILE)ar
+#	AS     := $(CROSS_COMPILE)as
+#	LD     := $(CROSS_COMPILE)link
+#else
+#	CROSS_COMPILE ?= arm-none-linux-gnueabi-
+#	CC     := $(CROSS_COMPILE)gcc
+#	CXX    := $(CROSS_COMPILE)g++
+#	AR     := $(CROSS_COMPILE)ar
+#	AS     := $(CROSS_COMPILE)as
+#	LD     := $(CROSS_COMPILE)ld
+#	RANLIB := $(CROSS_COMPILE)ranlib
+#	STRIP  := $(CROSS_COMPILE)strip
+#endif
 
 ################################################################
 # Make command.
@@ -158,6 +159,10 @@ ifeq ($(ANDROID), 1)
     ifeq ($(ANDROID_VERSION_ECLAIR), 1)
         CFLAGS += -DANDROID_VERSION_ECLAIR
     endif
+    
+    ifeq ($(ANDROID_VERSION_GINGERBREAD), 1)
+        CFLAGS +=  -I$(ANDROID_HOME)/frameworks/base/native/include -DANDROID_VERSION_GINGERBREAD
+    endif
 endif
 
 ifeq ($(QNX), 1)
@@ -211,12 +216,6 @@ ifeq ($(MRVL_NATIVE_IMAGE_KHR_FOR_CHROME),1)
     CFLAGS += -DMRVL_NATIVE_IMAGE_KHR_FOR_CHROME=1
 else
     CFLAGS += -DMRVL_NATIVE_IMAGE_KHR_FOR_CHROME=0
-endif
-
-ifeq ($(MRVL_EGL_SUPPORT_RESIZE_WINDOW),1)
-    CFLAGS += -DMRVL_EGL_SUPPORT_RESIZE_WINDOW=1
-else
-    CFLAGS += -DMRVL_EGL_SUPPORT_RESIZE_WINDOW=0
 endif
 
 ifeq ($(USE_NEW_LINUX_SIGNAL), 1)
@@ -277,7 +276,7 @@ SC2X_LIB_DIR    := $(GLES2X_DIR)/slc/glslang/MachineIndependent/compiler
 endif
 
 ifeq ($(ANDROID), 1)
-GCU_DIR		:= $(AQROOT)/gcu/proj/eclair
+GCU_DIR		:= $(AQROOT)/gcu/proj/android
 else
 GCU_DIR		:= $(AQROOT)/gcu/proj/linux
 endif
@@ -329,8 +328,11 @@ KANZI_DIR       := $(AQROOT)/test/es20/Kanzi_UI_demo/Kanzi_UI_src
 AB20_DIR        := $(ES2X_TEST_DIR)/Automotive
 JRC_DIR         := $(ES2X_TEST_DIR)/JRC
 GFX_TEST_DIR    := $(AQROOT)/test/gfx
+ES20_GEARS_DIR  := $(AQROOT)/test/es20/gles2-cm-gears
 ES11_UNIT_DIR   := $(AQROOT)/test/es11/common/UnitTest
 ES11_EXTERN_DIR := $(AQROOT)/test/es11/extern
+ES11_EXTENSION_DIR := $(AQROOT)/test/es11/Extension
+ES11_GEARS_DIR	:= $(AQROOT)/test/es11/gles1-cm-gears
 VG11_UNIT_DIR   := $(AQROOT)/test/vg11/UnitTest
 VG11_EXTERN_DIR := $(AQROOT)/test/vg11/extern
 
@@ -344,4 +346,6 @@ ACTINIUM_DIR    := $(ES2X_TEST_DIR)/actinium
 VVLAUNCHER_DIR  := $(ES2X_TEST_DIR)/vv_launcher
 
 VIDEOCUBE_DIR	:= $(AQROOT)/test/es11/extern/VideoCube
+
+
 

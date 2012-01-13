@@ -477,7 +477,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 
 	// convert scanf'd ints to char
 	ec_cmd_bytes = m - 2;
-	for (i = 0; i < ec_cmd_bytes; i++)
+	for (i = 0; i < ec_cmd_bytes + 1; i++)
 		ec_cmd[i] = ec_cmd_int[i];
 
 

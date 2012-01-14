@@ -202,6 +202,7 @@ static const struct attribute *olpc_ols_attrs[] = {
 
 static void olpc_ols_notify(unsigned int is_low)
 {
+	pm_wakeup_event(ols->ols_notify->dev.parent, 1000);
 	input_report_switch(ols->ols_notify, SW_OLS_BRIGHT, is_low);
 	input_sync(ols->ols_notify);
 }
@@ -244,6 +245,8 @@ static int olpc_ols_probe(struct platform_device *pdev)
 
 	olpc_register_ols_callback(olpc_ols_notify);
 
+	device_init_wakeup(&pdev->dev, 1);
+
 	return 0;
 
     out3:
@@ -265,12 +268,35 @@ static int olpc_ols_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef CONFIG_PM
+static int olpc_ols_suspend(struct device *dev)
+{
+
+// fixme
+extern void olpc_ec_enable_wakeup(int event);
+
+	if (device_may_wakeup(dev)) {
+		olpc_ec_enable_wakeup(EVENT_OLS_LOW_LIMIT);
+		olpc_ec_enable_wakeup(EVENT_OLS_HIGH_LIMIT);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_ols_pm_ops = {
+	.suspend	= olpc_ols_suspend,
+};
+#endif
+
 static struct platform_driver olpc_ols_driver = {
 	.probe		= olpc_ols_probe,
 	.remove		= olpc_ols_remove,
 	.driver = {
 		.name	= "olpc-ols",
 		.owner	= THIS_MODULE,
+#ifdef CONFIG_PM
+		.pm = &olpc_ols_pm_ops,
+#endif
 	},
 };
 

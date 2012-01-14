@@ -204,6 +204,10 @@ static struct platform_device olpc_xo_1_75_leds_device = {
         .dev.platform_data      = &olpc_xo_1_75_led_data,
 };
 
+static struct platform_device olpc_xo_1_75_ols = {
+	.name		= "olpc-ols",
+};
+
 /*
  * Accelerometer
  */
@@ -690,6 +694,7 @@ static void __init olpc_xo_1_75_init(void)
 
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
+	platform_device_register(&olpc_xo_1_75_ols);
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);

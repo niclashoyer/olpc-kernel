@@ -72,6 +72,8 @@ struct pxa168fb_info {
 	void __iomem		*reg_base;
 	dma_addr_t		fb_start_dma;
 	u32			pseudo_palette[16];
+	u32			cursor_image[256];
+	u32			cursor_status;
 
 	int			pix_fmt;
 	unsigned		is_blanked:1;

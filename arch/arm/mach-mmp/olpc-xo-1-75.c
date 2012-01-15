@@ -436,7 +436,7 @@ static struct resource mmp2_gpu_resources[] = {
         {
                 .name   = "gpu_base",
                 .start  = MMP2_GPU_PHYS_BASE,
-                .end    = MMP2_GPU_PHYS_BASE + 0x40000 - 1,
+                .end    = MMP2_GPU_PHYS_BASE + 0x1000 - 1,
                 .flags  = IORESOURCE_MEM,
         },
         {

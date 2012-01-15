@@ -1046,7 +1046,7 @@ gckOS_MapMemory(
                 }
 
 #ifndef NO_DMA_COHERENT
-                if (dma_mmap_coherent(gcvNULL,
+                if (dma_mmap_coherent(Os->device->dev,
                                       mdlMap->vma,
                                       mdl->addr,
                                       mdl->dmaHandle,
@@ -1290,7 +1290,7 @@ gckOS_AllocateNonPagedMemory(
         mdl->numPages = numPages;
 
 #ifndef NO_DMA_COHERENT
-        addr = dma_alloc_coherent(gcvNULL,
+        addr = dma_alloc_coherent(Os->device->dev,
                                   mdl->numPages * PAGE_SIZE,
                                   &mdl->dmaHandle,
                                   GFP_ATOMIC);
@@ -1423,7 +1423,7 @@ gckOS_AllocateNonPagedMemory(
                 }
 
 #ifndef NO_DMA_COHERENT
-                if (dma_mmap_coherent(gcvNULL,
+                if (dma_mmap_coherent(Os->device->dev,
                                       mdlMap->vma,
                                       mdl->addr,
                                       mdl->dmaHandle,
@@ -1515,7 +1515,7 @@ OnError:
 
         if(mdl) {
 #ifndef NO_DMA_COHERENT
-                dma_free_coherent(gcvNULL,
+                dma_free_coherent(Os->device->dev,
                                   mdl->numPages * PAGE_SIZE,
                                   mdl->addr,
                                   mdl->dmaHandle);
@@ -1655,7 +1655,7 @@ gceSTATUS gckOS_FreeNonPagedMemory(
 
         if (mdl) {
 #ifndef NO_DMA_COHERENT
-        dma_free_coherent(gcvNULL,
+        dma_free_coherent(Os->device->dev,
                           mdl->numPages * PAGE_SIZE,
                           mdl->addr,
                           mdl->dmaHandle);

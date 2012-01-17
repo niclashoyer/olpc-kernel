@@ -563,7 +563,7 @@ serial_pxa_set_termios(struct uart_port *port, struct ktermios *termios,
 	 * Specification Update (Nov 2005)
 	 */
 	dll = serial_in(up, UART_DLL);
-//	WARN_ON(dll != (quot & 0xff));
+	WARN_ON(dll != (quot & 0xff));
 
 	serial_out(up, UART_LCR, cval);			/* reset DLAB */
 	up->lcr = cval;					/* Save LCR */

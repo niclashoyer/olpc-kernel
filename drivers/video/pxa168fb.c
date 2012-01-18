@@ -877,10 +877,11 @@ static int pxa168fb_resume(struct platform_device *pdev)
 		writel((0x2 << 14) | (0xc << 8 ) | i,
 			fbi->reg_base + LCD_SPU_SRAM_CTRL);
 	}
-	if (fbi->cursor_status & CFG_HWC_ENA_MASK)
+	if (fbi->cursor_status & CFG_HWC_ENA_MASK) {
 		fbi->cursor_status &= ~CFG_HWC_ENA_MASK;
 		writel(fbi->cursor_status |= (CFG_HWC_ENA(0x1) & 0x07000000),
 			(fbi->reg_base + LCD_SPU_DMA_CTRL0));
+	}
 
 	return 0;
 }

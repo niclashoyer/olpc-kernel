@@ -37,7 +37,7 @@ struct regval_list {
 	unsigned char value;
 };
 
-static struct regval_list siv120d_default_control_regs[] = {
+static const struct regval_list siv120d_default_control_regs[] = {
 	/* SNR */
 	{0x04, 0x04},
 	{0x05, 0x03},
@@ -57,7 +57,7 @@ static struct regval_list siv120d_default_control_regs[] = {
 	{0xff, 0xff},	/* end marker */
 };
 
-static struct regval_list siv120d_default_AE_regs[] = {
+static const struct regval_list siv120d_default_AE_regs[] = {
 	/* AE */
 	{0x11, 0x14},	/* 6fps at lowlux */
 	{0x12, 0x78},	/* D65 target 0x74 */
@@ -74,7 +74,7 @@ static struct regval_list siv120d_default_AE_regs[] = {
 	{0xff, 0xff},	/* end marker */
 };
 
-static struct regval_list siv120d_default_AWB_regs[] = {
+static const struct regval_list siv120d_default_AWB_regs[] = {
 	/* AWB */
 	{0x10, 0xd0},
 	{0x11, 0xc0},
@@ -146,7 +146,7 @@ static struct regval_list siv120d_default_AWB_regs[] = {
 	{0xff, 0xff},	/* end marker */
 };
 
-static struct regval_list siv120d_default_IDP_regs[] = {
+static const struct regval_list siv120d_default_IDP_regs[] = {
 	/* IDP */
 	{0x10, 0xff},
 	{0x11, 0x0d},
@@ -320,40 +320,40 @@ static struct regval_list siv120d_default_IDP_regs[] = {
 	{0xff, 0xff},
 };
 
-static struct regval_list siv120d_yuv422_regs[] = {
+static const struct regval_list siv120d_yuv422_regs[] = {
 	{REG_BLK_SEL, BANK_3_IDP},
 	{REG_OUTFMT, 0x3d},
 	{0xff, 0xff},
 };
 
-static struct regval_list siv120d_rgb565_regs[] = {
+static const struct regval_list siv120d_rgb565_regs[] = {
 	{REG_BLK_SEL, BANK_3_IDP},
 	{REG_OUTFMT, 0xcb},
 	{0xff, 0xff},
 };
 
-static struct regval_list siv120d_vga_regs[] = {
+static const struct regval_list siv120d_vga_regs[] = {
 	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x2},
 	{0xff, 0xff},
 };
 
-static struct regval_list siv120d_qvga_regs[] = {
+static const struct regval_list siv120d_qvga_regs[] = {
 	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x1},
 	{0xff, 0xff},
 };
 
-static struct regval_list siv120d_qqvga_regs[] = {
+static const struct regval_list siv120d_qqvga_regs[] = {
 	{REG_BLK_SEL, BANK_0_CONTROL},
 	{REG_VMODE, 0x0},
 	{0xff, 0xff},
 };
 
-static struct siv120d_format_struct {
+static const struct siv120d_format_struct {
 	enum v4l2_mbus_pixelcode mbus_code;
 	enum v4l2_colorspace colorspace;
-	struct regval_list *regs;
+	const struct regval_list *regs;
 } siv120d_formats[] = {
 	{
 		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8,
@@ -368,10 +368,10 @@ static struct siv120d_format_struct {
 };
 #define N_SIV120D_FMTS ARRAY_SIZE(siv120d_formats)
 
-static struct siv120d_win_size {
+static const struct siv120d_win_size {
 	int	width;
 	int	height;
-	struct regval_list *regs; /* Regs to tweak */
+	const struct regval_list *regs; /* Regs to tweak */
 /* h/vref stuff */
 } siv120d_win_sizes[] = {
 	/* VGA */
@@ -397,7 +397,7 @@ static struct siv120d_win_size {
 
 struct siv120d_info {
 	struct v4l2_subdev sd;
-	struct siv120d_format_struct *fmt;  /* Current format */
+	const struct siv120d_format_struct *fmt;  /* Current format */
 	unsigned int sat;		/* Saturation value */
 	int hue;			/* Hue value */
 	int min_width;			/* Filter out smaller sizes */
@@ -488,7 +488,7 @@ static int siv120d_write_i2c(struct v4l2_subdev *sd, unsigned char reg,
 /*
  * Write a list of register settings; ff/ff stops the process.
  */
-static int siv120d_write_array(struct v4l2_subdev *sd, struct regval_list *vals)
+static int siv120d_write_array(struct v4l2_subdev *sd, const struct regval_list *vals)
 {
 	while (vals->reg_num != 0xff || vals->value != 0xff) {
 		int ret = siv120d_write_i2c(sd, vals->reg_num, vals->value);
@@ -1048,11 +1048,11 @@ static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
 
 static int siv120d_try_fmt_internal(struct v4l2_subdev *sd,
 		struct v4l2_mbus_framefmt *fmt,
-		struct siv120d_format_struct **ret_fmt,
-		struct siv120d_win_size **ret_wsize)
+		const struct siv120d_format_struct **ret_fmt,
+		const struct siv120d_win_size **ret_wsize)
 {
 	int index;
-	struct siv120d_win_size *wsize;
+	const struct siv120d_win_size *wsize;
 
 	for (index = 0; index < N_SIV120D_FMTS; index++)
 		if (siv120d_formats[index].mbus_code == fmt->code)
@@ -1098,8 +1098,8 @@ static int siv120d_try_mbus_fmt(struct v4l2_subdev *sd,
 static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 			  struct v4l2_mbus_framefmt *fmt)
 {
-	struct siv120d_format_struct *tfmt;
-	struct siv120d_win_size *wsize;
+	const struct siv120d_format_struct *tfmt;
+	const struct siv120d_win_size *wsize;
 	struct siv120d_info *info = to_state(sd);
 	int ret;
 
@@ -1172,7 +1172,7 @@ static int siv120d_enum_framesizes(struct v4l2_subdev *sd,
 	 * windows that fall outside that.
 	 */
 	for (i = 0; i < N_WIN_SIZES; i++) {
-		struct siv120d_win_size *win = &siv120d_win_sizes[index];
+		const struct siv120d_win_size *win = &siv120d_win_sizes[index];
 		if (info->min_width && win->width < info->min_width)
 			continue;
 		if (info->min_height && win->height < info->min_height)

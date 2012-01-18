@@ -508,17 +508,22 @@ static int siv120d_g_chip_ident(struct v4l2_subdev *sd,
 }
 
 #define SIN_STEP 5
-static const int siv120d_sin_table[] = {
+/*
+ * sine table is generated using the following formula:
+ * round(sin(theta)*64), where theta = 0, 5, 10, ..., 90 degs
+ *
+ */
+static const unsigned char siv120d_sin_table[] = {
 	0, 6, 11, 17, 22,
 	27, 32, 37, 41, 45,
 	49, 52, 55, 58, 60,
 	62, 63, 64, 64
 };
 
-static unsigned int siv120d_sine(int theta)
+static unsigned char siv120d_sine(int theta)
 {
-	int chs = 0;
-	int sine;
+	unsigned char chs = 0;
+	unsigned char sine;
 
 	if (theta < 0) {
 		theta = -theta;
@@ -533,7 +538,7 @@ static unsigned int siv120d_sine(int theta)
 	return sine ^ chs;
 }
 
-static unsigned int siv120d_cosine(int theta)
+static unsigned char siv120d_cosine(int theta)
 {
 	theta = 90 - theta;
 	if (theta > 180)
@@ -577,7 +582,7 @@ static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
 {
 	struct siv120d_info *info = to_state(sd);
 	int ret;
-	unsigned int sinth, costh;
+	unsigned char sinth, costh;
 
 	if (value < -180 || value > 180)
 		return -ERANGE;
@@ -590,10 +595,10 @@ static int siv120d_s_hue(struct v4l2_subdev *sd, int value)
 	ret = siv120d_switch_bank(sd, BANK_3_IDP);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_HUECOS, (unsigned char)costh);
+	ret = siv120d_write_i2c(sd, REG_HUECOS, costh);
 	if(ret < 0)
 		return ret;
-	ret = siv120d_write_i2c(sd, REG_HUESIN, (unsigned char)sinth);
+	ret = siv120d_write_i2c(sd, REG_HUESIN, sinth);
 	if(ret < 0)
 		return ret;
 

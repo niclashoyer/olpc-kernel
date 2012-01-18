@@ -155,8 +155,10 @@ static const struct regval_list siv120d_default_IDP_regs[] = {
 
 	/* DPCNR */
 	{0x18, 0x00},	/* DPTHR */
-	{0x19, 0x56},	/* C DP Number ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMIN */
-	{0x1A, 0x56},	/* G DP Number ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMAX */
+	{0x19, 0x56},	/* C DP Number
+			 * ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMIN */
+	{0x1A, 0x56},	/* G DP Number
+			 * ( Normal [7:6] Dark [5:4] ) | [3:0] DPTHRMAX */
 	{0x1B, 0x12},	/* DPTHRSLP( [7:4] @ Normal | [3:0] @ Dark ) */
 	{0x1C, 0x04},	/* NRTHR */
 	{0x1D, 0x00},	/* [5:0] NRTHRMIN 0x48 */
@@ -488,7 +490,8 @@ static int siv120d_write_i2c(struct v4l2_subdev *sd, unsigned char reg,
 /*
  * Write a list of register settings; ff/ff stops the process.
  */
-static int siv120d_write_array(struct v4l2_subdev *sd, const struct regval_list *vals)
+static int siv120d_write_array(struct v4l2_subdev *sd,
+				const struct regval_list *vals)
 {
 	while (vals->reg_num != 0xff || vals->value != 0xff) {
 		int ret = siv120d_write_i2c(sd, vals->reg_num, vals->value);
@@ -1004,6 +1007,12 @@ static int siv120d_reset(struct v4l2_subdev *sd, u32 val)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	v4l_info(client, "reset...\n");
+	/*
+	 * siv120d doesn't have i2c reset command. The only way to reset
+	 * the module is asserting the reset signal, which is done in
+	 * mcam->plat_power_up().
+	 *
+	 */
 	return 0;
 }
 
@@ -1064,9 +1073,6 @@ static int siv120d_try_fmt_internal(struct v4l2_subdev *sd,
 	}
 	if (ret_fmt != NULL)
 		*ret_fmt = siv120d_formats + index;
-	/*
-	 * Fields: the OV devices claim to be progressive.
-	 */
 	fmt->field = V4L2_FIELD_NONE;
 	/*
 	 * Round requested image size down to the nearest
@@ -1108,9 +1114,6 @@ static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 	if (ret)
 		return ret;
 
-	/*
-	 * Now write the rest of the array.  Also store start/stops
-	 */
 	siv120d_write_array(sd, tfmt->regs);
 	siv120d_write_array(sd, wsize->regs);
 	info->fmt = tfmt;
@@ -1157,8 +1160,8 @@ static int siv120d_enum_frameintervals(struct v4l2_subdev *sd,
 }
 
 /*
- *  * Frame size enumeration
- *   */
+ * Frame size enumeration
+ */
 static int siv120d_enum_framesizes(struct v4l2_subdev *sd,
 		struct v4l2_frmsizeenum *fsize)
 {
@@ -1212,7 +1215,8 @@ static int siv120d_detect(struct v4l2_subdev *sd)
 }
 
 #ifdef CONFIG_VIDEO_ADV_DEBUG
-static int siv120d_g_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *reg)
+static int siv120d_g_register(struct v4l2_subdev *sd,
+				struct v4l2_dbg_register *reg)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	unsigned char val = 0;
@@ -1231,7 +1235,8 @@ static int siv120d_g_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *
 	return ret;
 }
 
-static int siv120d_s_register(struct v4l2_subdev *sd, struct v4l2_dbg_register *reg)
+static int siv120d_s_register(struct v4l2_subdev *sd,
+				struct v4l2_dbg_register *reg)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 

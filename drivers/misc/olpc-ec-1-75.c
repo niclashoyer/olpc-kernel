@@ -582,6 +582,8 @@ static const struct ec_cmd_t olpc_ec_1_75_cmds[] = {
 	{ CMD_OLS_GET_LIMITS, 4 },
 	{ CMD_OLS_SET_CEILING, 0 },
 	{ CMD_OLS_GET_CEILING, 2 },
+	{ CMD_READ_EXT_SCI_MASK, 2 },
+	{ CMD_WRITE_EXT_SCI_MASK, 0 },
 
 	{ 0 },
 };

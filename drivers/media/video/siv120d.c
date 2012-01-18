@@ -1090,16 +1090,30 @@ static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 
 	memset(cp, 0, sizeof(struct v4l2_captureparm));
 
+	cp->capability = V4L2_CAP_TIMEPERFRAME;
+	cp->timeperframe.numerator = 1;
+	cp->timeperframe.denominator = 30; /* TODO lookup frame rate table? */
+
 	return 0;
 }
 
 static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
 	struct v4l2_captureparm *cp = &parms->parm.capture;
+	struct v4l2_fract *tpf = &cp->timeperframe;
+	unsigned int fps;
 
 	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
 	if (cp->extendedmode != 0)
+		return -EINVAL;
+
+	if (tpf->numerator == 0 || tpf->denominator == 0)
+		fps = 30;	/* TODO lookup frame rate table? */
+	else
+		fps = tpf->denominator / tpf->numerator;
+
+	if (fps != 30)
 		return -EINVAL;
 
 	return 0;

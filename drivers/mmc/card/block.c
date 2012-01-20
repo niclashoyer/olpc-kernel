@@ -669,8 +669,6 @@ static inline void mmc_apply_rel_rw(struct mmc_blk_request *brq,
 	}
 }
 
-void mmc_set_bus_width(struct mmc_host *host, unsigned int width);
-
 static int mmc_blk_issue_rw_rq(struct mmc_queue *mq, struct request *req)
 {
 	struct mmc_blk_data *md = mq->data;
@@ -816,25 +814,6 @@ static int mmc_blk_issue_rw_rq(struct mmc_queue *mq, struct request *req)
 		 */
 		if (brq.sbc.error || brq.cmd.error ||
 		    brq.data.error || brq.stop.error) {
-			if (mmc_card_mmc(card) && card->host->ios.bus_width > MMC_BUS_WIDTH_1) {
-				u8 bw = card->host->ios.bus_width;
-
-				switch (bw) {
-				case MMC_BUS_WIDTH_4:
-					bw--;	/* 0x4 -> 0x1; fall through */
-				default:		/* MMC_BUS_WIDTH_8 or higher */
-					bw--;	/* 0x8 -> 0x4 */
-				}
-
-				pr_warn("%s: retrying using bus width of %d\n",
-						req->rq_disk->disk_name, 1 << bw);
-				mmc_switch(card, EXT_CSD_CMD_SET_NORMAL,
-						EXT_CSD_BUS_WIDTH,
-						bw ? EXT_CSD_BUS_WIDTH_4 : EXT_CSD_BUS_WIDTH_1, 0);
-				mmc_set_bus_width(card->host, bw);
-				continue;
-			}
-
 			if (brq.data.blocks > 1 && rq_data_dir(req) == READ) {
 				/* Redo read one sector at a time */
 				printk(KERN_WARNING "%s: retrying using single "

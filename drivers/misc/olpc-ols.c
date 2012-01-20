@@ -45,8 +45,6 @@
 
 #define SW_OLS_BRIGHT SW_CAMERA_LENS_COVER	
 
-void olpc_register_ols_callback(void (*f)(unsigned int));
-void olpc_deregister_ols_callback(void);
 
 typedef __le16 ecword_t;
 #define ecword_to_cpu(w) le16_to_cpu(w)
@@ -200,10 +198,11 @@ static const struct attribute *olpc_ols_attrs[] = {
 	NULL,
 };
 
-static void olpc_ols_notify(unsigned int is_low)
+static void olpc_ols_notify(int event)
 {
 	pm_wakeup_event(ols->ols_notify->dev.parent, 1000);
-	input_report_switch(ols->ols_notify, SW_OLS_BRIGHT, is_low);
+	input_report_switch(ols->ols_notify, SW_OLS_BRIGHT,
+		(event == EVENT_OLS_LOW_LIMIT));
 	input_sync(ols->ols_notify);
 }
 
@@ -243,7 +242,8 @@ static int olpc_ols_probe(struct platform_device *pdev)
 		goto out3;
 	}
 
-	olpc_register_ols_callback(olpc_ols_notify);
+	olpc_ec_register_event_callback(olpc_ols_notify, EVENT_OLS_LOW_LIMIT);
+	olpc_ec_register_event_callback(olpc_ols_notify, EVENT_OLS_HIGH_LIMIT);
 
 	device_init_wakeup(&pdev->dev, 1);
 
@@ -254,7 +254,8 @@ static int olpc_ols_probe(struct platform_device *pdev)
     out2:
 	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
     out1:
-	olpc_deregister_ols_callback();
+	olpc_ec_deregister_event_callback(EVENT_OLS_LOW_LIMIT);
+	olpc_ec_deregister_event_callback(EVENT_OLS_HIGH_LIMIT);
 	return ret;
 
 }
@@ -263,7 +264,8 @@ static int olpc_ols_remove(struct platform_device *pdev)
 {
 	input_free_device(ols->ols_notify);
 	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
-	olpc_deregister_ols_callback();
+	olpc_ec_deregister_event_callback(EVENT_OLS_LOW_LIMIT);
+	olpc_ec_deregister_event_callback(EVENT_OLS_HIGH_LIMIT);
 
 	return 0;
 }
@@ -272,12 +274,9 @@ static int olpc_ols_remove(struct platform_device *pdev)
 static int olpc_ols_suspend(struct device *dev)
 {
 
-// fixme
-extern void olpc_ec_enable_wakeup(int event);
-
-	if (device_may_wakeup(dev)) {
-		olpc_ec_enable_wakeup(EVENT_OLS_LOW_LIMIT);
-		olpc_ec_enable_wakeup(EVENT_OLS_HIGH_LIMIT);
+	if (!device_may_wakeup(dev)) {
+		olpc_ec_disable_wakeup(EVENT_OLS_LOW_LIMIT);
+		olpc_ec_disable_wakeup(EVENT_OLS_HIGH_LIMIT);
 	}
 
 	return 0;

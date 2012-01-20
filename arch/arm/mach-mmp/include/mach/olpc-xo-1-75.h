@@ -116,6 +116,12 @@ int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len);
 int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
 		unsigned char *outbuf, size_t outlen);
 
+/*
+ * manage and receive EC event notifications
+ */
+void olpc_ec_disable_wakeup(int event);
+void olpc_ec_register_event_callback(void (*f)(int),int);
+void olpc_ec_deregister_event_callback(int);
 
 /*
  * EC commands (from http://dev.laptop.org/git/users/rsmith/ec-1.75/tree/ec_cmd.h)

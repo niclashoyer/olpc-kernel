@@ -252,6 +252,10 @@ static struct sram_platdata olpc_vsram_platdata = {
 	.granularity = SRAM_GRANULARITY,
 };
 
+static struct platform_device olpc_xo_3_battery = {
+	.name		= "olpc-battery",
+};
+
 /*
  * Accelerometer
  */
@@ -800,6 +804,8 @@ static void __init olpc_xo_3_init(void)
 	 */
 	if (!nottyS3)
 	    mmp2_add_uart(4);  // ttyS3
+
+	platform_device_register(&olpc_xo_3_battery);
 
 	/* other on-chip devices */
 	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_3_twsi4_info));

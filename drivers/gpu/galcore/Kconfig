@@ -1,51 +1,68 @@
 #
+# Galcore driver configuration
+#
+
+menuconfig VIVANTE_GC_SUPPORT
+        tristate "Vivante graphics controller support"
+        help
+          Enable this to be able to choose and configure the driver for
+          controlling the Vivante graphics controller. 
+
+if VIVANTE_GC_SUPPORT
+
+choice
+	prompt "Galcore codebase"
+	default GALCORE_MARVELL
+
+config GALCORE_MARVELL
+	bool "Marvell provided galcore codebase"
+	help
+	  Support for Marvell's galcore code.
+endchoice
+
+#
 # Galcore device configuration
 
-menuconfig GALCORE 
-	tristate "Vivante GCx00 HAL Driver"
-	help
-	  Choose this option if you have a system that has Vivante GCx00
-	  integrated graphics. If M is selected, the module will
-	  be called galcore. 
-
 config GALCORE_ENABLE_ARM_L2_CACHE
-	tristate 
-	default y
-	depends on GALCORE
-	help
-	  Enable the ENABLE_ARM_L2_CACHE option for the galcore driver
+        bool "Enable L2 Cache Support"
+        default y
+        depends on GALCORE_MARVELL
+        help
+          Enable the ENABLE_ARM_L2_CACHE option for the galcore driver
 
 config GALCORE_NO_DMA_COHERENT
-	tristate 
-	default n
-	depends on GALCORE
-	help
-	  Enable the NO_DMA_COHERENT option for the galcore driver
+        bool "Disable support for DMA Coherent memory"
+        default n
+        depends on GALCORE_MARVELL
+        help
+          Enable the NO_DMA_COHERENT option for the galcore driver
 
 config GALCORE_PLATFORM_GPU
-	tristate 
-	default y
-	depends on GALCORE
-	help
-	  Enable the PLATFORM_GPU option for the galcore driver
+        bool "Build driver as a platform device"
+        default y
+        depends on GALCORE_MARVELL
+        help
+          Enable the PLATFORM_GPU option for the galcore driver
 
 config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
-	tristate 
-	default n
-	depends on GALCORE
-	help
-	  Enable the ENABLE_GPU_CLOCK_BY_DRIVER option for the galcore driver
+        bool "Allow the driver to manage the GPU Clock"
+        default n
+        depends on GALCORE_MARVELL
+        help
+          Enable the ENABLE_GPU_CLOCK_BY_DRIVER option for the galcore driver
 
 config GALCORE_USE_3D_VG
-	tristate 
-	default y
-	depends on GALCORE
-	help
-	  Enable the USE_3D_VG option for the galcore driver
+        bool "Enable 3D_VG support"
+        default y
+        depends on GALCORE_MARVELL
+        help
+          Enable the USE_3D_VG option for the galcore driver
 
 config GALCORE_DEBUG
-	tristate 
-	default n
-	depends on GALCORE
-	help
-	  Enable the DEBUG option for the galcore driver
+        bool "Enable debug output"
+        default n
+        depends on GALCORE_MARVELL
+        help
+          Enable the DEBUG option for the galcore driver
+
+endif

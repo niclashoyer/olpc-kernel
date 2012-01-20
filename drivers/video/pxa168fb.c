@@ -848,6 +848,15 @@ static int __devexit pxa168fb_remove(struct platform_device *pdev)
 static int pxa168fb_suspend(struct platform_device *pdev, pm_message_t mesg)
 {
 	struct pxa168fb_info *fbi = platform_get_drvdata(pdev);
+	int i;
+
+	/* backup hwcursor as we lose SRAM on S/R */
+	for (i=0; i < 256; i++) {
+		writel((0x0 << 14) | (0xc << 8 ) | i,
+			fbi->reg_base + LCD_SPU_SRAM_CTRL);
+		fbi->cursor_image[i] = *((u32*)(fbi->reg_base + LCD_SPU_HWC_RDDAT));
+	}
+	fbi->cursor_status = *((u32*)(fbi->reg_base + LCD_SPU_DMA_CTRL0));;
 
 	/* disable DMA transfers while suspending */
 	writel(0x0, fbi->reg_base + LCD_SPU_DMA_CTRL0);
@@ -858,9 +867,21 @@ static int pxa168fb_suspend(struct platform_device *pdev, pm_message_t mesg)
 static int pxa168fb_resume(struct platform_device *pdev)
 {
 	struct pxa168fb_info *fbi = platform_get_drvdata(pdev);
+	int i;
 
 	/* turn DMA back on (XXX: do we care about control1?) */
 	set_dma_control0(fbi);
+
+	for (i=0; i < 256; i++) {
+		writel(fbi->cursor_image[i], fbi->reg_base + LCD_SPU_SRAM_WRDAT);
+		writel((0x2 << 14) | (0xc << 8 ) | i,
+			fbi->reg_base + LCD_SPU_SRAM_CTRL);
+	}
+	if (fbi->cursor_status & CFG_HWC_ENA_MASK) {
+		fbi->cursor_status &= ~CFG_HWC_ENA_MASK;
+		writel(fbi->cursor_status |= (CFG_HWC_ENA(0x1) & 0x07000000),
+			(fbi->reg_base + LCD_SPU_DMA_CTRL0));
+	}
 
 	return 0;
 }

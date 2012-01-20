@@ -20,7 +20,7 @@
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
-#include <linux/memblock.h>
+#include <linux/dma-contiguous.h>
 #include <linux/clk.h>
 #include <asm/mach-types.h>
 #include <asm/mach/arch.h>
@@ -50,7 +50,6 @@ static int __init nottyS3_setup(char *__unused)
 __setup("nottyS3", nottyS3_setup);
 
 /* Graphics Memory **********************************************************/
-static phys_addr_t xo_1_75_graphics_base __initdata;
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
 
 /* EC command handling ******************************************************/
@@ -206,12 +205,14 @@ static struct platform_device olpc_xo_1_75_leds_device = {
 /*
  * Accelerometer
  */
-static struct i2c_board_info olpc_xo_1_75_twsi6_info[] = {
+static struct i2c_board_info olpc_xo_1_75_B_twsi6_info[] = {
 	[0] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x1d,
 	},
-	[1] = {
+};
+static struct i2c_board_info olpc_xo_1_75_C_twsi6_info[] = {
+	[0] = {
 		.type	= "lis3lv02d",
 		.addr 	= 0x19,
 	},
@@ -434,13 +435,13 @@ static struct resource mmp2_gpu_resources[] = {
         {
                 .name   = "gpu_base",
                 .start  = MMP2_GPU_PHYS_BASE,
-                .end    = MMP2_GPU_PHYS_BASE + 0x40000 - 1,
+                .end    = MMP2_GPU_PHYS_BASE + 0x1000 - 1,
                 .flags  = IORESOURCE_MEM,
         },
         {
                 .name   = "gpu_mem",
                 .start  = 0,
-                .end    = 0,
+                .end    = 0 + XO_1_75_GRAPHICS_MEM_SIZE - 1,
                 .flags  = IORESOURCE_MEM,
         },
 };
@@ -450,27 +451,11 @@ static struct platform_device mmp2_gpu = {
         .id             = 0,
         .num_resources  = ARRAY_SIZE(mmp2_gpu_resources),
         .resource       = mmp2_gpu_resources,
+        .dev            = {
+                .dma_mask               = &mmp2_gpu.dev.coherent_dma_mask,
+                .coherent_dma_mask      = DMA_BIT_MASK(32),
+        }
 };
-
-void __init mmp2_gpu_init(void)
-{
-#ifdef CONFIG_MMP2_GPU
-        mmp2_gpu_resources[2].start = xo_1_75_graphics_base;
-        mmp2_gpu_resources[2].end = xo_1_75_graphics_base + XO_1_75_GRAPHICS_MEM_SIZE - 1;
-
-        platform_device_register(&mmp2_gpu);
-#endif
-}
-
-static void __init olpc_xo_1_75_reserve(void)
-{
-    xo_1_75_graphics_base = memblock_alloc(XO_1_75_GRAPHICS_MEM_SIZE,
-                                           XO_1_75_GRAPHICS_MEM_SIZE);
-    memblock_free(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
-    memblock_remove(xo_1_75_graphics_base, XO_1_75_GRAPHICS_MEM_SIZE);
-    pr_info("Reserved memory (%d bytes at 0x%08lx)\n",
-                   XO_1_75_GRAPHICS_MEM_SIZE, (unsigned long) xo_1_75_graphics_base);
-}
 
 /*
  * TODO: platform_detect() and friends are probably the same here as in
@@ -594,7 +579,24 @@ static void __init olpc_xo_1_75_init(void)
 	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
-	mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi6_info));
+
+	if (!olpc_board_at_least(olpc_board(0x1c1)))
+	{
+		/* The accelerometer on most A and B boards needs to run at
+		 * 25kHz, due to lack of i2c pullups.  Write 0x1ff to the
+		 * LCR for TWSI 6.  It's also (on most boards) an
+		 * older chip, with a different address.
+		 */
+		u32 __iomem *tmp;
+		tmp = ioremap (0xd4034028, 1);
+		twsi6_lcr = readl(tmp);
+		writel(twsi6_lcr | 0x1ff, tmp);
+		iounmap (tmp);
+		mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_B_twsi6_info));
+	} else {
+		mmp2_add_twsi(6, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_C_twsi6_info));
+	}
+
 	platform_device_register(&olpc_xo_1_75_ec);
 
 	platform_device_register(&olpc_xo_1_75_ehci);
@@ -605,8 +607,7 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 
-	mmp2_gpu_init();
-
+	platform_device_register(&mmp2_gpu);
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
 
@@ -636,16 +637,6 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
 
-	/* Added this for running the accelerometer at 25kHz in A and B
-	   version boards. Write 0x1ff to the LCR for TWSI 6 */
-	if (!olpc_board_at_least(olpc_board(0x1c1)))
-	{
-		u32 __iomem *tmp;
-		tmp = ioremap (0xd4034028, 1);
-		twsi6_lcr = readl(tmp);
-		writel(twsi6_lcr | 0x1ff, tmp);
-		iounmap (tmp);
-	}
 }
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
@@ -656,5 +647,4 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
-    .reserve    = olpc_xo_1_75_reserve,
 MACHINE_END

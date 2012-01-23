@@ -264,7 +264,7 @@ static int sdhci_pxa_suspend(struct platform_device *dev, pm_message_t state)
 	struct sdhci_pxa *pxa = sdhci_priv(host);
 	int err;
 
-	err = sdhci_suspend_host(host);
+	err = sdhci_suspend_host(host, state);
 	if (!err)
 		clk_disable(pxa->clk);
 

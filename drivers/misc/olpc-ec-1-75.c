@@ -271,7 +271,7 @@ static void olpc_ec_1_75_send_command(struct olpc_ec_1_75 *ec, u8 *cmd, size_t c
 
 static void olpc_ec_1_75_prime_fifo(struct olpc_ec_1_75 *ec)
 {
-	u8 nonce[] = {0,0};
+	u8 nonce[] = {0xAA,0xAA};
 
 	olpc_ec_1_75_send_command(ec, nonce, sizeof(nonce));
 }

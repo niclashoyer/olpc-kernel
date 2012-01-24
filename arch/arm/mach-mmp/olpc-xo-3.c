@@ -55,8 +55,7 @@ static int __init nottyS3_setup(char *__unused)
 __setup("nottyS3", nottyS3_setup);
 
 /* Graphics Memory **********************************************************/
-static phys_addr_t xo_3_graphics_base __initdata;
-#define XO_3_GRAPHICS_MEM_SIZE SZ_64M
+#define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
 
 /* platform devices *********************************************************/
 
@@ -727,7 +726,6 @@ static bool __init platform_detect(void)
 		return false;
 	}
 
-
 	/* TODO:  this platform_detect() has a lot in common with that
 	 * in arch/x86/platform/olpc/olpc.c.  they should share
 	 */
@@ -779,7 +777,6 @@ extern struct olpc_platform_t olpc_platform_info;
 
 static void __init olpc_xo_3_init(void)
 {
-	u32 twsi6_lcr;
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;

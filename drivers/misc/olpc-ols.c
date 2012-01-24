@@ -200,29 +200,15 @@ static const struct attribute *olpc_ols_attrs[] = {
 	NULL,
 };
 
-static int __devexit olpc_ols_remove(struct platform_device *pdev)
-{
-	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
-	return 0;
-}
-
-static struct platform_driver olpc_ols_driver = {
-	.driver = {
-		.name	= "olpc-ols",
-		.owner	= THIS_MODULE,
-	},
-	.remove	= __devexit_p(olpc_ols_remove),
-};
-
 static void olpc_ols_notify(unsigned int is_low)
 {
+	pm_wakeup_event(ols->ols_notify->dev.parent, 1000);
 	input_report_switch(ols->ols_notify, SW_OLS_BRIGHT, is_low);
 	input_sync(ols->ols_notify);
 }
 
-static int __init olpc_ols_init(void)
+static int olpc_ols_probe(struct platform_device *pdev)
 {
-	struct platform_device *pdev;
 	int ret;
 
 	ols = kzalloc(sizeof(*ols), GFP_KERNEL);
@@ -233,10 +219,6 @@ static int __init olpc_ols_init(void)
 	ols->high_lim = -1;
 	ols->low_lim = -1;
 	ols->ceiling = -1;
-
-	pdev = platform_device_register_simple("olpc-ols", 0, NULL, 0);
-	if (pdev == NULL)
-		return -ENODEV;
 
 	ret = sysfs_create_files(&pdev->dev.kobj, olpc_ols_attrs);
 	if (ret)
@@ -263,6 +245,8 @@ static int __init olpc_ols_init(void)
 
 	olpc_register_ols_callback(olpc_ols_notify);
 
+	device_init_wakeup(&pdev->dev, 1);
+
 	return 0;
 
     out3:
@@ -271,20 +255,62 @@ static int __init olpc_ols_init(void)
 	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
     out1:
 	olpc_deregister_ols_callback();
-	platform_driver_unregister(&olpc_ols_driver);
 	return ret;
 
 }
-static void __exit olpc_ols_exit(void)
+
+static int olpc_ols_remove(struct platform_device *pdev)
 {
 	input_free_device(ols->ols_notify);
-	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_high.attr);
-	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_low.attr);
-	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_level.attr);
-	// sysfs_remove_file(&pdev->dev.kobj, &dev_attr_power_state.attr);
+	sysfs_remove_files(&pdev->dev.kobj, olpc_ols_attrs);
 	olpc_deregister_ols_callback();
-	platform_driver_unregister(&olpc_ols_driver);
+
+	return 0;
 }
+
+#ifdef CONFIG_PM
+static int olpc_ols_suspend(struct device *dev)
+{
+
+// fixme
+extern void olpc_ec_enable_wakeup(int event);
+
+	if (device_may_wakeup(dev)) {
+		olpc_ec_enable_wakeup(EVENT_OLS_LOW_LIMIT);
+		olpc_ec_enable_wakeup(EVENT_OLS_HIGH_LIMIT);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_ols_pm_ops = {
+	.suspend	= olpc_ols_suspend,
+};
+#endif
+
+static struct platform_driver olpc_ols_driver = {
+	.probe		= olpc_ols_probe,
+	.remove		= olpc_ols_remove,
+	.driver = {
+		.name	= "olpc-ols",
+		.owner	= THIS_MODULE,
+#ifdef CONFIG_PM
+		.pm = &olpc_ols_pm_ops,
+#endif
+	},
+};
+
+static int __init olpc_ols_init_module(void)
+{
+	return platform_driver_register(&olpc_ols_driver);
+}
+module_init(olpc_ols_init_module);
+
+static void __exit olpc_ols_cleanup_module(void)
+{
+	return platform_driver_unregister(&olpc_ols_driver);
+}
+module_exit(olpc_ols_cleanup_module);
 
 MODULE_AUTHOR("Saadia Baloch <saadia@laptop.org>");
 MODULE_AUTHOR("Paul Fox <pgf@laptop.org>");
@@ -292,5 +318,3 @@ MODULE_DESCRIPTION("OLPC EC outdoor light sensor driver");
 MODULE_LICENSE("GPL v2");
 MODULE_VERSION("1.0");
 
-module_init(olpc_ols_init);
-module_exit(olpc_ols_exit);

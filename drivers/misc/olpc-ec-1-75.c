@@ -9,7 +9,6 @@
  * Licensed under the GPL v2 or later.
  */
 
-
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
@@ -114,6 +113,11 @@ struct olpc_ec_1_75 {
 	struct input_dev *pwrbtn;
 
 	/*
+	 * Wakeup mask.  (not an event mask -- just wakeups)
+	 */
+	unsigned int wakeup_mask;
+
+	/*
 	 * Debug handling.
 	 */
 	char logbuf[LOG_BUF_SIZE + 1];
@@ -124,6 +128,8 @@ struct olpc_ec_1_75 {
 	 */
 	struct olpc_ec_1_75_debugfs *ecd;
 };
+
+static struct olpc_ec_1_75 *olpc_ec;     // only used in one place -- FIXME
 
 static void (*ols_callback)(unsigned int);
 static DEFINE_SPINLOCK(ols_callback_lock);
@@ -166,6 +172,15 @@ void olpc_deregister_ols_callback(void)
 	spin_unlock(&ols_callback_lock);
 }
 EXPORT_SYMBOL_GPL(olpc_deregister_ols_callback);
+
+void olpc_ec_enable_wakeup(int event)
+{
+	// FIXME -- the per-platform event numbering won't be the
+	// same as the global OLPC event numbering, so we'll need a
+	// mapping.  also, not all events may exist on all platforms.
+	olpc_ec->wakeup_mask |= (1 << event);
+}
+EXPORT_SYMBOL_GPL(olpc_ec_enable_wakeup);
 
 /*
  * Must not be run from IRQ context, because power_supply_get_by_name
@@ -499,11 +514,6 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 	return IRQ_HANDLED;
 }
 
-static irqreturn_t olpc_ec_1_75_ecirq_handle(int irq, void *dev_id)
-{
-	printk(KERN_DEBUG "got ec irq\n");
-	return IRQ_HANDLED;
-}
 
 struct ec_cmd_t {
 	u8 cmd;
@@ -741,17 +751,18 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		&ec_resp_bytes,
 		&ec_cmd_int[1], &ec_cmd_int[2], &ec_cmd_int[3],
 		&ec_cmd_int[4], &ec_cmd_int[5]);
-	if (m <= 0 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
+	if (m < 2 || ec_resp_bytes > EC_MAX_CMD_REPLY) {
 		printk(KERN_DEBUG DRIVER_NAME
 			": bad ec cmd:  cmd:response-count [arg1 [arg2 ...]]\n");
+		ec_resp_bytes = 0;
 		return -EINVAL;
 	}
 
 	// convert scanf'd ints to char
-	for (i = 0; i < EC_MAX_CMD_ARGS; i++)
+	ec_cmd_bytes = m - 2;
+	for (i = 0; i < ec_cmd_bytes + 1; i++)
 		ec_cmd[i] = ec_cmd_int[i];
 
-	ec_cmd_bytes = m - 2;
 
 	printk(KERN_DEBUG DRIVER_NAME
 		": cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
@@ -776,6 +787,9 @@ static ssize_t ec_gen_read(struct file *file, char __user *buf,
 	unsigned int i, r;
 	char *rp;
 	char respbuf[64];
+
+	if (ec_resp_bytes > EC_MAX_CMD_REPLY)
+	    ec_resp_bytes = EC_MAX_CMD_REPLY;
 
 	rp = respbuf;
 	rp += sprintf(rp, "%02x", ec_resp[0]);
@@ -852,8 +866,6 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 	gpio_direction_output(ec->gpio_ack, 0);
 	gpio_direction_output(ec->gpio_cmd, 0);
 
-	gpio_direction_input(ec->gpio_ecirq);
-
 #define APBC_SSP3_CLK_RST  (APB_VIRT_BASE + 0x015058)
 	writel(0x00000007, APBC_SSP3_CLK_RST);
 	writel(0x00000003, APBC_SSP3_CLK_RST);
@@ -894,6 +906,8 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out;
 	}
 
+	olpc_ec = ec;   // FIXME?
+
 	ec->base = ioremap(mem->start, mem->end - mem->start + 1);
 	if (ec->base == NULL) {
 		ret = -ENOMEM;
@@ -931,17 +945,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ack;
 	}
 
-	ret = gpio_request(ec->gpio_ecirq, "olpc-ec-1.75 EC_IRQ");
-	if (ret < 0) {
-		ret = -EBUSY;
-		goto out_gpio_cmd;
-	}
-
-	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, IRQF_NO_SUSPEND, "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;
-		goto out_gpio_ecirq;
+		goto out_gpio_cmd;
 	}
 
 	/* set up power button input device */
@@ -962,13 +970,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_input_alloc;
 	}
 
-	ret = request_irq(gpio_to_irq(ec->gpio_ecirq), olpc_ec_1_75_ecirq_handle,
-		IRQF_TRIGGER_FALLING|IRQF_SHARED, "olpc EC irq", ec);
-	if (ret) {
-		printk(KERN_CRIT DRIVER_NAME ": error requesting EC irq\n");
-		ret = -EBUSY;
-		goto out_input_reg;
-	}
 
 	INIT_WORK(&ec->battery_status_changed_work, battery_status_changed);
 	INIT_WORK(&ec->ac_status_changed_work, ac_status_changed);
@@ -986,17 +987,11 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	return 0;
 
-out_input_reg:
-	input_unregister_device(ec->pwrbtn);
-
 out_input_alloc:
 	input_free_device(ec->pwrbtn);
 
 out_irq:
 	free_irq(ec->ssp_irq, ec);
-
-out_gpio_ecirq:
-	gpio_free(ec->gpio_ecirq);
 
 out_gpio_cmd:
 	gpio_free(ec->gpio_cmd);
@@ -1027,9 +1022,6 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, NULL);
 
-	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
-	gpio_free(ec->gpio_ecirq);
-
 	input_unregister_device(ec->pwrbtn);
 	input_free_device(ec->pwrbtn);
 	free_irq(ec->ssp_irq, ec);
@@ -1049,9 +1041,20 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
 	unsigned char hintargs[5];
-
 	static unsigned int suspend_count;
-	
+	unsigned char args[2];
+
+	/* some wakeups are always enabled */
+	ec->wakeup_mask |=
+		(1 << EVENT_POWER_PRESSED) |
+		(1 << EVENT_POWER_PRESS_WAKE) |
+		(1 << EVENT_BATTERY_CRITICAL) |
+		(1 << EVENT_TIMED_HOST_WAKE);
+
+	args[0] = ec->wakeup_mask & 0xff;
+	args[1] = (ec->wakeup_mask >> 8) & 0xff;
+	olpc_ec_cmd(CMD_WRITE_EXT_SCI_MASK, args, 2, NULL, 0);
+
 	suspend_count++;
 	printk(KERN_DEBUG "%s: suspend sync %08x\n", __func__, suspend_count);
 
@@ -1096,11 +1099,30 @@ static int olpc_ec_1_75_resume(struct device *dev)
 {
 	struct platform_device *pdev = to_platform_device(dev);
 	struct olpc_ec_1_75 *ec = platform_get_drvdata(pdev);
-	unsigned char x;
+	unsigned char args[2];
 	
 	ec->suspended = false;	/* just in case.. */
 
+#if 0	
+	unsigned char x;
+	/* the resume hint is only needed if no other commands are
+	 * being sent during resume.  all it does is tell the EC
+	 * the SoC is definitely awake.
+	 */
 	olpc_ec_cmd(CMD_SUSPEND_HINT, (x = 0, &x), 1, NULL, 0);
+#endif
+
+	// enable all EC events while we're awake
+	args[0] = 0xff;
+	args[1] = 0xff;
+	olpc_ec_cmd(CMD_WRITE_EXT_SCI_MASK, args, 2, NULL, 0);
+
+	/* always start the wakeup mask with a clean slate. 
+	 * drivers will express their interest in causing wakeups
+	 * by calling olpc_ec_enable_wakeup() from their suspend
+	 * hooks.
+	 */
+	ec->wakeup_mask = 0;
 
 	if (device_may_wakeup(&pdev->dev)) {
 		mfp_write(ec->gpio_ecirq, ec->save_ecirq_mfpr);
@@ -1139,6 +1161,7 @@ static void __exit olpc_ec_1_75_cleanup_module(void)
 	return platform_driver_unregister(&olpc_ec_1_75_driver);
 }
 module_exit(olpc_ec_1_75_cleanup_module);
+
 
 MODULE_AUTHOR("Lennert Buytenhek <buytenh@wantstofly.org>");
 MODULE_LICENSE("GPL");

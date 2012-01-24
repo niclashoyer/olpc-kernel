@@ -23,8 +23,10 @@
 #include <linux/module.h>
 #include <linux/gpio.h>
 #include <linux/platform_device.h>
+#include <plat/pxa_u2o.h>
 #include <linux/clk.h>
 
+#ifdef NEEDED_ANYMORE
 #define U2xUSBCMD		0x140
 
 #define U2xUSBSTS		0x144
@@ -52,6 +54,7 @@ static void u2o_set(u32 base, unsigned offset, unsigned value)
 	writel(reg, base + offset);
 	__raw_readl(base + offset);
 }
+#endif
 
 static void pxa9xx_u2o_host_enable(struct ehci_hcd *ehci)
 {

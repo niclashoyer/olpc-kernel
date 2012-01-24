@@ -177,6 +177,18 @@ config TOUCHSCREEN_EETI
 	  To compile this driver as a module, choose M here: the
 	  module will be called eeti_ts.
 
+config TOUCHSCREEN_EXC7200
+	tristate "EETI EXC7200 touchscreen panel support"
+	depends on I2C
+	help
+	  Say Y here to enable support for I2C connected EETI EXC7200 touch panels.
+
+	  The EXC7200 is a multi-touch controller, and speaks a different
+	  protocol than other EETI panels.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called exc7200.
+
 config TOUCHSCREEN_FUJITSU
 	tristate "Fujitsu serial touchscreen"
 	select SERIO

@@ -388,6 +388,7 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 			// fall through
 
 		case EVENT_POWER_PRESS_WAKE:
+		case EVENT_TIMED_HOST_WAKE:
 			pm_wakeup_event(ec->pwrbtn->dev.parent, 1000);
 		    	break;
 

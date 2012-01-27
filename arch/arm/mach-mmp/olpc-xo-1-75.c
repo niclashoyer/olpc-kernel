@@ -37,6 +37,9 @@
 #include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include "common.h"
+#ifdef CONFIG_PM
+#include <linux/pm.h>
+#endif
 
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
@@ -48,6 +51,9 @@ static int __init nottyS3_setup(char *__unused)
 	return 1;
 }
 __setup("nottyS3", nottyS3_setup);
+
+/* WLAN POWER **********************************************************/
+#define WLAN_EN_PWR 34
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
@@ -326,6 +332,27 @@ static struct platform_device olpc_xo_1_75_dcon_i2c = {
 
 
 /* SD/SDIO */
+
+#ifdef CONFIG_PM
+static int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
+                                    pm_message_t state)
+{
+	struct sdhci_host *host = platform_get_drvdata(dev);
+
+	unsigned long wlan_en_mfpr;
+	wlan_en_mfpr = mfp_read(WLAN_EN_PWR);
+
+	if (!mmc_card_keep_power(host->mmc))
+	{
+		wlan_en_mfpr &= ~0x100;
+	} else {
+		wlan_en_mfpr |= 0x100;
+	}
+	mfp_write(WLAN_EN_PWR, wlan_en_mfpr);
+	return 0;
+}
+#endif
+
 static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
@@ -341,6 +368,9 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
 	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ | MMC_PM_SKIP_RESUME_PROBE,
+#ifdef CONFIG_PM
+	.suspend	= olpc_xo_1_75_wlan_suspend,
+#endif
 };
 
 static struct sdhci_pxa_platdata olpc_xo_1_75_int_usd = {

@@ -622,6 +622,11 @@ static void __init olpc_xo_1_75_init(void)
 	gpio_request(58, "wlan reset");
 	gpio_direction_output(58, 1);
 
+	/* adjust MFP pin config so WLAN_PD# and WLAN_RESET
+	 * remain high during sleep.  OFW should probably do this. */
+	mfp_write(57, (mfp_read(57) & ~0x0380) | 0x0100);
+	mfp_write(58, (mfp_read(58) & ~0x0380) | 0x0100);
+
 	/* Strobe the WLAN reset.  Spec requires >500us low. */
 	gpio_set_value(58, 0);
 	mdelay(1);

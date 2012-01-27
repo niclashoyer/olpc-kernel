@@ -9,6 +9,10 @@
  * it under the terms of the GNU General Public License version 2 as
  * published by the Free Software Foundation.
  */
+#ifdef CONFIG_PM
+#include <linux/platform_device.h>
+#include <linux/pm.h>
+#endif
 
 #ifndef __PLAT_PXA_SDHCI_H
 #define __PLAT_PXA_SDHCI_H
@@ -31,6 +35,10 @@ struct sdhci_pxa_platdata {
 	unsigned int	caps;
 	unsigned int	pm_caps;
 	unsigned int	clk_delay_cycles;
+#ifdef CONFIG_PM
+	int (*suspend)	(struct platform_device *, pm_message_t state);	
+	int (*resume)	(struct platform_device *);
+#endif
 };
 
 #endif /* __PLAT_PXA_SDHCI_H */

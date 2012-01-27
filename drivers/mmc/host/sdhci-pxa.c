@@ -265,6 +265,8 @@ static int sdhci_pxa_suspend(struct platform_device *dev, pm_message_t state)
 	int err;
 
 	err = sdhci_suspend_host(host, state);
+	if (pxa->pdata->suspend && !err)
+		err = pxa->pdata->suspend(dev, state);
 	if (!err)
 		clk_disable(pxa->clk);
 
@@ -275,10 +277,15 @@ static int sdhci_pxa_resume(struct platform_device *dev)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
 	struct sdhci_pxa *pxa = sdhci_priv(host);
-
+	int err = 0;
 
 	clk_enable(pxa->clk);
-	return sdhci_resume_host(host);
+	if (pxa->pdata->resume && !err)
+		err = pxa->pdata->resume(dev);
+	if(!err)
+		err = sdhci_resume_host(host);
+
+	return err;
 }
 #else
 #define sdhci_pxa_suspend	NULL

@@ -276,6 +276,13 @@ static const struct regval_list siv120d_default_regs[] = {
 	{0x3b9, 0x10},	/* 0x20 lowlux color */
 	{0x3ba, 0x20},	/* 0x10 lowlux color */
 
+	/* Window mode settings */
+	{REG_WDATH, 0x24},
+	{REG_WHSRTL, 0x00},
+	{REG_WHWIDL, 0x80},
+	{REG_WVSRTL, 0x00},
+	{REG_WVWIDL, 0xe0},
+
 	/* inverse color space conversion */
 	{0x3cc, 0x40},
 	{0x3cd, 0x00},
@@ -320,18 +327,42 @@ static const struct regval_list siv120d_rgb565_regs[] = {
 	{0xff, 0xff},
 };
 
+/*
+ * If the desired resolution is standard VGA/QVGA/QQVGA, it might be more
+ * intuitive to just set REG_VMODE register. But there seems to be a bug in
+ * SIV120D's firmware that sometimes generate `tilted' image when we rapidly
+ * turn on and off the sensor (e.g. open /dev/video0, read some status, and
+ * close the device in very short time). Thus it would be safer to always
+ * set window mode parameters to workaround this issue when switching
+ * resolution.
+ */
 static const struct regval_list siv120d_vga_regs[] = {
 	{REG_VMODE, 0x2},
+	{REG_WDATH, 0x24},
+	{REG_WHSRTL, 0x00},
+	{REG_WHWIDL, 0x80},
+	{REG_WVSRTL, 0x00},
+	{REG_WVWIDL, 0xe0},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_qvga_regs[] = {
 	{REG_VMODE, 0x1},
+	{REG_WDATH, 0x10},
+	{REG_WHSRTL, 0x00},
+	{REG_WHWIDL, 0x40},
+	{REG_WVSRTL, 0x00},
+	{REG_WVWIDL, 0xf0},
 	{0xff, 0xff},
 };
 
 static const struct regval_list siv120d_qqvga_regs[] = {
 	{REG_VMODE, 0x0},
+	{REG_WDATH, 0x00},
+	{REG_WHSRTL, 0x00},
+	{REG_WHWIDL, 0xa0},
+	{REG_WVSRTL, 0x00},
+	{REG_WVWIDL, 0x78},
 	{0xff, 0xff},
 };
 

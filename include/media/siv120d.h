@@ -202,6 +202,7 @@
 #define	REG_IPFUN	0x310
 #define	REG_SIGCNT	0x311
 #define	REG_OUTFMT	0x312
+#define	  OUTFMT_WINDOW_MODE_ENABLE 0x8
 #define	REG_IPFUN2	0x313
 #define	REG_IPFUN3	0x314
 #define	REG_VBTC	0x315
@@ -360,6 +361,15 @@
 #define	REG_CSGMTMX	0x3BD
 #define	REG_CSGMTSRT	0x3BE
 #define	REG_CSGMTSLP	0x3BF
+/*
+ * Window mode registers could be used to crop image to user defined
+ * output resolution.
+ *
+ * Horizontal start: REG_WDATH[7:6] << 8 | REG_WHSRTL[7:0]
+ * Horizontal width: REG_WDATH[5:4] << 8 | REG_WHWIDL[7:0]
+ * Vertival start: REG_WDATH[3] << 8 | REG_WVSRTL[7:0]
+ * Vertical width: REG_WDATH[2] << 8 | REG_WVWIDL[7:0]
+ */
 #define	REG_WDATH	0x3C0
 #define	REG_WHSRTL	0x3C1
 #define	REG_WHWIDL	0x3C2

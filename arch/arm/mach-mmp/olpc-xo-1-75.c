@@ -53,6 +53,7 @@ __setup("nottyS3", nottyS3_setup);
 
 /* WLAN POWER **********************************************************/
 #define WLAN_EN_PWR 34
+#define WLAN_1BIT_MODE_IRQ 39
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
@@ -365,23 +366,53 @@ static struct platform_device olpc_xo_1_75_dcon_i2c = {
 /* SD/SDIO */
 
 #ifdef CONFIG_PM
+static unsigned long save_wol_mfpr;
+
 static int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
                                     pm_message_t state)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
 
-	unsigned long wlan_en_mfpr;
-	wlan_en_mfpr = mfp_read(WLAN_EN_PWR);
+	unsigned long mfpr;
 
-	if (!mmc_card_keep_power(host->mmc))
+	// ideally the wlan power would be controlled just by
+	// GPIO 34 -- that's what it's for.  but GPIO values
+	// aren't available at their respective pins when the SoC
+	// sleeps (!) -- we have to rely on the data output
+	// capabilities of the pin mux, controlled by the MFPR
+	// for that pin.  so when the SoC is awake wlan power is
+	// controlled by GPIO34, and when it's asleep, wlan power
+	// is controlled by the MFPR for pin 34.
+	mfpr = mfp_read(WLAN_EN_PWR);
+	if (mmc_card_keep_power(host->mmc))
+		mfpr |= 0x100;
+	else
+		mfpr &= ~0x100;
+	mfp_write(WLAN_EN_PWR, mfpr);
+
+	// for wakeups to work, we need to reconfigure the interrupt
+	// pin from the wireless slot as a wakeup pin.
+	save_wol_mfpr = mfpr = mfp_read(WLAN_1BIT_MODE_IRQ);
+	if (mmc_card_wake_sdio_irq(host->mmc))
 	{
-		wlan_en_mfpr &= ~0x100;
+		mfpr &= ~(MFPR_EDGE_CLEAR|MFPR_EDGE_RISE);
+		mfpr |= MFPR_EDGE_FALL;
+		mfpr |= MFPR_PULLUP_EN;
+	    	printk("setting up for WOL wakeups: %lx", mfpr);
 	} else {
-		wlan_en_mfpr |= 0x100;
+		mfpr |= MFPR_EDGE_CLEAR;
+	    	printk("configuring for no WOL wakeups: %lx", mfpr);
 	}
-	mfp_write(WLAN_EN_PWR, wlan_en_mfpr);
+	mfp_write(WLAN_1BIT_MODE_IRQ, mfpr);
+
 	return 0;
 }
+static int olpc_xo_1_75_wlan_resume(struct platform_device *dev)
+{
+	mfp_write(WLAN_1BIT_MODE_IRQ, save_wol_mfpr);
+	return 0;
+}
+
 #endif
 
 static struct sdhci_pxa_platdata olpc_xo_1_75_ext_sd = {
@@ -398,9 +429,10 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
-	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ | MMC_PM_SKIP_RESUME_PROBE,
+	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ, // | MMC_PM_SKIP_RESUME_PROBE,
 #ifdef CONFIG_PM
 	.suspend	= olpc_xo_1_75_wlan_suspend,
+	.resume		= olpc_xo_1_75_wlan_resume,
 #endif
 };
 

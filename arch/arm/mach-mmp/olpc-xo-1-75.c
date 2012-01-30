@@ -12,7 +12,6 @@
 #include <linux/kernel.h>
 #include <linux/delay.h>
 #include <linux/platform_device.h>
-#include <linux/input/eeti_ts.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
 #include <linux/gpio_keys.h>
@@ -44,7 +43,7 @@
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
 
-int nottyS3 = 0;
+static int nottyS3 = 0;
 static int __init nottyS3_setup(char *__unused)
 {
 	nottyS3 = 1;
@@ -59,6 +58,7 @@ __setup("nottyS3", nottyS3_setup);
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
 
 /* EC command handling ******************************************************/
+// NOTE! this is shared with xo-3 currently
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
 static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
 static void *ec_cmd_cookie;
@@ -208,6 +208,14 @@ static struct platform_device olpc_xo_1_75_leds_device = {
         .dev.platform_data      = &olpc_xo_1_75_led_data,
 };
 
+static struct platform_device olpc_xo_1_75_ols = {
+	.name		= "olpc-ols",
+};
+
+static struct platform_device olpc_xo_1_75_battery = {
+	.name		= "olpc-battery",
+};
+
 /*
  * Accelerometer
  */
@@ -247,6 +255,28 @@ static struct platform_device olpc_xo_1_75_keyboard = {
 	.id = 0,
 	.num_resources = ARRAY_SIZE(olpc_xo_1_75_kbd_resources),
 	.resource = olpc_xo_1_75_kbd_resources,
+};
+
+
+/*
+ * Lid and ebook switches
+ */
+struct olpc_switch_1_75_platform_data {
+	int	gpio_ebook;
+	int	gpio_lid;
+};
+
+static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data = {
+	.gpio_ebook	= 128,
+	.gpio_lid	= 129,
+};
+
+static struct platform_device olpc_xo_1_75_switch = {
+	.name		= "olpc-switch",
+	.id		= 0,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_switch_platform_data,
+	},
 };
 
 
@@ -295,6 +325,7 @@ static struct platform_device olpc_xo_1_75_cam_i2c = {
 };
 
 static struct mmp_camera_platform_data olpc_xo_1_75_camera_data = {
+	// .sensor_camera_powerdown = 144  // unimp, for 2nd source camera
 	.sensor_power_gpio	= 150,
 	.sensor_reset_gpio	= 102,
 	.i2c_device		= &olpc_xo_1_75_cam_i2c
@@ -409,16 +440,12 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 	.active		= 1,
 };
 
-static struct eeti_ts_platform_data eeti_ts_pdata = {
-        .irq_active_high = 1,
-};
-
 static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
 	[0] = {
 		.type   = "raydium_ts",
 		.addr   = 0x30,
+		.flags  = I2C_CLIENT_WAKE,
 		.irq    = gpio_to_irq(99),
-		.platform_data = &eeti_ts_pdata,
 	},
 };
 
@@ -439,7 +466,7 @@ static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
 void olpc_xo_1_75_poweroff(void)
 {
 	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_OFF;
+	ec_cmd[0] = CMD_POWER_OFF;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
@@ -447,7 +474,7 @@ void olpc_xo_1_75_poweroff(void)
 void olpc_xo_1_75_restart(char mode, const char *cmd)
 {
 	u8 ec_cmd[8] = {0};
-	ec_cmd[0] = OLPC_EC_1_75_CMD_POWER_CYCLE;
+	ec_cmd[0] = CMD_POWER_CYCLE;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
 }
@@ -526,8 +553,10 @@ static bool __init platform_detect(void)
 	struct device_node *root = of_find_node_by_path("/");
 	bool success;
 
-	if (!root)
+	if (!root) {
+		printk(KERN_WARNING "No device tree root found\n");
 		return false;
+	}
 
 	/* TODO:  this platform_detect() has a lot in common with that
 	 * in arch/x86/platform/olpc/olpc.c.  they should share
@@ -551,9 +580,12 @@ static bool __init platform_detect(void)
 		printk(KERN_WARNING "Board revision unknown!\n");
 	}
 
-	if (olpc_platform_info.boardrev) {
-		/* all 1.75 machines have a DCON, but not all have the
-		 * RAM to store the frozen screen.  */
+	if (olpc_board_at_least(olpc_board(0xb1))) {
+
+		/* B1 and above models have a DCON */
+		olpc_platform_info.flags |= OLPC_F_DCON;
+
+		/* but not all have the RAM to store the frozen screen */
 		switch (olpc_platform_info.boardrev >> 4) {
 		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
 			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
@@ -572,9 +604,6 @@ static void __init olpc_init_early(void)
 
 	platform_detect();
 
-	/* assume B1 and above models always have a DCON */
-	if (olpc_board_at_least(olpc_board(0xb1)))
-		olpc_platform_info.flags |= OLPC_F_DCON;
 }
 extern struct olpc_platform_t olpc_platform_info;
 
@@ -634,12 +663,15 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_dcon_i2c);
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
+	platform_device_register(&olpc_xo_1_75_switch);
 
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 
 	platform_device_register(&mmp2_gpu);
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
+	platform_device_register(&olpc_xo_1_75_ols);
+	platform_device_register(&olpc_xo_1_75_battery);
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);

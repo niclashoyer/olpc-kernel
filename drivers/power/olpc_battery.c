@@ -42,6 +42,9 @@
 
 #define BAT_ADDR_MFR_TYPE	0x5F
 
+static void battery_status_changed(int event);
+static void ac_status_changed(int event);
+
 /*
  * Unfortunately, the 1.75 EC code wants words in little-endian
  * format.  This is different than XO-1 and 1.5, where such values
@@ -54,6 +57,31 @@ typedef __le16 ecword_t;
 typedef __be16 ecword_t;
 #define ecword_to_cpu(w) be16_to_cpu(w)
 #endif
+
+
+static int olpc_bat_get_property(struct power_supply *psy,
+				 enum power_supply_property psp,
+				 union power_supply_propval *val);
+static int olpc_ac_get_prop(struct power_supply *psy,
+			    enum power_supply_property psp,
+			    union power_supply_propval *val);
+
+static struct power_supply olpc_bat = {
+	.get_property = olpc_bat_get_property,
+	.use_for_apm = 1,
+};
+
+static enum power_supply_property olpc_ac_props[] = {
+	POWER_SUPPLY_PROP_ONLINE,
+};
+
+static struct power_supply olpc_ac = {
+	.name = "olpc-ac",
+	.type = POWER_SUPPLY_TYPE_MAINS,
+	.properties = olpc_ac_props,
+	.num_properties = ARRAY_SIZE(olpc_ac_props),
+	.get_property = olpc_ac_get_prop,
+};
 
 /*********************************************************************
  *		Power
@@ -80,18 +108,6 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 	}
 	return ret;
 }
-
-static enum power_supply_property olpc_ac_props[] = {
-	POWER_SUPPLY_PROP_ONLINE,
-};
-
-static struct power_supply olpc_ac = {
-	.name = "olpc-ac",
-	.type = POWER_SUPPLY_TYPE_MAINS,
-	.properties = olpc_ac_props,
-	.num_properties = ARRAY_SIZE(olpc_ac_props),
-	.get_property = olpc_ac_get_prop,
-};
 
 static char bat_serial[17]; /* Ick */
 
@@ -521,18 +537,50 @@ static struct device_attribute olpc_bat_error = {
 	.show = olpc_bat_error_read,
 };
 
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
+ */
+static void battery_status_changed(int event)
+{
+	struct power_supply *psy;
+
+	pm_wakeup_event(olpc_bat.dev, 1000);
+
+	psy = power_supply_get_by_name("olpc-battery");
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
+}
+
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
+ */
+static void ac_status_changed(int event)
+{
+	struct power_supply *psy;
+
+	pm_wakeup_event(olpc_ac.dev, 1000);
+
+	psy = power_supply_get_by_name("olpc-ac");
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
+}
+
 /*********************************************************************
  *		Initialisation
  *********************************************************************/
 
-static struct platform_device *bat_pdev;
 
-static struct power_supply olpc_bat = {
-	.get_property = olpc_bat_get_property,
-	.use_for_apm = 1,
-};
-
-static int __init olpc_bat_init(void)
+static int olpc_bat_probe(struct platform_device *pdev)
 {
 	int ret = 0;
 	uint8_t status;
@@ -551,21 +599,18 @@ static int __init olpc_bat_init(void)
 		return -ENXIO;
 	}
 
+	/* Ignore the status. It doesn't actually matter */
 	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
 	if (ret)
 		return ret;
 
-	/* Ignore the status. It doesn't actually matter */
-
-	bat_pdev = platform_device_register_simple("olpc-battery", 0, NULL, 0);
-	if (IS_ERR(bat_pdev))
-		return PTR_ERR(bat_pdev);
-
-	ret = power_supply_register(&bat_pdev->dev, &olpc_ac);
+	ret = power_supply_register(&pdev->dev, &olpc_ac);
 	if (ret)
-		goto ac_failed;
+		return ret;
 
-	olpc_bat.name = bat_pdev->name;
+	device_init_wakeup(olpc_ac.dev, 1);
+
+	olpc_bat.name = pdev->name;
 	if (olpc_board_at_least(olpc_board_pre(0xd0))) { /* XO-1.5 and 1.75 */
 		olpc_bat.properties = olpc_xo15_bat_props;
 		olpc_bat.num_properties = ARRAY_SIZE(olpc_xo15_bat_props);
@@ -574,7 +619,7 @@ static int __init olpc_bat_init(void)
 		olpc_bat.num_properties = ARRAY_SIZE(olpc_xo1_bat_props);
 	}
 
-	ret = power_supply_register(&bat_pdev->dev, &olpc_bat);
+	ret = power_supply_register(&pdev->dev, &olpc_bat);
 	if (ret)
 		goto battery_failed;
 
@@ -586,6 +631,14 @@ static int __init olpc_bat_init(void)
 	if (ret)
 		goto error_failed;
 
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_STATUS);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_CRITICAL);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_SOC_CHANGE);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_ERROR);
+	olpc_ec_register_event_callback(ac_status_changed, EVENT_AC_CHANGE);
+
+	device_init_wakeup(olpc_bat.dev, 1);
+
 	goto success;
 
 error_failed:
@@ -594,20 +647,64 @@ eeprom_failed:
 	power_supply_unregister(&olpc_bat);
 battery_failed:
 	power_supply_unregister(&olpc_ac);
-ac_failed:
-	platform_device_unregister(bat_pdev);
 
 success:
 	return ret;
 }
 
-static void __exit olpc_bat_exit(void)
+
+static int olpc_bat_remove(struct platform_device *pdev)
 {
 	device_remove_file(olpc_bat.dev, &olpc_bat_error);
 	device_remove_bin_file(olpc_bat.dev, &olpc_bat_eeprom);
 	power_supply_unregister(&olpc_bat);
 	power_supply_unregister(&olpc_ac);
-	platform_device_unregister(bat_pdev);
+
+	return 0;
+}
+
+#ifdef CONFIG_PM
+static int olpc_bat_suspend(struct device *dev)
+{
+
+	olpc_ec_disable_wakeup(EVENT_BATTERY_CRITICAL);
+	if (!device_may_wakeup(olpc_bat.dev)) {
+		olpc_ec_disable_wakeup(EVENT_BATTERY_ERROR);
+		olpc_ec_disable_wakeup(EVENT_BATTERY_SOC_CHANGE);
+		olpc_ec_disable_wakeup(EVENT_BATTERY_STATUS);
+	}
+	if (!device_may_wakeup(olpc_ac.dev)) {
+		olpc_ec_disable_wakeup(EVENT_AC_CHANGE);
+	}
+
+	return 0;
+}
+
+static const struct dev_pm_ops olpc_bat_pm_ops = {
+	.suspend	= olpc_bat_suspend,
+};
+#endif
+
+static struct platform_driver olpc_battery_driver = {
+	.probe		= olpc_bat_probe,
+	.remove		= olpc_bat_remove,
+	.driver = {
+		.name	= "olpc-battery",
+		.owner	= THIS_MODULE,
+#ifdef CONFIG_PM
+		.pm = &olpc_bat_pm_ops,
+#endif
+	},
+};
+
+static int __init olpc_bat_init(void)
+{
+	return platform_driver_register(&olpc_battery_driver);
+}
+
+static void __exit olpc_bat_exit(void)
+{
+	return platform_driver_unregister(&olpc_battery_driver);
 }
 
 module_init(olpc_bat_init);

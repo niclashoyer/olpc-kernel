@@ -23,4 +23,5 @@ obj-$(CONFIG_MACH_FLINT)	+= flint.o
 obj-$(CONFIG_MACH_MARVELL_JASPER) += jasper.o
 obj-$(CONFIG_MACH_TETON_BGA)	+= teton_bga.o
 obj-$(CONFIG_MACH_OLPC_XO_1_75)	+= olpc-xo-1-75.o
+obj-$(CONFIG_MACH_OLPC_XO_3)	+= olpc-xo-3.o
 obj-$(CONFIG_OLPC)		+= olpc_ofw.o olpc_dt.o

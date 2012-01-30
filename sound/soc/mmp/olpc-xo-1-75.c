@@ -253,7 +253,7 @@ static int __init olpc_xo_1_75_init(void)
 {
 	int ret;
 
-	if (!machine_is_olpc_xo_1_75())
+	if (!machine_is_olpc_xo_1_75() && !machine_is_olpc_xo_3())
 		return -ENODEV;
 
 	olpc_xo_1_75_snd_device = platform_device_alloc("soc-audio", -1);

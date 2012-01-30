@@ -194,6 +194,13 @@ config USB_EHCI_S5P
        help
 	 Enable support for the S5P SOC's on-chip EHCI controller.
 
+config USB_EHCI_PXA_U2H
+	bool "Support for PXA on-chip EHCI USB controller (U2H)"
+	depends on USB_EHCI_HCD && PLAT_PXA
+	default n
+	---help---
+	  Variation of USB block used in some Marvell chips.
+
 config USB_W90X900_EHCI
 	bool "W90X900(W90P910) EHCI support"
 	depends on USB_EHCI_HCD && ARCH_W90X900

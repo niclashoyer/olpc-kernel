@@ -28,6 +28,11 @@
 #define	REG_CNTR_B	0x4
 #define	  CNTR_B_HFLIP	0x1
 #define	  CNTR_B_VFLIP  0x2
+#define	  CNTR_B_PCLK_MASK 0x0c
+#define	  CNTR_B_PCLK_1	0x0	/* 1/1 pixel clock */
+#define	  CNTR_B_PCLK_2	0x4	/* 1/2 pixel clock */
+#define	  CNTR_B_PCLK_4	0x8	/* 1/4 pixel clock */
+#define	  CNTR_B_PCLK_8	0xc	/* 1/8 pixel clock */
 #define	REG_VMODE	0x5
 /* 0x6 Reserved */
 #define	REG_CNTR_C	0x7

@@ -411,9 +411,65 @@ static const struct siv120d_win_size {
 };
 #define N_WIN_SIZES (ARRAY_SIZE(siv120d_win_sizes))
 
+/* Currently for VGA size only. */
+static struct siv120d_frame_rate {
+	int fps;
+	int vblank;
+	int hblank;
+	int clkdiv;		/* Pixel clock divider */
+	int shutter_step;	/* Anti-flicker shutter step */
+} siv120d_frame_rates[] = {
+	/* fps field must be in decending order for searching */
+	{
+		.fps		= 30,
+		.vblank		= 1,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_2,
+		.shutter_step	= 0x7d,
+	},
+	{
+		.fps		= 25,
+		.vblank		= 126,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_2,
+		.shutter_step	= 0x7d,
+	},
+	{
+		.fps		= 20,
+		.vblank		= 251,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_2,
+		.shutter_step	= 0x7d,
+	},
+	{
+		.fps		= 15,
+		.vblank		= 1,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_4,
+		.shutter_step	= 0x3e,
+	},
+	{
+		.fps		= 10,
+		.vblank		= 251,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_4,
+		.shutter_step	= 0x3e,
+	},
+	{
+		.fps		= 5,
+		.vblank		= 251,
+		.hblank		= 1,
+		.clkdiv		= CNTR_B_PCLK_8,
+		.shutter_step	= 0x1f,
+	},
+};
+#define N_SIV120D_FRAME_RATES (ARRAY_SIZE(siv120d_frame_rates))
+
 struct siv120d_info {
 	struct v4l2_subdev sd;
 	const struct siv120d_format_struct *fmt;  /* Current format */
+	const struct siv120d_frame_rate *frame_rate;
+	const struct siv120d_win_size *wsize;
 	unsigned int sat;		/* Saturation value */
 	int hue;			/* Hue value */
 	int min_width;			/* Filter out smaller sizes */
@@ -1031,6 +1087,8 @@ static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 	info->hue = 0;
 	info->ae_enable = 1;
 	info->ae_target = 0x80;
+	info->frame_rate = &siv120d_frame_rates[0];
+	info->wsize = &siv120d_win_sizes[0];
 
 	return 0;
 }
@@ -1111,10 +1169,60 @@ static int siv120d_s_mbus_fmt(struct v4l2_subdev *sd,
 	return 0;
 }
 
-/* siv120d seems to only support 30fps */
+static int siv120d_set_frame_rate(struct siv120d_info *info, int fps)
+{
+	struct v4l2_subdev *sd = &info->sd;
+	const struct siv120d_frame_rate *fr;
+	int ret;
+	int i;
+	unsigned char tmp;
+
+	/* Currently support VGA size only */
+	if (info->wsize->width != 640 || info->wsize->height != 480)
+		return -EINVAL;
+
+	for (i = 0; i < N_SIV120D_FRAME_RATES; i++) {
+		if (fps >= siv120d_frame_rates[i].fps) {
+			info->frame_rate = &siv120d_frame_rates[i];
+			break;
+		}
+	}
+	if (i >= N_SIV120D_FRAME_RATES)
+		return -EINVAL;
+
+	fr = info->frame_rate;
+
+	ret = siv120d_read_register(sd, REG_CNTR_B, &tmp);
+	if (ret)
+		return ret;
+	tmp &= ~CNTR_B_PCLK_MASK;
+	tmp |= fr->clkdiv;
+	ret = siv120d_write_register(sd, REG_CNTR_B, tmp);
+	if (ret)
+		return ret;
+
+	ret = siv120d_write_register(sd, REG_P_HBNKT, fr->hblank & 0xff);
+	if (ret)
+		return ret;
+	ret = siv120d_write_register(sd, REG_P_VBNKT, fr->vblank & 0xff);
+	if (ret)
+		return ret;
+	tmp = ((fr->hblank & 0xf00) >> 4) | ((fr->vblank & 0xf00) >> 8);
+	ret = siv120d_write_register(sd, REG_P_BNKT, tmp);
+	if (ret)
+		return ret;
+
+	ret = siv120d_write_register(sd, REG_STST_P, fr->shutter_step);
+	if (ret)
+		return ret;
+
+	return 0;
+}
+
 static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
 	struct v4l2_captureparm *cp = &parms->parm.capture;
+	struct siv120d_info *info = to_state(sd);
 
 	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -1123,7 +1231,7 @@ static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 
 	cp->capability = V4L2_CAP_TIMEPERFRAME;
 	cp->timeperframe.numerator = 1;
-	cp->timeperframe.denominator = 30; /* TODO lookup frame rate table? */
+	cp->timeperframe.denominator = info->frame_rate->fps;
 
 	return 0;
 }
@@ -1131,8 +1239,10 @@ static int siv120d_g_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 {
 	struct v4l2_captureparm *cp = &parms->parm.capture;
+	struct siv120d_info *info = to_state(sd);
 	struct v4l2_fract *tpf = &cp->timeperframe;
-	unsigned int fps;
+	int fps;
+	int ret;
 
 	if (parms->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
 		return -EINVAL;
@@ -1140,12 +1250,13 @@ static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 		return -EINVAL;
 
 	if (tpf->numerator == 0 || tpf->denominator == 0)
-		fps = 30;	/* TODO lookup frame rate table? */
+		fps = siv120d_frame_rates[0].fps;
 	else
 		fps = tpf->denominator / tpf->numerator;
 
-	if (fps != 30)
-		return -EINVAL;
+	ret = siv120d_set_frame_rate(info, fps);
+	if (ret)
+		return ret;
 
 	return 0;
 }
@@ -1153,12 +1264,13 @@ static int siv120d_s_parm(struct v4l2_subdev *sd, struct v4l2_streamparm *parms)
 static int siv120d_enum_frameintervals(struct v4l2_subdev *sd,
 		struct v4l2_frmivalenum *interval)
 {
-	if (interval->index != 0)
+	if (interval->index >= N_SIV120D_FRAME_RATES)
 		return -EINVAL;
 
 	interval->type = V4L2_FRMIVAL_TYPE_DISCRETE;
 	interval->discrete.numerator = 1;
-	interval->discrete.denominator = 30;
+	interval->discrete.denominator =
+		siv120d_frame_rates[interval->index].fps;
 
 	return 0;
 }

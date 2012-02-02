@@ -368,7 +368,7 @@ static struct platform_device olpc_xo_1_75_dcon_i2c = {
 #ifdef CONFIG_PM
 static unsigned long save_wol_mfpr;
 
-static int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
+int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
                                     pm_message_t state)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
@@ -407,7 +407,8 @@ static int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
 
 	return 0;
 }
-static int olpc_xo_1_75_wlan_resume(struct platform_device *dev)
+
+int olpc_xo_1_75_wlan_resume(struct platform_device *dev)
 {
 	mfp_write(WLAN_1BIT_MODE_IRQ, save_wol_mfpr);
 	return 0;
@@ -429,7 +430,7 @@ static struct sdhci_pxa_platdata olpc_xo_1_75_wlan = {
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
-	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ, // | MMC_PM_SKIP_RESUME_PROBE,
+	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
 #ifdef CONFIG_PM
 	.suspend	= olpc_xo_1_75_wlan_suspend,
 	.resume		= olpc_xo_1_75_wlan_resume,

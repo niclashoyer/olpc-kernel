@@ -363,13 +363,20 @@ static struct sdhci_pxa_platdata olpc_xo_3_ext_sd = {
 };
 #endif
 
+// FIXME -- should be in a common file.
+extern int olpc_xo_1_75_wlan_suspend(struct platform_device *dev, pm_message_t state);
+extern int olpc_xo_1_75_wlan_resume(struct platform_device *dev);
+
 static struct sdhci_pxa_platdata olpc_xo_3_wlan = {
 	.max_speed	= 50000000,
 	.quirks		= SDHCI_QUIRK_BROKEN_CARD_DETECTION,
 	.flags		= PXA_FLAG_DISABLE_CLOCK_GATING,
 	.caps		= MMC_CAP_NONREMOVABLE,
 	.pm_caps	= MMC_PM_KEEP_POWER | MMC_PM_WAKE_SDIO_IRQ,
-	.clk_delay_cycles = 31,
+#ifdef CONFIG_PM
+	.suspend	= olpc_xo_1_75_wlan_suspend,
+	.resume		= olpc_xo_1_75_wlan_resume,
+#endif
 };
 
 static struct sdhci_pxa_platdata olpc_xo_3_int_usd = {

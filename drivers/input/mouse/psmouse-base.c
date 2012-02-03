@@ -93,6 +93,9 @@ PSMOUSE_DEFINE_ATTR(resetafter, S_IWUSR | S_IRUGO,
 PSMOUSE_DEFINE_ATTR(resync_time, S_IWUSR | S_IRUGO,
 			(void *) offsetof(struct psmouse, resync_time),
 			psmouse_show_int_attr, psmouse_set_int_attr);
+PSMOUSE_DEFINE_ATTR(enabled, S_IWUSR | S_IRUGO,
+			(void *) offsetof(struct psmouse, enabled),
+			psmouse_show_int_attr, psmouse_set_int_attr);
 
 static struct attribute *psmouse_attributes[] = {
 	&psmouse_attr_protocol.dattr.attr,
@@ -100,6 +103,7 @@ static struct attribute *psmouse_attributes[] = {
 	&psmouse_attr_resolution.dattr.attr,
 	&psmouse_attr_resetafter.dattr.attr,
 	&psmouse_attr_resync_time.dattr.attr,
+	&psmouse_attr_enabled.dattr.attr,
 	NULL
 };
 
@@ -1038,6 +1042,9 @@ static void psmouse_initialize(struct psmouse *psmouse)
 
 void psmouse_activate(struct psmouse *psmouse)
 {
+	if (!psmouse->enabled)
+		return;
+
 	if (ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE))
 		printk(KERN_WARNING "psmouse.c: Failed to enable mouse on %s\n",
 			psmouse->ps2dev.serio->phys);
@@ -1140,26 +1147,30 @@ static void psmouse_resync(struct work_struct *work)
  * repeat our attempts 5 times, otherwise we may be left out with disabled
  * mouse.
  */
-	for (i = 0; i < 5; i++) {
-		if (!ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE)) {
-			enabled = true;
-			break;
+	if (psmouse->enabled) {
+		for (i = 0; i < 5; i++) {
+			if (!ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE)) {
+				enabled = true;
+				break;
+			}
+			msleep(200);
 		}
-		msleep(200);
-	}
 
-	if (!enabled) {
-		printk(KERN_WARNING "psmouse.c: failed to re-enable mouse on %s\n",
-			psmouse->ps2dev.serio->phys);
-		failed = true;
+		if (!enabled) {
+			printk(KERN_WARNING "psmouse.c: failed to re-enable mouse on %s\n",
+				psmouse->ps2dev.serio->phys);
+			failed = true;
+		}
 	}
 
 	if (failed) {
 		psmouse_set_state(psmouse, PSMOUSE_IGNORE);
 		printk(KERN_INFO "psmouse.c: resync failed, issuing reconnect request\n");
 		serio_reconnect(serio);
-	} else
-		psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+	} else {
+		if (psmouse->enabled)
+			psmouse_set_state(psmouse, PSMOUSE_ACTIVATED);
+	}
 
 	if (parent)
 		psmouse_activate(parent);
@@ -1204,6 +1215,7 @@ static void psmouse_cleanup(struct serio *serio)
  * Some boxes, such as HP nx7400, get terribly confused if mouse
  * is not fully enabled before suspending/shutting down.
  */
+	// FIXME -- this breaks psmouse->enabled handling
 	ps2_command(&psmouse->ps2dev, NULL, PSMOUSE_CMD_ENABLE);
 
 	if (parent) {
@@ -1376,6 +1388,7 @@ static int psmouse_connect(struct serio *serio, struct serio_driver *drv)
 	psmouse->resetafter = psmouse_resetafter;
 	psmouse->resync_time = parent ? 0 : psmouse_resync_time;
 	psmouse->smartscroll = psmouse_smartscroll;
+	psmouse->enabled = 1;
 
 	psmouse_switch_protocol(psmouse, NULL);
 
@@ -1471,7 +1484,11 @@ static int psmouse_reconnect(struct serio *serio)
 	if (parent && parent->pt_activate)
 		parent->pt_activate(parent);
 
-	psmouse_activate(psmouse);
+	if (psmouse->enabled)
+		psmouse_activate(psmouse);
+	else
+		psmouse_deactivate(psmouse);
+
 	rc = 0;
 
 out:
@@ -1713,7 +1730,6 @@ static ssize_t psmouse_attr_set_resolution(struct psmouse *psmouse, void *data, 
 	psmouse->set_resolution(psmouse, value);
 	return count;
 }
-
 
 static int psmouse_set_maxproto(const char *val, const struct kernel_param *kp)
 {

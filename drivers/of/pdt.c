@@ -233,6 +233,11 @@ void __init of_pdt_build_devicetree(phandle root_node, struct of_pdt_ops *ops)
 {
 	struct device_node **nextp;
 
+	if (allnodes) {
+		pr_err("PDT: device tree already populated.\n");
+		return;
+	}
+
 	BUG_ON(!ops);
 	of_pdt_prom_ops = ops;
 

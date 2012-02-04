@@ -871,6 +871,11 @@ static void __init olpc_xo_3_init(void)
 
 }
 
+static const char *olpc_3_dt_compat[] __initdata = {
+	"olpc,xo-3",
+	NULL
+};
+
 MACHINE_START(OLPC_XO_3, "OLPC XO-3")
 	.boot_params	= 0x00000100,
 	.init_machine	= olpc_xo_3_init,
@@ -878,4 +883,5 @@ MACHINE_START(OLPC_XO_3, "OLPC XO-3")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+	.dt_compat	= olpc_3_dt_compat,
 MACHINE_END

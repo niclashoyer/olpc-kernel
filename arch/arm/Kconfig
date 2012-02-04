@@ -2062,6 +2062,7 @@ config OLPC
 	bool "One Laptop Per Child support"
 	select OF
 	select OF_PROMTREE
+	select OF_EARLY_FLATTREE
 	---help---
 	  Add support for detecting the unique features of the OLPC
 	  XO hardware.

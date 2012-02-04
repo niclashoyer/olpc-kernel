@@ -674,6 +674,11 @@ static void __init olpc_xo_1_75_init(void)
 
 }
 
+static const char *olpc_1_75_dt_compat[] __initdata = {
+	"olpc,xo-1.75",
+	NULL
+};
+
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	/* Maintainer: Lennert Buytenhek <buytenh@wantstofly.org> */
 	.boot_params	= 0x00000100,
@@ -682,4 +687,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+	.dt_compat	= olpc_1_75_dt_compat,
 MACHINE_END

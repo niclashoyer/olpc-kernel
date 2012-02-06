@@ -276,6 +276,8 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	SOC_SINGLE_TLV("MIC2 Boost", RT5631_MIC_CTRL_2,
 		RT5631_MIC2_BOOST_SHIFT, 8, 0, mic_bst_tlv),
 	SOC_SINGLE_BOOL_EXT("DC Mode Enable", 0, dc_mode_get, dc_mode_put),
+	SOC_SINGLE("MIC Bias", RT5631_PWR_MANAG_ADD2,
+		   RT5631_PWR_MICBIAS1_VOL_BIT, 1, 0),
 	/* MONO IN */
 	SOC_ENUM("MONOIN Mode Control", rt5631_monoin_mode_enum),
 	SOC_DOUBLE_TLV("MONOIN_RX Capture Volume", RT5631_MONO_INPUT_VOL,

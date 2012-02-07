@@ -115,6 +115,7 @@ extern int dmesg_restrict;
 extern int kptr_restrict;
 
 void log_buf_kexec_setup(void);
+void log_buf_olpc_setup(u32 *len, u32 *buf, u32 *end);
 void __init setup_log_buf(int early);
 #else
 static inline __attribute__ ((format (printf, 1, 0)))
@@ -138,6 +139,10 @@ static inline bool printk_timed_ratelimit(unsigned long *caller_jiffies,
 }
 
 static inline void log_buf_kexec_setup(void)
+{
+}
+
+static inline void log_buf_olpc_setup(u32 *len, u32 *buf, u32 *end)
 {
 }
 

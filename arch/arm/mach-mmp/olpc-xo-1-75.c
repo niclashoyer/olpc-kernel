@@ -640,9 +640,28 @@ static void __init olpc_init_early(void)
 }
 extern struct olpc_platform_t olpc_platform_info;
 
+struct epitaph {
+	u32	magic_1;
+	u32	magic_2;
+	u32	myself;
+	u32	log_buf_len;
+	u32	log_buf;
+	u32	log_end;
+};
+
+static struct epitaph epitaph __attribute__((aligned(4096))) = {
+	.magic_1 = 0x2163666f,
+	.magic_2 = 0x72746821
+};
+
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
+
+	log_buf_olpc_setup(&epitaph.log_buf_len,
+			   &epitaph.log_buf,
+			   &epitaph.log_end);
+	epitaph.myself = (u32) &epitaph;
 
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;

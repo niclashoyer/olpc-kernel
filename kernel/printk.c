@@ -168,6 +168,13 @@ void log_buf_kexec_setup(void)
 }
 #endif
 
+void log_buf_olpc_setup(u32 *len, u32 *buf, u32 *end)
+{
+	*len = log_buf_len;
+	*buf = (u32) log_buf;
+	*end = (u32) &log_end;
+}
+
 /* requested log_buf_len from kernel cmdline */
 static unsigned long __initdata new_log_buf_len;
 

@@ -77,10 +77,20 @@
    then
 ;
 
+: set-command-line  ( -- )
+  button-check game-key?  if
+    \ command line when check button held
+    " ttyS2 ttyS3" to boot-file
+  else
+    \ command line when check button not held (add extra here)
+    " " to boot-file
+  then
+;
+
 : olpc-fth-boot-me
    set-path-macros
    ?ofw-reflash
-   \ " extra kernel parameters here" to boot-file
+   set-command-line 
    " ${DN}${PN}\vmlinuz"    expand$ to boot-device
    " ${DN}${PN}\initrd.img" expand$ to ramdisk
    boot

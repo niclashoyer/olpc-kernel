@@ -1,18 +1,19 @@
 \ OLPC boot script
 
-[ifndef] do-firmware-update
 
+[ifndef] do-firmware-update
 : do-firmware-update  ( img$ -- )
 
-\ Keep .error from printing an input sream position report
+\ Keep .error from printing an input stream position report
 \ which makes a buffer@<address> show up in the error message
-  ['] noop to show-error
+   ['] noop to show-error
 
-  visible
+   visible
 
    tuck flash-buf  swap move   ( len )
 
-   ['] ?image-valid  catch  ?dup  if    ( )
+   ['] ?image-valid  catch  ?dup  if   ( x error# )
+      nip
       visible
       red-letters
       ." Bad firmware image file - "  .error
@@ -51,7 +52,6 @@
    show-x
    " Reflash returned, unexpectedly" .security-failure
 ;
-
 [then]
 
 [ifndef] ?ofw-reflash
@@ -62,7 +62,6 @@
    img$  firmware-up-to-date?  if  exit  then
    img$ do-firmware-update
 ;
-
 [then]
 
 : set-path-macros  ( -- )

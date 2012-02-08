@@ -1,5 +1,12 @@
 \ OLPC boot script
 
+\ kernel command line
+: command-line  " "  ;
+
+\ enable serial on CL2 XO-1.75 CN8 UART3 /dev/ttyS2
+0 value enable-serial
+
+\ -- end of configuration -- \
 
 [ifndef] do-firmware-update
 : do-firmware-update  ( img$ -- )
@@ -64,9 +71,24 @@
 ;
 [then]
 
-: set-path-macros  ( -- )
-   button-o game-key?  if  " \boot-alt"  else  " \boot"  then  pn-buf place
+d# 256 buffer: cl-buf
+also macros definitions
+: CL  cl-buf count  ;
+previous definitions
 
+: set-command-line  ( -- )
+   " " cl-buf place
+   button-check game-key?  enable-serial or  if
+      " ttyS2 " cl-buf $cat
+   then
+   command-line cl-buf $cat
+;
+
+: set-path-name  ( -- )
+   button-o game-key?  if  " \boot-alt"  else  " \boot"  then  pn-buf place
+;
+
+: set-device-name  ( -- )
    " /chosen" find-package  if                       ( phandle )
       " bootpath" rot  get-package-property  0=  if  ( propval$ )
          get-encoded-string                          ( bootpath$ )
@@ -76,22 +98,19 @@
    then
 ;
 
-: set-command-line  ( -- )
-  button-check game-key?  if
-    \ command line when check button held
-    " ttyS2 ttyS3" to boot-file
-  else
-    \ command line when check button not held (add extra here)
-    " " to boot-file
-  then
+: set-macros  ( -- )
+   set-command-line
+   set-path-name
+   set-device-name
 ;
 
 : olpc-fth-boot-me
-   set-path-macros
+   set-macros
    ?ofw-reflash
-   set-command-line 
+   " ${CL}"                 expand$ to boot-file
    " ${DN}${PN}\vmlinuz"    expand$ to boot-device
    " ${DN}${PN}\initrd.img" expand$ to ramdisk
    boot
 ;
+
 olpc-fth-boot-me

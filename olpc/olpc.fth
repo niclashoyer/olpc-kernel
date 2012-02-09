@@ -1,10 +1,11 @@
 \ OLPC boot script
 
 \ kernel command line
-: command-line  " "  ;
+\ macro: CL debug no_console_suspend
+macro: CL
 
-\ enable serial on CL2 XO-1.75 CN8 UART3 /dev/ttyS2
-0 value enable-serial
+\ whether to enable kernel serial driver on CL2 XO-1.75 CN8 UART3 /dev/ttyS2
+false value enable-serial
 
 \ -- end of configuration -- \
 
@@ -71,17 +72,10 @@
 ;
 [then]
 
-d# 256 buffer: cl-buf
-also macros definitions
-: CL  cl-buf count  ;
-previous definitions
-
 : set-command-line  ( -- )
-   " " cl-buf place
    button-check game-key?  enable-serial or  if
-      " ttyS2 " cl-buf $cat
+      " ttyS2 " " SP" $set-macro
    then
-   command-line cl-buf $cat
 ;
 
 : set-path-name  ( -- )
@@ -107,7 +101,7 @@ previous definitions
 : olpc-fth-boot-me
    set-macros
    ?ofw-reflash
-   " ${CL}"                 expand$ to boot-file
+   " ${SP}${CL}"            expand$ to boot-file
    " ${DN}${PN}\vmlinuz"    expand$ to boot-device
    " ${DN}${PN}\initrd.img" expand$ to ramdisk
    boot

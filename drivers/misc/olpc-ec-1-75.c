@@ -1003,7 +1003,6 @@ out_gpio_ack:
 
 
 out_unmap:
-	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);
 
 out_free:
@@ -1030,7 +1029,6 @@ static int olpc_ec_1_75_remove(struct platform_device *pdev)
 	gpio_free(ec->gpio_cmd);
 	gpio_free(ec->gpio_ack);
 
-	mutex_destroy(&ec->cmd_mutex);
 	iounmap(ec->base);
 	kfree(ec);
 

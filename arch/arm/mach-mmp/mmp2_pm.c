@@ -279,6 +279,7 @@ static void pm_scu_clk_enable(void)
 static unsigned int display1;
 static u32 smc_clk, nf_clk, mspro_clk;
 static u32 audio_clk, glb_clk, wtm_clk;
+static struct clk *gc_clk;
 
 int u2o_phy_init(u32 base);
 int u2o_phy_deinit(u32 base);
@@ -344,14 +345,16 @@ pr_err("PMUA_DISPLAY1_CLK_RES_CTRL: %x\n", val);
         //__raw_writel(0x0, 0xfe282868);        /* PMUA_WTM_CLK_RES_CTRL */
 
 	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
-	clk_disable(clk_get(NULL, "USBCLK"));
+	if (gc_clk)
+		clk_disable(gc_clk);
 }
 
 static void pm_apmu_clk_enable(void)
 {
         unsigned int val;
 
-	clk_enable(clk_get(NULL, "USBCLK"));
+	if (gc_clk)
+		clk_enable(gc_clk);
 	u2o_phy_init(AXI_VIRT_BASE + 0x07000); /* XXX: move this to later in boot? */
 
         val = smc_clk;
@@ -457,8 +460,8 @@ static void pm_mpmu_clk_enable(void)
 
 static void mmp2_pm_recover(void)
 {
-pr_err("%s: Enter\n", __func__);
 	unsigned int temp;
+pr_err("%s: Enter\n", __func__);
 
 	/* disable audio island */
 	temp = 0x0;
@@ -638,6 +641,8 @@ static int __init mmp2_pm_init(void)
 
 	/* use 32kHz clock instead of VCXO for slow clock */
 	__raw_writel(0x5, MPMU_REG(0x0038));
+
+	gc_clk = clk_get(NULL, "USBCLK");
 
 	/* disable nand flash clk */
 //pr_err("PMUA_NF_CLK_RES_CTRL: %x\n", 0x0);

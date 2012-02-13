@@ -667,8 +667,9 @@ static int olpc_bat_remove(struct platform_device *pdev)
 static int olpc_bat_suspend(struct device *dev)
 {
 
-	olpc_ec_disable_wakeup(EVENT_BATTERY_CRITICAL);
 	if (!device_may_wakeup(olpc_bat.dev)) {
+		// always wake on critical:
+		//  olpc_ec_disable_wakeup(EVENT_BATTERY_CRITICAL);
 		olpc_ec_disable_wakeup(EVENT_BATTERY_ERROR);
 		olpc_ec_disable_wakeup(EVENT_BATTERY_SOC_CHANGE);
 		olpc_ec_disable_wakeup(EVENT_BATTERY_STATUS);

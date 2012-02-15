@@ -26,3 +26,9 @@ config SPEAR_THERMAL
 	help
 	  Enable this to plug the SPEAr thermal sensor driver into the Linux
 	  thermal framework
+
+config MMP3_THERMAL
+	bool "MMP3 Thermal interface support"
+	depends on THERMAL && CPU_MMP3
+	help
+	  Adds thermal management for MMP3.

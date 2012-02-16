@@ -43,7 +43,9 @@
 #define RAYDIUM_I2C_RETRY_COUNT		3
 
 #define RAYDIUM_TP_CMD_Cmd		0x00
+#define   RTP_Cmd_CAL	0x02
 #define   RTP_Cmd_SLP	0x08
+#define   RTP_Cmd_INIT	0x20
 #define RAYDIUM_TP_CMD_IntMode		0x01
 #define RAYDIUM_TP_CMD_MaxX		0x0A
 #define RAYDIUM_TP_CMD_MaxX2		0x0B
@@ -51,7 +53,6 @@
 #define RAYDIUM_TP_CMD_MaxY2		0x0D
 #define RAYDIUM_TP_CMD_TPoints		0x10
 #define RAYDIUM_TP_CMD_READ_ADD_DATA	0x11
-#define RAYDIUM_TP_CMD_CALIBRATION	0x5D
 
 static struct i2c_driver raydium_i2c_driver;
 
@@ -133,6 +134,42 @@ raydium_i2c_readwrite(struct i2c_client *client,
 	}
 	return ret;
 }
+
+static ssize_t raydium_ts_calibrate(struct device *dev,
+				     struct device_attribute *attr,
+				     const char *buf, size_t count)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	unsigned long val;
+	int error;
+	uint8_t cmd;
+
+	error = strict_strtoul(buf, 10, &val);
+	if (error)
+		return error;
+
+	if (val != 1)
+		return -EINVAL;
+
+	if (raydium_i2c_readwrite(client, RAYDIUM_TP_CMD_Cmd,
+			1, (cmd = RTP_Cmd_INIT, &cmd), 1) < 0)
+		printk("%s: recalibrate command failed", __func__);
+	else
+		msleep(2000);
+
+	return count;
+}
+
+static DEVICE_ATTR(calibrate, 0200, NULL, raydium_ts_calibrate);
+
+static struct attribute *raydium_ts_attributes[] = {
+	&dev_attr_calibrate.attr,
+	NULL
+};
+
+static const struct attribute_group raydium_ts_attr_group = {
+	.attrs		= raydium_ts_attributes,
+};
 
 static int
 raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
@@ -433,6 +470,11 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		input_unregister_device(priv->input);
 		kfree(priv);
 		return ret;
+	}
+
+	ret = sysfs_create_group(&client->dev.kobj, &raydium_ts_attr_group );
+	if (ret) {
+		printk(KERN_WARNING "%s: failed to create calibration nodes\n", __func__);
 	}
 
 	printk(KERN_DEBUG "%s, i2c new style format\n", __func__);

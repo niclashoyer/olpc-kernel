@@ -296,16 +296,21 @@ raydium_suspend(struct device *dev)
 {
 	struct i2c_client *client = to_i2c_client(dev);
 	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
-
-	disable_irq(priv->client->irq);
-	printk(KERN_DEBUG "%s, disable i2c irq\n", __func__);
+	unsigned char cmd;
 
 	if (device_may_wakeup(&client->dev)) {
 #ifdef CONFIG_MACH_OLPC_XO_1_75
 		priv->save_mfpr = mfp_setedge(99, MFP_SETEDGE_BOTH);
 #endif
 		enable_irq_wake(priv->client->irq);
+	} else {
+		if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_Cmd,
+			1, (cmd = RTP_Cmd_SLP, &cmd), 1) < 0)
+			printk("%s: SLP command failed", __func__);
 	}
+
+	disable_irq(priv->client->irq);
+	printk(KERN_DEBUG "%s, disable i2c irq\n", __func__);
 
 	return 0;
 }
@@ -315,6 +320,7 @@ raydium_resume(struct device *dev)
 {
 	struct i2c_client *client = to_i2c_client(dev);
 	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
+	unsigned char cmd;
 
 	enable_irq(priv->client->irq);
 
@@ -323,6 +329,11 @@ raydium_resume(struct device *dev)
 		mfp_write(99, priv->save_mfpr);
 #endif
 		disable_irq_wake(priv->client->irq);
+	} else {
+		// according to datasheet, any command at all will wake
+		if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_Cmd,
+			1, (cmd = 0, &cmd), 1) < 0)
+			printk("%s: SLP command failed", __func__);
 	}
 
 	return 0;

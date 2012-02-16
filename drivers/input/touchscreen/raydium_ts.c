@@ -38,9 +38,13 @@
 
 #define DRIVER_NAME		"raydium_ts"
 
+#define MAX_TOUCHES 10
+
 #define RAYDIUM_I2C_RETRY_COUNT		3
 
-#define RAYDIUM_TP_CMD_Address		0x02
+#define RAYDIUM_TP_CMD_Cmd		0x00
+#define   RTP_Cmd_SLP	0x08
+#define RAYDIUM_TP_CMD_IntMode		0x01
 #define RAYDIUM_TP_CMD_MaxX		0x0A
 #define RAYDIUM_TP_CMD_MaxX2		0x0B
 #define RAYDIUM_TP_CMD_MaxY		0x0C
@@ -60,17 +64,11 @@ static irqreturn_t raydium_i2c_handler(int, void *);
 static void raydium_i2c_irq_work_queue_func(struct work_struct *);
 
 
-#define TS_MIN_X 0
-#define TS_MAX_X 896
-#define TS_MIN_Y 0
-#define TS_MAX_Y 672
-
 struct raydium_ts_priv {
 	struct input_dev *input;
 	struct i2c_client *client;
 	int max_x;
 	int max_y;
-	// struct semaphore wr_sem;
 	int protocol_ver;
 	struct workqueue_struct *irq_work_queue;
 	struct work_struct irq_work;
@@ -92,13 +90,10 @@ raydium_i2c_transfer(struct i2c_client *client, struct i2c_msg *msgs, int cnt)
 {
 	int ret;
 	int count = RAYDIUM_I2C_RETRY_COUNT;
-//      struct raydium_ts_priv *priv = i2c_get_clientdata(client);
 
 	while (count >= 0) {
 		count -= 1;
-//      	ret = down_interruptible(&priv->wr_sem); //enable read semaphore
 		ret = i2c_transfer(client->adapter, msgs, cnt);
-//      	up(&priv->wr_sem);      // release semaphore 
 		if (ret < 0) {
 			msleep(500);
 			continue;
@@ -109,18 +104,31 @@ raydium_i2c_transfer(struct i2c_client *client, struct i2c_msg *msgs, int cnt)
 }
 
 static int
-raydium_i2c_read(struct i2c_client *client,
-				 uint8_t cmd, uint8_t * data, int length)
+raydium_i2c_readwrite(struct i2c_client *client,
+				 uint8_t cmd, int write, uint8_t * data, int length)
 {
 	int ret;
+	uint8_t writebuf[2];
+	int cnt = 2;
 	struct i2c_msg msgs[] = {
 		{.addr = client->addr,.flags = 0,.len = 1,.buf = &cmd,},
-		{.addr = client->addr,.flags = I2C_M_RD,.len = length,.buf = data,}
+		{.addr = client->addr,.flags = write ? 0 : I2C_M_RD,.len = length,.buf = data,}
 	};
 
-	ret = raydium_i2c_transfer(client, msgs, 2);
+	if (write) {
+		if (length > 1) {
+			printk(KERN_ERR "%s, i2c write of more than 1\n", __func__);
+			return -1;
+		}
+		writebuf[0] = cmd;
+		writebuf[1] = data[0];
+		msgs[0].buf = writebuf;
+		msgs[0].len = 2;
+		cnt = 1;
+	}
+	ret = raydium_i2c_transfer(client, msgs, cnt);
 	if (ret < 0) {
-		printk(KERN_ERR "%s, i2c read error, ret %d\n", __func__,
+		printk(KERN_ERR "%s, i2c read/write error, ret %d\n", __func__,
 			   ret);
 	}
 	return ret;
@@ -129,26 +137,24 @@ raydium_i2c_read(struct i2c_client *client,
 static int
 raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 {
-	int i, len, ret, x, y;
+	int i, ret, x, y;
 	int z = 1;
-	int w = 10;
-	unsigned char TPbuf[1] = { 0 };
-	unsigned char buf[100] = { 0 };
+	unsigned char points;
+	unsigned char buf[MAX_TOUCHES * 5] = { 0 };
 
 	// to get correct touch point numbers 
-	ret = raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_TPoints, TPbuf, 1);
+	ret = raydium_i2c_readwrite(priv->client,
+		    RAYDIUM_TP_CMD_TPoints, 0, &points, 1);
 	if (ret < 0) {
 		return ret;
 	}
 
-	len = TPbuf[0] & 0x07;
-	// printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, TPbuf[0]);
-	if (!len) {
+	printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, points);
+	if (!points) {
 		input_report_key(priv->input, BTN_TOUCH, 0);
 		input_report_key(priv->input, BTN_2, 0);
 
 		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, 0);
-		input_report_abs(priv->input, ABS_MT_WIDTH_MAJOR, 0);
 
 		input_report_abs(priv->input, ABS_MT_POSITION_X, 0);
 		input_report_abs(priv->input, ABS_MT_POSITION_Y, 0);
@@ -161,16 +167,22 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 
 	udelay(5);
 
-	//from 0x11 to get the data of each point
-	ret = raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_READ_ADD_DATA, buf, 20);
+	// point data starts at address 0x11
+	ret = raydium_i2c_readwrite(priv->client,
+		    RAYDIUM_TP_CMD_READ_ADD_DATA, 0, buf, 5 * points);
 	if (ret < 0) {
 		return ret;
 	}
-	// get point data and report to system 
-	for (i = 0; i < len; i++) {
 
-		x = (int) buf[(i * 5) + 0] << 8 | (int) buf[(i * 5) + 1];
-		y = (int) buf[(i * 5) + 2] << 8 | (int) buf[(i * 5) + 3];
+	// get point data and report to system 
+	for (i = 0; i < points; i++) {
+		// point data is reported in 5 byte chunks:
+		//  Xhigh, Xlow, Yhigh, Ylow, Z
+		x = (int) buf[(i * 5) + 0] << 8 |
+		    (int) buf[(i * 5) + 1];
+		y = (int) buf[(i * 5) + 2] << 8 |
+		    (int) buf[(i * 5) + 3];
+		z = (int) buf[(i * 5) + 4];
 
 		if (i != 0) {
 			/* multiple touch */
@@ -178,7 +190,6 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 			input_report_abs(priv->input, ABS_MT_POSITION_X, x);
 			input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
 			input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, z);
-			input_report_abs(priv->input, ABS_MT_WIDTH_MAJOR, w);
 			input_mt_sync(priv->input);
 		} else if (i == 0) {
 			/* single touch */
@@ -198,38 +209,34 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 static int
 raydium_i2c_read_tp_info(struct raydium_ts_priv *priv)
 {
-	unsigned char bufX[1] = { 0 };
-	unsigned char bufXX[1] = { 0 };
-	unsigned char bufY[1] = { 0 };
-	unsigned char bufYY[1] = { 0 };
-	unsigned char buf[1] = { 0 };
+	unsigned char xmax_h, xmax_l, ymax_h, ymax_l, intmode;
 
-	if (raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_MaxX, bufX, 1) < 0) {
+	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_MaxX, 0, &xmax_h, 1) < 0) {
 		return -1;
 	}
 
-	if (raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_MaxX2, bufXX, 1) < 0) {
+	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_MaxX2, 0, &xmax_l, 1) < 0) {
 		return -1;
 	}
 
-	if (raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_MaxY, bufY, 1) < 0) {
+	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_MaxY, 0, &ymax_h, 1) < 0) {
 		return -1;
 	}
 
-	if (raydium_i2c_read(priv->client, RAYDIUM_TP_CMD_MaxY2, bufYY, 1) < 0) {
+	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_MaxY2, 0, &ymax_l, 1) < 0) {
 		return -1;
 	}
 
-	if (raydium_i2c_read(priv->client, 0x01, buf, 1) < 0) {
+	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_IntMode, 0, &intmode, 1) < 0) {
 		return -1;
 	}
 
-	priv->max_x = ((bufX[0] << 8) | bufXX[0]);
-	priv->max_y = ((bufY[0] << 8) | bufYY[0]);
+	priv->max_x = ((xmax_h << 8) | xmax_l);
+	priv->max_y = ((ymax_h << 8) | ymax_l);
 
-	printk("%s: the Max X is %d. Max Y is % d\n", __func__, priv->max_x,
-		   priv->max_y);
-	printk("IntMode value is % d\n", buf[0]);
+	// printk("%s: the max x is %d. max y is %d\n", __func__, priv->max_x,
+	// 	   priv->max_y);
+	// printk("IntMode value is 0x%x\n", intmode);
 
 	return 0;
 }
@@ -338,7 +345,6 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		dev_err(&client->dev, "failed to allocate private data\n");
 		return -ENOMEM;
 	}
-	//  sema_init(&priv->wr_sem, 1);
 
 	priv->client = client;
 
@@ -371,14 +377,11 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
 	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
-	input_set_abs_params(input, ABS_MT_WIDTH_MAJOR, 0, 255, 0, 0);
 	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 8, 0, 0);
 
 	input->name = DRIVER_NAME;
 	input->id.bustype = BUS_I2C;
 	input->dev.parent = &client->dev;
-	// input->open = raydium_ts_open;
-	// input->close = raydium_ts_close;
 
 	ret = input_register_device(input);
 	if (ret) {

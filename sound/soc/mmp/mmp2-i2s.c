@@ -491,7 +491,6 @@ static struct snd_soc_dai_driver mmp2_i2s_dai = {
 		.formats	= SNDRV_PCM_FMTBIT_S16_LE,
 	},
 	.ops			= &mmp2_i2s_dai_ops,
-	.symmetric_rates	= 1,
 };
 
 static int mmp2_i2s_drv_probe(struct platform_device *pdev)

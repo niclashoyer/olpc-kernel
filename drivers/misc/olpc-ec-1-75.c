@@ -941,7 +941,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ack;
 	}
 
-	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, IRQF_NO_SUSPEND, "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
 		ret = -EBUSY;

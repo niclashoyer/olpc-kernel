@@ -55,7 +55,7 @@ static const struct regval_list siv120d_default_regs[] = {
 	{0x23, 0x01},	/* P_VBNKT */
 
 	/* AE */
-	{0x111, 0x14},	/* 6fps at lowlux */
+	{0x111, 0x4},	/* keep 30 fps at lowlux */
 	{0x112, 0x78},	/* D65 target 0x74 */
 	{0x113, 0x78},	/* CWF target 0x74 */
 	{0x114, 0x78},	/* A target   0x74 */

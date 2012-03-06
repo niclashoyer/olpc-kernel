@@ -53,6 +53,11 @@
 /* --- Bank 1 AE registers --- */
 #define	REG_AE_CNTR	0x110
 #define	  AE_CNTR_AE_ENABLE 0x80
+/*
+ * Set REG_MAX_SHUTSTEP value to limit the maximum shutter time (minimum fps).
+ * The formula for 24 MHz pixel clock is:
+ * MAX_SHUTSTEP = round( 120 / (desired fps) )
+ */
 #define	REG_MAX_SHUTSTEP 0x111
 #define	REG_Y_TARGET_N	0x112
 #define	REG_Y_TARGET_CWF 0x113

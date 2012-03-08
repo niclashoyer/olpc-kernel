@@ -1715,7 +1715,7 @@ static int rt5631_startup(struct snd_pcm_substream *substream,
 			  struct snd_soc_dai *dai) {
 	struct snd_soc_codec *codec = dai->codec;
 
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
 				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
 				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL);

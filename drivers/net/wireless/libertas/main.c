@@ -449,6 +449,7 @@ static int lbs_thread(void *data)
 			netdev_info(dev, "Timeout submitting command 0x%04x\n",
 				    le16_to_cpu(cmdnode->cmdbuf->command));
 			lbs_complete_command(priv, cmdnode, -ETIMEDOUT);
+			priv->dnld_sent = DNLD_RES_RECEIVED;
 			if (priv->reset_card)
 				priv->reset_card(priv);
 		}

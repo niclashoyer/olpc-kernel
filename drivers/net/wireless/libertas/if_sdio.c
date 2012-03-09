@@ -423,6 +423,7 @@ static void if_sdio_host_to_card_worker(struct work_struct *work)
 	struct if_sdio_card *card;
 	struct if_sdio_packet *packet;
 	int ret;
+	u16 cmd;
 	unsigned long flags;
 
 	lbs_deb_enter(LBS_DEB_SDIO);
@@ -438,6 +439,26 @@ static void if_sdio_host_to_card_worker(struct work_struct *work)
 
 		if (!packet)
 			break;
+
+		/* XXX: hack! */
+		cmd = 0;
+		spin_lock_irqsave(&card->priv->driver_lock, flags);
+		if (card->priv->cur_cmd)
+			cmd = le16_to_cpu(card->priv->cur_cmd->cmdbuf->command);
+		spin_unlock_irqrestore(&card->priv->driver_lock, flags);
+
+		if (cmd && card->priv->is_host_sleep_activated && cmd != CMD_802_11_HOST_SLEEP_CFG &&
+				cmd != CMD_802_11_WAKEUP_CONFIRM &&
+				cmd != CMD_802_11_HOST_SLEEP_ACTIVATE) {
+			netdev_info(card->priv->dev, "dropping command 0x%04x due to libertas being asleep\n", cmd);
+			spin_lock_irqsave(&card->priv->driver_lock, flags);
+			card->priv->cmd_dropped = 1;
+			wake_up_interruptible(&card->priv->waitq);
+			spin_unlock_irqrestore(&card->priv->driver_lock, flags);
+
+			kfree(packet);
+			continue;
+		}
 
 		sdio_claim_host(card->func);
 

@@ -116,6 +116,7 @@ struct lbs_private {
 	struct list_head cmdpendingq; /* pending command buffers */
 	struct timer_list command_timer;
 	int cmd_timed_out;
+	int cmd_dropped;
 
 	/* Command responses sent from the hardware to the driver */
 	u8 resp_idx;

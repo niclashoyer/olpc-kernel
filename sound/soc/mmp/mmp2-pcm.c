@@ -267,35 +267,38 @@ static void mmp2_pcm_wait_idle(void *regs, int channel)
 /*
  * Reset the device to a quiescent state.
  */
-static void mmp2_pcm_reset(void *regs)
+static void mmp2_pcm_reset(void *regs, int channel)
 {
 	int ctrl;
 
 	/*
 	 * Disable both channels and mask interrupts.
 	 */
-	ctrl = __raw_readl(regs + CH0_CTRL_OFF);
-	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
-	__raw_writel(ctrl, regs + CH0_CTRL_OFF);
-	__raw_writel(0, regs + CH0_INT_MASK_OFF);
-	__raw_readl(regs + CH0_INT_STATUS_OFF);
-	__raw_writel(0, regs + CH0_INT_STATUS_OFF);
-	mmp2_pcm_wait_idle(regs, 0);
-
-	ctrl = __raw_readl(regs + CH1_CTRL_OFF);
-	ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
-	__raw_writel(ctrl, regs + CH1_CTRL_OFF);
-	__raw_writel(0, regs + CH1_INT_MASK_OFF);
-	__raw_readl(regs + CH1_INT_STATUS_OFF);
-	__raw_writel(0, regs + CH1_INT_STATUS_OFF);
-	mmp2_pcm_wait_idle(regs, 1);
+	if (channel == SNDRV_PCM_STREAM_PLAYBACK) {
+		ctrl = __raw_readl(regs + CH0_CTRL_OFF);
+		ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
+		__raw_writel(ctrl, regs + CH0_CTRL_OFF);
+		__raw_writel(0, regs + CH0_INT_MASK_OFF);
+		__raw_readl(regs + CH0_INT_STATUS_OFF);
+		__raw_writel(0, regs + CH0_INT_STATUS_OFF);
+		mmp2_pcm_wait_idle(regs, 0);
+	}
+	else {
+		ctrl = __raw_readl(regs + CH1_CTRL_OFF);
+		ctrl = (ctrl & ~CTRL_CHANEN) | CTRL_ABORT;
+		__raw_writel(ctrl, regs + CH1_CTRL_OFF);
+		__raw_writel(0, regs + CH1_INT_MASK_OFF);
+		__raw_readl(regs + CH1_INT_STATUS_OFF);
+		__raw_writel(0, regs + CH1_INT_STATUS_OFF);
+		mmp2_pcm_wait_idle(regs, 1);
+	}
 }
 
 static int mmp2_pcm_close(struct snd_pcm_substream *substream)
 {
 	struct mmp2_pcm_priv *priv = get_mmp2_pcm_priv(substream);
 
-	mmp2_pcm_reset(priv->regs);
+	mmp2_pcm_reset(priv->regs, substream->stream);
 	free_irq(priv->irq, substream);
 
 	return 0;
@@ -599,7 +602,8 @@ mmp2_pcm_driver_platform_probe(struct platform_device *pdev)
 	regs = ioremap(res_mem->start, resource_size(res_mem));
 	if (regs == NULL)
 		return -EINVAL;
-	mmp2_pcm_reset(regs);
+	mmp2_pcm_reset(regs, 0);
+	mmp2_pcm_reset(regs, 1);
 
 	priv = kzalloc(sizeof(*priv), GFP_KERNEL);
 	if (priv == NULL) {
@@ -644,9 +648,11 @@ static int mmp2_pcm_platform_suspend(struct platform_device *pdev,
 {
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
 
-	mmp2_pcm_reset(priv->regs);
+	mmp2_pcm_reset(priv->regs, 0);
+	mmp2_pcm_reset(priv->regs, 1);
 #ifdef OLPC_IRQ_HACK
-	mmp2_pcm_reset(priv->d1regs);
+	mmp2_pcm_reset(priv->d1regs, 0);
+	mmp2_pcm_reset(priv->d1regs, 1);
 #endif
 	return 0;
 }
@@ -655,7 +661,8 @@ static int mmp2_pcm_platform_resume(struct platform_device *pdev)
 {
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(&pdev->dev);
 
-	mmp2_pcm_reset(priv->d1regs);
+	mmp2_pcm_reset(priv->d1regs, 0);
+	mmp2_pcm_reset(priv->d1regs, 1);
 	return 0;
 }
 #endif

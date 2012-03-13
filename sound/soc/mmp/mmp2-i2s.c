@@ -377,6 +377,24 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 			cmd == SNDRV_PCM_TRIGGER_SUSPEND) {
 		val &= ~SPC_ENABLE;
 		__raw_writel(val, ctrl);
+
+		/* WORKAROUND- shb:
+		 * if you disable receive, set master back to transmit and
+		 * SSPA clock back to the value (hardcoded here) for transmit. This is
+		 * to remedy the case where the playback stream was not closed while
+		 *  recording started and ended, then playback was supposed to continue.
+		*/
+		if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+			val =__raw_readl(priv->regs + TX_SP_CTRL_OFF);
+			__raw_writel ((val | SPC_PLEASE|  SPC_INT_CLOCK) & (~SPC_RESET),
+				      priv->regs + TX_SP_CTRL_OFF);
+
+			val =__raw_readl(priv->regs + RX_SP_CTRL_OFF);
+			__raw_writel ((val & ~SPC_INT_CLOCK) | SPC_PLEASE,
+				      priv->regs + RX_SP_CTRL_OFF);
+
+			__raw_writel(0x2183, SSPA_AUD_CTRL0);
+		}
 	} else {
 		return -EINVAL;
 	}
@@ -386,9 +404,14 @@ static int mmp2_i2s_startup(struct snd_pcm_substream *stream,
 			    struct snd_soc_dai *dai)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
+	u32 val;
 	mmp2_reset_clock_control();
-	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + TX_SP_CTRL_OFF);
-	__raw_writel(SPC_FIFO_FLUSH | SPC_RESET, priv->regs + RX_SP_CTRL_OFF);
+
+	val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, priv->regs + TX_SP_CTRL_OFF);
+
+	val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, priv->regs + RX_SP_CTRL_OFF);
 
 	return 0;
 }

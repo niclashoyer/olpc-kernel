@@ -134,6 +134,7 @@ static void mmpcam_power_down(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
 	struct mmp_camera_platform_data *pdata;
+	spin_lock(&mcam->dev_lock);
 /*
  * Turn off clocks and set reset lines
  */
@@ -145,6 +146,7 @@ static void mmpcam_power_down(struct mcam_camera *mcam)
 	pdata = cam->pdev->dev.platform_data;
 	gpio_set_value(pdata->sensor_power_gpio, 0);
 	gpio_set_value(pdata->sensor_reset_gpio, 0);
+	spin_unlock(&mcam->dev_lock);
 }
 
 

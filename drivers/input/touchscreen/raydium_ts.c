@@ -135,11 +135,11 @@ raydium_i2c_readwrite(struct i2c_client *client,
 	return ret;
 }
 
-#ifdef RAYDIUM_CALIBRATION  // unfinished
-static ssize_t raydium_ts_calib_util(struct device *dev,
+static ssize_t raydium_ts_calibrate(struct device *dev,
 				     struct device_attribute *attr,
-				     const char *buf, size_t count, int do_init)
+				     const char *buf, size_t count)
 {
+	struct i2c_client *client = to_i2c_client(dev);
 	unsigned long val;
 	int error;
 	uint8_t cmd;
@@ -151,50 +151,25 @@ static ssize_t raydium_ts_calib_util(struct device *dev,
 	if (val != 1)
 		return -EINVAL;
 
-	if (do_init)
-		cmd = RTP_Cmd_INIT;
+	if (raydium_i2c_readwrite(client, RAYDIUM_TP_CMD_Cmd,
+			1, (cmd = RTP_Cmd_INIT, &cmd), 1) < 0)
+		printk("%s: recalibrate command failed", __func__, cmd);
 	else
-		cmd = RTP_Cmd_CAL;
-
-	if (raydium_i2c_readwrite(priv->client, RAYDIUM_TP_CMD_Cmd,
-		1, &cmd, 1) < 0)
-		printk("%s: SLP command failed", __func__);
-
-	msleep(2000);
+		msleep(2000);
 
 	return count;
 }
 
-static ssize_t raydium_ts_calibrate(struct device *dev,
-				     struct device_attribute *attr,
-				     const char *buf, size_t count)
-{
-	return raydium_ts_calib_util(dev, attr, buf, count, do_init, 0);
-}
-
-static ssize_t raydium_ts_initialize(struct device *dev,
-				     struct device_attribute *attr,
-				     const char *buf, size_t count)
-{
-	return raydium_ts_calib_util(dev, attr, buf, count, do_init, 1);
-}
-
-static DEVICE_ATTR(calibrate, 0664, NULL, raydium_ts_calibrate);
-static DEVICE_ATTR(initialize, 0664, NULL, raydium_ts_initalize);
+static DEVICE_ATTR(calibrate, 0200, NULL, raydium_ts_calibrate);
 
 static struct attribute *raydium_ts_attributes[] = {
 	&dev_attr_calibrate.attr,
-	&dev_attr_initialize.attr,
 	NULL
 };
 
-
 static const struct attribute_group raydium_ts_attr_group = {
-	.is_visible	= 1,
 	.attrs		= raydium_ts_attributes,
 };
-
-#endif
 
 static int
 raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
@@ -495,6 +470,11 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		input_unregister_device(priv->input);
 		kfree(priv);
 		return ret;
+	}
+
+	ret = sysfs_create_group(&client->dev.kobj, &raydium_ts_attr_group );
+	if (ret) {
+		printk(KERN_WARNING "%s: failed to create calibration nodes\n", __func__);
 	}
 
 	printk(KERN_DEBUG "%s, i2c new style format\n", __func__);

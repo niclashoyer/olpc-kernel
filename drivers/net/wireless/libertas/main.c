@@ -354,7 +354,7 @@ static int lbs_thread(void *data)
 			shouldsleep = 1;	/* We need to wait until we're _told_ to die */
 		else if (priv->psstate == PS_STATE_SLEEP)
 			shouldsleep = 1;	/* Sleep mode. Nothing we can do till it wakes */
-		else if (priv->cmd_timed_out)
+		else if (priv->cmd_timed_out || priv->cmd_dropped)
 			shouldsleep = 0;	/* Command timed out. Recover */
 		else if (!priv->fw_ready)
 			shouldsleep = 1;	/* Firmware not ready. We're waiting for it */
@@ -449,10 +449,22 @@ static int lbs_thread(void *data)
 			netdev_info(dev, "Timeout submitting command 0x%04x\n",
 				    le16_to_cpu(cmdnode->cmdbuf->command));
 			lbs_complete_command(priv, cmdnode, -ETIMEDOUT);
+			priv->dnld_sent = DNLD_RES_RECEIVED;
 			if (priv->reset_card)
 				priv->reset_card(priv);
 		}
 		priv->cmd_timed_out = 0;
+
+		/* command dropped */
+		if (priv->cmd_dropped && priv->cur_cmd) {
+			struct cmd_ctrl_node *cmdnode = priv->cur_cmd;
+
+			netdev_info(dev, "Command 0x%04x dropped\n",
+				le16_to_cpu(cmdnode->cmdbuf->command));
+			lbs_complete_command(priv, cmdnode, -EIO);
+			priv->dnld_sent = DNLD_RES_RECEIVED;
+		}
+		priv->cmd_dropped = 0;
 
 		if (!priv->fw_ready)
 			continue;

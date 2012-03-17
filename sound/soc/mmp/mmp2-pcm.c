@@ -315,12 +315,10 @@ static void mmp2_pcm_setup_dma(struct snd_pcm_substream *substream,
 	size_t totsize = substream->runtime->dma_bytes;
 	struct mmp2_adma_desc *dma_desc;
 	dma_addr_t dma_buff_phys, next_desc_phys;
-	spinlock_t mmp_lock;
 
 	dma_desc = (void *)buf->area + SUBSTREAM_AUDIO_BYTES;
 	next_desc_phys = buf->addr + SUBSTREAM_AUDIO_BYTES;
 	dma_buff_phys = buf->addr;
-	spin_lock_irq(&mmp_lock);
 	do {
 		next_desc_phys += sizeof(struct mmp2_adma_desc);
 
@@ -339,7 +337,6 @@ static void mmp2_pcm_setup_dma(struct snd_pcm_substream *substream,
 		dma_desc++;
 		dma_buff_phys += period;
 	} while (totsize -= period);
-	spin_unlock_irq(&mmp_lock);
 	dma_desc[-1].next_desc = buf->addr + SUBSTREAM_AUDIO_BYTES;
 }
 

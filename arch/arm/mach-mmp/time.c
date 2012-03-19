@@ -42,6 +42,9 @@
 #define MAX_DELTA		(0xfffffffe)
 #define MIN_DELTA		(16)
 
+/* timers that should always remain enabled */
+#define PERIODIC_TMRS		(1<<1)
+
 static DEFINE_CLOCK_DATA(cd);
 
 static inline uint32_t timer_read(void)
@@ -86,7 +89,7 @@ static irqreturn_t timer_interrupt(int irq, void *dev_id)
 	/*
 	 * Disable timer 0.
 	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	c->event_handler(c);
 
@@ -103,7 +106,7 @@ static int timer_set_next_event(unsigned long delta,
 	/*
 	 * Disable timer 0.
 	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	/*
 	 * Clear and enable timer match 0 interrupt.
@@ -119,7 +122,7 @@ static int timer_set_next_event(unsigned long delta,
 	/*
 	 * Enable timer 0.
 	 */
-	__raw_writel(0x03, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(1<<0 | PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	local_irq_restore(flags);
 
@@ -193,8 +196,8 @@ static void __init timer_config(void)
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(2));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(2));
 
-	/* enable timer 1 counter */
-	__raw_writel(0x2, TIMERS_VIRT_BASE + TMR_CER);
+	/* enable periodic timer counters */
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 }
 
 static struct irqaction timer_irq = {

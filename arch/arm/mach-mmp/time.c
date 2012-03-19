@@ -44,23 +44,17 @@
 
 static DEFINE_CLOCK_DATA(cd);
 
-/*
- * FIXME: the timer needs some delay to stablize the counter capture
- */
 static inline uint32_t timer_read(void)
 {
 	unsigned long flags;
-	int delay;
 	u32 val;
 
 	raw_local_irq_save(flags);
 
 	__raw_writel(1, TIMERS_VIRT_BASE + TMR_CVWR(1));
 
-	delay = 100;
-	while (delay--)
-		cpu_relax();
-
+	/* the hw needs time to update the register; do a dummy read for that */
+	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
 	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
 
 	raw_local_irq_restore(flags);
@@ -178,7 +172,8 @@ static void __init timer_config(void)
 {
 	uint32_t ccr = __raw_readl(TIMERS_VIRT_BASE + TMR_CCR);
 
-	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_CER); /* disable */
+	/* disable all timers */
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_CER);
 
 	ccr &= (cpu_is_mmp2()) ?  (TMR_CCR_CS_0(0) | TMR_CCR_CS_1(0)) :
 		(TMR_CCR_CS_0(3) | TMR_CCR_CS_1(3));

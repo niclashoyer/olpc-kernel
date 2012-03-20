@@ -43,7 +43,7 @@
 #define MIN_DELTA		(16)
 
 /* timers that should always remain enabled */
-#define PERIODIC_TMRS		(1<<1)
+#define PERIODIC_TMRS		(1<<1 | 1<<2)
 
 static DEFINE_CLOCK_DATA(cd);
 
@@ -63,6 +63,45 @@ static inline uint32_t timer_read(void)
 	raw_local_irq_restore(flags);
 
 	return val;
+}
+
+void read_persistent_clock(struct timespec *ts)
+{
+	unsigned long flags;
+	u32 rem, v1 = 0, v2 = 1;
+	int i;
+
+	local_irq_save(flags);
+
+	/*
+	 * Read from timer 2, which uses the slow (32kHz) clock.  We
+	 * may do the read during a clock update, so read twice to ensure
+	 * that we're not reading garbage.
+	 */
+	i = 0;
+	while (v1 != v2) {
+		v1 = __raw_readl(TIMERS_VIRT_BASE + TMR_CR(2));
+		v2 = __raw_readl(TIMERS_VIRT_BASE + TMR_CR(2));
+
+		/*
+		 * If the timer has the wrong clock setting (ie, higher than
+		 * 32kHz), we could potentially loop forever trying to find
+		 * two reads that match.  Let's not do that.
+		 */
+		if (i++ > 30) {
+			if (printk_ratelimit())
+				pr_err("mmp2-time: your timer clock are misconfigured.  I blame the mutant space poodles.\n");
+			break;
+		}
+	}
+
+	local_irq_restore(flags);
+
+	/* FIXME: what happens if the tick counter wraps (after 36hrs)? */
+
+	rem = v1 & 0x7fff;	/* the tick remainder outside of the seconds */
+	ts->tv_sec = v1 >> 15;	/* ie, v1 / 32kHz */
+	ts->tv_nsec = (rem<<15) - (rem<<11) - (rem<<7) - (rem<<6); /* ie, rem / 32kHz * roughly 10^9 */
 }
 
 unsigned long long notrace sched_clock(void)
@@ -180,10 +219,11 @@ static void __init timer_config(void)
 
 	ccr &= (cpu_is_mmp2()) ?  (TMR_CCR_CS_0(0) | TMR_CCR_CS_1(0)) :
 		(TMR_CCR_CS_0(3) | TMR_CCR_CS_1(3));
+	ccr |= TMR_CCR_CS_2(2);
 	__raw_writel(ccr, TIMERS_VIRT_BASE + TMR_CCR);
 
-	/* set timer 0 to periodic mode, and timer 1 to free-running mode */
-	__raw_writel(0x2, TIMERS_VIRT_BASE + TMR_CMR);
+	/* set timer 0 to periodic mode, and timers 1 and 2 to free-running mode */
+	__raw_writel(1<<1 | 1<<2, TIMERS_VIRT_BASE + TMR_CMR);
 
 	__raw_writel(0x1, TIMERS_VIRT_BASE + TMR_PLCR(0)); /* periodic */
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(0));  /* clear status */
@@ -193,6 +233,7 @@ static void __init timer_config(void)
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(1));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(1));
 
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_PLCR(2)); /* free-running */
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(2));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(2));
 

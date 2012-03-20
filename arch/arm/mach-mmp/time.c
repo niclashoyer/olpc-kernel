@@ -101,7 +101,7 @@ void read_persistent_clock(struct timespec *ts)
 
 	rem = v1 & 0x7fff;	/* the tick remainder outside of the seconds */
 	ts->tv_sec = v1 >> 15;	/* ie, v1 / 32kHz */
-	ts->tv_nsec = (rem<<15) - (rem<<11) - (rem<<7) - (rem<<6); /* ie, rem / 32kHz * roughly 10^9 */
+	ts->tv_nsec = (rem * 61035) >> 1;	/* ie, (rem*(2*1/32kHz)) / 2 */
 }
 
 unsigned long long notrace sched_clock(void)

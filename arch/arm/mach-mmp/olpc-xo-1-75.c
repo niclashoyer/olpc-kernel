@@ -65,6 +65,7 @@ __setup("ttyS3", ttyS3_setup);
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
+#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_8M
 
 /* EC command handling ******************************************************/
 // NOTE! this is shared with xo-3 currently
@@ -555,6 +556,11 @@ static struct platform_device mmp2_gpu = {
         }
 };
 
+static void __init olpc_xo_1_75_reserve(void)
+{
+	platform_set_coherent_pool_size(XO_1_75_COHERENT_MEM_SIZE);
+}
+
 /*
  * TODO: platform_detect() and friends are probably the same here as in
  * arch/x86/platform/olpc/olpc.c.  Share code if possible.
@@ -780,5 +786,6 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+	.reserve	= olpc_xo_1_75_reserve,
 	.dt_compat	= olpc_1_75_dt_compat,
 MACHINE_END

@@ -64,6 +64,10 @@ __setup("ttyS3", ttyS3_setup);
 #define WLAN_EN_PWR 34
 #define WLAN_1BIT_MODE_IRQ 39
 
+/* Graphics Memory **********************************************************/
+#define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
+#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_8M
+
 /* EC command handling ******************************************************/
 // NOTE! this is shared with xo-3 currently
 static DEFINE_MUTEX(ec_cmd_ptr_mutex);
@@ -176,6 +180,11 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	ec_cmd[0] = CMD_POWER_CYCLE;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+}
+
+static void __init olpc_xo_1_75_reserve(void)
+{
+	platform_set_coherent_pool_size(XO_1_75_COHERENT_MEM_SIZE);
 }
 
 /*
@@ -669,5 +678,6 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
+	.reserve	= olpc_xo_1_75_reserve,
 	.dt_compat	= olpc_1_75_dt_compat,
 MACHINE_END

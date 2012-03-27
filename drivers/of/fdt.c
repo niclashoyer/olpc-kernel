@@ -677,22 +677,24 @@ int __init early_init_dt_scan_chosen(unsigned long node, const char *uname,
 
 	early_init_dt_check_for_initrd(node);
 
+#ifdef CONFIG_CMDLINE
+	strlcpy(data, CONFIG_CMDLINE, COMMAND_LINE_SIZE);
+#else
+	((char *) data)[0] = 0;
+#endif
+
 	/* Retrieve command line */
 	p = of_get_flat_dt_prop(node, "bootargs", &l);
-	if (p != NULL && l > 0)
-		strlcpy(data, p, min((int)l, COMMAND_LINE_SIZE));
-
-	/*
-	 * CONFIG_CMDLINE is meant to be a default in case nothing else
-	 * managed to set the command line, unless CONFIG_CMDLINE_FORCE
-	 * is set in which case we override whatever was found earlier.
-	 */
-#ifdef CONFIG_CMDLINE
-#ifndef CONFIG_CMDLINE_FORCE
-	if (!((char *)data)[0])
+	if (p != NULL && l > 0) {
+#if defined(CONFIG_CMDLINE_EXTEND)
+		strlcat(data, " ", COMMAND_LINE_SIZE);
+		strlcat(data, p, COMMAND_LINE_SIZE);
+#elif defined(CONFIG_CMDLINE_FORCE)
+		;
+#else
+		strlcpy(data, p, COMMAND_LINE_SIZE);
 #endif
-		strlcpy(data, CONFIG_CMDLINE, COMMAND_LINE_SIZE);
-#endif /* CONFIG_CMDLINE */
+	}
 
 	pr_debug("Command line is: %s\n", (char*)data);
 

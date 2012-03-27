@@ -225,6 +225,15 @@ static int __init early_coherent_pool(char *p)
 }
 early_param("coherent_pool", early_coherent_pool);
 
+void platform_set_coherent_pool_size(size_t new_coherent_pool_size)
+{
+	if (new_coherent_pool_size > 0) {
+		coherent_pool_size = new_coherent_pool_size;
+		printk(KERN_INFO "cma: platform reserved %u KiB pool for atomic coherent allocations\n", coherent_pool_size);
+	}
+	return;
+}
+
 /*
  * Initialise the coherent pool for atomic allocations.
  */

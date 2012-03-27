@@ -179,6 +179,7 @@ extern void *dmam_alloc_noncoherent(struct device *dev, size_t size,
 extern void dmam_free_noncoherent(struct device *dev, size_t size, void *vaddr,
 				  dma_addr_t dma_handle);
 #ifdef ARCH_HAS_DMA_DECLARE_COHERENT_MEMORY
+void platform_set_coherent_pool_size(size_t new_coherent_pool_size);
 extern int dmam_declare_coherent_memory(struct device *dev, dma_addr_t bus_addr,
 					dma_addr_t device_addr, size_t size,
 					int flags);

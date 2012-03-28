@@ -216,7 +216,7 @@ License: GPLv2
 Version: %{rpmversion}
 Release: %{release}
 %if 0%{?olpc}
-ExclusiveArch: i386 i586 armv7l
+ExclusiveArch: i386 i586 armv7l armv7hl
 %else
 # DO NOT CHANGE THIS LINE TO TEMPORARILY EXCLUDE AN ARCHITECTURE BUILD.
 # SET %nobuildarches (ABOVE) INSTEAD

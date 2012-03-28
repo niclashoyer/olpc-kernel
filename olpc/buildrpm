@@ -19,7 +19,7 @@ elif [ "$xo_version" = "1.5" ]; then
 	rpm_target="i586"
 	rpm_specfile="kernel-xo1.5.spec"
 elif [ "$xo_version" = "1.75" ]; then
-	rpm_target="armv7l"
+	rpm_target="armv7hl"
 	rpm_specfile="kernel-xo1.75.spec"
 else
 	echo "Usage: $0 <laptop_model>"

@@ -856,13 +856,26 @@ static int mcam_cam_configure(struct mcam_camera *cam)
 
 	v4l2_fill_mbus_format(&mbus_fmt, &cam->pix_format, cam->mbus_code);
 	ret = sensor_call(cam, core, init, 0);
-	if (ret == 0)
-		ret = sensor_call(cam, video, s_mbus_fmt, &mbus_fmt);
-	/*
-	 * OV7670 does weird things if flip is set *before* format...
-	 */
-	if(cam->sensor_type == V4L2_IDENT_OV7670)
+
+
+	if(cam->sensor_type == V4L2_IDENT_OV7670) {
+		/*
+		 * This sleep was added so that the OV760 has time to come up after
+		 * writing to all the registers to initialize. Otherwise a still image
+		 * grabbed immediately comes out dim/gray.
+		 */
+
+		msleep (800);
+		if (ret == 0)
+			ret = sensor_call(cam, video, s_mbus_fmt, &mbus_fmt);
+		/*
+		 * OV7670 does weird things if flip is set *before* format...
+		 */
 		ret += mcam_cam_set_flip(cam);
+	}
+	else if (ret == 0)
+		ret = sensor_call(cam, video, s_mbus_fmt, &mbus_fmt);
+
 	return ret;
 }
 

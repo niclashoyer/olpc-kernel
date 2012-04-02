@@ -1392,6 +1392,20 @@ MODULE_LICENSE ("GPL");
 #ifdef CONFIG_USB_EHCI_HCD_PLATFORM
 #include "ehci-platform.c"
 #define PLATFORM_DRIVER		ehci_platform_driver
+
+#ifdef CONFIG_ARCH_MMP
+#include "ehci-pxa-u2o.c"
+#define PLATFORM_DRIVER         pxa_u2o_ehci_driver
+#endif
+
+#ifdef CONFIG_USB_EHCI_PXA_U2H
+#include "ehci-pxa-u2h.c"
+#ifndef PLATFORM_DRIVER
+#define PLATFORM_DRIVER         pxau2h_ehci_driver
+#else
+#define PLATFORM_DRIVER2        pxau2h_ehci_driver
+#endif
+
 #endif
 
 #if !defined(PCI_DRIVER) && !defined(PLATFORM_DRIVER) && \

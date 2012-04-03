@@ -460,6 +460,7 @@ void __init mfp_init_base(void __iomem *mfpr_base);
 void __init mfp_init_addr(struct mfp_addr_map *map);
 
 /*
+ * mfp_setedge()	- modify wakeup conditions for a single MFPR register
  * mfp_{read, write}()	- for direct read/write access to the MFPR register
  * mfp_config()		- for configuring a group of MFPR registers
  * mfp_config_lpm()	- configuring all low power MFPR registers for suspend
@@ -467,9 +468,15 @@ void __init mfp_init_addr(struct mfp_addr_map *map);
  */
 unsigned long mfp_read(int mfp);
 void mfp_write(int mfp, unsigned long mfpr_val);
+unsigned long mfp_setedge(int mfp, int edge);
 void mfp_config(unsigned long *mfp_cfgs, int num);
 void mfp_config_run(void);
 void mfp_config_lpm(void);
+
+#define MFP_SETEDGE_NONE	0
+#define MFP_SETEDGE_RISING	1
+#define MFP_SETEDGE_FALLING	2
+#define MFP_SETEDGE_BOTH	3
 
 /* MFPR register h/w bit definitions */
 #define MFPR_PULL_SEL		(0x1 << 15)

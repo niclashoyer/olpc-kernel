@@ -210,6 +210,7 @@ void mfp_write(int mfp, unsigned long val)
 	spin_unlock_irqrestore(&mfp_spin_lock, flags);
 }
 
+
 void __init mfp_init_base(void __iomem *mfpr_base)
 {
 	int i;
@@ -219,6 +220,18 @@ void __init mfp_init_base(void __iomem *mfpr_base)
 		mfp_table[i].config = -1;
 
 	mfpr_mmio_base = mfpr_base;
+}
+
+/*
+ * Edge:  0 none, 1 rising, 2 falling, 3 both
+ * Returns previous value.
+ */
+unsigned long mfp_setedge(int mfp, int edge)
+{
+	unsigned long m = mfp_read(mfp);
+	mfp_write(mfp, (m & ~MFPR_EDGE_MASK) | mfpr_edge[edge]);
+
+	return m;
 }
 
 void __init mfp_init_addr(struct mfp_addr_map *map)

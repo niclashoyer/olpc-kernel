@@ -94,6 +94,23 @@ config MACH_GPLUGD
 	  Say 'Y' here if you want to support the Marvell PXA168-based
 	  GuruPlug Display (gplugD) Board
 
+config MACH_OLPC_XO_1_75
+	bool "OLPC XO-1.75"
+	select CPU_MMP2
+	select MMP2_GPU
+	select MMP2_AUDIO_SINGLE_DEV
+	help
+	  Say 'Y' here if you want to support the OLPC XO-1.75.
+
+config MACH_OLPC_XO_3
+	bool "OLPC XO-3"
+	depends on MACH_OLPC_XO_1_75
+	select CPU_MMP2
+	select MMP2_GPU
+	select ARCH_HAS_HOLES_MEMORYMODEL
+	select MMP2_AUDIO_SINGLE_DEV
+	help
+	  Say 'Y' here if you want to support the OLPC XO-3.
 endmenu
 
 config CPU_PXA168
@@ -113,4 +130,15 @@ config CPU_MMP2
 	select CPU_PJ4
 	help
 	  Select code specific to MMP2. MMP2 is ARMv7 compatible.
+
+config MMP2_GPU
+tristate "Vivante Graphics Accelerator GCx00"
+	depends on CPU_MMP2
+	select VIVANTE_GC_SUPPORT
+	select GALCORE_ENABLE_ARM_L2_CACHE
+	select GALCORE_PLATFORM_GPU
+	select GALCORE_USE_3D_VG
+        default y
+        help
+          Say 'Y' here if you want to build the GCx00 support.
 endif

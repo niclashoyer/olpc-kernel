@@ -520,6 +520,18 @@ config OLPC_EC_1_75
 	  To compile this driver as a module, choose M here: the
 	  module will be called olpc-ec-1-75.
 
+config OLPC_SWITCH_1_75
+	tristate "OLPC XO-1.75 lid and ebook switch driver"
+	depends on MACH_OLPC_XO_1_75
+	help
+	  If you say yes here, you get input device support for
+	  the lid and ebook switches on the OLPC XO-1.75.
+
+	  If unsure, say Y.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called olpc-switch-1-75.
+
 source "drivers/misc/c2port/Kconfig"
 source "drivers/misc/eeprom/Kconfig"
 source "drivers/misc/cb710/Kconfig"

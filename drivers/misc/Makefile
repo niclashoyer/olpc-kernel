@@ -52,3 +52,4 @@ obj-$(CONFIG_USB_SWITCH_FSA9480) += fsa9480.o
 obj-$(CONFIG_ALTERA_STAPL)	+=altera-stapl/
 obj-$(CONFIG_INTEL_MEI)		+= mei/
 obj-$(CONFIG_OLPC_EC_1_75)      += olpc-ec-1-75.o olpc-ols.o
+obj-$(CONFIG_OLPC_SWITCH_1_75)	+= olpc-switch-1-75.o

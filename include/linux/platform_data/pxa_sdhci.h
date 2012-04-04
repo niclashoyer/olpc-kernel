@@ -14,6 +14,11 @@
 #ifndef _PXA_SDHCI_H_
 #define _PXA_SDHCI_H_
 
+#ifdef CONFIG_PM
+#include <linux/platform_device.h>
+#include <linux/pm.h>
+#endif
+
 /* pxa specific flag */
 /* Require clock free running */
 #define PXA_FLAG_ENABLE_CLOCK_GATING (1<<0)
@@ -51,6 +56,10 @@ struct sdhci_pxa_platdata {
 	unsigned int	host_caps;
 	unsigned int	quirks;
 	unsigned int	pm_caps;
+#ifdef CONFIG_PM
+	int (*suspend)  (struct platform_device *, pm_message_t state);
+	int (*resume)   (struct platform_device *);
+#endif
 };
 
 struct sdhci_pxa {

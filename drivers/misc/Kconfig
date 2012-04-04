@@ -508,6 +508,18 @@ config USB_SWITCH_FSA9480
 	  stereo and mono audio, video, microphone and UART data to use
 	  a common connector port.
 
+config OLPC_EC_1_75
+	tristate "OLPC XO-1.75 Embedded Controller driver"
+	depends on MACH_OLPC_XO_1_75 && POWER_SUPPLY
+	help
+	  If you say yes here, you get support for the Embedded
+	  Controller on the OLPC XO-1.75.
+
+	  If unsure, say Y.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called olpc-ec-1-75.
+
 source "drivers/misc/c2port/Kconfig"
 source "drivers/misc/eeprom/Kconfig"
 source "drivers/misc/cb710/Kconfig"

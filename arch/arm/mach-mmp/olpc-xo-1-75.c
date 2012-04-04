@@ -17,6 +17,7 @@
 #include <linux/gpio_keys.h>
 #include <linux/input.h>
 #include <linux/i2c-gpio.h>
+#include <linux/olpc-ec-1-75.h>
 #include <linux/dma-mapping.h>
 #include <linux/clk.h>
 #include <asm/mach-types.h>
@@ -33,6 +34,8 @@
 #include <linux/mmc/sdhci.h>
 #include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
+#include <linux/of_device.h>
+#include <linux/of.h>
 #include "common.h"
 #ifdef CONFIG_PM
 #include <linux/pm.h>
@@ -60,6 +63,213 @@ __setup("ttyS3", ttyS3_setup);
 /* WLAN POWER **********************************************************/
 #define WLAN_EN_PWR 34
 #define WLAN_1BIT_MODE_IRQ 39
+
+/* EC command handling ******************************************************/
+// NOTE! this is shared with xo-3 currently
+static DEFINE_MUTEX(ec_cmd_ptr_mutex);
+static int (*ec_cmd_ptr)(void *cookie, u8 *cmd, u8 *resp, int resp_len);
+static void *ec_cmd_cookie;
+
+void olpc_xo_1_75_ec_cmd_handler_set(int (*fn)(void *cookie, u8 *cmd,
+					       u8 *resp, int resp_len),
+				     void *cookie)
+{
+	mutex_lock(&ec_cmd_ptr_mutex);
+	ec_cmd_ptr = fn;
+	ec_cmd_cookie = cookie;
+	mutex_unlock(&ec_cmd_ptr_mutex);
+}
+
+void olpc_xo_1_75_ec_cmd_handler_clear(void)
+{
+	mutex_lock(&ec_cmd_ptr_mutex);
+	ec_cmd_ptr = NULL;
+	ec_cmd_cookie = NULL;
+	mutex_unlock(&ec_cmd_ptr_mutex);
+}
+
+int olpc_xo_1_75_ec_cmd(u8 *cmd, u8 *resp, int resp_len)
+{
+	int ret;
+
+	mutex_lock(&ec_cmd_ptr_mutex);
+
+	ret = -EOPNOTSUPP;
+	if (ec_cmd_ptr != NULL)
+		ret = ec_cmd_ptr(ec_cmd_cookie, cmd, resp, resp_len);
+
+	mutex_unlock(&ec_cmd_ptr_mutex);
+
+	return ret;
+}
+
+int olpc_ec_cmd(unsigned char cmd, unsigned char *inbuf, size_t inlen,
+		unsigned char *outbuf, size_t outlen)
+{
+	int ret;
+
+	u8 ec_cmd[8] = {0};
+
+	ec_cmd[0] = cmd;
+	ec_cmd[1] = inlen;
+	memcpy(&ec_cmd[3], inbuf, inlen);
+
+	ret = olpc_xo_1_75_ec_cmd(ec_cmd, outbuf, outlen);
+
+#undef EC_CMD_DEBUG
+#ifdef EC_CMD_DEBUG
+	{
+	    int i;
+	    printk("olpc_ec_cmd:  cmd 0x%x (args 0x%x, 0x%x, 0x%x, 0x%x) returns ret %d\n",
+		cmd, ec_cmd[1], ec_cmd[2], ec_cmd[3], ec_cmd[4], ret);
+	    for (i = 0; i < outlen; i++) {
+		printk("0x%x\n", outbuf[i]);
+	    }
+	}
+#endif
+
+	return ret;
+}
+
+
+/* platform devices *********************************************************/
+
+static struct resource olpc_xo_1_75_ec_resources[] = {
+	{
+		.start	= APB_PHYS_BASE + 0x037000,
+		.end	= APB_PHYS_BASE + 0x037fff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+		.start	= IRQ_MMP2_SSP3,
+		.end	= IRQ_MMP2_SSP3,
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+static struct olpc_ec_1_75_platform_data olpc_xo_1_75_ec_platform_data = {
+	.gpio_ack	= 125,
+	.gpio_cmd	= 155,
+	.gpio_ecirq	= 154,
+};
+
+static struct platform_device olpc_xo_1_75_ec = {
+	.name		= "olpc-ec-1.75",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_ec_resources),
+	.resource	= olpc_xo_1_75_ec_resources,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_ec_platform_data,
+	},
+};
+
+void olpc_xo_1_75_poweroff(void)
+{
+	u8 ec_cmd[8] = {0};
+	ec_cmd[0] = CMD_POWER_OFF;
+
+	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+}
+
+void olpc_xo_1_75_restart(char mode, const char *cmd)
+{
+	u8 ec_cmd[8] = {0};
+	ec_cmd[0] = CMD_POWER_CYCLE;
+
+	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+}
+
+/*
+ * TODO: platform_detect() and friends are probably the same here as in
+ * arch/x86/platform/olpc/olpc.c.  Share code if possible.
+ */
+
+static bool __init check_ofw_architecture(struct device_node *root)
+{
+	const char *olpc_arch;
+	int propsize;
+
+	olpc_arch = of_get_property(root, "architecture", &propsize);
+
+	if (propsize != 5 || strncmp("OLPC", olpc_arch, 5) != 0)
+	{
+	    printk(KERN_WARNING 
+		"Firmware 'architecture' property incorrect, expecting 'OLPC'\n");
+	    return 0;
+	}
+
+	return 1;
+}
+
+static u32 __init get_of_int(struct device_node *root, char *name)
+{
+	int propsize;
+	const __be32 *rev;
+
+	rev = of_get_property(root, name, &propsize);
+	if (propsize != 4)
+		return 0;
+
+	return be32_to_cpu(*rev);
+}
+
+static bool __init platform_detect(void)
+{
+	struct device_node *root = of_find_node_by_path("/");
+	bool success;
+
+	if (!root) {
+		printk(KERN_WARNING "No device tree root found\n");
+		return false;
+	}
+
+	/* TODO:  this platform_detect() has a lot in common with that
+	 * in arch/x86/platform/olpc/olpc.c.  they should share
+	 */
+
+	/* integer properties from the device tree are big endian, and
+	 * have length 4.  string properties are null terminated, have
+	 * no newline, and the length includes the null.
+	 */
+	success = check_ofw_architecture(root);
+	if (success) {
+		olpc_platform_info.boardrev = get_of_int(root, "board-revision-int");
+		olpc_platform_info.ecver = get_of_int(root, "ec-version"); 
+		olpc_platform_info.flags |= OLPC_F_PRESENT;
+
+		printk(KERN_INFO "OLPC board revision %s%X (EC api %x)\n",
+			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
+			olpc_platform_info.boardrev >> 4,
+			olpc_platform_info.ecver);
+	} else {
+		printk(KERN_WARNING "Board revision unknown!\n");
+	}
+
+	if (olpc_board_at_least(olpc_board(0xb1))) {
+
+		/* B1 and above models have a DCON */
+		olpc_platform_info.flags |= OLPC_F_DCON;
+
+		/* but not all have the RAM to store the frozen screen */
+		switch (olpc_platform_info.boardrev >> 4) {
+		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
+			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
+		}
+	}
+
+	of_node_put(root);
+
+	return success;
+}
+
+static void __init olpc_init_early(void)
+{
+	setup_olpc_ofw_mapping();
+	olpc_dt_build_devicetree();
+
+	platform_detect();
+
+}
+extern struct olpc_platform_t olpc_platform_info;
 
 /* SD/SDIO */
 #ifdef CONFIG_PM
@@ -171,11 +381,16 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 
 static void __init olpc_xo_1_75_init(void)
 {
+	pm_power_off = olpc_xo_1_75_poweroff;
+	arm_pm_restart = olpc_xo_1_75_restart;
+
 	if (ttyS2)
 	    mmp2_add_uart(3);  // ttyS2: normal console/debug
 
 	if (ttyS3)
 	    mmp2_add_uart(4);  // ttyS3
+
+	platform_device_register(&olpc_xo_1_75_ec);	
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);
@@ -206,6 +421,10 @@ static void __init olpc_xo_1_75_init(void)
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 }
 
+static const char *olpc_1_75_dt_compat[] __initdata = {
+	"olpc,xo-1.75",
+	NULL
+};
 
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.atag_offset	= 0x00000100,
@@ -213,4 +432,6 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.map_io		= mmp_map_io,
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,
+	.init_early	= olpc_init_early,
+	.dt_compat	= olpc_1_75_dt_compat,
 MACHINE_END

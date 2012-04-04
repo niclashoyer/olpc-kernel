@@ -260,12 +260,55 @@ static int __devexit sdhci_pxav3_remove(struct platform_device *pdev)
 	return 0;
 }
 
+#ifdef CONFIG_PM
+static int sdhci_pxav3_suspend(struct platform_device *dev, pm_message_t state)
+{
+	struct sdhci_host *host = platform_get_drvdata(dev);
+	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
+	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
+	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
+
+	int err;
+
+	err = sdhci_suspend_host(host);
+	if (pdata->suspend && !err)
+		err = pdata->suspend(dev, state);
+	if (!err)
+		clk_disable(pxa->clk);
+
+	return err;
+}
+
+static int sdhci_pxav3_resume(struct platform_device *dev)
+{
+	struct sdhci_host *host = platform_get_drvdata(dev);
+	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
+	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
+	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
+
+	int err = 0;
+
+	clk_enable(pxa->clk);
+	if (pdata->resume && !err)
+		err = pdata->resume(dev);
+	if (!err)
+		err = sdhci_resume_host(host);
+
+	return err;
+}
+#else
+#define sdhci_pxa_suspend	NULL
+#define sdhci_pxa_resume	NULL
+#endif
+
 static struct platform_driver sdhci_pxav3_driver = {
 	.driver		= {
 		.name	= "sdhci-pxav3",
 		.owner	= THIS_MODULE,
 		.pm	= SDHCI_PLTFM_PMOPS,
 	},
+	.suspend	= sdhci_pxav3_suspend,
+	.resume		= sdhci_pxav3_resume,
 	.probe		= sdhci_pxav3_probe,
 	.remove		= __devexit_p(sdhci_pxav3_remove),
 };

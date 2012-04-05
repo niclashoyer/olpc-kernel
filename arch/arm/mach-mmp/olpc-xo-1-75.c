@@ -384,11 +384,11 @@ static void __init olpc_xo_1_75_init(void)
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
 
-	if (ttyS2)
-	    mmp2_add_uart(3);  // ttyS2: normal console/debug
+	//if (ttyS2)
+	//    mmp2_add_uart(3);  // ttyS2: normal console/debug
 
-	if (ttyS3)
-	    mmp2_add_uart(4);  // ttyS3
+	//if (ttyS3)
+	//    mmp2_add_uart(4);  // ttyS3
 
 	platform_device_register(&olpc_xo_1_75_ec);	
 
@@ -409,9 +409,9 @@ static void __init olpc_xo_1_75_init(void)
 	mfp_write(58, (mfp_read(58) & ~0x0380) | 0x0100);
 
 	/* Strobe the WLAN reset.  Spec requires >500us low. */
-	gpio_set_value(58, 0);
-	mdelay(1);
-	gpio_set_value(58, 1);
+	//gpio_set_value(58, 0);
+	//mdelay(1);
+	//gpio_set_value(58, 1);
 	pxa_register_device(&mmp2_device_sdh1, &olpc_xo_1_75_wlan, sizeof(olpc_xo_1_75_wlan));
 
 	gpio_request(33, "int_usd power");

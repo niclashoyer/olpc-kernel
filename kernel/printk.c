@@ -44,6 +44,8 @@
 
 #include <asm/uaccess.h>
 
+extern void printascii(char *);
+
 /*
  * Architectures can override it:
  */
@@ -878,6 +880,8 @@ asmlinkage int vprintk(const char *fmt, va_list args)
 	/* Emit the output into the temporary buffer */
 	printed_len += vscnprintf(printk_buf + printed_len,
 				  sizeof(printk_buf) - printed_len, fmt, args);
+
+	printascii(printk_buf);
 
 	p = printk_buf;
 

@@ -1580,9 +1580,18 @@ void __gpio_set_value(unsigned gpio, int value)
 {
 	struct gpio_chip	*chip;
 
+	printk(KERN_CRIT "in __gpio_set_value, gpio %x, value %x\n", gpio, value);
 	chip = gpio_to_chip(gpio);
+	printk(KERN_CRIT "chip %x\n", chip);
 	WARN_ON(chip->can_sleep);
 	trace_gpio_value(gpio, 0, value);
+	
+	printk(KERN_CRIT "chip %x, gpio %x, value %x\n", chip, gpio, value);
+	if (chip->set)
+		printk(KERN_CRIT "calling chip->set\n");
+	else
+		printk(KERN_CRIT "chip->set is NULL!\n");
+
 	chip->set(chip, gpio - chip->base, value);
 }
 EXPORT_SYMBOL_GPL(__gpio_set_value);

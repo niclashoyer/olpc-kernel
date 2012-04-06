@@ -35,7 +35,7 @@
 #define DUMB_MODE_RGB888		6
 
 /* default fb buffer size WVGA-32bits */
-#define DEFAULT_FB_SIZE (1200 * 1200 * (32/8) + 4096)
+#define DEFAULT_FB_SIZE (1200 * 900 * 4 + 4096)
 
 /*
  * Buffer pixel format

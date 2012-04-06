@@ -25,10 +25,10 @@ int __init pxa_register_device(struct pxa_device_desc *desc,
 	int i, ret = 0, nres = 0;
 
 	pdev = platform_device_alloc(desc->drv_name, desc->id);
-	if (pdev == NULL)
+	if (pdev == NULL) 
 		return -ENOMEM;
 
-	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(32);
+	pdev->dev.coherent_dma_mask = DMA_BIT_MASK(64);
 
 	memset(res, 0, sizeof(res));
 

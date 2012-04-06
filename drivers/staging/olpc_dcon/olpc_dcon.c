@@ -30,6 +30,7 @@
 // #include <asm/olpc.h>
 #include <linux/olpc-ec-1-75.h>
 #include <mach/olpc-xo-1-75.h>
+#include <linux/module.h>
 
 #include "olpc_dcon.h"
 

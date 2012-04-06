@@ -437,7 +437,7 @@ static int pxa168fb_set_par(struct fb_info *info)
 	fb_var_to_videomode(&mode, &info->var);
 
 	/* Calculate clock divisor. */
-	set_clock_divider(fbi, &mode);
+	/* set_clock_divider(fbi, &mode); */
 
 	/* Configure dma ctrl regs. */
 	set_dma_control0(fbi);

@@ -240,20 +240,10 @@ static bool __init platform_detect(void)
 			((olpc_platform_info.boardrev & 0xf) < 8) ? "pre" : "",
 			olpc_platform_info.boardrev >> 4,
 			olpc_platform_info.ecver);
+
+		olpc_platform_info.flags |= OLPC_F_DCON;
 	} else {
 		printk(KERN_WARNING "Board revision unknown!\n");
-	}
-
-	if (olpc_board_at_least(olpc_board(0xb1))) {
-
-		/* B1 and above models have a DCON */
-		olpc_platform_info.flags |= OLPC_F_DCON;
-
-		/* but not all have the RAM to store the frozen screen */
-		switch (olpc_platform_info.boardrev >> 4) {
-		case 0x1a1: case 0x1a2: case 0x1a3: case 0x1b2: case 0x1b3:
-			olpc_platform_info.flags |= OLPC_F_NO_DCON_RAM;
-		}
 	}
 
 	of_node_put(root);
@@ -271,6 +261,156 @@ static void __init olpc_init_early(void)
 }
 extern struct olpc_platform_t olpc_platform_info;
 
+static struct resource olpc_xo_1_75_ehci_resources[] = {
+	{
+		.start	= AXI_PHYS_BASE + 0x08000,
+		.end	= AXI_PHYS_BASE + 0x08fff,
+		.flags	= IORESOURCE_MEM,
+		.name	= "u2o",
+	}, {
+		.start  = IRQ_MMP2_USB_OTG,
+		.end    = IRQ_MMP2_USB_OTG,
+		.flags  = IORESOURCE_IRQ,
+	},
+};
+
+static struct platform_device olpc_xo_1_75_ehci = {
+	.name		= "pxau2o-ehci",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_ehci_resources),
+	.resource	= olpc_xo_1_75_ehci_resources,
+	.dev		= {
+		.dma_mask		= &olpc_xo_1_75_ehci.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+	},
+};
+
+/*
+ * Keyboard and Touchpad
+ */
+static struct resource olpc_xo_1_75_kbd_resources[] = {
+	{
+		.start	= 0xd4290040,
+		.end	= 0xd42900D0 - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "olpc-kbd"
+	},
+	{
+		.start	= IRQ_MMP2_WTM,
+		.end	= IRQ_MMP2_WTM,
+		.flags	= IORESOURCE_IRQ,
+	}
+};
+
+static struct platform_device olpc_xo_1_75_keyboard = {
+	.name 	= "olpc-kbd",
+	.id = 0,
+	.num_resources = ARRAY_SIZE(olpc_xo_1_75_kbd_resources),
+	.resource = olpc_xo_1_75_kbd_resources,
+};
+
+/*
+ * Lid and ebook switches
+ */
+struct olpc_switch_1_75_platform_data {
+	int	gpio_ebook;
+	int	gpio_lid;
+};
+
+static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data = {
+	.gpio_ebook	= 128,
+	.gpio_lid	= 129,
+};
+
+static struct platform_device olpc_xo_1_75_switch = {
+	.name		= "olpc-switch",
+	.id		= 0,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_switch_platform_data,
+	},
+};
+
+/*
+ * The camera.
+ *
+ * Should anybody ever be interested, there is a second camera controller
+ * at 0xd420a800, IRQ 30 (decimal).
+ */
+static struct resource olpc_xo_1_75_camera_resources[] = {
+	{
+		.start	= 0xd420a000,	/* CCIC iomem */
+		.end	= 0xd420a800 - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "mmp-camera"
+	},
+	{
+		.start	= 0xd4282800,	/* Power/clock iomem */
+		.end	= 0xd4282800 + PAGE_SIZE - 1,
+		.flags	= IORESOURCE_MEM,
+		.name	= "mmp-camera-pwr"
+	},
+	{
+		.start	= 42,
+		.end	= 42,
+		.flags	= IORESOURCE_IRQ,
+	}
+};
+
+/*
+ * The camera communicates with the sensor using the i2c-over-gpio
+ * module.  Here's how we tell that module where its lines are.
+ */
+static struct i2c_gpio_platform_data olpc_xo_1_75_cam_i2c_data = {
+	.sda_pin	= 109,
+	.scl_pin	= 108,
+	.timeout	=  HZ,
+};
+
+static struct platform_device olpc_xo_1_75_cam_i2c = {
+	.name		= "i2c-gpio",
+	.id		= 7,
+	.dev = {
+		.platform_data = &olpc_xo_1_75_cam_i2c_data
+	}
+};
+
+static struct mmp_camera_platform_data olpc_xo_1_75_camera_data = {
+	// .sensor_camera_powerdown = 144  // unimp, for 2nd source camera
+	.sensor_power_gpio	= 150,
+	.sensor_reset_gpio	= 102,
+	.i2c_device		= &olpc_xo_1_75_cam_i2c
+};
+
+static struct platform_device olpc_xo_1_75_camera = {
+	.name		= "mmp-camera",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(olpc_xo_1_75_camera_resources),
+	.resource	= olpc_xo_1_75_camera_resources,
+	.dev		= {
+		.dma_mask	= &olpc_xo_1_75_ehci.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+		.platform_data	= &olpc_xo_1_75_camera_data
+	}
+};
+
+/*
+ * We communicate with the dcon using the i2c-over-gpio
+ * module.  Here's how we tell that module where its lines are.
+ */
+static struct i2c_gpio_platform_data olpc_xo_1_75_dcon_i2c_data = {
+	.sda_pin	= 110,
+	.scl_pin	= 161,
+	.timeout	=  HZ,
+};
+
+static struct platform_device olpc_xo_1_75_dcon_i2c = {
+	.name		= "i2c-gpio",
+	.id		= 6,
+	.dev = {
+		.platform_data = &olpc_xo_1_75_dcon_i2c_data
+	}
+};
+
 /* SD/SDIO */
 #ifdef CONFIG_PM
 static unsigned long save_wol_mfpr;
@@ -279,7 +419,6 @@ int olpc_xo_1_75_wlan_suspend(struct platform_device *dev,
                                     pm_message_t state)
 {
 	struct sdhci_host *host = platform_get_drvdata(dev);
-
 	unsigned long mfpr;
 
 	// ideally the wlan power would be controlled just by
@@ -384,13 +523,21 @@ static void __init olpc_xo_1_75_init(void)
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
 
-	//if (ttyS2)
-	//    mmp2_add_uart(3);  // ttyS2: normal console/debug
+	if (ttyS2)
+	    mmp2_add_uart(3);  // ttyS2: normal console/debug
 
-	//if (ttyS3)
-	//    mmp2_add_uart(4);  // ttyS3
+	if (ttyS3)
+	    mmp2_add_uart(4);  // ttyS3
 
+	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
+	platform_device_register(&mmp2_device_gpio);
 	platform_device_register(&olpc_xo_1_75_ec);	
+	platform_device_register(&olpc_xo_1_75_ehci);
+	platform_device_register(&olpc_xo_1_75_dcon_i2c);
+	platform_device_register(&olpc_xo_1_75_cam_i2c);
+	platform_device_register(&olpc_xo_1_75_camera);
+	platform_device_register(&olpc_xo_1_75_keyboard);
+	platform_device_register(&olpc_xo_1_75_switch);
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);
@@ -417,8 +564,6 @@ static void __init olpc_xo_1_75_init(void)
 	gpio_request(33, "int_usd power");
 	gpio_direction_output(33, 1);
 	pxa_register_device(&mmp2_device_sdh2, &olpc_xo_1_75_int_usd, sizeof(olpc_xo_1_75_int_usd));
-
-	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 }
 
 static const char *olpc_1_75_dt_compat[] __initdata = {

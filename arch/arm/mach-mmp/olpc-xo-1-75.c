@@ -261,6 +261,86 @@ static void __init olpc_init_early(void)
 }
 extern struct olpc_platform_t olpc_platform_info;
 
+static struct sram_platdata olpc_vsram_platdata = {
+	.pool_name = "vsram",
+	.granularity = SRAM_GRANULARITY,
+};
+
+/*
+ * LEDS
+ */
+
+static struct gpio_led olpc_xo_1_75_leds[] = {
+	{
+		.name                   = "storage",
+		.active_low             = 0,
+		.gpio                   = 10,
+		.default_trigger	= "mmc-block",
+	},
+};
+
+static struct gpio_led_platform_data olpc_xo_1_75_led_data = {
+        .num_leds = ARRAY_SIZE(olpc_xo_1_75_leds),
+        .leds = olpc_xo_1_75_leds,
+};
+
+static struct platform_device olpc_xo_1_75_leds_device = {
+        .name                   = "leds-gpio",
+        .id                     = -1,
+        .dev.platform_data      = &olpc_xo_1_75_led_data,
+};
+
+/* Outdoor Light Sensor */
+static struct platform_device olpc_xo_1_75_ols = {
+	.name		= "olpc-ols",
+};
+
+/* Battery */
+static struct platform_device olpc_xo_1_75_battery = {
+	.name		= "olpc-battery",
+};
+
+/* Audio */
+static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
+	[0] = {
+		.type	= "alc5631",
+		.addr	= 0x1a,
+	},
+};
+
+/* RTC */
+static struct i2c_board_info olpc_xo_1_75_twsi2_info[] = {
+	[0] = {
+		.type	= "rtc_idt1338",
+		.addr 	= 0x68,
+	},
+};
+
+/* Touchscreen */
+static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
+	[0] = {
+		.type   = "raydium_ts",
+		.addr   = 0x30,
+		.flags  = I2C_CLIENT_WAKE,
+		.irq    = MMP_GPIO_TO_IRQ(99),
+	},
+};
+
+/* Accelerometer */
+static struct i2c_board_info olpc_xo_1_75_B_twsi6_info[] = {
+	[0] = {
+		.type	= "lis3lv02d",
+		.addr 	= 0x1d,
+	},
+};
+static struct i2c_board_info olpc_xo_1_75_C_twsi6_info[] = {
+	[0] = {
+		.type	= "lis3lv02d",
+		.addr 	= 0x19,
+	},
+};
+
+/* USB */
 static struct resource olpc_xo_1_75_ehci_resources[] = {
 	{
 		.start	= AXI_PHYS_BASE + 0x08000,
@@ -529,6 +609,11 @@ static void __init olpc_xo_1_75_init(void)
 	if (ttyS3)
 	    mmp2_add_uart(4);  // ttyS3
 
+	/* other on-chip devices */
+	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
+	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
+	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
+
 	pxa_register_device(&mmp2_device_fb, &olpc_dcon_panel, sizeof(olpc_dcon_panel));
 	platform_device_register(&mmp2_device_gpio);
 	platform_device_register(&olpc_xo_1_75_ec);	
@@ -538,6 +623,10 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 	platform_device_register(&olpc_xo_1_75_switch);
+	platform_device_register(&mmp2_device_rtc);
+	platform_device_register(&olpc_xo_1_75_leds_device);
+	platform_device_register(&olpc_xo_1_75_ols);
+	platform_device_register(&olpc_xo_1_75_battery);
 
 	gpio_request(35, "ext_sd power");
 	gpio_direction_output(35, 1);

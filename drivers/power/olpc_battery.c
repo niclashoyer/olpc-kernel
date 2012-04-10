@@ -17,8 +17,8 @@
 #include <linux/power_supply.h>
 #include <linux/jiffies.h>
 #include <linux/sched.h>
+#ifndef CONFIG_OLPC_EC_1_75
 #include <asm/olpc.h>
-
 
 #define EC_BAT_VOLTAGE	0x10	/* uint16_t,	*9.76/32,    mV   */
 #define EC_BAT_CURRENT	0x11	/* int16_t,	*15.625/120, mA   */
@@ -30,6 +30,11 @@
 #define EC_BAT_SERIAL	0x17	/* uint8_t[6] */
 #define EC_BAT_EEPROM	0x18	/* uint8_t adr as input, uint8_t output */
 #define EC_BAT_ERRCODE	0x1f	/* uint8_t,	bitmask */
+
+#else
+#include <mach/olpc-xo-1-75.h>
+#endif
+
 
 #define BAT_STAT_PRESENT	0x01
 #define BAT_STAT_FULL		0x02
@@ -49,6 +54,47 @@
 #define BAT_ERR_ACR_FAIL	0x10
 
 #define BAT_ADDR_MFR_TYPE	0x5F
+
+static void battery_status_changed(int event);
+static void ac_status_changed(int event);
+
+/*
+ * Unfortunately, the 1.75 EC code wants words in little-endian
+ * format.  This is different than XO-1 and 1.5, where such values
+ * were always big-endian.
+ */
+#ifdef CONFIG_OLPC_EC_1_75
+typedef __le16 ecword_t;
+#define ecword_to_cpu(w) le16_to_cpu(w)
+#else
+typedef __be16 ecword_t;
+#define ecword_to_cpu(w) be16_to_cpu(w)
+#endif
+
+static int olpc_bat_get_property(struct power_supply *psy,
+				 enum power_supply_property psp,
+				 union power_supply_propval *val);
+static int olpc_ac_get_prop(struct power_supply *psy,
+			    enum power_supply_property psp,
+			    union power_supply_propval *val);
+
+static enum power_supply_property olpc_ac_props[] = {
+	POWER_SUPPLY_PROP_ONLINE,
+};
+
+static struct power_supply olpc_ac = {
+	.name = "olpc-ac",
+	.type = POWER_SUPPLY_TYPE_MAINS,
+	.properties = olpc_ac_props,
+	.num_properties = ARRAY_SIZE(olpc_ac_props),
+	.get_property = olpc_ac_get_prop,
+};
+
+static struct power_supply olpc_bat = {
+	.name = "olpc-battery",
+	.get_property = olpc_bat_get_property,
+	.use_for_apm = 1,
+};
 
 /*********************************************************************
  *		Power
@@ -76,23 +122,12 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 	return ret;
 }
 
-static enum power_supply_property olpc_ac_props[] = {
-	POWER_SUPPLY_PROP_ONLINE,
-};
-
-static struct power_supply olpc_ac = {
-	.name = "olpc-ac",
-	.type = POWER_SUPPLY_TYPE_MAINS,
-	.properties = olpc_ac_props,
-	.num_properties = ARRAY_SIZE(olpc_ac_props),
-	.get_property = olpc_ac_get_prop,
-};
-
 static char bat_serial[17]; /* Ick */
 
 static int olpc_bat_get_status(union power_supply_propval *val, uint8_t ec_byte)
 {
-	if (olpc_platform_info.ecver > 0x44) {
+	if (olpc_board_at_least(olpc_board(0x1a0)) /* XO-1.75 */ ||
+	    (olpc_platform_info.ecver > 0x44) /* XO-1 and 1.5 */ ) {
 		if (ec_byte & (BAT_STAT_CHARGING | BAT_STAT_TRICKLE))
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
 		else if (ec_byte & BAT_STAT_DISCHARGING)
@@ -275,7 +310,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 				 union power_supply_propval *val)
 {
 	int ret = 0;
-	__be16 ec_word;
+	ecword_t ec_word;
 	uint8_t ec_byte;
 	__be64 ser_buf;
 
@@ -338,7 +373,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		if (ret)
 			return ret;
 
-		val->intval = (s16)be16_to_cpu(ec_word) * 9760L / 32;
+		val->intval = (s16)ecword_to_cpu(ec_word) * 9760L / 32;
 		break;
 	case POWER_SUPPLY_PROP_CURRENT_AVG:
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
@@ -346,7 +381,7 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		if (ret)
 			return ret;
 
-		val->intval = (s16)be16_to_cpu(ec_word) * 15625L / 120;
+		val->intval = (s16)ecword_to_cpu(ec_word) * 15625L / 120;
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY:
 		ret = olpc_ec_cmd(EC_BAT_SOC, NULL, 0, &ec_byte, 1);
@@ -377,21 +412,21 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		if (ret)
 			return ret;
 
-		val->intval = (s16)be16_to_cpu(ec_word) * 100 / 256;
+		val->intval = (s16)ecword_to_cpu(ec_word) * 100 / 256;
 		break;
 	case POWER_SUPPLY_PROP_TEMP_AMBIENT:
 		ret = olpc_ec_cmd(EC_AMB_TEMP, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
 
-		val->intval = (int)be16_to_cpu(ec_word) * 100 / 256;
+		val->intval = (int)ecword_to_cpu(ec_word) * 100 / 256;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_COUNTER:
 		ret = olpc_ec_cmd(EC_BAT_ACR, NULL, 0, (void *)&ec_word, 2);
 		if (ret)
 			return ret;
 
-		val->intval = (s16)be16_to_cpu(ec_word) * 6250 / 15;
+		val->intval = (s16)ecword_to_cpu(ec_word) * 6250 / 15;
 		break;
 	case POWER_SUPPLY_PROP_SERIAL_NUMBER:
 		ret = olpc_ec_cmd(EC_BAT_SERIAL, NULL, 0, (void *)&ser_buf, 8);
@@ -501,7 +536,7 @@ static ssize_t olpc_bat_error_read(struct device *dev,
 	ssize_t ret;
 
 	ret = olpc_ec_cmd(EC_BAT_ERRCODE, NULL, 0, &ec_byte, 1);
-	if (ret < 0)
+	if (ret)
 		return ret;
 
 	return sprintf(buf, "%d\n", ec_byte);
@@ -515,16 +550,62 @@ static struct device_attribute olpc_bat_error = {
 	.show = olpc_bat_error_read,
 };
 
-/*********************************************************************
- *		Initialisation
- *********************************************************************/
+#ifdef CONFIG_OLPC_EC_1_75
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
+ */
+static void battery_status_changed(int event)
+{
+	struct power_supply *psy;
 
-static struct power_supply olpc_bat = {
-	.name = "olpc-battery",
-	.get_property = olpc_bat_get_property,
-	.use_for_apm = 1,
-};
+	pm_wakeup_event(olpc_bat.dev, 1000);
 
+	psy = power_supply_get_by_name("olpc-battery");
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
+}
+
+/*
+ * Must not be run from IRQ context, because power_supply_get_by_name
+ * interacts with klists which take spinlocks without disabling IRQs.
+ * Since the battery driver runs EC commands, this should not run while
+ * we're suspending.
+ */
+static void ac_status_changed(int event)
+{
+	struct power_supply *psy;
+
+	pm_wakeup_event(olpc_ac.dev, 1000);
+
+	psy = power_supply_get_by_name("olpc-ac");
+	if (psy) {
+		power_supply_changed(psy);
+		put_device(psy->dev);
+	}
+}
+
+static int olpc_battery_suspend(struct platform_device *pdev,
+				pm_message_t state)
+{
+	if (!device_may_wakeup(olpc_bat.dev)) {
+		// always wake on critical:
+		//  olpc_ec_disable_wakeup(EVENT_BATTERY_CRITICAL);
+		olpc_ec_disable_wakeup(EVENT_BATTERY_ERROR);
+		olpc_ec_disable_wakeup(EVENT_BATTERY_SOC_CHANGE);
+		olpc_ec_disable_wakeup(EVENT_BATTERY_STATUS);
+	}
+	if (!device_may_wakeup(olpc_ac.dev)) {
+		olpc_ec_disable_wakeup(EVENT_AC_CHANGE);
+	}
+
+	return 0;
+}
+#else
 static int olpc_battery_suspend(struct platform_device *pdev,
 				pm_message_t state)
 {
@@ -542,33 +623,43 @@ static int olpc_battery_suspend(struct platform_device *pdev,
 
 	return 0;
 }
+#endif
+
+/*********************************************************************
+ *		Initialisation
+ *********************************************************************/
 
 static int __devinit olpc_battery_probe(struct platform_device *pdev)
 {
 	int ret;
 	uint8_t status;
 
+	if (!olpc_platform_info.ecver)
+		return -ENXIO;
+
 	/*
 	 * We've seen a number of EC protocol changes; this driver requires
 	 * the latest EC protocol, supported by 0x44 and above.
 	 */
-	if (olpc_platform_info.ecver < 0x44) {
+	if (!olpc_board_at_least(olpc_board(0x1a0)) /* not XO-1.75 */ &&
+	    (olpc_platform_info.ecver <= 0x44) /* XO-1 and 1.5 */ ) {
 		printk(KERN_NOTICE "OLPC EC version 0x%02x too old for "
 			"battery driver.\n", olpc_platform_info.ecver);
 		return -ENXIO;
 	}
 
+	/* Ignore the status. It doesn't actually matter */
 	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
 	if (ret)
 		return ret;
-
-	/* Ignore the status. It doesn't actually matter */
 
 	ret = power_supply_register(&pdev->dev, &olpc_ac);
 	if (ret)
 		return ret;
 
-	if (olpc_board_at_least(olpc_board_pre(0xd0))) { /* XO-1.5 */
+	device_init_wakeup(olpc_ac.dev, 1);
+
+	if (olpc_board_at_least(olpc_board_pre(0xd0))) { /* XO-1.5 and 1.75 */
 		olpc_bat.properties = olpc_xo15_bat_props;
 		olpc_bat.num_properties = ARRAY_SIZE(olpc_xo15_bat_props);
 	} else { /* XO-1 */
@@ -588,10 +679,20 @@ static int __devinit olpc_battery_probe(struct platform_device *pdev)
 	if (ret)
 		goto error_failed;
 
+#ifdef CONFIG_OLPC_EC_1_75
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_STATUS);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_CRITICAL);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_SOC_CHANGE);
+	olpc_ec_register_event_callback(battery_status_changed, EVENT_BATTERY_ERROR);
+	olpc_ec_register_event_callback(ac_status_changed, EVENT_AC_CHANGE);
+
+	device_init_wakeup(olpc_bat.dev, 1);
+#else
 	if (olpc_ec_wakeup_available()) {
 		device_set_wakeup_capable(olpc_ac.dev, true);
 		device_set_wakeup_capable(olpc_bat.dev, true);
 	}
+#endif
 
 	return 0;
 

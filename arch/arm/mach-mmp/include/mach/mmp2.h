@@ -1,12 +1,18 @@
 #ifndef __ASM_MACH_MMP2_H
 #define __ASM_MACH_MMP2_H
 
+#include <linux/irq.h>
 #include <linux/platform_data/pxa_sdhci.h>
+
+extern unsigned int jump_to_lp_sram(void *addr, void *stack, void *va_dmcu);
+extern void do_lp(void);
+extern unsigned long do_lp_sz;
 
 struct sys_timer;
 
 extern struct sys_timer mmp2_timer;
-extern void __init mmp2_init_icu(void);
+typedef int (*set_wake)(struct irq_data *, unsigned int);
+extern void __init mmp2_init_icu(set_wake fn);
 extern void __init mmp2_init_irq(void);
 extern void mmp2_clear_pmic_int(void);
 
@@ -32,10 +38,13 @@ extern struct pxa_device_desc mmp2_device_sdh2;
 extern struct pxa_device_desc mmp2_device_sdh3;
 extern struct pxa_device_desc mmp2_device_asram;
 extern struct pxa_device_desc mmp2_device_isram;
-
+extern struct pxa_device_desc mmp2_device_vsram;
 extern struct pxa_device_desc mmp2_device_fb;
-
 extern struct platform_device mmp2_device_gpio;
+extern struct pxa_device_desc mmp2_device_i2s0;
+extern struct pxa_device_desc mmp2_device_i2s1;
+extern struct pxa_device_desc mmp2_device_pcmaudio0;
+extern struct pxa_device_desc mmp2_device_pcmaudio1;
 
 static inline int mmp2_add_uart(int id)
 {

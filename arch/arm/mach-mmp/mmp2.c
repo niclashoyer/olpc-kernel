@@ -9,11 +9,16 @@
  * it under the terms of the GNU General Public License version 2 as
  * published by the Free Software Foundation.
  */
+
 #include <linux/module.h>
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/io.h>
 #include <linux/platform_device.h>
+#include <linux/syscore_ops.h>
+#include <linux/interrupt.h>
+#include <linux/clk.h>
+#include <linux/delay.h>
 
 #include <asm/hardware/cache-tauros2.h>
 
@@ -25,6 +30,8 @@
 #include <mach/irqs.h>
 #include <mach/dma.h>
 #include <mach/mfp.h>
+#include <mach/gpio.h>
+#include <mach/gpio-pxa.h>
 #include <mach/devices.h>
 #include <mach/mmp2.h>
 
@@ -32,6 +39,12 @@
 #include "clock.h"
 
 #define MFPR_VIRT_BASE	(APB_VIRT_BASE + 0x1e000)
+
+#define APMASK(i)	(GPIO_REGS_VIRT + BANK_OFF(i) + 0x9c)
+
+#define MPMU_VIRT_BASE  (APB_VIRT_BASE + 0x50000)
+#define MPMU_REG(off)   (MPMU_VIRT_BASE + (off))
+#define MPMU_PLL2_CTRL1 MPMU_REG(0x0414)
 
 static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 
@@ -84,8 +97,7 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 
 void mmp2_clear_pmic_int(void)
 {
-	void __iomem *mfpr_pmic;
-	unsigned long data;
+	unsigned long mfpr_pmic, data;
 
 	mfpr_pmic = APB_VIRT_BASE + 0x1e000 + 0x2c4;
 	data = __raw_readl(mfpr_pmic);
@@ -93,10 +105,104 @@ void mmp2_clear_pmic_int(void)
 	__raw_writel(data, mfpr_pmic);
 }
 
+static int mmp2_set_wake(struct irq_data *d, unsigned int on)
+{
+	printk(KERN_DEBUG "useless call to mmp2_set_wake(%d, %d)\n", d->irq, on);
+	return 0;
+}
+
+extern struct syscore_ops pxa_gpio_syscore_ops;
+
 void __init mmp2_init_irq(void)
 {
-	mmp2_init_icu();
+	mmp2_init_icu(&mmp2_set_wake);
+	register_syscore_ops(&pxa_gpio_syscore_ops);
 }
+
+static void gc800_clk_enable(struct clk *clk)
+{
+	u32 tmp;
+
+    tmp = __raw_readl(clk->clk_rst);
+    tmp &= ~(0xf<<4);
+        /* FIXME enable OTG PHY clock to feed GC
+         * for now we rely on OFW to set this up
+         */
+        // clk_enable(&clk_usb_phy);
+        tmp |= ((2<<4) | (1<<6));
+        tmp |= ((1<<12) | (1<<14));
+        printk(KERN_DEBUG "Bus Clock: USB PLL 480MHz\n");
+        printk(KERN_DEBUG "GC Controller Clock: USB PLL 480MHz\n");
+
+    tmp |= (3<<9);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp |= ((1<<3) | (1<<2));
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(150);
+
+    tmp |= (1<<8);
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(1);
+        if((tmp & (1<<15)) == 0){
+            tmp |= (1<<15);
+            __raw_writel(tmp, clk->clk_rst);
+        }
+
+    tmp |= (1<<0);
+    __raw_writel(tmp, clk->clk_rst);
+
+    udelay(100);
+
+    tmp |= (1<<1);
+    __raw_writel(tmp, clk->clk_rst);
+    udelay(100);
+}
+
+static void gc800_clk_disable(struct clk *clk)
+{
+	u32 tmp;
+
+    tmp = __raw_readl(clk->clk_rst);
+    tmp &= ~(1<<0);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(1<<1);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(1<<8);
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~((1<<2) | (1<<3));
+    __raw_writel(tmp, clk->clk_rst);
+
+    tmp &= ~(3<<9);
+    __raw_writel(tmp, clk->clk_rst);
+
+    /* FIXME disable OTG PHY clock?
+     * again we need to work this out
+     */
+    // clk_disable(&clk_usb_phy);
+}
+
+static int gc800_clk_setrate(struct clk *clk, unsigned long target_rate)
+{
+	return 0;
+}
+
+static unsigned long gc800_clk_getrate(struct clk *clk)
+{
+	return 520000000;
+}
+
+struct clkops gc800_clk_ops = {
+	.enable		= gc800_clk_enable,
+	.disable	= gc800_clk_disable,
+	.setrate	= gc800_clk_setrate,
+	.getrate	= gc800_clk_getrate,
+};
 
 static void rtc_clk_enable(struct clk *clk)
 {
@@ -113,31 +219,32 @@ static void rtc_clk_disable(struct clk *clk)
 }
 
 struct clkops rtc_clk_ops = {
-	.enable         = rtc_clk_enable,
-	.disable        = rtc_clk_disable,
+	.enable		= rtc_clk_enable,
+	.disable	= rtc_clk_disable,
 };
 
-static void sdhc_clk_enable(struct clk *clk)
-{
-	uint32_t clk_rst;
+int u2o_phy_init(u32 base);
+int u2o_phy_deinit(u32 base);
 
-	clk_rst  =  __raw_readl(clk->clk_rst);
-	clk_rst |= clk->enable_val;
-	__raw_writel(clk_rst, clk->clk_rst);
+static void u2o_phy_clk_enable(struct clk *clk)
+{
+	/* clk_enable(&clk_u2o); */	// lower-level code handles clk_u2o
+	u2o_phy_init(AXI_VIRT_BASE + 0x07000);
 }
 
-static void sdhc_clk_disable(struct clk *clk)
+static void u2o_phy_clk_disable(struct clk *clk)
 {
-	uint32_t clk_rst;
-
-	clk_rst  =  __raw_readl(clk->clk_rst);
-	clk_rst &= ~clk->enable_val;
-	__raw_writel(clk_rst, clk->clk_rst);
+	u2o_phy_deinit(AXI_VIRT_BASE + 0x07000);
+	/* clk_disable(&clk_u2o); */	// lower-level code handles clk_u2o
 }
 
-struct clkops sdhc_clk_ops = {
-	.enable		= sdhc_clk_enable,
-	.disable	= sdhc_clk_disable,
+static struct clkops clkops_u2o_phy = {
+	.enable = u2o_phy_clk_enable,
+	.disable = u2o_phy_clk_disable,
+};
+
+static struct clk clk_u2o_phy = {
+	.ops = &clkops_u2o_phy,
 };
 
 /* APB peripheral clocks */
@@ -155,12 +262,17 @@ static APBC_CLK(gpio, MMP2_GPIO, 0, 26000000);
 
 static APMU_CLK(nand, NAND, 0xbf, 100000000);
 static APBC_CLK_OPS(rtc, MMP2_RTC, 0, 32768, &rtc_clk_ops);
-static APMU_CLK_OPS(sdh0, SDH0, 0x1b, 200000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh1, SDH1, 0x1b, 200000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh2, SDH2, 0x1b, 200000000, &sdhc_clk_ops);
-static APMU_CLK_OPS(sdh3, SDH3, 0x1b, 200000000, &sdhc_clk_ops);
+static APMU_CLK(sdh0, SDH0, 0x1b, 480000000);
+static APMU_CLK(sdh1, SDH1, 0x1b, 480000000);
+static APMU_CLK(sdh2, SDH2, 0x1b, 480000000);
+static APMU_CLK(sdh3, SDH3, 0x1b, 480000000);
+/* for some reason, android APMU_USB uses enable_val of 0x1b, disable with &= ~0x18 */
+static APMU_CLK(u2o, USB, 0x9, 480000000);
+
 /* 400MHz, HCLK, CLK, AXICLK */
 static APMU_CLK(lcd, LCD, 0x71b, 400000000);
+
+static APMU_CLK_OPS(gc, GC, 0, 0, &gc800_clk_ops);
 
 static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_uart1, "pxa2xx-uart.0", NULL),
@@ -181,6 +293,9 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh2, "sdhci-pxav3.2", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxav3.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
+	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
+	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
+	INIT_CLKREG(&clk_u2o_phy, NULL, "USBPHYCLK"),
 };
 
 static struct resource mmp2_resource_rtc[] = {
@@ -220,6 +335,24 @@ static int __init mmp2_init(void)
 		mfp_init_addr(mmp2_addr_map);
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
+
+		/* Enable the USB clock; GC clock depends upon this */
+		clk_enable(clk_get(NULL, "USBCLK"));
+		clk_enable(clk_get(NULL, "USBPHYCLK"));
+
+		/*
+		 * Enable audio unit power and clock.
+		 */
+		writel(0x600, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x610, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x710, AXI_VIRT_BASE + 0x8290c);
+		udelay(10);
+		writel(0x712, AXI_VIRT_BASE + 0x8290c);
+
+		/* Enable the graphics clock */
+		clk_enable(clk_get(NULL, "GCCLK"));
 	}
 
 	return 0;
@@ -263,22 +396,22 @@ MMP2_DEVICE(sdh1, "sdhci-pxav3", 1, MMC2, 0xd4280800, 0x120);
 MMP2_DEVICE(sdh2, "sdhci-pxav3", 2, MMC3, 0xd4281000, 0x120);
 MMP2_DEVICE(sdh3, "sdhci-pxav3", 3, MMC4, 0xd4281800, 0x120);
 MMP2_DEVICE(fb, "pxa168-fb", 0, LCD, 0xd420b000, 0x400);
-
+MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
+MMP2_DEVICE(i2s0, "mmp2-i2s", 0, NONE, 0xd42a0c00, 0x100);
 MMP2_DEVICE(asram, "asram", -1, NONE, 0xe0000000, 0x4000);
 /* 0xd1000000 ~ 0xd101ffff is reserved for secure processor */
 MMP2_DEVICE(isram, "isram", -1, NONE, 0xd1020000, 0x18000);
 
-
 struct resource mmp2_resource_gpio[] = {
 	{
-		.start	= 0xd4019000,
-		.end	= 0xd4019fff,
-		.flags	= IORESOURCE_MEM,
+		.start  = 0xd4019000,
+		.end    = 0xd4019fff,
+		.flags  = IORESOURCE_MEM,
 	}, {
-		.start	= IRQ_MMP2_GPIO,
-		.end	= IRQ_MMP2_GPIO,
+		.start  = IRQ_MMP2_GPIO,
+		.end    = IRQ_MMP2_GPIO,
 		.name   = "gpio_mux",
-		.flags	= IORESOURCE_IRQ,
+		.flags  = IORESOURCE_IRQ,
 	},
 };
 
@@ -288,3 +421,14 @@ struct platform_device mmp2_device_gpio = {
 	.num_resources	= ARRAY_SIZE(mmp2_resource_gpio),
 	.resource	= mmp2_resource_gpio,
 };
+
+/*
+ * Audio devices divide the 32K ADMA space; in cases where we know
+ * that the second device won't exist, so we compile it out and
+ * use the full ADMA area for the remaining device.
+ */
+#ifndef CONFIG_MMP2_AUDIO_SINGLE_DEV
+MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+MMP2_DEVICE(i2s1, "mmp2-i2s", 1, NONE, 0xd42a0d00, 0x100);
+#endif
+MMP2_DEVICE(vsram, "vsram", -1, NONE, 0xd1021000, 0x7000);

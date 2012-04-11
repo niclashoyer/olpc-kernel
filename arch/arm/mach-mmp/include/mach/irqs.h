@@ -139,6 +139,7 @@
 #define IRQ_MMP2_SSP4			21
 #define IRQ_MMP2_USB_HS1		22
 #define IRQ_MMP2_USB_HS2		23
+#define IRQ_MMP2_IO_EDGE_DETECT		23
 #define IRQ_MMP2_UART3			24
 #define IRQ_MMP2_UART1			27
 #define IRQ_MMP2_UART2			28

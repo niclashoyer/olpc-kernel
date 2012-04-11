@@ -39,6 +39,9 @@
 #ifdef CONFIG_PM
 #include <linux/pm.h>
 #endif
+#ifdef CONFIG_ANDROID_PMEM
+#include <plat/pmem.h>
+#endif
 
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
@@ -771,6 +774,9 @@ static void __init olpc_xo_1_75_init(void)
 
 	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
 
+#ifdef CONFIG_ANDROID_PMEM
+	pxa_add_pmem("pmem_adsp", SZ_32M, 0, 0, 0);
+#endif
 }
 
 static const char *olpc_1_75_dt_compat[] __initdata = {

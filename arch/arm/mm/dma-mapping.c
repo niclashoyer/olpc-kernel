@@ -29,7 +29,6 @@
 #include <asm/sizes.h>
 #include <asm/mach/arch.h>
 #include <asm/mach/map.h>
-#include <asm/system_info.h>
 #include <asm/dma-contiguous.h>
 
 #include "mm.h"

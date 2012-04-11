@@ -140,6 +140,7 @@
 // reserved #define IRQ_MMP2_USB_HS1		22
 #define IRQ_MMP2_IO_EDGE_DETECT		23
 #define IRQ_MMP2_UART3			24
+#define IRQ_MMP2_VMETA			26
 #define IRQ_MMP2_UART1			27
 #define IRQ_MMP2_UART2			28
 #define IRQ_MMP2_MIPI_DSI		29

@@ -16,13 +16,14 @@
 #include <linux/io.h>
 #include <linux/dma-mapping.h>
 #include <linux/uio_vmeta.h>
-#include <linux/semaphore.h>
 #include <linux/security.h>
+#include <linux/semaphore.h>
 #include <linux/slab.h>
 #include <linux/clk.h>
 #include <mach/regs-apmu.h>
 #include <mach/regs-mpmu.h>
 #include <mach/cputype.h>
+#include <mach/soc_vmeta.h>
 
 #define CONFIG_MEM_FOR_MULTIPROCESS
 #define VMETA_HW_CONTEXT_SIZE		SZ_512K
@@ -33,44 +34,7 @@
 #define UIO_VMETA_NAME		"mmp2-vmeta"
 #define UIO_VMETA_VERSION	"build-005"
 
-/* private */
-struct vmeta_instance {
-	void			*reg_base;
-	struct uio_info		uio_info;
-	struct timer_list	irq_poll_timer;
-	spinlock_t lock;
-	unsigned long flags;
-	struct semaphore *sema;
-	struct semaphore *priv_sema;
-	struct rw_semaphore	sem;
-	int power_status;	/* 0-off 1-on */
-	int clk_status;		/* 0-off 1-on */
-};
-
-#ifdef CONFIG_DVFM
-#include <mach/dvfm.h>
-
-static int dvfm_dev_idx;
-
-static void set_dvfm_constraint(void)
-{
-	// Disable un-safe op for vmeta
-	dvfm_disable(dvfm_dev_idx);
-}
-
-static void unset_dvfm_constraint(void)
-{
-	dvfm_enable(dvfm_dev_idx);
-}
-
-#else
-static void set_dvfm_constraint(void) {}
-static void unset_dvfm_constraint(void) {}
-#endif
-
-#ifndef VMETA_USE_PLL2
-static int vmeta_usb_phy_clk_enable;
-#endif
+int resume_clk = 0;
 
 void vmeta_lock_init(struct vmeta_instance *vi)
 {
@@ -124,8 +88,6 @@ int vmeta_power_on(struct vmeta_instance *vi)
 {
 	int reg;
 
-	pr_info("VMETA: vmeta_power_on enter\n");
-
 	down_read(&vi->sem);
 	if (vi->power_status == 1) {
 		up_read(&vi->sem);
@@ -147,149 +109,47 @@ int vmeta_power_on(struct vmeta_instance *vi)
 	vi->power_status = 1;
 	up_read(&vi->sem);
 
-	pr_info("VMETA: vmeta_power_on exit\n");
 	return 0;
 }
 
 int vmeta_clk_on(struct vmeta_instance *vi)
 {
-	int reg;
-
-	pr_info("VMETA: vmeta_clk_on enter\n");
-
 	down_read(&vi->sem);
 	if (vi->clk_status != 0) {
 		up_read(&vi->sem);
 		return 0;
 	}
 
-	set_dvfm_constraint();
-
-#ifndef VMETA_USE_PLL2
-	if (!vmeta_usb_phy_clk_enable) {
-		pr_info("VMETA: vmeta_clk_on vmeta_usb_phy_clk_enable\n");
-		clk_enable(clk_get(NULL, "USBPHYCLK"));
-		vmeta_usb_phy_clk_enable = 1;
-	}
-#endif
-
-	reg = readl(APMU_VMETA_CLK_RES_CTRL);
-#ifdef VMETA_USE_PLL2
-	u32 pll2_speed;
-
-	pll2_speed = __raw_readl(MPMU_PLL2_CTRL1);
-	pll2_speed = (pll2_speed >> 6) & 0x1f;
-
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL;
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_MSK;
-	if((pll2_speed <= 0x18) && (pll2_speed >= 0x14)) /*PLL2: 811MHz~1011MHz */
-		reg |= (3<<5) | (4<<12); /*Both PLL2/2*/
-	else if((pll2_speed <= 0xc) && (pll2_speed >= 0xa)) /*PLL2: 403MHz~528MHz */
-		reg |= (2<<5) | (3<<12); /*Both PLL2*/
-	else
-		reg |= (0<<5) | (5<<12); /*Both PLL1/2*/
-#else
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL;
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_MSK;
-	reg |= (5<<5) | (6<<12); /*USB PLL 480MHz*/
-#endif
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_RST1;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_RST1;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXI_RST;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
+	clk_enable(vi->clk);
 
 	vi->clk_status = 1;
 	up_read(&vi->sem);
-	pr_info("VMETA: vmeta_clk_on exit\n");
 
 	return 0;
 }
 
-int vmeta_clk_enable(struct vmeta_instance *vi)
-{
-	int reg;
-
-	pr_info("VMETA: vmeta_clk_enable enter\n");
-	down_read(&vi->sem);
-	if (vi->clk_status != 0) {
-		pr_info("VMETA: vmeta_clk_enable enter\n");
-		up_read(&vi->sem);
-		return 0;
-	}
-
-	pr_info("VMETA: vmeta_clk_enable enter\n");
-	/* FIXME enable OTG PHY clock to feed vmeta */
-#ifndef VMETA_USE_PLL2
-	if (!vmeta_usb_phy_clk_enable) {
-		clk_enable(clk_get(NULL, "USBPHYCLK"));
-		vmeta_usb_phy_clk_enable = 1;
-	}
-#endif
-
-	reg = readl(APMU_VMETA_CLK_RES_CTRL);
-
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL;
-	reg &= ~ APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_MSK;
-	reg |= (5<<5) | (6<<12); /*USB PLL 480MHz*/
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_RST1;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXI_RST;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-
-	vi->clk_status = 1;
-	up_read(&vi->sem);
-	pr_info("VMETA: vmeta_clk_enable exit\n");
-
-	return 0;
-}
-
-int vmeta_turn_on(struct vmeta_instance *vi)
-{
-	int ret;
-	pr_info("VMETA: vmeta_turn_on enter\n");
-
-	ret = vmeta_power_on(vi);
-	if(ret) {
-		return -1;
-	}
-
-	ret = vmeta_clk_on(vi);
-	if(ret) {
-		return -1;
-	}
-
-	pr_info("VMETA: vmeta_turn_on exit\n");
-	return 0;
-}
-
-int vmeta_open(struct uio_info *info, struct inode *inode)
+int vmeta_open(struct uio_info *info, struct inode *inode,  void *file_priv)
 {
 	struct vmeta_instance *vi;
+
+	struct uio_listener *priv = file_priv;
+	int *p, i;
+
+	priv->extend = kmalloc(sizeof(int)*MAX_VMETA_INSTANCE, GFP_KERNEL);
+	if (!priv->extend) {
+		printk(KERN_ERR "vmeta open error\n");
+		return -1;
+	}
+
+	p = (int *)priv->extend;
+
+	for (i = 0; i < MAX_VMETA_INSTANCE; i++)
+		p[i] = MAX_VMETA_INSTANCE;
 
 	vi = (struct vmeta_instance *)info->priv;
 
 	printk(KERN_INFO "power on vmeta\n");
-	vmeta_turn_on(vi);
+	vmeta_power_on(vi);
 
 	return 0;
 }
@@ -320,42 +180,23 @@ int vmeta_power_off(struct vmeta_instance *vi)
 	reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_PWRUP;
 	writel(reg, APMU_VMETA_CLK_RES_CTRL);
 
-	unset_dvfm_constraint();
-
 	vi->power_status = 0;
 	up_read(&vi->sem);
 
 	return 0;
 }
 
-int vmeta_clk_disable(struct vmeta_instance *vi)
+int vmeta_clk_off(struct vmeta_instance *vi)
 {
-	int reg;
-
 	down_read(&vi->sem);
 	if (vi->clk_status == 0) {
 		up_read(&vi->sem);
 		return 0;
 	}
 
-	reg = readl(APMU_VMETA_CLK_RES_CTRL);
-	reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
-	reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN;
-	writel(reg, APMU_VMETA_CLK_RES_CTRL);
-
+	clk_disable(vi->clk);
 	vi->clk_status = 0;
 	up_read(&vi->sem);
-
-	/* FIXME disable OTG PHY clock */
-#ifndef VMETA_USE_PLL2
-	if (vmeta_usb_phy_clk_enable) {
-		clk_disable(clk_get(NULL, "USBPHYCLK"));
-		vmeta_usb_phy_clk_enable = 0;
-	}
-#endif
-
 	return 0;
 }
 
@@ -363,7 +204,7 @@ int vmeta_turn_off(struct vmeta_instance *vi)
 {
 	int ret;
 
-	ret = vmeta_clk_disable(vi);
+	ret = vmeta_clk_off(vi);
 	if(ret) {
 		return -1;
 	}
@@ -382,10 +223,6 @@ int vmeta_clk_switch(struct vmeta_instance *vi, unsigned long clk_flag)
 
 	down_read(&vi->sem);
 
-	/* TODO
-	 * Z1 supports PLL1/2 and PLL1/4
-	 * May need to extend this function for A0.
-	 */
 	reg = readl(APMU_VMETA_CLK_RES_CTRL);
 
 	switch(clk_flag)
@@ -407,140 +244,25 @@ int vmeta_clk_switch(struct vmeta_instance *vi, unsigned long clk_flag)
 	return 0;
 }
 
-static ssize_t vmeta_power_on_show(struct device *dev,
-        struct device_attribute *attr, char *buf)
-{
-
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-        return sprintf(buf, "%d\n", vi->power_status);
-}
-
-static ssize_t vmeta_power_on_store(struct device *dev,
-        struct device_attribute *attr, const char *buf, size_t count)
-{
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-	unsigned long value;
-	int err;
-
-	pr_info("vmeta_power_on_store\n");
-
-	err = strict_strtoul(buf, 10, &value);
-
-	if (err)
-		return err;
-
-	if (value == 1)
-		vmeta_power_on(vi);
-	else if (value == 0)
-		vmeta_power_off(vi);
-
-        return count;
-}
-
-static ssize_t vmeta_clk_enable_show(struct device *dev,
-        struct device_attribute *attr, char *buf)
-{
-
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-        return sprintf(buf, "%d\n", vi->clk_status);
-}
-
-static ssize_t vmeta_clk_enable_store(struct device *dev,
-        struct device_attribute *attr, const char *buf, size_t count)
-{
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-	unsigned long value;
-	int err;
-
-	pr_info("vmeta_clk_enable_store\n");
-
-	err = strict_strtoul(buf, 10, &value);
-
-	pr_info("vmeta_clk_enable_store got value %lu\n", value);
-
-	if (err)
-		return err;
-
-	if (value > 0)
-		vmeta_clk_enable(vi);
-	else if (value == 0)
-		vmeta_clk_disable(vi);
-
-        return count;
-}
-
-static ssize_t vmeta_lock_show(struct device *dev,
-        struct device_attribute *attr, char *buf)
-{
-
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-        return sprintf(buf, "%d\n", vi->sema->count);
-}
-
-static ssize_t vmeta_lock_store(struct device *dev,
-        struct device_attribute *attr, const char *buf, size_t count)
-{
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-	unsigned long value;
-	int err;
-
-	pr_info("vmeta_lock_store\n");
-
-	err = strict_strtoul(buf, 10, &value);
-
-	if (err)
-		return err;
-
-	if (value > 0)
-		vmeta_lock(value, vi);
-	else
-		vmeta_unlock(vi);
-
-        return count;
-}
-
-static ssize_t vmeta_priv_lock_show(struct device *dev,
-        struct device_attribute *attr, char *buf)
-{
-
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-        return sprintf(buf, "%d\n", vi->priv_sema->count);
-}
-
-static ssize_t vmeta_priv_lock_store(struct device *dev,
-        struct device_attribute *attr, const char *buf, size_t count)
-{
-        struct vmeta_instance *vi = dev_get_drvdata(dev);
-	unsigned long value;
-	int err;
-
-	pr_info("vmeta_priv_lock_store\n");
-
-	err = strict_strtoul(buf, 10, &value);
-
-	if (err)
-		return err;
-
-	if (value > 0)
-		vmeta_priv_lock(value, vi);
-	else
-		vmeta_priv_unlock(vi);
-
-        return count;
-}
-
-int vmeta_release(struct uio_info *info, struct inode *inode)
+int vmeta_release(struct uio_info *info, struct inode *inode, void *file_priv)
 {
 	struct vmeta_instance *vi;
 	kernel_share *ks;
-	int current_id;
+	int current_id = 0;
+	struct uio_listener *priv = file_priv;
+	int *p, i;
+
+	if (!priv)
+		return -1;
+	p = (int *)priv->extend;
 
 	vi = (struct vmeta_instance *)info->priv;
 	ks = (kernel_share *)vi->uio_info.mem[3].internal_addr;
 
-	for (current_id = 0; current_id < MAX_VMETA_INSTANCE; current_id++) {
-		if (current->tgid == ks->user_id_list[current_id].pid) {
-			printk(KERN_INFO "vmeta release current tgid(%d) pid(%d), instance id=%d, active id=%d\n", \
+	for (i = 0; i < MAX_VMETA_INSTANCE; i++) {
+		if (p[i] >= 0 && p[i] < MAX_VMETA_INSTANCE) {
+			current_id = p[i];
+			printk(KERN_INFO "vmeta release current tgid(%d) pid(%d), id to be closed=%d, active id=%d\n", \
 				current->tgid, current->pid, current_id, ks->active_user_id);
 
 			down_read(&vi->sem);
@@ -568,9 +290,46 @@ int vmeta_release(struct uio_info *info, struct inode *inode)
 				vmeta_turn_off(vi);
 
 			up_read(&vi->sem);
+			p[i] = MAX_VMETA_INSTANCE;
 		}
 	}
 
+	kfree(priv->extend);
+
+	return 0;
+}
+
+/* Either register and unregister use the same function */
+int vmeta_reg_unreg(struct uio_listener *file_priv, int uid)
+{
+	int *p = (int *)file_priv->extend;
+	int i;
+
+	if (!p) {
+		printk(KERN_ERR "vmeta register error, point NULL\n");
+		return -1;
+	}
+
+	for (i = 0; i < MAX_VMETA_INSTANCE; i++) {
+		if (p[i] == uid) {
+			p[i] = MAX_VMETA_INSTANCE;
+			printk(KERN_DEBUG "vmeta kern unregister p[%d]= %d \n", i, uid);
+			return 0;
+		}
+	}
+
+	for (i = 0; i < MAX_VMETA_INSTANCE; i++) {
+		if (p[i] < 0 || p[i] >= MAX_VMETA_INSTANCE)
+			break;
+	}
+
+	if (i >= MAX_VMETA_INSTANCE) {
+		printk(KERN_ERR "vmeta kern register full \n");
+		return -1;
+	}
+
+	p[i] = uid;
+	printk(KERN_DEBUG "vmeta kern register p[%d]= %d \n", i, p[i]);
 	return 0;
 }
 
@@ -603,7 +362,6 @@ static int vmeta_irqcontrol(struct uio_info *dev_info, s32 irq_on)
 {
 	struct vmeta_instance *priv = dev_info->priv;
 	unsigned long flags;
-	pr_info("VMETA: vmeta_irqcontrol enter\n");
 
 	/* Allow user space to enable and disable the interrupt
 	 * in the interrupt controller, but keep track of the
@@ -614,11 +372,9 @@ static int vmeta_irqcontrol(struct uio_info *dev_info, s32 irq_on)
 
 	spin_lock_irqsave(&priv->lock, flags);
 	if (irq_on) {
-		pr_info("VMETA: vmeta_irqcontrol irq_on\n");
 		if (test_and_clear_bit(0, &priv->flags))
 			enable_irq(dev_info->irq);
 	} else {
-		pr_info("VMETA: vmeta_irqcontrol else\n");
 		if (!test_and_set_bit(0, &priv->flags))
 			disable_irq(dev_info->irq);
 	}
@@ -627,23 +383,45 @@ static int vmeta_irqcontrol(struct uio_info *dev_info, s32 irq_on)
 	return 0;
 }
 
-static struct device_attribute vmeta_device_attrs[] = {
-        __ATTR(power_on, 0644, vmeta_power_on_show, vmeta_power_on_store),
-        __ATTR(clk_enable, 0644, vmeta_clk_enable_show, vmeta_clk_enable_store),
-        __ATTR(lock, 0644, vmeta_lock_show, vmeta_lock_store),
-        __ATTR(priv_lock, 0644, vmeta_priv_lock_show, vmeta_priv_lock_store),
-};
-
-static int vmeta_create_sysfs_files(struct platform_device *pdev)
+static int vmeta_ioctl(struct uio_info *info, unsigned int cmd, unsigned long arg, void *file_priv)
 {
-	int err, i;
+	int ret = 0;
+	struct vmeta_instance *priv = info->priv;
 
-	for (i = 0; i < ARRAY_SIZE(vmeta_device_attrs); i++) {
-		err = device_create_file(&pdev->dev, &vmeta_device_attrs[i]);
-		if (err)
-			return err;
+	switch(cmd) {/*Fix ME: Add real control here*/
+		case VMETA_CMD_POWER_ON:
+			ret = vmeta_power_on(priv);
+			break;
+		case VMETA_CMD_POWER_OFF:
+			ret = vmeta_power_off(priv);
+			break;
+		case VMETA_CMD_CLK_ON:
+			ret = vmeta_clk_on(priv);
+			break;
+		case VMETA_CMD_CLK_OFF:
+			ret = vmeta_clk_off(priv);
+			break;
+		case VMETA_CMD_CLK_SWITCH:
+			break;
+		case VMETA_CMD_LOCK:
+			ret = vmeta_lock(arg, priv);
+			break;
+		case VMETA_CMD_UNLOCK:
+			ret = vmeta_unlock(priv);
+			break;
+		case VMETA_CMD_PRIV_LOCK:
+			ret = vmeta_priv_lock(arg, priv);
+			break;
+		case VMETA_CMD_PRIV_UNLOCK:
+			ret = vmeta_priv_unlock(priv);
+			break;
+		case VMETA_CMD_REG_UNREG:
+			ret = vmeta_reg_unreg((struct uio_listener *)file_priv, (int)arg);
+		default:
+			break;
 	}
-	return 0;
+
+	return ret;
 }
 
 static int vmeta_probe(struct platform_device *pdev)
@@ -685,12 +463,14 @@ static int vmeta_probe(struct platform_device *pdev)
 		goto out_free;
 	}
 
-	platform_set_drvdata(pdev, vi);
+        vi->clk = clk_get(&pdev->dev, "VMETACLK");
+        if (vi->clk == NULL) {
+                printk(KERN_ERR "vmeta_probe: cannot get vmeta clock\n");
+                ret = PTR_ERR(vi->clk);
+                goto out_free;
+        }
 
-	if (vmeta_create_sysfs_files(pdev)) {
-		ret = -ENOMEM;
-		goto out_free;
-	}
+	platform_set_drvdata(pdev, vi);
 
 	spin_lock_init(&vi->lock);
 	vi->flags = 0; /* interrupt is enabled to begin with */
@@ -759,6 +539,7 @@ static int vmeta_probe(struct platform_device *pdev)
 
 	vi->uio_info.open = vmeta_open;
 	vi->uio_info.release = vmeta_release;
+	vi->uio_info.ioctl = vmeta_ioctl;
 	ret = uio_register_device(&pdev->dev, &vi->uio_info);
 	if (ret)
 		goto out_free;
@@ -820,19 +601,23 @@ static void vmeta_shutdown(struct platform_device *dev)
 #ifdef CONFIG_PM
 static int vmeta_suspend(struct platform_device *dev, pm_message_t state)
 {
-#ifndef VMETA_USE_PLL2
-	if (vmeta_usb_phy_clk_enable)
-		clk_disable(clk_get(NULL, "USBPHYCLK"));
-#endif
+	struct vmeta_instance *vi = platform_get_drvdata(dev);
+	if (vi->clk_status > 0) {
+		resume_clk = 1;
+		vmeta_clk_off(vi);
+	}
+	vmeta_power_off(vi);
 	return 0;
 }
 
 static int vmeta_resume(struct platform_device *dev)
 {
-#ifndef VMETA_USE_PLL2
-	if (vmeta_usb_phy_clk_enable)
-		clk_enable(clk_get(NULL, "USBPHYCLK"));
-#endif
+	struct vmeta_instance *vi = platform_get_drvdata(dev);
+	vmeta_power_on(vi);
+	if (resume_clk) {
+		vmeta_clk_on(vi);
+		resume_clk = 0;
+	}
 	return 0;
 }
 #endif
@@ -853,18 +638,11 @@ static struct platform_driver vmeta_driver = {
 
 static int __init vmeta_init(void)
 {
-#ifdef CONFIG_DVFM
-	dvfm_register("mmp2-vmeta", &dvfm_dev_idx);
-#endif
-
 	return platform_driver_register(&vmeta_driver);
 }
 
 static void __exit vmeta_exit(void)
 {
-#ifdef CONFIG_DVFM
-	dvfm_unregister("mmp2-vmeta", &dvfm_dev_idx);
-#endif
 	platform_driver_unregister(&vmeta_driver);
 }
 

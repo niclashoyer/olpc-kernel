@@ -41,6 +41,7 @@ extern struct pxa_device_desc mmp2_device_i2s0;
 extern struct pxa_device_desc mmp2_device_i2s1;
 extern struct pxa_device_desc mmp2_device_pcmaudio0;
 extern struct pxa_device_desc mmp2_device_pcmaudio1;
+extern struct pxa_device_desc mmp2_device_vmeta;
 
 static inline int mmp2_add_uart(int id)
 {

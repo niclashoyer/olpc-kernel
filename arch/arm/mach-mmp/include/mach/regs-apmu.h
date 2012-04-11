@@ -50,6 +50,7 @@
 #define APMU_USBHSIC2  APMU_REG(0x0fc)
 #define APMU_USBFSIC   APMU_REG(0x100)
 #define APMU_USBSPH    APMU_REG(0x05c)         /* in PXA910 */
+#define APMU_VMETA      APMU_REG(0xa4)
 
 #define APMU_FNCLK_EN	(1 << 4)
 #define APMU_AXICLK_EN	(1 << 3)
@@ -72,5 +73,34 @@
 #define APMU_GC800_PLL1_DIV6	0x50/*gc clk: PLL1/6; gc bus clk: PLL1/3*/
 #define APMU_GC800_PLL2		0xa0/*gc clk: PLL2; gc bus clk: PLL2*/
 #define APMU_GC800_PLL2_DIV2	0xf0/*gc clk: PLL2/2; gc bus clk: PLL2/2*/
+
+#define APMU_VMETA_CLK_RES_CTRL APMU_VMETA
+/* Vmeta Technology Bus Clock Source */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SRC		(1 << 15)
+/* VMeta Technology Bus Clock Select */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_MSK	(0x7 << 12)
+#define PMUA_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_BASE	12
+/* VMeta Technology Power Mode */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_PWR_CTRL		(1 << 11)
+/* VMeta Technology Power Up */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_PWRUP		(1 << 10)
+/* VMeta Technology Input Isolation Enable */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_INP_ISB		(1 << 9)
+/* VMeta Technology Isolation Enable */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_ISB		(1 << 8)
+/* VMeta Technology Clock Select */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL		(7 << 5)
+/* Bit(s) PMUA_VMETA_CLK_RES_CTRL_RSRV_7 reserved */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL_Z		(1 << 6)
+/* Bit(s) PMUA_VMETA_CLK_RES_CTRL_RSRV_5 reserved */
+/* VMeta Technology Peripheral Clock Enable */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN		(1 << 4)
+/* VMeta Technology AXI Clock Enable */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN		(1 << 3)
+/* Bit(s) PMUA_VMETA_CLK_RES_CTRL_RSRV_2 reserved */
+/* VMeta Technology Peripheral Reset 1 */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_RST1		(1 << 1)
+/* VMeta Technology AXI Reset */
+#define APMU_VMETA_CLK_RES_CTRL_VMETA_AXI_RST		(1 << 0)
 
 #endif /* __ASM_MACH_REGS_APMU_H */

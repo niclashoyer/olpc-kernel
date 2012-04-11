@@ -68,7 +68,7 @@ __setup("ttyS3", ttyS3_setup);
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
-#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_8M
+#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_32M + SZ_16M
 
 /* EC command handling ******************************************************/
 // NOTE! this is shared with xo-3 currently
@@ -653,7 +653,6 @@ static void __init olpc_init_early(void)
 	olpc_dt_build_devicetree();
 
 	platform_detect();
-
 }
 extern struct olpc_platform_t olpc_platform_info;
 
@@ -773,6 +772,7 @@ static void __init olpc_xo_1_75_init(void)
 	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
 
 	pxa_register_device(&mmp2_device_vsram, &olpc_vsram_platdata, sizeof(olpc_vsram_platdata));
+	pxa_register_device(&mmp2_device_vmeta, NULL, 0);
 
 #ifdef CONFIG_ANDROID_PMEM
 	pxa_add_pmem("pmem_adsp", SZ_32M, 0, 0, 0);

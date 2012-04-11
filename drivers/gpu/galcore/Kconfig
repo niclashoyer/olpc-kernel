@@ -1,0 +1,157 @@
+#
+# Galcore driver configuration
+#
+
+menuconfig VIVANTE_GC_SUPPORT
+        tristate "Vivante graphics controller support"
+        help
+          Enable this to be able to choose and configure the driver for
+          controlling the Vivante graphics controller. 
+
+if VIVANTE_GC_SUPPORT
+
+choice
+	prompt "Galcore codebase"
+	default GALCORE_MARVELL
+
+config GALCORE_MARVELL
+	bool "Marvell provided galcore codebase"
+	help
+	  Support for Marvell's galcore code.
+
+config GALCORE_VIVANTE
+	bool "Vivante provided galcore codebase"
+	help
+	  Support for Vivante's galcore code.
+endchoice
+
+#
+# Galcore device configuration
+
+config GALCORE_ENABLE_ARM_L2_CACHE
+        bool "Enable L2 Cache Support"
+        default y
+        depends on GALCORE_MARVELL
+        help
+          Enable the ENABLE_ARM_L2_CACHE option for the galcore driver
+
+config GALCORE_NO_DMA_COHERENT
+        bool "Disable support for DMA Coherent memory"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the NO_DMA_COHERENT option for the galcore driver
+
+config GALCORE_PLATFORM_GPU
+        bool "Build driver as a platform device"
+        default y
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the PLATFORM_GPU option for the galcore driver
+
+config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
+        bool "Allow the driver to manage the GPU Clock"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the ENABLE_GPU_CLOCK_BY_DRIVER option for the galcore driver
+
+config GALCORE_ENABLE_VG
+        bool "Enable VG support"
+        default n
+        depends on GALCORE_VIVANTE
+        help
+          Enable the VIVANTE_ENABLE_VG option for the galcore driver
+
+config GALCORE_USE_3D_VG
+        bool "Enable 3D_VG support"
+        default y
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the USE_3D_VG option for the galcore driver
+
+config GALCORE_USE_POWER_MANAGEMENT
+        bool "Enable power management"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the USE_POWER_MANAGEMENT option for the galcore driver
+
+config GALCORE_USE_PROFILER
+        bool "Enable profiler"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the USE_PROFILER option for the galcore driver
+
+config GALCORE_USE_NEW_LINUX_SIGNAL
+        bool "Enable the new linux signaling code"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the USE_NEW_LINUX_SIGNAL option for the galcore driver
+
+config GALCORE_NO_USER_DIRECT_ACCESS_FROM_KERNEL
+        bool "Disable access to the galcore driver from userspace"
+        default y
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the NO_USER_DIRECT_ACCESS_FROM_KERNEL option for the galcore driver
+
+config GALCORE_FORCE_ALL_VIDEO_MEMORY_CACHED
+        bool "Force all video memory to be cached"
+        default n
+        depends on GALCORE_VIVANTE
+        help
+          Enable the FORCE_ALL_VIDEO_MEMORY_CACHED option for the galcore driver
+
+config GALCORE_NONPAGED_MEMORY_CACHEABLE
+        bool "Treat all non-paged memory as cacheable"
+        default n
+        depends on GALCORE_VIVANTE
+        help
+          Enable the NONPAGED_MEMORY_CACHEABLE option for the galcore driver
+
+config GALCORE_NONPAGED_MEMORY_BUFFERABLE
+        bool "Treat all non-paged memory as bufferable"
+        default y
+        depends on GALCORE_VIVANTE
+        help
+          Enable the NONPAGED_MEMORY_CACHEABLE option for the galcore driver
+
+config GALCORE_CACHE_FUNCTION_UNIMPLEMENTED
+        bool "Cache function unimplemented"
+        default n
+        depends on GALCORE_VIVANTE
+        help
+          Enable the CACHE_FUNCTION_UNIMPLEMENTED option for the galcore driver
+
+config GALCORE_SUPPORT_SWAP_RECTANGLE
+        bool "Support EGL Swap rectangle"
+        default n
+        depends on GALCORE_VIVANTE
+        help
+          Enable the SUPPORT_SWAP_RECTANGLE option for the galcore driver
+
+config GALCORE_ENABLE_OUTER_CACHE_PATCH
+        bool "Enable code for platforms that support an outer cache patch"
+        default y
+        depends on GALCORE_VIVANTE
+        help
+          Enable the ENABLE_OUTER_CACHE_PATCH option for the galcore driver
+
+config GALCORE_PROC
+        bool "Enable galcore proc interface"
+        default y
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the /proc/driver/gc interface for the galcore driver
+
+config GALCORE_DEBUG
+        bool "Enable debug output"
+        default n
+        depends on GALCORE_MARVELL || GALCORE_VIVANTE
+        help
+          Enable the DEBUG option for the galcore driver
+
+endif

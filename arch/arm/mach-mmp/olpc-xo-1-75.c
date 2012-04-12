@@ -166,6 +166,38 @@ static struct platform_device olpc_xo_1_75_ec = {
 	},
 };
 
+static struct resource mmp2_device_gpu_resources[] = {
+	{
+		.name	= "gpu_irq",
+		.start	= IRQ_MMP2_GPU,
+		.end	= IRQ_MMP2_GPU,
+		.flags	= IORESOURCE_IRQ,
+	},
+	{
+		.name	= "gpu_base",
+		.start	= MMP2_GPU_PHYS_BASE,
+		.end	= MMP2_GPU_PHYS_BASE + 0x1000 - 1,
+		.flags	= IORESOURCE_MEM,
+	},
+	{
+		.name	= "gpu_mem",
+		.start	= 0,
+		.end	= 0 + XO_1_75_GRAPHICS_MEM_SIZE - 1,
+		.flags	= IORESOURCE_MEM,
+        },
+};
+
+static struct platform_device mmp2_device_gpu = {
+	.name		= "galcore",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(mmp2_device_gpu_resources),
+	.resource       = mmp2_device_gpu_resources,
+	.dev		= {
+		.dma_mask		= &mmp2_device_gpu.dev.coherent_dma_mask,
+		.coherent_dma_mask	= DMA_BIT_MASK(32),
+	}
+};
+
 void olpc_xo_1_75_poweroff(void)
 {
 	u8 ec_cmd[8] = {0};
@@ -634,6 +666,7 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_camera);
 	platform_device_register(&olpc_xo_1_75_keyboard);
 	platform_device_register(&olpc_xo_1_75_switch);
+	platform_device_register(&mmp2_device_gpu);
 	platform_device_register(&mmp2_device_rtc);
 	platform_device_register(&olpc_xo_1_75_leds_device);
 	platform_device_register(&olpc_xo_1_75_ols);

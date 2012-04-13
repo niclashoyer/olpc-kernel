@@ -221,21 +221,12 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 		    (int) buf[(i * 5) + 3];
 		z = (int) buf[(i * 5) + 4];
 
-		if (i != 0) {
-			/* multiple touch */
-			input_report_key(priv->input, ABS_MT_TRACKING_ID, i);
-			input_report_abs(priv->input, ABS_MT_POSITION_X, x);
-			input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
-			input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, z);
-			input_mt_sync(priv->input);
-		} else if (i == 0) {
-			/* single touch */
-			input_report_abs(priv->input, ABS_X, x);
-			input_report_abs(priv->input, ABS_Y, y);
-			input_report_key(priv->input, BTN_TOUCH, 1);
-			input_report_key(priv->input, BTN_2, 1);
-			input_sync(priv->input);
-		}
+		/* always report multiple touch */
+		input_report_key(priv->input, ABS_MT_TRACKING_ID, i);
+		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
+		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
+		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, z);
+		input_mt_sync(priv->input);
 	}
 
 	input_sync(priv->input);

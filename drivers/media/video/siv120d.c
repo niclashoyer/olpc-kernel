@@ -39,14 +39,14 @@ struct regval_list {
 
 static const struct regval_list siv120d_default_regs[] = {
 	/* SNR */
-	{0x04, 0x04},
+	{0x04, 0x00},
 	{0x05, 0x03},
 	/* {0x07, 0x33}, */
 	{0x07, 0x32},
 	{0x10, 0x34},
 	{0x11, 0x27},
 	{0x12, 0x21},
-	{0x16, 0xc6},
+	{0x16, 0xce},
 	{0x17, 0xaa},
 
 	{0x20, 0x00},	/* P_BNKT */
@@ -55,7 +55,7 @@ static const struct regval_list siv120d_default_regs[] = {
 	{0x23, 0x01},	/* P_VBNKT */
 
 	/* AE */
-	{0x111, 0x14},	/* 6fps at lowlux */
+	{0x111, 0x14},	/* 6 fps at lowlux */
 	{0x112, 0x78},	/* D65 target 0x74 */
 	{0x113, 0x78},	/* CWF target 0x74 */
 	{0x114, 0x78},	/* A target   0x74 */
@@ -424,42 +424,42 @@ static struct siv120d_frame_rate {
 		.fps		= 30,
 		.vblank		= 1,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_2,
+		.clkdiv		= CNTR_B_PCLK_1,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 25,
 		.vblank		= 126,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_2,
+		.clkdiv		= CNTR_B_PCLK_1,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 20,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_2,
+		.clkdiv		= CNTR_B_PCLK_1,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 15,
 		.vblank		= 1,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_4,
+		.clkdiv		= CNTR_B_PCLK_2,
 		.shutter_step	= 0x3e,
 	},
 	{
 		.fps		= 10,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_4,
+		.clkdiv		= CNTR_B_PCLK_2,
 		.shutter_step	= 0x3e,
 	},
 	{
 		.fps		= 5,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_8,
+		.clkdiv		= CNTR_B_PCLK_4,
 		.shutter_step	= 0x1f,
 	},
 };

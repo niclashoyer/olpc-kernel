@@ -42,31 +42,66 @@
 #define MAX_DELTA		(0xfffffffe)
 #define MIN_DELTA		(16)
 
-static DEFINE_CLOCK_DATA(cd);
-static u32 ticks_per_jiffy;
+/* timers that should always remain enabled */
+#define PERIODIC_TMRS		(1<<1 | 1<<2)
 
-/*
- * FIXME: the timer needs some delay to stablize the counter capture
- */
+static DEFINE_CLOCK_DATA(cd);
+
 static inline uint32_t timer_read(void)
 {
 	unsigned long flags;
-	int delay;
 	u32 val;
 
 	raw_local_irq_save(flags);
 
 	__raw_writel(1, TIMERS_VIRT_BASE + TMR_CVWR(1));
 
-	delay = 100;
-	while (delay--)
-		cpu_relax();
-
+	/* the hw needs time to update the register; do a dummy read for that */
+	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
 	val = __raw_readl(TIMERS_VIRT_BASE + TMR_CVWR(1));
 
 	raw_local_irq_restore(flags);
 
 	return val;
+}
+
+void read_persistent_clock(struct timespec *ts)
+{
+	unsigned long flags;
+	u32 rem, v1 = 0, v2 = 1;
+	int i;
+
+	local_irq_save(flags);
+
+	/*
+	 * Read from timer 2, which uses the slow (32kHz) clock.  We
+	 * may do the read during a clock update, so read twice to ensure
+	 * that we're not reading garbage.
+	 */
+	i = 0;
+	while (v1 != v2) {
+		v1 = __raw_readl(TIMERS_VIRT_BASE + TMR_CR(2));
+		v2 = __raw_readl(TIMERS_VIRT_BASE + TMR_CR(2));
+
+		/*
+		 * If the timer has the wrong clock setting (ie, higher than
+		 * 32kHz), we could potentially loop forever trying to find
+		 * two reads that match.  Let's not do that.
+		 */
+		if (i++ > 30) {
+			if (printk_ratelimit())
+				pr_err("mmp2-time: your timer clock are misconfigured.  I blame the mutant space poodles.\n");
+			break;
+		}
+	}
+
+	local_irq_restore(flags);
+
+	/* FIXME: what happens if the tick counter wraps (after 36hrs)? */
+
+	rem = v1 & 0x7fff;	/* the tick remainder outside of the seconds */
+	ts->tv_sec = v1 >> 15;	/* ie, v1 / 32kHz */
+	ts->tv_nsec = (rem<<15) - (rem<<11) - (rem<<7) - (rem<<6); /* ie, rem / 32kHz * roughly 10^9 */
 }
 
 unsigned long long notrace sched_clock(void)
@@ -91,17 +126,17 @@ static irqreturn_t timer_interrupt(int irq, void *dev_id)
 	__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
 
 	/*
-	 * Disable timer 0 if we are in one-shot mode.
+	 * Disable timer 0.
 	 */
-	if (c->mode == CLOCK_EVT_MODE_ONESHOT)
-		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	c->event_handler(c);
 
 	return IRQ_HANDLED;
 }
 
-static void arm_timer0(u32 value)
+static int timer_set_next_event(unsigned long delta,
+				struct clock_event_device *dev)
 {
 	unsigned long flags;
 
@@ -110,7 +145,7 @@ static void arm_timer0(u32 value)
 	/*
 	 * Disable timer 0.
 	 */
-	__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	/*
 	 * Clear and enable timer match 0 interrupt.
@@ -121,20 +156,14 @@ static void arm_timer0(u32 value)
 	/*
 	 * Setup new clockevent timer value.
 	 */
-	__raw_writel(value, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
+	__raw_writel(delta - 1, TIMERS_VIRT_BASE + TMR_TN_MM(0, 0));
 
 	/*
 	 * Enable timer 0.
 	 */
-	__raw_writel(0x03, TIMERS_VIRT_BASE + TMR_CER);
+	__raw_writel(1<<0 | PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 
 	local_irq_restore(flags);
-}
-
-static int timer_set_next_event(unsigned long delta,
-				struct clock_event_device *dev)
-{
-	arm_timer0(delta - 1);
 
 	return 0;
 }
@@ -142,25 +171,26 @@ static int timer_set_next_event(unsigned long delta,
 static void timer_set_mode(enum clock_event_mode mode,
 			   struct clock_event_device *dev)
 {
-	if (mode == CLOCK_EVT_MODE_PERIODIC) {
-		arm_timer0(ticks_per_jiffy - 1);
-	} else {
-		/*
-		 * Disable timer 0.
-		 */
-		__raw_writel(0x02, TIMERS_VIRT_BASE + TMR_CER);
+	unsigned long flags;
 
-		/*
-		 * Clear and disable timer 0 match interrupts.
-		 */
-		__raw_writel(0x01, TIMERS_VIRT_BASE + TMR_ICR(0));
+	local_irq_save(flags);
+	switch (mode) {
+	case CLOCK_EVT_MODE_ONESHOT:
+	case CLOCK_EVT_MODE_UNUSED:
+	case CLOCK_EVT_MODE_SHUTDOWN:
+		/* disable the matching interrupt */
 		__raw_writel(0x00, TIMERS_VIRT_BASE + TMR_IER(0));
+		break;
+	case CLOCK_EVT_MODE_RESUME:
+	case CLOCK_EVT_MODE_PERIODIC:
+		break;
 	}
+	local_irq_restore(flags);
 }
 
 static struct clock_event_device ckevt = {
 	.name		= "clockevent",
-	.features	= CLOCK_EVT_FEAT_ONESHOT | CLOCK_EVT_FEAT_PERIODIC,
+	.features	= CLOCK_EVT_FEAT_ONESHOT,
 	.shift		= 32,
 	.rating		= 200,
 	.set_next_event	= timer_set_next_event,
@@ -184,14 +214,16 @@ static void __init timer_config(void)
 {
 	uint32_t ccr = __raw_readl(TIMERS_VIRT_BASE + TMR_CCR);
 
-	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_CER); /* disable */
+	/* disable all timers */
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_CER);
 
 	ccr &= (cpu_is_mmp2()) ?  (TMR_CCR_CS_0(0) | TMR_CCR_CS_1(0)) :
 		(TMR_CCR_CS_0(3) | TMR_CCR_CS_1(3));
+	ccr |= TMR_CCR_CS_2(2);
 	__raw_writel(ccr, TIMERS_VIRT_BASE + TMR_CCR);
 
-	/* set timer 0 to periodic mode, and timer 1 to free-running mode */
-	__raw_writel(0x2, TIMERS_VIRT_BASE + TMR_CMR);
+	/* set timer 0 to periodic mode, and timers 1 and 2 to free-running mode */
+	__raw_writel(1<<1 | 1<<2, TIMERS_VIRT_BASE + TMR_CMR);
 
 	__raw_writel(0x1, TIMERS_VIRT_BASE + TMR_PLCR(0)); /* periodic */
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(0));  /* clear status */
@@ -201,11 +233,12 @@ static void __init timer_config(void)
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(1));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(1));
 
+	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_PLCR(2)); /* free-running */
 	__raw_writel(0x7, TIMERS_VIRT_BASE + TMR_ICR(2));  /* clear status */
 	__raw_writel(0x0, TIMERS_VIRT_BASE + TMR_IER(2));
 
-	/* enable timer 1 counter */
-	__raw_writel(0x2, TIMERS_VIRT_BASE + TMR_CER);
+	/* enable periodic timer counters */
+	__raw_writel(PERIODIC_TMRS, TIMERS_VIRT_BASE + TMR_CER);
 }
 
 static struct irqaction timer_irq = {
@@ -220,8 +253,6 @@ void __init timer_init(int irq)
 	timer_config();
 
 	init_sched_clock(&cd, mmp_update_sched_clock, 32, CLOCK_TICK_RATE);
-
-	ticks_per_jiffy = (CLOCK_TICK_RATE + HZ/2) / HZ;
 
 	ckevt.mult = div_sc(CLOCK_TICK_RATE, NSEC_PER_SEC, ckevt.shift);
 	ckevt.max_delta_ns = clockevent_delta2ns(MAX_DELTA, &ckevt);

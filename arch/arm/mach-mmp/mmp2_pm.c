@@ -594,6 +594,16 @@ static int mmp2_pm_enter(suspend_state_t state)
         __raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_IER(0));
 	__raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_ICR(0));
 
+#define THERMAL_BASE (APB_VIRT_BASE + 0x13200)
+	/* enable thermal sensor */
+	writel(0x10000, THERMAL_BASE);
+
+	/* set thermal watchdog threshold 85C */
+	writel(696, THERMAL_BASE + 0x4);
+
+        /* thermal watchdog reset-, status clear, enable set */
+	writel(0x88, THERMAL_BASE + 0x10);
+
 	return 0;
 }
 

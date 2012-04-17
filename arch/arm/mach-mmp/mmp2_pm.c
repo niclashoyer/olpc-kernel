@@ -516,9 +516,14 @@ pr_err("%s: Exit\n", __func__);
 
 static unsigned long edge_irq_routing;
 
+#define THERMAL_BASE (APB_VIRT_BASE + 0x13200)
 static int mmp2_pm_enter(suspend_state_t state)
 {
-        unsigned int temp;
+	unsigned int temp;
+	unsigned int wd_thresh;
+
+	/* read thermal watchdog threshold */
+	wd_thresh = readl(THERMAL_BASE + 0x4);
 
 	/*
 	 * in order for wakeups to wake not only the SoC as a whole but
@@ -594,14 +599,13 @@ static int mmp2_pm_enter(suspend_state_t state)
         __raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_IER(0));
 	__raw_writel(0x01, TIMERS1_VIRT_BASE + TMR_ICR(0));
 
-#define THERMAL_BASE (APB_VIRT_BASE + 0x13200)
-	/* enable thermal sensor */
+	/* re-enable thermal sensor */
 	writel(0x10000, THERMAL_BASE);
 
-	/* set thermal watchdog threshold 85C */
-	writel(696, THERMAL_BASE + 0x4);
+	/* set thermal watchdog threshold */
+	writel(wd_thresh, THERMAL_BASE + 0x4);
 
-        /* thermal watchdog reset-, status clear, enable set */
+	/* clear status and set enable, of thermal watchdog reset */
 	writel(0x88, THERMAL_BASE + 0x10);
 
 	return 0;

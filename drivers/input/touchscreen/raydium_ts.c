@@ -33,6 +33,7 @@
 #include <linux/gpio.h>
 #include <linux/delay.h>
 #include <mach/mfp-mmp2.h>
+#include <linux/input/mt.h>
 
 
 
@@ -73,6 +74,7 @@ struct raydium_ts_priv {
 	int protocol_ver;
 	struct workqueue_struct *irq_work_queue;
 	struct work_struct irq_work;
+	bool legacy_mode;
 #ifdef CONFIG_MACH_OLPC_XO_1_75
 	int save_mfpr;
 #endif
@@ -160,10 +162,50 @@ static ssize_t raydium_ts_calibrate(struct device *dev,
 	return count;
 }
 
+static ssize_t raydium_ts_legacy_mode_show(struct device *dev,
+                                     struct device_attribute *attr,
+                                     const char *buf)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
+
+	return sprintf(buf, "%d\n", priv->legacy_mode);
+}
+
+static ssize_t raydium_ts_legacy_mode_store(struct device *dev,
+                                     struct device_attribute *attr,
+                                     const char *buf, size_t count)
+{
+	struct i2c_client *client = to_i2c_client(dev);
+	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
+	unsigned long val;
+	int error;
+	uint8_t cmd;
+
+	error = strict_strtoul(buf, 10, &val);
+	if (error)
+		return error;
+
+	if (val >> 1)
+		return -EINVAL;
+
+	if (val == 1)
+		priv->legacy_mode = true;
+	else
+		priv->legacy_mode = false;
+		
+	printk("raydium_ts legacy mode set to %d\n", priv->legacy_mode);
+	return count;
+}
+	
+
 static DEVICE_ATTR(calibrate, 0200, NULL, raydium_ts_calibrate);
+static DEVICE_ATTR(legacy_mode, 0600, raydium_ts_legacy_mode_show,
+		   raydium_ts_legacy_mode_store);
 
 static struct attribute *raydium_ts_attributes[] = {
 	&dev_attr_calibrate.attr,
+	&dev_attr_legacy_mode.attr,
 	NULL
 };
 
@@ -222,6 +264,9 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 	}
 
 	input_report_key(priv->input, BTN_TOUCH, points > 0);
+
+	if (priv->legacy_mode)
+		input_mt_report_pointer_emulation(priv->input, true);
 
 	input_sync(priv->input);
 

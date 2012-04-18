@@ -188,18 +188,10 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 
 	printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, points);
 	if (!points) {
-		input_report_key(priv->input, BTN_TOUCH, 0);
-		input_report_key(priv->input, BTN_2, 0);
-
-		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, 0);
-
-		input_report_abs(priv->input, ABS_MT_POSITION_X, 0);
-		input_report_abs(priv->input, ABS_MT_POSITION_Y, 0);
-
 		input_mt_sync(priv->input);
+		input_report_key(priv->input, BTN_TOUCH, 0);
 		input_sync(priv->input);
 		return 0;
-
 	}
 
 	udelay(5);
@@ -222,12 +214,14 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 		z = (int) buf[(i * 5) + 4];
 
 		/* always report multiple touch */
-		input_report_key(priv->input, ABS_MT_TRACKING_ID, i);
 		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
 		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
-		input_report_abs(priv->input, ABS_MT_TOUCH_MAJOR, z);
+		input_report_abs(priv->input, ABS_MT_PRESSURE, z);
+		input_report_abs(priv->input, ABS_MT_TRACKING_ID, i);
 		input_mt_sync(priv->input);
 	}
+
+	input_report_key(priv->input, BTN_TOUCH, points > 0);
 
 	input_sync(priv->input);
 
@@ -415,7 +409,7 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 	input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
-	input_set_abs_params(input, ABS_MT_TOUCH_MAJOR, 0, 255, 0, 0);
+	input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
 	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 8, 0, 0);
 
 	input->name = DRIVER_NAME;

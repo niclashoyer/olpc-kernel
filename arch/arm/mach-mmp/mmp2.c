@@ -116,7 +116,6 @@ extern struct syscore_ops pxa_gpio_syscore_ops;
 void __init mmp2_init_irq(void)
 {
 	mmp2_init_icu(&mmp2_set_wake);
-	register_syscore_ops(&pxa_gpio_syscore_ops);
 }
 
 static void gc800_clk_enable(struct clk *clk)

@@ -18,7 +18,6 @@
 #include <asm/sizes.h>
 #include <asm/io.h>
 #include <asm/fncpy.h>
-#include <mach/sram.h>
 #include <mach/mmp2.h>
 #include <mach/regs-mpmu.h>
 #include <mach/regs-apmu.h>
@@ -42,27 +41,7 @@ static void real_raw_writel(unsigned int v, unsigned int a, const char *str)
 #define __raw_writel(v,a) real_raw_writel(v,a,#a)
 #endif
 
-static unsigned long sram_addr;
 static void *va_dmcu;
-
-static int __init map_sram(void)
-{
-	struct gen_pool *p;
-	phys_addr_t paddr;
-
-	p = sram_get_gpool("vsram");
-	if (!p)
-		return -EIO;
-
-	sram_addr = gen_pool_alloc(p, SZ_4K);
-	if (!sram_addr)
-		return -ENOMEM;
-
-	paddr = gen_pool_virt_to_phys(p, sram_addr);
-	pr_info("sram: allocated 4k from %x\n", paddr);
-
-	return 0;
-}
 
 static int mmp2_pm_valid(suspend_state_t state)
 {
@@ -76,7 +55,6 @@ static void mmp2_cpu_do_idle(void)
 {
 	__raw_writel(0x1, MMP2_ICU_PJ4_IRQ_GLOBAL_MASK);	/* 0x110 */
 	cpu_do_idle();
-//	jump_to_lp_sram((void *)(sram_addr + 0xc00), (void *)(sram_addr + 0xe00), va_dmcu);
 	__raw_writel(mpmu_apcr, MPMU_APCR);		/* 0x1000 */
 	__raw_writel(idle_cfg, APMU_IDLE_CFG);		/* 0x18 */
 }
@@ -652,22 +630,14 @@ static struct platform_suspend_ops mmp2_pm_ops = {
 
 static int __init mmp2_pm_init(void)
 {
-	unsigned long lp;
 
 	/* XXX: verify CPU */
 
 	suspend_set_ops(&mmp2_pm_ops);
 
-	if (map_sram()) {
-		pr_err("failed to map sram!\n");
-		return -EIO;
-	}
-	lp = sram_addr + 0xc00;
-	fncpy((void *)lp, &do_lp, do_lp_sz);
 	va_dmcu = ioremap(DDR_MEM_CTRL_BASE, 0xfff);
 	if (!va_dmcu) {
 		pr_err("failed to ioremap DDR_MEM_CTRL base!\n");
-		/* TODO: don't leak sram */
 		return -EIO;
 
 	}

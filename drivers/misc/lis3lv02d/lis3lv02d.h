@@ -28,13 +28,15 @@
  * STMicroelectronics such as LIS3LV02DL, LIS302DL, LIS3L02DQ, LIS331DL,
  * LIS35DE, or LIS202DL. They are very similar in terms of programming, with
  * almost the same registers. In addition to differing on physical properties,
- * they differ on the number of axes (2/3), precision (8/12 bits), and special
+ * they differ on the number of axes (2/3), precision (8/12/16 bits), and special
  * features (freefall detection, click...). Unfortunately, not all the
  * differences can be probed via a register.
  * They can be connected either via I²C or SPI.
  */
 
 #include <linux/lis3lv02d.h>
+
+#define LIS3DHTR_I2C_ADDR 0x19
 
 enum lis3_reg {
 	WHO_AM_I	= 0x0F,
@@ -100,6 +102,7 @@ enum lis3_who_am_i {
 	WAI_12B		= 0x3A, /* 12 bits: LIS3LV02D[LQ]... */
 	WAI_8B		= 0x3B, /* 8 bits: LIS[23]02D[LQ]... */
 	WAI_6B		= 0x52, /* 6 bits: LIS331DLF - not supported */
+	WAI_16B		= 0x10  /* 16 bits: LIS3DH */
 };
 
 enum lis3lv02d_ctrl1_12b {
@@ -111,6 +114,10 @@ enum lis3lv02d_ctrl1_12b {
 	CTRL1_DF1	= 0x20,
 	CTRL1_PD0	= 0x40,
 	CTRL1_PD1	= 0x80,
+};
+
+enum lis3lv02d_ctrl1_16 {
+	CTRL1_LPEN	= 0x08,
 };
 
 /* Delta to ctrl1_12b version */

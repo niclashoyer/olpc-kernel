@@ -170,6 +170,8 @@ static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 		goto free;
 	}
 
+	device_init_wakeup(&pdev->dev, 1);
+
 	/* KEYBOARD */
 	kb_serio = kzalloc(sizeof(struct serio), GFP_KERNEL);
 	if (!kb_serio)
@@ -179,6 +181,7 @@ static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 	kb_serio->open		= olpc_kbd_pad_open;
 	kb_serio->port_data 	= if_priv;
 	kb_serio->dev.parent	= &pdev->dev;
+	device_set_wakeup_capable(&kb_serio->dev, 1);
 	strlcpy(kb_serio->name, "sp keyboard", sizeof(kb_serio->name));
 	strlcpy(kb_serio->phys, "olpc_keyboard/serio0", sizeof(kb_serio->phys));
 	if_priv->kbio 		= kb_serio;
@@ -197,6 +200,7 @@ static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 	pad_serio->open		= olpc_kbd_pad_open;
 	pad_serio->port_data 	= if_priv;
 	pad_serio->dev.parent	= &pdev->dev;
+	device_set_wakeup_capable(&pad_serio->dev, 1);
 	strlcpy(pad_serio->name, "sp touchpad", sizeof(pad_serio->name));
 	strlcpy(pad_serio->phys, 
 		"olpc_touchpad/serio0", sizeof(pad_serio->phys));
@@ -205,7 +209,6 @@ static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 	serio_register_port(pad_serio);
 
 	if_priv->dev = &pdev->dev;
-	device_init_wakeup(if_priv->dev, 1);
 
 	platform_set_drvdata(pdev, if_priv);
 

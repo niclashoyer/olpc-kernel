@@ -693,12 +693,12 @@ static void __init olpc_xo_1_75_init(void)
 	platform_device_register(&olpc_xo_1_75_ols);
 	platform_device_register(&olpc_xo_1_75_battery);
 
-	gpio_request(35, "ext_sd power");
-	gpio_direction_output(35, 1);
-	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_1_75_ext_sd, sizeof(olpc_xo_1_75_ext_sd));
-
+	gpio_request(33, "int_usd power");
+	gpio_direction_output(33, 1);
 	gpio_request(34, "wlan power");
 	gpio_direction_output(34, 1);
+	gpio_request(35, "ext_sd power");
+	gpio_direction_output(35, 1);
 	gpio_request(57, "wlan pwrdown");
 	gpio_direction_output(57, 1);
 	gpio_request(58, "wlan reset");
@@ -709,15 +709,11 @@ static void __init olpc_xo_1_75_init(void)
 	mfp_write(57, (mfp_read(57) & ~0x0380) | 0x0100);
 	mfp_write(58, (mfp_read(58) & ~0x0380) | 0x0100);
 
-	/* Strobe the WLAN reset.  Spec requires >500us low. */
-	//gpio_set_value(58, 0);
-	//mdelay(1);
-	//gpio_set_value(58, 1);
+	pxa_register_device(&mmp2_device_sdh0, &olpc_xo_1_75_ext_sd, sizeof(olpc_xo_1_75_ext_sd));
 	pxa_register_device(&mmp2_device_sdh1, &olpc_xo_1_75_wlan, sizeof(olpc_xo_1_75_wlan));
-
-	gpio_request(33, "int_usd power");
-	gpio_direction_output(33, 1);
 	pxa_register_device(&mmp2_device_sdh2, &olpc_xo_1_75_int_usd, sizeof(olpc_xo_1_75_int_usd));
+	pxa_register_device(&mmp2_device_i2s0, NULL, 0);
+	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
 }
 
 static const char *olpc_1_75_dt_compat[] __initdata = {

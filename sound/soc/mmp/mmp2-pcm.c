@@ -524,10 +524,11 @@ mmp2_pcm_preallocate_dma_buffer(struct snd_pcm *pcm, int id, int stream)
 	return 0;
 }
 
-static int mmp2_pcm_new(struct snd_card *card,
-			struct snd_soc_dai *dai, struct snd_pcm *pcm)
+static int mmp2_pcm_new(struct snd_soc_pcm_runtime *rtd)
 {
-	struct snd_soc_pcm_runtime *rtd = pcm->private_data;
+	struct snd_card *card = rtd->card->snd_card;
+	struct snd_pcm *pcm = rtd->pcm;
+	struct snd_soc_dai *dai = rtd->cpu_dai;
 	struct mmp2_pcm_priv *priv = dev_get_drvdata(rtd->platform->dev);
 	int ret = 0;
 

@@ -644,7 +644,6 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 static void __init olpc_xo_1_75_init(void)
 {
 	pm_power_off = olpc_xo_1_75_poweroff;
-	arm_pm_restart = olpc_xo_1_75_restart;
 
 	if (ttyS2)
 	    mmp2_add_uart(3);  // ttyS2: normal console/debug
@@ -730,4 +729,5 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.init_early	= olpc_init_early,
 	.reserve	= olpc_xo_1_75_reserve,
 	.dt_compat	= olpc_1_75_dt_compat,
+	.restart	= olpc_xo_1_75_restart,
 MACHINE_END

@@ -33,6 +33,7 @@
 #include <linux/gpio.h>
 #include <linux/delay.h>
 #include <mach/mfp-mmp2.h>
+#include <linux/gpio-pxa.h>
 
 
 
@@ -153,7 +154,7 @@ static ssize_t raydium_ts_calibrate(struct device *dev,
 
 	if (raydium_i2c_readwrite(client, RAYDIUM_TP_CMD_Cmd,
 			1, (cmd = RTP_Cmd_INIT, &cmd), 1) < 0)
-		printk("%s: recalibrate command failed", __func__, cmd);
+		printk("%s: recalibrate command failed", __func__);
 	else
 		msleep(2000);
 
@@ -272,7 +273,7 @@ raydium_i2c_read_tp_info(struct raydium_ts_priv *priv)
 static inline int
 raydium_ts_irq_active(struct raydium_ts_priv *priv)
 {
-	return !!gpio_get_value(irq_to_gpio(priv->client->irq));
+	return !!gpio_get_value(pxa_irq_to_gpio(priv->client->irq));
 }
 
 static void

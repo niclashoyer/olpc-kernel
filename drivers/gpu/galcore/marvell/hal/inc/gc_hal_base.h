@@ -130,6 +130,32 @@ extern "C" {
     }
     gceHOW;
 
+    typedef enum _gceSIGNAL_TYPE {
+        gcvSIGNAL_NOPE              = 0x0,
+        gcvSIGNAL_CONTEXT_GCU       = 0x1,
+        gcvSIGNAL_CONTEXT           = 0x2,
+        gcvSIGNAL_FENCE_GCU         = 0x3,
+        gcvSIGNAL_FENCE             = 0x4,
+        gcvSIGNAL_DISPLAY_START     = 0x5,
+        gcvSIGNAL_DISPLAY_STOP      = 0x6,
+        gcvSIGNAL_WORKER_THREAD     = 0x7,
+        gcvSIGNAL_SYNC              = 0x8,
+        gcvSIGNAL_SURFACE           = 0x9,
+        gcvSIGNAL_TEXTURE           = 0x10,
+        gcvSIGNAL_STREAM            = 0x11,
+        gcvSIGNAL_INDEX_GROUP       = 0x12,
+        gcvSIGNAL_RESERVE_MEM_GROUP = 0x13,
+        gcvSIGNAL_CMD_BUFFER        = 0x14,
+        gcvSIGNAL_CONTEXT_BUFFER    = 0x15,
+        gcvSIGNAL_INDEX_DYNAMIC     = 0x16,
+        gcvSIGNAL_STREAM_DYNAMIC    = 0x17,
+        gcvSIGNAL_STALL             = 0x18,
+        gcvSIGNAL_RESERVED
+    }
+    gceSIGNAL_TYPE;
+
+#define gcmSIGNAL_OFFSET        16
+
     /******************************************************************************\
     ********************************* gcoHAL Object *********************************
     \******************************************************************************/
@@ -145,12 +171,6 @@ extern "C" {
     /* Destroy an gcoHAL object. */
     gceSTATUS
     gcoHAL_Destroy(
-        IN gcoHAL Hal
-    );
-
-    /* Initilaize game patch for gcoHAL */
-    gceSTATUS
-    gcoHAL_InitializeGamePatch(
         IN gcoHAL Hal
     );
 
@@ -608,24 +628,6 @@ extern "C" {
         OUT gctINT * Int
     );
 
-
-    gctCHAR
-    gcoOS_ToUpper(
-        IN  gctCHAR C
-    );
-
-    gctCHAR
-    gcoOS_ToLower(
-        IN  gctCHAR C
-    );
-
-    gctSTRING
-    gcoOS_StrStr(
-        IN gctCONST_STRING String1,
-        IN gctCONST_STRING String2
-    );
-
-
     gceSTATUS
     gcoOS_MemCmp(
         IN gctCONST_POINTER Memory1,
@@ -978,6 +980,7 @@ extern "C" {
     gcoOS_CreateSignal(
         IN gcoOS Os,
         IN gctBOOL ManualReset,
+        IN gceSIGNAL_TYPE SignalType,
         OUT gctSIGNAL * Signal
     );
 
@@ -1367,6 +1370,14 @@ extern "C" {
         OUT gctINT * Stride
     );
 
+    /* Get surface aligned sizes. */
+    gceSTATUS
+    gcoSURF_GetOrigSize(
+        IN gcoSURF Surface,
+        OUT gctUINT * Width,
+        OUT gctUINT * Height
+    );
+
     /* Get surface type and format. */
     gceSTATUS
     gcoSURF_GetFormat(
@@ -1402,6 +1413,12 @@ extern "C" {
     gcoSURF_ComputeColorMask(
         IN gcsSURF_FORMAT_INFO_PTR Format,
         OUT gctUINT32_PTR ColorMask
+    );
+
+    /* Check the surface is renderable or not. */
+    gceSTATUS
+    gcoSURF_IsRenderable(
+        IN 	gcoSURF Surface
     );
 
     /* Flush the surface. */
@@ -1507,7 +1524,6 @@ extern "C" {
         IN gctINT dumpWidth,
         IN gctINT dumpHeight,
         IN gctINT dumpStride,
-        IN gctINT dumpBpp,
         IN gceSURF_FORMAT format,
         IN gceORIENTATION orientation,
         IN gctCONST_STRING fileName
@@ -1520,6 +1536,13 @@ extern "C" {
         IN gcoSURF Surface,
         IN gctBOOL bCheckOrientation,
         IN gctCONST_STRING fileName
+    );
+
+
+    gceSTATUS
+    gcoSURF_SyncHal(
+        IN gcoSURF  Surface,
+        IN gcoHAL   Hal
     );
 
     /******************************************************************************\
@@ -2422,9 +2445,9 @@ extern "C" {
         } \
         while (gcvFALSE)
 #else
-#   define gcmVERIFY_OK(func) func
+#   define gcmVERIFY_OK(func)       func
 
-#   define gcmkVERIFY_OK(func) func
+#   define gcmkVERIFY_OK(func)      func
 #endif
 
     /*******************************************************************************
@@ -2660,9 +2683,9 @@ extern "C" {
        } \
        while (gcvFALSE)
 #   define gcmVERIFY_ARGUMENT_RETURN(arg, value) \
-                _gcmVERIFY_ARGUMENT_RETURN(gcm, arg, value)
+				_gcmVERIFY_ARGUMENT_RETURN(gcm, arg, value)
 #   define gcmkVERIFY_ARGUMENT_RETURN(arg, value) \
-                _gcmVERIFY_ARGUMENT_RETURN(gcmk, arg, value)
+				_gcmVERIFY_ARGUMENT_RETURN(gcmk, arg, value)
 #else
 #   define gcmVERIFY_ARGUMENT_RETURN(arg, value)
 #   define gcmkVERIFY_ARGUMENT_RETURN(arg, value)

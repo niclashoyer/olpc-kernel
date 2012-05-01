@@ -23,7 +23,7 @@
 
 #include "gc_hal_kernel_precomp.h"
 
-#define _GC_OBJ_ZONE    gcvZONE_VIDMEM
+#define _GC_OBJ_ZONE	gcvZONE_VIDMEM
 
 /******************************************************************************\
 ******************************* Private Functions ******************************
@@ -31,30 +31,30 @@
 
 /*******************************************************************************
 **
-**  _Split
+**	_Split
 **
-**  Split a node on the required byte boundary.
+**	Split a node on the required byte boundary.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckOS Os
-**          Pointer to an gckOS object.
+**		gckOS Os
+**			Pointer to an gckOS object.
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to the node to split.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to the node to split.
 **
-**      gctSIZE_T Bytes
-**          Number of bytes to keep in the node.
+**		gctSIZE_T Bytes
+**			Number of bytes to keep in the node.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 **
-**  RETURNS:
+**	RETURNS:
 **
-**      gctBOOL
-**          gcvTRUE if the node was split successfully, or gcvFALSE if there is an
-**          error.
+**		gctBOOL
+**			gcvTRUE if the node was split successfully, or gcvFALSE if there is an
+**			error.
 **
 */
 static gctBOOL
@@ -111,21 +111,21 @@ _Split(
 
 /*******************************************************************************
 **
-**  _Merge
+**	_Merge
 **
-**  Merge two adjacent nodes together.
+**	Merge two adjacent nodes together.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckOS Os
-**          Pointer to an gckOS object.
+**		gckOS Os
+**			Pointer to an gckOS object.
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to the first of the two nodes to merge.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to the first of the two nodes to merge.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 **
 */
 static gceSTATUS
@@ -167,22 +167,22 @@ _Merge(
 
 /*******************************************************************************
 **
-**  gckVIDMEM_ConstructVirtual
+**	gckVIDMEM_ConstructVirtual
 **
-**  Construct a new gcuVIDMEM_NODE union for virtual memory.
+**	Construct a new gcuVIDMEM_NODE union for virtual memory.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckKERNEL Kernel
-**          Pointer to an gckKERNEL object.
+**		gckKERNEL Kernel
+**			Pointer to an gckKERNEL object.
 **
-**      gctSIZE_T Bytes
-**          Number of byte to allocate.
+**		gctSIZE_T Bytes
+**			Number of byte to allocate.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gcuVIDMEM_NODE_PTR * Node
-**          Pointer to a variable that receives the gcuVIDMEM_NODE union pointer.
+**		gcuVIDMEM_NODE_PTR * Node
+**			Pointer to a variable that receives the gcuVIDMEM_NODE union pointer.
 */
 gceSTATUS
 gckVIDMEM_ConstructVirtual(
@@ -219,7 +219,7 @@ gckVIDMEM_ConstructVirtual(
 
     /* Initialize gcuVIDMEM_NODE union for virtual memory. */
     node->Virtual.kernel        = Kernel;
-    node->Virtual.contiguous    = Contiguous;
+    node->Virtual.contiguous 	= Contiguous;
     node->Virtual.locked        = 0;
     node->Virtual.logical       = gcvNULL;
     node->Virtual.pageTable     = gcvNULL;
@@ -267,10 +267,12 @@ OnError:
         if (node->Virtual.mutex != gcvNULL) {
             /* Destroy the mutex. */
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, node->Virtual.mutex));
+            node->Virtual.mutex= gcvNULL;
         }
 
         /* Free the structure. */
         gcmkVERIFY_OK(gckOS_Free(os, node));
+        node = gcvNULL;
     }
 
     /* Return the status. */
@@ -280,18 +282,18 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_DestroyVirtual
+**	gckVIDMEM_DestroyVirtual
 **
-**  Destroy an gcuVIDMEM_NODE union for virtual memory.
+**	Destroy an gcuVIDMEM_NODE union for virtual memory.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to a gcuVIDMEM_NODE union.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to a gcuVIDMEM_NODE union.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 */
 gceSTATUS
 gckVIDMEM_DestroyVirtual(
@@ -322,7 +324,9 @@ gckVIDMEM_DestroyVirtual(
 #endif
 
     /* Delete the mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(os, Node->Virtual.mutex));
+    if(Node->Virtual.mutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(os, Node->Virtual.mutex));
+    }
 
     if (Node->Virtual.pageTable != gcvNULL) {
         /* Free the pages. */
@@ -334,6 +338,7 @@ gckVIDMEM_DestroyVirtual(
 
     /* Delete the gcuVIDMEM_NODE union. */
     gcmkVERIFY_OK(gckOS_Free(os, Node));
+    Node = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -348,34 +353,34 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Construct
+**	gckVIDMEM_Construct
 **
-**  Construct a new gckVIDMEM object.
+**	Construct a new gckVIDMEM object.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckOS Os
-**          Pointer to an gckOS object.
+**		gckOS Os
+**			Pointer to an gckOS object.
 **
-**      gctUINT32 BaseAddress
-**          Base address for the video memory heap.
+**		gctUINT32 BaseAddress
+**			Base address for the video memory heap.
 **
-**      gctSIZE_T Bytes
-**          Number of bytes in the video memory heap.
+**		gctSIZE_T Bytes
+**			Number of bytes in the video memory heap.
 **
-**      gctSIZE_T Threshold
-**          Minimum number of bytes beyond am allocation before the node is
-**          split.  Can be used as a minimum alignment requirement.
+**		gctSIZE_T Threshold
+**			Minimum number of bytes beyond am allocation before the node is
+**			split.  Can be used as a minimum alignment requirement.
 **
-**      gctSIZE_T BankSize
-**          Number of bytes per physical memory bank.  Used by bank
-**          optimization.
+**		gctSIZE_T BankSize
+**			Number of bytes per physical memory bank.  Used by bank
+**			optimization.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gckVIDMEM * Memory
-**          Pointer to a variable that will hold the pointer to the gckVIDMEM
-**          object.
+**		gckVIDMEM * Memory
+**			Pointer to a variable that will hold the pointer to the gckVIDMEM
+**			object.
 */
 gceSTATUS
 gckVIDMEM_Construct(
@@ -541,6 +546,7 @@ OnError:
         if (memory->mutex != gcvNULL) {
             /* Delete the mutex. */
             gcmkVERIFY_OK(gckOS_DeleteMutex(Os, memory->mutex));
+            memory->mutex = gcvNULL;
         }
 
         for (i = 0; i < banks; ++i) {
@@ -551,6 +557,8 @@ OnError:
 
         /* Free the object. */
         gcmkVERIFY_OK(gckOS_Free(Os, memory));
+
+        memory = gcvNULL;
     }
 
     /* Return the status. */
@@ -560,18 +568,18 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Destroy
+**	gckVIDMEM_Destroy
 **
-**  Destroy an gckVIDMEM object.
+**	Destroy an gckVIDMEM object.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckVIDMEM Memory
-**          Pointer to an gckVIDMEM object to destroy.
+**		gckVIDMEM Memory
+**			Pointer to an gckVIDMEM object to destroy.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 */
 gceSTATUS
 gckVIDMEM_Destroy(
@@ -606,13 +614,17 @@ gckVIDMEM_Destroy(
     }
 
     /* Free the mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Memory->os, Memory->mutex));
+    if(Memory->mutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Memory->os, Memory->mutex));
+        Memory->mutex = gcvNULL;
+    }
 
     /* Mark the object as unknown. */
     Memory->object.type = gcvOBJ_UNKNOWN;
 
     /* Free the gckVIDMEM object. */
     gcmkVERIFY_OK(gckOS_Free(Memory->os, Memory));
+    Memory = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -621,41 +633,41 @@ gckVIDMEM_Destroy(
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Allocate
+**	gckVIDMEM_Allocate
 **
-**  Allocate rectangular memory from the gckVIDMEM object.
+**	Allocate rectangular memory from the gckVIDMEM object.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckVIDMEM Memory
-**          Pointer to an gckVIDMEM object.
+**		gckVIDMEM Memory
+**			Pointer to an gckVIDMEM object.
 **
-**      gctUINT Width
-**          Width of rectangle to allocate.  Make sure the width is properly
-**          aligned.
+**		gctUINT Width
+**			Width of rectangle to allocate.  Make sure the width is properly
+**			aligned.
 **
-**      gctUINT Height
-**          Height of rectangle to allocate.  Make sure the height is properly
-**          aligned.
+**		gctUINT Height
+**			Height of rectangle to allocate.  Make sure the height is properly
+**			aligned.
 **
-**      gctUINT Depth
-**          Depth of rectangle to allocate.  This equals to the number of
-**          rectangles to allocate contiguously (i.e., for cubic maps and volume
-**          textures).
+**		gctUINT Depth
+**			Depth of rectangle to allocate.  This equals to the number of
+**			rectangles to allocate contiguously (i.e., for cubic maps and volume
+**			textures).
 **
-**      gctUINT BytesPerPixel
-**          Number of bytes per pixel.
+**		gctUINT BytesPerPixel
+**			Number of bytes per pixel.
 **
-**      gctUINT32 Alignment
-**          Byte alignment for allocation.
+**		gctUINT32 Alignment
+**			Byte alignment for allocation.
 **
-**      gceSURF_TYPE Type
-**          Type of surface to allocate (use by bank optimization).
+**		gceSURF_TYPE Type
+**			Type of surface to allocate (use by bank optimization).
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gcuVIDMEM_NODE_PTR * Node
-**          Pointer to a variable that will hold the allocated memory node.
+**		gcuVIDMEM_NODE_PTR * Node
+**			Pointer to a variable that will hold the allocated memory node.
 */
 gceSTATUS
 gckVIDMEM_Allocate(
@@ -690,6 +702,9 @@ gckVIDMEM_Allocate(
 #ifdef __QNXNTO__
     gcmkVERIFY_ARGUMENT(Handle != gcvNULL);
 #endif
+
+    if(gckOS_ForceMemAllocFail(Memory->os))
+        return gcvSTATUS_OUT_OF_MEMORY;
 
     /* Compute linear size. */
     bytes = Width * Height * Depth * BytesPerPixel;
@@ -752,28 +767,28 @@ _FindNode(
 
 /*******************************************************************************
 **
-**  gckVIDMEM_AllocateLinear
+**	gckVIDMEM_AllocateLinear
 **
-**  Allocate linear memory from the gckVIDMEM object.
+**	Allocate linear memory from the gckVIDMEM object.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gckVIDMEM Memory
-**          Pointer to an gckVIDMEM object.
+**		gckVIDMEM Memory
+**			Pointer to an gckVIDMEM object.
 **
-**      gctSIZE_T Bytes
-**          Number of bytes to allocate.
+**		gctSIZE_T Bytes
+**			Number of bytes to allocate.
 **
-**      gctUINT32 Alignment
-**          Byte alignment for allocation.
+**		gctUINT32 Alignment
+**			Byte alignment for allocation.
 **
-**      gceSURF_TYPE Type
-**          Type of surface to allocate (use by bank optimization).
+**		gceSURF_TYPE Type
+**			Type of surface to allocate (use by bank optimization).
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gcuVIDMEM_NODE_PTR * Node
-**          Pointer to a variable that will hold the allocated memory node.
+**		gcuVIDMEM_NODE_PTR * Node
+**			Pointer to a variable that will hold the allocated memory node.
 */
 gceSTATUS
 gckVIDMEM_AllocateLinear(
@@ -811,11 +826,9 @@ gckVIDMEM_AllocateLinear(
     acquired = gcvTRUE;
 
     if (Bytes > Memory->freeBytes) {
-        /* gcmkLOG_WARNING_ARGS("Not enough video memory, Bytes=%d, Memory->freeBytes=%d", Bytes, Memory->freeBytes); */
+        gcmkLOG_WARNING_ARGS("Not enough video memory, Bytes=%d, Memory->freeBytes=%d", Bytes, Memory->freeBytes);
         /* Not enough memory. */
-        /* gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY); */
-        status = gcvSTATUS_OUT_OF_MEMORY;
-        goto OnError;
+        gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
     }
 
     /* Find the default bank for this surface type. */
@@ -855,11 +868,9 @@ gckVIDMEM_AllocateLinear(
     }
 
     if (node == gcvNULL) {
-        /* gcmkLOG_WARNING_ARGS("Can't find a free node"); */
+        gcmkLOG_WARNING_ARGS("Can't find a free node");
         /* Out of memory. */
-        /* gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY); */
-        status = gcvSTATUS_OUT_OF_MEMORY;
-        goto OnError;
+        gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
     }
 
     /* Do we have an alignment? */
@@ -915,7 +926,7 @@ gckVIDMEM_AllocateLinear(
     return gcvSTATUS_OK;
 
 OnError:
-    /* gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired); */
+    gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
     if (acquired) {
         /* Release the mutex. */
         gcmkVERIFY_OK(gckOS_ReleaseMutex(Memory->os, Memory->mutex));
@@ -928,18 +939,18 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Free
+**	gckVIDMEM_Free
 **
-**  Free an allocated video memory node.
+**	Free an allocated video memory node.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to a gcuVIDMEM_NODE object.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to a gcuVIDMEM_NODE object.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 */
 gceSTATUS
 gckVIDMEM_Free(
@@ -1116,18 +1127,18 @@ OnError:
 #ifdef __QNXNTO__
 /*******************************************************************************
 **
-**  gcoVIDMEM_FreeHandleMemory
+**	gcoVIDMEM_FreeHandleMemory
 **
-**  Free all allocated video memory nodes for a handle.
+**	Free all allocated video memory nodes for a handle.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gcoVIDMEM Memory
-**          Pointer to an gcoVIDMEM object..
+**		gcoVIDMEM Memory
+**			Pointer to an gcoVIDMEM object..
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      Nothing.
+**		Nothing.
 */
 gceSTATUS
 gckVIDMEM_FreeHandleMemory(
@@ -1204,19 +1215,19 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Lock
+**	gckVIDMEM_Lock
 **
-**  Lock a video memory node and return it's hardware specific address.
+**	Lock a video memory node and return it's hardware specific address.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to a gcuVIDMEM_NODE union.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to a gcuVIDMEM_NODE union.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gctUINT32 * Address
-**          Pointer to a variable that will hold the hardware specific address.
+**		gctUINT32 * Address
+**			Pointer to a variable that will hold the hardware specific address.
 */
 gceSTATUS
 gckVIDMEM_Lock(
@@ -1413,33 +1424,33 @@ OnError:
 
 /*******************************************************************************
 **
-**  gckVIDMEM_Unlock
+**	gckVIDMEM_Unlock
 **
-**  Unlock a video memory node.
+**	Unlock a video memory node.
 **
-**  INPUT:
+**	INPUT:
 **
-**      gcuVIDMEM_NODE_PTR Node
-**          Pointer to a locked gcuVIDMEM_NODE union.
+**		gcuVIDMEM_NODE_PTR Node
+**			Pointer to a locked gcuVIDMEM_NODE union.
 **
-**      gceSURF_TYPE Type
-**          Type of surface to unlock.
+**		gceSURF_TYPE Type
+**			Type of surface to unlock.
 **
-**      gctSIZE_T * CommandSize
-**          Pointer to a variable specifying the number of bytes in the command
-**          buffer specified by 'Commands'.  If gcvNULL, there is no command
-**          buffer and the video memory shoud be unlocked synchronously.
+**		gctSIZE_T * CommandSize
+**			Pointer to a variable specifying the number of bytes in the command
+**			buffer specified by 'Commands'.  If gcvNULL, there is no command
+**			buffer and the video memory shoud be unlocked synchronously.
 **
-**      gctBOOL * Asynchroneous
-**          Pointer to a variable specifying whether the surface should be
-**          unlocked asynchroneously or not.
+**		gctBOOL * Asynchroneous
+**			Pointer to a variable specifying whether the surface should be
+**			unlocked asynchroneously or not.
 **
-**  OUTPUT:
+**	OUTPUT:
 **
-**      gctBOOL * Asynchroneous
-**          Pointer to a variable receiving the number of bytes used in the
-**          command buffer specified by 'Commands'.  If gcvNULL, there is no
-**          command buffer.
+**		gctBOOL * Asynchroneous
+**			Pointer to a variable receiving the number of bytes used in the
+**			command buffer specified by 'Commands'.  If gcvNULL, there is no
+**			command buffer.
 */
 gceSTATUS
 gckVIDMEM_Unlock(

@@ -42,9 +42,9 @@
 
 typedef struct _gcsRECORD_INFO * gcsRECORD_INFO_PTR;
 typedef struct _gcsRECORD_INFO {
-    gctUINT		    count;
-    gctUINT		    index;
-    gctUINT		    tail;
+    gctUINT		count;
+    gctUINT		index;
+    gctUINT		tail;
 }
 gcsRECORD_INFO;
 
@@ -70,9 +70,9 @@ gcsCMDBUF_RECORD;
 typedef struct _gcsLINK_RECORD * gcsLINK_RECORD_PTR;
 typedef struct _gcsLINK_RECORD {
     gctUINT32_PTR	fromLogical;
-    gctUINT32	    fromAddress;
+    gctUINT32	fromAddress;
     gctUINT32_PTR	toLogical;
-    gctUINT32	    toAddress;
+    gctUINT32	toAddress;
 }
 gcsLINK_RECORD;
 
@@ -634,16 +634,17 @@ gckCOMMAND_Construct(
                        (gctPOINTER *) &command));
 
     /* Initialize the gckCOMMAND object.*/
-    command->object.type    = gcvOBJ_COMMAND;
-    command->kernel         = Kernel;
-    command->os             = os;
-    command->mutexQueue     = gcvNULL;
-    command->mutexContext   = gcvNULL;
+    command->object.type  = gcvOBJ_COMMAND;
+    command->kernel       = Kernel;
+    command->os           = os;
+    command->mutexQueue   = gcvNULL;
+    command->mutexContext = gcvNULL;
     command->powerSemaphore = gcvNULL;
     command->atomCommit     = gcvNULL;
 
     /* No command queues created yet. */
     command->index = 0;
+
     for (i = 0; i < gcdCOMMAND_QUEUES; ++i) {
         command->queues[i].signal  = gcvNULL;
         command->queues[i].logical = gcvNULL;
@@ -724,38 +725,54 @@ gckCOMMAND_Construct(
 OnError:
     /* Roll back. */
     if (command != gcvNULL) {
+        /* Destroy the commit atom. */
         if (command->atomCommit != gcvNULL) {
             gcmkVERIFY_OK(gckOS_AtomDestroy(os, command->atomCommit));
+            command->atomCommit = gcvNULL;
         }
 
+        /* Destroy the power management semaphore. */
         if (command->powerSemaphore != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DestroySemaphore(os, command->powerSemaphore));
+            command->powerSemaphore = gcvNULL;
         }
 
+        /* Delete the context switching mutex. */
         if (command->mutexContext != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, command->mutexContext));
+            command->mutexContext = gcvNULL;
         }
 
+        /* Delete the command queue mutex. */
         if (command->mutexQueue != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, command->mutexQueue));
+            command->mutexQueue = gcvNULL;
         }
 
         for (i = 0; i < gcdCOMMAND_QUEUES; ++i) {
             if (command->queues[i].signal != gcvNULL) {
                 gcmkVERIFY_OK(
                     gckOS_DestroySignal(os, command->queues[i].signal));
+
+                command->queues[i].signal = gcvNULL;
             }
 
-            if (command->queues[i].logical != gcvNULL) {
+            if (command->queues[i].physical != gcvNULL ||
+                command->queues[i].logical != gcvNULL
+               ) {
                 gcmkVERIFY_OK(
                     gckOS_FreeNonPagedMemory(os,
                                              command->pageSize,
                                              command->queues[i].physical,
                                              command->queues[i].logical));
+                command->queues[i].physical = gcvNULL;
+                command->queues[i].logical  = gcvNULL;
             }
         }
 
         gcmkVERIFY_OK(gckOS_Free(os, command));
+
+        command = gcvNULL;
     }
 
     gcmkLOG_ERROR_STATUS();
@@ -795,35 +812,57 @@ gckCOMMAND_Destroy(
     gcmkONERROR(gckCOMMAND_Stop(Command));
 
     for (i = 0; i < gcdCOMMAND_QUEUES; ++i) {
-        gcmkASSERT(Command->queues[i].signal != gcvNULL);
-        gcmkVERIFY_OK(
-            gckOS_DestroySignal(Command->os, Command->queues[i].signal));
+        if (Command->queues[i].signal != gcvNULL) {
+            gcmkVERIFY_OK(
+                gckOS_DestroySignal(Command->os, Command->queues[i].signal));
 
-        gcmkASSERT(Command->queues[i].logical != gcvNULL);
-        gcmkVERIFY_OK(
-            gckOS_FreeNonPagedMemory(Command->os,
-                                     Command->pageSize,
-                                     Command->queues[i].physical,
-                                     Command->queues[i].logical));
+            Command->queues[i].signal = gcvNULL;
+        }
+
+        if (Command->queues[i].physical != gcvNULL ||
+            Command->queues[i].logical != gcvNULL) {
+            gcmkVERIFY_OK(
+                gckOS_FreeNonPagedMemory(Command->os,
+                                         Command->pageSize,
+                                         Command->queues[i].physical,
+                                         Command->queues[i].logical));
+
+            Command->queues[i].physical = gcvNULL;
+            Command->queues[i].logical  = gcvNULL;
+        }
     }
 
     /* Delete the context switching mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Command->os, Command->mutexContext));
+    if (Command->mutexContext != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Command->os, Command->mutexContext));
+        Command->mutexContext = gcvNULL;
+    }
 
-    /* Delete the command queue mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Command->os, Command->mutexQueue));
+    /* Delete the Command queue mutex. */
+    if (Command->mutexQueue != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Command->os, Command->mutexQueue));
+        Command->mutexQueue = gcvNULL;
+    }
 
     /* Destroy the power management semaphore. */
-    gcmkVERIFY_OK(gckOS_DestroySemaphore(Command->os, Command->powerSemaphore));
+    if (Command->powerSemaphore != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DestroySemaphore(Command->os, Command->powerSemaphore));
+        Command->powerSemaphore = gcvNULL;
+    }
 
     /* Destroy the commit atom. */
-    gcmkVERIFY_OK(gckOS_AtomDestroy(Command->os, Command->atomCommit));
+    if (Command->atomCommit != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_AtomDestroy(Command->os, Command->atomCommit));
+        Command->atomCommit = gcvNULL;
+    }
 
     /* Mark object as unknown. */
     Command->object.type = gcvOBJ_UNKNOWN;
 
     /* Free the gckCOMMAND object. */
     gcmkVERIFY_OK(gckOS_Free(Command->os, Command));
+
+    Command = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -977,8 +1016,24 @@ gckCOMMAND_Stop(
                         &Command->waitSize));
 
     /* Wait for idle. */
-    gcmkONERROR(
-        gckHARDWARE_GetIdle(hardware, gcvTRUE, &idle));
+
+    while (1) {
+        /* Read register. */
+        gcmkONERROR(
+            gckOS_ReadRegister(hardware->os, 0x00004, &idle));
+
+        /* Wait for FE idle. */
+        if (idle & 0x1) {
+            if(idle != 0x7FFFFFFF) {
+                gcmkPRINT("%s, idle register = 0x%8x, not safe to stop GC\n",__func__, idle);
+            }
+
+            break;
+        }
+
+        /* Wait a little. */
+        gcmkVERIFY_OK(gckOS_Udelay(hardware->os, 1));
+    }
 
     /* Command queue is no longer running. */
     Command->running = gcvFALSE;
@@ -1045,12 +1100,13 @@ OnError:
     if (gcmIS_ERROR(status) && (map != gcvNULL)) {
         /* Roll back on error. */
         gcmkVERIFY_OK(gckOS_Free(Os, map));
+        map = gcvNULL;
     }
 
     /* Return the status. */
     return status;
 }
-
+#define LATE_NOTIFY_BUSY 0
 /*******************************************************************************
 **
 **	gckCOMMAND_Commit
@@ -1147,8 +1203,21 @@ gckCOMMAND_Commit(
                               gcvINFINITE));
     acquired = gcvTRUE;
 
-    gcmkONERROR(gckOS_PowerOn(Command->os));
+#if !LATE_NOTIFY_BUSY
+    gcmkONERROR(gckHARDWARE_SetPowerManagementState(hardware, gcvPOWER_ON));
 
+    if (Command->kernel->notifyIdle) {
+        /* Increase the commit stamp */
+        Command->commitStamp++;
+
+        /* Set busy if idle */
+        if (Command->idle) {
+            Command->idle = gcvFALSE;
+
+            gcmkVERIFY_OK(gckOS_NotifyIdle(Command->os, gcvFALSE));
+        }
+    }
+#endif
 
     /* Reserved slot in the context or command buffer. */
     gcmkONERROR(
@@ -1452,9 +1521,9 @@ gckCOMMAND_Commit(
 
     lastRun = bytes;
 
+#if LATE_NOTIFY_BUSY
+    gcmkONERROR(gckHARDWARE_SetPowerManagementState(hardware, gcvPOWER_ON));
 
-
-#if 1
     if (Command->kernel->notifyIdle) {
         /* Increase the commit stamp */
         Command->commitStamp++;
@@ -1693,7 +1762,21 @@ gckCOMMAND_Reserve(
                               gcvINFINITE));
     acquired = gcvTRUE;
 
-    gcmkONERROR(gckOS_PowerOn(Command->os));
+#if !LATE_NOTIFY_BUSY
+    gcmkONERROR(gckHARDWARE_SetPowerManagementState(Command->kernel->hardware, gcvPOWER_ON));
+
+    if (Command->kernel->notifyIdle) {
+        /* Increase the commit stamp */
+        Command->commitStamp++;
+
+        /* Set busy if idle */
+        if (Command->idle) {
+            Command->idle = gcvFALSE;
+
+            gcmkVERIFY_OK(gckOS_NotifyIdle(Command->os, gcvFALSE));
+        }
+    }
+#endif
 
     /* Compute number of bytes required for WAIT/LINK. */
     gcmkONERROR(
@@ -1854,7 +1937,9 @@ gckCOMMAND_Execute(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Command, gcvOBJ_COMMAND);
 
-#if 1
+#if LATE_NOTIFY_BUSY
+    gcmkONERROR(gckHARDWARE_SetPowerManagementState(Command->kernel->hardware, gcvPOWER_ON));
+
     if (Command->kernel->notifyIdle) {
         /* Increase the commit stamp */
         Command->commitStamp++;
@@ -2149,10 +2234,9 @@ gckCOMMAND_Stall(
     }
 #endif
 
-
-
     /* Delete the signal. */
     gcmkONERROR(gckOS_DestroySignal(os, signal));
+    signal = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -2167,6 +2251,8 @@ OnError:
     /* Free the signal. */
     if (signal != gcvNULL) {
         gcmkVERIFY_OK(gckOS_DestroySignal(os, signal));
+
+        signal = gcvNULL;
     }
 
     /* Return the status. */

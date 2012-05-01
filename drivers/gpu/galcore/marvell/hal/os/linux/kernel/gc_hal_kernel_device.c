@@ -48,10 +48,10 @@ gckGALDEVICE_AllocateMemory(
 {
     gceSTATUS status;
 
-    gcmkVERIFY_ARGUMENT(Device != NULL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
-    gcmkVERIFY_ARGUMENT(PhysAddr != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(PhysAddr != gcvNULL);
 
     status = gckOS_AllocateContiguous(Device->os,
                                       gcvFALSE,
@@ -85,7 +85,7 @@ gckGALDEVICE_FreeMemory(
     IN gctPOINTER Logical,
     IN gctPHYS_ADDR Physical)
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     return gckOS_FreeContiguous(Device->os,
                                 Physical,
@@ -194,9 +194,9 @@ int profile_thread(void *ctxt)
     while (1) {
         delayTime = device->profileStep;
 
-        if((device->os != NULL)
-           && (device->kernel != NULL)
-           && (device->kernel->command != NULL)
+        if((device->os != gcvNULL)
+           && (device->kernel != gcvNULL)
+           && (device->kernel->command != gcvNULL)
            && (device->kernel->atomClients > 0)) {
             gckCOMMAND command = device->kernel->command;
 
@@ -213,7 +213,7 @@ int profile_thread(void *ctxt)
                 current idle event has bug, which may not set GC to be idle
                 after early suspend. NotifyIdle here can temporarily solve this issue.
             */
-            if(device->currentPMode != gcvPM_NORMAL) {
+            if(device->clkEnabled && (device->currentPMode != gcvPM_NORMAL)) {
                 gctBOOL isIdle;
                 gcmkONERROR(gckHARDWARE_QueryIdle(device->kernel->hardware, &isIdle));
 
@@ -272,9 +272,9 @@ int guard_thread(void *ctxt)
     while (1) {
         delayTime = device->profileStep;
 
-        if((device->os != NULL)
-           && (device->kernel != NULL)
-           && (device->kernel->command != NULL)
+        if((device->os != gcvNULL)
+           && (device->kernel != gcvNULL)
+           && (device->kernel->command != gcvNULL)
            && (device->kernel->atomClients > 0)) {
             gckCOMMAND command = device->kernel->command;
             gctBOOL needSilentReset = gcvFALSE;
@@ -284,6 +284,7 @@ int guard_thread(void *ctxt)
             /* hold guard thread if GC is off */
             gcmkONERROR(gckOS_AcquireSemaphore(device->os, command->powerSemaphore));
             gcmkVERIFY_OK(gckOS_ReleaseSemaphore(device->os, command->powerSemaphore));
+
 
             /* Grab the mutex. */
             gcmkONERROR(gckOS_AcquireRecMutex(device->os, device->kernel->hardware->recMutexPower, gcvINFINITE));
@@ -299,104 +300,106 @@ int guard_thread(void *ctxt)
                 continue;
             }
 
-            lastWaitLink = device->kernel->hardware->lastWaitLink;
+            if(device->clkEnabled) {
+                lastWaitLink = device->kernel->hardware->lastWaitLink;
 
-            /* Read the current FE address. */
-            gcmkONERROR(gckOS_ReadRegister(device->os,
-                                           0x00664,
-                                           &currentAddr));
+                /* Read the current FE address. */
+                gcmkONERROR(gckOS_ReadRegister(device->os,
+                                               0x00664,
+                                               &currentAddr));
 
-            /* Test if address is outside the last WAIT/LINK sequence. */
-            if( (currentAddr == captureAddr)
-                && ((currentAddr < lastWaitLink) || (currentAddr >= lastWaitLink + 16))) {
-                count++;
+                /* Test if address is outside the last WAIT/LINK sequence. */
+                if( (currentAddr == captureAddr)
+                    && ((currentAddr < lastWaitLink) || (currentAddr >= lastWaitLink + 16))) {
+                    count++;
 
-                if(device->powerDebug) {
-                    gcmkPRINT("GPU stop at 0x%x for %d ms, lastWaitLink = 0x%08x\n",currentAddr,delayTime*count, lastWaitLink);
-                }
-
-                if (count == 1) {
-                    /* Acquire current event count at first time */
-                    gckOS_AtomGet(device->os, device->kernel->event->atomEventRef, &atomRefMark);
-                } else {
-                    /* Acquire event count again at second or third time */
-                    gckOS_AtomGet(device->os, device->kernel->event->atomEventRef, &ref);
-
-                    /* Event counts changed, that means some event successfully returned between
-                      these two checking points which further indicates that GC hardware is still
-                      working, so we clear "count" here and the capture address remains unchanged.*/
-                    if (atomRefMark != ref) {
-                        count = 0;
+                    if(device->powerDebug) {
+                        gcmkPRINT("GPU stop at 0x%x for %d ms, lastWaitLink = 0x%08x\n",currentAddr,delayTime*count, lastWaitLink);
                     }
+
+                    if (count == 1) {
+                        /* Acquire current event count at first time */
+                        gckOS_AtomGet(device->os, device->kernel->event->atomEventRef, &atomRefMark);
+                    } else {
+                        /* Acquire event count again at second or third time */
+                        gckOS_AtomGet(device->os, device->kernel->event->atomEventRef, &ref);
+
+                        /* Event counts changed, that means some event successfully returned between
+                          these two checking points which further indicates that GC hardware is still
+                          working, so we clear "count" here and the capture address remains unchanged.*/
+                        if (atomRefMark != ref) {
+                            count = 0;
+                        }
+                    }
+                } else {
+                    captureAddr = currentAddr;
+                    count = 0;
                 }
-            } else {
-                captureAddr = currentAddr;
-                count = 0;
-            }
 
-            if(count >= 3) {
-                if(device->powerDebug) {
-                    gcmkPRINT("GPU may hang, [captureAddr,currentAddr,lastWaitLink] = [0x%x,0x%x,0x%x]\n",
-                              captureAddr,currentAddr,device->kernel->hardware->lastWaitLink);
+                if(count >= 3) {
+                    if(device->powerDebug) {
+                        gcmkPRINT("GPU may hang, [captureAddr,currentAddr,lastWaitLink] = [0x%x,0x%x,0x%x]\n",
+                                  captureAddr,currentAddr,device->kernel->hardware->lastWaitLink);
+                    }
+
+                    needSilentReset = gcvTRUE;
+                    count = 0;
                 }
 
-                needSilentReset = gcvTRUE;
-                count = 0;
-            }
-
-            /* GPU stop at the same address */
-            if(needSilentReset) {
+                /* GPU stop at the same address */
+                if(needSilentReset) {
 #if MRVL_PRINT_CMD_BUFFER
-                if(device->kernel->command->dumpCmdBuf) {
-                    gctUINT i;
-                    gctUINT32 idle;
-                    gctUINT32 intAck;
-                    gctUINT32 prevAddr = 0;
-                    gctUINT32 currAddr;
-                    gctBOOL changeDetected;
+                    if(device->kernel->command->dumpCmdBuf) {
+                        gctUINT i;
+                        gctUINT32 idle;
+                        gctUINT32 intAck;
+                        gctUINT32 prevAddr = 0;
+                        gctUINT32 currAddr;
+                        gctBOOL changeDetected;
 
-                    changeDetected = gcvFALSE;
+                        changeDetected = gcvFALSE;
 
-                    /* IDLE */
-                    gcmkONERROR(gckOS_ReadRegister(device->os, 0x0004, &idle));
+                        /* IDLE */
+                        gcmkONERROR(gckOS_ReadRegister(device->os, 0x0004, &idle));
 
-                    /* INT ACK */
-                    gcmkONERROR(gckOS_ReadRegister(device->os, 0x0010, &intAck));
+                        /* INT ACK */
+                        gcmkONERROR(gckOS_ReadRegister(device->os, 0x0010, &intAck));
 
-                    /* DMA POS */
-                    for (i = 0; i < 300; i += 1) {
-                        gcmkONERROR(gckOS_ReadRegister(device->os, 0x0664, &currAddr));
+                        /* DMA POS */
+                        for (i = 0; i < 300; i += 1) {
+                            gcmkONERROR(gckOS_ReadRegister(device->os, 0x0664, &currAddr));
 
-                        if ((i > 0) && (prevAddr != currAddr)) {
-                            changeDetected = gcvTRUE;
+                            if ((i > 0) && (prevAddr != currAddr)) {
+                                changeDetected = gcvTRUE;
+                            }
+
+                            prevAddr = currAddr;
                         }
 
-                        prevAddr = currAddr;
+                        gcmkPRINT("\n%s(%d):\n"
+                                  "  idle = 0x%08X\n"
+                                  "  int  = 0x%08X\n"
+                                  "  dma  = 0x%08X (change=%d)\n",
+                                  __FUNCTION__, __LINE__,
+                                  idle,
+                                  intAck,
+                                  currAddr,
+                                  changeDetected
+                                 );
+
+                        _PrintCmdBuffer(device->kernel->command, currAddr);
+
                     }
-
-                    gcmkPRINT("\n%s(%d):\n"
-                              "  idle = 0x%08X\n"
-                              "  int  = 0x%08X\n"
-                              "  dma  = 0x%08X (change=%d)\n",
-                              __FUNCTION__, __LINE__,
-                              idle,
-                              intAck,
-                              currAddr,
-                              changeDetected
-                             );
-
-                    _PrintCmdBuffer(device->kernel->command, currAddr);
-
-                }
 #endif
 
-                gcmkONERROR(gckHARDWARE_QueryIdle(device->kernel->hardware, &isIdle));
-                /* gcmkPRINT("[galcore], timeout, isIdle=%d\n",isIdle); */
+                    gcmkONERROR(gckHARDWARE_QueryIdle(device->kernel->hardware, &isIdle));
+                    /* gcmkPRINT("[galcore], timeout, isIdle=%d\n",isIdle); */
 
-                if(isIdle == gcvFALSE) {
-                    /* silent reset */
-                    if(device->silentReset) {
-                        gcmkONERROR(gckOS_Reset(device->os));
+                    if(isIdle == gcvFALSE) {
+                        /* silent reset */
+                        if(device->silentReset) {
+                            gcmkONERROR(gckOS_Reset(device->os));
+                        }
                     }
                 }
             }
@@ -449,7 +452,7 @@ gckGALDEVICE_Setup_ISR(
 {
     gctINT ret;
 
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     if (Device->irqLine == 0) {
         return gcvSTATUS_GENERIC_IO;
@@ -519,7 +522,7 @@ gckGALDEVICE_Release_ISR(
     IN gckGALDEVICE Device
 )
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     /* release the irq */
     if (Device->isrInitialized) {
@@ -528,6 +531,7 @@ gckGALDEVICE_Release_ISR(
 #else
         free_irq(Device->irqLine, Device);
 #endif
+        Device->isrInitialized = gcvFALSE;
     }
 
     return gcvSTATUS_OK;
@@ -560,7 +564,7 @@ gckGALDEVICE_Start_Thread(
     IN gckGALDEVICE Device
 )
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     /* start the kernel thread */
     Device->threadCtxt = kthread_run(threadRoutine,
@@ -601,7 +605,7 @@ gckGALDEVICE_Stop_Thread(
     gckGALDEVICE Device
 )
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     /* stop the thread */
     if (Device->threadInitialized) {
@@ -609,6 +613,8 @@ gckGALDEVICE_Stop_Thread(
         up(&Device->sema);
 
         kthread_stop(Device->threadCtxt);
+
+        Device->threadInitialized = gcvFALSE;
     }
 
     return gcvSTATUS_OK;
@@ -714,7 +720,7 @@ gckGALDEVICE_Stop(
     gckGALDEVICE Device
 )
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     /*
        There is not need to change power state here
@@ -801,6 +807,8 @@ gckGALDEVICE_Construct(
     }
     memset(device, 0, sizeof(struct _gckGALDEVICE));
 
+    device->clkEnabled = gcvTRUE;
+
     physical = RegisterMemBase;
 
     /* Set up register memory region */
@@ -816,6 +824,7 @@ gckGALDEVICE_Construct(
                            RegisterMemSize);
             /* free device to avoid memory leakage*/
             kfree(device);
+            device = gcvNULL;
             return gcvSTATUS_OUT_OF_RESOURCES;
         }
 
@@ -829,13 +838,15 @@ gckGALDEVICE_Construct(
                        (gctUINT32)device->registerBase);
     }
 
-    /* construct the gckOS object */
     device->baseAddress = BaseAddress;
+
+    /* construct the gckOS object */
     gcmkONERROR(gckOS_Construct(device, &device->os));
 
     /* construct the gckKERNEL object. */
     gcmkONERROR(gckKERNEL_Construct(device->os, device, &device->kernel));
 
+    /* set fast clear. */
     gcmkONERROR(gckHARDWARE_SetFastClear(device->kernel->hardware,
                                          FastClear,
                                          Compression));
@@ -857,7 +868,7 @@ gckGALDEVICE_Construct(
 #endif
 
     /* initialize the thread daemon */
-    sema_init(&device->sema, 0);
+    sema_init(&device->sema, 1);
 
     device->threadInitialized = gcvFALSE;
     device->killThread = gcvFALSE;
@@ -894,6 +905,8 @@ gckGALDEVICE_Construct(
     memset(device->profNode, 0, NUM_PROFILE_NODES*sizeof(struct _gckProfNode));
     device->lastNodeIndex = 0;
 
+    device->memRandomFailRate   = 0;
+
     /* query the amount of video memory */
     gcmkONERROR(gckHARDWARE_QueryMemory(device->kernel->hardware,
                                         &device->internalSize,
@@ -923,126 +936,34 @@ gckGALDEVICE_Construct(
             device->internalLogical   = (gctPOINTER)ioremap_nocache(
                                             physical, device->internalSize);
 
-            gcmkASSERT(device->internalLogical != NULL);
+            gcmkASSERT(device->internalLogical != gcvNULL);
 
             physical += device->internalSize;
         }
     }
 
-    /* If ContiguousSize exceeds threshold, split it to externalSize  */
-    if( ContiguousSize > (64 << 20) ) {
-        device->externalSize = ContiguousSize - (64 << 20);
-        externalBaseAddress = 0;
-        externalAlignment = 64;
-
-        ContiguousSize = (64 << 20);
-    }
-
-    /* Set up the external memory */
     if (device->externalSize > 0) {
-        if(externalBaseAddress == 0) {
-            status = gcvSTATUS_OUT_OF_MEMORY;
+        /* create the external memory heap */
+        gceSTATUS status = gckVIDMEM_Construct(device->os,
+                                               externalBaseAddress,
+                                               device->externalSize,
+                                               externalAlignment,
+                                               0,
+                                               &device->externalVidMem);
 
-            while (device->externalSize > 0) {
-                gcmkTRACE_ZONE(
-                    gcvLEVEL_INFO, gcvZONE_DRIVER,
-                    "[galcore] gckGALDEVICE_Construct: Will be trying to allocate externalSize memory of %ld bytes\n",
-                    device->externalSize
-                );
-
-                /* allocate contiguous memory */
-                status = gckGALDEVICE_AllocateMemory(
-                             device,
-                             device->externalSize,
-                             &device->externalLogical,
-                             &device->externalPhysical,
-                             &physAddr
-                         );
-
-                if (gcmIS_SUCCESS(status)) {
-                    gcmkTRACE_ZONE(
-                        gcvLEVEL_INFO, gcvZONE_DRIVER,
-                        "[galcore] gckGALDEVICE_Construct: External allocated size->0x%08X Virt->0x%08lX physAddr->0x%08X\n",
-                        device->externalSize,
-                        device->externalLogical,
-                        physAddr
-                    );
-
-                    status = gckVIDMEM_Construct(
-                                 device->os,
-                                 physAddr | device->systemMemoryBaseAddress,
-                                 device->externalSize,
-                                 64,
-                                 BankSize,
-                                 &device->externalVidMem
-                             );
-
-                    if (gcmIS_SUCCESS(status)) {
-                        device->externalMapped = gcvFALSE;
-
-                        /* success, abort loop */
-                        gcmkTRACE_ZONE(
-                            gcvLEVEL_INFO, gcvZONE_DRIVER,
-                            "Using %u bytes of contiguous memory.\n",
-                            device->externalSize
-                        );
-
-                        break;
-                    }
-
-                    gcmkONERROR(gckGALDEVICE_FreeMemory(
-                                    device,
-                                    device->externalLogical,
-                                    device->externalPhysical
-                                ));
-
-                    device->externalLogical = NULL;
-                }
-
-                if (device->externalSize <= (4 << 20)) {
-                    device->externalSize = 0;
-                } else {
-                    device->externalSize -= (4 << 20);
-                }
-            }
+        if (gcmIS_ERROR(status)) {
+            /* error, remove internal heap */
+            device->externalSize = 0;
         } else {
-            /* create the external memory heap */
-            gceSTATUS status = gckVIDMEM_Construct(device->os,
-                                                   externalBaseAddress,
-                                                   device->externalSize,
-                                                   externalAlignment,
-                                                   0,
-                                                   &device->externalVidMem);
+            /* map internal memory */
+            device->externalPhysical = (gctPHYS_ADDR)physical;
+            device->externalLogical = (gctPOINTER)ioremap_nocache(
+                                          physical, device->externalSize);
 
+            gcmkASSERT(device->externalLogical != gcvNULL);
 
-            if (gcmIS_ERROR(status)) {
-                /* Error, roll back. */
-                device->externalVidMem = gcvNULL;
-                device->externalSize   = 0;
-            } else {
-                /* Map the contiguous memory. */
-                request_mem_region(
-                    externalBaseAddress,
-                    device->externalSize,
-                    "galcore managed memory"
-                );
-
-                device->externalPhysical    = (gctPHYS_ADDR) externalBaseAddress;
-                //			device->externalLogical     = (gctPOINTER) ioremap_nocache(externalBaseAddress, ContiguousSize);
-                device->externalLogical     = (gctPOINTER)externalBaseAddress;
-                device->externalMapped      = gcvTRUE;
-
-                if (device->externalLogical == gcvNULL) {
-                    /* Error, roll back. */
-                    gcmkVERIFY_OK(gckVIDMEM_Destroy(device->externalVidMem));
-                    device->externalVidMem = gcvNULL;
-                    device->externalSize   = 0;
-
-                    status = gcvSTATUS_OUT_OF_RESOURCES;
-                }
-            }
+            physical += device->externalSize;
         }
-
     }
 
     /* set up the contiguous memory */
@@ -1104,7 +1025,7 @@ gckGALDEVICE_Construct(
                                 device->contiguousPhysical
                             ));
 
-                device->contiguousBase = NULL;
+                device->contiguousBase = gcvNULL;
             }
 
             if (device->contiguousSize <= (4 << 20)) {
@@ -1163,16 +1084,8 @@ gckGALDEVICE_Construct(
                    device->contiguousBase,
                    device->contiguousPhysical);
 
-    gcmkPRINT("\n[galcore] real externalSize = 0x%08x \n",  (gctUINT32)(device->externalSize));
-    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
-                   "[galcore] gckGALDEVICE_Construct: Initialized device->0x%p contiguous->%lu @ 0x%p (0x%08X)\n",
-                   device,
-                   device->externalSize,
-                   device->externalLogical,
-                   device->externalPhysical);
-
     /* Init GC memory profile. */
-    device->reservedMem = device->contiguousSize  + device->externalSize;
+    device->reservedMem = ContiguousSize;
     device->vidMemUsage = 0;
     device->contiguousMemUsage = 0;
     device->virtualMemUsage = 0;
@@ -1207,17 +1120,19 @@ gceSTATUS
 gckGALDEVICE_Destroy(
     gckGALDEVICE Device)
 {
-    gcmkVERIFY_ARGUMENT(Device != NULL);
+    gcmkVERIFY_ARGUMENT(Device != gcvNULL);
 
     gcmkTRACE(gcvLEVEL_VERBOSE, "[ENTER] gckGALDEVICE_Destroy\n");
 
     /* Destroy the gckKERNEL object. */
     gcmkVERIFY_OK(gckKERNEL_Destroy(Device->kernel));
+    Device->kernel = gcvNULL;
 
     if (Device->internalVidMem != gcvNULL) {
         /* destroy the internal heap */
         gcmkVERIFY_OK(gckVIDMEM_Destroy(Device->internalVidMem));
 
+        Device->internalVidMem = gcvNULL;
         /* unmap the internal memory */
         iounmap(Device->internalLogical);
     }
@@ -1226,29 +1141,15 @@ gckGALDEVICE_Destroy(
         /* destroy the internal heap */
         gcmkVERIFY_OK(gckVIDMEM_Destroy(Device->externalVidMem));
 
+        Device->externalVidMem = gcvNULL;
         /* unmap the external memory */
-        if (Device->externalMapped) {
-            gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
-                           "[galcore] gckGALDEVICE_Destroy: "
-                           "Unmapping external memory->0x%08lX\n",
-                           Device->externalLogical);
-
-            iounmap(Device->externalLogical);
-        } else {
-            gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
-                           "[galcore] gckGALDEVICE_Destroy: "
-                           "Freeing external memory->0x%08lX\n",
-                           Device->externalLogical);
-
-            gcmkVERIFY_OK(gckGALDEVICE_FreeMemory(Device,
-                                                  Device->externalLogical,
-                                                  Device->externalPhysical));
-        }
+        iounmap(Device->externalLogical);
     }
 
     if (Device->contiguousVidMem != gcvNULL) {
         /* Destroy the contiguous heap */
         gcmkVERIFY_OK(gckVIDMEM_Destroy(Device->contiguousVidMem));
+        Device->contiguousVidMem = gcvNULL;
 
         if (Device->contiguousMapped) {
             gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
@@ -1275,8 +1176,10 @@ gckGALDEVICE_Destroy(
 
     /* Destroy the gckOS object. */
     gcmkVERIFY_OK(gckOS_Destroy(Device->os));
+    Device->os = gcvNULL;
 
     kfree(Device);
+    Device = gcvNULL;
 
     gcmkTRACE(gcvLEVEL_VERBOSE, "[galcore] Leave gckGALDEVICE_Destroy\n");
 

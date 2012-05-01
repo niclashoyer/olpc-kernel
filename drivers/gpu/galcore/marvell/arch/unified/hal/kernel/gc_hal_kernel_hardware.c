@@ -377,14 +377,17 @@ OnError:
     /* Roll back. */
     if (hardware != gcvNULL && hardware->recMutexPower != gcvNULL) {
         gcmkVERIFY_OK(gckOS_DeleteRecMutex(Os, hardware->recMutexPower));
+        hardware->recMutexPower = gcvNULL;
     }
 
     if (hardware != gcvNULL && hardware->powerMutex != gcvNULL) {
         gcmkVERIFY_OK(gckOS_DeleteMutex(Os, hardware->powerMutex));
+        hardware->powerMutex = gcvNULL;
     }
 
     if (hardware != gcvNULL) {
         gcmkVERIFY_OK(gckOS_Free(Os, hardware));
+        hardware = gcvNULL;
     }
 
     /* Return the status. */
@@ -419,16 +422,23 @@ gckHARDWARE_Destroy(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
 
-    gcmkVERIFY_OK(gckOS_DeleteRecMutex(Hardware->os, Hardware->recMutexPower));
+    if(Hardware->recMutexPower != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteRecMutex(Hardware->os, Hardware->recMutexPower));
+        Hardware->recMutexPower = gcvNULL;
+    }
 
     /* Destroy the power mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Hardware->os, Hardware->powerMutex));
+    if(Hardware->powerMutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Hardware->os, Hardware->powerMutex));
+        Hardware->powerMutex = gcvNULL;
+    }
 
     /* Mark the object as unknown. */
     Hardware->object.type = gcvOBJ_UNKNOWN;
 
     /* Free the object. */
     gcmkONERROR(gckOS_Free(Hardware->os, Hardware));
+    Hardware = gcvNULL;
 
     /* Success. */
     gcmkFOOTER();
@@ -2697,16 +2707,18 @@ OnError:
 }
 
 typedef enum {
-    gcvPOWER_FLAG_INITIALIZE    = 1 << 0,
-    gcvPOWER_FLAG_STALL         = 1 << 1,
-    gcvPOWER_FLAG_STOP          = 1 << 2,
-    gcvPOWER_FLAG_START         = 1 << 3,
+    gcvPOWER_FLAG_INITIALIZE      = 1 << 0,
+    gcvPOWER_FLAG_STALL           = 1 << 1,
+    gcvPOWER_FLAG_STOP            = 1 << 2,
+    gcvPOWER_FLAG_START           = 1 << 3,
     gcvPOWER_FLAG_RELEASE       = 1 << 4,
-    gcvPOWER_FLAG_DELAY         = 1 << 5,
+    gcvPOWER_FLAG_DELAY           = 1 << 5,
     gcvPOWER_FLAG_SAVE            = 1 << 6,
     gcvPOWER_FLAG_ACQUIRE       = 1 << 7,
-    gcvPOWER_FLAG_OFF           = 1 << 8,
-    gcvPOWER_FLAG_CLOCK_OFF     = 1 << 9,
+    gcvPOWER_FLAG_PWR_OFF       = 1 << 28,
+    gcvPOWER_FLAG_PWR_ON        = 1 << 29,
+    gcvPOWER_FLAG_CLK_OFF       = 1 << 30,
+    gcvPOWER_FLAG_CLK_ON        = 1 << 31,
 }
 gcePOWER_FLAGS;
 
@@ -2736,75 +2748,69 @@ gckHARDWARE_SetPowerManagementState(
     gckCOMMAND command = gcvNULL;
     gckOS os;
     gctUINT flag, clock;
-    gctBOOL acquired = gcvFALSE;
+    gctBOOL semaAcquired = gcvFALSE;
+    gctBOOL mutexAcquired = gcvFALSE;
     gctBOOL stall = gcvTRUE;
 
     /* State transition flags. */
     static const gctUINT flags[4][4] = {
-        /* gcvPOWER_ON           */
-        {   /* ON                */ 0,
+        /* gcvPOWER_ON		*/
+        {	/* ON      */ 0,
             /* OFF               */ gcvPOWER_FLAG_ACQUIRE |
             gcvPOWER_FLAG_STALL   |
             gcvPOWER_FLAG_STOP    |
-            gcvPOWER_FLAG_OFF     |
-            gcvPOWER_FLAG_CLOCK_OFF,
-            /* IDLE              */ gcvPOWER_FLAG_ACQUIRE |
-            gcvPOWER_FLAG_STALL,
-            /* SUSPEND           */ gcvPOWER_FLAG_ACQUIRE |
-            gcvPOWER_FLAG_STALL   |
-            gcvPOWER_FLAG_STOP    |
-            gcvPOWER_FLAG_CLOCK_OFF,
-        },
-
-        /* gcvPOWER_OFF          */
-        {   /* ON                */ gcvPOWER_FLAG_INITIALIZE |
-            gcvPOWER_FLAG_START      |
-            gcvPOWER_FLAG_RELEASE    |
-            gcvPOWER_FLAG_DELAY,
-            /* OFF               */ 0,
-            /* IDLE              */ gcvPOWER_FLAG_INITIALIZE |
-            gcvPOWER_FLAG_START      |
-            gcvPOWER_FLAG_DELAY,
-            /* SUSPEND           */ gcvPOWER_FLAG_INITIALIZE |
-            gcvPOWER_FLAG_CLOCK_OFF,
-        },
-
-        /* gcvPOWER_IDLE         */
-        {   /* ON                */ gcvPOWER_FLAG_RELEASE,
-            /* OFF               */ gcvPOWER_FLAG_STOP |
-            gcvPOWER_FLAG_OFF  |
-            gcvPOWER_FLAG_CLOCK_OFF,
+            gcvPOWER_FLAG_PWR_OFF |
+            gcvPOWER_FLAG_CLK_OFF,
             /* IDLE              */ 0,
-            /* SUSPEND           */ gcvPOWER_FLAG_STOP |
-            gcvPOWER_FLAG_CLOCK_OFF,
+            /* SUSPEND */ gcvPOWER_FLAG_STALL |
+            gcvPOWER_FLAG_STOP    |
+            gcvPOWER_FLAG_CLK_OFF,
         },
 
-        /* gcvPOWER_SUSPEND      */
-        {   /* ON                */ gcvPOWER_FLAG_START   |
-            gcvPOWER_FLAG_RELEASE |
-            gcvPOWER_FLAG_DELAY,
-            /* OFF               */ gcvPOWER_FLAG_SAVE |
-            gcvPOWER_FLAG_OFF  |
-            gcvPOWER_FLAG_CLOCK_OFF,
-            /* IDLE              */ gcvPOWER_FLAG_START |
-            gcvPOWER_FLAG_DELAY,
+        /* gcvPOWER_OFF		*/
+        {	/* ON      */ gcvPOWER_FLAG_INITIALIZE      |
+            gcvPOWER_FLAG_START           |
+            gcvPOWER_FLAG_RELEASE    |
+            gcvPOWER_FLAG_DELAY      |
+            gcvPOWER_FLAG_PWR_ON     |
+            gcvPOWER_FLAG_CLK_ON,
+            /* OFF     */ 0,
+            /* IDLE              */ 0,
             /* SUSPEND           */ 0,
+        },
+
+        /* gcvPOWER_IDLE	*/
+        {   /* ON                */ 0,
+            /* OFF               */ 0,
+            /* IDLE    */ 0,
+            /* SUSPEND           */ 0,
+        },
+
+        /* gcvPOWER_SUSPEND */
+        {	/* ON      */ gcvPOWER_FLAG_START           |
+            gcvPOWER_FLAG_DELAY   |
+            gcvPOWER_FLAG_CLK_ON,
+            /* OFF               */ gcvPOWER_FLAG_SAVE |
+            gcvPOWER_FLAG_ACQUIRE |
+            gcvPOWER_FLAG_PWR_OFF,
+            /* IDLE              */ 0,
+            /* SUSPEND */ 0,
         },
     };
 
     /* Clocks. */
     static const gctUINT clocks[4] = {
-        /* gcvPOWER_ON */
+        /* gcvPOWER_ON      */
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) | (((gctUINT32) ((gctUINT32) (64) & ((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) ,
-        /* gcvPOWER_OFF */
+        /* gcvPOWER_OFF     */
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) ,
-        /* gcvPOWER_IDLE */
+        /* gcvPOWER_IDLE    */
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1)))|
         ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2)))|
@@ -2825,6 +2831,14 @@ gckHARDWARE_SetPowerManagementState(
     os = Hardware->os;
     gcmkVERIFY_OBJECT(os, gcvOBJ_OS);
 
+    gcmkONERROR(gckOS_AcquireRecMutex(os, Hardware->recMutexPower, gcvINFINITE));
+    mutexAcquired = gcvTRUE;
+
+    if ( (Hardware->chipPowerState == gcvPOWER_OFF)
+         && (State == gcvPOWER_SUSPEND) ) {
+        State = gcvPOWER_OFF;
+    }
+
     /* Grab control flags and clock. */
     flag  = flags[Hardware->chipPowerState][State];
     clock = clocks[State];
@@ -2832,6 +2846,8 @@ gckHARDWARE_SetPowerManagementState(
     if (flag == 0) {
         /* Save new power state. */
         Hardware->chipPowerState = State;
+
+        gcmkVERIFY_OK(gckOS_ReleaseRecMutex(os, Hardware->recMutexPower));
 
         /* No need to do anything. */
         gcmkFOOTER_NO();
@@ -2842,14 +2858,23 @@ gckHARDWARE_SetPowerManagementState(
     gcmkASSERT(Hardware->kernel->command != gcvNULL);
     command = Hardware->kernel->command;
 
-    if (flag & gcvPOWER_FLAG_INITIALIZE) {
-        /* Turn on the power. */
-        gcmkONERROR(gckOS_SetGPUPower(Hardware->os, gcvTRUE, gcvTRUE));
+    if (flag & (gcvPOWER_FLAG_CLK_ON | gcvPOWER_FLAG_PWR_ON)) {
+        gckOS_SetConstraint(os,
+                            (flag & gcvPOWER_FLAG_CLK_ON) ? gcvTRUE : gcvFALSE,
+                            (flag & gcvPOWER_FLAG_PWR_ON) ? gcvTRUE : gcvFALSE);
+
+        gckOS_ClockOn(os,
+                      (flag & gcvPOWER_FLAG_CLK_ON) ? gcvTRUE : gcvFALSE,
+                      (flag & gcvPOWER_FLAG_PWR_ON) ? gcvTRUE : gcvFALSE,
+                      0);
+    }
+
+    if(flag & gcvPOWER_FLAG_CLK_ON) {
+        gckOS_ResumeInterrupt(os);
     }
 
     if ((flag & gcvPOWER_FLAG_STALL) && stall) {
         gctBOOL idle;
-
 
         /* Check for idle. */
         gcmkONERROR(gckHARDWARE_QueryIdle(Hardware, &idle));
@@ -2862,38 +2887,23 @@ gckHARDWARE_SetPowerManagementState(
     if (flag & gcvPOWER_FLAG_ACQUIRE) {
         /* Acquire the power management semaphore. */
         gcmkONERROR(gckOS_AcquireSemaphore(os, command->powerSemaphore));
-
-        acquired = gcvTRUE;
+        semaAcquired = gcvTRUE;
     }
     if (flag & gcvPOWER_FLAG_STOP) {
         /* Stop the command parser. */
         gcmkONERROR(gckCOMMAND_Stop(command));
     }
 
-    /* Write the clock control register. */
-    gcmkONERROR(gckOS_WriteRegister(os,
-                                    0x00000,
-                                    clock));
+    if (flag & (gcvPOWER_FLAG_CLK_ON | gcvPOWER_FLAG_CLK_OFF) ) {
+        /* Write the clock control register. */
+        gcmkONERROR(gckOS_WriteRegister(os,
+                                        0x00000,
+                                        clock));
 
-    /* Done loading the frequency scaler. */
-    gcmkONERROR(gckOS_WriteRegister(os,
-                                    0x00000,
-                                    ((((gctUINT32) (clock)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9)))));
-
-    if (flag & gcvPOWER_FLAG_DELAY) {
-        /* Wait for the specified amount of time to settle coming back from
-        ** power-off or suspend state. */
-        /* gcmkONERROR(gckOS_Delay(os, gcdPOWER_CONTROL_DELAY));*/
-
-        /* vivante engineer suggest us to delay 512 cylces after enable clk */
-        /*
-            delay 10us will cause GC hang on Yuhua board, change to 1000us here
-            until we get a method that can make sure GC is clk on
-        */
-        gckOS_Udelay(os, 1000);
-    } else {
-        /* Wait for the smallest amount of time to settle the clock divider. */
-        /* gcmkONERROR(gckOS_Delay(os, 0));*/
+        /* Done loading the frequency scaler. */
+        gcmkONERROR(gckOS_WriteRegister(os,
+                                        0x00000,
+                                        ((((gctUINT32) (clock)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9)))));
     }
 
     if (flag & gcvPOWER_FLAG_INITIALIZE) {
@@ -2910,13 +2920,18 @@ gckHARDWARE_SetPowerManagementState(
         command->currentContext = 0;
     }
 
-    if (flag & (gcvPOWER_FLAG_OFF | gcvPOWER_FLAG_CLOCK_OFF)) {
-        /* Turn off the GPU power. */
-        gcmkONERROR(
-            gckOS_SetGPUPower(os,
-                              (flag & gcvPOWER_FLAG_CLOCK_OFF) ? gcvFALSE
-                              : gcvTRUE,
-                              (flag & gcvPOWER_FLAG_OFF) ? gcvFALSE : gcvTRUE));
+    if(flag & gcvPOWER_FLAG_CLK_OFF) {
+        gckOS_SuspendInterrupt(os);
+    }
+
+    if (flag & (gcvPOWER_FLAG_CLK_OFF | gcvPOWER_FLAG_PWR_OFF)) {
+        gckOS_ClockOff(os,
+                       (flag & gcvPOWER_FLAG_CLK_OFF) ? gcvTRUE : gcvFALSE,
+                       (flag & gcvPOWER_FLAG_PWR_OFF) ? gcvTRUE : gcvFALSE);
+
+        gckOS_UnSetConstraint(os,
+                              (flag & gcvPOWER_FLAG_CLK_OFF) ? gcvTRUE : gcvFALSE,
+                              (flag & gcvPOWER_FLAG_PWR_OFF) ? gcvTRUE : gcvFALSE);
     }
 
     if (flag & gcvPOWER_FLAG_START) {
@@ -2932,20 +2947,26 @@ gckHARDWARE_SetPowerManagementState(
     /* Save the new power state. */
     Hardware->chipPowerState = State;
 
+    gcmkVERIFY_OK(gckOS_ReleaseRecMutex(os, Hardware->recMutexPower));
+
     /* Success. */
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 
 OnError:
-    if (status < 0) {
-        gcmkLOG_ERROR_ARGS("status=%d, acquired=%d",
-                           status, acquired);
+    if(status < 0) {
+        gcmkLOG_ERROR_ARGS("status=%d, semaAcquired=%d, mutexAcquired=%d",
+                           status, semaAcquired, mutexAcquired);
     }
 
-    if (acquired) {
+    if (semaAcquired) {
         /* Release semaphore. */
         gcmkVERIFY_OK(
             gckOS_ReleaseSemaphore(Hardware->os, command->powerSemaphore));
+    }
+
+    if (mutexAcquired) {
+        gcmkVERIFY_OK(gckOS_ReleaseRecMutex(os, Hardware->recMutexPower));
     }
 
     /* Return the status. */

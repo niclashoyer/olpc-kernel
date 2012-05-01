@@ -23,24 +23,25 @@
 
 #include "gc_hal_kernel_linux.h"
 
+#include <linux/random.h>
 #include <linux/pagemap.h>
 #include <linux/seq_file.h>
 #include <linux/mm.h>
 #include <linux/mman.h>
-#include <linux/slab.h>
 #include <linux/sched.h>
 #include <asm/atomic.h>
 #include <stdarg.h>
 
-#ifdef GALCORE_NO_DMA_COHERENT
+#ifdef NO_DMA_COHERENT
 #include <linux/dma-mapping.h>
-#endif /* GALCORE_NO_DMA_COHERENT */
+#endif /* NO_DMA_COHERENT */
 #include <linux/slab.h>
 #include <linux/delay.h>
 #if MRVL_CONFIG_ENABLE_DVFM
 #include <mach/dvfm.h>
 #include <mach/hardware.h>
-#if MRVL_CONFIG_DVFM_MG1
+/* MG1 dot32 kernel: gc_pwr function defined in pxa3xx_pm.h */
+#if MRVL_CONFIG_DVFM_MG1 && (defined CONFIG_PXA3xx_DVFM)
 #include <mach/pxa3xx_dvfm.h>
 #endif
 #endif
@@ -173,27 +174,24 @@ struct _gckOS {
     /* Signal management. */
     struct _signal {
         /* Unused signal ID number. */
-        gctINT                  unused;
+        gctINT unused;
 
         /* The pointer to the table. */
-        gctPOINTER *            table;
+        gctPOINTER * table;
 
         /* Signal table length. */
-        gctINT                  tableLen;
+        gctINT tableLen;
 
         /* The current unused signal ID. */
-        gctINT                  currentID;
+        gctINT currentID;
 
         /* Lock. */
-        gctPOINTER              lock;
+        gctPOINTER lock;
     } signal;
 #endif
 
     /* idle profiling mutex. */
     gctPOINTER                  mutexIdleProfile;
-
-    /* mark GC power and clk status */
-    gctBOOL                     clkEnabled;
 };
 
 #if !USE_NEW_LINUX_SIGNAL
@@ -206,6 +204,9 @@ typedef struct _gcsSIGNAL {
 
     /* The reference counter. */
     atomic_t ref;
+
+    /* The signal type */
+    gceSIGNAL_TYPE signalType;
 
     /* The owner of the signal. */
     gctHANDLE process;
@@ -236,14 +237,14 @@ _CreateMdl(
         return gcvNULL;
     }
 
-    mdl->pid	    = PID;
-    mdl->maps	    = gcvNULL;
-    mdl->prev	    = gcvNULL;
-    mdl->next	    = gcvNULL;
+    mdl->pid	= PID;
+    mdl->maps	= gcvNULL;
+    mdl->prev	= gcvNULL;
+    mdl->next	= gcvNULL;
 
     mdl->addr       = gcvNULL;
 
-#ifdef GALCORE_NO_DMA_COHERENT
+#ifdef NO_DMA_COHERENT
 #if !ALLOC_HIGHMEM
     mdl->kaddr      = gcvNULL;
 #endif
@@ -284,6 +285,7 @@ _DestroyMdl(
     }
 
     kfree(Mdl);
+    Mdl = gcvNULL;
 
     return gcvSTATUS_OK;
 }
@@ -568,9 +570,6 @@ gckOS_Construct(
     gcmkONERROR(
         gckOS_CreateMutex(os, &os->mutexIdleProfile));
 
-
-    os->clkEnabled = gcvTRUE;
-
     /* Return pointer to the gckOS object. */
     *Os = os;
 
@@ -588,30 +587,37 @@ OnError:
     /* Roll back any allocation. */
     if (os->signal.table != gcvNULL) {
         kfree(os->signal.table);
+        os->signal.table = gcvNULL;
     }
 
     if (os->signal.lock != gcvNULL) {
         gcmkVERIFY_OK(
             gckOS_DeleteMutex(os, os->signal.lock));
+        os->signal.lock = gcvNULL;
     }
 #endif
 
     if (os->heap != gcvNULL) {
         gcmkVERIFY_OK(
             gckHEAP_Destroy(os->heap));
+        os->heap = gcvNULL;
     }
 
     if (os->memoryMapLock != gcvNULL) {
         gcmkVERIFY_OK(
             gckOS_DeleteMutex(os, os->memoryMapLock));
+        os->memoryMapLock = gcvNULL;
     }
 
     if (os->memoryLock != gcvNULL) {
         gcmkVERIFY_OK(
             gckOS_DeleteMutex(os, os->memoryLock));
+        os->memoryLock = gcvNULL;
     }
 
     kfree(os);
+
+    os = gcvNULL;
 
     /* Return the error. */
     return status;
@@ -647,16 +653,16 @@ gckOS_Destroy(
     if (Os->mutexIdleProfile != gcvNULL) {
         gcmkVERIFY_OK(
             gckOS_DeleteMutex(Os, Os->mutexIdleProfile));
+        Os->mutexIdleProfile = gcvNULL;
     }
 
 #if !USE_NEW_LINUX_SIGNAL
-    /*
-     * Destroy the signal manager.
-     */
-
     /* Destroy the mutex. */
-    gcmkVERIFY_OK(
-        gckOS_DeleteMutex(Os, Os->signal.lock));
+    if(Os->signal.lock != gcvNULL) {
+        gcmkVERIFY_OK(
+            gckOS_DeleteMutex(Os, Os->signal.lock));
+        Os->signal.lock = gcvNULL;
+    }
 
     /* Free remain signal left in table */
     for (i = 0; i < Os->signal.tableLen; i++) {
@@ -672,10 +678,10 @@ gckOS_Destroy(
     Os->signal.tableLen = 0;
 #endif
 
-    if (Os->heap != NULL) {
+    if (Os->heap != gcvNULL) {
         /* Mark gckHEAP as gone. */
         heap     = Os->heap;
-        Os->heap = NULL;
+        Os->heap = gcvNULL;
 
         /* Destroy the gckHEAP object. */
         gcmkVERIFY_OK(
@@ -683,11 +689,17 @@ gckOS_Destroy(
     }
 
     /* Destroy the memory lock. */
-    gcmkVERIFY_OK(
-        gckOS_DeleteMutex(Os, Os->memoryMapLock));
+    if(Os->memoryMapLock != gcvNULL) {
+        gcmkVERIFY_OK(
+            gckOS_DeleteMutex(Os, Os->memoryMapLock));
+        Os->memoryMapLock = gcvNULL;
+    }
 
-    gcmkVERIFY_OK(
-        gckOS_DeleteMutex(Os, Os->memoryLock));
+    if(Os->memoryLock != gcvNULL) {
+        gcmkVERIFY_OK(
+            gckOS_DeleteMutex(Os, Os->memoryLock));
+        Os->memoryLock = gcvNULL;
+    }
 
     gcmkPRINT("$$FLUSH$$");
 
@@ -696,11 +708,37 @@ gckOS_Destroy(
 
     /* Free the gckOS object. */
     kfree(Os);
+    Os = gcvNULL;
 
     /* Success. */
     return gcvSTATUS_OK;
 }
 
+/* the first numbers must success, because we need make sure surfaceFlinger start*/
+#define MUST_SUCCESS_THREASHOLD   30
+
+static unsigned int cntMalloc = 0;
+static unsigned int failMalloc = 0;
+
+gctBOOL gckOS_ForceMemAllocFail(gckOS Os)
+{
+    unsigned int value = 0;
+
+    if(Os->device->memRandomFailRate == 0)
+        return gcvFALSE;
+
+    get_random_bytes(&value, sizeof(unsigned int));
+
+    cntMalloc ++;
+
+    if((value & 32767) < (gctUINT32)(Os->device->memRandomFailRate*327) && cntMalloc > MUST_SUCCESS_THREASHOLD) {
+        failMalloc++;
+        gcmkPRINT("@@@@@@@@@@@@@@ total mem Malloc count: %d, fail Malloc count %d", cntMalloc, failMalloc);
+        return gcvTRUE;
+    } else {
+        return gcvFALSE;
+    }
+}
 /*******************************************************************************
 **
 **	gckOS_Allocate
@@ -734,10 +772,10 @@ gckOS_Allocate(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
-    gcmkVERIFY_ARGUMENT(Memory != NULL);
+    gcmkVERIFY_ARGUMENT(Memory != gcvNULL);
 
     /* Do we have a heap? */
-    if (Os->heap != NULL) {
+    if (Os->heap != gcvNULL) {
         /* Allocate from the heap. */
         gcmkONERROR(gckHEAP_Allocate(Os->heap, Bytes, Memory));
     } else {
@@ -783,12 +821,12 @@ gckOS_Free(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Memory != NULL);
+    gcmkVERIFY_ARGUMENT(Memory != gcvNULL);
 
     /* gcmkHEADER_ARG("Os=0x%x Memory=0x%x", Os, memory); */
 
     /* Do we have a heap? */
-    if (Os->heap != NULL) {
+    if (Os->heap != gcvNULL) {
         /* Free from the heap. */
         gcmkONERROR(gckHEAP_Free(Os->heap, Memory));
     } else {
@@ -836,11 +874,11 @@ gckOS_AllocateMemory(
 
     /* Verify the arguments. */
     gcmkVERIFY_ARGUMENT(Bytes > 0);
-    gcmkVERIFY_ARGUMENT(Memory != NULL);
+    gcmkVERIFY_ARGUMENT(Memory != gcvNULL);
 
     memory = (gctPOINTER) kmalloc(Bytes, GFP_ATOMIC);
 
-    if (memory == NULL) {
+    if (memory == gcvNULL) {
         /* Out of memory. */
         gcmkONERROR(gcvSTATUS_OUT_OF_MEMORY);
     }
@@ -856,6 +894,8 @@ OnError:
     gcmkLOG_ERROR_STATUS();
     /* Return the status. */
     gcmkFOOTER();
+
+    *Memory = gcvNULL;
     return status;
 }
 
@@ -883,10 +923,11 @@ gckOS_FreeMemory(
     gcmkHEADER_ARG("Memory=0x%p", Memory);
 
     /* Verify the arguments. */
-    gcmkVERIFY_ARGUMENT(Memory != NULL);
+    gcmkVERIFY_ARGUMENT(Memory != gcvNULL);
 
     /* Free the memory from the OS pool. */
     kfree(Memory);
+    Memory = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -931,7 +972,7 @@ gckOS_MapMemory(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Physical != 0);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     if(((unsigned int)mdl->addr) & (ALLOC_ALIGN_BYTES -1 )) {
         gcmkPRINT("gckOS_MapMemory: physical address is %x, cannot satisfy alignment request! \n", (unsigned int)Physical);
@@ -956,7 +997,7 @@ gckOS_MapMemory(
         unsigned long ret = 0;
         down_write(&current->mm->mmap_sem);
 
-        ret = do_mmap_pgoff(NULL,
+        ret = do_mmap_pgoff(gcvNULL,
                             0L,
                             mdl->numPages * PAGE_SIZE,
                             PROT_READ | PROT_WRITE,
@@ -1004,7 +1045,7 @@ gckOS_MapMemory(
             return gcvSTATUS_OUT_OF_RESOURCES;
         }
 
-#ifndef GALCORE_NO_DMA_COHERENT
+#ifndef NO_DMA_COHERENT
         if (dma_mmap_coherent(Os->device->dev,
                               mdlMap->vma,
                               mdl->addr,
@@ -1104,7 +1145,7 @@ gckOS_UnmapMemory(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Physical != 0);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -1210,22 +1251,25 @@ gckOS_AllocateNonPagedMemory(
     gctSTRING		addr    = gcvNULL;
     gceSTATUS       status  = gcvSTATUS_OK;
 
-#ifdef GALCORE_NO_DMA_COHERENT
-    struct page *	page    = gcvNULL;
+#ifdef NO_DMA_COHERENT
     gctBOOL         reservepage = gcvFALSE;
+    struct page *	page    = gcvNULL;
     long			size    = PAGE_SIZE, order;
     gctPOINTER		vaddr   = gcvNULL;
 #endif
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT((Bytes != NULL) && (*Bytes > 0));
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT((Bytes != gcvNULL) && (*Bytes > 0));
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
                    "in gckOS_AllocateNonPagedMemory");
+
+    if(gckOS_ForceMemAllocFail(Os))
+        return gcvSTATUS_OUT_OF_MEMORY;
 
     /* Align number of bytes to page size. */
     bytes = gcmALIGN(*Bytes, PAGE_SIZE);
@@ -1245,7 +1289,7 @@ gckOS_AllocateNonPagedMemory(
     mdl->pagedMem = 0;
     mdl->numPages = numPages;
 
-#ifndef GALCORE_NO_DMA_COHERENT
+#ifndef NO_DMA_COHERENT
     addr = dma_alloc_coherent(Os->device->dev,
                               mdl->numPages * PAGE_SIZE,
                               &mdl->dmaHandle,
@@ -1257,7 +1301,7 @@ gckOS_AllocateNonPagedMemory(
 #if ALLOC_HIGHMEM
     page	= alloc_pages(GFP_KERNEL | __GFP_HIGHMEM, order);
 #else
-    page    = alloc_pages(GFP_KERNEL | GFP_DMA, order);
+    page	= alloc_pages(GFP_KERNEL | GFP_DMA, order);
 #endif
 
     if (page == gcvNULL) {
@@ -1275,7 +1319,7 @@ gckOS_AllocateNonPagedMemory(
     addr			= ioremap_nocache(virt_to_phys(vaddr), size);
     mdl->dmaHandle	= virt_to_phys(vaddr);
 
-    mdl->kaddr      = vaddr;
+    mdl->kaddr		= vaddr;
 #endif
 
 
@@ -1378,7 +1422,7 @@ gckOS_AllocateNonPagedMemory(
             gcmkONERROR(gcvSTATUS_OUT_OF_RESOURCES);
         }
 
-#ifndef GALCORE_NO_DMA_COHERENT
+#ifndef NO_DMA_COHERENT
         if (dma_mmap_coherent(Os->device->dev,
                               mdlMap->vma,
                               mdl->addr,
@@ -1412,7 +1456,7 @@ gckOS_AllocateNonPagedMemory(
 
             gcmkONERROR(gcvSTATUS_OUT_OF_RESOURCES);
         }
-#endif /* GALCORE_NO_DMA_COHERENT */
+#endif /* NO_DMA_COHERENT */
 
         up_write(&current->mm->mmap_sem);
 
@@ -1598,7 +1642,7 @@ gceSTATUS gckOS_FreeNonPagedMemory(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
     gcmkVERIFY_ARGUMENT(Physical != 0);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -1621,7 +1665,7 @@ gceSTATUS gckOS_FreeNonPagedMemory(
 #if ALLOC_HIGHMEM
         page    = pfn_to_page(mdl->dmaHandle >> PAGE_SHIFT);
 #else
-        vaddr   = mdl->kaddr;
+        vaddr	= mdl->kaddr;
 
 #endif
 
@@ -1722,6 +1766,7 @@ gceSTATUS gckOS_FreeNonPagedMemory(
 
     gcmkVERIFY_OK(_DestroyMdl(mdl));
 
+    mdl = gcvNULL;
     /* Success. */
     return gcvSTATUS_OK;
 }
@@ -1753,17 +1798,18 @@ gceSTATUS gckOS_ReadRegister(
 {
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Data != NULL);
+    gcmkVERIFY_ARGUMENT(Data != gcvNULL);
 
     if(Os->device->kernel
        && Os->device->kernel->hardware) {
         gcmkVERIFY_OK(gckOS_AcquireRecMutex(Os, Os->device->kernel->hardware->recMutexPower, gcvINFINITE));
 
-        if(Os->clkEnabled) {
+        if(Os->device->clkEnabled) {
             *Data = readl((gctUINT8 *)Os->device->registerBase + Address);
         } else {
             *Data = 0x0;
-            gcmkPRINT("GC is clk off, dont read register\n");
+            gcmkPRINT("(pid=%d,name=%s)GC is clk off, dont read register(0x%08x)\n",
+                      current->pid, current->comm, Address);
         }
 
         gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, Os->device->kernel->hardware->recMutexPower));
@@ -1802,7 +1848,7 @@ gceSTATUS gckOS_DirectReadRegister(
 {
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Data != NULL);
+    gcmkVERIFY_ARGUMENT(Data != gcvNULL);
 
     *Data = readl((gctUINT8 *)Os->device->registerBase + Address);
 
@@ -1841,10 +1887,11 @@ gceSTATUS gckOS_WriteRegister(
        && Os->device->kernel->hardware) {
         gcmkVERIFY_OK(gckOS_AcquireRecMutex(Os, Os->device->kernel->hardware->recMutexPower, gcvINFINITE));
 
-        if(Os->clkEnabled) {
+        if(Os->device->clkEnabled) {
             writel(Data, (gctUINT8 *)Os->device->registerBase + Address);
         } else {
-            gcmkPRINT("GC is clk off, dont write register\n");
+            gcmkPRINT("(pid=%d,name=%s)GC is clk off, dont write register(0x%08x)\n",
+                      current->pid, current->comm, Address);
         }
 
         gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, Os->device->kernel->hardware->recMutexPower));
@@ -1879,7 +1926,7 @@ gceSTATUS gckOS_GetPageSize(
 {
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(PageSize != NULL);
+    gcmkVERIFY_ARGUMENT(PageSize != gcvNULL);
 
     /* Return the page size. */
     *PageSize = (gctSIZE_T) PAGE_SIZE;
@@ -1982,10 +2029,12 @@ gceSTATUS gckOS_GetPhysicalAddress(
                                                             + ((gctUINT32)Logical - (gctUINT32)mdl->addr)));
                 }
             } else {
-#ifdef GALCORE_NO_DMA_COHERENT
+#ifdef NO_DMA_COHERENT
+#if !ALLOC_HIGHMEM
                 *Address = (gctUINT32)virt_to_phys(mdl->kaddr)
                            + ((gctUINT32)Logical - (gctUINT32)mdl->addr);
 #endif
+#endif /* NO_DMA_COHERENT */
             }
             break;
         }
@@ -2011,11 +2060,13 @@ gceSTATUS gckOS_GetPhysicalAddress(
                                                             + ((gctUINT32)Logical - (gctUINT32)mdlMap->vmaAddr)));
                 }
             } else {
-#ifdef GALCORE_NO_DMA_COHERENT
+#ifdef NO_DMA_COHERENT
+#if !ALLOC_HIGHMEM
                 /* Return the kernel virtual pointer based on this. */
                 *Address = (gctUINT32)virt_to_phys(mdl->kaddr)
                            + (gctUINT32)(Logical - mdlMap->vmaAddr);
 #endif
+#endif /* NO_DMA_COHERENT */
             }
             break;
         }
@@ -2103,7 +2154,7 @@ gceSTATUS gckOS_MapPhysical(
         request_mem_region(physical, Bytes, "MapRegion");
         logical = (gctPOINTER) ioremap_nocache(physical, Bytes);
 
-        if (logical == NULL) {
+        if (logical == gcvNULL) {
             gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_OS,
                            "gckOS_MapMemory: Failed to ioremap");
 
@@ -2162,7 +2213,7 @@ gceSTATUS gckOS_UnmapPhysical(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
 
     MEMORY_LOCK(Os);
@@ -2222,7 +2273,7 @@ gceSTATUS gckOS_CreateMutex(
 {
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     /* Allocate a FAST_MUTEX structure. */
     *Mutex = (gctPOINTER)kmalloc(sizeof(struct semaphore), GFP_KERNEL);
@@ -2263,11 +2314,12 @@ gceSTATUS gckOS_DeleteMutex(
 {
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     /* Delete the fast mutex. */
     kfree(Mutex);
 
+    Mutex = gcvNULL;
     return gcvSTATUS_OK;
 }
 
@@ -2303,7 +2355,7 @@ gckOS_AcquireMutex(
 {
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     if (Timeout == gcvINFINITE) {
         down((struct semaphore *) Mutex);
@@ -2354,7 +2406,7 @@ gceSTATUS gckOS_ReleaseMutex(
 {
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     /* Release the fast mutex. */
     up((struct semaphore *) Mutex);
@@ -2389,7 +2441,7 @@ gckOS_CreateRecMutex(
     gceSTATUS status = gcvSTATUS_OK;
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     /* Allocate a _gckRecursiveMutex structure. */
     *Mutex = kmalloc(sizeof(struct _gckRecursiveMutex), GFP_KERNEL);
@@ -2444,7 +2496,7 @@ gceSTATUS gckOS_DeleteRecMutex(
 {
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     /* Delete the underlying mutex. */
     if (Mutex->accMutex)
@@ -2453,6 +2505,7 @@ gceSTATUS gckOS_DeleteRecMutex(
         gckOS_DeleteMutex(Os, Mutex->undMutex);
     /* Delete _gckRecursiveMutex structure. */
     kfree(Mutex);
+    Mutex = gcvNULL;
     return gcvSTATUS_OK;
 }
 
@@ -2490,7 +2543,7 @@ gckOS_AcquireRecMutex(
     gctUINT32 tid;
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     gckOS_AcquireMutex(Os, Mutex->accMutex, gcvINFINITE);
     /* Get current thread ID. */
@@ -2544,7 +2597,7 @@ gceSTATUS gckOS_ReleaseRecMutex(
     gctUINT32 tid;
     /* Validate the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Mutex != NULL);
+    gcmkVERIFY_ARGUMENT(Mutex != gcvNULL);
 
     gckOS_AcquireMutex(Os, Mutex->accMutex, gcvINFINITE);
 
@@ -3050,10 +3103,10 @@ gceSTATUS gckOS_AllocatePagedMemoryEx(
     OUT gctPHYS_ADDR * Physical
 )
 {
-    gctINT numPages;
-    gctINT i;
-    PLINUX_MDL mdl;
-    gctSTRING addr;
+    gctINT		numPages;
+    gctINT		i;
+    PLINUX_MDL  mdl;
+    gctSTRING	addr;
     gctSIZE_T   bytes;
 
     gcmkHEADER_ARG("Os=0x%0x Contiguous=%d Bytes=%lu", Os, Contiguous, Bytes);
@@ -3061,7 +3114,10 @@ gceSTATUS gckOS_AllocatePagedMemoryEx(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
+
+    if(gckOS_ForceMemAllocFail(Os))
+        return gcvSTATUS_OUT_OF_MEMORY;
 
     MEMORY_LOCK(Os);
 
@@ -3200,7 +3256,7 @@ gceSTATUS gckOS_FreePagedMemory(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -3220,9 +3276,13 @@ gceSTATUS gckOS_FreePagedMemory(
 
     if (mdl->contiguous) {
         free_pages((unsigned long)mdl->addr, GetOrder(mdl->numPages));
+
+        mdl->addr = gcvNULL;
     } else {
         /* vfree need free the real head pointer */
         vfree(mdl->addr_free);
+
+        mdl->addr_free = gcvNULL;
     }
 
     /* Remove the node from global list. */
@@ -3251,6 +3311,8 @@ gceSTATUS gckOS_FreePagedMemory(
 
     /* Free the structure... */
     gcmkVERIFY_OK(_DestroyMdl(mdl));
+
+    mdl = gcvNULL;
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -3306,9 +3368,9 @@ gceSTATUS gckOS_LockPages(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
-    gcmkVERIFY_ARGUMENT(PageCount != NULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(PageCount != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -3334,7 +3396,7 @@ gceSTATUS gckOS_LockPages(
         unsigned long ret = 0;
         down_write(&current->mm->mmap_sem);
 
-        ret = do_mmap_pgoff(NULL,
+        ret = do_mmap_pgoff(gcvNULL,
                             0L,
                             mdl->numPages * PAGE_SIZE,
                             PROT_READ | PROT_WRITE,
@@ -3504,9 +3566,9 @@ gckOS_MapPages(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
     gcmkVERIFY_ARGUMENT(PageCount > 0);
-    gcmkVERIFY_ARGUMENT(PageTable != NULL);
+    gcmkVERIFY_ARGUMENT(PageTable != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -3597,11 +3659,11 @@ gceSTATUS gckOS_UnlockPages(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Physical != NULL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Physical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     /* Make sure there is already a mapping...*/
-    gcmkVERIFY_ARGUMENT(mdl->addr != NULL);
+    gcmkVERIFY_ARGUMENT(mdl->addr != gcvNULL);
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO,
                    gcvZONE_OS,
@@ -3966,7 +4028,7 @@ gckOS_WriteMemory(
 )
 {
     /* Verify the arguments. */
-    gcmkVERIFY_ARGUMENT(Address != NULL);
+    gcmkVERIFY_ARGUMENT(Address != gcvNULL);
 
     /* Write memory. */
     writel(Data, (gctUINT8 *)Address);
@@ -4011,7 +4073,7 @@ gckOS_CreateSignal(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Signal != NULL);
+    gcmkVERIFY_ARGUMENT(Signal != gcvNULL);
 
     /* Create an event structure. */
     signal = (gcsSIGNAL_PTR)kmalloc(sizeof(gcsSIGNAL), GFP_KERNEL);
@@ -4022,6 +4084,8 @@ gckOS_CreateSignal(
     }
 
     signal->manualReset = ManualReset;
+
+    signal->signalType  = gcvSIGNAL_NOPE;
 
     init_completion(&signal->event);
 
@@ -4064,15 +4128,16 @@ gckOS_DestroySignal(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-    gcmkVERIFY_ARGUMENT(Signal != NULL);
+    gcmkVERIFY_ARGUMENT(Signal != gcvNULL);
 
     signal = (gcsSIGNAL_PTR) Signal;
 
     if (atomic_dec_and_test(&signal->ref)) {
         /* Free the sgianl. */
         kfree(Signal);
+        Signal = gcvNULL;
+
     } else {
-        gcmkLOG_WARNING_ARGS("Signal destroy failure, it should be unmapped first.");
         gcmkTRACE_ZONE(gcvLEVEL_ERROR,
                        gcvZONE_OS,
                        "Failed to destroy signal, it was not unmampped \n"
@@ -4629,6 +4694,7 @@ gceSTATUS
 gckOS_CreateUserSignal(
     IN gckOS Os,
     IN gctBOOL ManualReset,
+    IN gceSIGNAL_TYPE SignalType,
     OUT gctINT * SignalID
 )
 {
@@ -4688,9 +4754,12 @@ gckOS_CreateUserSignal(
     /* Save the process ID. */
     signal->process = (gctHANDLE) current->tgid;
 
+    /* Save the signal type. */
+    signal->signalType = SignalType;
+
     table[currentID] = signal;
 
-    /* Plus 1 to avoid NULL claims. */
+    /* Plus 1 to avoid gcvNULL claims. */
     *SignalID = currentID + 1;
 
     /* Update the currentID. */
@@ -4785,10 +4854,10 @@ gckOS_DestroyUserSignal(
     signal = Os->signal.table[SignalID];
 
     if (signal == gcvNULL) {
-        gcmkLOG_WARNING_ARGS("Error -> signal is NULL");
+        gcmkLOG_WARNING_ARGS("Error -> signal is gcvNULL");
         gcmkTRACE_ZONE(gcvLEVEL_ERROR,
                        gcvZONE_OS,
-                       "gckOS_DestroyUserSignal: signal is NULL."
+                       "gckOS_DestroyUserSignal: signal is gcvNULL."
                       );
 
         gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
@@ -4869,6 +4938,8 @@ gckOS_WaitUserSignal(
     gceSTATUS status;
     gcsSIGNAL_PTR signal;
     gctBOOL acquired = gcvFALSE;
+    gctUINT thread;
+    gctUINT count = 1;
 
     gcmkHEADER_ARG("Os=0x%x SignalID=%d Wait=%u", Os, SignalID, Wait);
 
@@ -4897,14 +4968,16 @@ gckOS_WaitUserSignal(
     acquired = gcvFALSE;
 
     if (signal == gcvNULL) {
-        gcmkLOG_WARNING_ARGS("Signal is NULL");
+        gcmkLOG_WARNING_ARGS("Signal is gcvNULL");
         gcmkTRACE_ZONE(gcvLEVEL_ERROR,
                        gcvZONE_OS,
-                       "gckOS_WaitSignal: signal is NULL."
+                       "gckOS_WaitSignal: signal is gcvNULL."
                       );
 
         gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
     }
+
+    gckOS_GetThreadID(&thread);
 
     if (signal->process != (gctHANDLE) current->tgid) {
         gcmkLOG_WARNING_ARGS("signal->process: %d NOT equal to current->tgid: %d",
@@ -4919,7 +4992,35 @@ gckOS_WaitUserSignal(
         gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
     }
 
-    status = gckOS_WaitSignal(Os, signal, Wait);
+    do {
+#define MAX_WAIT_PERIOD_MSEC    10000
+#define MAX_FORCE_RETURN_NPER   5
+
+        /* Split gcvINFINITE into slices, each slice is MAX_WAIT_PERIOD_MSEC millisecondes */
+        status = gckOS_WaitSignal(Os, signal, Wait == gcvINFINITE? MAX_WAIT_PERIOD_MSEC: Wait);
+
+        if (status == gcvSTATUS_TIMEOUT && Wait == gcvINFINITE) {
+            gcmkPRINT("%s : %d\t<pid=%4d> [t=%d] SignalID: %4d, ProcessID: %4d, Type: %2x, index: %2d",
+                      __FUNCTION__,
+                      __LINE__,
+                      thread,
+                      count,
+                      SignalID + 1,
+                      signal->process,
+                      signal->signalType & 0x0000FFFF,
+                      (signal->signalType & 0xFFFF0000) >> gcmSIGNAL_OFFSET
+                     );
+        }
+
+        /* Force waitUserSignal to return after MAX_FORCE_RETURN_NPER times trying. */
+        if (count++ >= MAX_FORCE_RETURN_NPER) {
+            gcmkPRINT("%s : %d\t<pid=%d> Warning: force waitUserSignal to return.",
+                      __FUNCTION__, __LINE__, thread);
+
+            status = gcvSTATUS_OK;
+            break;
+        }
+    } while(status == gcvSTATUS_TIMEOUT && Wait == gcvINFINITE);
 
     /* Return the status. */
     gcmkFOOTER();
@@ -4997,10 +5098,10 @@ gckOS_SignalUserSignal(
     acquired = gcvFALSE;
 
     if (signal == gcvNULL) {
-        gcmkLOG_WARNING_ARGS("Error -> signal is NULL");
+        gcmkLOG_WARNING_ARGS("Error -> signal is gcvNULL");
         gcmkTRACE_ZONE(gcvLEVEL_ERROR,
                        gcvZONE_OS,
-                       "gckOS_WaitSignal: signal is NULL."
+                       "gckOS_WaitSignal: signal is gcvNULL."
                       );
 
         gcmkONERROR(gcvSTATUS_INVALID_REQUEST);
@@ -5197,7 +5298,7 @@ gckOS_MapUserMemory(
                                 1,
                                 0,
                                 pages,
-                                NULL
+                                gcvNULL
                                );
         up_read(&current->mm->mmap_sem);
 
@@ -5328,6 +5429,9 @@ gckOS_MapUserMemory(
                        status
                       );
 
+        *Address    = 0;
+        *Info       = gcvNULL;
+
         /* Release page array. */
         if (result > 0 && pages != gcvNULL) {
             gcmkTRACE_ZONE(gcvLEVEL_ERROR,
@@ -5366,7 +5470,6 @@ gckOS_MapUserMemory(
 
             /* Free the page info struct. */
             kfree(info);
-            *Info = gcvNULL;
         }
     }
 
@@ -5511,9 +5614,12 @@ gckOS_UnmapUserMemory(
         /* Free the page array. */
         if (info->pages != gcvNULL) {
             kfree(info->pages);
+            info->pages = gcvNULL;
         }
 
         kfree(info);
+
+        info = gcvNULL;
     }
 
     MEMORY_MAP_UNLOCK(Os);
@@ -5584,31 +5690,44 @@ gckOS_ResumeInterrupt(
 gceSTATUS
 gckOS_ClockOff(
     IN gckOS Os,
+    IN gctBOOL disableClk,
     IN gctBOOL disablePwr
 )
 {
-    struct clk * clk = NULL;
 
 #if SEPARATE_CLOCK_AND_POWER
     if(disablePwr) {
         gc_pwr(0);
+        /* gcmkPRINT("[galcore]: pwr disable\n"); */
     }
 #endif
 
-    clk = clk_get(NULL, "GCCLK");
-    CLOCK_VERIFY(clk);
-    clk_disable(clk);
+    if(disableClk) {
+        static gctUINT count = 0;
+#if MRVL_CONFIG_AXICLK_CONTROL
+        static struct clk * clkAXI = gcvNULL;
+#endif
+        static struct clk * clkGC = gcvNULL;
+
+        if(count == 0) {
+            clkGC = clk_get(gcvNULL, "GCCLK");
+            CLOCK_VERIFY(clkGC);
+        }
+        clk_disable(clkGC);
+
+        if(Os && Os->device) {
+            Os->device->clkEnabled = gcvFALSE;
+        }
 
 #if MRVL_CONFIG_AXICLK_CONTROL
-    /* decrease AXICLK count in kernel */
-    clk = NULL;
-    clk = clk_get(NULL, "AXICLK");
-    CLOCK_VERIFY(clk);
-    clk_disable(clk);
+        if(count == 0) {
+            clkAXI = clk_get(gcvNULL, "AXICLK");
+            CLOCK_VERIFY(clkAXI);
+        }
+        /* decrease AXICLK count in kernel */
+        clk_disable(clkAXI);
 #endif
-
-    if(Os) {
-        Os->clkEnabled = gcvFALSE;
+        count++;
     }
 
     return gcvSTATUS_OK;
@@ -5617,45 +5736,58 @@ gckOS_ClockOff(
 gceSTATUS
 gckOS_ClockOn(
     IN gckOS Os,
+    IN gctBOOL enableClk,
     IN gctBOOL enablePwr,
     IN gctUINT64 Frequency
 )
 {
-    struct clk * clk = NULL;
+    if(enableClk) {
+        static gctUINT count = 0;
+#if MRVL_CONFIG_AXICLK_CONTROL
+        static struct clk * clkAXI = gcvNULL;
+#endif
+        static struct clk * clkGC = gcvNULL;
 
 #if MRVL_CONFIG_AXICLK_CONTROL
-    /* increase AXICLK count in kernel */
-    clk = clk_get(NULL, "AXICLK");
-    CLOCK_VERIFY(clk);
-    clk_enable(clk);
-    clk = NULL;
-#endif
-
-    clk = clk_get(NULL, "GCCLK");
-    CLOCK_VERIFY(clk);
-
-    if(Frequency != 0) {
-        /* APMU_GC_156M, APMU_GC_624M, APMU_GC_PLL2, APMU_GC_PLL2_DIV2 currently */
-        gcmkPRINT("\n[galcore] clk input = %dM Hz; running on %dM Hz\n",(int)Frequency, (int)Frequency/2);
-        if (clk_set_rate(clk, Frequency*1000*1000)) {
-            gcmkLOG_ERROR_ARGS("Set gpu core clock rate error.");
-            gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                           "[galcore] Can't set core clock.");
-            return -EAGAIN;
+        if(count == 0) {
+            clkAXI = clk_get(gcvNULL, "AXICLK");
+            CLOCK_VERIFY(clkAXI);
         }
-    }
+        /* increase AXICLK count in kernel */
+        clk_enable(clkAXI);
+#endif
+        if(count == 0) {
+            clkGC = clk_get(gcvNULL, "GCCLK");
+            CLOCK_VERIFY(clkGC);
+        }
 
-    clk_enable(clk);
+        if(Frequency != 0) {
+            /* APMU_GC_156M, APMU_GC_624M, APMU_GC_PLL2, APMU_GC_PLL2_DIV2 currently */
+            gcmkPRINT("\n[galcore] clk input = %dM Hz; running on %dM Hz\n",(int)Frequency, (int)Frequency/2);
+            if (clk_set_rate(clkGC, Frequency*1000*1000)) {
+                gcmkLOG_ERROR_ARGS("Set gpu core clock rate error.");
+                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                               "[galcore] Can't set core clock.");
+                return -EAGAIN;
+            }
+        }
+
+        clk_enable(clkGC);
+
+        if(Os && Os->device) {
+            Os->device->clkEnabled = gcvTRUE;
+        }
+        /* gcmkPRINT("[galcore]: clk enable\n"); */
+
+        count++;
+    }
 
 #if SEPARATE_CLOCK_AND_POWER
     if(enablePwr) {
         gc_pwr(1);
+        /* gcmkPRINT("[galcore]: pwr enable\n"); */
     }
 #endif
-
-    if(Os) {
-        Os->clkEnabled = gcvTRUE;
-    }
 
     return gcvSTATUS_OK;
 }
@@ -5665,84 +5797,7 @@ gckOS_PowerOff(
     IN gckOS Os
 )
 {
-    gceSTATUS status;
-    gctBOOL acquired = gcvFALSE;
-    static gctUINT32 count = 0;
-    gctUINT32 start = 0;
-    gctUINT32 end = 0;
-    static gctUINT32 totalcost = 0;
-    gckHARDWARE hardware = Os->device->kernel->hardware;
-    gceCHIPPOWERSTATE powerState = gcvPOWER_OFF;
-    gctBOOL disablePower = gcvTRUE;
-    gctUINT32 countRetry = 0;
-
-    gcmkHEADER_ARG("Os=0x%x", Os);
-
-    /* Verify the arguments. */
-    gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-
-    gcmkONERROR(gckOS_AcquireRecMutex(Os, hardware->recMutexPower, gcvINFINITE));
-    acquired = gcvTRUE;
-
-    if(Os->device->clkOffOnly) {
-        powerState = gcvPOWER_SUSPEND;
-        disablePower = gcvFALSE;
-    }
-
-    if( (hardware->chipPowerState == gcvPOWER_ON)
-        || (hardware->chipPowerState == gcvPOWER_IDLE) ) {
-        if(Os->device->powerDebug) {
-            start = gckOS_GetTicks();
-        }
-
-        while((status = gckHARDWARE_SetPowerManagementState(hardware, powerState)) != gcvSTATUS_OK) {
-            countRetry++;
-            if(countRetry > 3) {
-                countRetry = 0;
-                gcmkPRINT("%s, GC is not correctly powered off, abort..\n",__func__);
-                break;
-            }
-
-            if(Os->device->powerDebug) {
-                gcmkPRINT("%s, GC is not correctly powered off, retry..\n",__func__);
-            }
-        }
-
-        BSP_IDLE_PROFILE_CALC_BUSY_TIME;
-
-        if(gcmIS_SUCCESS(status)) {
-            gckOS_SuspendInterrupt(Os);
-            gckOS_ClockOff(Os, disablePower);
-            gckOS_UnSetConstraint(Os, gcvTRUE, disablePower);
-
-            if(Os->device->powerDebug) {
-                end = gckOS_GetTicks();
-
-                gcmkPRINT(">>>>>>[%s]@%d,count=%d,cost=%d\n",__func__, __LINE__,++count,end-start);
-                totalcost += end-start;
-                if(count%20 == 0) {
-                    gcmkPRINT("count=%d,average cost=%d\n",count, totalcost/count);
-                }
-            }
-        }
-    }
-
-    gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
-
-    gcmkFOOTER_NO();
-
     return gcvSTATUS_OK;
-
-OnError:
-    gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
-    if (acquired) {
-        /* Release command queue mutex on error. */
-        gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
-    }
-
-    /* Return status. */
-    gcmkFOOTER();
-    return status;
 }
 
 gceSTATUS
@@ -5750,79 +5805,7 @@ gckOS_PowerOn(
     IN gckOS Os
 )
 {
-    gceSTATUS status;
-    gctBOOL acquired = gcvFALSE;
-    static gctUINT32 count = 0;
-    gctUINT32 start = 0;
-    gctUINT32 end = 0;
-    static gctUINT32 totalcost = 0;
-    gckHARDWARE hardware = Os->device->kernel->hardware;
-    gctBOOL enablePower = gcvTRUE;
-
-    gcmkHEADER_ARG("Os=0x%x", Os);
-
-    /* Verify the arguments. */
-    gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
-
-    gcmkONERROR(gckOS_AcquireRecMutex(Os, hardware->recMutexPower, gcvINFINITE));
-    acquired = gcvTRUE;
-
-    if(Os->device->clkOffOnly) {
-        enablePower = gcvFALSE;
-    }
-
-    Os->device->needPowerOff = gcvFALSE;
-
-    if( (hardware->chipPowerState == gcvPOWER_SUSPEND)
-        || (hardware->chipPowerState == gcvPOWER_OFF) ) {
-        if(Os->device->powerDebug) {
-            start = gckOS_GetTicks();
-        }
-
-        gckOS_SetConstraint(Os, gcvTRUE, enablePower);
-
-        gckOS_ClockOn(Os, enablePower, 0);
-        gckOS_ResumeInterrupt(Os);
-
-        BSP_IDLE_PROFILE_CALC_IDLE_TIME;
-
-        while((status = gckHARDWARE_SetPowerManagementState(hardware, gcvPOWER_ON)) != gcvSTATUS_OK) {
-            if(Os->device->powerDebug) {
-                gcmkPRINT("%s, GC is not correctly initialized, retry..\n",__func__);
-            }
-
-            gckOS_SuspendInterrupt(Os);
-            gckOS_ClockOff(Os, enablePower);
-
-            gckOS_ClockOn(Os, enablePower, 0);
-            gckOS_ResumeInterrupt(Os);
-        }
-
-        if(Os->device->powerDebug) {
-            end = gckOS_GetTicks();
-            gcmkPRINT("<<<<<<[%s]@%d,count=%d,cost=%d\n",__func__, __LINE__,++count,end-start);
-            totalcost += end-start;
-            if(count%20 == 0) {
-                gcmkPRINT("count=%d,average cost=%d\n",count, totalcost/count);
-            }
-        }
-    }
-
-    gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
-
-    gcmkFOOTER_NO();
     return gcvSTATUS_OK;
-
-OnError:
-    gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
-    if (acquired) {
-        /* Release command queue mutex on error. */
-        gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
-    }
-
-    /* Return status. */
-    gcmkFOOTER();
-    return status;
 }
 
 gceSTATUS
@@ -5832,16 +5815,9 @@ gckOS_PowerOffWhenIdle(
 )
 {
     gceSTATUS status;
-    gctBOOL acquired = gcvFALSE;
-    static gctUINT32 count = 0;
     static gctUINT32 countDelay = 0;
-    gctUINT32 start = 0;
-    gctUINT32 end = 0;
-    static gctUINT32 totalcost = 0;
     gckHARDWARE hardware = Os->device->kernel->hardware;
     gctUINT32 idleTime, timeSlice, tailTimeSlice, tailIdleTime;
-    gceCHIPPOWERSTATE powerState = gcvPOWER_OFF;
-    gctBOOL disablePower = gcvTRUE;
 
     gcmkHEADER_ARG("Os=0x%x", Os);
 
@@ -5854,14 +5830,6 @@ gckOS_PowerOffWhenIdle(
     /* before the first time profiling, delay to make sure the profiling data is valid */
     if(countDelay++ == 0)
         gckOS_Delay(Os, timeSlice);
-
-    gcmkONERROR(gckOS_AcquireRecMutex(Os, hardware->recMutexPower, gcvINFINITE));
-    acquired = gcvTRUE;
-
-    if(Os->device->clkOffOnly) {
-        powerState = gcvPOWER_SUSPEND;
-        disablePower = gcvFALSE;
-    }
 
     if(needProfile) {
         gcmkONERROR(gckOS_IdleProfile(Os, &timeSlice,
@@ -5887,47 +5855,17 @@ gckOS_PowerOffWhenIdle(
     }
 
     if(Os->device->needPowerOff
-       && (Os->device->currentPMode != gcvPM_NORMAL)
-       && ((hardware->chipPowerState == gcvPOWER_ON)
-           || (hardware->chipPowerState == gcvPOWER_IDLE)) ) {
-        if(Os->device->powerDebug) {
-            start = gckOS_GetTicks();
-        }
-
-        gcmkONERROR(gckHARDWARE_SetPowerManagementState(hardware, powerState));
+       && (Os->device->currentPMode != gcvPM_NORMAL)) {
+        gcmkONERROR(gckHARDWARE_SetPowerManagementState(hardware, gcvPOWER_OFF));
 
         BSP_IDLE_PROFILE_CALC_IDLE_TIME;
-
-        if(gcmIS_SUCCESS(status)) {
-            gckOS_SuspendInterrupt(Os);
-            gckOS_ClockOff(Os, disablePower);
-            gckOS_UnSetConstraint(Os, gcvTRUE, disablePower);
-
-            if(Os->device->powerDebug) {
-                end = gckOS_GetTicks();
-
-                gcmkPRINT("--->pid=%d\tname=%s.\n", current->pid, current->comm);
-                gcmkPRINT(">>>>>>[%s]@%d,count=%d,cost=%d\n",__func__, __LINE__,++count,end-start);
-                totalcost += end-start;
-                if(count%20 == 0) {
-                    gcmkPRINT("count=%d,average cost=%d\n",count, totalcost/count);
-                }
-            }
-        }
     }
-
-    gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
 
     gcmkFOOTER_NO();
 
     return gcvSTATUS_OK;
 
 OnError:
-    gcmkLOG_ERROR_ARGS("status=%d, acquired=%d", status, acquired);
-    if (acquired) {
-        /* Release command queue mutex on error. */
-        gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Os, hardware->recMutexPower));
-    }
 
     /* Return status. */
     gcmkFOOTER();
@@ -5950,8 +5888,6 @@ gckOS_Reset(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
 
-    gcmkPRINT("WARNING: GC silent reset\n");
-
     if(Os->device->powerDebug) {
         gcmkPRINT("[galcore] %s, need to reset, chipPowerState=%d\n", __func__, hardware->chipPowerState);
     }
@@ -5972,9 +5908,9 @@ gckOS_Reset(
     }
 
     gcmkONERROR(gckOS_SuspendInterrupt(Os));
-    gcmkONERROR(gckOS_ClockOff(Os, gcvTRUE));
+    gcmkONERROR(gckOS_ClockOff(Os, gcvTRUE, gcvTRUE));
 
-    gcmkONERROR(gckOS_ClockOn(Os, gcvTRUE, 0));
+    gcmkONERROR(gckOS_ClockOn(Os, gcvTRUE, gcvTRUE, 0));
     gcmkONERROR(gckOS_ResumeInterrupt(Os));
 
     /* Initialize hardware. */
@@ -6048,18 +5984,19 @@ gckOS_SetConstraint(
         dvfm_disable_op_name("D1", Os->device->dvfm_dev_index);
         dvfm_disable_op_name("D2", Os->device->dvfm_dev_index);
         /* Disable CG */
-        if(cpu_is_pxa935() || cpu_is_pxa950() || cpu_is_pxa955())
+        if(cpu_is_pxa95x()) {
             dvfm_disable_op_name("CG", Os->device->dvfm_dev_index);
+        }
     }
 
     if(enableDVFM) {
 
         /* Disable OP1 - OP7  on PV2 evb */
         dvfm_disable_op_name("156M", Os->device->dvfm_dev_index);
-        dvfm_disable_op_name("208M", Os->device->dvfm_dev_index);
+        /* dvfm_disable_op_name("208M", Os->device->dvfm_dev_index); */
         dvfm_disable_op_name("156M_HF", Os->device->dvfm_dev_index);
-        dvfm_disable_op_name("208M_HF", Os->device->dvfm_dev_index);
-        dvfm_disable_op_name("416M", Os->device->dvfm_dev_index);
+        /* dvfm_disable_op_name("208M_HF", Os->device->dvfm_dev_index); */
+        /* dvfm_disable_op_name("416M", Os->device->dvfm_dev_index); */
         /* dvfm_disable_op_name("624M", Os->device->dvfm_dev_index); */
         /* dvfm_disable_op_name("832M", Os->device->dvfm_dev_index); */
         /* dvfm_disable(Os->device->dvfm_dev_index); */
@@ -6109,18 +6046,19 @@ gckOS_UnSetConstraint(
         dvfm_enable_op_name("D1", Os->device->dvfm_dev_index);
         dvfm_enable_op_name("D2", Os->device->dvfm_dev_index);
         /* Enable CG */
-        if(cpu_is_pxa935() || cpu_is_pxa950() || cpu_is_pxa955())
+        if(cpu_is_pxa95x()) {
             dvfm_enable_op_name("CG", Os->device->dvfm_dev_index);
+        }
     }
 
     if(enableDVFM) {
 
         /* Enable OP1 - OP7 on PV2 evb */
         dvfm_enable_op_name("156M", Os->device->dvfm_dev_index);
-        dvfm_enable_op_name("208M", Os->device->dvfm_dev_index);
+        /* dvfm_enable_op_name("208M", Os->device->dvfm_dev_index); */
         dvfm_enable_op_name("156M_HF", Os->device->dvfm_dev_index);
-        dvfm_enable_op_name("208M_HF", Os->device->dvfm_dev_index);
-        dvfm_enable_op_name("416M", Os->device->dvfm_dev_index);
+        /* dvfm_enable_op_name("208M_HF", Os->device->dvfm_dev_index); */
+        /* dvfm_enable_op_name("416M", Os->device->dvfm_dev_index); */
         /* dvfm_enable_op_name("624M", Os->device->dvfm_dev_index); */
         /* dvfm_enable_op_name("832M", Os->device->dvfm_dev_index); */
         /* dvfm_enable(Os->device->dvfm_dev_index); */
@@ -6177,6 +6115,10 @@ gckOS_NotifyIdle(
     if(Idle) {
         /* GC changes from run to idle, start profiling */
         BSP_IDLE_PROFILE_CALC_BUSY_TIME;
+
+#if MRVL_PLATFORM_MG1
+        gckHARDWARE_SetPowerManagementState(Os->device->kernel->hardware, gcvPOWER_SUSPEND);
+#else
 #if MRVL_ENABLE_FREQ_SCALING
         /* frequence change to 1/64 */
         gcmkVERIFY_OK(gckOS_WriteRegister(Os,0x00000,0x204));
@@ -6187,7 +6129,10 @@ gckOS_NotifyIdle(
                               Os->device->enableDVFM,
                               Os->device->enableLowPowerMode);
 #endif
+#endif
     } else {
+#if MRVL_PLATFORM_MG1
+#else
 #if MRVL_ENABLE_FREQ_SCALING
         /* Write the clock control register. */
         gcmkVERIFY_OK(gckOS_WriteRegister(Os, 0x00000, 0x300));
@@ -6197,6 +6142,7 @@ gckOS_NotifyIdle(
         gckOS_SetConstraint(Os,
                             Os->device->enableDVFM,
                             Os->device->enableLowPowerMode);
+#endif
 #endif
         /* GC changes from idle to run, end profiling */
         BSP_IDLE_PROFILE_CALC_IDLE_TIME;
@@ -6373,8 +6319,8 @@ gckOS_MemCopy(
     IN gctSIZE_T Bytes
 )
 {
-    gcmkVERIFY_ARGUMENT(Destination != NULL);
-    gcmkVERIFY_ARGUMENT(Source != NULL);
+    gcmkVERIFY_ARGUMENT(Destination != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Source != gcvNULL);
     gcmkVERIFY_ARGUMENT(Bytes > 0);
 
     memcpy(Destination, Source, Bytes);
@@ -6443,6 +6389,8 @@ DestoryMemoryRecord(
     MEMORY_UNLOCK(Os);
 
     kfree(Mr);
+
+    Mr = gcvNULL;
 }
 
 MEMORY_RECORD_PTR
@@ -6515,6 +6463,8 @@ FreeAllMemoryRecord(
         gckVIDMEM_Free(mr->node);
 
         kfree(mr);
+
+        mr = gcvNULL;
 
         MEMORY_LOCK(Os);
     }

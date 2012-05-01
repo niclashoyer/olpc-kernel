@@ -248,7 +248,6 @@ extern "C" {
         gcvSHADER_USE_GL_POSITION			= 0x10,
         gcvSHADER_USE_GL_FACE				= 0x20,
         gcvSHADER_USE_GL_POINT_COORD		= 0x40,
-        gcvSHADER_GAMEPATCH_DEQP            = 0x80,
     }
     gceSHADER_FLAGS;
 
@@ -1259,6 +1258,34 @@ extern "C" {
         OUT gctSIZE_T * ArrayLength
     );
 
+    /*******************************************************************************
+    **	gcATTRIBUTE_GetOrgType
+    **
+    **	Get the original type and array length of a gcATTRIBUTE object.
+    **
+    **	INPUT:
+    **
+    **		gcATTRIBUTE Attribute
+    **			Pointer to a gcATTRIBUTE object.
+    **
+    **	OUTPUT:
+    **
+    **		gcSHADER_TYPE * OrgType
+    **			Pointer to a variable receiving the type of the attribute.  'Type'
+    **			can be gcvNULL, in which case no type will be returned.
+    **
+    **		gctSIZE_T * ArrayLength
+    **			Pointer to a variable receiving the length of the array if the
+    **			attribute was declared as an array.  If the attribute was not
+    **			declared as an array, the array length will be 1.  'ArrayLength' can
+    **			be gcvNULL, in which case no array length will be returned.
+    */
+    gceSTATUS
+    gcATTRIBUTE_GetOrgType(
+        IN gcATTRIBUTE Attribute,
+        OUT gcSHADER_TYPE * OrgType,
+        OUT gctSIZE_T * ArrayLength
+    );
     /*******************************************************************************
     **                            gcATTRIBUTE_GetName
     ********************************************************************************

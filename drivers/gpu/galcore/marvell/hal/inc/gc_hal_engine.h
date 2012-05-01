@@ -1005,28 +1005,6 @@ extern "C" {
 
     /* Set the fragment processor configuration. */
     gceSTATUS
-    gco3D_SetWClipEnable(
-        IN gco3D Engine,
-        IN gctBOOL Enable
-    );
-
-    gceSTATUS
-    gco3D_SetWPlaneLimitF(
-        IN gco3D Engine,
-        IN gctFLOAT Value
-    );
-
-    gceSTATUS
-    gco3D_SetWPlaneLimitX(
-        IN gco3D Engine,
-        IN gctFIXED_POINT Value
-    );
-
-    /*----------------------------------------------------------------------------*/
-    /*-------------------------- gco3D Fragment Processor ------------------------*/
-
-    /* Set the fragment processor configuration. */
-    gceSTATUS
     gco3D_SetFragmentConfiguration(
         IN gco3D Engine,
         IN gctBOOL ColorFromStream,

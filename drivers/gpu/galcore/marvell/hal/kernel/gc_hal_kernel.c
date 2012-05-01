@@ -155,18 +155,22 @@ OnError:
     if (kernel != gcvNULL) {
         if (kernel->event != gcvNULL) {
             gcmkVERIFY_OK(gckEVENT_Destroy(kernel->event));
+            kernel->event = gcvNULL;
         }
 
         if (kernel->command != gcvNULL) {
             gcmkVERIFY_OK(gckCOMMAND_Destroy(kernel->command));
+            kernel->command = gcvNULL;
         }
 
         if (kernel->hardware != gcvNULL) {
             gcmkVERIFY_OK(gckHARDWARE_Destroy(kernel->hardware));
+            kernel->hardware = gcvNULL;
         }
 
         if (kernel->atomClients != gcvNULL) {
             gcmkVERIFY_OK(gckOS_AtomDestroy(Os, kernel->atomClients));
+            kernel->atomClients = gcvNULL;
         }
 
         kernel->version = _GC_VERSION_STRING_;
@@ -174,8 +178,10 @@ OnError:
 #if MRVL_LOW_POWER_MODE_DEBUG
         gcmkVERIFY_OK(
             gckOS_Free(Os, kernel->kernelMSG));
+        kernel->kernelMSG = gcvNULL;
 #endif
         gcmkVERIFY_OK(gckOS_Free(Os, kernel));
+        kernel = gcvNULL;
     }
 
     /* Return the error. */
@@ -211,30 +217,45 @@ gckKERNEL_Destroy(
 
 
     /* Destroy the gckMMU object. */
-    gcmkVERIFY_OK(gckMMU_Destroy(Kernel->mmu));
+    if(Kernel->mmu != gcvNULL) {
+        gcmkVERIFY_OK(gckMMU_Destroy(Kernel->mmu));
+        Kernel->mmu = gcvNULL;
+    }
 
     /* Destroy the gckEVENT object. */
-    gcmkVERIFY_OK(gckEVENT_Destroy(Kernel->event));
+    if(Kernel->event != gcvNULL) {
+        gcmkVERIFY_OK(gckEVENT_Destroy(Kernel->event));
+        Kernel->event = gcvNULL;
+    }
 
     /* Destroy the gckCOMMNAND object. */
-    gcmkVERIFY_OK(gckCOMMAND_Destroy(Kernel->command));
+    if(Kernel->command != gcvNULL) {
+        gcmkVERIFY_OK(gckCOMMAND_Destroy(Kernel->command));
+        Kernel->command = gcvNULL;
+    }
 
     /* Destroy the gckHARDWARE object. */
-    gcmkVERIFY_OK(gckHARDWARE_Destroy(Kernel->hardware));
+    if(Kernel->hardware != gcvNULL) {
+        gcmkVERIFY_OK(gckHARDWARE_Destroy(Kernel->hardware));
+        Kernel->hardware = gcvNULL;
+    }
 
     /* Detsroy the client atom. */
-    gcmkVERIFY_OK(gckOS_AtomDestroy(Kernel->os, Kernel->atomClients));
-
+    if(Kernel->atomClients != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_AtomDestroy(Kernel->os, Kernel->atomClients));
+        Kernel->atomClients = gcvNULL;
+    }
     /* Mark the gckKERNEL object as unknown. */
     Kernel->object.type = gcvOBJ_UNKNOWN;
 
 #if MRVL_LOW_POWER_MODE_DEBUG
     gcmkVERIFY_OK(
         gckOS_Free(Kernel->os, Kernel->kernelMSG));
+    Kernel->kernelMSG = gcvNULL;
 #endif
     /* Free the gckKERNEL object. */
     gcmkVERIFY_OK(gckOS_Free(Kernel->os, Kernel));
-
+    Kernel = gcvNULL;
     /* Success. */
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
@@ -348,7 +369,6 @@ _AllocateMemory(
             }
         }
 
-#if 0
         if (pool == gcvPOOL_LOCAL_INTERNAL) {
             /* Advance to external memory. */
             pool = gcvPOOL_LOCAL_EXTERNAL;
@@ -358,22 +378,9 @@ _AllocateMemory(
         } else if (pool == gcvPOOL_SYSTEM) {
             /* Advance to contiguous memory. */
             pool = gcvPOOL_CONTIGUOUS;
-        }
-#else
-        if (pool == gcvPOOL_LOCAL_INTERNAL) {
-            /* Advance to system memory . */
-            pool = gcvPOOL_SYSTEM;
-        } else if (pool == gcvPOOL_SYSTEM) {
-            /* Advance to external system memory. */
-            pool = gcvPOOL_LOCAL_EXTERNAL;
-        } else if (pool == gcvPOOL_LOCAL_EXTERNAL) {
-            /* Advance to contiguous memory. */
-            pool = gcvPOOL_CONTIGUOUS;
-        }
-#endif
-        else if ((pool == gcvPOOL_CONTIGUOUS)
-                 &&  (Type != gcvSURF_TILE_STATUS)
-                ) {
+        } else if ((pool == gcvPOOL_CONTIGUOUS)
+                   &&  (Type != gcvSURF_TILE_STATUS)
+                  ) {
             static int count= 1;
             /* Advance to virtual memory. */
             if (count == 1) {
@@ -687,7 +694,6 @@ gckKERNEL_Dispatch(
                 gcmkONERROR(
                     gckKERNEL_MapVideoMemory(Kernel,
                                              FromUser,
-                                             node->VidMem.pool,
                                              Interface->u.LockVideoMemory.address,
                                              Interface->pid,
                                              node->VidMem.bytes,
@@ -698,7 +704,6 @@ gckKERNEL_Dispatch(
             gcmkONERROR(
                 gckKERNEL_MapVideoMemory(Kernel,
                                          FromUser,
-                                         node->VidMem.pool,
                                          Interface->u.LockVideoMemory.address,
                                          &Interface->u.LockVideoMemory.memory));
 #endif
@@ -791,6 +796,7 @@ gckKERNEL_Dispatch(
             gcmkONERROR(
                 gckOS_CreateUserSignal(Kernel->os,
                                        Interface->u.UserSignal.manualReset,
+                                       Interface->u.UserSignal.signalType,
                                        &Interface->u.UserSignal.id));
             break;
 
@@ -969,14 +975,6 @@ gckKERNEL_Dispatch(
         }
         break;
 
-    case gcvHAL_GC_OFF:
-        status = gckOS_PowerOff(Kernel->os);
-        break;
-
-    case gcvHAL_GC_ON:
-        status = gckOS_PowerOn(Kernel->os);
-        break;
-
     default:
         /* Invalid command. */
         gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
@@ -1021,7 +1019,7 @@ gckKERNEL_AttachProcess(
             gckOS_AtomIncrement(Kernel->os, Kernel->atomClients, &old));
 
         if (old == 0) {
-            gcmkONERROR(gckOS_PowerOn(Kernel->os));
+            /* gcmkONERROR(gckHARDWARE_SetPowerManagementState(Kernel->hardware, gcvPOWER_ON)); */
         }
     }
 
@@ -1031,7 +1029,7 @@ gckKERNEL_AttachProcess(
             gckOS_AtomDecrement(Kernel->os, Kernel->atomClients, &old));
 
         if (old == 1) {
-            gcmkONERROR(gckOS_PowerOff(Kernel->os));
+            gcmkONERROR(gckHARDWARE_SetPowerManagementState(Kernel->hardware, gcvPOWER_OFF));
 
             /* Flush the debug cache. */
             gcmkPRINT("$$FLUSH$$");

@@ -272,18 +272,22 @@ OnError:
     if (event != gcvNULL) {
         if (event->atomEventRef != gcvNULL) {
             gcmkVERIFY_OK(gckOS_AtomDestroy(os, event->atomEventRef));
+            event->atomEventRef = gcvNULL;
         }
 
         if (event->mutexQueue != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, event->mutexQueue));
+            event->mutexQueue = gcvNULL;
         }
 
         if (event->freeMutex != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, event->freeMutex));
+            event->freeMutex = gcvNULL;
         }
 
         if (event->listMutex != gcvNULL) {
             gcmkVERIFY_OK(gckOS_DeleteMutex(os, event->listMutex));
+            event->listMutex = gcvNULL;
         }
 
         while (event->freeList != gcvNULL) {
@@ -292,8 +296,10 @@ OnError:
 
             gcmkVERIFY_OK(gckOS_Free(os, record));
         }
+        event->freeList = gcvNULL;
 
         gcmkVERIFY_OK(gckOS_Free(os, event));
+        event = gcvNULL;
     }
 
     /* Return the status. */
@@ -329,10 +335,16 @@ gckEVENT_Destroy(
     gcmkVERIFY_OBJECT(Event, gcvOBJ_EVENT);
 
     /* Detsroy the event counts atom. */
-    gcmkVERIFY_OK(gckOS_AtomDestroy(Event->os, Event->atomEventRef));
+    if (Event->atomEventRef != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_AtomDestroy(Event->os, Event->atomEventRef));
+        Event->atomEventRef = gcvNULL;
+    }
 
     /* Delete the queue mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->mutexQueue));
+    if (Event->mutexQueue != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->mutexQueue));
+        Event->mutexQueue = gcvNULL;
+    }
 
     /* Free all free events. */
     while (Event->freeList != gcvNULL) {
@@ -342,8 +354,14 @@ gckEVENT_Destroy(
         gcmkVERIFY_OK(gckOS_Free(Event->os, record));
     }
 
+    Event->freeList = gcvNULL;
+
+
     /* Delete the free mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->freeMutex));
+    if(Event->freeMutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->freeMutex));
+        Event->freeMutex = gcvNULL;
+    }
 
     /* Free all pending events. */
     while (Event->list.head != gcvNULL) {
@@ -356,14 +374,21 @@ gckEVENT_Destroy(
         gcmkVERIFY_OK(gckOS_Free(Event->os, record));
     }
 
+    Event->list.head =  gcvNULL;
+
     /* Delete the list mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->listMutex));
+    if(Event->listMutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Event->os, Event->listMutex));
+        Event->listMutex = gcvNULL;
+    }
 
     /* Mark the gckEVENT object as unknown. */
     Event->object.type = gcvOBJ_UNKNOWN;
 
     /* Free the gckEVENT object. */
     gcmkVERIFY_OK(gckOS_Free(Event->os, Event));
+
+    Event = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();

@@ -360,6 +360,7 @@ OnError:
     if (heap != gcvNULL) {
         /* Free the heap structure. */
         gcmkERR_RETURN(gckOS_FreeMemory(Os, heap));
+        heap = gcvNULL;
     }
 
     /* Return the status. */
@@ -409,10 +410,14 @@ gckHEAP_Destroy(
     }
 
     /* Free the mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Heap->os, Heap->mutex));
+    if(Heap->mutex != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_DeleteMutex(Heap->os, Heap->mutex));
+        Heap->mutex = gcvNULL;
+    }
 
     /* Free the heap structure. */
     gcmkONERROR(gckOS_FreeMemory(Heap->os, Heap));
+    Heap = gcvNULL;
 
     /* Success. */
 #if gcdDEBUG
@@ -697,6 +702,7 @@ OnError:
     if (memory != gcvNULL) {
         /* Free the heap memory. */
         gcmkERR_RETURN(gckOS_FreeMemory(Heap->os, memory));
+        memory =  gcvNULL;
     }
 
     /* Return the status. */

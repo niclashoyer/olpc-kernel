@@ -137,8 +137,8 @@ extern "C" {
 
     typedef enum _gceSURF_COLOR_TYPE {
         gcvSURF_COLOR_UNKNOWN,
-        gcvSURF_COLOR_LINEAR        = 0x01,
-        gcvSURF_COLOR_ALPHA_PRE     = 0x02,
+        gcvSURF_COLOR_LINEAR		= 0x01,
+        gcvSURF_COLOR_ALPHA_PRE		= 0x02,
     }
     gceSURF_COLOR_TYPE;
 
@@ -157,12 +157,12 @@ extern "C" {
         gcvSURF_UNKNOWN,
 
         /* Palettized formats. */
-        gcvSURF_INDEX1              = 100,
+        gcvSURF_INDEX1				= 100,
         gcvSURF_INDEX4,
         gcvSURF_INDEX8,
 
         /* RGB formats. */
-        gcvSURF_A2R2G2B2            = 200,
+        gcvSURF_A2R2G2B2			= 200,
         gcvSURF_R3G3B2,
         gcvSURF_A8R3G3B2,
         gcvSURF_X4R4G4B4,
@@ -189,7 +189,7 @@ extern "C" {
         gcvSURF_R4G4B4X4,
 
         /* BGR formats. */
-        gcvSURF_A4B4G4R4            = 300,
+        gcvSURF_A4B4G4R4			= 300,
         gcvSURF_A1B5G5R5,
         gcvSURF_B5G6R5,
         gcvSURF_B8G8R8,
@@ -208,7 +208,7 @@ extern "C" {
         gcvSURF_B5G5R5X1,
 
         /* Compressed formats. */
-        gcvSURF_DXT1                = 400,
+        gcvSURF_DXT1				= 400,
         gcvSURF_DXT2,
         gcvSURF_DXT3,
         gcvSURF_DXT4,
@@ -217,7 +217,7 @@ extern "C" {
         gcvSURF_ETC1,
 
         /* YUV formats. */
-        gcvSURF_YUY2                = 500,
+        gcvSURF_YUY2				= 500,
         gcvSURF_UYVY,
         gcvSURF_YV12,
         gcvSURF_I420,
@@ -229,13 +229,13 @@ extern "C" {
         gcvSURF_VYUY,
 
         /* Depth formats. */
-        gcvSURF_D16                 = 600,
+        gcvSURF_D16					= 600,
         gcvSURF_D24S8,
         gcvSURF_D32,
         gcvSURF_D24X8,
 
         /* Alpha formats. */
-        gcvSURF_A4                  = 700,
+        gcvSURF_A4					= 700,
         gcvSURF_A8,
         gcvSURF_A12,
         gcvSURF_A16,
@@ -243,7 +243,7 @@ extern "C" {
         gcvSURF_A1,
 
         /* Luminance formats. */
-        gcvSURF_L4                  = 800,
+        gcvSURF_L4					= 800,
         gcvSURF_L8,
         gcvSURF_L12,
         gcvSURF_L16,
@@ -251,7 +251,7 @@ extern "C" {
         gcvSURF_L1,
 
         /* Alpha/Luminance formats. */
-        gcvSURF_A4L4                = 900,
+        gcvSURF_A4L4				= 900,
         gcvSURF_A2L6,
         gcvSURF_A8L8,
         gcvSURF_A4L12,
@@ -259,7 +259,7 @@ extern "C" {
         gcvSURF_A16L16,
 
         /* Bump formats. */
-        gcvSURF_L6V5U5              = 1000,
+        gcvSURF_L6V5U5				= 1000,
         gcvSURF_V8U8,
         gcvSURF_X8L8V8U8,
         gcvSURF_Q8W8V8U8,
@@ -268,7 +268,7 @@ extern "C" {
         gcvSURF_Q16W16V16U16,
 
         /* Floating point formats. */
-        gcvSURF_R16F                = 1100,
+        gcvSURF_R16F				= 1100,
         gcvSURF_G16R16F,
         gcvSURF_A16B16G16R16F,
         gcvSURF_R32F,
@@ -278,7 +278,7 @@ extern "C" {
 #if 0
         /* FIXME: remove HDR support for now. */
         /* HDR formats. */
-        gcvSURF_HDR7E3              = 1200,
+        gcvSURF_HDR7E3				= 1200,
         gcvSURF_HDR6E4,
         gcvSURF_HDR5E5,
         gcvSURF_HDR6E5,
@@ -490,7 +490,7 @@ extern "C" {
 
     /* Endian hints. */
     typedef enum _gceENDIAN_HINT {
-        gcvENDIAN_NO_SWAP           = 0,
+        gcvENDIAN_NO_SWAP			= 0,
         gcvENDIAN_SWAP_WORD,
         gcvENDIAN_SWAP_DWORD
     }
@@ -516,31 +516,17 @@ extern "C" {
         gcvSAMPLER_MIPMAP_DIRTY,
         gcvSAMPLER_ALL_DIRTY
     }
-
-#define gcvSAMPLER_MIN_FILTER_MASK  0x7
-#define gcvSAMPLER_MIN_FILTER_SHIFT 0
-#define gcvSAMPLER_MAG_FILTER_MASK  0x38
-#define gcvSAMPLER_MAG_FILTER_SHIFT 3
-#define gcvSAMPLER_WRAPR_MASK   0x40
-#define gcvSAMPLER_WRAPR_SHIFT  6
-#define gcvSAMPLER_WRAPS_MASK   0x80
-#define gcvSAMPLER_WRAPS_SHIFT  7
-#define gcvSAMPLER_POW2_MASK    0x100
-#define gcvSAMPLER_POW2_SHIFT   8
-
-#define TEXTURE_POW2            0x22
-
     gceSAMPLERDIRTY;
     /******************************************************************************\
     ****************************** Object Declarations *****************************
     \******************************************************************************/
 
-    typedef struct _gcoCONTEXT *        gcoCONTEXT;
+    typedef struct _gcoCONTEXT *		gcoCONTEXT;
     typedef struct _gcoCTXBUF *			gcoCTXBUF;
-    typedef struct _gcoCMDBUF *         gcoCMDBUF;
-    typedef struct _gcoQUEUE *          gcoQUEUE;
-    typedef struct _gcsHAL_INTERFACE *  gcsHAL_INTERFACE_PTR;
-    typedef struct gcs2D_PROFILE *      gcs2D_PROFILE_PTR;
+    typedef struct _gcoCMDBUF *			gcoCMDBUF;
+    typedef struct _gcoQUEUE *			gcoQUEUE;
+    typedef struct _gcsHAL_INTERFACE *	gcsHAL_INTERFACE_PTR;
+    typedef struct gcs2D_PROFILE *  	gcs2D_PROFILE_PTR;
 
 #ifdef __cplusplus
 }

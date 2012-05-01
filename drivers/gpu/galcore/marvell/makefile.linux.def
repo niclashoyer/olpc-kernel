@@ -1,16 +1,16 @@
 ##############################################################################
-#  
+#
 #    Copyright (c) 2005 - 2010 by Vivante Corp.  All rights reserved.
-#  
+#
 #    The material in this file is confidential and contains trade secrets
 #    of Vivante Corporation. This is proprietary information owned by
-#    Vivante Corporation. No part of this work may be disclosed, 
-#    reproduced, copied, transmitted, or used in any way for any purpose, 
+#    Vivante Corporation. No part of this work may be disclosed,
+#    reproduced, copied, transmitted, or used in any way for any purpose,
 #    without the express written permission of Vivante Corporation.
-#  
+#
 ##############################################################################
-#  
-#  
+#
+#
 ##############################################################################
 
 
@@ -18,6 +18,7 @@
 # Common inlude file for Linux build.
 #
 
+USE_PLATFORM_DRIVER=1
 ################################################################
 # Arch.
 
@@ -49,26 +50,26 @@ endif
 ################################################################
 # Toolchain.
 
-ifeq ($(USE_ARMCC),1)
-	ARM_BASE		?=	/home/software/ARM
-	ARM_VERSION		?=	4.0/650
-	CROSS_COMPILE	?=	$(ARM_BASE)/RVCT/Programs/$(ARM_VERSION)/linux-pentium/arm
-	CFLAGS			+=	-I$(ARM_BASE)/RVCT/Data/$(ARM_VERSION)/include/unix
-	CC     := $(CROSS_COMPILE)cc
-	CXX    := $(CROSS_COMPILE)cc
-	AR     := $(CROSS_COMPILE)ar
-	AS     := $(CROSS_COMPILE)as
-	LD     := $(CROSS_COMPILE)link
-else
-	CROSS_COMPILE ?= arm-none-linux-gnueabi-
-	CC     := $(CROSS_COMPILE)gcc
-	CXX    := $(CROSS_COMPILE)g++
-	AR     := $(CROSS_COMPILE)ar
-	AS     := $(CROSS_COMPILE)as
-	LD     := $(CROSS_COMPILE)ld
-	RANLIB := $(CROSS_COMPILE)ranlib
-	STRIP  := $(CROSS_COMPILE)strip
-endif
+#ifeq ($(USE_ARMCC),1)
+#	ARM_BASE		?=	/home/software/ARM
+#	ARM_VERSION		?=	4.0/650
+#	CROSS_COMPILE	?=	$(ARM_BASE)/RVCT/Programs/$(ARM_VERSION)/linux-pentium/arm
+#	CFLAGS			+=	-I$(ARM_BASE)/RVCT/Data/$(ARM_VERSION)/include/unix
+#	CC     := $(CROSS_COMPILE)cc
+#	CXX    := $(CROSS_COMPILE)cc
+#	AR     := $(CROSS_COMPILE)ar
+#	AS     := $(CROSS_COMPILE)as
+#	LD     := $(CROSS_COMPILE)link
+#else
+#	CROSS_COMPILE ?= arm-none-linux-gnueabi-
+#	CC     := $(CROSS_COMPILE)gcc
+#	CXX    := $(CROSS_COMPILE)g++
+#	AR     := $(CROSS_COMPILE)ar
+#	AS     := $(CROSS_COMPILE)as
+#	LD     := $(CROSS_COMPILE)ld
+#	RANLIB := $(CROSS_COMPILE)ranlib
+#	STRIP  := $(CROSS_COMPILE)strip
+#endif
 
 ################################################################
 # Make command.
@@ -131,9 +132,9 @@ ifeq ($(ABI), 0)
 else
 	CFLAGS += -mabi=$(ABI)
 endif
-	
+
 ifneq ($(ENDIANNESS),)
-   	CFLAGS += $(ENDIANNESS)
+	CFLAGS += $(ENDIANNESS)
 	LFLAGS += $(ENDIANNESS)
 	PFLAGS += $(ENDIANNESS)
 endif
@@ -165,7 +166,7 @@ ifeq ($(ANDROID), 1)
 endif
 
 ifeq ($(QNX), 1)
-	CFLAGS += -D__QNXNTO__   
+	CFLAGS += -D__QNXNTO__
 else
 	ifneq ($(USE_ARMCC),1)
 		CFLAGS += -DLINUX
@@ -303,7 +304,7 @@ CONFORM_DIR     := $(AQROOT)/test/es11/conform
 else
 # old es11 conformce test was removed
 # $(AQROOT)/driver/openGL/es11/test/conform
-CONFORM_DIR	    := 
+CONFORM_DIR	    :=
 endif
 
 GLBES11_DIR     := $(AQROOT)/test/es11/GLBenchmark_ES1.1v2
@@ -336,7 +337,7 @@ VG11_UNIT_DIR   := $(AQROOT)/test/vg11/UnitTest
 VG11_EXTERN_DIR := $(AQROOT)/test/vg11/extern
 
 # third party resources
-DFB_DIR ?= $(TOOL_DIR)/dfb 
+DFB_DIR ?= $(TOOL_DIR)/dfb
 
 TEXTURE5_DIR    := $(ES2X_TEST_DIR)/texture5
 TEXTURE7_DIR    := $(ES2X_TEST_DIR)/texture7

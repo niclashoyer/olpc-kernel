@@ -283,12 +283,14 @@ OnError:
                                      mmu->pageTablePhysical,
                                      (gctPOINTER) mmu->pageTableLogical,
                                      mmu->pageTableSize));
+            mmu->pageTableLogical = gcvNULL;
         }
 
         if (mmu->pageTableMutex != gcvNULL) {
             /* Delete the mutex. */
             gcmkVERIFY_OK(
                 gckOS_DeleteMutex(os, mmu->pageTableMutex));
+            mmu->pageTableMutex = gcvNULL;
         }
 
 #ifdef __QNXNTO__
@@ -296,6 +298,7 @@ OnError:
             /* Delete the mutex. */
             gcmkVERIFY_OK(
                 gckOS_DeleteMutex(os, mmu->nodeMutex));
+            mmu->nodeMutex = gcvNULL;
         }
 #endif
 
@@ -304,6 +307,8 @@ OnError:
 
         /* Free the allocates memory. */
         gcmkVERIFY_OK(gckOS_Free(os, mmu));
+
+        mmu = gcvNULL;
     }
 
     /* Return the status. */
@@ -349,25 +354,38 @@ gckMMU_Destroy(
 #endif
 
     /* Free the page table. */
-    gcmkVERIFY_OK(
-        gckOS_FreeContiguous(Mmu->os,
-                             Mmu->pageTablePhysical,
-                             (gctPOINTER) Mmu->pageTableLogical,
-                             Mmu->pageTableSize));
+    if(Mmu->pageTableLogical != gcvNULL) {
+        gcmkVERIFY_OK(
+            gckOS_FreeContiguous(Mmu->os,
+                                 Mmu->pageTablePhysical,
+                                 (gctPOINTER) Mmu->pageTableLogical,
+                                 Mmu->pageTableSize));
+        Mmu->pageTableLogical = gcvNULL;
+    }
 
 #ifdef __QNXNTO__
-    /* Delete the node list mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Mmu->os, Mmu->nodeMutex));
+    if (Mmu->nodeMutex != gcvNULL) {
+        /* Delete the mutex. */
+        gcmkVERIFY_OK(
+            gckOS_DeleteMutex(Mmu->os, Mmu->nodeMutex));
+        Mmu->nodeMutex = gcvNULL;
+    }
 #endif
 
-    /* Delete the page table mutex. */
-    gcmkVERIFY_OK(gckOS_DeleteMutex(Mmu->os, Mmu->pageTableMutex));
+    if (Mmu->pageTableMutex != gcvNULL) {
+        /* Delete the mutex. */
+        gcmkVERIFY_OK(
+            gckOS_DeleteMutex(Mmu->os, Mmu->pageTableMutex));
+        Mmu->pageTableMutex = gcvNULL;
+    }
 
     /* Mark the gckMMU object as unknown. */
     Mmu->object.type = gcvOBJ_UNKNOWN;
 
     /* Free the gckMMU object. */
     gcmkVERIFY_OK(gckOS_Free(Mmu->os, Mmu));
+
+    Mmu = gcvNULL;
 
     /* Success. */
     gcmkFOOTER_NO();

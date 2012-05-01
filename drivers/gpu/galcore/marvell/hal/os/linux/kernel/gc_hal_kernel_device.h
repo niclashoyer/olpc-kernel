@@ -54,29 +54,23 @@ typedef struct _gckGALDEVICE {
     /* Objects. */
     gckOS				os;
     gckKERNEL			kernel;
-    struct device                   *dev;
+    struct device			*dev;
 
     /* Attributes. */
     gctSIZE_T			internalSize;
     gctPHYS_ADDR		internalPhysical;
     gctPOINTER			internalLogical;
     gckVIDMEM			internalVidMem;
-
     gctSIZE_T			externalSize;
     gctPHYS_ADDR		externalPhysical;
     gctPOINTER			externalLogical;
     gckVIDMEM			externalVidMem;
-    gctBOOL				externalMapped;
-    gctPOINTER			externalMappedUser;
-
-
-    gctSIZE_T			contiguousSize;
+    gckVIDMEM			contiguousVidMem;
     gctPOINTER			contiguousBase;
     gctPHYS_ADDR		contiguousPhysical;
-    gckVIDMEM			contiguousVidMem;
+    gctSIZE_T			contiguousSize;
     gctBOOL				contiguousMapped;
     gctPOINTER			contiguousMappedUser;
-
     gctSIZE_T			systemMemorySize;
     gctUINT32			systemMemoryBaseAddress;
     gctPOINTER			registerBase;
@@ -125,6 +119,9 @@ typedef struct _gckGALDEVICE {
     gctBOOL             enableDVFM;
     gctBOOL             enableLowPowerMode;
 
+    /* mark GC power and clk status */
+    gctBOOL             clkEnabled;
+
     /* profiling data */
     struct _gckProfNode profNode[100];
     gctUINT32           lastNodeIndex;
@@ -151,6 +148,9 @@ typedef struct _gckGALDEVICE {
     gctINT32			vidMemUsage;
     gctINT32			contiguousMemUsage;
     gctINT32			virtualMemUsage;
+
+    /* simulate memory allocation random fail */
+    gctINT32            memRandomFailRate;
 }
 * gckGALDEVICE;
 
@@ -168,11 +168,6 @@ typedef struct _gcsHAL_PRIVATE_DATA {
     gckGALDEVICE		device;
     gctPOINTER			mappedMemory;
     gctPOINTER			contiguousLogical;
-
-
-    gctPOINTER			externalMappedMemory;
-    gctPOINTER			externalLogical;
-
 
 #if gcdkUSE_MEMORY_RECORD
     MEMORY_RECORD		memoryRecordList;

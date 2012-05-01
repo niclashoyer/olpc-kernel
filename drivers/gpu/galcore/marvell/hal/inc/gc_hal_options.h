@@ -89,21 +89,21 @@
     This define enables HAL counter profiling support.
     HW and SHADER Counter profiling depends on this.
 */
-#define PROFILE_HAL_COUNTERS		0
+#define PROFILE_HAL_COUNTERS		1
 
 /*
     PROFILE_HW_COUNTERS
 
     This define enables HW counter profiling support.
 */
-#define PROFILE_HW_COUNTERS			0
+#define PROFILE_HW_COUNTERS			1
 
 /*
     PROFILE_SHADER_COUNTERS
 
     This define enables SHADER counter profiling support.
 */
-#define PROFILE_SHADER_COUNTERS		0
+#define PROFILE_SHADER_COUNTERS		1
 
 /*
     COMMAND_PROCESSOR_VERSION
@@ -130,7 +130,7 @@
 #define gcdDUMP_API                 0
 
 /*
-    gcdDUMP_IN_KERNEL
+	gcdDUMP_IN_KERNEL
 
 		When set to 1, all dumps will happen in the kernel.  This is handy if
 		you want the kernel to dump its command buffers as well and the data
@@ -174,7 +174,7 @@
 	suspend or power-down state.  This is system dependent because the bus clock
 	also needs to be stabalize.
 */
-#define gcdPOWER_CONTROL_DELAY		2
+#define gcdPOWER_CONTROL_DELAY		1
 
 /*
 	gcdMMU_SIZE
@@ -234,7 +234,7 @@
     This define disables the power management code.
 */
 #ifndef gcdNO_POWER_MANAGEMENT
-#   define gcdNO_POWER_MANAGEMENT           1
+#   define gcdNO_POWER_MANAGEMENT           0
 #endif
 
 /*
@@ -243,7 +243,7 @@
     This define enable the vivante power management code.
 */
 #ifndef VIVANTE_POWER_MANAGE
-#   define VIVANTE_POWER_MANAGE             0
+#   define VIVANTE_POWER_MANAGE             1
 #endif
 /*
     gcdFPGA_BUILD
@@ -264,7 +264,7 @@
     If the value is 0, no timeout will be checked for.
 */
 #if !defined(gcdGPU_TIMEOUT)
-#   define gcdGPU_TIMEOUT                   50
+#   define gcdGPU_TIMEOUT                   0
 #endif
 
 /*
@@ -276,7 +276,7 @@
 #define MRVL_PLATFORM_TD                    0
 #endif
 
-#ifdef CONFIG_CPU_PXA955
+#ifdef CONFIG_PXA95x
 #define MRVL_PLATFORM_MG1                   1
 #else
 #define MRVL_PLATFORM_MG1                   0
@@ -294,7 +294,7 @@
 #define MRVL_CONFIG_DVFM_TD                 0
 #endif
 
-#if (defined CONFIG_PXA_DVFM) && (defined CONFIG_PXA3xx_DVFM)
+#ifdef CONFIG_PXA95x
 #define MRVL_CONFIG_DVFM_MG1                1
 #else
 #define MRVL_CONFIG_DVFM_MG1                0
@@ -325,11 +325,8 @@
 
 #define MRVL_BENCH							0
 
-/* Enable DXT COMPRESS internal */
-#define MRVL_EANBLE_COMPRESSION_DXT         0
 
-/* Export Compress string for query */
-#define MRVL_EXPORT_COMPRESSION_DXT_STRING  0
+#define MRVL_EANBLE_COMPRESSION_DXT         0
 
 /* Texture coordinate generation */
 #define MRVL_TEXGEN							1
@@ -338,24 +335,29 @@
 #define VIVANTE_TEXGEN                      0
 
 /* Swap buffer optimization */
-#define MRVL_OPTI_SWAP_BUFFER               1
+#define MRVL_OPTI_SWAP_BUFFER               0
 
 /* Disable swap worker thread */
 #define MRVL_DISABLE_SWAP_THREAD			0
 
 /* API log enable */
 #define MRVL_ENABLE_ERROR_LOG               1
-#define MRVL_ENABLE_API_LOG                 1
-#define MRVL_ENABLE_EGL_API_LOG             0
-#define MRVL_ENABLE_OES1_API_LOG            0
-#define MRVL_ENABLE_OES2_API_LOG            0
-#define MRVL_ENABLE_OVG_API_LOG             0
+#define MRVL_ENABLE_API_LOG				    0
+#define MRVL_ENABLE_EGL_API_LOG			    0
+#define MRVL_ENABLE_OES1_API_LOG			0
+#define MRVL_ENABLE_OES2_API_LOG			0
+#define MRVL_ENABLE_OVG_API_LOG			    0
+
+/* enable it can dump logs to file
+ * for android can stop dump by "setprop marvell.graphics.dump_log 0"
+*/
+#define MRVL_DUMP_LOG_TO_FILE               0
 
 /* Optimization for Eclair UI */
-#define MRVL_OPTI_ANDROID_IMAGE             0
+#define MRVL_OPTI_ANDROID_IMAGE             1
 
 /* if pmem is enabled and cacheable, enable it */
-#define MRVL_CACHEABLE_PMEM                 0
+#define MRVL_CACHEABLE_PMEM                 1
 
 #define MRVL_DISABLE_FASTCLEAR              0
 
@@ -364,12 +366,6 @@
 #define MRVL_READ_PIXEL_2D                  1
 #define MRVL_2D_SKIP_CONTEXT                0
 #define MRVL_2D_FORCE_FILTER_UPLOAD			1
-
-#ifdef EGL_API_ANDROID
-#define MRVL_USE_NEW_SWAP                   1
-#else
-#define MRVL_USE_NEW_SWAP                   0
-#endif
 
 
 #define MRVL_OPTI_STREAM_FAST_PATH          1
@@ -402,10 +398,10 @@
 #endif
 
 /* Power -- Enable clock gating */
-#define MRVL_ENABLE_CLOCK_GATING            0
+#define MRVL_ENABLE_CLOCK_GATING            1
 
 /* Power -- Enable frequency scaling */
-#define MRVL_ENABLE_FREQ_SCALING            0
+#define MRVL_ENABLE_FREQ_SCALING            1
 
 /* Enable dvfm control for certain platform */
 #if MRVL_CONFIG_DVFM_MG1 || MRVL_CONFIG_DVFM_MMP2
@@ -462,13 +458,13 @@
 
 /*
  * 	to decrese mov instruction
- */
-#define MRVL_OPTIMIZE_LIGHT_MOV				1
+*/
+#define MRVL_OPTIMIZE_LIGHT_MOV				0
 
 /*
  *      for eglSwapInterval in Android
  */
-#define MRVL_ANDROID_VSYNC_INTERVAL         0
+#define MRVL_ANDROID_VSYNC_INTERVAL         1
 
 /*      for speed up texture lookup
  *
@@ -493,13 +489,13 @@
 /*
  *      Pre-allocated context buffers and reuse them
  */
-#define MRVL_PRE_ALLOCATE_CTX_BUFFER		10
+#define MRVL_PRE_ALLOCATE_CTX_BUFFER		1
 
 #if MRVL_PRE_ALLOCATE_CTX_BUFFER
 /*	Minimal number of context buffers.
 *	Can't be less than 2, or it can't get the signal when wait.
 */
-#define gcdCTXBUF_SIZE_MIN					10
+#define gcdCTXBUF_SIZE_MIN					2
 /*
 *	Number of context buffers to use per client by default.
 */
@@ -510,22 +506,6 @@
  *  Remove image texture surface to save video memory on 2d path.
  */
 #define MRVL_MEM_OPT                        1
-
-/*
-*   Temp gamepatch for dEQP-mini
-*/
-#define MRVL_GAMEPATCH_DEQP             1
-
-/*
-*       add support for no-pow2 texture support
-*/
-#define MRVL_NPOW2_TEXTURE_SUPPORT                   1
-
-
-/*
- *  Send HW mask instead of SW mask to gralloc
- */
-#define MRVL_GRALLOC_HW_MASK           1
 
 /*
     Definitions for vendor, renderer and version strings
@@ -546,7 +526,7 @@
 
 #define _OPENVG_VERSION_STRING_     "OpenVG 1.1"
 
-#define _GC_VERSION_STRING_        "GC Ver0.8.0.3938"
+#define _GC_VERSION_STRING_        "GC Ver0.8.0.2905"
 
 #endif /* __gc_hal_options_h_ */
 

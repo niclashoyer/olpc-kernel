@@ -24,19 +24,12 @@
 #include "gc_hal_driver.h"
 #include "gc_hal_user_context.h"
 
-
-#ifdef CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
-#undef CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
-#endif
-
-#if defined(CONFIG_GALCORE_PLATFORM_GPU)
-#define CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER	0
-#else
-#define CONFIG_GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER	1
+#if (defined CONFIG_DOVE_GPU)
+#define ENABLE_GPU_CLOCK_BY_DRIVER	0
 #endif
 
 /* You can comment below line to use legacy driver model */
-#define USE_PLATFORM_DRIVER         1
+#define USE_PLATFORM_DRIVER 1
 
 #if USE_PLATFORM_DRIVER
 #include <linux/platform_device.h>
@@ -190,10 +183,8 @@ static ssize_t gc_proc_write(struct file *file,
     } else if(strncmp(messages, "memFail", 7) == 0) {
         gctUINT32 para = 0xFFFFFFFF;
         sscanf(messages+7, "%d", &para);
-#if 0
         galDevice->memRandomFailRate = para;
         gcmkPRINT("==>Change memory random fail rate to %d%\n", galDevice->memRandomFailRate);
-#endif
     } else if(strncmp(messages, "irq", 3) == 0) {
         gctUINT32 enable  = ~0U;
 
@@ -445,7 +436,7 @@ static int drv_mmap(struct file * filp, struct vm_area_struct * vma);
 struct file_operations driver_fops = {
     .open   	= drv_open,
     .release	= drv_release,
-    .unlocked_ioctl  	= drv_ioctl,
+    .unlocked_ioctl = drv_ioctl,
     .mmap   	= drv_mmap,
 };
 
@@ -767,7 +758,7 @@ static int drv_init(struct platform_device *pdev)
                    "Entering drv_init\n");
     gcmkPRINT("\n[galcore] GC Version: %s\n", _GC_VERSION_STRING_);
 
-#if defined(GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER) && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     gckOS_ClockOn(gcvNULL, gcvTRUE, gcvTRUE, gpu_frequency);
 #endif
 
@@ -892,8 +883,8 @@ static void drv_exit(void)
 
     gckGALDEVICE_Destroy(galDevice);
 
-#if defined(GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER) && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
-    gckOS_ClockOff(gcvNULL, gcvTRUE);
+#if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
+    gckOS_ClockOff(gcvNULL, gcvTRUE, gcvTRUE);
 #endif
 }
 
@@ -910,7 +901,7 @@ static void gpu_early_suspend(struct early_suspend *h)
     gcmkPRINT("\n");
     gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
 
-    if(galDevice->printPID) {
+    if (galDevice->printPID) {
     } else {
 #if MRVL_PLATFORM_MMP2
         if (!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1())
@@ -1067,7 +1058,7 @@ static struct platform_driver gpu_driver = {
     }
 };
 
-#ifndef CONFIG_GALCORE_PLATFORM_GPU
+#if !USE_PLATFORM_DRIVER
 static struct resource gpu_resources[] = {
     {
         .name   = "gpu_irq",
@@ -1090,7 +1081,7 @@ static int __init gpu_init(void)
 {
     int ret = 0;
 
-#ifndef CONFIG_GALCORE_PLATFORM_GPU
+#if !USE_PLATFORM_DRIVER
     gpu_resources[0].start = gpu_resources[0].end = irqLine;
 
     gpu_resources[1].start = registerMemBase;
@@ -1127,7 +1118,7 @@ static int __init gpu_init(void)
         goto out;
     }
 
-#ifndef CONFIG_GALCORE_PLATFORM_GPU
+#if !USE_PLATFORM_DRIVER
 del_dev:
     platform_device_del(gpu_device);
 put_dev:
@@ -1142,7 +1133,7 @@ out:
 static void __exit gpu_exit(void)
 {
     platform_driver_unregister(&gpu_driver);
-#ifndef CONFIG_GALCORE_PLATFORM_GPU
+#if !USE_PLATFORM_DRIVER
     platform_device_unregister(gpu_device);
 #endif
 }

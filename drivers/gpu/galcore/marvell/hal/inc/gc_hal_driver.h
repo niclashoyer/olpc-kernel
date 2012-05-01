@@ -410,6 +410,9 @@ extern "C" {
                 /* Reset mode. */
                 IN gctBOOL                  manualReset;
 
+                /* Signal ID. */
+                IN gceSIGNAL_TYPE           signalType;
+
                 /* Wait timedout. */
                 IN gctUINT32                wait;
 
@@ -432,7 +435,7 @@ extern "C" {
 
 #if defined(__QNXNTO__)
                 /* Client pulse side-channel connection ID. Set by client in gcoOS_CreateSignal. */
-                IN gctINT32                 coid;
+                IN gctINT32     			coid;
 
                 /* Set by server. */
                 IN gctINT32                 rcvid;
@@ -445,7 +448,7 @@ extern "C" {
             /* gcvHAL_WRITE_DATA. */
             struct _gcsHAL_WRITE_DATA {
                 /* Address to write data to. */
-                IN gctUINT32                address;
+                IN gctUINT32				address;
 
                 IN  gctPOINTER			kernelAddress;
                 /* Data to write. */

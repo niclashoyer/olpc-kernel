@@ -94,46 +94,46 @@ do { \
     typedef enum _gceOBJECT_TYPE
     {
         gcvOBJ_UNKNOWN 				= 0,
-                 gcvOBJ_2D					= gcmCC('2','D',' ',' '),
-                               gcvOBJ_3D					= gcmCC('3','D',' ',' '),
-                                             gcvOBJ_ATTRIBUTE			= gcmCC('A','T','T','R'),
-                                                      gcvOBJ_BRUSHCACHE			= gcmCC('B','R','U','$'),
-                                                              gcvOBJ_BRUSHNODE			= gcmCC('B','R','U','n'),
-                                                                       gcvOBJ_BRUSH				= gcmCC('B','R','U','o'),
-                                                                                   gcvOBJ_BUFFER				= gcmCC('B','U','F','R'),
-                                                                                              gcvOBJ_COMMAND				= gcmCC('C','M','D',' '),
-                                                                                                        gcvOBJ_COMMANDBUFFER		= gcmCC('C','M','D','B'),
-                                                                                                              gcvOBJ_CONTEXT				= gcmCC('C','T','X','T'),
-                                                                                                                        gcvOBJ_CONTEXTBUFFER		= gcmCC('C','T','X','B'),
+                 gcvOBJ_2D				= gcmCC('2','D',' ',' '),
+                            gcvOBJ_3D				= gcmCC('3','D',' ',' '),
+                                       gcvOBJ_ATTRIBUTE			= gcmCC('A','T','T','R'),
+                                                gcvOBJ_BRUSHCACHE			= gcmCC('B','R','U','$'),
+                                                        gcvOBJ_BRUSHNODE			= gcmCC('B','R','U','n'),
+                                                                 gcvOBJ_BRUSH				= gcmCC('B','R','U','o'),
+                                                                             gcvOBJ_BUFFER				= gcmCC('B','U','F','R'),
+                                                                                        gcvOBJ_COMMAND				= gcmCC('C','M','D',' '),
+                                                                                                  gcvOBJ_COMMANDBUFFER			= gcmCC('C','M','D','B'),
+                                                                                                           gcvOBJ_CONTEXT				= gcmCC('C','T','X','T'),
+                                                                                                                     gcvOBJ_CONTEXTBUFFER			= gcmCC('C','T','X','B'),
                                                                                                                               gcvOBJ_DEVICE				= gcmCC('D','E','V',' '),
-                                                                                                                                         gcvOBJ_DUMP					= gcmCC('D','U','M','P'),
-                                                                                                                                                     gcvOBJ_EVENT				= gcmCC('E','V','N','T'),
-                                                                                                                                                                 gcvOBJ_FUNCTION				= gcmCC('F','U','N','C'),
-                                                                                                                                                                          gcvOBJ_HAL					= gcmCC('H','A','L',' '),
-                                                                                                                                                                                       gcvOBJ_HARDWARE				= gcmCC('H','A','R','D'),
-                                                                                                                                                                                                gcvOBJ_HEAP					= gcmCC('H','E','A','P'),
-                                                                                                                                                                                                            gcvOBJ_INDEX				= gcmCC('I','N','D','X'),
-                                                                                                                                                                                                                        gcvOBJ_INTERRUPT			= gcmCC('I','N','T','R'),
-                                                                                                                                                                                                                                 gcvOBJ_KERNEL				= gcmCC('K','E','R','N'),
-                                                                                                                                                                                                                                            gcvOBJ_MEMORYBUFFER		    = gcmCC('M','E','M','B'),
-                                                                                                                                                                                                                                               gcvOBJ_MMU					= gcmCC('M','M','U',' '),
-                                                                                                                                                                                                                                                            gcvOBJ_OS					= gcmCC('O','S',' ',' '),
-                                                                                                                                                                                                                                                                          gcvOBJ_OUTPUT				= gcmCC('O','U','T','P'),
-                                                                                                                                                                                                                                                                                     gcvOBJ_PAINT				= gcmCC('P','N','T',' '),
-                                                                                                                                                                                                                                                                                                 gcvOBJ_PATH					= gcmCC('P','A','T','H'),
-                                                                                                                                                                                                                                                                                                             gcvOBJ_QUEUE				= gcmCC('Q','U','E',' '),
-                                                                                                                                                                                                                                                                                                                         gcvOBJ_SAMPLER				= gcmCC('S','A','M','P'),
-                                                                                                                                                                                                                                                                                                                                   gcvOBJ_SHADER				= gcmCC('S','H','D','R'),
-                                                                                                                                                                                                                                                                                                                                              gcvOBJ_STREAM				= gcmCC('S','T','R','M'),
-                                                                                                                                                                                                                                                                                                                                                         gcvOBJ_SURF					= gcmCC('S','U','R','F'),
-                                                                                                                                                                                                                                                                                                                                                                     gcvOBJ_TEXTURE				= gcmCC('T','X','T','R'),
-                                                                                                                                                                                                                                                                                                                                                                               gcvOBJ_UNIFORM				= gcmCC('U','N','I','F'),
-                                                                                                                                                                                                                                                                                                                                                                                         gcvOBJ_VARIABLE				= gcmCC('V','A','R','I'),
-                                                                                                                                                                                                                                                                                                                                                                                                  gcvOBJ_VERTEX				= gcmCC('V','R','T','X'),
-                                                                                                                                                                                                                                                                                                                                                                                                             gcvOBJ_VIDMEM				= gcmCC('V','M','E','M'),
-                                                                                                                                                                                                                                                                                                                                                                                                                        gcvOBJ_VG					= gcmCC('V','G',' ',' '),
+                                                                                                                                         gcvOBJ_DUMP				= gcmCC('D','U','M','P'),
+                                                                                                                                                  gcvOBJ_EVENT				= gcmCC('E','V','N','T'),
+                                                                                                                                                              gcvOBJ_FUNCTION				= gcmCC('F','U','N','C'),
+                                                                                                                                                                       gcvOBJ_HAL				= gcmCC('H','A','L',' '),
+                                                                                                                                                                                 gcvOBJ_HARDWARE				= gcmCC('H','A','R','D'),
+                                                                                                                                                                                          gcvOBJ_HEAP				= gcmCC('H','E','A','P'),
+                                                                                                                                                                                                   gcvOBJ_INDEX				= gcmCC('I','N','D','X'),
+                                                                                                                                                                                                               gcvOBJ_INTERRUPT			= gcmCC('I','N','T','R'),
+                                                                                                                                                                                                                        gcvOBJ_KERNEL				= gcmCC('K','E','R','N'),
+                                                                                                                                                                                                                                   gcvOBJ_MEMORYBUFFER			= gcmCC('M','E','M','B'),
+                                                                                                                                                                                                                                         gcvOBJ_MMU				= gcmCC('M','M','U',' '),
+                                                                                                                                                                                                                                                   gcvOBJ_OS				= gcmCC('O','S',' ',' '),
+                                                                                                                                                                                                                                                              gcvOBJ_OUTPUT				= gcmCC('O','U','T','P'),
+                                                                                                                                                                                                                                                                         gcvOBJ_PAINT				= gcmCC('P','N','T',' '),
+                                                                                                                                                                                                                                                                                     gcvOBJ_PATH				= gcmCC('P','A','T','H'),
+                                                                                                                                                                                                                                                                                              gcvOBJ_QUEUE				= gcmCC('Q','U','E',' '),
+                                                                                                                                                                                                                                                                                                          gcvOBJ_SAMPLER				= gcmCC('S','A','M','P'),
+                                                                                                                                                                                                                                                                                                                    gcvOBJ_SHADER				= gcmCC('S','H','D','R'),
+                                                                                                                                                                                                                                                                                                                               gcvOBJ_STREAM				= gcmCC('S','T','R','M'),
+                                                                                                                                                                                                                                                                                                                                          gcvOBJ_SURF				= gcmCC('S','U','R','F'),
+                                                                                                                                                                                                                                                                                                                                                   gcvOBJ_TEXTURE				= gcmCC('T','X','T','R'),
+                                                                                                                                                                                                                                                                                                                                                             gcvOBJ_UNIFORM				= gcmCC('U','N','I','F'),
+                                                                                                                                                                                                                                                                                                                                                                       gcvOBJ_VARIABLE				= gcmCC('V','A','R','I'),
+                                                                                                                                                                                                                                                                                                                                                                                gcvOBJ_VERTEX				= gcmCC('V','R','T','X'),
+                                                                                                                                                                                                                                                                                                                                                                                           gcvOBJ_VIDMEM				= gcmCC('V','M','E','M'),
+                                                                                                                                                                                                                                                                                                                                                                                                      gcvOBJ_VG				= gcmCC('V','G',' ',' '),
     }
-                                                                                                                                                                                                                                                                                                                                                                                                                                  gceOBJECT_TYPE;
+                                                                                                                                                                                                                                                                                                                                                                                                             gceOBJECT_TYPE;
 
     /* gcsOBJECT object defintinon. */
     typedef struct _gcsOBJECT {
@@ -182,8 +182,8 @@ do { \
 			else if (((gcsOBJECT*) (obj))->type != t) \
 			{ \
 				prefix##TRACE(gcvLEVEL_ERROR, \
-							  #prefix "VERIFY_OBJECT failed: %c%c%c%c", \
-							  gcmCC_PRINT(((gcsOBJECT*) (obj))->type)); \
+						  #prefix "VERIFY_OBJECT failed: %c%c%c%c", \
+						  gcmCC_PRINT(((gcsOBJECT*) (obj))->type)); \
 				prefix##TRACE(gcvLEVEL_ERROR, "  expected: %c%c%c%c", \
 				              gcmCC_PRINT(t)); \
 				prefix##ASSERT(((gcsOBJECT*)(obj))->type == t); \
@@ -248,6 +248,10 @@ do { \
         OUT gctPHYS_ADDR * ContiguousAddress,
         OUT gctSIZE_T * ContiguousSize
     );
+
+    /*Simulate allocate memory random fail */
+    gctBOOL
+    gckOS_ForceMemAllocFail(gckOS Os);
 
     /* Allocate memory from the heap. */
     gceSTATUS
@@ -711,12 +715,14 @@ do { \
     gceSTATUS
     gckOS_ClockOff(
         IN gckOS Os,
+        IN gctBOOL disableClk,
         IN gctBOOL disablePwr
     );
 
     gceSTATUS
     gckOS_ClockOn(
         IN gckOS Os,
+        IN gctBOOL enableClk,
         IN gctBOOL enablePwr,
         IN gctUINT64 Frequency
     );
@@ -992,6 +998,7 @@ do { \
     gckOS_CreateUserSignal(
         IN gckOS Os,
         IN gctBOOL ManualReset,
+        IN gceSIGNAL_TYPE SignalType,
         OUT gctINT * SignalID
     );
 
@@ -1412,7 +1419,6 @@ do { \
     gckKERNEL_MapVideoMemory(
         IN gckKERNEL Kernel,
         IN gctBOOL InUserSpace,
-        IN gcePOOL Pool,
         IN gctUINT32 Address,
 #ifdef __QNXNTO__
         IN gctUINT32 Pid,

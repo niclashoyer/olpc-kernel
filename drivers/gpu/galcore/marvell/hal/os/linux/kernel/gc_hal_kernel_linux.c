@@ -58,7 +58,7 @@ gckKERNEL_QueryVideoMemory(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-    gcmkVERIFY_ARGUMENT(Interface != NULL);
+    gcmkVERIFY_ARGUMENT(Interface != gcvNULL);
 
     /* Extract the pointer to the gckGALDEVICE class. */
     device = (gckGALDEVICE) Kernel->context;
@@ -114,7 +114,7 @@ gckKERNEL_GetVideoMemoryPool(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-    gcmkVERIFY_ARGUMENT(VideoMemory != NULL);
+    gcmkVERIFY_ARGUMENT(VideoMemory != gcvNULL);
 
     /* Extract the pointer to the gckGALDEVICE class. */
     device = (gckGALDEVICE) Kernel->context;
@@ -138,7 +138,7 @@ gckKERNEL_GetVideoMemoryPool(
 
     default:
         /* Unknown pool. */
-        videoMemory = NULL;
+        videoMemory = gcvNULL;
     }
 
     /* Return pointer to the gckVIDMEM object. */
@@ -146,7 +146,7 @@ gckKERNEL_GetVideoMemoryPool(
 
     /* Return status. */
     gcmkFOOTER_ARG("*VideoMemory=0x%p", *VideoMemory);
-    return (videoMemory == NULL) ? gcvSTATUS_OUT_OF_MEMORY : gcvSTATUS_OK;
+    return (videoMemory == gcvNULL) ? gcvSTATUS_OUT_OF_MEMORY : gcvSTATUS_OK;
 }
 
 /*******************************************************************************
@@ -246,7 +246,6 @@ gceSTATUS
 gckKERNEL_MapVideoMemory(
     IN gckKERNEL Kernel,
     IN gctBOOL InUserSpace,
-    IN gcePOOL Pool,
     IN gctUINT32 Address,
     OUT gctPOINTER * Logical
 )
@@ -264,7 +263,7 @@ gckKERNEL_MapVideoMemory(
 
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
-    gcmkVERIFY_ARGUMENT(Logical != NULL);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
 
     /* Extract the pointer to the gckGALDEVICE class. */
     device = (gckGALDEVICE) Kernel->context;
@@ -272,7 +271,6 @@ gckKERNEL_MapVideoMemory(
     /* Split the memory address into a pool type and offset. */
     gcmkONERROR(
         gckHARDWARE_SplitMemory(Kernel->hardware, Address, &pool, &offset));
-    pool = Pool;
 
     /* Dispatch on pool. */
     switch (pool) {
@@ -283,28 +281,7 @@ gckKERNEL_MapVideoMemory(
 
     case gcvPOOL_LOCAL_EXTERNAL:
         /* External memory. */
-        if (device->externalMapped) {
-            logical = device->externalLogical;
-        } else {
-            mdl = (PLINUX_MDL) device->externalPhysical;
-
-            mdlMap = FindMdlMap(mdl, current->tgid);
-            gcmkASSERT(mdlMap);
-            if (mdlMap) {
-                logical = (gctPOINTER) mdlMap->vmaAddr;
-            } else {
-                /* FindMdlMap Fail, Invalid mdlMap. */
-                gcmkONERROR(gcvSTATUS_NOT_FOUND);
-            }
-        }
-
-        gcmkONERROR(
-            gckHARDWARE_SplitMemory(Kernel->hardware,
-                                    device->externalVidMem->baseAddress,
-                                    &pool,
-                                    &base));
-
-        offset -= base;
+        logical = device->externalLogical;
         break;
 
     case gcvPOOL_SYSTEM:

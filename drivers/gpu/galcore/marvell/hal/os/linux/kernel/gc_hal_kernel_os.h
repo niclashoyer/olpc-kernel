@@ -50,11 +50,11 @@ typedef struct _LINUX_MDL {
     char *					addr;
     char *                  addr_free;    /* Alighment used, really allocated memory pointer, for free use.*/
 
-#ifdef GALCORE_NO_DMA_COHERENT
+#ifdef NO_DMA_COHERENT
 #if !ALLOC_HIGHMEM
     gctPOINTER				kaddr;
 #endif
-#endif /* GALCORE_NO_DMA_COHERENT */
+#endif /* NO_DMA_COHERENT */
 
     gctINT					numPages;
     gctINT					pagedMem;

@@ -113,50 +113,50 @@ static struct proc_dir_entry * gc_proc_file;
 static ssize_t gc_proc_read(struct file *file,
                             char __user *buffer, size_t count, loff_t *offset)
 {
-        gceSTATUS status;
-        ssize_t len = 0;
-        char buf[1000];
-        gctUINT32 idle;
-        gctBOOL   isIdle;
-        gctUINT32 clockControl;
+    gceSTATUS status;
+    ssize_t len = 0;
+    char buf[1000];
+    gctUINT32 idle;
+    gctBOOL   isIdle;
+    gctUINT32 clockControl;
 
-        len += sprintf(buf+len, "%s(%s)\n", _VENDOR_STRING_, _GC_VERSION_STRING_);
+    len += sprintf(buf+len, "%s(%s)\n", _VENDOR_STRING_, _GC_VERSION_STRING_);
 #ifdef _DEBUG
-        len += sprintf(buf+len, "DEBUG VERSION\n");
+    len += sprintf(buf+len, "DEBUG VERSION\n");
 #else
-        len += sprintf(buf+len, "RELEASE VERSION\n");
+    len += sprintf(buf+len, "RELEASE VERSION\n");
 #endif
 
-        gcmkONERROR(gckHARDWARE_GetIdle(galDevice->kernel->hardware, gcvFALSE, &idle));
-        gcmkONERROR(gckHARDWARE_QueryIdle(galDevice->kernel->hardware, &isIdle));
-        len += sprintf(buf+len, "idle register: 0x%02x, hardware is %s\n", idle, (gcvTRUE == isIdle)?"idle":"busy");
+    gcmkONERROR(gckHARDWARE_GetIdle(galDevice->kernel->hardware, gcvFALSE, &idle));
+    gcmkONERROR(gckHARDWARE_QueryIdle(galDevice->kernel->hardware, &isIdle));
+    len += sprintf(buf+len, "idle register: 0x%02x, hardware is %s\n", idle, (gcvTRUE == isIdle)?"idle":"busy");
 
-        gcmkONERROR(gckOS_ReadRegister(galDevice->os, 0x00000, &clockControl));
-        len += sprintf(buf+len, "clockControl register: 0x%02x\n", clockControl);
+    gcmkONERROR(gckOS_ReadRegister(galDevice->os, 0x00000, &clockControl));
+    len += sprintf(buf+len, "clockControl register: 0x%02x\n", clockControl);
 
-        len += sprintf(buf+len, "print mode:\tPid(%d) Reset(%d) DumpCmdBuf(%d)\n",
-                       galDevice->printPID, galDevice->silentReset, galDevice->kernel->command->dumpCmdBuf);
+    len += sprintf(buf+len, "print mode:\tPid(%d) Reset(%d) DumpCmdBuf(%d)\n",
+                   galDevice->printPID, galDevice->silentReset, galDevice->kernel->command->dumpCmdBuf);
 
-        len += sprintf(buf+len, "GC memory usage profile:\n");
+    len += sprintf(buf+len, "GC memory usage profile:\n");
 
-        len += sprintf(buf+len, "Total reserved video memory: %ld KB\n", galDevice->reservedMem/1024);
+    len += sprintf(buf+len, "Total reserved video memory: %ld KB\n", galDevice->reservedMem/1024);
 
-        len += sprintf(buf+len, "Used video mem: %d KB\tcontiguous: %d KB\tvirtual: %d KB\n", galDevice->vidMemUsage/1024,
-                       galDevice->contiguousMemUsage/1024, galDevice->virtualMemUsage/1024);
+    len += sprintf(buf+len, "Used video mem: %d KB\tcontiguous: %d KB\tvirtual: %d KB\n", galDevice->vidMemUsage/1024,
+                   galDevice->contiguousMemUsage/1024, galDevice->virtualMemUsage/1024);
 
-        if (galDevice->kernel->mmu)
-                len += sprintf(buf+len, "MMU Entries usage(PageCount): Total(%d), Used(%d)\n", galDevice->kernel->mmu->pageTableEntries,galDevice->kernel->mmu->pageTableUsedEntries);
+    if (galDevice->kernel->mmu)
+        len += sprintf(buf+len, "MMU Entries usage(PageCount): Total(%d), Used(%d)\n", galDevice->kernel->mmu->pageTableEntries,galDevice->kernel->mmu->pageTableUsedEntries);
 
-        return simple_read_from_buffer(buffer, count, offset, buf, len);
+    return simple_read_from_buffer(buffer, count, offset, buf, len);
 
 OnError:
-        return 0;
+    return 0;
 }
 
 #if MRVL_PRINT_CMD_BUFFER
 extern gceSTATUS
 _PrintAllCmdBuffer(
-        gckCOMMAND Command
+    gckCOMMAND Command
 );
 #endif
 
@@ -164,271 +164,271 @@ _PrintAllCmdBuffer(
 static ssize_t gc_proc_write(struct file *file,
                              const char *buff, size_t len, loff_t *off)
 {
-        char messages[256];
+    char messages[256];
 
-        if(len > 256)
-                len = 256;
+    if(len > 256)
+        len = 256;
 
-        if(copy_from_user(messages, buff, len))
-                return -EFAULT;
+    if(copy_from_user(messages, buff, len))
+        return -EFAULT;
 
-        gcmkPRINT("\n");
-        if(strncmp(messages, "printPID", 8) == 0) {
-                galDevice->printPID = galDevice->printPID ? gcvFALSE : gcvTRUE;
-                gcmkPRINT("==>Change printPID to %s\n", galDevice->printPID ? "gcvTRUE" : "gcvFALSE");
-        } else if(strncmp(messages, "powerDebug", 10) == 0) {
-                galDevice->powerDebug= galDevice->powerDebug ? gcvFALSE : gcvTRUE;
-        } else if(strncmp(messages, "profile", 7) == 0) {
-                sscanf(messages+7,"%d %d %d %d",
-                       &galDevice->profileStep,&galDevice->profileTimeSlice,&galDevice->profileTailTimeSlice,&galDevice->idleThreshold);
-                gcmkPRINT("==>Change profling [step timeSlice tailTimeSlice threshold] to be [%d %d %d %d]\n",
-                          galDevice->profileStep,galDevice->profileTimeSlice,galDevice->profileTailTimeSlice,galDevice->idleThreshold);
-        } else if(strncmp(messages, "hang", 4) == 0) {
-                galDevice->kernel->hardware->hang = galDevice->kernel->hardware->hang ? gcvFALSE : gcvTRUE;
-        } else if(strncmp(messages, "reset2", 6) == 0) {
-                gckOS_Reset(galDevice->os);
-        } else if(strncmp(messages, "memFail", 7) == 0) {
-                gctUINT32 para = 0xFFFFFFFF;
-                sscanf(messages+7, "%d", &para);
+    gcmkPRINT("\n");
+    if(strncmp(messages, "printPID", 8) == 0) {
+        galDevice->printPID = galDevice->printPID ? gcvFALSE : gcvTRUE;
+        gcmkPRINT("==>Change printPID to %s\n", galDevice->printPID ? "gcvTRUE" : "gcvFALSE");
+    } else if(strncmp(messages, "powerDebug", 10) == 0) {
+        galDevice->powerDebug= galDevice->powerDebug ? gcvFALSE : gcvTRUE;
+    } else if(strncmp(messages, "profile", 7) == 0) {
+        sscanf(messages+7,"%d %d %d %d",
+               &galDevice->profileStep,&galDevice->profileTimeSlice,&galDevice->profileTailTimeSlice,&galDevice->idleThreshold);
+        gcmkPRINT("==>Change profling [step timeSlice tailTimeSlice threshold] to be [%d %d %d %d]\n",
+                  galDevice->profileStep,galDevice->profileTimeSlice,galDevice->profileTailTimeSlice,galDevice->idleThreshold);
+    } else if(strncmp(messages, "hang", 4) == 0) {
+        galDevice->kernel->hardware->hang = galDevice->kernel->hardware->hang ? gcvFALSE : gcvTRUE;
+    } else if(strncmp(messages, "reset2", 6) == 0) {
+        gckOS_Reset(galDevice->os);
+    } else if(strncmp(messages, "memFail", 7) == 0) {
+        gctUINT32 para = 0xFFFFFFFF;
+        sscanf(messages+7, "%d", &para);
 #if 0
-                galDevice->memRandomFailRate = para;
-                gcmkPRINT("==>Change memory random fail rate to %d%\n", galDevice->memRandomFailRate);
+        galDevice->memRandomFailRate = para;
+        gcmkPRINT("==>Change memory random fail rate to %d%\n", galDevice->memRandomFailRate);
 #endif
-        } else if(strncmp(messages, "irq", 3) == 0) {
-                gctUINT32 enable  = ~0U;
+    } else if(strncmp(messages, "irq", 3) == 0) {
+        gctUINT32 enable  = ~0U;
 
-                sscanf(messages+3, "%d", &enable);
+        sscanf(messages+3, "%d", &enable);
 
-                switch (enable) {
-                case 0:
-                        /* disable GC interrupt line */
-                        gckOS_SuspendInterrupt(galDevice->os);
-                        break;
-                case 1:
-                        /* enable GC interrupt line */
-                        gckOS_ResumeInterrupt(galDevice->os);
-                        break;
-                default:
-                        gcmkPRINT("[galcore] Usage: echo irq [0|1] > /proc/driver/gc");
-                }
-        } else if(strncmp(messages, "log", 3) == 0) {
-                gctUINT32 filter = _GFX_LOG_NONE_;
-                gctUINT32 level  = _GFX_LOG_NONE_;
-                /*
-                @Description
-                    Only deal with the lowest two bits of input value
-                    so level 5(0x101) is functional equivalent to level 1(0x001)
-                @level  Val  Hex    Description
-                        0   0x00    print nothing
-                        1   0x01    print error log only
-                        2   0x10    print warning log only
-                        3   0x11    print error and warning info
-                @Sample
-                    echo log 0 > /proc/driver/gc    # Disable error log print
-                    echo log 3 > /proc/driver/gc    # Enable error & warning log print
-                */
-                sscanf(messages+3, "%d", &level);
+        switch (enable) {
+        case 0:
+            /* disable GC interrupt line */
+            gckOS_SuspendInterrupt(galDevice->os);
+            break;
+        case 1:
+            /* enable GC interrupt line */
+            gckOS_ResumeInterrupt(galDevice->os);
+            break;
+        default:
+            gcmkPRINT("[galcore] Usage: echo irq [0|1] > /proc/driver/gc");
+        }
+    } else if(strncmp(messages, "log", 3) == 0) {
+        gctUINT32 filter = _GFX_LOG_NONE_;
+        gctUINT32 level  = _GFX_LOG_NONE_;
+        /*
+        @Description
+            Only deal with the lowest two bits of input value
+            so level 5(0x101) is functional equivalent to level 1(0x001)
+        @level  Val  Hex    Description
+                0   0x00    print nothing
+                1   0x01    print error log only
+                2   0x10    print warning log only
+                3   0x11    print error and warning info
+        @Sample
+            echo log 0 > /proc/driver/gc    # Disable error log print
+            echo log 3 > /proc/driver/gc    # Enable error & warning log print
+        */
+        sscanf(messages+3, "%d", &level);
 
-                if ((level & _GFX_LOG_ERROR_) != _GFX_LOG_NONE_)
-                        filter |= _GFX_LOG_ERROR_;
-                if ((level & _GFX_LOG_WARNING_) != _GFX_LOG_NONE_)
-                        filter |= _GFX_LOG_WARNING_;
-                gckOS_SetLogFilter(filter);
-                gcmkPRINT("==>Change log level to %d", filter);
-        } else if(strncmp(messages, "silentReset", 11) == 0) {
-                gctUINT32 para = 0xFFFFFFFF;
+        if ((level & _GFX_LOG_ERROR_) != _GFX_LOG_NONE_)
+            filter |= _GFX_LOG_ERROR_;
+        if ((level & _GFX_LOG_WARNING_) != _GFX_LOG_NONE_)
+            filter |= _GFX_LOG_WARNING_;
+        gckOS_SetLogFilter(filter);
+        gcmkPRINT("==>Change log level to %d", filter);
+    } else if(strncmp(messages, "silentReset", 11) == 0) {
+        gctUINT32 para = 0xFFFFFFFF;
 
-                sscanf(messages+11, "%d", &para);
+        sscanf(messages+11, "%d", &para);
 
-                switch(para) {
-                case 0:
-                        galDevice->silentReset = gcvFALSE;
-                        gcmkPRINT("==>Change silentReset to %s\n", galDevice->silentReset ? "gcvTRUE" : "gcvFALSE");
-                        break;
-                case 1:
-                        galDevice->silentReset = gcvTRUE;
-                        gcmkPRINT("==>Change silentReset to %s\n", galDevice->silentReset ? "gcvTRUE" : "gcvFALSE");
-                        break;
-                default:
-                        gcmkPRINT("usage:  \n \
+        switch(para) {
+        case 0:
+            galDevice->silentReset = gcvFALSE;
+            gcmkPRINT("==>Change silentReset to %s\n", galDevice->silentReset ? "gcvTRUE" : "gcvFALSE");
+            break;
+        case 1:
+            galDevice->silentReset = gcvTRUE;
+            gcmkPRINT("==>Change silentReset to %s\n", galDevice->silentReset ? "gcvTRUE" : "gcvFALSE");
+            break;
+        default:
+            gcmkPRINT("usage:  \n \
             to enable silent reset:     #echo silentReset 1 > /proc/driver/gc \n \
             to disable silent reset:    #echo silentReset 0 > /proc/driver/gc \n");
-                        break;
-                }
-        } else if(strncmp(messages, "dumpCmdBuf", 10) == 0) {
-                gctUINT32 para = 0xFFFFFFFF;
+            break;
+        }
+    } else if(strncmp(messages, "dumpCmdBuf", 10) == 0) {
+        gctUINT32 para = 0xFFFFFFFF;
 
-                sscanf(messages+10, "%d", &para);
+        sscanf(messages+10, "%d", &para);
 
-                switch(para) {
-                case 0:
-                        galDevice->kernel->command->dumpCmdBuf = gcvFALSE;
-                        gcmkPRINT("==>Change dumpCmdBuf to %s\n", galDevice->kernel->command->dumpCmdBuf ? "gcvTRUE" : "gcvFALSE");
-                        break;
-                case 1:
-                        galDevice->kernel->command->dumpCmdBuf = gcvTRUE;
-                        gcmkPRINT("==>Change dumpCmdBuf to %s\n", galDevice->kernel->command->dumpCmdBuf ? "gcvTRUE" : "gcvFALSE");
-                        break;
-                default:
-                        gcmkPRINT("usage:  \n \
+        switch(para) {
+        case 0:
+            galDevice->kernel->command->dumpCmdBuf = gcvFALSE;
+            gcmkPRINT("==>Change dumpCmdBuf to %s\n", galDevice->kernel->command->dumpCmdBuf ? "gcvTRUE" : "gcvFALSE");
+            break;
+        case 1:
+            galDevice->kernel->command->dumpCmdBuf = gcvTRUE;
+            gcmkPRINT("==>Change dumpCmdBuf to %s\n", galDevice->kernel->command->dumpCmdBuf ? "gcvTRUE" : "gcvFALSE");
+            break;
+        default:
+            gcmkPRINT("usage:  \n \
             to enable dump cmd buffer   #echo dumpCmdBuf 1 > /proc/driver/gc \n \
             to disable dump cmd buffer  #echo dumpCmdBuf 0 > /proc/driver/gc \n");
-                        break;
-                }
+            break;
         }
+    }
 #if MRVL_PRINT_CMD_BUFFER
-        else if(strncmp(messages, "dumpall", 7) == 0) {
-                _PrintAllCmdBuffer(galDevice->kernel->command);
-        }
+    else if(strncmp(messages, "dumpall", 7) == 0) {
+        _PrintAllCmdBuffer(galDevice->kernel->command);
+    }
 #endif
-        else if(strncmp(messages, "clkoffonly", 10) == 0) {
-                galDevice->clkOffOnly= galDevice->clkOffOnly? gcvFALSE : gcvTRUE;
-                gcmkPRINT("==>Change clkOffOnly to %s\n", galDevice->clkOffOnly ? "gcvTRUE" : "gcvFALSE");
-        } else if(strncmp(messages, "offidle", 7) == 0) {
-                galDevice->powerOffWhenIdle = galDevice->powerOffWhenIdle? gcvFALSE : gcvTRUE;
-                gcmkPRINT("==>Change powerOffWhenIdle to %s\n", galDevice->powerOffWhenIdle ? "gcvTRUE" : "gcvFALSE");
-        } else if(strncmp(messages, "su", 2) == 0) {
-                /* gckOS_PowerOff(galDevice->os); */
-        } else if(strncmp(messages, "re", 2) == 0) {
-                /* gckOS_PowerOn(galDevice->os); */
-        } else if(strncmp(messages, "stress", 6) == 0) {
-                int i;
-                static int count = 0;
+    else if(strncmp(messages, "clkoffonly", 10) == 0) {
+        galDevice->clkOffOnly= galDevice->clkOffOnly? gcvFALSE : gcvTRUE;
+        gcmkPRINT("==>Change clkOffOnly to %s\n", galDevice->clkOffOnly ? "gcvTRUE" : "gcvFALSE");
+    } else if(strncmp(messages, "offidle", 7) == 0) {
+        galDevice->powerOffWhenIdle = galDevice->powerOffWhenIdle? gcvFALSE : gcvTRUE;
+        gcmkPRINT("==>Change powerOffWhenIdle to %s\n", galDevice->powerOffWhenIdle ? "gcvTRUE" : "gcvFALSE");
+    } else if(strncmp(messages, "su", 2) == 0) {
+        /* gckOS_PowerOff(galDevice->os); */
+    } else if(strncmp(messages, "re", 2) == 0) {
+        /* gckOS_PowerOn(galDevice->os); */
+    } else if(strncmp(messages, "stress", 6) == 0) {
+        int i;
+        static int count = 0;
 
-                sscanf(messages+6,"%d", &count);
-                /* struct vmalloc_info vmi; */
+        sscanf(messages+6,"%d", &count);
+        /* struct vmalloc_info vmi; */
 
-                /* {get_vmalloc_info(&vmi);gcmkPRINT("%s,%d,VmallocUsed: %8lu kB\n",__func__,__LINE__,vmi.used >> 10); } */
+        /* {get_vmalloc_info(&vmi);gcmkPRINT("%s,%d,VmallocUsed: %8lu kB\n",__func__,__LINE__,vmi.used >> 10); } */
 
 #ifdef _DEBUG
-                gckOS_SetDebugLevel(gcvLEVEL_VERBOSE);
-                gckOS_SetDebugZone(1023);
+        gckOS_SetDebugLevel(gcvLEVEL_VERBOSE);
+        gckOS_SetDebugZone(1023);
 #endif
 
-                for(i=0; i<count; i++) {
-                        static int count = 0;
+        for(i=0; i<count; i++) {
+            static int count = 0;
 
-                        gcmkPRINT("count:%d\n",count++);
-                        gcmkPRINT("!!!\t");
-                        /* gckOS_PowerOff(galDevice->os); */
-                        gcmkPRINT("@@@\t");
-                        /* gckOS_PowerOn(galDevice->os); */
-                        gcmkPRINT("###\n");
-                }
-
-        } else if(strncmp(messages, "debug", 5) == 0) {
-#ifdef _DEBUG
-                static int count = 0;
-                gctINT debugLevel = gcvLEVEL_NONE;
-                gctINT debugZone = 0;
-
-                sscanf(messages+5,"%d %d", &debugLevel,&debugZone);
-
-
-                /*
-                    #define gcvLEVEL_NONE           -1
-                    #define gcvLEVEL_ERROR          0
-                    #define gcvLEVEL_WARNING        1
-                    #define gcvLEVEL_INFO           2
-                    #define gcvLEVEL_VERBOSE        3
-                */
-
-                /*
-                    #define gcvZONE_OS              (1 << 0)
-                    #define gcvZONE_HARDWARE        (1 << 1)
-                    #define gcvZONE_HEAP            (1 << 2)
-
-                    #define gcvZONE_KERNEL          (1 << 3)
-                    #define gcvZONE_VIDMEM          (1 << 4)
-                    #define gcvZONE_COMMAND         (1 << 5)
-                    #define gcvZONE_DRIVER          (1 << 6)
-                    #define gcvZONE_CMODEL          (1 << 7)
-                    #define gcvZONE_MMU             (1 << 8)
-                    #define gcvZONE_EVENT           (1 << 9)
-                    #define gcvZONE_DEVICE          (1 << 10)
-                */
-
-                count++;
-                gckOS_SetDebugLevel(debugLevel);
-                gckOS_SetDebugZone(debugZone);
-                gcmkPRINT("==>Change Debuglevel to %s, DebugZone to %d, Count:%d\n",
-                          (debugLevel == gcvLEVEL_VERBOSE) ? "gcvLEVEL_VERBOSE" : "gcvLEVEL_NONE",
-                          debugZone,
-                          count);
-#endif
-        } else if(strncmp(messages, "16", 2) == 0) {
-                gcmkPRINT("frequency change to 1/16\n");
-                /* frequency change to 1/16 */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x210));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x010));
-
-        } else if(strncmp(messages, "32", 2) == 0) {
-                gcmkPRINT("frequency change to 1/32\n");
-                /* frequency change to 1/32*/
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x208));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x008));
-
-        } else if(strncmp(messages, "64", 2) == 0) {
-                gcmkPRINT("frequency change to 1/64\n");
-                /* frequency change to 1/64 */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x204));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x004));
-
-        } else if('1' == messages[0]) {
-                gcmkPRINT("frequency change to full speed\n");
-                /* frequency change to full speed */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x300));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x100));
-
-        } else if('2' == messages[0]) {
-                gcmkPRINT("frequency change to 1/2\n");
-                /* frequency change to 1/2 */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x280));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x080));
-
-        } else if('4' == messages[0]) {
-                gcmkPRINT("frequency change to 1/4\n");
-                /* frequency change to 1/4 */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x240));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x040));
-
-        } else if('8' == messages[0]) {
-                gcmkPRINT("frequency change to 1/8\n");
-                /* frequency change to 1/8 */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x220));
-                /* Loading the frequency scaler. */
-                gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x020));
-
-        } else {
-                gcmkPRINT("unknown echo\n");
+            gcmkPRINT("count:%d\n",count++);
+            gcmkPRINT("!!!\t");
+            /* gckOS_PowerOff(galDevice->os); */
+            gcmkPRINT("@@@\t");
+            /* gckOS_PowerOn(galDevice->os); */
+            gcmkPRINT("###\n");
         }
 
-        return len;
+    } else if(strncmp(messages, "debug", 5) == 0) {
+#ifdef _DEBUG
+        static int count = 0;
+        gctINT debugLevel = gcvLEVEL_NONE;
+        gctINT debugZone = 0;
+
+        sscanf(messages+5,"%d %d", &debugLevel,&debugZone);
+
+
+        /*
+            #define gcvLEVEL_NONE           -1
+            #define gcvLEVEL_ERROR          0
+            #define gcvLEVEL_WARNING        1
+            #define gcvLEVEL_INFO           2
+            #define gcvLEVEL_VERBOSE        3
+        */
+
+        /*
+            #define gcvZONE_OS              (1 << 0)
+            #define gcvZONE_HARDWARE        (1 << 1)
+            #define gcvZONE_HEAP            (1 << 2)
+
+            #define gcvZONE_KERNEL          (1 << 3)
+            #define gcvZONE_VIDMEM          (1 << 4)
+            #define gcvZONE_COMMAND         (1 << 5)
+            #define gcvZONE_DRIVER          (1 << 6)
+            #define gcvZONE_CMODEL          (1 << 7)
+            #define gcvZONE_MMU             (1 << 8)
+            #define gcvZONE_EVENT           (1 << 9)
+            #define gcvZONE_DEVICE          (1 << 10)
+        */
+
+        count++;
+        gckOS_SetDebugLevel(debugLevel);
+        gckOS_SetDebugZone(debugZone);
+        gcmkPRINT("==>Change Debuglevel to %s, DebugZone to %d, Count:%d\n",
+                  (debugLevel == gcvLEVEL_VERBOSE) ? "gcvLEVEL_VERBOSE" : "gcvLEVEL_NONE",
+                  debugZone,
+                  count);
+#endif
+    } else if(strncmp(messages, "16", 2) == 0) {
+        gcmkPRINT("frequency change to 1/16\n");
+        /* frequency change to 1/16 */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x210));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x010));
+
+    } else if(strncmp(messages, "32", 2) == 0) {
+        gcmkPRINT("frequency change to 1/32\n");
+        /* frequency change to 1/32*/
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x208));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x008));
+
+    } else if(strncmp(messages, "64", 2) == 0) {
+        gcmkPRINT("frequency change to 1/64\n");
+        /* frequency change to 1/64 */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x204));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x004));
+
+    } else if('1' == messages[0]) {
+        gcmkPRINT("frequency change to full speed\n");
+        /* frequency change to full speed */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x300));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x100));
+
+    } else if('2' == messages[0]) {
+        gcmkPRINT("frequency change to 1/2\n");
+        /* frequency change to 1/2 */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x280));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x080));
+
+    } else if('4' == messages[0]) {
+        gcmkPRINT("frequency change to 1/4\n");
+        /* frequency change to 1/4 */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x240));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x040));
+
+    } else if('8' == messages[0]) {
+        gcmkPRINT("frequency change to 1/8\n");
+        /* frequency change to 1/8 */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x220));
+        /* Loading the frequency scaler. */
+        gcmkVERIFY_OK(gckOS_WriteRegister(galDevice->os,0x00000,0x020));
+
+    } else {
+        gcmkPRINT("unknown echo\n");
+    }
+
+    return len;
 }
 
 static struct file_operations gc_proc_ops = {
-        .read = gc_proc_read,
-        .write = gc_proc_write,
+    .read = gc_proc_read,
+    .write = gc_proc_write,
 };
 
 static void create_gc_proc_file(void)
 {
-        gc_proc_file = create_proc_entry(GC_PROC_FILE, 0644, gcvNULL);
-        if (gc_proc_file) {
-                gc_proc_file->proc_fops = &gc_proc_ops;
-        } else
-                gcmkPRINT("[galcore] proc file create failed!\n");
+    gc_proc_file = create_proc_entry(GC_PROC_FILE, 0644, gcvNULL);
+    if (gc_proc_file) {
+        gc_proc_file->proc_fops = &gc_proc_ops;
+    } else
+        gcmkPRINT("[galcore] proc file create failed!\n");
 }
 
 static void remove_gc_proc_file(void)
 {
-        remove_proc_entry(GC_PROC_FILE, gcvNULL);
+    remove_proc_entry(GC_PROC_FILE, gcvNULL);
 }
 
 #endif
@@ -443,311 +443,311 @@ static long drv_ioctl(struct file *filp, unsigned int ioctlCode,
 static int drv_mmap(struct file * filp, struct vm_area_struct * vma);
 
 struct file_operations driver_fops = {
-        .open   	= drv_open,
-        .release	= drv_release,
-        .unlocked_ioctl  	= drv_ioctl,
-        .mmap   	= drv_mmap,
+    .open   	= drv_open,
+    .release	= drv_release,
+    .unlocked_ioctl  	= drv_ioctl,
+    .mmap   	= drv_mmap,
 };
 
 int drv_open(struct inode *inode, struct file* filp)
 {
-        gcsHAL_PRIVATE_DATA_PTR	private;
+    gcsHAL_PRIVATE_DATA_PTR	private;
 
-        gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
-                       "Entering drv_open\n");
+    gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
+                   "Entering drv_open\n");
 
-        private = kmalloc(sizeof(gcsHAL_PRIVATE_DATA), GFP_KERNEL);
+    private = kmalloc(sizeof(gcsHAL_PRIVATE_DATA), GFP_KERNEL);
 
-        if (private == gcvNULL) {
-                return -ENOTTY;
-        }
+    if (private == gcvNULL) {
+        return -ENOTTY;
+    }
 
-        private->device				= galDevice;
-        private->mappedMemory		= gcvNULL;
-        private->contiguousLogical	= gcvNULL;
+    private->device				= galDevice;
+    private->mappedMemory		= gcvNULL;
+    private->contiguousLogical	= gcvNULL;
 
 #if gcdkUSE_MEMORY_RECORD
-        private->memoryRecordList.prev = &private->memoryRecordList;
-        private->memoryRecordList.next = &private->memoryRecordList;
+    private->memoryRecordList.prev = &private->memoryRecordList;
+    private->memoryRecordList.next = &private->memoryRecordList;
 #endif
 
-        /* A process gets attached. */
-        gcmkVERIFY_OK(
-                gckKERNEL_AttachProcess(galDevice->kernel, gcvTRUE));
+    /* A process gets attached. */
+    gcmkVERIFY_OK(
+        gckKERNEL_AttachProcess(galDevice->kernel, gcvTRUE));
 
-        if (!galDevice->contiguousMapped) {
-                gcmkVERIFY_OK(gckOS_MapMemory(galDevice->os,
-                                              galDevice->contiguousPhysical,
-                                              galDevice->contiguousSize,
-                                              &private->contiguousLogical));
-        }
+    if (!galDevice->contiguousMapped) {
+        gcmkVERIFY_OK(gckOS_MapMemory(galDevice->os,
+                                      galDevice->contiguousPhysical,
+                                      galDevice->contiguousSize,
+                                      &private->contiguousLogical));
+    }
 
-        filp->private_data = private;
+    filp->private_data = private;
 
-        return 0;
+    return 0;
 }
 
 int drv_release(struct inode* inode, struct file* filp)
 {
-        gcsHAL_PRIVATE_DATA_PTR	private;
-        gckGALDEVICE			device;
+    gcsHAL_PRIVATE_DATA_PTR	private;
+    gckGALDEVICE			device;
 
-        gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
-                       "Entering drv_close\n");
+    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
+                   "Entering drv_close\n");
 
-        private = filp->private_data;
-        gcmkASSERT(private != gcvNULL);
+    private = filp->private_data;
+    gcmkASSERT(private != gcvNULL);
 
-        device = private->device;
+    device = private->device;
 
 #if gcdkUSE_MEMORY_RECORD
-        gcmkVERIFY_OK(gckCOMMAND_Stall(device->kernel->command));
+    gcmkVERIFY_OK(gckCOMMAND_Stall(device->kernel->command));
 
-        FreeAllMemoryRecord(galDevice->os, &private->memoryRecordList);
+    FreeAllMemoryRecord(galDevice->os, &private->memoryRecordList);
 
-        gcmkVERIFY_OK(gckCOMMAND_Stall(device->kernel->command));
+    gcmkVERIFY_OK(gckCOMMAND_Stall(device->kernel->command));
 #endif
 
-        if (private->contiguousLogical != gcvNULL) {
-                gcmkVERIFY_OK(gckOS_UnmapMemory(galDevice->os,
-                                                galDevice->contiguousPhysical,
-                                                galDevice->contiguousSize,
-                                                private->contiguousLogical));
-        }
+    if (private->contiguousLogical != gcvNULL) {
+        gcmkVERIFY_OK(gckOS_UnmapMemory(galDevice->os,
+                                        galDevice->contiguousPhysical,
+                                        galDevice->contiguousSize,
+                                        private->contiguousLogical));
+    }
 
-        /* Free some uncleared resource when unnormal exit */
-        gckOS_FreeProcessResource(galDevice->os, current->tgid);
+    /* Free some uncleared resource when unnormal exit */
+    gckOS_FreeProcessResource(galDevice->os, current->tgid);
 
-        /* Print GC memory usage after every process exits. */
-        gcmkPRINT("PID=%d , name=%s exits\n", current->tgid, current->comm);
-        gcmkPRINT("GC memory usage profile:\n");
-        gcmkPRINT("Total reserved video memory: %ld KB\n", galDevice->reservedMem/1024);
-        gcmkPRINT("Used video mem: %d KB\tcontiguous: %d KB\tvirtual: %d KB\n", galDevice->vidMemUsage/1024,
-                  galDevice->contiguousMemUsage/1024, galDevice->virtualMemUsage/1024);
+    /* Print GC memory usage after every process exits. */
+    gcmkPRINT("PID=%d , name=%s exits\n", current->tgid, current->comm);
+    gcmkPRINT("GC memory usage profile:\n");
+    gcmkPRINT("Total reserved video memory: %ld KB\n", galDevice->reservedMem/1024);
+    gcmkPRINT("Used video mem: %d KB\tcontiguous: %d KB\tvirtual: %d KB\n", galDevice->vidMemUsage/1024,
+              galDevice->contiguousMemUsage/1024, galDevice->virtualMemUsage/1024);
 
-        /* A process gets detached. */
-        gcmkVERIFY_OK(
-                gckKERNEL_AttachProcess(galDevice->kernel, gcvFALSE));
+    /* A process gets detached. */
+    gcmkVERIFY_OK(
+        gckKERNEL_AttachProcess(galDevice->kernel, gcvFALSE));
 
-        kfree(private);
-        filp->private_data = gcvNULL;
+    kfree(private);
+    filp->private_data = gcvNULL;
 
-        return 0;
+    return 0;
 }
 
 long drv_ioctl(struct file *filp,
                unsigned int ioctlCode,
                unsigned long arg)
 {
-        gcsHAL_INTERFACE iface;
-        gctUINT32 copyLen;
-        DRIVER_ARGS drvArgs;
-        gckGALDEVICE device;
-        gceSTATUS status;
-        gcsHAL_PRIVATE_DATA_PTR private;
+    gcsHAL_INTERFACE iface;
+    gctUINT32 copyLen;
+    DRIVER_ARGS drvArgs;
+    gckGALDEVICE device;
+    gceSTATUS status;
+    gcsHAL_PRIVATE_DATA_PTR private;
 
-        private = filp->private_data;
+    private = filp->private_data;
 
-        if (private == gcvNULL) {
-                gcmkLOG_WARNING_ARGS("private data is null");
-                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                               "[galcore] drv_ioctl: private_data is gcvNULL\n");
+    if (private == gcvNULL) {
+        gcmkLOG_WARNING_ARGS("private data is null");
+        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                       "[galcore] drv_ioctl: private_data is gcvNULL\n");
 
-                return -ENOTTY;
-        }
+        return -ENOTTY;
+    }
 
-        device = private->device;
+    device = private->device;
 
-        if (device == gcvNULL) {
-                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                               "[galcore] drv_ioctl: device is gcvNULL\n");
+    if (device == gcvNULL) {
+        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                       "[galcore] drv_ioctl: device is gcvNULL\n");
 
-                return -ENOTTY;
-        }
+        return -ENOTTY;
+    }
 
-        if (ioctlCode != IOCTL_GCHAL_INTERFACE
-            && ioctlCode != IOCTL_GCHAL_KERNEL_INTERFACE) {
-                /* Unknown command. Fail the I/O. */
-                return -ENOTTY;
-        }
+    if (ioctlCode != IOCTL_GCHAL_INTERFACE
+        && ioctlCode != IOCTL_GCHAL_KERNEL_INTERFACE) {
+        /* Unknown command. Fail the I/O. */
+        return -ENOTTY;
+    }
 
-        /* Get the drvArgs to begin with. */
-        copyLen = copy_from_user(&drvArgs,
-                                 (void *) arg,
-                                 sizeof(DRIVER_ARGS));
+    /* Get the drvArgs to begin with. */
+    copyLen = copy_from_user(&drvArgs,
+                             (void *) arg,
+                             sizeof(DRIVER_ARGS));
 
-        if (copyLen != 0) {
-                /* The input buffer is not big enough. So fail the I/O. */
-                return -ENOTTY;
-        }
+    if (copyLen != 0) {
+        /* The input buffer is not big enough. So fail the I/O. */
+        return -ENOTTY;
+    }
 
-        /* Now bring in the gcsHAL_INTERFACE structure. */
-        if ((drvArgs.InputBufferSize  != sizeof(gcsHAL_INTERFACE))
-            ||  (drvArgs.OutputBufferSize != sizeof(gcsHAL_INTERFACE))
-           ) {
-                gcmkPRINT("\n [galcore] data structure size in kernel and user do not match !\n");
-                return -ENOTTY;
-        }
+    /* Now bring in the gcsHAL_INTERFACE structure. */
+    if ((drvArgs.InputBufferSize  != sizeof(gcsHAL_INTERFACE))
+        ||  (drvArgs.OutputBufferSize != sizeof(gcsHAL_INTERFACE))
+       ) {
+        gcmkPRINT("\n [galcore] data structure size in kernel and user do not match !\n");
+        return -ENOTTY;
+    }
 
-        copyLen = copy_from_user(&iface,
-                                 drvArgs.InputBuffer,
-                                 sizeof(gcsHAL_INTERFACE));
+    copyLen = copy_from_user(&iface,
+                             drvArgs.InputBuffer,
+                             sizeof(gcsHAL_INTERFACE));
 
-        if (copyLen != 0) {
-                /* The input buffer is not big enough. So fail the I/O. */
-                return -ENOTTY;
-        }
+    if (copyLen != 0) {
+        /* The input buffer is not big enough. So fail the I/O. */
+        return -ENOTTY;
+    }
 
-        if(galDevice->printPID) {
-                gcmkPRINT("--->pid=%d\tname=%s\tiface.command=%d.\n", current->pid, current->comm, iface.command);
-        }
+    if(galDevice->printPID) {
+        gcmkPRINT("--->pid=%d\tname=%s\tiface.command=%d.\n", current->pid, current->comm, iface.command);
+    }
 #if gcdkUSE_MEMORY_RECORD
-        if (iface.command == gcvHAL_EVENT_COMMIT) {
-                MEMORY_RECORD_PTR mr;
-                gcsQUEUE_PTR queue = iface.u.Event.queue;
+    if (iface.command == gcvHAL_EVENT_COMMIT) {
+        MEMORY_RECORD_PTR mr;
+        gcsQUEUE_PTR queue = iface.u.Event.queue;
 
-                while (queue != gcvNULL) {
-                        gcsQUEUE_PTR record, next;
+        while (queue != gcvNULL) {
+            gcsQUEUE_PTR record, next;
 
-                        /* Map record into kernel memory. */
-                        gcmkERR_BREAK(gckOS_MapUserPointer(device->os,
-                                                           queue,
-                                                           gcmSIZEOF(gcsQUEUE),
-                                                           (gctPOINTER *) &record));
+            /* Map record into kernel memory. */
+            gcmkERR_BREAK(gckOS_MapUserPointer(device->os,
+                                               queue,
+                                               gcmSIZEOF(gcsQUEUE),
+                                               (gctPOINTER *) &record));
 
-                        switch (record->iface.command) {
-                        case gcvHAL_FREE_VIDEO_MEMORY:
-                                mr = FindMemoryRecord(device->os,
-                                                      &private->memoryRecordList,
-                                                      record->iface.u.FreeVideoMemory.node);
-
-                                if (mr != gcvNULL) {
-                                        DestoryMemoryRecord(device->os, mr);
-                                } else {
-                                        gcmkPRINT("*ERROR* Invalid video memory (0x%p) for free\n",
-                                                  record->iface.u.FreeVideoMemory.node);
-                                }
-                                break;
-
-                        default:
-                                break;
-                        }
-
-                        /* Next record in the queue. */
-                        next = record->next;
-
-                        /* Unmap record from kernel memory. */
-                        gcmkERR_BREAK(gckOS_UnmapUserPointer(device->os,
-                                                             queue,
-                                                             gcmSIZEOF(gcsQUEUE),
-                                                             (gctPOINTER *) record));
-                        queue = next;
-                }
-        }
-#endif
-
-        status = gckKERNEL_Dispatch(device->kernel,
-                                    (ioctlCode == IOCTL_GCHAL_INTERFACE) , &iface);
-
-        if (gcmIS_ERROR(status)) {
-                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DRIVER,
-                               "[galcore] gckKERNEL_Dispatch returned %d.\n",
-                               status);
-        }
-
-        else if (gcmIS_ERROR(iface.status)) {
-                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DRIVER,
-                               "[galcore] IOCTL %d returned %d.\n",
-                               iface.command,
-                               iface.status);
-        }
-
-        /* See if this was a LOCK_VIDEO_MEMORY command. */
-        else if (iface.command == gcvHAL_LOCK_VIDEO_MEMORY) {
-                /* Special case for mapped memory. */
-                if (private->mappedMemory != gcvNULL
-                    && iface.u.LockVideoMemory.node->VidMem.memory->object.type
-                    == gcvOBJ_VIDMEM) {
-                        /* Compute offset into mapped memory. */
-                        gctUINT32 offset = (gctUINT8 *) iface.u.LockVideoMemory.memory
-                                           - (gctUINT8 *) device->contiguousBase;
-
-                        /* Compute offset into user-mapped region. */
-                        iface.u.LockVideoMemory.memory =
-                                (gctUINT8 *)  private->mappedMemory + offset;
-                }
-        }
-#if gcdkUSE_MEMORY_RECORD
-        else if (iface.command == gcvHAL_ALLOCATE_VIDEO_MEMORY) {
-                CreateMemoryRecord(device->os,
-                                   &private->memoryRecordList,
-                                   iface.u.AllocateVideoMemory.node);
-        } else if (iface.command == gcvHAL_ALLOCATE_LINEAR_VIDEO_MEMORY) {
-                CreateMemoryRecord(device->os,
-                                   &private->memoryRecordList,
-                                   iface.u.AllocateLinearVideoMemory.node);
-        } else if (iface.command == gcvHAL_FREE_VIDEO_MEMORY) {
-                MEMORY_RECORD_PTR mr;
-
+            switch (record->iface.command) {
+            case gcvHAL_FREE_VIDEO_MEMORY:
                 mr = FindMemoryRecord(device->os,
                                       &private->memoryRecordList,
-                                      iface.u.FreeVideoMemory.node);
+                                      record->iface.u.FreeVideoMemory.node);
 
                 if (mr != gcvNULL) {
-                        DestoryMemoryRecord(device->os, mr);
+                    DestoryMemoryRecord(device->os, mr);
                 } else {
-                        gcmkPRINT("*ERROR* Invalid video memory for free\n");
+                    gcmkPRINT("*ERROR* Invalid video memory (0x%p) for free\n",
+                              record->iface.u.FreeVideoMemory.node);
                 }
+                break;
+
+            default:
+                break;
+            }
+
+            /* Next record in the queue. */
+            next = record->next;
+
+            /* Unmap record from kernel memory. */
+            gcmkERR_BREAK(gckOS_UnmapUserPointer(device->os,
+                                                 queue,
+                                                 gcmSIZEOF(gcsQUEUE),
+                                                 (gctPOINTER *) record));
+            queue = next;
         }
+    }
 #endif
 
-        /* Copy data back to the user. */
-        copyLen = copy_to_user(drvArgs.OutputBuffer,
-                               &iface,
-                               sizeof(gcsHAL_INTERFACE));
+    status = gckKERNEL_Dispatch(device->kernel,
+                                (ioctlCode == IOCTL_GCHAL_INTERFACE) , &iface);
 
-        if (copyLen != 0) {
-                /* The output buffer is not big enough. So fail the I/O. */
-                return -ENOTTY;
+    if (gcmIS_ERROR(status)) {
+        gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DRIVER,
+                       "[galcore] gckKERNEL_Dispatch returned %d.\n",
+                       status);
+    }
+
+    else if (gcmIS_ERROR(iface.status)) {
+        gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DRIVER,
+                       "[galcore] IOCTL %d returned %d.\n",
+                       iface.command,
+                       iface.status);
+    }
+
+    /* See if this was a LOCK_VIDEO_MEMORY command. */
+    else if (iface.command == gcvHAL_LOCK_VIDEO_MEMORY) {
+        /* Special case for mapped memory. */
+        if (private->mappedMemory != gcvNULL
+            && iface.u.LockVideoMemory.node->VidMem.memory->object.type
+            == gcvOBJ_VIDMEM) {
+            /* Compute offset into mapped memory. */
+            gctUINT32 offset = (gctUINT8 *) iface.u.LockVideoMemory.memory
+                               - (gctUINT8 *) device->contiguousBase;
+
+            /* Compute offset into user-mapped region. */
+            iface.u.LockVideoMemory.memory =
+                (gctUINT8 *)  private->mappedMemory + offset;
         }
+    }
+#if gcdkUSE_MEMORY_RECORD
+    else if (iface.command == gcvHAL_ALLOCATE_VIDEO_MEMORY) {
+        CreateMemoryRecord(device->os,
+                           &private->memoryRecordList,
+                           iface.u.AllocateVideoMemory.node);
+    } else if (iface.command == gcvHAL_ALLOCATE_LINEAR_VIDEO_MEMORY) {
+        CreateMemoryRecord(device->os,
+                           &private->memoryRecordList,
+                           iface.u.AllocateLinearVideoMemory.node);
+    } else if (iface.command == gcvHAL_FREE_VIDEO_MEMORY) {
+        MEMORY_RECORD_PTR mr;
 
-        return 0;
+        mr = FindMemoryRecord(device->os,
+                              &private->memoryRecordList,
+                              iface.u.FreeVideoMemory.node);
+
+        if (mr != gcvNULL) {
+            DestoryMemoryRecord(device->os, mr);
+        } else {
+            gcmkPRINT("*ERROR* Invalid video memory for free\n");
+        }
+    }
+#endif
+
+    /* Copy data back to the user. */
+    copyLen = copy_to_user(drvArgs.OutputBuffer,
+                           &iface,
+                           sizeof(gcsHAL_INTERFACE));
+
+    if (copyLen != 0) {
+        /* The output buffer is not big enough. So fail the I/O. */
+        return -ENOTTY;
+    }
+
+    return 0;
 }
 
 static int drv_mmap(struct file * filp, struct vm_area_struct * vma)
 {
-        gcsHAL_PRIVATE_DATA_PTR private = filp->private_data;
-        gckGALDEVICE device;
-        int ret;
-        unsigned long size = vma->vm_end - vma->vm_start;
+    gcsHAL_PRIVATE_DATA_PTR private = filp->private_data;
+    gckGALDEVICE device;
+    int ret;
+    unsigned long size = vma->vm_end - vma->vm_start;
 
-        if (private == gcvNULL) {
-                return -ENOTTY;
-        }
+    if (private == gcvNULL) {
+        return -ENOTTY;
+    }
 
-        device = private->device;
+    device = private->device;
 
-        if (device == gcvNULL) {
-                return -ENOTTY;
-        }
+    if (device == gcvNULL) {
+        return -ENOTTY;
+    }
 
-        vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
-        vma->vm_flags    |= VM_IO | VM_DONTCOPY | VM_DONTEXPAND;
-        vma->vm_pgoff     = 0;
+    vma->vm_page_prot = pgprot_noncached(vma->vm_page_prot);
+    vma->vm_flags    |= VM_IO | VM_DONTCOPY | VM_DONTEXPAND;
+    vma->vm_pgoff     = 0;
 
-        if (device->contiguousMapped) {
-                ret = io_remap_pfn_range(vma,
-                                         vma->vm_start,
-                                         (gctUINT32) device->contiguousPhysical >> PAGE_SHIFT,
-                                         size,
-                                         vma->vm_page_prot);
+    if (device->contiguousMapped) {
+        ret = io_remap_pfn_range(vma,
+                                 vma->vm_start,
+                                 (gctUINT32) device->contiguousPhysical >> PAGE_SHIFT,
+                                 size,
+                                 vma->vm_page_prot);
 
-                private->mappedMemory = (ret == 0) ? (gctPOINTER) vma->vm_start : gcvNULL;
+        private->mappedMemory = (ret == 0) ? (gctPOINTER) vma->vm_start : gcvNULL;
 
-                return ret;
-        } else {
-                return -ENOTTY;
-        }
+        return ret;
+    } else {
+        return -ENOTTY;
+    }
 }
 
 /******************************************************************************\
@@ -760,110 +760,110 @@ static int __init drv_init(void)
 static int drv_init(struct platform_device *pdev)
 #endif
 {
-        int ret;
-        gckGALDEVICE device;
+    int ret;
+    gckGALDEVICE device;
 
-        gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
-                       "Entering drv_init\n");
-        gcmkPRINT("\n[galcore] GC Version: %s\n", _GC_VERSION_STRING_);
+    gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
+                   "Entering drv_init\n");
+    gcmkPRINT("\n[galcore] GC Version: %s\n", _GC_VERSION_STRING_);
 
 #if defined(GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER) && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
-        gckOS_ClockOn(gcvNULL, gcvTRUE, gcvTRUE, gpu_frequency);
+    gckOS_ClockOn(gcvNULL, gcvTRUE, gcvTRUE, gpu_frequency);
 #endif
 
-        if (showArgs) {
-                gcmkPRINT("galcore options:\n");
-                gcmkPRINT("  irqLine         = %d\n",      irqLine);
-                gcmkPRINT("  registerMemBase = 0x%08lX\n", registerMemBase);
-                gcmkPRINT("  contiguousSize  = %ld\n",     contiguousSize);
-                gcmkPRINT("  contiguousBase  = 0x%08lX\n", contiguousBase);
-                gcmkPRINT("  bankSize        = 0x%08lX\n", bankSize);
-                gcmkPRINT("  fastClear       = %d\n",      fastClear);
-                gcmkPRINT("  compression     = %d\n",      compression);
-                gcmkPRINT("  signal          = %d\n",      signal);
-                gcmkPRINT("  baseAddress     = 0x%08lX\n", baseAddress);
-        }
+    if (showArgs) {
+        gcmkPRINT("galcore options:\n");
+        gcmkPRINT("  irqLine         = %d\n",      irqLine);
+        gcmkPRINT("  registerMemBase = 0x%08lX\n", registerMemBase);
+        gcmkPRINT("  contiguousSize  = %ld\n",     contiguousSize);
+        gcmkPRINT("  contiguousBase  = 0x%08lX\n", contiguousBase);
+        gcmkPRINT("  bankSize        = 0x%08lX\n", bankSize);
+        gcmkPRINT("  fastClear       = %d\n",      fastClear);
+        gcmkPRINT("  compression     = %d\n",      compression);
+        gcmkPRINT("  signal          = %d\n",      signal);
+        gcmkPRINT("  baseAddress     = 0x%08lX\n", baseAddress);
+    }
 
-        /* Create the GAL device. */
-        gcmkVERIFY_OK(gckGALDEVICE_Construct(irqLine,
-                                             registerMemBase,
-                                             registerMemSize,
-                                             contiguousBase,
-                                             contiguousSize,
-                                             bankSize,
-                                             fastClear,
-                                             compression,
-                                             baseAddress,
-                                             signal,
-                                             &device));
-        gcmkPRINT("\n[galcore] chipModel=0x%x,chipRevision=0x%x,chipFeatures=0x%x,chipMinorFeatures=0x%x\n",
-                  device->kernel->hardware->chipModel, device->kernel->hardware->chipRevision,
-                  device->kernel->hardware->chipFeatures, device->kernel->hardware->chipMinorFeatures0);
+    /* Create the GAL device. */
+    gcmkVERIFY_OK(gckGALDEVICE_Construct(irqLine,
+                                         registerMemBase,
+                                         registerMemSize,
+                                         contiguousBase,
+                                         contiguousSize,
+                                         bankSize,
+                                         fastClear,
+                                         compression,
+                                         baseAddress,
+                                         signal,
+                                         &device));
+    gcmkPRINT("\n[galcore] chipModel=0x%x,chipRevision=0x%x,chipFeatures=0x%x,chipMinorFeatures=0x%x\n",
+              device->kernel->hardware->chipModel, device->kernel->hardware->chipRevision,
+              device->kernel->hardware->chipFeatures, device->kernel->hardware->chipMinorFeatures0);
 
 #if MRVL_CONFIG_ENABLE_DVFM
-        /* register galcore as a dvfm device*/
-        if(dvfm_register("Galcore", &device->dvfm_dev_index)) {
-                gcmkPRINT("\n[galcore] fail to do dvfm_register\n");
-        }
+    /* register galcore as a dvfm device*/
+    if(dvfm_register("Galcore", &device->dvfm_dev_index)) {
+        gcmkPRINT("\n[galcore] fail to do dvfm_register\n");
+    }
 #endif
-        gckOS_SetConstraint(device->os, gcvTRUE, gcvTRUE);
+    gckOS_SetConstraint(device->os, gcvTRUE, gcvTRUE);
 
-        /* Start the GAL device. */
-        if (gcmIS_ERROR(gckGALDEVICE_Start(device))) {
-                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                               "[galcore] Can't start the gal device.\n");
+    /* Start the GAL device. */
+    if (gcmIS_ERROR(gckGALDEVICE_Start(device))) {
+        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                       "[galcore] Can't start the gal device.\n");
 
-                /* Roll back. */
-                gckGALDEVICE_Stop(device);
-                gckGALDEVICE_Destroy(device);
+        /* Roll back. */
+        gckGALDEVICE_Stop(device);
+        gckGALDEVICE_Destroy(device);
 
-                return -1;
+        return -1;
+    }
+
+    /* Register the character device. */
+    ret = register_chrdev(major, DRV_NAME, &driver_fops);
+    if (ret < 0) {
+        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                       "[galcore] Could not allocate major number for mmap.\n");
+
+        /* Roll back. */
+        gckGALDEVICE_Stop(device);
+        gckGALDEVICE_Destroy(device);
+
+        return -1;
+    } else {
+        if (major == 0) {
+            major = ret;
         }
+    }
 
-        /* Register the character device. */
-        ret = register_chrdev(major, DRV_NAME, &driver_fops);
-        if (ret < 0) {
-                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                               "[galcore] Could not allocate major number for mmap.\n");
+    device->dev = &pdev->dev;
+    galDevice = device;
 
-                /* Roll back. */
-                gckGALDEVICE_Stop(device);
-                gckGALDEVICE_Destroy(device);
-
-                return -1;
-        } else {
-                if (major == 0) {
-                        major = ret;
-                }
-        }
-
-	device->dev = &pdev->dev;
-        galDevice = device;
-
-        gpuClass = class_create(THIS_MODULE, "v_graphics_class");
-        if (IS_ERR(gpuClass)) {
-                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
-                               "Failed to create the class.\n");
-                return -1;
-        }
+    gpuClass = class_create(THIS_MODULE, "v_graphics_class");
+    if (IS_ERR(gpuClass)) {
+        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DRIVER,
+                       "Failed to create the class.\n");
+        return -1;
+    }
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,27)
-        device_create(gpuClass, gcvNULL, MKDEV(major, 0), gcvNULL, "galcore");
+    device_create(gpuClass, gcvNULL, MKDEV(major, 0), gcvNULL, "galcore");
 #else
-        device_create(gpuClass, gcvNULL, MKDEV(major, 0), "galcore");
+    device_create(gpuClass, gcvNULL, MKDEV(major, 0), "galcore");
 #endif
 
-        gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
-                       "[galcore] irqLine->%ld, contiguousSize->%lu, memBase->0x%lX\n",
-                       irqLine,
-                       contiguousSize,
-                       registerMemBase);
+    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_DRIVER,
+                   "[galcore] irqLine->%ld, contiguousSize->%lu, memBase->0x%lX\n",
+                   irqLine,
+                   contiguousSize,
+                   registerMemBase);
 
-        gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
-                       "[galcore] driver registered successfully.\n");
+    gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
+                   "[galcore] driver registered successfully.\n");
 
-        BSP_IDLE_PROFILE_INIT;
-        return 0;
+    BSP_IDLE_PROFILE_INIT;
+    return 0;
 }
 
 #if !USE_PLATFORM_DRIVER
@@ -872,28 +872,28 @@ static void __exit drv_exit(void)
 static void drv_exit(void)
 #endif
 {
-        gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
-                       "[galcore] Entering drv_exit\n");
+    gcmkTRACE_ZONE(gcvLEVEL_VERBOSE, gcvZONE_DRIVER,
+                   "[galcore] Entering drv_exit\n");
 
-        device_destroy(gpuClass, MKDEV(major, 0));
-        class_destroy(gpuClass);
+    device_destroy(gpuClass, MKDEV(major, 0));
+    class_destroy(gpuClass);
 
-        unregister_chrdev(major, DRV_NAME);
+    unregister_chrdev(major, DRV_NAME);
 
-        gckGALDEVICE_Stop(galDevice);
+    gckGALDEVICE_Stop(galDevice);
 
-        gckOS_UnSetConstraint(galDevice->os, gcvTRUE, gcvTRUE);
+    gckOS_UnSetConstraint(galDevice->os, gcvTRUE, gcvTRUE);
 
 #if MRVL_CONFIG_ENABLE_DVFM
-        if(dvfm_unregister("Galcore", &galDevice->dvfm_dev_index)) {
-                gcmkPRINT("\n[galcore] fail to do dvfm_unregister\n");
-        }
+    if(dvfm_unregister("Galcore", &galDevice->dvfm_dev_index)) {
+        gcmkPRINT("\n[galcore] fail to do dvfm_unregister\n");
+    }
 #endif
 
-        gckGALDEVICE_Destroy(galDevice);
+    gckGALDEVICE_Destroy(galDevice);
 
 #if defined(GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER) && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
-        gckOS_ClockOff(gcvNULL, gcvTRUE);
+    gckOS_ClockOff(gcvNULL, gcvTRUE);
 #endif
 }
 
@@ -907,180 +907,180 @@ module_exit(drv_exit);
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
 static void gpu_early_suspend(struct early_suspend *h)
 {
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
+    gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
 
-        if(galDevice->printPID) {
-        } else {
+    if(galDevice->printPID) {
+    } else {
 #if MRVL_PLATFORM_MMP2
-                if (!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1())
+        if (!cpu_is_mmp2_z0() && !cpu_is_mmp2_z1())
 #endif
-                        gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_OFF);
-                BSP_IDLE_PROFILE_CALC_IDLE_TIME;
-        }
+            gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_OFF);
+        BSP_IDLE_PROFILE_CALC_IDLE_TIME;
+    }
 
-        galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
+    galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
 
-        gcmkPRINT("[galcore]: %s, %d\n\n",__func__, __LINE__);
-        gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n\n",__func__, __LINE__);
+    gcmkPRINT("\n");
 
-        return;
+    return;
 }
 
 static void gpu_late_resume(struct early_suspend *h)
 {
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
+    gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
 
-        galDevice->currentPMode = gcvPM_NORMAL;
+    galDevice->currentPMode = gcvPM_NORMAL;
 
-        if(galDevice->printPID) {
-        } else {
-                /* NO need to add the time during early-suspend to idle-time */
-                BSP_IDLE_PROFILE_INIT;
-        }
+    if(galDevice->printPID) {
+    } else {
+        /* NO need to add the time during early-suspend to idle-time */
+        BSP_IDLE_PROFILE_INIT;
+    }
 
-        gcmkPRINT("[galcore]: %s, %d\n\n",__func__, __LINE__);
-        gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n\n",__func__, __LINE__);
+    gcmkPRINT("\n");
 
-        return;
+    return;
 }
 
 static struct early_suspend gpu_early_suspend_desc = {
-        .level = EARLY_SUSPEND_LEVEL_STOP_DRAWING + 200,  /*  make sure GC early_suspend after surfaceflinger stop drawing */
-        .suspend = gpu_early_suspend,
-        .resume = gpu_late_resume,
+    .level = EARLY_SUSPEND_LEVEL_STOP_DRAWING + 200,  /*  make sure GC early_suspend after surfaceflinger stop drawing */
+    .suspend = gpu_early_suspend,
+    .resume = gpu_late_resume,
 };
 #endif /* MRVL_CONFIG_ENABLE_EARLYSUSPEND -- end */
 
 static int __devinit gpu_probe(struct platform_device *pdev)
 {
-        int ret = -ENODEV;
-        struct resource *res;
-        res = platform_get_resource_byname(pdev, IORESOURCE_IRQ,"gpu_irq");
-        if (!res) {
-                gcmkPRINT(KERN_ERR "%s: No irq line supplied.\n",__FUNCTION__);
-                goto gpu_probe_fail;
-        }
-        irqLine = res->start;
+    int ret = -ENODEV;
+    struct resource *res;
+    res = platform_get_resource_byname(pdev, IORESOURCE_IRQ,"gpu_irq");
+    if (!res) {
+        gcmkPRINT(KERN_ERR "%s: No irq line supplied.\n",__FUNCTION__);
+        goto gpu_probe_fail;
+    }
+    irqLine = res->start;
 
-        res = platform_get_resource_byname(pdev, IORESOURCE_MEM,"gpu_base");
-        if (!res) {
-                gcmkPRINT(KERN_ERR "%s: No register base supplied.\n",__FUNCTION__);
-                goto gpu_probe_fail;
-        }
-        registerMemBase = res->start;
-        registerMemSize = res->end - res->start;
+    res = platform_get_resource_byname(pdev, IORESOURCE_MEM,"gpu_base");
+    if (!res) {
+        gcmkPRINT(KERN_ERR "%s: No register base supplied.\n",__FUNCTION__);
+        goto gpu_probe_fail;
+    }
+    registerMemBase = res->start;
+    registerMemSize = res->end - res->start;
 
-        res = platform_get_resource_byname(pdev, IORESOURCE_MEM,"gpu_mem");
-        if (!res) {
-                gcmkPRINT(KERN_ERR "%s: No memory base supplied.\n",__FUNCTION__);
-                goto gpu_probe_fail;
-        }
-        contiguousBase  = res->start;
-        contiguousSize  = res->end-res->start;
+    res = platform_get_resource_byname(pdev, IORESOURCE_MEM,"gpu_mem");
+    if (!res) {
+        gcmkPRINT(KERN_ERR "%s: No memory base supplied.\n",__FUNCTION__);
+        goto gpu_probe_fail;
+    }
+    contiguousBase  = res->start;
+    contiguousSize  = res->end-res->start;
 
-        ret = drv_init(pdev);
-        if(!ret) {
-                platform_set_drvdata(pdev,galDevice);
+    ret = drv_init(pdev);
+    if(!ret) {
+        platform_set_drvdata(pdev,galDevice);
 #ifdef MRVL_CONFIG_PROC
-                create_gc_proc_file();
+        create_gc_proc_file();
 #endif
 
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
-                register_early_suspend(&gpu_early_suspend_desc);
+        register_early_suspend(&gpu_early_suspend_desc);
 #endif
-                return ret;
-        }
+        return ret;
+    }
 
 gpu_probe_fail:
-        gcmkPRINT(KERN_INFO "Failed to register gpu driver.\n");
-        return ret;
+    gcmkPRINT(KERN_INFO "Failed to register gpu driver.\n");
+    return ret;
 }
 
 static int __devinit gpu_remove(struct platform_device *pdev)
 {
-        drv_exit();
+    drv_exit();
 
 #ifdef MRVL_CONFIG_PROC
-        remove_gc_proc_file();
+    remove_gc_proc_file();
 #endif
 
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
-        unregister_early_suspend(&gpu_early_suspend_desc);
+    unregister_early_suspend(&gpu_early_suspend_desc);
 #endif
-        return 0;
+    return 0;
 }
 
 static int __devinit gpu_suspend(struct platform_device *dev, pm_message_t state)
 {
-        gceSTATUS status;
-        gctUINT32 countRetry = 0;
+    gceSTATUS status;
+    gctUINT32 countRetry = 0;
 
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
+    gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
 
-        while((status = gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_OFF)) != gcvSTATUS_OK) {
-                countRetry++;
-                if(countRetry > 3) {
-                        countRetry = 0;
-                        gcmkPRINT("%s, GC is not correctly powered off, abort..\n",__func__);
-                        break;
-                }
+    while((status = gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_OFF)) != gcvSTATUS_OK) {
+        countRetry++;
+        if(countRetry > 3) {
+            countRetry = 0;
+            gcmkPRINT("%s, GC is not correctly powered off, abort..\n",__func__);
+            break;
         }
+    }
 
-        galDevice->currentPMode = gcvPM_SUSPEND;
+    galDevice->currentPMode = gcvPM_SUSPEND;
 
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
-        gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
+    gcmkPRINT("\n");
 
-        return 0;
+    return 0;
 }
 
 static int __devinit gpu_resume(struct platform_device *dev)
 {
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d",__func__, __LINE__);
+    gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d",__func__, __LINE__);
 
 
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
-        galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
+    galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
 #else
-        galDevice->currentPMode = gcvPM_NORMAL;
+    galDevice->currentPMode = gcvPM_NORMAL;
 #endif
 
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
-        gcmkPRINT("\n");
+    gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
+    gcmkPRINT("\n");
 
-        return 0;
+    return 0;
 }
 
 static struct platform_driver gpu_driver = {
-        .probe		= gpu_probe,
-        .remove		= gpu_remove,
+    .probe		= gpu_probe,
+    .remove		= gpu_remove,
 
-        .suspend	= gpu_suspend,
-        .resume		= gpu_resume,
+    .suspend	= gpu_suspend,
+    .resume		= gpu_resume,
 
-        .driver		= {
-                .name	= DEVICE_NAME,
-        }
+    .driver		= {
+        .name	= DEVICE_NAME,
+    }
 };
 
 #ifndef CONFIG_GALCORE_PLATFORM_GPU
 static struct resource gpu_resources[] = {
-        {
-                .name   = "gpu_irq",
-                .flags  = IORESOURCE_IRQ,
-        },
-        {
-                .name   = "gpu_base",
-                .flags  = IORESOURCE_MEM,
-        },
-        {
-                .name   = "gpu_mem",
-                .flags  = IORESOURCE_MEM,
-        },
+    {
+        .name   = "gpu_irq",
+        .flags  = IORESOURCE_IRQ,
+    },
+    {
+        .name   = "gpu_base",
+        .flags  = IORESOURCE_MEM,
+    },
+    {
+        .name   = "gpu_mem",
+        .flags  = IORESOURCE_MEM,
+    },
 };
 
 static struct platform_device * gpu_device;
@@ -1088,62 +1088,62 @@ static struct platform_device * gpu_device;
 
 static int __init gpu_init(void)
 {
-        int ret = 0;
+    int ret = 0;
 
 #ifndef CONFIG_GALCORE_PLATFORM_GPU
-        gpu_resources[0].start = gpu_resources[0].end = irqLine;
+    gpu_resources[0].start = gpu_resources[0].end = irqLine;
 
-        gpu_resources[1].start = registerMemBase;
-        gpu_resources[1].end   = registerMemBase + registerMemSize;
+    gpu_resources[1].start = registerMemBase;
+    gpu_resources[1].end   = registerMemBase + registerMemSize;
 
-        gpu_resources[2].start = contiguousBase;
-        gpu_resources[2].end   = contiguousBase + contiguousSize;
+    gpu_resources[2].start = contiguousBase;
+    gpu_resources[2].end   = contiguousBase + contiguousSize;
 
-        /* Allocate device */
-        gpu_device = platform_device_alloc(DEVICE_NAME, -1);
-        if (!gpu_device) {
-                gcmkPRINT(KERN_ERR "galcore: platform_device_alloc failed.\n");
-                ret = -ENOMEM;
-                goto out;
-        }
+    /* Allocate device */
+    gpu_device = platform_device_alloc(DEVICE_NAME, -1);
+    if (!gpu_device) {
+        gcmkPRINT(KERN_ERR "galcore: platform_device_alloc failed.\n");
+        ret = -ENOMEM;
+        goto out;
+    }
 
-        /* Insert resource */
-        ret = platform_device_add_resources(gpu_device, gpu_resources, 3);
-        if (ret) {
-                gcmkPRINT(KERN_ERR "galcore: platform_device_add_resources failed.\n");
-                goto put_dev;
-        }
+    /* Insert resource */
+    ret = platform_device_add_resources(gpu_device, gpu_resources, 3);
+    if (ret) {
+        gcmkPRINT(KERN_ERR "galcore: platform_device_add_resources failed.\n");
+        goto put_dev;
+    }
 
-        /* Add device */
-        ret = platform_device_add(gpu_device);
-        if (ret) {
-                gcmkPRINT(KERN_ERR "galcore: platform_device_add failed.\n");
-                goto del_dev;
-        }
+    /* Add device */
+    ret = platform_device_add(gpu_device);
+    if (ret) {
+        gcmkPRINT(KERN_ERR "galcore: platform_device_add failed.\n");
+        goto del_dev;
+    }
 #endif
 
-        ret = platform_driver_register(&gpu_driver);
-        if (!ret) {
-                goto out;
-        }
+    ret = platform_driver_register(&gpu_driver);
+    if (!ret) {
+        goto out;
+    }
 
 #ifndef CONFIG_GALCORE_PLATFORM_GPU
 del_dev:
-        platform_device_del(gpu_device);
+    platform_device_del(gpu_device);
 put_dev:
-        platform_device_put(gpu_device);
+    platform_device_put(gpu_device);
 #endif
 
 out:
-        return ret;
+    return ret;
 
 }
 
 static void __exit gpu_exit(void)
 {
-        platform_driver_unregister(&gpu_driver);
+    platform_driver_unregister(&gpu_driver);
 #ifndef CONFIG_GALCORE_PLATFORM_GPU
-        platform_device_unregister(gpu_device);
+    platform_device_unregister(gpu_device);
 #endif
 }
 

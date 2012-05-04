@@ -344,7 +344,7 @@ static struct platform_device olpc_xo_1_75_battery = {
 /* Audio */
 static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
 	[0] = {
-		.type	= "alc5631",
+		.type	= "rt5631",
 		.addr	= 0x1a,
 	},
 };

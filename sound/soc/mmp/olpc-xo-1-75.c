@@ -113,13 +113,14 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         struct snd_kcontrol *k, int event)
 {
+/* FIXME reimplement
 	struct snd_soc_codec *codec = w->dapm->codec;
 
         if (SND_SOC_DAPM_EVENT_ON(event)) {
                 alc5631_spkr_mute(codec, 1);
         } else {
                 alc5631_spkr_mute(codec, 0);
-	}
+	}*/
         return 0;
 }
 
@@ -230,12 +231,12 @@ err:
 
 /* olpc_xo_1_75 digital audio interface glue - connects codec <--> CPU */
 static struct snd_soc_dai_link olpc_xo_1_75_dai = {
-	.name		= "alc5631",
-	.stream_name	= "alc5631",
-	.codec_name	= "alc5631.0-001a",
+	.name		= "rt5631",
+	.stream_name	= "rt5631",
+	.codec_name	= "rt5631.0-001a",
 	.platform_name	= "mmp2-pcm-audio.0",
 	.cpu_dai_name	= "mmp2-i2s.0",
-	.codec_dai_name	= "alc5631-hifi",
+	.codec_dai_name	= "rt5631-hifi",
 	.init		= olpc_xo_1_75_alc5631_init,
 	.ops		= &olpc_xo_1_75_ops,
 };

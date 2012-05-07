@@ -5,7 +5,7 @@
 macro: CL
 
 \ whether to enable kernel serial driver on CL2 XO-1.75 CN8 UART3 /dev/ttyS2
-false value enable-serial
+true value enable-serial
 
 \ -- end of configuration -- \
 

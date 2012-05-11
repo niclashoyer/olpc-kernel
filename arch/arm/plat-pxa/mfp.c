@@ -22,25 +22,6 @@
 
 #define MFPR_SIZE	(PAGE_SIZE)
 
-/* MFPR register bit definitions */
-#define MFPR_PULL_SEL		(0x1 << 15)
-#define MFPR_PULLUP_EN		(0x1 << 14)
-#define MFPR_PULLDOWN_EN	(0x1 << 13)
-#define MFPR_SLEEP_SEL		(0x1 << 9)
-#define MFPR_SLEEP_OE_N		(0x1 << 7)
-#define MFPR_EDGE_CLEAR		(0x1 << 6)
-#define MFPR_EDGE_FALL_EN	(0x1 << 5)
-#define MFPR_EDGE_RISE_EN	(0x1 << 4)
-
-#define MFPR_SLEEP_DATA(x)	((x) << 8)
-#define MFPR_DRIVE(x)		(((x) & 0x7) << 10)
-#define MFPR_AF_SEL(x)		(((x) & 0x7) << 0)
-
-#define MFPR_EDGE_NONE		(0)
-#define MFPR_EDGE_RISE		(MFPR_EDGE_RISE_EN)
-#define MFPR_EDGE_FALL		(MFPR_EDGE_FALL_EN)
-#define MFPR_EDGE_BOTH		(MFPR_EDGE_RISE | MFPR_EDGE_FALL)
-
 /*
  * Table that determines the low power modes outputs, with actual settings
  * used in parentheses for don't-care values. Except for the float output,
@@ -229,6 +210,7 @@ void mfp_write(int mfp, unsigned long val)
 	spin_unlock_irqrestore(&mfp_spin_lock, flags);
 }
 
+
 void __init mfp_init_base(void __iomem *mfpr_base)
 {
 	int i;
@@ -238,6 +220,18 @@ void __init mfp_init_base(void __iomem *mfpr_base)
 		mfp_table[i].config = -1;
 
 	mfpr_mmio_base = mfpr_base;
+}
+
+/*
+ * Edge:  0 none, 1 rising, 2 falling, 3 both
+ * Returns previous value.
+ */
+unsigned long mfp_setedge(int mfp, int edge)
+{
+	unsigned long m = mfp_read(mfp);
+	mfp_write(mfp, (m & ~MFPR_EDGE_MASK) | mfpr_edge[edge]);
+
+	return m;
 }
 
 void __init mfp_init_addr(struct mfp_addr_map *map)

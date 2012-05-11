@@ -460,6 +460,7 @@ void __init mfp_init_base(void __iomem *mfpr_base);
 void __init mfp_init_addr(struct mfp_addr_map *map);
 
 /*
+ * mfp_setedge()	- modify wakeup conditions for a single MFPR register
  * mfp_{read, write}()	- for direct read/write access to the MFPR register
  * mfp_config()		- for configuring a group of MFPR registers
  * mfp_config_lpm()	- configuring all low power MFPR registers for suspend
@@ -467,9 +468,36 @@ void __init mfp_init_addr(struct mfp_addr_map *map);
  */
 unsigned long mfp_read(int mfp);
 void mfp_write(int mfp, unsigned long mfpr_val);
+unsigned long mfp_setedge(int mfp, int edge);
 void mfp_config(unsigned long *mfp_cfgs, int num);
 void mfp_config_run(void);
 void mfp_config_lpm(void);
+
+#define MFP_SETEDGE_NONE	0
+#define MFP_SETEDGE_RISING	1
+#define MFP_SETEDGE_FALLING	2
+#define MFP_SETEDGE_BOTH	3
+
+/* MFPR register h/w bit definitions */
+#define MFPR_PULL_SEL		(0x1 << 15)
+#define MFPR_PULLUP_EN		(0x1 << 14)
+#define MFPR_PULLDOWN_EN	(0x1 << 13)
+#define MFPR_SLEEP_SEL		(0x1 << 9)
+#define MFPR_SLEEP_OE_N		(0x1 << 7)
+#define MFPR_EDGE_CLEAR		(0x1 << 6)
+#define MFPR_EDGE_FALL_EN	(0x1 << 5)
+#define MFPR_EDGE_RISE_EN	(0x1 << 4)
+
+#define MFPR_SLEEP_DATA(x)	((x) << 8)
+#define MFPR_DRIVE(x)		(((x) & 0x7) << 10)
+#define MFPR_AF_SEL(x)		(((x) & 0x7) << 0)
+
+#define MFPR_EDGE_NONE		(MFPR_EDGE_CLEAR)
+#define MFPR_EDGE_RISE		(MFPR_EDGE_RISE_EN)
+#define MFPR_EDGE_FALL		(MFPR_EDGE_FALL_EN)
+#define MFPR_EDGE_BOTH		(MFPR_EDGE_RISE | MFPR_EDGE_FALL)
+#define MFPR_EDGE_MASK		(MFPR_EDGE_CLEAR|MFPR_EDGE_FALL_EN|MFPR_EDGE_RISE_EN)
+
 #endif /* CONFIG_PXA3xx || CONFIG_PXA95x || CONFIG_ARCH_MMP */
 
 #endif /* __ASM_PLAT_MFP_H */

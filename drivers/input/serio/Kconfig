@@ -234,4 +234,12 @@ config SERIO_PS2MULT
 	  To compile this driver as a module, choose M here: the
 	  module will be called ps2mult.
 
+config SERIO_OLPC
+	tristate "OLPC SP keyboard/touchpad"
+	help
+	  Say Y here if you have an OLPC 1.75 SP keyboard and touchpad
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called olpc-kbd.
+
 endif

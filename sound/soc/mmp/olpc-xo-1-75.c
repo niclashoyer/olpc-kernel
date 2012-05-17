@@ -24,13 +24,14 @@
 #include <sound/soc-dapm.h>
 #include <sound/jack.h>
 
-#include "../codecs/alc5631.h"
+#include "../codecs/rt5631.h"
 
 #include <asm/mach-types.h>
 #include <mach/hardware.h>
 #include <mach/olpc-xo-1-75.h>
 
 #include "mmp2-i2s.h"
+extern int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute);
 
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_pcm_hw_params *params)
@@ -113,14 +114,13 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         struct snd_kcontrol *k, int event)
 {
-/* FIXME reimplement
 	struct snd_soc_codec *codec = w->dapm->codec;
 
         if (SND_SOC_DAPM_EVENT_ON(event)) {
-                alc5631_spkr_mute(codec, 1);
+                rt5631_spkr_mute(codec, 1);
         } else {
-                alc5631_spkr_mute(codec, 0);
-	}*/
+                rt5631_spkr_mute(codec, 0);
+	}
         return 0;
 }
 

@@ -1663,7 +1663,7 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	}
 	rt5631_reg_init(codec);
 
-	rt5631_write_index(codec, 0x48, 0x73c);
+	rt5631_write_index(codec, 0x48, 0xf73c);
 
 	codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
 	rt5631->codec = codec;

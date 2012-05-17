@@ -101,6 +101,25 @@ void __init mmp2_init_irq(void)
 }
 #endif
 
+struct platform_device mmp_audio_device = {
+	.name	= "olpc-xo-1-75-audio",
+	.id	= -1,
+};
+
+#ifdef CONFIG_SND_MMP2_SOC
+#define AUDIO_SSPA_ADDRESS 0xd42a0c00
+#define AUDIO_PCM_ADDRESS 0xd42a0800
+#define AUDIO_PCM1_ADDRESS 0xd42a0900
+#else
+#define AUDIO_SSPA_ADDRESS 0xc0ffdc00
+#define AUDIO_PCM_ADDRESS 0xc0ffd800
+#define AUDIO_PCM1_ADDRESS 0xc0ffd900
+#endif
+
+MMP2_DEVICE(sspa, "mmp-sspa-dai", 0, NONE, AUDIO_SSPA_ADDRESS, 0x100);
+MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, AUDIO_PCM_ADDRESS, 0x100);
+//MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, , 0x100);
+
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -113,7 +132,10 @@ static int __init mmp2_init(void)
 #endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 	}
-
+	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
+	// pxa_register_device(&mmp2_device_pcmaudio1, NULL, 0);
+	pxa_register_device(&mmp2_device_sspa, NULL, 0);
+	platform_device_register(&mmp_audio_device);
 	return 0;
 }
 postcore_initcall(mmp2_init);

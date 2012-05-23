@@ -66,6 +66,9 @@ struct mmp2_i2s_priv {
 	int	mclk;
 	u32	ctrl;
 	u32	sp_ctrl;
+	u32	saved_tx_sspa;
+	u32	saved_rx_sspa;
+
 #ifdef CONFIG_PM
 	/* Values of registers saved over a suspend */
 	u32	s_isccr1, s_isccr2, s_aud_ctrl0;
@@ -327,6 +330,7 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	bitclk = 2 * params_rate(params) * bits;
 	div = (priv->mclk / bitclk) & 0x3f;
 
+
 	val = __raw_readl(SSPA_AUD_CTRL0);
 	if (priv->id == 0) {
 		val &= ~0x00007f00;
@@ -336,6 +340,11 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 		val |=  0x00010000 | (div << 17);
 	}
 	__raw_writel(val, SSPA_AUD_CTRL0);
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+	  priv->saved_tx_sspa = val;
+	else
+	  priv->saved_rx_sspa = val;
 
 	/* For recording, we enforce setting the clock before setting record 
 	   bits in codec, therefore the following is done this early. */
@@ -347,6 +356,45 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	}
 
 	return 0;
+}
+
+
+static void mmp2_i2s_start_playback(void *regs)
+{
+	u32 val;
+
+	// make playback the master here
+
+	val = __raw_readl(regs + TX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET,
+		     regs + TX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_ENABLE, regs + TX_SP_CTRL_OFF);
+}
+
+static void mmp2_i2s_stop_playback(void *regs)
+{
+	u32 val;
+
+	val = __raw_readl(regs + TX_SP_CTRL_OFF);
+	__raw_writel(val & ~SPC_ENABLE, regs + TX_SP_CTRL_OFF);
+}
+
+static void mmp2_i2s_start_capture(void *regs)
+{
+	u32 val;
+
+	val = __raw_readl(regs + RX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET,
+		     regs + RX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_ENABLE, regs + RX_SP_CTRL_OFF);
+}
+
+static void mmp2_i2s_stop_capture(void *regs )
+{
+	u32 val;
+
+	val = __raw_readl(regs + RX_SP_CTRL_OFF);
+	__raw_writel(val & ~SPC_ENABLE, regs + RX_SP_CTRL_OFF);
 }
 
 static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
@@ -363,21 +411,18 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 
 	val = __raw_readl(ctrl);
 	if (cmd == SNDRV_PCM_TRIGGER_START) {
-		/*
-		 * jc: The original code only set ENABLE for the playback
-		 * case.  We need to set it also for capture after a
-		 * resume, and, in any case, not setting enable caused
-		 * mysterious weirdness while recording occasionally
-		 * (things would just stop).
-		 */
-		__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, ctrl);
-		__raw_writel(val | SPC_ENABLE, ctrl);
+	  if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		  mmp2_i2s_start_playback(priv->regs);
+	  else
+		  mmp2_i2s_start_capture(priv->regs);
 
 	} else if (cmd == SNDRV_PCM_TRIGGER_STOP ||
-			cmd == SNDRV_PCM_TRIGGER_SUSPEND) {
-		val &= ~SPC_ENABLE;
-		__raw_writel(val, ctrl);
+		   cmd == SNDRV_PCM_TRIGGER_SUSPEND) {
 
+	  if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
+		  mmp2_i2s_stop_playback(priv->regs);
+	  else
+		  mmp2_i2s_stop_capture(priv->regs);
 	} else {
 		return -EINVAL;
 	}
@@ -405,10 +450,9 @@ static int mmp2_i2s_hw_free(struct snd_pcm_substream *stream,
 
 	if (stream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 		/* WORKAROUND- shb:
-		 * if you disable receive, set master back to transmit and
-		 * SSPA clock back to the value (hardcoded here) for transmit. This is
+		 * if you disable receive, set master back to transmit. This is
 		 * to remedy the case where the playback stream was not closed while
-		 *  recording started and ended, then playback was supposed to continue.
+		 * recording started and ended, then playback was supposed to continue.
 		 */
 		val =__raw_readl(priv->regs + TX_SP_CTRL_OFF);
 		__raw_writel ((val | SPC_PLEASE |  SPC_INT_CLOCK) & (~SPC_RESET),
@@ -417,8 +461,15 @@ static int mmp2_i2s_hw_free(struct snd_pcm_substream *stream,
 		val =__raw_readl(priv->regs + RX_SP_CTRL_OFF);
 		__raw_writel ((val & ~SPC_INT_CLOCK) | SPC_PLEASE,
 			      priv->regs + RX_SP_CTRL_OFF);
+	}
 
-		__raw_writel(0x2183, SSPA_AUD_CTRL0);
+	if ((stream->stream == SNDRV_PCM_STREAM_PLAYBACK)) {
+		__raw_writel(priv->saved_rx_sspa, SSPA_AUD_CTRL0);
+	      priv->saved_tx_sspa = 0;
+	}
+	else if ((stream->stream == SNDRV_PCM_STREAM_CAPTURE)) {
+	      __raw_writel(priv->saved_tx_sspa, SSPA_AUD_CTRL0);
+	      priv->saved_rx_sspa = 0;
 	}
 	return 0;
 }
@@ -548,6 +599,9 @@ static int mmp2_i2s_drv_probe(struct platform_device *pdev)
 	priv->regs = regs;
 	priv->mclk = 0;
 	priv->ctrl = 0;
+	priv->sp_ctrl = 0;
+	priv->saved_tx_sspa = 0;
+	priv->saved_rx_sspa = 0;
 	priv->sp_ctrl = 0;
 
 	dev_set_drvdata(&pdev->dev, priv);

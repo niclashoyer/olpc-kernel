@@ -33,6 +33,7 @@
 #include <mach/gpio.h>
 #include <mach/devices.h>
 #include <mach/mmp2.h>
+#include <mach/soc_vmeta.h>
 
 #include "common.h"
 #include "clock.h"
@@ -221,6 +222,70 @@ struct clkops gc800_clk_ops = {
 	.getrate	= gc800_clk_getrate,
 };
 
+static void vmeta_clk_enable(struct clk *clk)
+{
+        unsigned int reg;
+
+        /* FIXME enable OTG PHY clock to feed vmeta */
+#if 0
+        if (!vmeta_usb_phy_clk_enable) {
+                clk_enable(clk_get(NULL, "USBPHYCLK"));
+                vmeta_usb_phy_clk_enable = 1;
+        }
+#endif
+
+        reg = readl(APMU_VMETA_CLK_RES_CTRL);
+
+	reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_SEL;
+	reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_ACLK_SEL_MSK;
+	/* This sets up full bore vmeta power.  We can probably
+	   not set this here for anything less than 1080p and
+	   us the 400MHz default clock, but this should be good
+	   for now.
+	 */
+	reg |= (5<<5) | (6<<12); /*USB PLL 480MHz*/
+
+        reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+        reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+        reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_RST1;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+        reg |= APMU_VMETA_CLK_RES_CTRL_VMETA_AXI_RST;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+	return;
+}
+
+static void vmeta_clk_disable(struct clk *clk)
+{
+        unsigned int reg;
+
+        reg = readl(APMU_VMETA_CLK_RES_CTRL);
+        reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_CLK_EN;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+        reg &= ~APMU_VMETA_CLK_RES_CTRL_VMETA_AXICLK_EN;
+        writel(reg, APMU_VMETA_CLK_RES_CTRL);
+
+        /* FIXME disable OTG PHY clock */
+#if 0
+        if (vmeta_usb_phy_clk_enable) {
+                clk_disable(clk_get(NULL, "USBPHYCLK"));
+                vmeta_usb_phy_clk_enable = 0;
+        }
+#endif
+
+}
+
+const struct clkops vpu_clk_ops = {
+        .enable         = vmeta_clk_enable,
+        .disable        = vmeta_clk_disable,
+};
+
 static void rtc_clk_enable(struct clk *clk)
 {
 	uint32_t clk_rst;
@@ -289,6 +354,7 @@ static APMU_CLK(u2o, USB, 0x9, 480000000);
 static APMU_CLK(lcd, LCD, 0x71b, 400000000);
 
 static APMU_CLK_OPS(gc, GC, 0, &gc800_clk_ops);
+static APMU_CLK_OPS(vpu, VMETA, 0, &vpu_clk_ops);
 
 /* usb fsic clock */
 static APMU_CLK(fsic, USBFSIC, 0x1b, 480000000);
@@ -312,6 +378,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxa.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 	INIT_CLKREG(&clk_gc, NULL, "GCCLK"),
+	INIT_CLKREG(&clk_vpu, NULL, "VMETACLK"),
 	INIT_CLKREG(&clk_u2o, NULL, "USBCLK"),
 	INIT_CLKREG(&clk_u2o_phy, NULL, "USBPHYCLK"),
 	INIT_CLKREG(&clk_fsic, NULL, "FSICCLK"),

@@ -36,6 +36,7 @@
 #include <linux/mmc/host.h>
 #include <asm/olpc_ofw.h>
 #include "common.h"
+#include <mach/soc_vmeta.h>
 #ifdef CONFIG_PM
 #include <linux/pm.h>
 #endif

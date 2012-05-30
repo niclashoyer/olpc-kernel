@@ -600,9 +600,6 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 
 static void __init olpc_xo_1_75_init(void)
 {
-	pm_power_off = olpc_xo_1_75_poweroff;
-	arm_pm_restart = olpc_xo_1_75_restart;
-
 	if (ttyS2)
 	    mmp2_add_uart(3);  // ttyS2: normal console/debug
 
@@ -660,9 +657,11 @@ static const char *olpc_1_75_dt_compat[] __initdata = {
 	NULL
 };
 
+#define XENO_NR_IRQS (MMP_NR_IRQS + 48)
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.atag_offset	= 0x00000100,
 	.init_machine	= olpc_xo_1_75_init,
+	.nr_irqs	= XENO_NR_IRQS,
 	.map_io		= mmp_map_io,
 	.init_irq	= mmp2_init_irq,
 	.timer		= &mmp2_timer,

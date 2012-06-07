@@ -1244,6 +1244,14 @@ int of_alias_get_id(struct device_node *np, const char *stem)
 {
 	struct alias_prop *app;
 	int id = -ENODEV;
+	const __be32 *unitnump;
+	int size;
+
+	unitnump = of_get_property(np, "linux,unit#", &size);
+	if ((!!unitnump) && (size == sizeof(__be32))) {
+		id = be32_to_cpup(unitnump);
+		return id;
+	}
 
 	mutex_lock(&of_aliases_mutex);
 	list_for_each_entry(app, &aliases_lookup, link) {

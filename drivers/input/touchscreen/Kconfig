@@ -886,4 +886,23 @@ config TOUCHSCREEN_TPS6507X
 	  To compile this driver as a module, choose M here: the
 	  module will be called tps6507x_ts.
 
+config TOUCHSCREEN_ZFORCE
+	tristate "Neonode zForce optical touchscreen"
+	depends on I2C
+	help
+	  Say Y here if you want support for Neonode zForce
+	  touchscreen controllers.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called zforce.
+
+config TOUCHSCREEN_ZFORCE_DEBUG_FS
+	bool "Neonode zForce optical touchscreen debugfs"
+	depends on TOUCHSCREEN_ZFORCE
+	default y
+	help
+	  Say Y here to include debugfs support in the Neonode
+	  zForce touchscreen driver.  The debug nodes will appear
+	  under /sys/kernel/debug/zforce/.
+
 endif

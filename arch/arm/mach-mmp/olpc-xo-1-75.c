@@ -486,12 +486,34 @@ static struct pxa168fb_mach_info olpc_dcon_panel = {
 	.active		= 1,
 };
 
-static struct i2c_board_info olpc_xo_1_75_twsi4_info[] = {
+static struct i2c_board_info olpc_xo_1_75_twsi4_info_raydium[] = {
 	[0] = {
 		.type   = "raydium_ts",
 		.addr   = 0x30,
 		.flags  = I2C_CLIENT_WAKE,
 		.irq    = gpio_to_irq(99),
+	},
+};
+
+struct olpc_zforce_platform_data {
+	int	gpio_reset;
+	int	gpio_test;
+	int	gpio_host_disable;
+};
+
+static struct olpc_zforce_platform_data olpc_zforce_platform_data = {
+	.gpio_reset		= 152,
+	.gpio_test		= 98,
+	.gpio_host_disable	= 14,
+};
+
+static struct i2c_board_info olpc_xo_1_75_twsi4_info_zforce[] = {
+	[0] = {
+		.type   = "zforce",
+		.addr   = 0x50,
+		.flags  = I2C_CLIENT_WAKE,
+		.irq    = gpio_to_irq(99),
+		.platform_data = &olpc_zforce_platform_data,
 	},
 };
 
@@ -705,7 +727,10 @@ static void __init olpc_xo_1_75_init(void)
 	    mmp2_add_uart(4);  // ttyS3
 
 	/* other on-chip devices */
-	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info));
+	if (!olpc_board_at_least(olpc_board(0x3a1)))
+	    mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info_raydium));
+	else
+	    mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info_zforce));
 	mmp2_add_twsi(2, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi2_info));
 	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
 

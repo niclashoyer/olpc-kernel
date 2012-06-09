@@ -37,6 +37,10 @@ static const struct of_dev_auxdata mmp2_auxdata_lookup[] __initconst = {
 	OF_DEV_AUXDATA("mrvl,mmp-twsi", 0xd4025000, "pxa2xx-i2c.1", NULL),
 	OF_DEV_AUXDATA("mrvl,mmp-gpio", 0xd4019000, "pxa-gpio", NULL),
 	OF_DEV_AUXDATA("mrvl,mmp-rtc", 0xd4010000, "sa1100-rtc", NULL),
+	OF_DEV_AUXDATA("mrvl,pxav3-mmc", 0xd4080000, "sdhci-pxav3.0", NULL),
+	OF_DEV_AUXDATA("mrvl,pxav3-mmc", 0xd4080800, "sdhci-pxav3.1", NULL),
+	OF_DEV_AUXDATA("mrvl,pxav3-mmc", 0xd4081000, "sdhci-pxav3.2", NULL),
+	OF_DEV_AUXDATA("mrvl,pxav3-mmc", 0xd4081800, "sdhci-pxav3.3", NULL),
 	{}
 };
 

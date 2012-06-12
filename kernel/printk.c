@@ -45,7 +45,7 @@
 
 #include <asm/uaccess.h>
 
-//extern void printascii(char *);
+extern void printascii(char *);
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/printk.h>
@@ -1477,7 +1477,7 @@ asmlinkage int vprintk_emit(int facility, int level,
 	 */
 	text_len = vscnprintf(text, sizeof(textbuf), fmt, args);
 
-	//printascii(text);
+	printascii(text);
 
 	/* mark and strip a trailing newline */
 	if (text_len && text[text_len-1] == '\n') {

@@ -176,9 +176,9 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_nand, "pxa3xx-nand", NULL),
 	INIT_CLKREG(&clk_rtc, "mmp-rtc", NULL),
 	INIT_CLKREG(&clk_gpio, "pxa-gpio", NULL),
-	INIT_CLKREG(&clk_sdh0, "sdhci-pxav3.0", "PXA-SDHCLK"),
-	INIT_CLKREG(&clk_sdh1, "sdhci-pxav3.1", "PXA-SDHCLK"),
-	INIT_CLKREG(&clk_sdh2, "sdhci-pxav3.2", "PXA-SDHCLK"),
+	INIT_CLKREG(&clk_sdh0, "d4280000.sdhci", "PXA-SDHCLK"),
+	INIT_CLKREG(&clk_sdh1, "d4280800.sdhci", "PXA-SDHCLK"),
+	INIT_CLKREG(&clk_sdh2, "d4281000.sdhci", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxav3.3", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_lcd, "pxa168-fb.0", "LCDCLK"),
 };

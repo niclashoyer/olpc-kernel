@@ -25,6 +25,7 @@
 #include <linux/io.h>
 #include <linux/clk-provider.h>
 #include <linux/of.h>
+#include <linux/of_address.h>
 
 /*
  * This file implements the Linux clock API for Marvell PXA-derived silicon,
@@ -61,6 +62,8 @@ struct clk {
 	unsigned long	rate;
 	int		enabled;
 };
+
+static DEFINE_SPINLOCK(clocks_lock);
 
 int clk_enable(struct clk *clk)
 {
@@ -110,24 +113,24 @@ int clk_set_rate(struct clk *clk, unsigned long rate)
 EXPORT_SYMBOL(clk_set_rate);
 
 
-static __init void mmp2_of_clk_init(struct device_node *node)
+static __init void pxa_of_clk_setup(struct device_node *node)
 {
         const __be32 *enable_regs;
 	struct clk *clk;
 	int rc;
 	int len;
-	struct resource r;
+	struct resource res;
 	void __iomem *baseaddr;
 	
-	if( of_address_to_rsrc(node, 0, &r) != 0) {
-		pr_error("%s: problem with reg property\n", __func__);
+	if (of_address_to_resource(node, 0, &res) != 0) {
+		pr_err("%s: problem with reg property\n", __func__);
 		return;
 	}
-	baseaddr = (void __iomem *)r.start;
+	baseaddr = (void __iomem *)res.start;
 
-	enable_regs = of_find_property(node, "clock-enable-registers", &regarray, &len);
-        if (!enable_regs || (len%(4*sizeof(__be32)) != 0)) {
-		pr_error("%s: problem with clock-enable-registers property\n", __func__);
+	enable_regs = of_get_property(node, "clock-enable-registers", &len);
+	if (!enable_regs || (len % (4 * sizeof(__be32)) != 0)) {
+		pr_err("%s: problem with clock-enable-registers property\n", __func__);
 		return;
 	}
 
@@ -153,8 +156,8 @@ static __init void mmp2_of_clk_init(struct device_node *node)
 }
 
 static const __initconst struct of_device_id clk_match[] = {
-	{ .compatible = "mrvl,pxa-apmu", .data = pxa_clk_setup, },
-	{ .compatible = "mrvl,pxa-apbc", .data = pxa_clk_setup, },
+	{ .compatible = "mrvl,pxa-apmu", .data = pxa_of_clk_setup, }, 
+	{ .compatible = "mrvl,pxa-apbc", .data = pxa_of_clk_setup, },
 	{}
 };
 

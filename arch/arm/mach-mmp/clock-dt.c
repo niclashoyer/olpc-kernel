@@ -23,9 +23,9 @@
 #include <linux/clk.h>
 #include <linux/clkdev.h>
 #include <linux/io.h>
-#include <linux/clk-provider.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
+#include <linux/bootmem.h>
 
 /*
  * This file implements the Linux clock API for Marvell PXA-derived silicon,
@@ -121,7 +121,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	int len;
 	struct resource res;
 	void __iomem *baseaddr;
-	
+
 	if (of_address_to_resource(node, 0, &res) != 0) {
 		pr_err("%s: problem with reg property\n", __func__);
 		return;
@@ -135,7 +135,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	}
 
 	while (len) {
-		clk = kzalloc(sizeof(*clk), GFP_KERNEL);
+		clk = alloc_bootmem(sizeof(*clk));
 		if (!clk) {
 			pr_err("%s: could not allocate clk\n", __func__);
 			return;
@@ -165,3 +165,4 @@ void __init pxa_clocks_init(void)
 {
 	of_clk_init(clk_match);
 }
+EXPORT_SYMBOL(pxa_clocks_init);

@@ -112,6 +112,33 @@ int clk_set_rate(struct clk *clk, unsigned long rate)
 }
 EXPORT_SYMBOL(clk_set_rate);
 
+/*
+ * Each dynamically-allocated instance of clk_array contains an
+ * array of clk structures specifying the set of clock enable registers
+ * within a clock controllers.  The MMP2, for example, has 2 clock
+ * controllers - APMU and APBC - each of which will have a clk_array.
+ * The array index is the second cell of the clock consumer's
+ * clock specifier <phandle, index>.  Phandle is used to locate the
+ * clk_array instance, while index selects a "struct clk" therein.
+ */
+struct clk_array {
+	int		num_clocks;
+	struct clk	clks[];
+};
+
+static struct clk *pxa_of_clk_get(struct of_phandle_args *clkspec,
+				     void *data)
+{
+	struct clk_array *clk_array = data;
+	int clock_num = clkspec->args[0];
+
+	if (clock_num >= clk_array->num_clocks) {
+		pr_err("%s: clock_num %d too large for num_clocks %d\n", __func__, clock_num, clk_array->num_clocks);
+		return NULL;
+	}
+
+	return &(clk_array->clks[clock_num]);
+}
 
 static __init void pxa_of_clk_setup(struct device_node *node)
 {
@@ -119,8 +146,11 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	struct clk *clk;
 	int rc;
 	int len;
+	int num_clocks;
+	int clock_num;
 	struct resource res;
 	void __iomem *baseaddr;
+	struct clk_array *clk_array;
 
 	if (of_address_to_resource(node, 0, &res) != 0) {
 		pr_err("%s: problem with reg property\n", __func__);
@@ -133,24 +163,27 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 		pr_err("%s: problem with clock-enable-registers property\n", __func__);
 		return;
 	}
+	num_clocks = len / (4 * sizeof(__be32));
 
-	while (len) {
-		clk = alloc_bootmem(sizeof(*clk));
-		if (!clk) {
-			pr_err("%s: could not allocate clk\n", __func__);
-			return;
-		}
+	clk_array = alloc_bootmem(sizeof(struct clk_array) + num_clocks * sizeof(struct clk));
+	if (!clk_array) {
+		pr_err("%s: could not allocate clk_array\n", __func__);
+		return;
+	}
+
+	clk_array->num_clocks = num_clocks;
+	for (clock_num = 0; clock_num < num_clocks; clock_num++) {
+		clk = &(clk_array->clks[clock_num]);
 		clk->clk_rst = baseaddr + be32_to_cpup(enable_regs++);
 		clk->mask_val = be32_to_cpup(enable_regs++);
 		clk->enable_val = be32_to_cpup(enable_regs++);
 		clk->rate = be32_to_cpup(enable_regs++);
-		len -= 4 * sizeof(__be32);
+	}
 
-		rc = of_clk_add_provider(node, of_clk_src_simple_get, clk);
-		if (rc) {
-			pr_err("%s: of_clk_add_provider failed\n", __func__);
-			return;
-		}
+	rc = of_clk_add_provider(node, pxa_of_clk_get, clk_array);
+	if (rc) {
+		pr_err("%s: of_clk_add_provider failed\n", __func__);
+		return;
 	}
 	return;
 }

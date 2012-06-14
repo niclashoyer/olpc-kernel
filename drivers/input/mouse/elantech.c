@@ -527,7 +527,7 @@ static int elantech_set_absolute_mode(struct psmouse *psmouse)
 		}
 		break;
 	case 3:
-		etd->reg_10 = 0x0b;
+		etd->reg_10 = 0x03;
 		if (elantech_write_reg(psmouse, 0x10, etd->reg_10))
 			rc = -1;
 		break;

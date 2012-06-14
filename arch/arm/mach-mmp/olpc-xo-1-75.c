@@ -230,6 +230,7 @@ static void __init olpc_init_early(void)
 }
 extern struct olpc_platform_t olpc_platform_info;
 
+#ifndef CONFIG_OF
 #define XENO_NR_IRQS (MMP_NR_IRQS + 48)
 MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.atag_offset	= 0x00000100,
@@ -239,3 +240,4 @@ MACHINE_START(OLPC_XO_1_75, "OLPC XO-1.75")
 	.timer		= &mmp2_timer,
 	.init_early	= olpc_init_early,
 MACHINE_END
+#endif

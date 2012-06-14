@@ -30,6 +30,7 @@
 
 #include "common.h"
 
+#ifndef CONFIG_OF
 #define MFPR_VIRT_BASE	(APB_VIRT_BASE + 0x1e000)
 
 static struct mfp_addr_map mmp2_addr_map[] __initdata = {
@@ -80,6 +81,7 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 
 	MFP_ADDR_END,
 };
+#endif
 
 void mmp2_clear_pmic_int(void)
 {
@@ -92,10 +94,12 @@ void mmp2_clear_pmic_int(void)
 	__raw_writel(data, mfpr_pmic);
 }
 
+#ifndef CONFIG_OF
 void __init mmp2_init_irq(void)
 {
 	mmp2_init_icu();
 }
+#endif
 
 static struct resource mmp2_resource_rtc[] = {
 	[0] = {
@@ -130,8 +134,10 @@ static int __init mmp2_init(void)
 #ifdef CONFIG_CACHE_TAUROS2
 		tauros2_init();
 #endif
+#ifndef CONFIG_OF
 		mfp_init_base(MFPR_VIRT_BASE);
 		mfp_init_addr(mmp2_addr_map);
+#endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 	}
 

@@ -421,10 +421,10 @@ static void pm_mpmu_clk_disable(void)
 
         /* disable clocks in MPMU_CGR_PJ register, except clock for APMU_PLL1, APMU_PLL1_2 and AP_26M*/
 	cgr_pj = __raw_readl(MPMU_ACGR);		/* 0x1024 */
-	__raw_writel(0x0000a010, MPMU_ACGR);
+	__raw_writel(0x0000e010, MPMU_ACGR);
 
-	cgr_sp = __raw_readl(MPMU_REG(0x0024));	/* android does not do this */
-	__raw_writel(0x0000a010, MPMU_REG(0x0024));	/* MPMU_CGR_SP ??? */
+	cgr_sp = __raw_readl(MPMU_REG(0x0024));
+	__raw_writel(0x0000e010, MPMU_REG(0x0024));	/* MPMU_CGR_SP */
 
 #if 0
         /* set PLL2 in reset status */

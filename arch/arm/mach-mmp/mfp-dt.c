@@ -23,7 +23,6 @@
 #include <linux/clk.h>
 #include <linux/clkdev.h>
 #include <linux/io.h>
-#include <linux/clk-of.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/slab.h>

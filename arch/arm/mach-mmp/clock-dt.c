@@ -23,13 +23,17 @@
 #include <linux/clk.h>
 #include <linux/clkdev.h>
 #include <linux/io.h>
+#include <linux/clk-of.h>
 #include <linux/of.h>
 #include <linux/of_address.h>
 #include <linux/bootmem.h>
+#include <linux/clk-provider.h>
 
 /*
- * This file implements the Linux clock API for Marvell PXA-derived silicon,
- * using the device tree to populate the list of clock providers.
+ * This file implements the Linux clock API, via the COMMON_CLK framework,
+ * for Marvell PXA-derived silicon, using the device tree to populate the
+ * list of clock providers.
+ *
  * In PXA silicon, clocks are controlled via the main power management unit
  * clock controller (APMU) and another clock controller in the ARM
  * Peripheral Bus unit (APBC).  There is a separate register for each
@@ -55,7 +59,8 @@
  * Documentation/devicetree/bindings/clock/clock-bindings.txt
  */
 
-struct clk {
+struct clk_mmp {
+	struct clk_hw	hw;
 	void __iomem	*clk_rst;	/* clock reset control register */
 	uint32_t	enable_val;	/* value for clock enable */
 	uint32_t	mask_val;	/* mask value for clock enable */
@@ -63,58 +68,62 @@ struct clk {
 	int		enabled;
 };
 
+#define to_clk_mmp(_hw)  container_of(_hw, struct clk_mmp, hw)
+
 static DEFINE_SPINLOCK(clocks_lock);
 
-int clk_enable(struct clk *clk)
+int clk_mmp_enable(struct clk_hw *hw)
 {
+	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
 	unsigned long flags;
 	uint32_t clk_rst;
 
 	spin_lock_irqsave(&clocks_lock, flags);
-	if (clk->enabled++ == 0) {
-		clk_rst  =  __raw_readl(clk->clk_rst);
-		clk_rst &= ~clk->mask_val;
-		clk_rst |= clk->enable_val;
-		__raw_writel(clk_rst, clk->clk_rst);
+	if (clk_mmp->enabled++ == 0) {
+		clk_rst  =  __raw_readl(clk_mmp->clk_rst);
+		clk_rst &= ~clk_mmp->mask_val;
+		clk_rst |= clk_mmp->enable_val;
+		__raw_writel(clk_rst, clk_mmp->clk_rst);
 	}
 	spin_unlock_irqrestore(&clocks_lock, flags);
 	return 0;
 }
-EXPORT_SYMBOL(clk_enable);
 
-void clk_disable(struct clk *clk)
+void clk_mmp_disable(struct clk_hw *hw)
 {
+	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
 	unsigned long flags;
 	uint32_t clk_rst;
 
-	WARN_ON(clk->enabled == 0);
+	WARN_ON(clk_mmp->enabled == 0);
 
 	spin_lock_irqsave(&clocks_lock, flags);
-	if (--clk->enabled == 0) {
-		clk_rst  =  __raw_readl(clk->clk_rst);
-		clk_rst &= ~clk->mask_val;
-		clk_rst &= ~clk->enable_val;
-		__raw_writel(clk_rst, clk->clk_rst);
+	if (--clk_mmp->enabled == 0) {
+		clk_rst  =  __raw_readl(clk_mmp->clk_rst);
+		clk_rst &= ~clk_mmp->mask_val;
+		clk_rst &= ~clk_mmp->enable_val;
+		__raw_writel(clk_rst, clk_mmp->clk_rst);
 	}
 	spin_unlock_irqrestore(&clocks_lock, flags);
 }
-EXPORT_SYMBOL(clk_disable);
 
-unsigned long clk_get_rate(struct clk *clk)
+int clk_mmp_is_enabled(struct clk_hw *hw)
 {
-	return clk->rate;
-}
-EXPORT_SYMBOL(clk_get_rate);
+	struct clk_mmp *clk_mmp = to_clk_mmp(hw);;
 
-int clk_set_rate(struct clk *clk, unsigned long rate)
-{
-	return -EINVAL;
+	return !!clk_mmp->enabled;
 }
-EXPORT_SYMBOL(clk_set_rate);
+
+const struct clk_ops clk_mmp_ops = {
+	.enable = clk_mmp_enable,
+	.disable = clk_mmp_disable,
+	.is_enabled = clk_mmp_is_enabled,
+};
+
 
 /*
  * Each dynamically-allocated instance of clk_array contains an
- * array of clk structures specifying the set of clock enable registers
+ * array of clk_mmp structures specifying the set of clock enable registers
  * within a clock controllers.  The MMP2, for example, has 2 clock
  * controllers - APMU and APBC - each of which will have a clk_array.
  * The array index is the second cell of the clock consumer's
@@ -123,7 +132,7 @@ EXPORT_SYMBOL(clk_set_rate);
  */
 struct clk_array {
 	int		num_clocks;
-	struct clk	clks[];
+	struct clk_mmp	clks[];
 };
 
 static struct clk *pxa_of_clk_get(struct of_phandle_args *clkspec,
@@ -137,13 +146,14 @@ static struct clk *pxa_of_clk_get(struct of_phandle_args *clkspec,
 		return NULL;
 	}
 
-	return &(clk_array->clks[clock_num]);
+	return (clk_array->clks[clock_num]).hw.clk;
 }
 
 static __init void pxa_of_clk_setup(struct device_node *node)
 {
         const __be32 *enable_regs;
 	struct clk *clk;
+	struct clk_mmp *clk_mmp;
 	int rc;
 	int len;
 	int num_clocks;
@@ -151,6 +161,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	struct resource res;
 	void __iomem *baseaddr;
 	struct clk_array *clk_array;
+	struct clk_init_data init;
 
 	if (of_address_to_resource(node, 0, &res) != 0) {
 		pr_err("%s: problem with reg property\n", __func__);
@@ -165,24 +176,35 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	}
 	num_clocks = len / (4 * sizeof(__be32));
 
-	clk_array = alloc_bootmem(sizeof(struct clk_array) + num_clocks * sizeof(struct clk));
+	clk_array = alloc_bootmem(sizeof(struct clk_array) + num_clocks * sizeof(struct clk_mmp));
 	if (!clk_array) {
-		pr_err("%s: could not allocate clk_array\n", __func__);
+		pr_err("%s: alloc_bootmem() failed\n", __func__);
 		return;
 	}
-
+	init.name = of_get_property(node, "name", NULL);
+	init.ops = &clk_mmp_ops;
+	init.flags = CLK_IS_ROOT;
+	init.parent_names = NULL;
+	init.num_parents = 0;
+				  
 	clk_array->num_clocks = num_clocks;
 	for (clock_num = 0; clock_num < num_clocks; clock_num++) {
-		clk = &(clk_array->clks[clock_num]);
-		clk->clk_rst = baseaddr + be32_to_cpup(enable_regs++);
-		clk->mask_val = be32_to_cpup(enable_regs++);
-		clk->enable_val = be32_to_cpup(enable_regs++);
-		clk->rate = be32_to_cpup(enable_regs++);
+		clk_mmp = &(clk_array->clks[clock_num]);
+		clk_mmp->hw.init = &init;
+		clk_mmp->clk_rst = baseaddr + be32_to_cpup(enable_regs++);
+		clk_mmp->mask_val = be32_to_cpup(enable_regs++);
+		clk_mmp->enable_val = be32_to_cpup(enable_regs++);
+		clk_mmp->rate = be32_to_cpup(enable_regs++);
+		clk = clk_register(NULL, &clk_mmp->hw);
+		if (IS_ERR(clk)) {
+			pr_err("%s: clk_register() failed\n", __func__);
+			return;
+		}
 	}
 
 	rc = of_clk_add_provider(node, pxa_of_clk_get, clk_array);
 	if (rc) {
-		pr_err("%s: of_clk_add_provider failed\n", __func__);
+		pr_err("%s: of_clk_add_provider() failed\n", __func__);
 		return;
 	}
 	return;

@@ -99,6 +99,7 @@ config MACH_MMP2_DT
 	depends on !CPU_MOHAWK
 	select CPU_MMP2
 	select USE_OF
+        select COMMON_CLK
 	help
 	  Include support for Marvell MMP2 based platforms using
 	  the device tree.

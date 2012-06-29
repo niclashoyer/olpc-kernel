@@ -15,7 +15,6 @@
  */
 
 #include <linux/kernel.h>
-#include <linux/slab.h>
 #include <linux/err.h>
 #include <linux/clk-provider.h>
 #include <linux/io.h>
@@ -284,7 +283,7 @@ static __init struct clk *hb_clk_init(struct device_node *node, const struct clk
 	if (WARN_ON(rc))
 		return NULL;
 
-	hb_clk = kzalloc(sizeof(*hb_clk), GFP_KERNEL);
+	hb_clk = clk_alloc(sizeof(*hb_clk));
 	if (WARN_ON(!hb_clk))
 		return NULL;
 

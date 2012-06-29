@@ -13,7 +13,6 @@
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/module.h>
-#include <linux/slab.h>
 #include <linux/io.h>
 #include <linux/err.h>
 
@@ -98,7 +97,7 @@ struct clk *clk_register_mux(struct device *dev, const char *name,
 	struct clk_init_data init;
 
 	/* allocate the mux */
-	mux = kzalloc(sizeof(struct clk_mux), GFP_KERNEL);
+	mux = clk_alloc(sizeof(struct clk_mux));
 	if (!mux) {
 		pr_err("%s: could not allocate mux clk\n", __func__);
 		return ERR_PTR(-ENOMEM);

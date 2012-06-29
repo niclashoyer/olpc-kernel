@@ -12,6 +12,8 @@
 #define __LINUX_CLK_PROVIDER_H
 
 #include <linux/clk.h>
+#include <linux/slab.h>
+#include <linux/bootmem.h>
 
 #ifdef CONFIG_COMMON_CLK
 
@@ -315,6 +317,16 @@ struct clk *clk_register_fixed_factor(struct device *dev, const char *name,
 struct clk *clk_register(struct device *dev, struct clk_hw *hw);
 
 void clk_unregister(struct clk *clk);
+
+/**
+ * clk_alloc - allocate memory for clock data structures.
+ * @size: Number of bytes to allocate.
+ *
+ * clk_alloc chooses an appropriate base allocator depending on how early it
+ * is in the system init sequence.  Clocks must sometime be setup before
+ * the slab allocator (kzalloc) is available.
+ */
+void *clk_alloc(size_t size);
 
 /* helper functions */
 const char *__clk_get_name(struct clk *clk);

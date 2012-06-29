@@ -9,7 +9,6 @@
  */
 #include <linux/module.h>
 #include <linux/clk-provider.h>
-#include <linux/slab.h>
 #include <linux/err.h>
 
 /*
@@ -69,7 +68,7 @@ struct clk *clk_register_fixed_factor(struct device *dev, const char *name,
 	struct clk_init_data init;
 	struct clk *clk;
 
-	fix = kmalloc(sizeof(*fix), GFP_KERNEL);
+	fix = clk_alloc(sizeof(*fix));
 	if (!fix) {
 		pr_err("%s: could not allocate fixed factor clk\n", __func__);
 		return ERR_PTR(-ENOMEM);

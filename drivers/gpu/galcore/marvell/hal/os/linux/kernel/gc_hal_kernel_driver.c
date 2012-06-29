@@ -1008,9 +1008,6 @@ static int __devinit gpu_suspend(struct platform_device *dev, pm_message_t state
         gceSTATUS status;
         gctUINT32 countRetry = 0;
 
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
-
         while((status = gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_OFF)) != gcvSTATUS_OK) {
                 countRetry++;
                 if(countRetry > 3) {
@@ -1030,15 +1027,17 @@ static int __devinit gpu_suspend(struct platform_device *dev, pm_message_t state
 
 static int __devinit gpu_resume(struct platform_device *dev)
 {
-        gcmkPRINT("\n");
-        gcmkPRINT("[galcore]: %s, %d",__func__, __LINE__);
-
+        gceSTATUS status;
 
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
         galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
 #else
         galDevice->currentPMode = gcvPM_NORMAL;
 #endif
+	status = gckHARDWARE_SetPowerManagementState(galDevice->kernel->hardware, gcvPOWER_ON);
+
+	if (status != gcvSTATUS_OK)
+		gcmkPRINT("[galcore]: Resume failed to power on card!\n");
 
         gcmkPRINT("[galcore]: %s, %d\n",__func__, __LINE__);
         gcmkPRINT("\n");

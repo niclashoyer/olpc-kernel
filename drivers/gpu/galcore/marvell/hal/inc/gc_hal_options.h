@@ -341,7 +341,7 @@
 #define MRVL_DISABLE_SWAP_THREAD			0
 
 /* API log enable */
-#define MRVL_ENABLE_ERROR_LOG               1
+#define MRVL_ENABLE_ERROR_LOG               0
 #define MRVL_ENABLE_API_LOG				    0
 #define MRVL_ENABLE_EGL_API_LOG			    0
 #define MRVL_ENABLE_OES1_API_LOG			0

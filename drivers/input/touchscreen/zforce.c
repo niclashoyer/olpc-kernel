@@ -33,6 +33,7 @@
 #include <linux/seq_file.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
+#include <linux/gpio-pxa.h>
 #include <linux/delay.h>
 #include <linux/debugfs.h>
 #include <mach/mfp-mmp2.h>
@@ -389,7 +390,7 @@ zforce_process(struct zforce_priv *priv)
 static inline int
 zforce_irq_active(struct zforce_priv *priv)
 {
-	return !!gpio_get_value(irq_to_gpio(priv->client->irq));
+	return !!gpio_get_value(pxa_irq_to_gpio(priv->client->irq));
 }
 
 static void

@@ -17,6 +17,12 @@
 #ifndef SIV120D_H
 #define SIV120D_H
 
+struct siv120d_config {
+	int min_width;			/* Filter out smaller sizes */
+	int min_height;			/* Filter out smaller sizes */
+	int clock_speed;		/* External clock speed (MHz) */
+};
+
 #define	g_bank(r)	((u8)(r >> 8))
 #define	g_reg(r)	((u8)(r & 0xff))
 
@@ -28,6 +34,10 @@
 #define	REG_CNTR_B	0x4
 #define	  CNTR_B_HFLIP	0x1
 #define	  CNTR_B_VFLIP  0x2
+/*
+ * Input clock would be divided by 2^(CNTR_B_PCLK)
+ * Maximum total configurable divider is 8.
+ */
 #define	  CNTR_B_PCLK_MASK 0x0c
 #define	  CNTR_B_PCLK_1	0x0	/* 1/1 pixel clock */
 #define	  CNTR_B_PCLK_2	0x4	/* 1/2 pixel clock */

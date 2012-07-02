@@ -24,7 +24,6 @@
 #include <media/v4l2-chip-ident.h>
 #include <media/v4l2-mediabus.h>
 #include <media/siv120d.h>
-#include <media/ov7670.h>	/* TODO: Remove ov7670 dependency */
 
 /* TODO: add debug switch */
 /* static int debug; */
@@ -425,42 +424,42 @@ static struct siv120d_frame_rate {
 		.fps		= 30,
 		.vblank		= 1,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_1,
+		.clkdiv		= 0,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 25,
 		.vblank		= 126,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_1,
+		.clkdiv		= 0,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 20,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_1,
+		.clkdiv		= 0,
 		.shutter_step	= 0x7d,
 	},
 	{
 		.fps		= 15,
 		.vblank		= 1,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_2,
+		.clkdiv		= 1,
 		.shutter_step	= 0x3e,
 	},
 	{
 		.fps		= 10,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_2,
+		.clkdiv		= 1,
 		.shutter_step	= 0x3e,
 	},
 	{
 		.fps		= 5,
 		.vblank		= 251,
 		.hblank		= 1,
-		.clkdiv		= CNTR_B_PCLK_4,
+		.clkdiv		= 2,
 		.shutter_step	= 0x1f,
 	},
 };
@@ -479,6 +478,7 @@ struct siv120d_info {
 	int ae_target;			/* Target luminance for AE */
 	struct mutex reg_mutex;		/* Mutex for accessing registers */
 	u8 bank;			/* Current register bank */
+	u8 mclkdiv;			/* Master pixel clock divider */
 	/* bool use_smbus; */
 };
 
@@ -1197,7 +1197,7 @@ static int siv120d_set_frame_rate(struct siv120d_info *info, int fps)
 	if (ret)
 		return ret;
 	tmp &= ~CNTR_B_PCLK_MASK;
-	tmp |= fr->clkdiv;
+	tmp |= ((info->mclkdiv + fr->clkdiv) << 2) & CNTR_B_PCLK_MASK;
 	ret = siv120d_write_register(sd, REG_CNTR_B, tmp);
 	if (ret)
 		return ret;
@@ -1414,11 +1414,28 @@ static int siv120d_probe(struct i2c_client *client,
 	mutex_init(&info->reg_mutex);
 
 	if (client->dev.platform_data) {
-		/* TODO: Extract i2c_board_info to board config file */
-		struct ov7670_config *config = client->dev.platform_data;
+		struct siv120d_config *config = client->dev.platform_data;
 
 		info->min_width = config->min_width;
 		info->min_height = config->min_height;
+
+		if(config->clock_speed) {
+			/* Override clock divider setting */
+			switch (config->clock_speed) {
+			case 48:
+				info->mclkdiv = 1;
+				break;
+			case 24:
+				info->mclkdiv = 0;
+				break;
+			default:
+				info->mclkdiv = 0;
+				v4l_warn(client,
+					"Unknown clock input setting: %d MHz. "
+					"Clock divider disabled.\n",
+					config->clock_speed);
+			}
+		}
 		/* TODO: support smbus	info->use_smbus = config->use_smbus; */
 	}
 

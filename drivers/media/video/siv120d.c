@@ -1072,26 +1072,39 @@ static int siv120d_reset(struct v4l2_subdev *sd, u32 val)
 	return 0;
 }
 
+static int siv120d_set_frame_rate(struct siv120d_info *info, int fps);
+
 static int siv120d_init(struct v4l2_subdev *sd, u32 val)
 {
 	struct i2c_client *client = v4l2_get_subdevdata(sd);
 	struct siv120d_info *info = to_state(sd);
+	int ret;
 
 	v4l_info(client, "init...\n");
 
-	siv120d_write_array(sd, siv120d_default_regs);
-	siv120d_write_register(sd, REG_CNTR_A, 0x5);
+	/* force bank switching on first register access */
+	info->bank = 0xff;
 
-	/* Initialize private info */
-	info->fmt = &siv120d_formats[0];
-	info->sat = 32;
-	info->hue = 0;
-	info->ae_enable = 1;
-	info->ae_target = 0x80;
-	info->frame_rate = &siv120d_frame_rates[0];
-	info->wsize = &siv120d_win_sizes[0];
+	/* Load default settings */
+	ret = siv120d_write_array(sd, siv120d_default_regs);
+	if (ret)
+		return ret;
 
-	return 0;
+	/* Restore previous state */
+	ret = siv120d_set_frame_rate(info, info->frame_rate->fps);
+	if (ret)
+		return ret;
+	ret = siv120d_write_array(sd, info->fmt->regs);
+	if (ret)
+		return ret;
+	ret = siv120d_write_array(sd, info->wsize->regs);
+	if (ret)
+		return ret;
+
+	/* Start capturing */
+	ret = siv120d_write_register(sd, REG_CNTR_A, 0x5);
+
+	return ret;
 }
 
 static int siv120d_enum_mbus_fmt(struct v4l2_subdev *sd, unsigned index,
@@ -1324,10 +1337,6 @@ static int siv120d_detect(struct v4l2_subdev *sd)
 	if (v != 0x13)
 		return -ENODEV;
 
-	ret = siv120d_init(sd, 0);
-	if (ret < 0)
-		return ret;
-
 	return 0;
 }
 
@@ -1407,6 +1416,8 @@ static int siv120d_probe(struct i2c_client *client,
 	info = kzalloc(sizeof(struct siv120d_info), GFP_KERNEL);
 	if (info == NULL)
 		return -ENOMEM;
+
+	/* Initialize private info */
 	sd = &info->sd;
 	v4l2_i2c_subdev_init(sd, client, &siv120d_ops);
 
@@ -1438,6 +1449,14 @@ static int siv120d_probe(struct i2c_client *client,
 		}
 		/* TODO: support smbus	info->use_smbus = config->use_smbus; */
 	}
+
+	info->fmt = &siv120d_formats[0];
+	info->sat = 32;
+	info->hue = 0;
+	info->ae_enable = 1;
+	info->ae_target = 0x80;
+	info->frame_rate = &siv120d_frame_rates[0];
+	info->wsize = &siv120d_win_sizes[0];
 
 	/* Make sure it's an siv120d */
 	ret = siv120d_detect(sd);

@@ -24,6 +24,7 @@
 #include <media/v4l2-ioctl.h>
 #include <media/v4l2-chip-ident.h>
 #include <media/ov7670.h>
+#include <media/siv120d.h>
 #include <media/videobuf2-vmalloc.h>
 #include <media/videobuf2-dma-contig.h>
 #include <media/videobuf2-dma-sg.h>
@@ -1747,6 +1748,10 @@ static struct ov7670_config sensor_cfg = {
 	.min_height = 240,
 };
 
+static struct siv120d_config siv120d_cfg = {
+	.clock_speed = 24,
+};
+
 int mccic_register(struct mcam_camera *cam)
 {
 	struct i2c_board_info mcam_info[] = {
@@ -1758,7 +1763,7 @@ int mccic_register(struct mcam_camera *cam)
 		{
 			.type = "siv120d",
 			.addr = 0x66 >> 1,
-			.platform_data = &sensor_cfg,
+			.platform_data = &siv120d_cfg,
 		},
 	};
 	int ret;
@@ -1797,14 +1802,16 @@ int mccic_register(struct mcam_camera *cam)
 	INIT_LIST_HEAD(&cam->buffers);
 	mcam_ctlr_init(cam);
 
+	/* configs for ov7670 */
+	sensor_cfg.clock_speed = cam->clock_speed;
+	sensor_cfg.use_smbus = cam->use_smbus;
+
 	/*
 	 * Try to find the sensor.
 	 */
 	sensor_found = 0;
 	for(i=0; i<ARRAY_SIZE(mcam_info); i++)
 	{
-		sensor_cfg.clock_speed = cam->clock_speed;
-		sensor_cfg.use_smbus = cam->use_smbus;
 		sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
 				cam->i2c_adapter, &mcam_info[i], NULL);
 		if (sensor != NULL) {

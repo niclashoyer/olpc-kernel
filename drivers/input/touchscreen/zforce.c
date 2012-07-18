@@ -217,7 +217,7 @@ zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 		int touch_id, touch_state, s;
 		struct TouchInfo *ti = &t->touch[i];
 
-		touch_id = (ti->id_state & ~ZF_TOUCHSTATE_MASK);
+		touch_id = (ti->id_state >> 2);
 		touch_state = (ti->id_state & ZF_TOUCHSTATE_MASK);
 
 		switch(touch_state) {
@@ -977,7 +977,7 @@ zforce_show_settings(struct seq_file *seq, void *v)
 	seq_printf(seq, "firmware %d.%d.%d.%d\n",
 		s->major, s->minor, s->build, s->revision);
 	seq_printf(seq, "active %d, touches %d\n",
-		s->active_touchcount & 1, s->active_touchcount >> 1);
+		!!(s->active_touchcount & 0x80), (s->active_touchcount & 0x7f));
 	seq_printf(seq, "scanning %d, prepared %d, sent %d, invalid %d\n",
 		s->scanningCounter, s->preparedTouchPackages,
 		s->sentTouchPackages, s->invalidTouchCounter );

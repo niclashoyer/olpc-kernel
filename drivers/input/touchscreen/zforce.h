@@ -55,7 +55,7 @@ struct TouchInfo {
 	u8 xhigh;
 	u8 ylow;
 	u8 yhigh;
-	u8 id_state;	// low 6 bits are id, high 2 bits are state
+	u8 id_state;	// high 6 bits are id, low 2 bits are state
 		// TouchData is sent whenever the touch changes: 
 		// "id" identifies an actual touch and remains
 		//     constant until that touch is released.
@@ -63,10 +63,10 @@ struct TouchInfo {
 		//     when the touch is first recognized, state is 0,
 		//     when the touch moves, state is 1.  when the
 		//     touch is finally removed, state becomes 2.
-#define ZF_TOUCHSTATE_MASK	(3 << 6)
-#define ZF_TOUCHSTATE_DOWN	(0 << 6)
-#define ZF_TOUCHSTATE_MOVE	(1 << 6)
-#define ZF_TOUCHSTATE_UP	(2 << 6)
+#define ZF_TOUCHSTATE_MASK      3
+#define ZF_TOUCHSTATE_DOWN      0
+#define ZF_TOUCHSTATE_MOVE      1
+#define ZF_TOUCHSTATE_UP        2
 
 
 	u8 width;		// mm, range 0-255
@@ -113,7 +113,7 @@ struct TouchAreaSizes {
 };
 
 
-#define ZF_LowSignals 0x0D
+#define ZF_LowSignals 0x0D   // for debug
 	//  o: 1 byte	    requests low signal response for
 	//		    the selected axis.	(X = 0, Y = 1)
 	//  i: 2 bytes + numAxisSignals bits, packed in bytes
@@ -128,7 +128,7 @@ struct LowSignalResponse { // in
 };
 
 
-#define ZF_FixedPulseStrength 0x0F
+#define ZF_FixedPulseStrength 0x0F   // for debug
 	//  o: 2 bytes	    performs a complete axis scan with
 	//		    the requested LED strength.
 	//  i: 2 + numAxisSignals bytes
@@ -144,12 +144,12 @@ struct FixedPulseStrengthResponse { // in
 };
 
 
-#define ZF_ForceCalibration 0x1A
+#define ZF_ForceCalibration 0x1A   // debug
 	// o: 0 bytes	   forces a LED calibration.
 	// i: 1 byte	    success/fail
 
 
-#define ZF_LEDLevels 0x1C
+#define ZF_LEDLevels 0x1C   // for debug
 	// o: 1 byte	    requests LED and photodiode information
 	//		    for the selected axis.  (X = 0, Y = 1)
 	// i: 2+(3 * numAxisSignals)  bytes
@@ -192,7 +192,7 @@ struct SettingsResponse {
 	u16 minor;		// Firmware version
 	u16 build;		// Firmware version
 	u16 revision;		// Firmware version
-	u8 active_touchcount;	// bit 0: active, bit1-bit7: touchcount
+	u8 active_touchcount;	// bit 7: active, bit0-bit6: touchcount
 	u16 scanningCounter;
 	u16 preparedTouchPackages;
 	u16 sentTouchPackages;
@@ -241,6 +241,7 @@ struct OpenShortResponse {
 	//		    All received characters in previous
 	//		    transmission are flushed.
 
+
 #define ZF_InvalidCommand 0xFE
 	// i: 1 byte	    this is a response to an unknown command or an
 	//		    invalid argument used in a command.	 axis and
@@ -281,9 +282,12 @@ struct RunProximity {
 };
 
 struct ProximityResponse {
-	u8 id:7;		// If there are multiple sensors
-	u8 isCovered:1;
+	u8 iscovered_id;  // bit 7 is "iscovered", bits 0-6 are id
 	u16 reserved;
 };
+
+// unimp #define ZF_ProductIDRequest 0x29
+	// o: 0
+	// i: N product ID bytes, as specified by customer
 
 #endif

@@ -31,6 +31,8 @@
 #include "common.h"
 #include "clock.h"
 
+#ifndef CONFIG_OF
+
 #define MFPR_VIRT_BASE	(APB_VIRT_BASE + 0x1e000)
 
 static struct mfp_addr_map mmp2_addr_map[] __initdata = {
@@ -82,6 +84,8 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 	MFP_ADDR_END,
 };
 
+#endif /* CONFIG_OF */
+
 void mmp2_clear_pmic_int(void)
 {
 	void __iomem *mfpr_pmic;
@@ -93,10 +97,12 @@ void mmp2_clear_pmic_int(void)
 	__raw_writel(data, mfpr_pmic);
 }
 
+#ifndef CONFIG_OF
 void __init mmp2_init_irq(void)
 {
 	mmp2_init_icu();
 }
+#endif /* CONFIG_OF */
 
 static void sdhc_clk_enable(struct clk *clk)
 {
@@ -165,8 +171,10 @@ static int __init mmp2_init(void)
 #ifdef CONFIG_CACHE_TAUROS2
 		tauros2_init();
 #endif
+#ifndef CONFIG_OF
 		mfp_init_base(MFPR_VIRT_BASE);
 		mfp_init_addr(mmp2_addr_map);
+#endif /* CONFIG_OF */
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 	}

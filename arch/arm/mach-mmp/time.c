@@ -45,6 +45,7 @@
 #define MIN_DELTA		(16)
 
 static void __iomem *mmp_timer_base = TIMERS_VIRT_BASE;
+extern void __init pxa_clocks_init(void);
 
 /*
  * FIXME: the timer needs some delay to stablize the counter capture
@@ -219,6 +220,12 @@ void __init mmp_dt_init_timer(void)
 {
 	struct device_node *np;
 	int irq, ret;
+
+	/* We're calling pxa_clocks_init() here because we want to
+	 * bring up clocks after SLAB has come up (common_clk uses
+	 * kmalloc), but before timers come up, and that's now.
+	 */
+	pxa_clocks_init();
 
 	np = of_find_matching_node(NULL, mmp_timer_dt_ids);
 	if (!np) {

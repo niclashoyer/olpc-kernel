@@ -127,6 +127,7 @@ struct clkops sdhc_clk_ops = {
 	.disable	= sdhc_clk_disable,
 };
 
+#ifndef CONFIG_OF
 /* APB peripheral clocks */
 static APBC_CLK(uart1, MMP2_UART1, 1, 26000000);
 static APBC_CLK(uart2, MMP2_UART2, 1, 26000000);
@@ -164,6 +165,7 @@ static struct clk_lookup mmp2_clkregs[] = {
 	INIT_CLKREG(&clk_sdh2, "sdhci-pxav3.2", "PXA-SDHCLK"),
 	INIT_CLKREG(&clk_sdh3, "sdhci-pxav3.3", "PXA-SDHCLK"),
 };
+#endif /* CONFIG_OF */
 
 static int __init mmp2_init(void)
 {
@@ -174,9 +176,9 @@ static int __init mmp2_init(void)
 #ifndef CONFIG_OF
 		mfp_init_base(MFPR_VIRT_BASE);
 		mfp_init_addr(mmp2_addr_map);
+		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 #endif /* CONFIG_OF */
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
-		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 	}
 
 	return 0;

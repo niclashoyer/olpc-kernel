@@ -353,7 +353,7 @@ static int sdhci_pxav3_resume(struct platform_device *dev)
 static struct platform_driver sdhci_pxav3_driver = {
 	.driver		= {
 		.name	= "sdhci-pxav3",
-#ifdef CONfIG_OF
+#ifdef CONFIG_OF
 		.of_match_table = sdhci_pxav3_of_match,
 #endif
 		.owner	= THIS_MODULE,

@@ -108,15 +108,22 @@ void clk_mmp_disable(struct clk_hw *hw)
 
 int clk_mmp_is_enabled(struct clk_hw *hw)
 {
-	struct clk_mmp *clk_mmp = to_clk_mmp(hw);;
+	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
 
 	return !!clk_mmp->enabled;
 }
 
+unsigned long clk_mmp_recalc_rate(struct clk_hw *hw, unsigned long parent_rate)
+{
+	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
+
+	return clk_mmp->rate;
+}
 const struct clk_ops clk_mmp_ops = {
 	.enable = clk_mmp_enable,
 	.disable = clk_mmp_disable,
 	.is_enabled = clk_mmp_is_enabled,
+	.recalc_rate = clk_mmp_recalc_rate,
 };
 
 
@@ -161,6 +168,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	void __iomem *baseaddr;
 	struct clk_array *clk_array;
 	struct clk_init_data init;
+	char *clockname;
 
 	if (of_address_to_resource(node, 0, &res) != 0) {
 		pr_err("%s: problem with reg property\n", __func__);
@@ -175,12 +183,12 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	}
 	num_clocks = len / (4 * sizeof(__be32));
 
-	clk_array = alloc_bootmem(sizeof(struct clk_array) + num_clocks * sizeof(struct clk_mmp));
+	clk_array = kzalloc(sizeof(struct clk_array) + num_clocks * sizeof(struct clk_mmp), GFP_KERNEL);
 	if (!clk_array) {
-		pr_err("%s: alloc_bootmem() failed\n", __func__);
+		pr_err("%s: kzalloc() failed\n", __func__);
 		return;
 	}
-	init.name = of_get_property(node, "name", NULL);
+	clockname = of_get_property(node, "clock-output-names", NULL);
 	init.ops = &clk_mmp_ops;
 	init.flags = CLK_IS_ROOT;
 	init.parent_names = NULL;
@@ -189,6 +197,8 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	clk_array->num_clocks = num_clocks;
 	for (clock_num = 0; clock_num < num_clocks; clock_num++) {
 		clk_mmp = &(clk_array->clks[clock_num]);
+		init.name = clockname;
+		clockname += strlen(clockname) + 1;
 		clk_mmp->hw.init = &init;
 		clk_mmp->clk_rst = baseaddr + be32_to_cpup(enable_regs++);
 		clk_mmp->mask_val = be32_to_cpup(enable_regs++);
@@ -199,6 +209,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 			pr_err("%s: clk_register() failed\n", __func__);
 			return;
 		}
+		clk_prepare(clk);
 	}
 
 	rc = of_clk_add_provider(node, pxa_of_clk_get, clk_array);

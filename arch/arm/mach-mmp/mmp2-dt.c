@@ -46,10 +46,15 @@ static const struct of_dev_auxdata mmp2_auxdata_lookup[] __initconst = {
 	{}
 };
 
+
 static void __init mmp2_dt_init(void)
 {
+	extern bool olpc_platform_detect(void);
+
 	of_platform_populate(NULL, of_default_bus_match_table,
 			     mmp2_auxdata_lookup, NULL);
+
+	olpc_platform_detect();
 }
 
 static const char *mmp2_dt_board_compat[] __initdata = {

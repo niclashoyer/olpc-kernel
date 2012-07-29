@@ -181,7 +181,7 @@ static u32 __init get_of_int(struct device_node *root, char *name)
 	return be32_to_cpu(*rev);
 }
 
-static bool __init platform_detect(void)
+bool __init olpc_platform_detect(void)
 {
 	struct device_node *root = of_find_node_by_path("/");
 	bool success;
@@ -225,7 +225,7 @@ static void __init olpc_init_early(void)
 	setup_olpc_ofw_mapping();
 	olpc_dt_build_devicetree();
 
-	platform_detect();
+	olpc_platform_detect();
 
 }
 extern struct olpc_platform_t olpc_platform_info;

@@ -27,6 +27,15 @@
 #include <linux/slab.h>
 
 #include <mach/irqs.h>
+#define MARKfmt "MARK:%d %s()"
+#define MARKarg __LINE__, __func__
+#define MARK printk(MARKfmt "\n", MARKarg)
+#define MARK1(n) printk(MARKfmt " '%s' is 0x%lx\n", MARKarg, #n, (unsigned long)(n))
+#define MARK2(n,m) printk(MARKfmt " '%s' is 0x%lx, '%s' is 0x%lx\n", MARKarg, #n, (unsigned long)(n), #m, (unsigned long)(m))
+#define MARKs(s) printk(MARKfmt " '%s' is %s\n", MARKarg, #s, s)
+#define xMARK1(n)
+#define xMARK2(n,m)
+#define xMARKs(n)
 
 /*
  * We handle the GPIOs by banks, each bank covers up to 32 GPIOs with
@@ -209,9 +218,11 @@ static int pxa_gpio_to_irq(struct gpio_chip *chip, unsigned offset)
 	int gpio, ret;
 
 	gpio = chip->base + offset;
+MARK1(gpio);
 	ret = __pxa_gpio_to_irq(gpio);
 	if (ret >= 0)
 		return ret;
+MARK1(__mmp_gpio_to_irq(gpio));
 	return __mmp_gpio_to_irq(gpio);
 }
 
@@ -489,8 +500,8 @@ static int pxa_gpio_nums(void)
 }
 
 static struct of_device_id pxa_gpio_dt_ids[] = {
-	{ .compatible = "mrvl,pxa-gpio" },
 	{ .compatible = "mrvl,mmp-gpio", .data = (void *)MMP_GPIO },
+	{ .compatible = "mrvl,pxa-gpio" },
 	{}
 };
 
@@ -520,6 +531,8 @@ static int __devinit pxa_gpio_probe_dt(struct platform_device *pdev)
 		return -EFAULT;
 	}
 	gpio_type = (int)of_id->data;
+MARK1(gpio_type);
+// gpio_type = MMP_GPIO;
 
 	next = of_get_next_child(np, NULL);
 	prev = next;
@@ -568,6 +581,7 @@ static int __devinit pxa_gpio_probe(struct platform_device *pdev)
 		pxa_last_gpio = pxa_gpio_nums();
 	else
 		use_of = 1;
+MARK2(gpio_type, pxa_last_gpio);
 	if (!pxa_last_gpio)
 		return -EINVAL;
 

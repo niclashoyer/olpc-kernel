@@ -9,6 +9,9 @@
  *  publishhed by the Free Software Foundation.
  */
 
+/* this define, and everything it ifdefs, should go away */
+#undef INCLUDE_NON_DT_DEVICES 
+
 #include <linux/io.h>
 #include <linux/irq.h>
 #include <linux/irqdomain.h>
@@ -18,6 +21,11 @@
 #include <asm/mach/time.h>
 #include <mach/irqs.h>
 #include <mach/regs-apbc.h>
+
+#ifdef INCLUDE_NON_DT_DEVICES
+#include <linux/i2c.h>
+#include <mach/mmp2.h>
+#endif
 
 #include "common.h"
 
@@ -46,6 +54,51 @@ static const struct of_dev_auxdata mmp2_auxdata_lookup[] __initconst = {
 	{}
 };
 
+#ifdef INCLUDE_NON_DT_DEVICES
+/*
+ * Lid and ebook switches
+ */
+struct olpc_switch_1_75_platform_data {
+	int	gpio_ebook;
+	int	gpio_lid;
+};
+
+static struct olpc_switch_1_75_platform_data olpc_xo_1_75_switch_platform_data = {
+	.gpio_ebook	= 128,
+	.gpio_lid	= 129,
+};
+
+static struct platform_device olpc_xo_1_75_switch = {
+	.name		= "olpc-switch",
+	.id		= 0,
+	.dev		= {
+		.platform_data	= &olpc_xo_1_75_switch_platform_data,
+	},
+};
+
+struct olpc_zforce_platform_data {
+	int	gpio_reset;
+	int	gpio_test;
+	int	gpio_host_disable;
+};
+
+static struct olpc_zforce_platform_data olpc_zforce_platform_data = {
+	.gpio_reset		= 152,
+	.gpio_test		= 98,
+	.gpio_host_disable	= 14,
+};
+
+static struct i2c_board_info olpc_xo_1_75_twsi4_info_zforce[] = {
+	[0] = {
+		.type   = "zforce",
+		.addr   = 0x50,
+		.flags  = I2C_CLIENT_WAKE,
+		.irq    = MMP_GPIO_TO_IRQ(99),
+		.platform_data = &olpc_zforce_platform_data,
+	},
+};
+
+#endif
 
 static void __init mmp2_dt_init(void)
 {
@@ -55,6 +108,10 @@ static void __init mmp2_dt_init(void)
 			     mmp2_auxdata_lookup, NULL);
 
 	olpc_platform_detect();
+#ifdef INCLUDE_NON_DT_DEVICES
+	platform_device_register(&olpc_xo_1_75_switch);
+	mmp2_add_twsi(4, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi4_info_zforce));
+#endif
 }
 
 static const char *mmp2_dt_board_compat[] __initdata = {

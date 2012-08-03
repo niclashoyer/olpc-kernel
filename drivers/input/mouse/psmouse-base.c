@@ -66,9 +66,9 @@ MODULE_PARM_DESC(smartscroll, "Logitech Smartscroll autorepeat, 1 = enabled (def
  * protocol, this provides a means (otherwise unavailable) to disable the
  * Synaptics default tap-to-click behavior.
  */
-static unsigned int psmouse_synaptic_ttc = 1;
+static unsigned int psmouse_synaptic_ttc = 0;
 module_param_named(taptoclick, psmouse_synaptic_ttc, bool, 0644);
-MODULE_PARM_DESC(taptoclick, "Synaptics tap-to-click, 0 = disable, 1 = don't change (default).");
+MODULE_PARM_DESC(taptoclick, "Synaptics tap-to-click, 0 = disable (default), 1 = don't change.");
 
 static unsigned int psmouse_resetafter = 5;
 module_param_named(resetafter, psmouse_resetafter, uint, 0644);

@@ -16,7 +16,6 @@
  *
  */
 
-// #define NO_HARDWARE 1
 // #define TOUCHDATA_TEST 1
 
 #include <linux/module.h>
@@ -388,9 +387,10 @@ zforce_process(struct zforce_priv *priv)
 }
 
 static inline int
-zforce_irq_active(struct zforce_priv *priv)
+zforce_data_ready(struct zforce_priv *priv)
 {
-	return !!gpio_get_value(pxa_irq_to_gpio(priv->client->irq));
+	// Data Ready is active low (and is also the interrupt line)
+	return !gpio_get_value(pxa_irq_to_gpio(priv->client->irq));
 }
 
 static void
@@ -399,8 +399,8 @@ zforce_i2c_irq_work_queue_func(struct work_struct *work)
 	struct zforce_priv *priv =
 		container_of(work, struct zforce_priv, irq_work);
 
-	// irq transitions high, and stays high while a touch is detected
-	while (zforce_irq_active(priv)) {
+	// irq transitions low, and stays low while a touch is detected
+	while (zforce_data_ready(priv)) {
 		if (zforce_process(priv) < 0) {
 			msleep(3000);
 			printk(KERN_ERR "%s: process error\n", __func__);
@@ -431,6 +431,9 @@ zforce_handler(int irq, void *dev_id)
 void
 zforce_gpio_free(struct zforce_priv *priv)
 {
+	gpio_direction_input(priv->gpio_reset);
+	gpio_direction_input(priv->gpio_test);
+	gpio_direction_input(priv->gpio_host_disable);
 	gpio_free(priv->gpio_reset);
 	gpio_free(priv->gpio_test);
 	gpio_free(priv->gpio_host_disable);
@@ -464,8 +467,8 @@ zforce_gpio_requests(struct zforce_priv *priv)
 	priv->gpio_test = pd->gpio_test;
 	priv->gpio_host_disable = pd->gpio_host_disable;
 
-	gpio_direction_input(priv->gpio_reset);
-	gpio_direction_input(priv->gpio_test);
+	gpio_direction_output(priv->gpio_reset, 1);
+	gpio_direction_output(priv->gpio_test, 0);
 	gpio_direction_input(priv->gpio_host_disable);
 
 	return 0;
@@ -478,20 +481,20 @@ zforce_wait_receive(struct zforce_priv *priv, unsigned char expected, int poll)
 	int ret;
 
 	if (poll) {  // polling is useful before we first enable interrupts
-		while (!zforce_irq_active(priv)) {
+		while (!zforce_data_ready(priv)) {
 			msleep(10);
 			if (i++ > 200) {
 				printk(KERN_ERR "%s: timed out expecting 0x%02x\n", __func__, expected);
 				return -ETIMEDOUT;
 			}
-
-			ret = zforce_receive(priv);
-			if (ret < 0) {
-				return ret;
-			}
-
-			priv->cmd_reply_id = priv->rcv_frame.payload.id;
 		}
+
+		ret = zforce_receive(priv);
+		if (ret < 0) {
+			return ret;
+		}
+
+		priv->cmd_reply_id = priv->rcv_frame.payload.id;
 	} else {
 		if (!wait_for_completion_timeout(&priv->cmd_done,
 				msecs_to_jiffies(2000))) {
@@ -512,13 +515,14 @@ zforce_wait_receive(struct zforce_priv *priv, unsigned char expected, int poll)
 int
 zforce_write(struct i2c_client *client, unsigned char *data, int len)
 {
-	int ret = 0;
+	int ret;
 
 	mutex_lock(&zforce_hw_mutex);
 
-	if (i2c_master_send(client, data, len) != len) {
+	if ((ret = i2c_master_send(client, data, len)) != len) {
 		dev_err(&client->dev, "%s: i2c send failed\n", __func__);
-		ret = -EIO;
+	} else {
+		ret = 0;
 	}
 
 	mutex_unlock(&zforce_hw_mutex);
@@ -539,32 +543,30 @@ zforce_command(struct zforce_priv *priv, unsigned char cmd,
 	priv->cmd_frame.framestart = ZF_FRAMESTART;
 
 	priv->caller_buf = rdata;
-	priv->caller_len = (rlen > 0) ? rlen : 0;
+	priv->caller_len = (rlen >= 0) ? rlen : 0;
 
-#ifdef NO_HARDWARE
-	printk("%s: command 0x%x, write %d, read %d\n", __func__, cmd, len, rlen);
-#else
+#ifdef DEBUG
+	printk(KERN_DEBUG "%s: command 0x%x, write %d, read %d\n", __func__, cmd, len, rlen);
+#endif
 	ret = zforce_write(priv->client, (char *)&priv->cmd_frame, (int)sizeof(struct zf_frame));
 	if (ret < 0) {
 		mutex_unlock(&zforce_cmd_mutex);
 		return ret;
 	}
-#endif
 
+	// negative rlen means we won't wait for a response at all
 	if (rlen < 0) {
 		mutex_unlock(&zforce_cmd_mutex);
 		return 0;
 	}
 
-#ifndef NO_HARDWARE
-	ret = zforce_wait_receive(priv, cmd, 0);
+	// exception: the response to ZF_ForcedLEDLevels is ZF_LEDLevels
+	ret = zforce_wait_receive(priv,
+		(cmd == ZF_ForcedLEDLevels) ? ZF_LEDLevels : cmd, 0);
 	if (ret < 0) {
 		mutex_unlock(&zforce_cmd_mutex);
 		return ret;
 	}
-#else
-	priv->cmd_status = ZF_SUCCESS;
-#endif
 
 	if (priv->cmd_status != ZF_SUCCESS) {
 		printk(KERN_INFO "%s: command 0x%02x, returned 0x%02x\n",
@@ -583,10 +585,10 @@ zforce_reset(struct zforce_priv *priv)
 {
 	int ret;
 
-	gpio_direction_output(priv->gpio_reset, 0);
-	udelay(5);
-	gpio_direction_output(priv->gpio_reset, 1);
-	gpio_direction_input(priv->gpio_reset);
+	gpio_set_value(priv->gpio_reset, 0);
+	udelay(50);
+	gpio_set_value(priv->gpio_reset, 1);
+	msleep(100);
 
 	ret = zforce_wait_receive(priv, ZF_BootComplete, 1);
 	if (ret < 0) {
@@ -684,12 +686,10 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out4;
 	}
 
-#ifndef NO_HARDWARE
 	ret = zforce_reset(priv);
 	if (ret) {
 		goto out3;
 	}
-#endif
 
 	ret = zforce_input_setup(priv);
 	if (ret) {
@@ -720,8 +720,8 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 	setup_debugfs(priv);
 
-	ret = zforce_command(priv, ZF_StatusCommand,
-		(char *)&priv->settings, sizeof(priv->settings), NULL, 0);
+	ret = zforce_command(priv, ZF_StatusCommand, NULL, 0,
+		(char *)&priv->settings, sizeof(priv->settings));
 	if (ret) {
 		goto out;
 	}
@@ -965,8 +965,8 @@ zforce_show_settings(struct seq_file *seq, void *v)
 	int ret;
 
 
-	ret = zforce_command(priv, ZF_StatusCommand,
-		(char *)&priv->settings, sizeof(priv->settings), NULL, 0);
+	ret = zforce_command(priv, ZF_StatusCommand, NULL, 0,
+		(char *)&priv->settings, sizeof(priv->settings));
 	if (ret < 0) {
 		printk("%s: StatusCommand failed", __func__);
 		return ret;

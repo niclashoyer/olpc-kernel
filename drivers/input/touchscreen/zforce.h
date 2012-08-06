@@ -206,7 +206,7 @@ struct SettingsResponse {
 	struct TouchAreaSizeInfo maxSize;
 	struct TouchAreaSizeInfo minSize;
 	u8 RESERVED[0];  // pads to 128 bytes
-};
+} __attribute__ ((packed));
 
 
 
@@ -284,7 +284,7 @@ struct RunProximity {
 struct ProximityResponse {
 	u8 iscovered_id;  // bit 7 is "iscovered", bits 0-6 are id
 	u16 reserved;
-};
+} __attribute__ ((packed));
 
 // unimp #define ZF_ProductIDRequest 0x29
 	// o: 0

@@ -693,10 +693,23 @@ static struct epitaph epitaph __attribute__((aligned(4096))) = {
 	.magic_2 = 0x72746821
 };
 
+#ifdef CONFIG_ANDROID_PMEM
+static unsigned long pmem_size_cmdline = -1;
+static int __init early_pmem(char *p)
+{
+	pr_debug("%s(%s)\n", __func__, p);
+	pmem_size_cmdline=memparse(p , &p);
+	return 0;
+}
+early_param("pmem_size", early_pmem);
+#endif
+
 static void __init olpc_xo_1_75_init(void)
 {
 	u32 twsi6_lcr;
-
+#ifdef CONFIG_ANDROID_PMEM
+	unsigned long pmem_size = SZ_32M;
+#endif
 	log_buf_olpc_setup(&epitaph.log_buf_len,
 			   &epitaph.log_buf,
 			   &epitaph.log_end);
@@ -801,7 +814,11 @@ static void __init olpc_xo_1_75_init(void)
 	pxa_register_device(&mmp2_device_vmeta, NULL, 0);
 
 #ifdef CONFIG_ANDROID_PMEM
-	pxa_add_pmem("pmem_adsp", SZ_32M, 0, 0, 0);
+	if (pmem_size_cmdline != -1)
+		pmem_size = pmem_size_cmdline;
+
+	if (pmem_size > 0)
+	       pxa_add_pmem("pmem_adsp", pmem_size, 0, 0, 0);
 #endif
 }
 

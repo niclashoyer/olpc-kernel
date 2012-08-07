@@ -19,6 +19,7 @@
 #include <linux/delay.h>
 #include <linux/pm.h>
 #include <linux/i2c.h>
+#include <linux/gpio.h>
 #include <linux/regmap.h>
 #include <linux/gpio.h>
 #include <linux/spi/spi.h>
@@ -31,6 +32,7 @@
 #include <sound/tlv.h>
 
 #include "rt5631.h"
+#define GPIO_DC_MODE		143
 
 // This is off for now.
 // #define HEADPHONE_SUPPORT
@@ -46,6 +48,7 @@ struct rt5631_priv {
 	int bclk_rate;
 	int dmic_used_flag;
 	int spkr_mute;
+
 };
 static struct reg_default rt5631_reg_defaults[] = {
 	{RT5631_SPK_OUT_VOL,  0x8888},
@@ -75,6 +78,7 @@ static struct reg_default rt5631_reg_defaults[] = {
 	{RT5631_ALC_CTRL_1,  0x0206},
 	{RT5631_ALC_CTRL_3,  0x2000},
 	{RT5631_PSEUDO_SPATL_CTRL,  0x0553},
+
 };
 
 struct rt5631_init_reg {
@@ -113,7 +117,6 @@ static int rt5631_reg_init(struct snd_soc_codec *codec)
   return 0;
 }
 
-
 static int dc_mode_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
@@ -141,6 +144,7 @@ static int dc_mode_put(struct snd_kcontrol *kcontrol,
 	gpio_set_value(GPIO_DC_MODE, setting);
 	return 0;
 }
+
 /**
  * rt5631_write_index - write index register of 2nd layer
  */
@@ -348,14 +352,37 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
 	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+#if 0
+	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
+			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
+	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
+			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+#endif
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_R_VOL_SHIFT, 1, 1),
+				RT5631_R_MUTE_SHIFT, 1, 1),
 	/* OUTVOL */
 	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
+		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 1),
+
+	/* SPK */
+	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
+		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
+		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
+	/* MONO OUT */
+	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
+				RT5631_MUTE_MONO_SHIFT, 1, 1),
+	/* HP */
+	SOC_DOUBLE("HP Playback Switch", RT5631_HP_OUT_VOL,
+		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
+		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		RT5631_VOL_MASK, 1, out_vol_tlv),
+>>>>>>> 4170ebd... rt5631: Add in olpc fixes to the audio codec, and cause rt5631 to be built.
 	/* DMIC */
 	SOC_SINGLE_EXT("DMIC Switch", 0, 0, 1, 0,
 		rt5631_dmic_get, rt5631_dmic_put),
@@ -1490,6 +1517,26 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 	return 0;
 }
+int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
+{
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	if (mute) {
+		rt5631->spkr_mute = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
+		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
+				RT5631_L_MUTE | RT5631_R_MUTE,
+				RT5631_L_MUTE | RT5631_R_MUTE);
+	} else {
+		if (!rt5631->spkr_mute)
+			rt5631->spkr_mute = 0;
+		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
+				RT5631_L_MUTE | RT5631_R_MUTE,
+				rt5631->spkr_mute);
+	}
+
+	msleep(100);
+	return 0;
+}
 
 int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 {
@@ -1645,6 +1692,7 @@ static int rt5631_codec_set_dai_pll(struct snd_soc_dai *codec_dai, int pll_id,
 static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			enum snd_soc_bias_level level)
 {
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
 	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
 
@@ -1713,11 +1761,11 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, 0x0f18);
 	/* power off ClassD auto Recovery */
 	if (rt5631->codec_version)
-		snd_soc_update_bits(codec, RT5631_INT_ST_IRQ_CTRL_2,
-					0x2000, 0x2000);
+		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
+				    RT5631_PWR_CLASS_D, RT5631_PWR_CLASS_D);
 	else
-		snd_soc_update_bits(codec, RT5631_INT_ST_IRQ_CTRL_2,
-					0x2000, 0);
+		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
+				    RT5631_PWR_CLASS_D, 0);
 	/* DMIC */
 	if (rt5631->dmic_used_flag) {
 		snd_soc_update_bits(codec, RT5631_GPIO_CTRL,
@@ -1802,13 +1850,12 @@ static void rt5631_shutdown(struct snd_pcm_substream *substream,
 }
 
 static const struct snd_soc_dai_ops rt5631_ops = {
-	.hw_params = rt5631_hifi_pcm_params,
-	.set_fmt = rt5631_hifi_codec_set_dai_fmt,
-	.set_sysclk = rt5631_hifi_codec_set_dai_sysclk,
-	.set_pll = rt5631_codec_set_dai_pll,
+	.hw_params 	= rt5631_hifi_pcm_params,
+	.set_fmt 	= rt5631_hifi_codec_set_dai_fmt,
+	.set_sysclk 	= rt5631_hifi_codec_set_dai_sysclk,
+	.set_pll 	= rt5631_codec_set_dai_pll,
 	.startup 	= rt5631_startup,
 	.shutdown 	= rt5631_shutdown,
-
 };
 
 static struct snd_soc_dai_driver rt5631_dai[] = {

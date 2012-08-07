@@ -111,15 +111,13 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         struct snd_kcontrol *k, int event)
 {
-#if 0
 	struct snd_soc_codec *codec = w->dapm->codec;
 
         if (SND_SOC_DAPM_EVENT_ON(event)) {
-                alc5631_spkr_mute(codec, 1);
+                rt5631_spkr_mute(codec, 1);
         } else {
-                alc5631_spkr_mute(codec, 0);
+                rt5631_spkr_mute(codec, 0);
 	}
-#endif
         return 0;
 }
 

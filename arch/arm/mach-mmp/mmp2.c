@@ -211,3 +211,8 @@ struct sys_timer mmp2_timer = {
 	.init	= mmp2_timer_init,
 };
 
+static struct sram_platdata mmp2_asram_platdata = {
+	.pool_name	= "asram",
+	.granularity	= SRAM_GRANULARITY,
+};
+

@@ -17,6 +17,10 @@ config SND_MMP_SOC
 	  Say Y if you want to add support for codecs attached to
 	  the MMP SSPA interface.
 
+config SND_MMP_SOC_SSPA
+       bool "SOC SSPA audio for mmp"
+       depends on ARCH_MMP
+
 config SND_PXA2XX_AC97
 	tristate
 	select SND_AC97_CODEC
@@ -236,3 +240,11 @@ config SND_MMP_SOC_BROWNSTONE
 	help
 	  Say Y if you want to add support for SoC audio on the
 	  Marvell Brownstone reference platform.
+
+config SND_MMP2_SOC_OLPC_XO_1_75
+	tristate "SoC Audio support for OLPC XO-1.75"
+	depends on SND_MMP_SOC_SSPA
+	select SND_SOC_ALC5631
+	help
+	  Say Y if you want to add support for SoC audio on the
+	  OLPC XO-1.75.

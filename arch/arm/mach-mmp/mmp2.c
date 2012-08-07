@@ -33,8 +33,12 @@
 #include <mach/mfp.h>
 #include <mach/devices.h>
 #include <mach/mmp2.h>
+#include <linux/dma-mapping.h>
+#include <linux/platform_data/mmp_audio.h>
 
 #include "common.h"
+#include "clock.h"
+
 
 #ifndef CONFIG_OF
 #define MFPR_VIRT_BASE	(APB_VIRT_BASE + 0x1e000)
@@ -89,6 +93,18 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 };
 #endif
 
+static AUD_CLK_OPS(audio, &audio_clk_ops);
+static AUD_CLK_OPS(sspa1, &sspa1_clk_ops);
+static AUD_CLK_OPS(sspa2, &sspa2_clk_ops);
+static AUD_CLK_OPS(sysclk, &sysclk_ops);
+
+static struct clk_lookup mmp2_clkregs[] = {
+	INIT_CLKREG(&clk_audio, NULL, "mmp-audio"),
+	INIT_CLKREG(&clk_sysclk, NULL, "mmp-sysclk"),
+	INIT_CLKREG(&clk_sspa1, "mmp-sspa-dai.0", NULL),
+	INIT_CLKREG(&clk_sspa2, "mmp-sspa-dai.1", NULL),
+};
+
 void mmp2_clear_pmic_int(void)
 {
 	void __iomem *mfpr_pmic;
@@ -121,10 +137,6 @@ struct platform_device mmp_audio_device = {
 #define AUDIO_PCM_ADDRESS 0xd42a0800
 #define AUDIO_PCM1_ADDRESS 0xd42a0900
 #endif
-
-MMP2_DEVICE(sspa, "mmp-sspa-dai", 0, NONE, AUDIO_SSPA_ADDRESS, 0x100);
-MMP2_DEVICE(pcmaudio0, "mmp2-pcm-audio", 0, DMA_RIQ, AUDIO_PCM_ADDRESS, 0x100);
-//MMP2_DEVICE(pcmaudio1, "mmp2-pcm-audio", 1, DMA_RIQ, , 0x100);
 
 #ifdef CONFIG_CACHE_L2X0
 static void mmp2_init_l2x0(void)
@@ -168,6 +180,123 @@ static void mmp2_init_l2x0(void)
 }
 #endif
 
+static struct resource mmp2_resource_adma0[] = {
+	{
+		.start	= 0xd42a0800,
+		.end	= 0xd42a08ff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+	        .start	= 47,
+		.end	= 47, //IRQ_DMA(19),
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+struct platform_device mmp2_device_adma0 = {
+	.name		= "mmp-adma",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_adma0),
+	.resource	= mmp2_resource_adma0,
+	.dev		= {
+		.coherent_dma_mask = DMA_BIT_MASK(64),
+	},
+};
+
+static struct resource mmp2_resource_adma1[] = {
+	{
+		.start	= 0xd42a0900,
+		.end	= 0xd42a09ff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+	  .start	= 48, //IRQ_DMA(20),
+	  .end	= 48, //IRQ_DMA(21),
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+struct platform_device mmp2_device_adma1 = {
+	.name		= "mmp-adma",
+	.id		= 1,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_adma1),
+	.resource	= mmp2_resource_adma1,
+	.dev		= {
+		.coherent_dma_mask = DMA_BIT_MASK(64),
+	},
+};
+
+static struct resource mmp2_resource_sspa1[] = {
+	{
+		.start	= 0xd42a0c00,
+		.end	= 0xd42a0caf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+struct platform_device mmp_device_asoc_sspa1 = {
+	.name		= "mmp-sspa-dai",
+	.id		= 0,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_sspa1),
+	.resource	= mmp2_resource_sspa1,
+};
+
+static struct resource mmp2_resource_sspa2[] = {
+	{
+		.start	= 0xd42a0d00,
+		.end	= 0xd42a0daf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+struct platform_device mmp_device_asoc_sspa2 = {
+	.name		= "mmp-sspa-dai",
+	.id		= 1,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_sspa2),
+	.resource	= mmp2_resource_sspa2,
+};
+
+static struct resource mmp2_resource_pcm_audio[] = {
+	 {
+		 /* play back dma */
+		.name	= "mmp-adma",
+		.start	= 0,
+		.flags	= IORESOURCE_DMA,
+	},
+	 {
+		 /* record dma */
+		.name	= "mmp-adma",
+		.start	= 1,
+		.flags	= IORESOURCE_DMA,
+	},
+};
+
+static struct mmp_audio_platdata mmp_audio_pdata = {
+	.period_max_capture = 2048,
+	.buffer_max_capture = 4096,
+	.period_max_playback = 2048,
+	.buffer_max_playback = 4096,
+};
+
+struct platform_device mmp_device_asoc_platform = {
+	.name		= "mmp-pcm-audio",
+	.id		= -1,
+	.num_resources	= ARRAY_SIZE(mmp2_resource_pcm_audio),
+	.resource	= mmp2_resource_pcm_audio,
+	.dev = {
+		.platform_data  = &mmp_audio_pdata,
+	},
+
+};
+
+static struct sram_platdata mmp2_asram_platdata = {
+	.pool_name	= "asram",
+	.granularity	= SRAM_GRANULARITY,
+};
+
+
+MMP2_DEVICE(asram, "asram", -1, NONE, 0xe0000000, 0x4000);
+MMP2_DEVICE(pcmaudio0, "mmp-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
+MMP2_DEVICE(pcmaudio1, "mmp-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -182,11 +311,22 @@ static int __init mmp2_init(void)
 		mfp_init_addr(mmp2_addr_map);
 #endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
+		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 	}
+
 	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
 	// pxa_register_device(&mmp2_device_pcmaudio1, NULL, 0);
-	pxa_register_device(&mmp2_device_sspa, NULL, 0);
 	platform_device_register(&mmp_audio_device);
+
+	pxa_register_device(&mmp2_device_asram, &mmp2_asram_platdata, sizeof(mmp2_asram_platdata));
+	platform_device_register(&mmp_device_asoc_platform);
+
+	platform_device_register(&mmp2_device_adma0);
+	platform_device_register(&mmp2_device_adma1);
+	platform_device_register(&mmp_device_asoc_sspa1);
+	platform_device_register(&mmp_device_asoc_sspa2);
+
+
 	return 0;
 }
 postcore_initcall(mmp2_init);
@@ -211,8 +351,4 @@ struct sys_timer mmp2_timer = {
 	.init	= mmp2_timer_init,
 };
 
-static struct sram_platdata mmp2_asram_platdata = {
-	.pool_name	= "asram",
-	.granularity	= SRAM_GRANULARITY,
-};
 

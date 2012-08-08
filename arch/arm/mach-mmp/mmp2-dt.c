@@ -117,6 +117,7 @@ static void __init mmp2_dt_init(void)
 static const char *mmp2_dt_board_compat[] __initdata = {
 	"mrvl,mmp2-brownstone",
 	"olpc,xo-1.75",
+	"olpc,xo-cl4",
 	NULL,
 };
 

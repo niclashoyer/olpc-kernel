@@ -222,6 +222,7 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 	int ret;
 	struct clk *clk;
 
+	pr_err("in sdhci_pxav3_probe\n");
 	pxa = kzalloc(sizeof(struct sdhci_pxa), GFP_KERNEL);
 	if (!pxa)
 		return -ENOMEM;

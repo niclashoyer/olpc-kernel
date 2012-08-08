@@ -123,11 +123,6 @@ void __init mmp2_init_irq(void)
 }
 #endif
 
-struct platform_device mmp_audio_device = {
-	.name	= "olpc-xo-1-75-audio",
-	.id	= -1,
-};
-
 #ifdef CONFIG_SND_MMP3_SOC
 #define AUDIO_SSPA_ADDRESS 0xc0ffdc00
 #define AUDIO_PCM_ADDRESS 0xc0ffd800
@@ -287,6 +282,11 @@ struct platform_device mmp_device_asoc_platform = {
 
 };
 
+struct platform_device mmp_audio_device = {
+	.name	= "olpc-xo-1-75-audio",
+	.id	= -1,
+};
+
 static struct sram_platdata mmp2_asram_platdata = {
 	.pool_name	= "asram",
 	.granularity	= SRAM_GRANULARITY,
@@ -294,8 +294,8 @@ static struct sram_platdata mmp2_asram_platdata = {
 
 
 MMP2_DEVICE(asram, "asram", -1, NONE, 0xe0000000, 0x4000);
-MMP2_DEVICE(pcmaudio0, "mmp-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
-MMP2_DEVICE(pcmaudio1, "mmp-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
+//MMP2_DEVICE(pcmaudio0, "mmp-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
+//MMP2_DEVICE(pcmaudio1, "mmp-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
 
 static int __init mmp2_init(void)
 {
@@ -314,18 +314,17 @@ static int __init mmp2_init(void)
 		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 	}
 
-	pxa_register_device(&mmp2_device_pcmaudio0, NULL, 0);
-	// pxa_register_device(&mmp2_device_pcmaudio1, NULL, 0);
 	platform_device_register(&mmp_audio_device);
 
 	pxa_register_device(&mmp2_device_asram, &mmp2_asram_platdata, sizeof(mmp2_asram_platdata));
-	platform_device_register(&mmp_device_asoc_platform);
 
 	platform_device_register(&mmp2_device_adma0);
 	platform_device_register(&mmp2_device_adma1);
 	platform_device_register(&mmp_device_asoc_sspa1);
 	platform_device_register(&mmp_device_asoc_sspa2);
 
+	platform_device_register(&mmp_device_asoc_platform);
+	platform_device_register(&mmp_audio_device);
 
 	return 0;
 }

@@ -477,7 +477,7 @@ static int __init mmp_sspa_modinit(void)
 	sysclk = clk_get(NULL, "mmp-sysclk");
 	if (IS_ERR(sysclk))
 		return PTR_ERR(sysclk);
-	clk_enable(audio_clk);
+	//	clk_enable(audio_clk); /* This is failing */
 	return platform_driver_register(&asoc_mmp_sspa_driver);
 }
 module_init(mmp_sspa_modinit);

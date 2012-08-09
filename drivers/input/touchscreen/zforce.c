@@ -32,7 +32,7 @@
 #include <linux/seq_file.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
-#include <linux/gpio-pxa.h>
+#include <linux/of_gpio.h>
 #include <linux/delay.h>
 #include <linux/debugfs.h>
 #include <mach/mfp-mmp2.h>
@@ -73,6 +73,7 @@ struct olpc_zforce_platform_data {
 	int	gpio_reset;		// active low
 	int	gpio_test;		// unused, part of BSL handshake
 	int	gpio_host_disable;	// when high, host tri-states all gpios
+	int	gpio_data_ready;	// low when controller has data for us
 };
 
 /* the data format is the same for both commands and responses.
@@ -111,6 +112,8 @@ struct zforce_priv {
 	int gpio_reset;
 	int gpio_test;
 	int gpio_host_disable;
+	int gpio_data_ready;
+	int dr_irq;
 
 	struct completion cmd_done;
 	unsigned char cmd_reply_id;
@@ -390,7 +393,7 @@ static inline int
 zforce_data_ready(struct zforce_priv *priv)
 {
 	// Data Ready is active low (and is also the interrupt line)
-	return !gpio_get_value(pxa_irq_to_gpio(priv->client->irq));
+	return !gpio_get_value(priv->gpio_data_ready);
 }
 
 static void
@@ -412,7 +415,7 @@ zforce_i2c_irq_work_queue_func(struct work_struct *work)
 		}
 	}
 
-	enable_irq(priv->client->irq);
+	enable_irq(priv->dr_irq);
 }
 
 
@@ -434,10 +437,29 @@ zforce_gpio_free(struct zforce_priv *priv)
 	gpio_direction_input(priv->gpio_reset);
 	gpio_direction_input(priv->gpio_test);
 	gpio_direction_input(priv->gpio_host_disable);
+	gpio_direction_input(priv->gpio_data_ready);
 	gpio_free(priv->gpio_reset);
 	gpio_free(priv->gpio_test);
 	gpio_free(priv->gpio_host_disable);
+	gpio_free(priv->gpio_data_ready);
 }
+
+static struct olpc_zforce_platform_data olpc_zforce_platform_data;
+struct olpc_zforce_platform_data *
+olpc_zforce_get_of_platform_data(struct device *dev)
+{
+	struct olpc_zforce_platform_data *pd = &olpc_zforce_platform_data;
+	struct device_node *np = dev->of_node;
+
+	pd->gpio_reset		= of_get_named_gpio(np, "reset-gpios", 0);
+	pd->gpio_test		= of_get_named_gpio(np, "test-gpios", 0);
+	pd->gpio_host_disable	= of_get_named_gpio(np, "hd-gpios", 0);
+	pd->gpio_data_ready	= of_get_named_gpio(np, "dr-gpios", 0);
+
+	return pd;
+}
+
+
 
 int
 zforce_gpio_requests(struct zforce_priv *priv)
@@ -445,31 +467,47 @@ zforce_gpio_requests(struct zforce_priv *priv)
 	struct olpc_zforce_platform_data *pd;
 	int ret;
 
+#ifdef CONFIG_OF
+	pd = olpc_zforce_get_of_platform_data(&priv->client->dev);
+	if (!pd) {
+		return -1;
+	}
+#else
 	pd = priv->client->dev.platform_data;
+#endif
 
-	ret = gpio_request(pd->gpio_reset, "zforce reset");
+	ret = gpio_request_one(pd->gpio_reset,
+			GPIOF_OUT_INIT_HIGH, "zforce reset");
 	if (ret < 0) {
 		return ret;
 	}
-	ret = gpio_request(pd->gpio_test, "zforce test");
+	ret = gpio_request_one(pd->gpio_test,
+			GPIOF_OUT_INIT_LOW, "zforce test");
 	if (ret < 0) {
 		gpio_free(pd->gpio_reset);
 		return ret;
 	}
-	ret = gpio_request(pd->gpio_host_disable, "zforce host disable");
+	ret = gpio_request_one(pd->gpio_host_disable,
+			GPIOF_IN, "zforce host disable");
 	if (ret < 0) {
 		gpio_free(pd->gpio_reset);
 		gpio_free(pd->gpio_test);
+		return ret;
+	}
+	ret = gpio_request_one(pd->gpio_data_ready,
+			GPIOF_IN, "zforce data ready");
+	if (ret < 0) {
+		gpio_free(pd->gpio_reset);
+		gpio_free(pd->gpio_test);
+		gpio_free(pd->gpio_host_disable);
 		return ret;
 	}
 
 	priv->gpio_reset = pd->gpio_reset;
 	priv->gpio_test = pd->gpio_test;
 	priv->gpio_host_disable = pd->gpio_host_disable;
-
-	gpio_direction_output(priv->gpio_reset, 1);
-	gpio_direction_output(priv->gpio_test, 0);
-	gpio_direction_input(priv->gpio_host_disable);
+	priv->gpio_data_ready = pd->gpio_data_ready;
+	priv->dr_irq = gpio_to_irq(priv->gpio_data_ready);
 
 	return 0;
 }
@@ -710,7 +748,7 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
 	i2c_set_clientdata(client, priv);
 
-	ret = request_irq(priv->client->irq, zforce_handler,
+	ret = request_irq(priv->dr_irq, zforce_handler,
 					IRQF_DISABLED | IRQF_TRIGGER_FALLING,
 					"zforce_i2c_irq", priv);
 	if (ret) {
@@ -777,7 +815,8 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 
     out:
 
-	free_irq(priv->client->irq, priv);
+	disable_irq(priv->dr_irq);
+	free_irq(priv->dr_irq, priv);
 	cleanup_debugfs(priv);
 
     out1:
@@ -805,9 +844,9 @@ zforce_i2c_remove(struct i2c_client *client)
 
 	cleanup_debugfs(priv);
 
-	disable_irq(priv->client->irq);
+	disable_irq(priv->dr_irq);
 	destroy_workqueue(priv->irq_work_queue);
-	free_irq(priv->client->irq, priv);
+	free_irq(priv->dr_irq, priv);
 
 	input_unregister_device(priv->input);
 	zforce_gpio_free(priv);
@@ -1486,9 +1525,9 @@ zforce_suspend(struct device *dev)
 
 	if (device_may_wakeup(&client->dev)) {
 #ifdef CONFIG_MACH_OLPC_XO_1_75
-		priv->save_mfpr = mfp_setedge(99, MFP_SETEDGE_BOTH);
+		priv->save_mfpr = mfp_setedge(priv->gpio_data_ready, MFP_SETEDGE_BOTH);
 #endif
-		enable_irq_wake(priv->client->irq);
+		enable_irq_wake(priv->dr_irq);
 	}
 	else {
 		int ret = zforce_command(priv, ZF_Deactivate, NULL, 0, NULL, 0);
@@ -1498,7 +1537,7 @@ zforce_suspend(struct device *dev)
 		}
 	}
 
-	disable_irq(priv->client->irq);
+	disable_irq(priv->dr_irq);
 	printk(KERN_DEBUG "%s: disable i2c irq\n", __func__);
 
 	return 0;
@@ -1510,13 +1549,13 @@ zforce_resume(struct device *dev)
 	struct i2c_client *client = to_i2c_client(dev);
 	struct zforce_priv *priv = i2c_get_clientdata(client);
 
-	enable_irq(priv->client->irq);
+	enable_irq(priv->dr_irq);
 
 	if (device_may_wakeup(&client->dev)) {
 #ifdef CONFIG_MACH_OLPC_XO_1_75
-		mfp_write(99, priv->save_mfpr);
+		mfp_write(priv->gpio_data_ready, priv->save_mfpr);
 #endif
-		disable_irq_wake(priv->client->irq);
+		disable_irq_wake(priv->dr_irq);
 	}
 	else {
 		int ret = zforce_command(priv, ZF_Activate, NULL, 0, NULL, 0);

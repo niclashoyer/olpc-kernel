@@ -351,3 +351,4 @@ struct sys_timer mmp2_timer = {
 };
 
 
+MMP2_DEVICE(twsi1, "pxa2xx-i2c", 0, TWSI1, 0xd4011000, 0x70);

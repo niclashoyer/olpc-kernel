@@ -209,6 +209,7 @@ static int olpc_xo_1_75_rt5631_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_enable_pin(dapm, "Mic Jack");
 	snd_soc_dapm_sync(dapm);
 
+#if 0 // Adding jack gpios not working yet
 	ret = snd_soc_jack_new(codec, "Mic Jack", SND_JACK_MICROPHONE,
 			       &mic_jack);
 	if (ret)
@@ -234,6 +235,7 @@ static int olpc_xo_1_75_rt5631_init(struct snd_soc_pcm_runtime *rtd)
 				     mic_jack_gpios);
 	if (ret)
 		goto err;
+#endif
 	return 0;
 err:
 	return ret;
@@ -282,7 +284,6 @@ static int __devinit olpc_xo_1_75_probe(struct platform_device *pdev)
 	if (ret)
 		dev_err(&pdev->dev, "snd_soc_register_card() failed: %d\n",
 			ret);
-	printk ("olpc_xo_probe returns %d\n", ret);
 	return ret;
 }
 

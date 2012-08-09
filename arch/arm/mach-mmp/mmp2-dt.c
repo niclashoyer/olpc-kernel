@@ -80,12 +80,14 @@ struct olpc_zforce_platform_data {
 	int	gpio_reset;
 	int	gpio_test;
 	int	gpio_host_disable;
+	int	gpio_data_ready;
 };
 
 static struct olpc_zforce_platform_data olpc_zforce_platform_data = {
 	.gpio_reset		= 152,
 	.gpio_test		= 98,
 	.gpio_host_disable	= 14,
+	.gpio_data_ready	= 99,
 };
 
 static struct i2c_board_info olpc_xo_1_75_twsi4_info_zforce[] = {

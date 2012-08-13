@@ -30,6 +30,7 @@
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>
+#include <linux/of_gpio.h>
 
 #include "sdhci.h"
 #include "sdhci-pltfm.h"
@@ -180,6 +181,7 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 {
 	struct sdhci_pxa_platdata *pdata;
 	struct device_node *np = dev->of_node;
+	enum of_gpio_flags gpio_flags;
 	u32 bus_width;
 	u32 clk_delay_cycles;
 
@@ -200,6 +202,11 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 
 	if (of_find_property(np, "broken-cd", NULL))
 		pdata->flags |= PXA_FLAG_BROKEN_CD;
+
+	pdata->ext_cd_gpio = of_get_named_gpio(np, "cd-gpios", 0);
+	pdata->power_gpio = of_get_named_gpio_flags(np, "power-gpios", 0, &gpio_flags);
+	if (gpio_flags == OF_GPIO_ACTIVE_LOW)
+		pdata->power_gpio_invert = true;
 
 	return pdata;
 }
@@ -270,6 +277,37 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 		if (pdata->flags & PXA_FLAG_SD_8_BIT_CAPABLE_SLOT)
 			host->mmc->caps |= MMC_CAP_8_BIT_DATA;
 
+		if (gpio_is_valid(pdata->power_gpio)) {
+			ret = gpio_request(pdata->power_gpio, "sdhci_power");
+			if (ret) {
+				dev_err(mmc_dev(host->mmc),
+					"failed to allocate power gpio\n");
+				goto err_power_req;
+			}
+			gpio_direction_output(pdata->power_gpio,
+					      !pdata->power_gpio_invert);
+		}
+
+		if (gpio_is_valid(pdata->ext_cd_gpio)) {
+			ret = gpio_request(pdata->ext_cd_gpio, "sdhci_cd");
+			if (ret) {
+				dev_err(mmc_dev(host->mmc),
+					"failed to allocate cd gpio\n");
+				goto err_cd_req;
+			}
+			gpio_direction_input(pdata->ext_cd_gpio);
+/*
+			ret = request_irq(gpio_to_irq(pdata->ext_cd_gpio), carddetect_irq,
+					 IRQF_TRIGGER_FALLING | IRQF_TRIGGER_RISING,
+					 mmc_hostname(host->mmc), host);
+*/
+			if (ret) {
+				dev_err(mmc_dev(host->mmc), "request irq error\n");
+				goto err_cd_irq_req;
+			}
+
+		}
+
 		if (pdata->quirks)
 			host->quirks |= pdata->quirks;
 		if (pdata->host_caps)
@@ -293,6 +331,15 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 err_add_host:
 	clk_disable(clk);
 	clk_put(clk);
+	if (gpio_is_valid(pdata->ext_cd_gpio))
+		free_irq(gpio_to_irq(pdata->ext_cd_gpio), host);
+err_cd_irq_req:
+	if (gpio_is_valid(pdata->ext_cd_gpio))
+		gpio_free(pdata->ext_cd_gpio);
+err_cd_req:
+	if (gpio_is_valid(pdata->power_gpio))
+		gpio_free(pdata->power_gpio);
+err_power_req:
 err_clk_get:
 	sdhci_pltfm_free(pdev);
 	kfree(pxa);

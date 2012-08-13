@@ -18,4 +18,5 @@ sdhci@d4280800 {
 	bus-width = <8>;
 	mrvl,clk-delay-cycles = <31>;
 	non-removable;
+	power-gpios = <&gpio 97 1>;
 };

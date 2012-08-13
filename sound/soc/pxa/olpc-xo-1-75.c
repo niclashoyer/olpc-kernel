@@ -25,8 +25,8 @@
 #include "../codecs/rt5631.h"
 #include "mmp-sspa.h"
 
-
-#define MMP2_I2S_SYSCLK		0
+#define MMP2_I2S_SYSCLK	0
+#define RT5631_SYSCLK	1
 
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 				  struct snd_pcm_hw_params *params)
@@ -55,7 +55,7 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	snd_soc_dai_set_pll(cpu_dai, MMP_SSPA_CLK, 0, freq_out, sspa_mclk);
 
 	// Need to do something analagous for rt5631
-	// snd_soc_dai_set_sysclk(codec_dai, WM8994_SYSCLK_MCLK1, sysclk, 0);
+	snd_soc_dai_set_sysclk(codec_dai, RT5631_SYSCLK, sysclk, 0);
 
 	return 0;
 #else

@@ -54,6 +54,8 @@ struct sdhci_pxa_platdata {
 	bool		clk_delay_enable;
 	unsigned int	ext_cd_gpio;
 	bool		ext_cd_gpio_invert;
+	unsigned int	power_gpio;
+	bool		power_gpio_invert;
 	unsigned int	max_speed;
 	unsigned int	host_caps;
 	unsigned int	quirks;

@@ -26,6 +26,7 @@
 #include <linux/power_supply.h>
 #include <linux/debugfs.h>
 #include <linux/input.h>
+#include <linux/of_gpio.h>
 #include <linux/kfifo.h>
 #include <linux/module.h>
 
@@ -874,6 +875,40 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 	olpc_ec_1_75_prime_fifo(ec);
 }
 
+#ifdef CONFIG_OF
+static struct of_device_id olpc_ec_driver_dt_ids[] = {
+	{ .compatible = "olpc,ec-spi", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_ec_driver_dt_ids);
+
+static __initdata struct olpc_ec_1_75_platform_data ec_pdata;
+
+static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device *dev)
+{
+	struct device_node *np = dev->of_node;
+
+	ec_pdata.gpio_ack = of_get_named_gpio(np, "ack-gpios", 0);
+	ec_pdata.gpio_cmd = of_get_named_gpio(np, "cmd-gpios", 0);
+	ec_pdata.gpio_ecirq = of_get_named_gpio(np, "irq-gpios", 0);
+pr_err("gpio_ack=%d, gpio_cmd=%d, gpio_ecirq=%d\n", ec_pdata.gpio_ack, ec_pdata.gpio_cmd, ec_pdata.gpio_ecirq);
+
+	if (!gpio_is_valid(ec_pdata.gpio_ack) ||
+			!gpio_is_valid(ec_pdata.gpio_cmd) ||
+			!gpio_is_valid(ec_pdata.gpio_ecirq)) {
+		pr_err("Invalid GPIO supplied by DT\n");
+		return NULL;
+	}
+
+	return &ec_pdata;
+}
+
+#else
+#define olpc_ec_driver_dt_ids NULL
+static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device *dev) { return NULL; }
+#endif
+
+
 static int olpc_ec_1_75_probe(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75_platform_data *pd;
@@ -885,6 +920,8 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	printk(KERN_INFO "OLPC XO-1.75 Embedded Controller driver probed\n");
 
 	pd = pdev->dev.platform_data;
+	if (!pd)
+		pd = fetch_ec_pdata_dt(&pdev->dev);
 	mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
 	if (pd == NULL || mem == NULL || irq == NULL) {
@@ -1136,6 +1173,7 @@ static struct platform_driver olpc_ec_1_75_driver = {
 #ifdef CONFIG_PM
 		.pm = &olpc_ec_1_75_pm_ops,
 #endif
+		.of_match_table = olpc_ec_driver_dt_ids,
 	},
 };
 

@@ -31,7 +31,6 @@
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 				  struct snd_pcm_hw_params *params)
 {
-#if 1
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *codec_dai = rtd->codec_dai;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
@@ -58,84 +57,13 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	snd_soc_dai_set_sysclk(codec_dai, RT5631_SYSCLK, sysclk, 0);
 
 	return 0;
-#else
-	struct snd_soc_pcm_runtime *rtd = substream->private_data;
-	struct snd_soc_dai *codec_dai = rtd->codec_dai;
-	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
-	unsigned int clk = 0;
-	int bfs, rfs = 256, ret;
-	u32 pll_out;
-
-	switch (params_format(params)) {
-	case SNDRV_PCM_FORMAT_U8:
-	case SNDRV_PCM_FORMAT_S8:
-		bfs = 16;
-		break;
-	case SNDRV_PCM_FORMAT_U16_LE:
-	case SNDRV_PCM_FORMAT_S16_LE:
-		bfs = 32;
-		break;
-	}
-
-	switch (params_rate(params)) {
-	case 8000:
-	case 16000:
-	case 32000:
-	case 48000:
-	case 96000:
-		clk = 12288000;
-		rfs = 256;
-		break;
-	case 22050:
-	case 44100:
-	case 88200:
-		clk = 11289600;
-		rfs = 256;
-		break;
-	case 64000:
-		clk = 12288000;
-		rfs = 384;
-		break;
-	case 11025:
-		clk = 11289600;
-		rfs = 512;
-		break;
-	}
-
-	pll_out = params_rate(params) * rfs;
-
-	/* Set the Codec DAI configuration */
-	ret = snd_soc_dai_set_fmt(codec_dai, SND_SOC_DAIFMT_I2S
-				  | SND_SOC_DAIFMT_NB_NF
-				  | SND_SOC_DAIFMT_CBS_CFS);
-	if (ret < 0) return ret;
-
-	/* Set the AP DAI configuration */
-	ret = snd_soc_dai_set_fmt(cpu_dai, SND_SOC_DAIFMT_I2S
-				  | SND_SOC_DAIFMT_NB_NF
-				  | SND_SOC_DAIFMT_CBS_CFS);
-	if (ret < 0) return ret;
-
-	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out,
-				     SND_SOC_CLOCK_OUT);
-	if (ret < 0) {
-		pr_err("codec_dai sysclk err!\n");
-		return ret;
-	}
-
-	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
-				     SND_SOC_CLOCK_OUT);
-	if (ret < 0)
-		return ret;
-
-	return 0;
-#endif
 }
 
 /* olpc_xo_1_75 dapm event handlers */
 static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         struct snd_kcontrol *k, int event)
 {
+#if 0
 	struct snd_soc_codec *codec = w->dapm->codec;
 
         if (SND_SOC_DAPM_EVENT_ON(event)) {
@@ -143,6 +71,8 @@ static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         } else {
                 rt5631_spkr_mute(codec, 0);
 	}
+#endif
+
         return 0;
 }
 

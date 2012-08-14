@@ -78,7 +78,6 @@ static struct reg_default rt5631_reg_defaults[] = {
 	{RT5631_ALC_CTRL_1,  0x0206},
 	{RT5631_ALC_CTRL_3,  0x2000},
 	{RT5631_PSEUDO_SPATL_CTRL,  0x0553},
-
 };
 
 struct rt5631_init_reg {
@@ -347,26 +346,29 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_VOL_MASK, 1, in_vol_tlv),
 	/* DAC */
+#if 0
 	SOC_DOUBLE_TLV("Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
 	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-#if 0
+#endif
+
 	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
+
+	SOC_DOUBLE("PCM Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-#endif
+
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_R_MUTE_SHIFT, 1, 1),
+				RT5631_R_VOL_SHIFT, 1, 1),
 	/* OUTVOL */
 	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 1),
+		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
 
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
@@ -382,7 +384,7 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 		RT5631_VOL_MASK, 1, out_vol_tlv),
->>>>>>> 4170ebd... rt5631: Add in olpc fixes to the audio codec, and cause rt5631 to be built.
+
 	/* DMIC */
 	SOC_SINGLE_EXT("DMIC Switch", 0, 0, 1, 0,
 		rt5631_dmic_get, rt5631_dmic_put),
@@ -1538,27 +1540,6 @@ int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 	return 0;
 }
 
-int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
-{
-	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
-
-	if (mute) {
-		rt5631->spkr_mute = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
-		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE,
-				RT5631_L_MUTE | RT5631_R_MUTE);
-	} else {
-		if (!rt5631->spkr_mute)
-			rt5631->spkr_mute = 0; 
-		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE,
-				rt5631->spkr_mute);
-	}
-
-	msleep(100);
-	return 0;
-}
-
 static int rt5631_hifi_codec_set_dai_fmt(struct snd_soc_dai *codec_dai,
 						unsigned int fmt)
 {
@@ -1692,7 +1673,6 @@ static int rt5631_codec_set_dai_pll(struct snd_soc_dai *codec_dai, int pll_id,
 static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			enum snd_soc_bias_level level)
 {
-	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
 	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
 
@@ -1760,6 +1740,7 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	/* enable HP zero cross */
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, 0x0f18);
 	/* power off ClassD auto Recovery */
+
 	if (rt5631->codec_version)
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
 				    RT5631_PWR_CLASS_D, RT5631_PWR_CLASS_D);

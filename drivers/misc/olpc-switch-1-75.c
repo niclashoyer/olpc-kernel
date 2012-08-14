@@ -15,6 +15,7 @@
 #include <linux/platform_device.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/input.h>
+#include <linux/of_gpio.h>
 
 #include <plat/mfp.h>
 #include <mach/olpc-xo-1-75.h>
@@ -194,20 +195,26 @@ static void olpc_switch_init_regs(struct olpc_switch_1_75   *sw)
 	sw->lid_state = gpio_get_value(sw->gpio_lid);
 }
 
+#ifdef CONFIG_OF
+static struct of_device_id olpc_switch_driver_dt_ids[] = {
+	{ .compatible = "olpc,xo1.75-switch", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_switch_driver_dt_ids);
+#else
+#define olpc_switch_driver_dt_ids NULL
+#endif
+
 
 static int olpc_switch_1_75_probe(struct platform_device *pdev)
 {
 	struct olpc_switch_1_75_platform_data *pd;
 	struct olpc_switch_1_75 *sw;
 	int ret;
-
+#ifdef CONFIG_OF
+	struct device_node *np;
+#endif
 	printk(KERN_INFO "OLPC XO-1.75 lid and ebook switches\n");
-
-	pd = pdev->dev.platform_data;
-	if (pd == NULL) {
-		ret = -EINVAL;
-		goto out;
-	}
 
 	sw = kzalloc(sizeof(*sw), GFP_KERNEL);
 	if (sw == NULL) {
@@ -215,8 +222,30 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 		goto out;
 	}
 
-	sw->gpio_ebook = pd->gpio_ebook;
-	sw->gpio_lid = pd->gpio_lid;
+#ifdef CONFIG_OF
+	np = pdev->dev.of_node;
+	if (np) {
+		sw->gpio_ebook = of_get_named_gpio(np, "ebook-gpios", 0);
+		sw->gpio_lid   = of_get_named_gpio(np, "lid-gpios", 0);
+		if (!gpio_is_valid(sw->gpio_ebook) ||
+				!gpio_is_valid(sw->gpio_lid)) {
+			printk(KERN_CRIT "invalid GPIO supplied from device-tree\n");
+			return -EINVAL;
+		}
+	} else {
+#endif
+		pd = pdev->dev.platform_data;
+		if (pd == NULL) {
+			ret = -EINVAL;
+			goto out;
+		}
+
+		sw->gpio_ebook = pd->gpio_ebook;
+		sw->gpio_lid = pd->gpio_lid;
+
+#ifdef CONFIG_OF
+	}
+#endif
 	ret = alloc_inputdevs(sw);
 	if (ret) {
 		goto out_free;
@@ -359,6 +388,7 @@ static struct platform_driver olpc_switch_1_75_driver = {
 		.name	= DRIVER_NAME,
 		.owner	= THIS_MODULE,
 		.pm = &olpc_switch_1_75_pm_ops,
+		.of_match_table = olpc_switch_driver_dt_ids,
 	},
 };
 

@@ -633,6 +633,17 @@ static void ac_status_changed(int event)
  *		Initialisation
  *********************************************************************/
 
+#ifdef CONFIG_OF
+static struct of_device_id olpc_bat_driver_dt_ids[] = {
+	{ .compatible = "olpc,xo1-battery", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_bat_driver_dt_ids);
+
+#else
+#define olpc_bat_driver_dt_ids NULL
+#endif
+
 
 static int olpc_bat_probe(struct platform_device *pdev)
 {
@@ -749,6 +760,7 @@ static struct platform_driver olpc_battery_driver = {
 #ifdef CONFIG_PM
 		.pm = &olpc_bat_pm_ops,
 #endif
+		.of_match_table = olpc_bat_driver_dt_ids,
 	},
 };
 

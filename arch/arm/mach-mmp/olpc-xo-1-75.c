@@ -69,8 +69,7 @@ __setup("ttyS3", ttyS3_setup);
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
-#define XO_1_75_VMETA_MEM_SIZE SZ_32M + SZ_16M + SZ_8M
-#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + XO_1_75_VMETA_MEM_SIZE + SZ_8M
+#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_32M + SZ_16M
 
 /* EC command handling ******************************************************/
 // NOTE! this is shared with xo-3 currently

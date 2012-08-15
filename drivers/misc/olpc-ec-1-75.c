@@ -27,6 +27,8 @@
 #include <linux/debugfs.h>
 #include <linux/input.h>
 #include <linux/of_gpio.h>
+#include <linux/of_irq.h>
+#include <linux/of_address.h>
 #include <linux/kfifo.h>
 #include <linux/module.h>
 
@@ -884,14 +886,12 @@ MODULE_DEVICE_TABLE(of, olpc_ec_driver_dt_ids);
 
 static __initdata struct olpc_ec_1_75_platform_data ec_pdata;
 
-static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device *dev)
+static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device_node *np)
 {
-	struct device_node *np = dev->of_node;
 
 	ec_pdata.gpio_ack = of_get_named_gpio(np, "ack-gpios", 0);
 	ec_pdata.gpio_cmd = of_get_named_gpio(np, "cmd-gpios", 0);
-	ec_pdata.gpio_ecirq = of_get_named_gpio(np, "irq-gpios", 0);
-pr_err("gpio_ack=%d, gpio_cmd=%d, gpio_ecirq=%d\n", ec_pdata.gpio_ack, ec_pdata.gpio_cmd, ec_pdata.gpio_ecirq);
+	ec_pdata.gpio_ecirq = of_get_named_gpio(np, "int-gpios", 0);
 
 	if (!gpio_is_valid(ec_pdata.gpio_ack) ||
 			!gpio_is_valid(ec_pdata.gpio_cmd) ||
@@ -905,29 +905,20 @@ pr_err("gpio_ack=%d, gpio_cmd=%d, gpio_ecirq=%d\n", ec_pdata.gpio_ack, ec_pdata.
 
 #else
 #define olpc_ec_driver_dt_ids NULL
-static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device *dev) { return NULL; }
+static struct olpc_ec_1_75_platform_data *fetch_ec_pdata_dt(struct device_node *np) { return NULL; }
 #endif
 
 
 static int olpc_ec_1_75_probe(struct platform_device *pdev)
 {
 	struct olpc_ec_1_75_platform_data *pd;
+	struct resource r;
 	struct resource *mem;
 	struct resource *irq;
 	struct olpc_ec_1_75 *ec;
 	int ret;
 
 	printk(KERN_INFO "OLPC XO-1.75 Embedded Controller driver probed\n");
-
-	pd = pdev->dev.platform_data;
-	if (!pd)
-		pd = fetch_ec_pdata_dt(&pdev->dev);
-	mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
-	if (pd == NULL || mem == NULL || irq == NULL) {
-		ret = -EINVAL;
-		goto out;
-	}
 
 	ec = kzalloc(sizeof(*ec), GFP_KERNEL);
 	if (ec == NULL) {
@@ -936,6 +927,27 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	}
 
 	olpc_ec = ec;   // FIXME?
+
+	pd = pdev->dev.platform_data;
+	if (pd) {
+		mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		irq = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+		if (irq)
+			ec->ssp_irq = irq->start;
+	} else {
+		struct device_node *np;
+		np = pdev->dev.of_node;
+		pd = fetch_ec_pdata_dt(np);
+		ec->ssp_irq = irq_of_parse_and_map(np, 0);
+		if (of_address_to_resource(np, 0, &r) == 0)
+			mem = &r;
+		else
+			mem = NULL;
+	}
+	if (pd == NULL || mem == NULL || ec->ssp_irq == 0) {
+		ret = -EINVAL;
+		goto out_free;
+	}
 
 	ec->base = ioremap(mem->start, mem->end - mem->start + 1);
 	if (ec->base == NULL) {
@@ -949,7 +961,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_free;
 	}
 
-	ec->ssp_irq = irq->start;
 
 	ec->gpio_ack = pd->gpio_ack;
 	ec->gpio_cmd = pd->gpio_cmd;

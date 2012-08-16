@@ -673,6 +673,7 @@ static struct fb_videomode *of_get_video_modes(struct device_node *np, int *num_
 		if (flags & DT_FBFLAGS_INTERLACED)
 			mode->vmode |= FB_VMODE_INTERLACED;
 		if (flags & DT_FBFLAGS_DOUBLESCAN)
+			mode->vmode |= FB_VMODE_DOUBLE;
 
 		mode->flag = 0;
 

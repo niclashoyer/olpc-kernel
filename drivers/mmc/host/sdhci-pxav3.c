@@ -203,6 +203,9 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 	if (of_find_property(np, "broken-cd", NULL))
 		pdata->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
 
+	if (of_find_property(np, "wp-inverted", NULL))
+		pdata->quirks |= SDHCI_QUIRK_INVERTED_WRITE_PROTECT;
+
 	pdata->ext_cd_gpio = of_get_named_gpio(np, "cd-gpios", 0);
 	pdata->power_gpio = of_get_named_gpio_flags(np, "power-gpios", 0, &gpio_flags);
 	if (gpio_flags == OF_GPIO_ACTIVE_LOW)

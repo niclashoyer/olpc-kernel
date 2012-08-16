@@ -600,6 +600,156 @@ static int __devinit pxa168fb_init_mode(struct fb_info *info,
 	return ret;
 }
 
+#ifdef CONFIG_OF
+#define OF_VIDEOMODE_CELLS 13
+/* xres, yres, refresh, clockhz, left, right, top, bottom, hsync, vsync, flags, widthmm, heightmm */
+#define DT_FBFLAGS_HSYNC_ACTIVE_HIGH 1
+#define DT_FBFLAGS_VSYNC_ACTIVE_HIGH 2
+#define DT_FBFLAGS_INTERLACED 0x100
+#define DT_FBFLAGS_DOUBLESCAN 0x200
+
+static struct fb_videomode *of_get_video_modes(struct device_node *np, int *num_modes)
+{
+	u32 width_mm = 0, height_mm = 0;
+	u32 clockhz, flags;
+	struct fb_videomode *modes, *mode;
+	__be32 *timing_prop;
+	const char *names_prop;
+	int nmodes, len, modelen;
+
+	*num_modes = 0;	  /* In case of error exit */
+	if (!np)
+		return NULL;
+
+	names_prop = of_get_property(np, "linux,mode-names", &len);
+
+	timing_prop = (__be32 *)of_get_property(np, "linux,timing-modes", &len);
+	if (!timing_prop)
+		return NULL;
+
+	modelen = OF_VIDEOMODE_CELLS * sizeof(__be32);
+	if ((len % modelen) != 0) {
+		pr_err("Display timing-modes property is the wrong length\n");
+		return NULL;
+	}
+	nmodes = len / modelen;
+
+	modes = kzalloc(nmodes * sizeof(*modes), GFP_KERNEL);
+	if (!modes)
+		return NULL;
+
+	*num_modes = nmodes;	/* No error exits; set final value of num_modes */
+	mode = modes;
+	while (nmodes--) {
+		if (names_prop && *names_prop) {
+			mode->name = names_prop;
+			names_prop += strlen(names_prop) + 1;
+		} else
+			mode->name = NULL;
+
+		mode->xres = be32_to_cpup(timing_prop++);
+		mode->yres = be32_to_cpup(timing_prop++);
+		mode->refresh = be32_to_cpup(timing_prop++);
+		clockhz = be32_to_cpup(timing_prop++);
+		mode->left_margin  = be32_to_cpup(timing_prop++);
+		mode->right_margin = be32_to_cpup(timing_prop++);
+		mode->upper_margin = be32_to_cpup(timing_prop++);
+		mode->lower_margin = be32_to_cpup(timing_prop++);
+		mode->hsync_len = be32_to_cpup(timing_prop++);
+		mode->vsync_len = be32_to_cpup(timing_prop++);
+		flags = be32_to_cpup(timing_prop++);
+		width_mm = be32_to_cpup(timing_prop++);
+		height_mm = be32_to_cpup(timing_prop++);
+
+		mode->pixclock = KHZ2PICOS(clockhz / 1000);
+
+		mode->sync = 0;
+		if (flags & DT_FBFLAGS_HSYNC_ACTIVE_HIGH)
+			mode->sync |= FB_SYNC_HOR_HIGH_ACT;
+		if (flags & DT_FBFLAGS_VSYNC_ACTIVE_HIGH)
+			mode->sync |= FB_SYNC_VERT_HIGH_ACT;
+
+		mode->vmode = 0;
+		if (flags & DT_FBFLAGS_INTERLACED)
+			mode->vmode |= FB_VMODE_INTERLACED;
+		if (flags & DT_FBFLAGS_DOUBLESCAN)
+
+		mode->flag = 0;
+
+		mode++;
+	}
+
+	return modes;
+}
+
+static const struct of_device_id pxa168fb_of_match[] = {
+	{
+		.compatible = "mrvl,pxa168fb",
+	},
+	{},
+};
+MODULE_DEVICE_TABLE(of, pxa168fb_of_match);
+
+static struct pxa168fb_mach_info *pxa168fb_dt_get_mi(struct device_node *np)
+{
+	struct pxa168fb_mach_info *mi;
+	struct device_node *child;
+	u32 propval;
+	const char *id;
+
+	child = of_find_compatible_node(np, NULL, "mrvl,dumb-panel");
+	if (!child)
+		return NULL;
+
+	mi = kzalloc(sizeof(*mi), GFP_KERNEL);
+	if (!mi)
+		return NULL;
+
+	if(0 == of_property_read_string(child, "model", &id))
+		strlcpy(mi->id, id, 16);
+	else
+		strlcpy(mi->id, "DUMB PANEL", 16);
+
+	mi->modes = of_get_video_modes(child, &mi->num_modes);
+
+	/* Nonzero default values, possibly overridden below */
+	mi->pix_fmt = PIX_FMT_RGB565;	/* Default value if property is missing */
+	mi->active = 1;
+	mi->enable_lcd = 1;
+
+	/* XXX I need to work out some generic way to describe pixel formats */
+	if (0 == of_property_read_u32(child, "lcd-pn-ctrl0-regval", &propval)) {
+		mi->pix_fmt = ((propval >> 16) & 0xf) << 1;
+		mi->panel_rbswap = !!(propval & 0x1000);
+	}
+
+	if (0 == of_property_read_u32(child, "pin-allocation", &propval))
+		mi->io_pin_allocation_mode = propval;
+
+	if (0 == of_property_read_u32(child, "lcd-dumb-ctrl-regval", &propval)) {
+		/* The property value is the verbatim value of the
+		 * LCD_DUMB_CTRL register.  There are too many bits
+		 * to bother with naming them with individual properties.
+		 * This code is sort of the inverse of set_dumb_panel_control();
+		 */
+		mi->dumb_mode = (propval >> 28) & 0xf;
+		mi->gpio_output_data = (propval >> 20) & 0xff;
+		mi->gpio_output_mask = (propval >> 12) & 0xff;
+		mi->panel_rgb_reverse_lanes = !!(propval & 0x80);
+		mi->invert_composite_blank = !!(propval & 0x40);
+		mi->invert_pix_val_ena = !!(propval & 0x10);
+		mi->invert_pixclock = !!(propval & 0x02);
+	}
+
+	return mi;
+}
+#else
+static inline struct pxa168fb_mach_info *pxav2_get_mi(struct device *dev)
+{
+	return NULL;
+}
+#endif
+
 static int __devinit pxa168fb_probe(struct platform_device *pdev)
 {
 	struct pxa168fb_mach_info *mi;
@@ -609,7 +759,12 @@ static int __devinit pxa168fb_probe(struct platform_device *pdev)
 	struct clk *clk;
 	int irq, ret;
 
+	mi = pxa168fb_dt_get_mi(pdev->dev.of_node);
+	if (mi)
+		pdev->dev.platform_data = mi;
+
 	mi = pdev->dev.platform_data;
+
 	if (mi == NULL) {
 		dev_err(&pdev->dev, "no platform data defined\n");
 		return -EINVAL;
@@ -824,6 +979,7 @@ static struct platform_driver pxa168fb_driver = {
 	.driver		= {
 		.name	= "pxa168-fb",
 		.owner	= THIS_MODULE,
+		.of_match_table = pxa168fb_of_match,
 	},
 	.probe		= pxa168fb_probe,
 	.remove		= __devexit_p(pxa168fb_remove),

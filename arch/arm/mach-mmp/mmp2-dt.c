@@ -14,6 +14,7 @@
 #include <linux/irqdomain.h>
 #include <linux/of_irq.h>
 #include <linux/of_platform.h>
+#include <asm/system_misc.h>
 #include <asm/mach/arch.h>
 #include <asm/mach/time.h>
 #include <mach/irqs.h>
@@ -23,6 +24,11 @@
 
 extern void __init mmp_dt_irq_init(void);
 extern void __init mmp_dt_init_timer(void);
+
+#ifdef CONFIG_MACH_OLPC_XO_1_75
+extern void olpc_xo_1_75_restart(char mode, const char *cmd);
+extern void  olpc_xo_1_75_poweroff(void);
+#endif /* CONFIG_MACH_OLPC_XO_1_75 */
 
 static struct sys_timer mmp_dt_timer = {
 	.init	= mmp_dt_init_timer,
@@ -53,7 +59,15 @@ static void __init mmp2_dt_init(void)
 	of_platform_populate(NULL, of_default_bus_match_table,
 			     mmp2_auxdata_lookup, NULL);
 
+#ifdef CONFIG_OLPC
 	olpc_platform_detect();
+#endif
+
+#ifdef CONFIG_MACH_OLPC_XO_1_75
+	/* We build in OLPC_XO_1_75 on mmp2-dt; so we can reuse the EC fns. */
+	pm_power_off = olpc_xo_1_75_poweroff;
+	arm_pm_restart = olpc_xo_1_75_restart;
+#endif /* CONFIG_MACH_OLPC_XO_1_75 */
 }
 
 static const char *mmp2_dt_board_compat[] __initdata = {

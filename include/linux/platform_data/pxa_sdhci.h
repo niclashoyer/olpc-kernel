@@ -26,6 +26,8 @@
 #define PXA_FLAG_CARD_PERMANENT	(1<<1)
 /* Board design supports 8-bit data on SD/SDIO BUS */
 #define PXA_FLAG_SD_8_BIT_CAPABLE_SLOT (1<<2)
+/* Turn on SDHCI_QUIRK_BROKEN_CARD_DETECTION */
+#define PXA_FLAG_BROKEN_CD (1<<3)
 
 /*
  * struct pxa_sdhci_platdata() - Platform device data for PXA SDHCI

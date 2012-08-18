@@ -201,7 +201,7 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 		pdata->clk_delay_cycles = clk_delay_cycles;
 
 	if (of_find_property(np, "broken-cd", NULL))
-		pdata->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
+		pdata->flags |= PXA_FLAG_BROKEN_CD;
 
 	if (of_find_property(np, "wp-inverted", NULL))
 		pdata->quirks |= SDHCI_QUIRK_INVERTED_WRITE_PROTECT;
@@ -270,6 +270,11 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 			host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
 			host->mmc->caps |= MMC_CAP_NONREMOVABLE;
 		}
+		if (pdata->flags & PXA_FLAG_BROKEN_CD)
+			host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
+
+		pr_info("%s: FIXME: setting broken card detection quirk, remove this hack once the 'broken-cd' DT property is in-place.\n", mmc_hostname(host->mmc));
+		host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
 
 		/* If slot design supports 8 bit data, indicate this to MMC. */
 		if (pdata->flags & PXA_FLAG_SD_8_BIT_CAPABLE_SLOT)

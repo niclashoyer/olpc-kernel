@@ -19,6 +19,7 @@
 #include <linux/platform_device.h>
 #include <linux/pci.h>
 #include <linux/pci_ids.h>
+#include <linux/of_device.h>
 #include <linux/interrupt.h>
 #include <linux/delay.h>
 #include <linux/backlight.h>
@@ -161,7 +162,7 @@ power_up:
 	}
 
 	for (x = -1, timeout = 5; timeout && x < 0; timeout--) {
-		pdata->bus_stabilize_wiggle();
+		pdata->bus_stabilize_wiggle(dcon);
 		msleep(10);
 		x = dcon_read(dcon, DCON_REG_ID);
 	}
@@ -354,7 +355,7 @@ static void dcon_source_switch(struct work_struct *work)
 		}
 
 		/* And turn off the DCON */
-		pdata->set_dconload(1);
+		pdata->set_dconload(dcon, 1);
 		getnstimeofday(&dcon->load_time);
 
 		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
@@ -370,7 +371,7 @@ static void dcon_source_switch(struct work_struct *work)
 		set_current_state(TASK_UNINTERRUPTIBLE);
 
 		/* Clear DCONLOAD - this implies that the DCON is in control */
-		pdata->set_dconload(0);
+		pdata->set_dconload(dcon, 0);
 		getnstimeofday(&dcon->load_time);
 
 		t = schedule_timeout(HZ/2);
@@ -395,9 +396,9 @@ static void dcon_source_switch(struct work_struct *work)
 			if (dcon->switched && delta_t.tv_sec == 0 &&
 					delta_t.tv_nsec < NSEC_PER_MSEC * 20) {
 				printk(KERN_ERR "olpc-dcon: missed loading, retrying\n");
-				pdata->set_dconload(1);
+				pdata->set_dconload(dcon, 1);
 				mdelay(41);
-				pdata->set_dconload(0);
+				pdata->set_dconload(dcon, 0);
 				getnstimeofday(&dcon->load_time);
 				mdelay(41);
 			}
@@ -602,7 +603,8 @@ static int dcon_reboot_notify(struct notifier_block *nb,
 static int unfreeze_on_panic(struct notifier_block *nb,
 			     unsigned long e, void *p)
 {
-	pdata->set_dconload(1);
+	struct dcon_priv *dcon = platform_get_drvdata(dcon_device);
+	pdata->set_dconload(dcon, 1);
 	return NOTIFY_DONE;
 }
 
@@ -639,6 +641,21 @@ static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	struct dcon_priv *dcon;
 	int rc, i, j;
+
+#ifdef CONFIG_OF
+	struct device_node *np = client->dev.of_node;
+
+	/* platform checks from olpc_dcon_init should be moved here as well in
+	 * later cleanup */
+#ifdef CONFIG_FB_OLPC_DCON_1_75
+	if (np && of_device_is_compatible(np, "olpc,xo1.75-dcon"))
+		pdata = &dcon_pdata_xo_1_75;
+#endif
+#ifdef CONFIG_FB_OLPC_DCON_1_5
+	if (np && of_device_is_compatible(np, "olpc,xo1.5-dcon"))
+		pdata = &dcon_pdata_xo_1_5;
+#endif
+#endif
 
 	if (!pdata)
 		return -ENXIO;
@@ -824,9 +841,20 @@ static const struct i2c_device_id dcon_idtable[] = {
 
 MODULE_DEVICE_TABLE(i2c, dcon_idtable);
 
+#ifdef CONFIG_OF
+static struct of_device_id olpc_dcon_dt_ids[] = {
+	{ .compatible = "olpc,xo1-dcon", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_dcon_dt_ids);
+#else
+#define olpc_dcon_dt_ids NULL
+#endif
+
 struct i2c_driver dcon_driver = {
 	.driver = {
 		.name	= "olpc_dcon",
+		.of_match_table = olpc_dcon_dt_ids,
 	},
 	.class = I2C_CLASS_DDC | I2C_CLASS_HWMON,
 	.id_table = dcon_idtable,
@@ -869,3 +897,4 @@ module_init(olpc_dcon_init);
 module_exit(olpc_dcon_exit);
 
 MODULE_LICENSE("GPL");
+MODULE_ALIAS("i2c:xo1-dcon");

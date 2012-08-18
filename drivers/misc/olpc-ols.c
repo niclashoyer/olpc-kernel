@@ -43,6 +43,18 @@
 #include <linux/input.h>
 #include <mach/olpc-xo-1-75.h>
 
+
+#ifdef CONFIG_OF
+static struct of_device_id olpc_ols_driver_dt_ids[] = {
+	{ .compatible = "olpc,xo-light-sensor", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_ols_driver_dt_ids);
+
+#else
+#define olpc_bat_driver_dt_ids NULL
+#endif
+
 #define SW_OLS_BRIGHT SW_CAMERA_LENS_COVER
 
 typedef __le16 ecword_t;
@@ -298,6 +310,7 @@ static struct platform_driver olpc_ols_driver = {
 #ifdef CONFIG_PM
 		.pm = &olpc_ols_pm_ops,
 #endif
+		.of_match_table = olpc_ols_driver_dt_ids,
 	},
 };
 

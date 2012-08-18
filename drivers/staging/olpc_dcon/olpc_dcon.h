@@ -73,6 +73,12 @@ struct dcon_priv {
 	struct timespec irq_time;
 	struct timespec load_time;
 
+	/* GPIOs */
+	int gpio_smbclk, gpio_smbdata;
+	int gpio_stat0, gpio_stat1;
+	int gpio_irq;
+	int gpio_load;
+
 	/* Current output type; true == mono, false == color */
 	bool mono;
 	bool asleep;
@@ -83,8 +89,8 @@ struct dcon_priv {
 struct dcon_platform_data {
 	int (*init)(struct dcon_priv *);
 	void (*deinit)(struct dcon_priv *dcon);
-	void (*bus_stabilize_wiggle)(void);
-	void (*set_dconload)(int);
+	void (*bus_stabilize_wiggle)(struct dcon_priv *);
+	void (*set_dconload)(struct dcon_priv *, int);
 	u8 (*read_status)(void);
 };
 

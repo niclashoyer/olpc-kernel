@@ -24,6 +24,8 @@
 #include <linux/io.h>
 #include <linux/slab.h>
 #include <linux/of.h>
+#include <linux/of_irq.h>
+#include <linux/of_address.h>
 #include <asm/irq.h>
 #include <mach/hardware.h>
 #include <asm/system.h>
@@ -39,6 +41,9 @@ MODULE_PARM_DESC(debug, "Turn debugging mode on and off");
 		if (olpc_kbd_debug)						\
 			printk(KERN_DEBUG KBUILD_MODNAME ": " format, ##arg);	\
 	} while (0)
+
+
+#define SECURE_PROCESSOR_COMMAND 0x40
 
 /*
  * These are all offset from the SECURE_PROCESSOR_COMMAND register
@@ -128,40 +133,80 @@ static int olpc_kbd_pad_open(struct serio *port)
 	return 0;
 }
 
+#ifdef CONFIG_OF
+static struct of_device_id olpc_kbd_driver_dt_ids[] = {
+	{ .compatible = "olpc,ap-sp", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, olpc_kbd_driver_dt_ids);
+
+#else
+#define olpc_kbd_driver_dt_ids NULL
+#endif
+
 static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 {
 	struct serio *kb_serio, *pad_serio;
 	struct olpcif *if_priv;
+	struct resource r;
 	struct resource *res;
 	int ret = -ENOMEM;
+	struct device_node *np;
+	unsigned long l;
 
 	if_priv = kzalloc(sizeof(struct olpcif), GFP_KERNEL);
 	if (!if_priv)
 		goto out;
 
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (res == NULL) {
-		dev_err(&pdev->dev, "no iomem resource\n");
-		goto free;
-	}
-	if_priv->base = ioremap(res->start, resource_size(res));
-	if (if_priv->base == NULL) {
-		dev_err(&pdev->dev, "MMIO ioremap failed\n");
-		goto free;
+	np = pdev->dev.of_node;
+	if (np != NULL) {
+		if_priv->irq = irq_of_parse_and_map(np, 0);
+		if (if_priv->irq == 0) {
+			dev_err(&pdev->dev, "no irq from device-tree\n");
+			goto free;
+		}
+		if (of_address_to_resource(np, 0, &r) != 0) {
+			dev_err(&pdev->dev, "no mem from device-tree\n");
+			goto free;
+		}
+
+		res = &r;
+		if_priv->base = ioremap(res->start, resource_size(res));
+		if (if_priv->base == NULL) {
+			dev_err(&pdev->dev, "MMIO ioremap failed\n");
+			goto free;
+		}
+
+		/* the driver constants assume base starts at the
+		 * SECURE_PROCESSOR_COMMAND register.
+		 */
+		if_priv->base += SECURE_PROCESSOR_COMMAND;
+	} else {
+		res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+		if (res == NULL) {
+			dev_err(&pdev->dev, "no iomem resource\n");
+			goto free;
+		}
+		if_priv->base = ioremap(res->start, resource_size(res));
+		if (if_priv->base == NULL) {
+			dev_err(&pdev->dev, "MMIO ioremap failed\n");
+			goto free;
+		}
+		res = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+		if (res == NULL) {
+			ret = -ENODEV;
+			goto free;
+		}
+		if_priv->irq = res->start;
 	}
 
-	if ((readl(if_priv->base + COMMAND_FIFO_STATUS) & 0x100) != 0x100) {
+
+	l = readl(if_priv->base + COMMAND_FIFO_STATUS);
+	if ((l & 0x100) != 0x100) {
 		printk(KERN_INFO "OLPC SP keyboard/touchpad not installed\n");
 		ret = -ENODEV;
 		goto free;
 	}
-
-	res = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
-	if (res == NULL) {
-		ret = -ENODEV;
-		goto free;
-	}
-	if_priv->irq = res->start;
 
 	ret = request_irq(if_priv->irq, olpc_input_rx, 0, "olpc-kbd", if_priv);
 	if (ret) {
@@ -283,6 +328,7 @@ static struct platform_driver olpc_keyboard_driver = {
 #ifdef CONFIG_PM
 		.pm	= &olpc_keyboard_pm_ops,
 #endif
+		.of_match_table = olpc_kbd_driver_dt_ids,
 	},
 };
 

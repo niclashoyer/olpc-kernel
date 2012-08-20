@@ -142,9 +142,15 @@ static int idt1338_remove(struct i2c_client *client)
 	return 0;
 }
 
+static struct of_device_id id11338_rtc_dt_ids[] = {
+	{ .compatible = "idt,idt1338-rtc", },
+	{}
+};
+
 static struct i2c_driver idt1338_driver = {
 	.driver	= {
 		.name	= "rtc_idt1338",
+		.of_match_table	= id11338_rtc_dt_ids,
 	},
 	.probe = idt1338_probe,
 	.remove	= __devexit_p(idt1338_remove),

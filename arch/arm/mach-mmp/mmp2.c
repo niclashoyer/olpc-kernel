@@ -101,33 +101,6 @@ void __init mmp2_init_irq(void)
 }
 #endif
 
-static struct resource mmp2_resource_rtc[] = {
-	[0] = {
-		.start  = 0xd4010000,
-		.end    = 0xd40100ff,
-		.flags  = IORESOURCE_MEM,
-	},
-	[1] = {
-		.start  = IRQ_MMP2_RTC,
-		.end    = IRQ_MMP2_RTC,
-		.flags  = IORESOURCE_IRQ,
-		.name   = "RTC_1HZ",
-	},
-	[2] = {
-		.start  = IRQ_MMP2_RTC_ALARM,
-		.end    = IRQ_MMP2_RTC_ALARM,
-		.flags  = IORESOURCE_IRQ,
-		.name   = "RTC_ALARM",
-	},
-};
-
-struct platform_device mmp2_device_rtc = {
-	.name           = "mmp-rtc",
-	.id             = -1,
-	.resource       = mmp2_resource_rtc,
-	.num_resources  = ARRAY_SIZE(mmp2_resource_rtc),
-};
-
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {

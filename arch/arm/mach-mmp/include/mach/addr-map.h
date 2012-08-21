@@ -25,11 +25,15 @@
 #define AXI_VIRT_BASE		IOMEM(0xfe200000)
 #define AXI_PHYS_SIZE		0x00200000
 
-/* Static Memory Controller - Chip Select 0 and 1 */
+/* Static Memory Controller - Chip Select 0,1,2 and 3 */
 #define SMC_CS0_PHYS_BASE	0x80000000
 #define SMC_CS0_PHYS_SIZE	0x10000000
 #define SMC_CS1_PHYS_BASE	0x90000000
 #define SMC_CS1_PHYS_SIZE	0x10000000
+#define SMC_CS2_PHYS_BASE	0xa0000000
+#define SMC_CS2_PHYS_SIZE	0x10000000
+#define SMC_CS3_PHYS_BASE	0xb0000000
+#define SMC_CS3_PHYS_SIZE	0x10000000
 
 #define APMU_VIRT_BASE		(AXI_VIRT_BASE + 0x82800)
 #define APMU_REG(x)		(APMU_VIRT_BASE + (x))
@@ -42,5 +46,9 @@
 
 #define CIU_VIRT_BASE		(AXI_VIRT_BASE + 0x82c00)
 #define CIU_REG(x)		(CIU_VIRT_BASE + (x))
+
+#define SL2C_PHYS_BASE         0xd0020000
+#define SL2C_VIRT_BASE         0xfe800000
+#define SL2C_PHYS_SIZE         SZ_8K
 
 #endif /* __ASM_MACH_ADDR_MAP_H */

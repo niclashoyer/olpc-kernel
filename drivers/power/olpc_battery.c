@@ -67,6 +67,7 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 			    union power_supply_propval *val);
 
 static struct power_supply olpc_bat = {
+	.name = "olpc-battery",
 	.get_property = olpc_bat_get_property,
 	.use_for_apm = 1,
 };
@@ -675,7 +676,6 @@ static int olpc_bat_probe(struct platform_device *pdev)
 
 	device_init_wakeup(olpc_ac.dev, 1);
 
-	olpc_bat.name = pdev->name;
 	if (olpc_board_at_least(olpc_board_pre(0xd0))) { /* XO-1.5 and 1.75 */
 		olpc_bat.properties = olpc_xo15_bat_props;
 		olpc_bat.num_properties = ARRAY_SIZE(olpc_xo15_bat_props);

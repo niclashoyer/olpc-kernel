@@ -168,13 +168,14 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	void __iomem *baseaddr;
 	struct clk_array *clk_array;
 	struct clk_init_data init;
-	char *clockname;
+	const char *clockname;
 
 	if (of_address_to_resource(node, 0, &res) != 0) {
 		pr_err("%s: problem with reg property\n", __func__);
 		return;
 	}
-	baseaddr = (void __iomem *)res.start;
+
+	baseaddr = ioremap(res.start, resource_size(&res));
 
 	enable_regs = of_get_property(node, "clock-enable-registers", &len);
 	if (!enable_regs || (len % (4 * sizeof(__be32)) != 0)) {

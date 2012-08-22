@@ -365,10 +365,10 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_R_VOL_SHIFT, 1, 1),
+				RT5631_R_MUTE_SHIFT, 1, 1),
 	/* OUTVOL */
 	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
+		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 1),
 
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
@@ -1675,11 +1675,13 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 {
 	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
 	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
 	switch (level) {
 	case SND_SOC_BIAS_ON:
 		depop_seq_power_stage(codec, 1);
 	case SND_SOC_BIAS_PREPARE:
+	printk ("   rt5631 set_bias_level PREPARE\n");
 		if (is_capture)
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
 			    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
@@ -1687,6 +1689,8 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 		break;
 
 	case SND_SOC_BIAS_STANDBY:
+		if (codec->dapm.bias_level == SND_SOC_BIAS_OFF) {
+		  printk ("   rt5631 set_bias_level STANDBY from off\n");
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 				RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 				RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1694,10 +1698,16 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 				RT5631_PWR_FAST_VREF_CTRL,
 				RT5631_PWR_FAST_VREF_CTRL);
+			regcache_cache_only(rt5631->regmap, false);
+			regcache_sync(rt5631->regmap);
+		}
+		else
+		  printk ("   rt5631 set_bias_level STANDBY from oN\n");
 
 		break;
 
 	case SND_SOC_BIAS_OFF:
+	printk ("   rt5631 set_bias_level OFF\n");
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD1, 0x0000);
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD2, 0x0000);
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD3, 0x0000);
@@ -1880,6 +1890,7 @@ static const struct i2c_device_id rt5631_i2c_id[] = {
 	{ }
 };
 MODULE_DEVICE_TABLE(i2c, rt5631_i2c_id);
+
 
 static const struct regmap_config rt5631_regmap_config = {
 	.reg_bits = 8,

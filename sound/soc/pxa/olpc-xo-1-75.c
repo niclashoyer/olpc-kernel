@@ -176,7 +176,7 @@ static struct snd_soc_dai_link olpc_xo_1_75_dai[] = {
   {
 	.name		= "rt5631",
 	.stream_name	= "rt5631",
-	.codec_name	= "rt5631.0-001a",
+	.codec_name	= "rt5631.2-001a",
 	//	.platform_name	= "mmp-pcm-audio.0",
 	.platform_name	= "mmp-pcm-audio",
 	.cpu_dai_name	= "mmp-sspa-dai.0",

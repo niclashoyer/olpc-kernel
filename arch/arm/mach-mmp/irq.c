@@ -460,6 +460,11 @@ void __init mmp_dt_irq_init(void)
 	for (irq = 0; irq < nr_irqs; irq++)
 		icu_mask_irq(irq_get_irq_data(irq));
 	mmp2_mux_init(node);
+#ifdef CONFIG_CPU_MMP2
+	icu_irq_chip.irq_set_wake = mmp2_set_wake;
+#elif defined(CONFIG_CPU_PXA910)
+	icu_irq_chip.irq_set_wake = pxa910_set_wake;
+#endif
 	return;
 err:
 	iounmap(mmp_icu_base);

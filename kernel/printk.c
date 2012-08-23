@@ -45,7 +45,23 @@
 
 #include <asm/uaccess.h>
 
-//extern void printascii(char *);
+
+/*
+ * "printascii" cmdline param directs printk output to printascii(),
+ * in addition to wherever else it goes.
+ */
+extern void printascii(char *);
+static int do_printascii;
+static int __init enable_printascii(char *str)
+{
+	if (*str)
+		return 0;
+	do_printascii = 1;
+	return 1;
+}
+
+__setup("printascii", enable_printascii);
+
 
 #define CREATE_TRACE_POINTS
 #include <trace/events/printk.h>
@@ -1324,7 +1340,8 @@ asmlinkage int vprintk_emit(int facility, int level,
 	 */
 	text_len = vscnprintf(text, sizeof(textbuf), fmt, args);
 
-	//printascii(text);
+	if (do_printascii)
+		printascii(text);
 
 	/* mark and strip a trailing newline */
 	if (text_len && text[text_len-1] == '\n') {

@@ -25,6 +25,9 @@
 #include <linux/platform_device.h>
 #include <plat/pxa_u2o.h>
 #include <linux/clk.h>
+#include <linux/of.h>
+#include <linux/of_irq.h>
+#include <linux/of_address.h>
 
 #ifdef NEEDED_ANYMORE
 #define U2xUSBCMD		0x140
@@ -159,6 +162,8 @@ static const struct hc_driver pxa_u2o_ehci_hc_driver = {
 	.clear_tt_buffer_complete = ehci_clear_tt_buffer_complete,
 };
 
+static u64 pxa9xx_ehci_dma_mask = DMA_BIT_MASK(32);
+
 static int pxa9xx_ehci_probe(struct platform_device *pdev)
 {
 	struct device 		*dev = &pdev->dev;
@@ -171,6 +176,13 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	if (usb_disabled())
 		return -ENODEV;
 
+        /* Right now device-tree probed devices don't get dma_mask set.
+         * Since shared usb code relies on it, set it here for now.
+         * Once we have dma capability bindings this can go away.
+         */
+	if (!pdev->dev.dma_mask)
+		pdev->dev.dma_mask = &pxa9xx_ehci_dma_mask;
+
 	hcd = usb_create_hcd(&pxa_u2o_ehci_hc_driver, dev, "pxa9xx ehci");
 	if (!hcd) {
 		printk(KERN_ERR "pxa9xx ehci: create_hcd failed\n");
@@ -180,6 +192,11 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	ehci = hcd_to_ehci(hcd);
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "u2o");
+	if (!res) {
+		printk(KERN_ERR "Cannot get u2o IORESOURCE_MEM\n");
+		return -ENOMEM;
+	}
+
 	regbase = ioremap_nocache(res->start, res->end - res->start + 1);
 	if (!regbase) {
 		printk(KERN_ERR "Cannot get regbase 0x%p\n", regbase);
@@ -403,6 +420,13 @@ static int pxa9xx_driver_resume(struct platform_device *pdev)
 
 MODULE_ALIAS("pxau2o-ehci");
 
+static struct of_device_id ehci_mv_dt_id_table[] = {
+	{ .compatible = "marvell,pxau2o-ehci", },
+	{ .name = "pxau2o-ehci", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, ehci_mv_dt_id_table);
+
 static struct platform_driver pxa_u2o_ehci_driver = {
 	.probe = pxa9xx_ehci_probe,
 	.remove = pxa9xx_ehci_remove,
@@ -411,6 +435,7 @@ static struct platform_driver pxa_u2o_ehci_driver = {
 	.resume = pxa9xx_driver_resume,
 	.driver = {
 		.name = "pxau2o-ehci",
+		.of_match_table = ehci_mv_dt_id_table,
 		.bus = &platform_bus_type
 	}
 };

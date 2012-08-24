@@ -27,6 +27,11 @@
 #include <linux/delay.h>
 #include <linux/list.h>
 #include <linux/pm.h>
+#include <linux/of.h>
+#include <linux/of_irq.h>
+#include <linux/of_gpio.h>
+#include <linux/of_i2c.h>
+#include <linux/of_address.h>
 
 #include "mcam-core.h"
 
@@ -39,6 +44,8 @@ struct mmp_camera {
 	struct platform_device *pdev;
 	struct mcam_camera mcam;
 	struct list_head devlist;
+	int power_gpio;
+	int reset_gpio;
 	int irq;
 };
 
@@ -116,7 +123,6 @@ static void mmpcam_power_up_ctlr(struct mmp_camera *cam)
 static void mmpcam_power_up(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
-	struct mmp_camera_platform_data *pdata;
 /*
  * Turn on power and clocks to the controller.
  */
@@ -125,20 +131,18 @@ static void mmpcam_power_up(struct mcam_camera *mcam)
  * Provide power to the sensor.
  */
 	mcam_reg_write(mcam, REG_CLKCTRL, 0x60000002);
-	pdata = cam->pdev->dev.platform_data;
-	gpio_set_value(pdata->sensor_power_gpio, 1);
+	gpio_set_value(cam->power_gpio, 1);
 	mdelay(5);
 	mcam_reg_clear_bit(mcam, REG_CTRL1, 0x10000000);
-	gpio_set_value(pdata->sensor_reset_gpio, 0); /* reset is active low */
+	gpio_set_value(cam->reset_gpio, 0); /* reset is active low */
 	mdelay(5);
-	gpio_set_value(pdata->sensor_reset_gpio, 1); /* reset is active low */
+	gpio_set_value(cam->reset_gpio, 1); /* reset is active low */
 	mdelay(5);
 }
 
 static void mmpcam_power_down(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
-	struct mmp_camera_platform_data *pdata;
 /*
  * Turn off clocks and set reset lines
  */
@@ -147,9 +151,8 @@ static void mmpcam_power_down(struct mcam_camera *mcam)
 /*
  * Shut down the sensor.
  */
-	pdata = cam->pdev->dev.platform_data;
-	gpio_set_value(pdata->sensor_power_gpio, 0);
-	gpio_set_value(pdata->sensor_reset_gpio, 0);
+	gpio_set_value(cam->power_gpio, 0);
+	gpio_set_value(cam->reset_gpio, 0);
 }
 
 
@@ -165,14 +168,22 @@ static irqreturn_t mmpcam_irq(int irq, void *data)
 	return IRQ_RETVAL(handled);
 }
 
+// FIXME the proper design here is probably to move the camera node to
+// a child of camera-i2c.
+// then i2c-gpio will pick up the parent device and of_i2c_register_devices
+// will probe this driver.
 
 static int mmpcam_probe(struct platform_device *pdev)
 {
 	struct mmp_camera *cam;
 	struct mcam_camera *mcam;
-	struct resource *res;
-	struct mmp_camera_platform_data *pdata;
-	int ret;
+	struct device_node *np = pdev->dev.of_node;
+	int ret = -ENODEV;
+
+	if (!np) {
+		pr_err("No OF node?\n");
+		return -ENODEV;
+	}
 
 	cam = kzalloc(sizeof(*cam), GFP_KERNEL);
 	if (cam == NULL)
@@ -189,64 +200,78 @@ static int mmpcam_probe(struct platform_device *pdev)
 	mcam->buffer_mode = B_DMA_sg;
 	spin_lock_init(&mcam->dev_lock);
 	/*
-	 * Get our I/O memory.
+	 * Find interrupt assignment
 	 */
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	if (res == NULL) {
-		dev_err(&pdev->dev, "no iomem resource!\n");
-		ret = -ENODEV;
+	cam->irq = irq_of_parse_and_map(np, 0);
+	if (!cam->irq) {
+		dev_err(&pdev->dev, "can't find interrupt!\n");
 		goto out_free;
 	}
-	mcam->regs = ioremap(res->start, resource_size(res));
-	if (mcam->regs == NULL) {
-		dev_err(&pdev->dev, "MMIO ioremap fail\n");
-		ret = -ENODEV;
+	/*
+	 * Find GPIOs
+	 */
+	if (of_gpio_count(np) < 2) {
+		dev_err(&pdev->dev, "need 2 GPIOs\n");
+		goto out_free;
+	}
+
+	cam->power_gpio = of_get_gpio(np, 0);
+	cam->reset_gpio = of_get_gpio(np, 1);
+	if (!gpio_is_valid(cam->power_gpio) || !gpio_is_valid(cam->reset_gpio)) {
+		dev_err(&pdev->dev, "invalid GPIOs: %d, %d\n", cam->power_gpio, cam->reset_gpio);
+	}
+	pr_info("got GPIOs power=%d reset=%d\n", cam->power_gpio, cam->reset_gpio);
+	/*
+	 * Get our I/O memory.
+	 */
+	mcam->regs = of_iomap(np, 0);
+	if (!mcam->regs) {
+		dev_err(&pdev->dev, "can't find iomem resource!\n");
 		goto out_free;
 	}
 	/*
 	 * Power/clock memory is elsewhere; get it too.  Perhaps this
 	 * should really be managed outside of this driver?
 	 */
-	res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
-	if (res == NULL) {
-		dev_err(&pdev->dev, "no power resource!\n");
-		ret = -ENODEV;
+	// FIXME can find this in "clocks" node of camera device
+	np = of_parse_phandle(np, "clocks", 0);
+	if (!np) {
+		dev_err(&pdev->dev, "Cant find clock unit!\n");
 		goto out_unmap1;
 	}
-	cam->power_regs = ioremap(res->start, resource_size(res));
+	cam->power_regs = of_iomap(np, 0);
 	if (cam->power_regs == NULL) {
-		dev_err(&pdev->dev, "power MMIO ioremap fail\n");
-		ret = -ENODEV;
+		dev_err(&pdev->dev, "can't find clock resource!\n");
 		goto out_unmap1;
 	}
 	/*
 	 * Find the i2c adapter.  This assumes, of course, that the
 	 * i2c bus is already up and functioning.
 	 */
-	pdata = pdev->dev.platform_data;
-	mcam->i2c_adapter = platform_get_drvdata(pdata->i2c_device);
+	// FIXME: is there a better way here? should the camera device have a
+	// phandle to its i2c node, or vice-versa?
+	// or should the camera node be a child of its i2c node, like the dcon?
+	np = of_find_node_by_name(NULL, "camera-i2c");
+	mcam->i2c_adapter = of_find_i2c_adapter_by_node(np);
 	if (mcam->i2c_adapter == NULL) {
-		ret = -ENODEV;
 		dev_err(&pdev->dev, "No i2c adapter\n");
 		goto out_unmap2;
 	}
 	/*
 	 * Sensor GPIO pins.
 	 */
-	ret = gpio_request(pdata->sensor_power_gpio, "cam-power");
+	ret = gpio_request(cam->power_gpio, "cam-power");
 	if (ret) {
-		dev_err(&pdev->dev, "Can't get sensor power gpio %d",
-				pdata->sensor_power_gpio);
+		dev_err(&pdev->dev, "Can't get sensor power gpio\n");
 		goto out_unmap2;
 	}
-	gpio_direction_output(pdata->sensor_power_gpio, 0);
-	ret = gpio_request(pdata->sensor_reset_gpio, "cam-reset");
+	gpio_direction_output(cam->power_gpio, 0);
+	ret = gpio_request(cam->reset_gpio, "cam-reset");
 	if (ret) {
-		dev_err(&pdev->dev, "Can't get sensor reset gpio %d",
-				pdata->sensor_reset_gpio);
+		dev_err(&pdev->dev, "Can't get sensor reset gpio\n");
 		goto out_gpio;
 	}
-	gpio_direction_output(pdata->sensor_reset_gpio, 0);
+	gpio_direction_output(cam->reset_gpio, 0);
 	/*
 	 * Power the device up and hand it off to the core.
 	 */
@@ -258,12 +283,6 @@ static int mmpcam_probe(struct platform_device *pdev)
 	 * Finally, set up our IRQ now that the core is ready to
 	 * deal with it.
 	 */
-	res = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
-	if (res == NULL) {
-		ret = -ENODEV;
-		goto out_unregister;
-	}
-	cam->irq = res->start;
 	ret = request_irq(cam->irq, mmpcam_irq, IRQF_SHARED,
 			"mmp-camera", mcam);
 	if (ret == 0) {
@@ -271,13 +290,12 @@ static int mmpcam_probe(struct platform_device *pdev)
 		return 0;
 	}
 
-out_unregister:
 	mccic_shutdown(mcam);
 out_gpio2:
 	mmpcam_power_down(mcam);
-	gpio_free(pdata->sensor_reset_gpio);
+	gpio_free(cam->reset_gpio);
 out_gpio:
-	gpio_free(pdata->sensor_power_gpio);
+	gpio_free(cam->power_gpio);
 out_unmap2:
 	iounmap(cam->power_regs);
 out_unmap1:
@@ -291,15 +309,13 @@ out_free:
 static int mmpcam_remove(struct mmp_camera *cam)
 {
 	struct mcam_camera *mcam = &cam->mcam;
-	struct mmp_camera_platform_data *pdata;
 
 	mmpcam_remove_device(cam);
 	free_irq(cam->irq, mcam);
 	mccic_shutdown(mcam);
 	mmpcam_power_down(mcam);
-	pdata = cam->pdev->dev.platform_data;
-	gpio_free(pdata->sensor_reset_gpio);
-	gpio_free(pdata->sensor_power_gpio);
+	gpio_free(cam->reset_gpio);
+	gpio_free(cam->power_gpio);
 	iounmap(cam->power_regs);
 	iounmap(mcam->regs);
 	kfree(cam);
@@ -345,6 +361,13 @@ static int mmpcam_resume(struct platform_device *pdev)
 
 #endif
 
+// FIXME choose a good compatible name
+static struct of_device_id mmpcam_dt_ids[] = {
+	{ .compatible = "marvell,mmpcam", },
+	{ .name = "camera", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, mmpcam_dt_ids);
 
 static struct platform_driver mmpcam_driver = {
 	.probe		= mmpcam_probe,
@@ -355,6 +378,7 @@ static struct platform_driver mmpcam_driver = {
 #endif
 	.driver = {
 		.name	= "mmp-camera",
+		.of_match_table = mmpcam_dt_ids,
 		.owner	= THIS_MODULE
 	}
 };

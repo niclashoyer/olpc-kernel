@@ -43,35 +43,36 @@ struct rt5631_priv {
 	int dmic_used_flag;
 	int spkr_mute;
 };
-
-static const struct reg_default rt5631_reg[] = {
-	{ RT5631_SPK_OUT_VOL, 0x8888 },
-	{ RT5631_HP_OUT_VOL, 0x8080 },
-	{ RT5631_MONO_AXO_1_2_VOL, 0xa080 },
-	{ RT5631_AUX_IN_VOL, 0x0808 },
-	{ RT5631_ADC_REC_MIXER, 0xf0f0 },
-	{ RT5631_VDAC_DIG_VOL, 0x0010 },
-	{ RT5631_OUTMIXER_L_CTRL, 0xffc0 },
-	{ RT5631_OUTMIXER_R_CTRL, 0xffc0 },
-	{ RT5631_AXO1MIXER_CTRL, 0x88c0 },
-	{ RT5631_AXO2MIXER_CTRL, 0x88c0 },
-	{ RT5631_DIG_MIC_CTRL, 0x3000 },
-	{ RT5631_MONO_INPUT_VOL, 0x8808 },
-	{ RT5631_SPK_MIXER_CTRL, 0xf8f8 },
-	{ RT5631_SPK_MONO_OUT_CTRL, 0xfc00 },
-	{ RT5631_SPK_MONO_HP_OUT_CTRL, 0x4440 },
-	{ RT5631_SDP_CTRL, 0x8000 },
-	{ RT5631_MONO_SDP_CTRL, 0x8000 },
-	{ RT5631_STEREO_AD_DA_CLK_CTRL, 0x2010 },
-	{ RT5631_GEN_PUR_CTRL_REG, 0x0e00 },
-	{ RT5631_INT_ST_IRQ_CTRL_2, 0x071a },
-	{ RT5631_MISC_CTRL, 0x2040 },
-	{ RT5631_DEPOP_FUN_CTRL_2, 0x8000 },
-	{ RT5631_SOFT_VOL_CTRL, 0x07e0 },
-	{ RT5631_ALC_CTRL_1, 0x0206 },
-	{ RT5631_ALC_CTRL_3, 0x2000 },
-	{ RT5631_PSEUDO_SPATL_CTRL, 0x0553 },
+static struct reg_default rt5631_reg_defaults[] = {
+	{RT5631_SPK_OUT_VOL,  0x8888},
+	{RT5631_HP_OUT_VOL,  0xc0c0},  // 8080
+	{RT5631_MONO_AXO_1_2_VOL,  0xa080},
+	{RT5631_AUX_IN_VOL,  0x0000},  // 0808 
+	{RT5631_ADC_REC_MIXER,  0xb0b0},  // f0f0
+	{RT5631_VDAC_DIG_VOL,  0x0010},
+	{RT5631_ADC_CTRL_1,  0x0000}, //8080
+	{RT5631_OUTMIXER_L_CTRL,  0xdfc0}, // ffc0
+	{RT5631_OUTMIXER_R_CTRL,  0xdfc0}, // ffc0
+	{RT5631_AXO1MIXER_CTRL,  0x88c0},
+	{RT5631_AXO2MIXER_CTRL,  0x88c0},
+	{RT5631_DIG_MIC_CTRL,  0x3000},
+	{RT5631_MONO_INPUT_VOL,  0x8404}, // 8808
+	{RT5631_SPK_MIXER_CTRL,  0xd8d8}, // f8f8
+	{RT5631_SPK_MONO_OUT_CTRL,  0x6c00}, // fc00
+	{RT5631_SPK_MONO_HP_OUT_CTRL,  0x0000}, // 4440
+	{RT5631_SDP_CTRL,  0x8000},
+	{RT5631_MONO_SDP_CTRL,  0x8000},
+	{RT5631_STEREO_AD_DA_CLK_CTRL,  0x2010},
+	{RT5631_GEN_PUR_CTRL_REG,  0x4e00}, //  0e00
+	{RT5631_INT_ST_IRQ_CTRL_2,  0x4f18}, // 071a
+	{RT5631_MISC_CTRL,  0x2040},
+	{RT5631_DEPOP_FUN_CTRL_2,  0x8000},
+	{RT5631_SOFT_VOL_CTRL,  0x07e0},
+	{RT5631_ALC_CTRL_1,  0x0206},
+	{RT5631_ALC_CTRL_3,  0x2000},
+	{RT5631_PSEUDO_SPATL_CTRL,  0x0553},
 };
+
 
 static int dc_mode_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
@@ -124,9 +125,9 @@ static unsigned int rt5631_read_index(struct snd_soc_codec *codec,
 	return value;
 }
 
-static int rt5631_reset(struct snd_soc_codec *codec)
+static int rt5631_reset(struct regmap *map)
 {
-	return snd_soc_write(codec, RT5631_RESET, 0);
+	return regmap_write(map, RT5631_RESET, 0x0);
 }
 
 static bool rt5631_volatile_register(struct device *dev, unsigned int reg)
@@ -1600,7 +1601,6 @@ static int rt5631_codec_set_dai_pll(struct snd_soc_dai *codec_dai, int pll_id,
 static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			enum snd_soc_bias_level level)
 {
-	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
 	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
 
@@ -1622,8 +1622,7 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 				RT5631_PWR_FAST_VREF_CTRL,
 				RT5631_PWR_FAST_VREF_CTRL);
-			regcache_cache_only(rt5631->regmap, false);
-			regcache_sync(rt5631->regmap);
+
 		}
 		break;
 
@@ -1648,10 +1647,9 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	unsigned int val;
 	int ret;
 
-	printk ("shb:Enter rt5631 probe\n");
 	codec->control_data = rt5631->regmap;
-
 	ret = snd_soc_codec_set_cache_io(codec, 8, 16, SND_SOC_REGMAP);
+
 	if (ret != 0) {
 		dev_err(codec->dev, "Failed to set cache I/O: %d\n", ret);
 		return ret;
@@ -1663,7 +1661,7 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	else
 		rt5631->codec_version = 0;
 
-	rt5631_reset(codec);
+	rt5631_reset(rt5631->regmap);
 	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1694,7 +1692,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	}
 
 	codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
-	printk ("shb:Exit rt5631 probe\n");
 	return 0;
 }
 
@@ -1714,6 +1711,8 @@ static int rt5631_suspend(struct snd_soc_codec *codec)
 
 static int rt5631_resume(struct snd_soc_codec *codec)
 {
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	regcache_sync(rt5631->regmap);
 	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
 	rt5631_spkr_mute(codec, 0);
 	return 0;
@@ -1806,11 +1805,11 @@ static const struct regmap_config rt5631_regmap_config = {
 	.reg_bits = 8,
 	.val_bits = 16,
 
-	.readable_reg = rt5631_readable_register,
-	.volatile_reg = rt5631_volatile_register,
 	.max_register = RT5631_VENDOR_ID2,
-	.reg_defaults = rt5631_reg,
-	.num_reg_defaults = ARRAY_SIZE(rt5631_reg),
+	.reg_defaults = rt5631_reg_defaults,
+	.num_reg_defaults = ARRAY_SIZE(rt5631_reg_defaults),
+	//	.readable_reg = rt5631_readable_register,
+	.volatile_reg = rt5631_volatile_register,
 	.cache_type = REGCACHE_RBTREE,
 };
 

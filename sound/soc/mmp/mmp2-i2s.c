@@ -37,14 +37,25 @@
 
 #define PMUM_ISCCR1		(APB_VIRT_BASE + 0x50040)
 #define PMUM_ISCCR2		(APB_VIRT_BASE + 0x50044)
-#define SSPA_AUD_CTRL0		(AXI_VIRT_BASE + 0xa0c34)
-#define PMUA_AUDIO_CLK_RES_CTRL (AXI_VIRT_BASE + 0x8290c)
+//#define SSPA_AUD_CTRL0		(AXI_VIRT_BASE + 0xa0c34)
+
 #define RX_CTRL_OFF		0x0008
 #define RX_SP_CTRL_OFF		0x000c
 #define RX_FIFO_UL_OFF		0x0010
 #define TX_CTRL_OFF		0x0088
 #define TX_SP_CTRL_OFF		0x008c
 #define TX_FIFO_LL_OFF		0x0090
+
+#ifdef CONFIG_SND_MMP3_SOC
+#define SSPA_AUD_CTRL0_OFFSET	34
+#define PMUA_AUDIO_BASE 		(AXI_VIRT_BASE + 0x82800)
+#define PMUA_AUDIO_CLK_RES_CTRL 	(PMUA_AUDIO_BASE + 0x10c)
+#define PMUA_AUDIO_DSA 			(PMUA_AUDIO_BASE + 0x164)
+#define PMUA_AUDIO_ISLD_DSPA_CTRL 	(PMUA_AUDIO_BASE + 0x1e4)
+#define PMUA_AUDIO_SRAM_PWR 		(PMUA_AUDIO_BASE + 0x240)
+#else
+#define PMUA_AUDIO_CLK_RES_CTRL (AXI_VIRT_BASE + 0x8290c)
+#endif
 
 /*
  * Rx/Tx serial port control register bits.
@@ -58,7 +69,6 @@
 #define SPC_FIFO_FLUSH		0x00000004  /* Flush the FIFO */
 #define SPC_RESET		0x00000002  /* Reset clk registers */
 #define SPC_ENABLE		0x00000001  /* Enable the device */
-
 
 struct mmp2_i2s_priv {
 	int	id;
@@ -90,7 +100,7 @@ static void mmp2_reset_clock_control(void)
 {
 	// Reinitialize main clock to the SSPA each time codec is turned on.
 	u32 val;
-
+#ifdef CONFIG_SND_MMP2_SOC
 	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
 	val |= PMUA_AUDIO_PWRUP;
 	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
@@ -104,6 +114,38 @@ static void mmp2_reset_clock_control(void)
 	val |= PMUA_AUDIO_RST;
 	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
+#else
+
+	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
+	val |= 0x200;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+
+	val |= 0x400;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+
+	val |= 0x1;
+	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	udelay(10);
+
+	val |= 0x2;
+	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	udelay(10);
+
+	val |= 0x4;
+	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	udelay(10);
+
+	val |= 0x8;
+	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	udelay(10);
+
+	val |= 0x100;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+
+#endif 
 }
 
 /*
@@ -134,6 +176,7 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	 * Changing the code to 0xc0000000 doesn't appear to change
 	 * anything, though.
 	 */
+
 	if (freq == 11289600) {
 		/*
 		 * 99666667 Hz * 64 / 565 = 11289676 Hz.
@@ -160,7 +203,10 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	 * is SSPA1, set the I2S:SYSCLK ratio to 1:1 and enable SYSCLK
 	 * output.
 	 */
-	val = __raw_readl(SSPA_AUD_CTRL0);
+	//	val = __raw_readl(SSPA_AUD_CTRL0);
+	val = __raw_readl(priv->regs + SSPA_AUD_CTRL0_OFFSET);
+
+
 	if (priv->id == 0) {
 		val &= ~0x00007fff;
 		val |=  0x00000083;
@@ -168,7 +214,8 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 		val &= ~0x007f0000;
 		val |=  0x00800000;
 	}
-	__raw_writel(val, SSPA_AUD_CTRL0);
+
+	__raw_writel(val, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	return 0;
 }
 
@@ -331,7 +378,7 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	div = (priv->mclk / bitclk) & 0x3f;
 
 
-	val = __raw_readl(SSPA_AUD_CTRL0);
+	val = __raw_readl(priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	if (priv->id == 0) {
 		val &= ~0x00007f00;
 		val |=  0x00000100 | (div << 9);
@@ -339,7 +386,7 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 		val &= ~0x007f0000;
 		val |=  0x00010000 | (div << 17);
 	}
-	__raw_writel(val, SSPA_AUD_CTRL0);
+	__raw_writel(val, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 	  priv->saved_tx_sspa = val;
@@ -411,6 +458,7 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 
 	val = __raw_readl(ctrl);
 	if (cmd == SNDRV_PCM_TRIGGER_START) {
+
 	  if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 		  mmp2_i2s_start_playback(priv->regs);
 	  else
@@ -464,11 +512,11 @@ static int mmp2_i2s_hw_free(struct snd_pcm_substream *stream,
 	}
 
 	if ((stream->stream == SNDRV_PCM_STREAM_PLAYBACK)) {
-		__raw_writel(priv->saved_rx_sspa, SSPA_AUD_CTRL0);
+		__raw_writel(priv->saved_rx_sspa, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	      priv->saved_tx_sspa = 0;
 	}
 	else if ((stream->stream == SNDRV_PCM_STREAM_CAPTURE)) {
-	      __raw_writel(priv->saved_tx_sspa, SSPA_AUD_CTRL0);
+	      __raw_writel(priv->saved_tx_sspa, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	      priv->saved_rx_sspa = 0;
 	}
 	return 0;
@@ -489,7 +537,7 @@ static int mmp2_i2s_probe(struct snd_soc_dai *dai)
 
 	__raw_writel(0x00000010, priv->regs + TX_FIFO_LL_OFF);
 	__raw_writel(0x00000010, priv->regs + RX_FIFO_UL_OFF);
-	__raw_writel(0x00000000, SSPA_AUD_CTRL0);
+	__raw_writel(0x00000000, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 
 	return 0;
 }
@@ -517,7 +565,7 @@ static int mmp2_i2s_suspend(struct snd_soc_dai *dai)
 	writel(priv->s_isccr1 & 0x7fffffff, PMUM_ISCCR1);
 	priv->s_isccr2 = __raw_readl(PMUM_ISCCR2);
 	writel(priv->s_isccr2 & 0x7fffffff, PMUM_ISCCR2);
-	priv->s_aud_ctrl0 = __raw_readl(SSPA_AUD_CTRL0);
+	priv->s_aud_ctrl0 = __raw_readl(priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	priv->s_rx_ctrl = __raw_readl(priv->regs + RX_CTRL_OFF);
 	priv->s_rx_sp_ctrl = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
 	priv->s_tx_ctrl = __raw_readl(priv->regs + TX_CTRL_OFF);
@@ -541,7 +589,7 @@ static int mmp2_i2s_resume(struct snd_soc_dai *dai)
 	 */
 	__raw_writel(priv->s_isccr1, PMUM_ISCCR1);
 	__raw_writel(priv->s_isccr2, PMUM_ISCCR2);
-	__raw_writel(priv->s_aud_ctrl0, SSPA_AUD_CTRL0);
+	__raw_writel(priv->s_aud_ctrl0, priv->regs + SSPA_AUD_CTRL0_OFFSET);
 	__raw_writel(priv->s_rx_ctrl, priv->regs + RX_CTRL_OFF);
 	__raw_writel(priv->s_rx_sp_ctrl | SPC_PLEASE,
 			priv->regs + RX_SP_CTRL_OFF);
@@ -581,12 +629,13 @@ static int mmp2_i2s_drv_probe(struct platform_device *pdev)
 	void *regs;
 	struct mmp2_i2s_priv *priv;
 	int ret;
-	printk ("shb: Enter mmp2_i2s probe\n");
+
 	res_mem = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (res_mem == NULL)
 		return -EINVAL;
 
 	regs = ioremap(res_mem->start, resource_size(res_mem));
+
 	if (regs == NULL)
 		return -EINVAL;
 
@@ -608,7 +657,7 @@ static int mmp2_i2s_drv_probe(struct platform_device *pdev)
 	dev_set_drvdata(&pdev->dev, priv);
 
 	ret= snd_soc_register_dai(&pdev->dev, &mmp2_i2s_dai);
-	printk ("shb: Exit mmp2_i2s probe %d\n", ret);
+
 	return ret;
 }
 

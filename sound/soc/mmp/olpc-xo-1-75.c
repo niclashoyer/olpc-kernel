@@ -80,18 +80,6 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 
 	pll_out = params_rate(params) * rfs;
 
-	/* Set the Codec DAI configuration */
-	ret = snd_soc_dai_set_fmt(codec_dai, SND_SOC_DAIFMT_I2S
-				  | SND_SOC_DAIFMT_NB_NF
-				  | SND_SOC_DAIFMT_CBS_CFS);
-	if (ret < 0) return ret;
-
-	/* Set the AP DAI configuration */
-	ret = snd_soc_dai_set_fmt(cpu_dai, SND_SOC_DAIFMT_I2S
-				  | SND_SOC_DAIFMT_NB_NF
-				  | SND_SOC_DAIFMT_CBS_CFS);
-	if (ret < 0) return ret;
-
 	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out,
 				     SND_SOC_CLOCK_OUT);
 	if (ret < 0) {
@@ -122,10 +110,10 @@ static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
 }
 
 static const struct snd_soc_dapm_widget olpc_xo_1_75_dapm_widgets[] = {
-	SND_SOC_DAPM_HP("Headphone Jack", olpc_xo_1_75_hp_event),
+	SND_SOC_DAPM_HP("Headphone Jack", NULL),
 	SND_SOC_DAPM_MIC("Mic Jack", NULL),
 };
-static const struct snd_soc_dapm_route audio_map[] = {
+static const struct snd_soc_dapm_route olpc_xo_1_75_audio_map[] = {
 	{"Headphone Jack", NULL, "HPOL"},
 	{"Headphone Jack", NULL, "HPOR"},
 	{"MIC2", NULL, "Mic Jack"},
@@ -197,8 +185,8 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_enable_pin(dapm, "Mic Jack");
 	snd_soc_dapm_sync(dapm);
 
-	ret = snd_soc_dapm_add_routes(dapm, audio_map,
-				      ARRAY_SIZE(audio_map));
+	ret = snd_soc_dapm_add_routes(dapm, olpc_xo_1_75_audio_map,
+				      ARRAY_SIZE(olpc_xo_1_75_audio_map));
 	if (ret)
 		return ret;
 
@@ -242,13 +230,23 @@ static struct snd_soc_dai_link olpc_xo_1_75_dai = {
 	.codec_dai_name	= "rt5631-hifi",
 	.init		= olpc_xo_1_75_alc5631_init,
 	.ops		= &olpc_xo_1_75_ops,
+	.dai_fmt = SND_SOC_DAIFMT_I2S
+                           | SND_SOC_DAIFMT_NB_NF
+                           | SND_SOC_DAIFMT_CBS_CFS,
+
 };
 
 /* olpc_xo_1_75 audio machine driver */
 static struct snd_soc_card snd_soc_olpc_xo_1_75 = {
 	.name		= "OLPC XO-1.75",
+	.owner = THIS_MODULE,
 	.dai_link	= &olpc_xo_1_75_dai,
 	.num_links	= 1,
+
+	.dapm_widgets = olpc_xo_1_75_dapm_widgets,
+        .num_dapm_widgets = ARRAY_SIZE(olpc_xo_1_75_dapm_widgets),
+        .dapm_routes = olpc_xo_1_75_audio_map,
+        .num_dapm_routes = ARRAY_SIZE(olpc_xo_1_75_audio_map),
 };
 
 static int __devinit olpc_xo_1_75_probe(struct platform_device *pdev)

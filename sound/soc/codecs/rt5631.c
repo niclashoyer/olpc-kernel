@@ -12,6 +12,7 @@
  * published by the Free Software Foundation.
  *
  */
+
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/init.h>
@@ -30,6 +31,9 @@
 #include <sound/tlv.h>
 
 #include "rt5631.h"
+
+// This is off for now.
+// #define HEADPHONE_SUPPORT
 
 #define GPIO_DC_MODE		143
 
@@ -72,6 +76,42 @@ static struct reg_default rt5631_reg_defaults[] = {
 	{RT5631_ALC_CTRL_3,  0x2000},
 	{RT5631_PSEUDO_SPATL_CTRL,  0x0553},
 };
+
+struct rt5631_init_reg {
+  u8 reg;
+  u16 val;
+};
+
+static struct rt5631_init_reg init_list[] = {
+  {RT5631_SPK_OUT_VOL, 0xd8d8},
+  {RT5631_HP_OUT_VOL, 0xc0c0},
+  {RT5631_MONO_AXO_1_2_VOL, 0xa080},
+  {RT5631_STEREO_DAC_VOL_2, 0x0000},
+  {RT5631_AUX_IN_VOL, 0x0000},
+  {RT5631_ADC_REC_MIXER, 0xb0b0},
+  {RT5631_MIC_CTRL_2, 0x7700},
+  {RT5631_OUTMIXER_L_CTRL, 0xdfC0},
+  {RT5631_OUTMIXER_R_CTRL, 0xdfC0},
+  {RT5631_SPK_MIXER_CTRL, 0xd8d8},
+  {RT5631_MONO_INPUT_VOL, 0x8404},
+  {RT5631_SPK_MONO_OUT_CTRL, 0x6c00},
+  {RT5631_GEN_PUR_CTRL_REG, 0x4e00},
+  {RT5631_SPK_MONO_HP_OUT_CTRL, 0xcc00},
+  {RT5631_INT_ST_IRQ_CTRL_2, 0x4f18},
+  {RT5631_MIC_CTRL_1        , 0x0000},
+};
+
+#define RT5631_INIT_REG_LEN ARRAY_SIZE(init_list)
+
+static int rt5631_reg_init(struct snd_soc_codec *codec)
+{
+  int i;
+
+  for (i = 0; i < RT5631_INIT_REG_LEN; i++)
+    snd_soc_write(codec, init_list[i].reg, init_list[i].val);
+
+  return 0;
+}
 
 
 static int dc_mode_get(struct snd_kcontrol *kcontrol,
@@ -138,10 +178,14 @@ static bool rt5631_volatile_register(struct device *dev, unsigned int reg)
 	case RT5631_INDEX_ADD:
 	case RT5631_INDEX_DATA:
 	case RT5631_EQ_CTRL:
-		return 1;
+	case RT5631_VENDOR_ID:
+	case RT5631_VENDOR_ID1:
+	case RT5631_VENDOR_ID2:
+		return true;
 	default:
-		return 0;
+		break;
 	}
+	return false;
 }
 
 static bool rt5631_readable_register(struct device *dev, unsigned int reg)
@@ -264,6 +308,23 @@ static const SOC_ENUM_SINGLE_DECL(
 	rt5631_spk_ratio_enum, RT5631_GEN_PUR_CTRL_REG,
 	RT5631_SPK_AMP_RATIO_CTRL_SHIFT, rt5631_spk_ratio);
 
+static const struct snd_kcontrol_new rt5631_vol_snd_controls[] = {
+	/* SPK */
+	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
+		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
+		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
+	/* MONO OUT */
+	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
+				RT5631_MUTE_MONO_SHIFT, 1, 1),
+	/* HP */
+	SOC_DOUBLE("HP Playback Switch", RT5631_HP_OUT_VOL,
+		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
+		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		RT5631_VOL_MASK, 1, out_vol_tlv),
+};
+
 static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	/* MIC */
 	SOC_ENUM("MIC1 Mode Control",  rt5631_mic1_mode_enum),
@@ -287,10 +348,10 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_VOL_MASK, 1, in_vol_tlv),
 	/* DAC */
-	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
+	SOC_DOUBLE_TLV("Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-	SOC_DOUBLE("PCM Playback Switch", RT5631_STEREO_DAC_VOL_1,
+	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
@@ -300,21 +361,6 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	/* OUTVOL */
 	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
 		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
-
-	/* SPK */
-	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
-		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
-	/* MONO OUT */
-	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_MUTE_MONO_SHIFT, 1, 1),
-	/* HP */
-	SOC_DOUBLE("HP Playback Switch", RT5631_HP_OUT_VOL,
-		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
-		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-		RT5631_VOL_MASK, 1, out_vol_tlv),
 	/* DMIC */
 	SOC_SINGLE_EXT("DMIC Switch", 0, 0, 1, 0,
 		rt5631_dmic_get, rt5631_dmic_put),
@@ -396,6 +442,7 @@ static int check_adcr_select(struct snd_soc_dapm_widget *source,
 	return !(reg & RT5631_M_MIC2_TO_RECMIXER_R);
 }
 
+#ifdef HEADPHONE_SUPPORT
 /**
  * onebit_depop_power_stage - auto depop in power stage.
  * @enable: power on/off
@@ -471,7 +518,7 @@ static void onebit_depop_mute_stage(struct snd_soc_codec *codec, int enable)
 	snd_soc_write(codec, RT5631_SOFT_VOL_CTRL, soft_vol);
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, hp_zc);
 }
-
+#endif
 /**
  * onebit_depop_power_stage - step by step depop sequence in power stage.
  * @enable: power on/off
@@ -543,7 +590,7 @@ static void depop_seq_power_stage(struct snd_soc_codec *codec, int enable)
 	snd_soc_write(codec, RT5631_SOFT_VOL_CTRL, soft_vol);
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, hp_zc);
 }
-
+#ifdef HEADPHONE_SUPPORT
 /**
  * depop_seq_mute_stage - step by step depop sequence in mute stage.
  * @enable: mute/unmute
@@ -594,10 +641,11 @@ static void depop_seq_mute_stage(struct snd_soc_codec *codec, int enable)
 	snd_soc_write(codec, RT5631_SOFT_VOL_CTRL, soft_vol);
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, hp_zc);
 }
-
+#endif
 static int hp_event(struct snd_soc_dapm_widget *w,
 	struct snd_kcontrol *kcontrol, int event)
 {
+#ifdef HEADPHONE_SUPPORT
 	struct snd_soc_codec *codec = w->codec;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
@@ -626,6 +674,7 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 		break;
 	}
 
+#endif
 	return 0;
 }
 
@@ -1606,6 +1655,7 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 
 	switch (level) {
 	case SND_SOC_BIAS_ON:
+		depop_seq_power_stage(codec, 1);
 	case SND_SOC_BIAS_PREPARE:
 		if (is_capture)
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
@@ -1614,7 +1664,6 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 		break;
 
 	case SND_SOC_BIAS_STANDBY:
-		if (codec->dapm.bias_level == SND_SOC_BIAS_OFF) {
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 				RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 				RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1623,7 +1672,6 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 				RT5631_PWR_FAST_VREF_CTRL,
 				RT5631_PWR_FAST_VREF_CTRL);
 
-		}
 		break;
 
 	case SND_SOC_BIAS_OFF:
@@ -1637,7 +1685,6 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 		break;
 	}
 	codec->dapm.bias_level = level;
-
 	return 0;
 }
 
@@ -1661,7 +1708,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	else
 		rt5631->codec_version = 0;
 
-	rt5631_reset(rt5631->regmap);
 	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1691,7 +1737,18 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 			RT5631_DMIC_R_CH_LATCH_RISING);
 	}
 
-	codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
+	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
+	// codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
+	rt5631_reg_init(codec);
+
+	if (rt5631->regmap)
+	  regcache_mark_dirty(rt5631->regmap);
+
+	snd_soc_add_codec_controls(codec, rt5631_vol_snd_controls,
+                        ARRAY_SIZE(rt5631_vol_snd_controls));
+
+	rt5631_write_index(codec, 0x48, 0xf73c);
+
 	return 0;
 }
 
@@ -1808,7 +1865,7 @@ static const struct regmap_config rt5631_regmap_config = {
 	.max_register = RT5631_VENDOR_ID2,
 	.reg_defaults = rt5631_reg_defaults,
 	.num_reg_defaults = ARRAY_SIZE(rt5631_reg_defaults),
-	//	.readable_reg = rt5631_readable_register,
+	.readable_reg = rt5631_readable_register,
 	.volatile_reg = rt5631_volatile_register,
 	.cache_type = REGCACHE_RBTREE,
 };
@@ -1830,6 +1887,13 @@ static int rt5631_i2c_probe(struct i2c_client *i2c,
 	if (IS_ERR(rt5631->regmap))
 		return PTR_ERR(rt5631->regmap);
 
+	ret = rt5631_reset(rt5631->regmap);
+	if (ret < 0) {
+		dev_err(&i2c->dev, "Failed to issue reset\n");
+		regmap_exit(rt5631->regmap);
+		return ret;
+	}
+
 	ret = snd_soc_register_codec(&i2c->dev, &soc_codec_dev_rt5631,
 			rt5631_dai, ARRAY_SIZE(rt5631_dai));
 	return ret;
@@ -1837,7 +1901,10 @@ static int rt5631_i2c_probe(struct i2c_client *i2c,
 
 static __devexit int rt5631_i2c_remove(struct i2c_client *client)
 {
+	struct rt5631_priv *rt5631 = i2c_get_clientdata(client);
 	snd_soc_unregister_codec(&client->dev);
+
+	regmap_exit(rt5631->regmap);
 	return 0;
 }
 

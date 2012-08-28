@@ -100,22 +100,8 @@ static void mmp2_reset_clock_control(void)
 {
 	// Reinitialize main clock to the SSPA each time codec is turned on.
 	u32 val;
-#ifdef CONFIG_SND_MMP2_SOC
-	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
-	val |= PMUA_AUDIO_PWRUP;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
-	udelay(10);
-	val |= PMUA_AUDIO_CLK_EN;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
-	udelay(10);
-	val |= PMUA_AUDIO_ISB;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
-	udelay(10);
-	val |= PMUA_AUDIO_RST;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
-	udelay(10);
-#else
 
+#ifdef CONFIG_SND_MMP3_SOC
 	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
 	val |= 0x200;
 	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
@@ -144,7 +130,20 @@ static void mmp2_reset_clock_control(void)
 	val |= 0x100;
 	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
-
+#else
+	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
+	val |= PMUA_AUDIO_PWRUP;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	val |= PMUA_AUDIO_CLK_EN;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	val |= PMUA_AUDIO_ISB;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
+	val |= PMUA_AUDIO_RST;
+	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	udelay(10);
 #endif 
 }
 

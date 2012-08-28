@@ -7,10 +7,10 @@ config SND_MMP2_SOC
 	  to support below.
 
 config SND_MMP3_SOC
-	tristate "SoC Audio for the Marvell MMP3 chip"
+	bool "SoC Audio for the Marvell MMP3 chip"
 	depends on ARCH_MMP
 	help
-	  Say Y or M if you want to add support for codecs attached to
+	  Say Y if you want to add support for codecs attached to
 	  the MMP3 I2S interface. You will also need to select the boards
 	  to support below.
 

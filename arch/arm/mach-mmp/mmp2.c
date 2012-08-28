@@ -106,14 +106,14 @@ struct platform_device mmp_audio_device = {
 	.id	= -1,
 };
 
-#ifdef CONFIG_SND_MMP2_SOC
-#define AUDIO_SSPA_ADDRESS 0xd42a0c00
-#define AUDIO_PCM_ADDRESS 0xd42a0800
-#define AUDIO_PCM1_ADDRESS 0xd42a0900
-#else
+#ifdef CONFIG_SND_MMP3_SOC
 #define AUDIO_SSPA_ADDRESS 0xc0ffdc00
 #define AUDIO_PCM_ADDRESS 0xc0ffd800
 #define AUDIO_PCM1_ADDRESS 0xc0ffd900
+#else
+#define AUDIO_SSPA_ADDRESS 0xd42a0c00
+#define AUDIO_PCM_ADDRESS 0xd42a0800
+#define AUDIO_PCM1_ADDRESS 0xd42a0900
 #endif
 
 MMP2_DEVICE(sspa, "mmp-sspa-dai", 0, NONE, AUDIO_SSPA_ADDRESS, 0x100);

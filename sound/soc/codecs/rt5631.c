@@ -175,12 +175,7 @@ static bool rt5631_volatile_register(struct device *dev, unsigned int reg)
 	switch (reg) {
 	case RT5631_RESET:
 	case RT5631_INT_ST_IRQ_CTRL_2:
-	case RT5631_INDEX_ADD:
 	case RT5631_INDEX_DATA:
-	case RT5631_EQ_CTRL:
-	case RT5631_VENDOR_ID:
-	case RT5631_VENDOR_ID1:
-	case RT5631_VENDOR_ID2:
 		return true;
 	default:
 		break;

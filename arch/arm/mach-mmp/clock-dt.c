@@ -27,6 +27,8 @@
 #include <linux/of_address.h>
 #include <linux/bootmem.h>
 #include <linux/clk-provider.h>
+#include <linux/delay.h>
+#include <mach/regs-apmu.h>
 
 /*
  * This file implements the Linux clock API, via the COMMON_CLK framework,
@@ -70,40 +72,114 @@ struct clk_mmp {
 #define to_clk_mmp(_hw)  container_of(_hw, struct clk_mmp, hw)
 
 static DEFINE_SPINLOCK(clocks_lock);
+#define MASK_REG(reg, mask)  (void __iomem *)((unsigned int)reg & mask)
+
+static void camera_island_on(void)
+{
+	void __iomem *island_ctl = APMU_REG(0x1fc);
+
+	__raw_writel(0, island_ctl);		/* Island power off */
+	__raw_writel(0x200, island_ctl);	/* Island power partially on */
+	udelay(10);
+	__raw_writel(0x400, island_ctl);	/* Island power fully on */
+	udelay(10);
+	__raw_writel(0x700, island_ctl);	/* Island un-isolated */
+}
+
+static void camera_island_off(void)
+{
+	void __iomem *island_ctl = APMU_REG(0x1fc);
+
+	__raw_writel(0, island_ctl);		/* Island power off */
+}
+
+static void clk_mmp_enable_ccic(void __iomem *clk_reg)
+{
+	/* XXX: Should be contingent on mmp3 */
+	camera_island_on();
+
+	__raw_writel(0x08238, clk_reg);	/* Enable CCIC clocks */
+	__raw_writel(0x1833f, clk_reg);	/* Deassert CCIC resets */
+	/* XXX: for mmp2 the correct value is 0x3805b */
+}
+
+static void clk_mmp_disable_ccic(void __iomem *clk_reg)
+{
+	/* Turn off and reset CCIC clocks */
+	__raw_writel(0, clk_reg);
+
+	/* XXX: Should be contingent on mmp3 */
+	camera_island_off();
+}
 
 int clk_mmp_enable(struct clk_hw *hw)
 {
 	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
-	unsigned long flags;
-	uint32_t clk_rst;
+	void __iomem *clk_reg = clk_mmp->clk_rst;
+	uint32_t clk_val;
 
-	spin_lock_irqsave(&clocks_lock, flags);
+	/* XXX: Other arches disable interrupts here; do we need to? */
+	spin_lock(&clocks_lock);
 	if (clk_mmp->enabled++ == 0) {
-		clk_rst  =  __raw_readl(clk_mmp->clk_rst);
-		clk_rst &= ~clk_mmp->mask_val;
-		clk_rst |= clk_mmp->enable_val;
-		__raw_writel(clk_rst, clk_mmp->clk_rst);
-	}
-	spin_unlock_irqrestore(&clocks_lock, flags);
+		switch ((int)clk_reg)
+		{
+		case (int)APMU_CCIC:
+			pr_info("calling clk_mmp_enable_ccic\n");
+			clk_mmp_enable_ccic(clk_reg);
+			break;
+#ifdef NOTYET
+		case (int) APMU_CCIC2: /* APMU_REG(0xf4) */
+			clk_mmp_enable_ccic(clk_reg);
+			break;
+		case (int) APMU_AUDIO_CLK_RES_CTRL: /* APMU_REG(0x10c) */
+			clk_mmp_enable_audio(clk_reg);
+			break;
+#endif
+		default:
+			clk_val  =  __raw_readl(clk_reg);
+			clk_val &= ~clk_mmp->mask_val;
+			clk_val |= clk_mmp->enable_val;
+			__raw_writel(clk_val, clk_reg);
+		}
+        }
+	spin_unlock(&clocks_lock);
+
 	return 0;
 }
 
 void clk_mmp_disable(struct clk_hw *hw)
 {
 	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
-	unsigned long flags;
-	uint32_t clk_rst;
+	void __iomem *clk_reg = clk_mmp->clk_rst;
+	uint32_t clk_val;
 
 	WARN_ON(clk_mmp->enabled == 0);
 
-	spin_lock_irqsave(&clocks_lock, flags);
+	/* XXX: Other arches disable interrupts here; do we need to? */
+	spin_lock(&clocks_lock);
 	if (--clk_mmp->enabled == 0) {
-		clk_rst  =  __raw_readl(clk_mmp->clk_rst);
-		clk_rst &= ~clk_mmp->mask_val;
-		clk_rst &= ~clk_mmp->enable_val;
-		__raw_writel(clk_rst, clk_mmp->clk_rst);
+		switch ((int)clk_reg)
+		{
+		case (int)APMU_CCIC:
+			pr_info("calling clk_mmp_disable_ccic\n");
+			clk_mmp_disable_ccic(clk_reg);
+			break;
+#ifdef NOTYET
+		case (int)APMU_CCIC2: /* APMU_REG(0xf4) */
+			clk_mmp_disable_ccic(clk_reg);
+			break;
+		case (int)APMU_AUDIO_CLK_RES_CTRL: /* APMU_REG(0x10c) */
+			clk_mmp_disable_audio(clk_reg);
+			break;
+#endif
+		default:
+			clk_val  =  __raw_readl(clk_reg);
+			clk_val &= ~clk_mmp->mask_val;
+			clk_val &= ~clk_mmp->enable_val;
+			__raw_writel(clk_val, clk_reg);
+		}
 	}
-	spin_unlock_irqrestore(&clocks_lock, flags);
+	spin_unlock(&clocks_lock);
 }
 
 int clk_mmp_is_enabled(struct clk_hw *hw)

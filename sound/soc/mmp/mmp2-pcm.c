@@ -105,7 +105,7 @@
  * is not active or even existing in the system.
  */
 
-#ifdef CONFIG_SND_MMP2_SOC
+#ifndef CONFIG_SND_MMP3_SOC
 #define OLPC_IRQ_HACK
 #endif
 

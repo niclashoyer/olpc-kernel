@@ -119,10 +119,11 @@ static const struct snd_soc_dapm_route olpc_xo_1_75_audio_map[] = {
 	{"MIC2", NULL, "Mic Jack"},
 };
 
-#ifdef CONFIG_SND_MMP2_SOC
-#define HP_GPIO 97
-#else
+#ifdef CONFIG_SND_MMP3_SOC
 #define HP_GPIO 13
+
+#else
+#define HP_GPIO 97
 #endif
 
 

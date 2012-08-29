@@ -20,6 +20,7 @@
 #include <media/v4l2-device.h>
 #include <media/v4l2-chip-ident.h>
 #include <media/mmp-camera.h>
+#include <linux/clk.h>
 #include <linux/device.h>
 #include <linux/platform_device.h>
 #include <linux/gpio.h>
@@ -123,13 +124,21 @@ static void mmpcam_power_up_ctlr(struct mmp_camera *cam)
 static void mmpcam_power_up(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
-/*
- * Turn on power and clocks to the controller.
- */
+
+	/* Turn on power and clocks to the controller. */
+	if (IS_ERR(mcam->clk)) {
+		pr_err("failed to find mcam clock source\n");
+		return;
+	}
+	ret = clk_prepare_enable(mcam->clk);
+	if (ret != 0) {
+		clk_put(mcam->clk);
+		return;
+	}
+
 	mmpcam_power_up_ctlr(cam);
-/*
- * Provide power to the sensor.
- */
+
+	/* Provide power to the sensor. */
 	mcam_reg_write(mcam, REG_CLKCTRL, 0x60000002);
 	gpio_set_value(cam->power_gpio, 1);
 	mdelay(5);
@@ -143,18 +152,17 @@ static void mmpcam_power_up(struct mcam_camera *mcam)
 static void mmpcam_power_down(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
-/*
- * Turn off clocks and set reset lines
- */
+
+	/* Turn off clocks and set reset lines */
+	clk_disable_unprepare(mcam->clk);
+	clk_put(mcam->clk);
 	iowrite32(0, cam->power_regs + REG_CCIC_DCGCR);
 	iowrite32(0, cam->power_regs + REG_CCIC_CRCR);
-/*
- * Shut down the sensor.
- */
+
+	/* Shut down the sensor. */
 	gpio_set_value(cam->power_gpio, 0);
 	gpio_set_value(cam->reset_gpio, 0);
 }
-
 
 static irqreturn_t mmpcam_irq(int irq, void *data)
 {
@@ -198,18 +206,17 @@ static int mmpcam_probe(struct platform_device *pdev)
 	mcam->use_smbus = 0;
 	mcam->chip_id = V4L2_IDENT_ARMADA610;
 	mcam->buffer_mode = B_DMA_sg;
+	mcam->clk = clk_get(&pdev->dev, NULL);
 	spin_lock_init(&mcam->dev_lock);
-	/*
-	 * Find interrupt assignment
-	 */
+
+	/* Find interrupt assignment */
 	cam->irq = irq_of_parse_and_map(np, 0);
 	if (!cam->irq) {
 		dev_err(&pdev->dev, "can't find interrupt!\n");
 		goto out_free;
 	}
-	/*
-	 * Find GPIOs
-	 */
+
+	/* Find GPIOs */
 	if (of_gpio_count(np) < 2) {
 		dev_err(&pdev->dev, "need 2 GPIOs\n");
 		goto out_free;
@@ -221,14 +228,14 @@ static int mmpcam_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "invalid GPIOs: %d, %d\n", cam->power_gpio, cam->reset_gpio);
 	}
 	pr_info("got GPIOs power=%d reset=%d\n", cam->power_gpio, cam->reset_gpio);
-	/*
-	 * Get our I/O memory.
-	 */
+
+	/* Get our I/O memory. */
 	mcam->regs = of_iomap(np, 0);
 	if (!mcam->regs) {
 		dev_err(&pdev->dev, "can't find iomem resource!\n");
 		goto out_free;
 	}
+
 	/*
 	 * Power/clock memory is elsewhere; get it too.  Perhaps this
 	 * should really be managed outside of this driver?
@@ -248,9 +255,7 @@ static int mmpcam_probe(struct platform_device *pdev)
 	np = pdev->dev.of_node;
 	mcam->sensor_node = of_parse_phandle(np, "image-sensor", 0);
 
-	/*
-	 * Sensor GPIO pins.
-	 */
+	/* Sensor GPIO pins. */
 	ret = gpio_request(cam->power_gpio, "cam-power");
 	if (ret) {
 		dev_err(&pdev->dev, "Can't get sensor power gpio\n");
@@ -263,9 +268,8 @@ static int mmpcam_probe(struct platform_device *pdev)
 		goto out_gpio;
 	}
 	gpio_direction_output(cam->reset_gpio, 0);
-	/*
-	 * Power the device up and hand it off to the core.
-	 */
+
+	/* Power the device up and hand it off to the core. */
 	mmpcam_power_up(mcam);
 	ret = mccic_register(mcam);
 	if (ret)

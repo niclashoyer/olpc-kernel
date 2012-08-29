@@ -148,6 +148,9 @@ struct mcam_camera {
 
 	/* Locks */
 	struct mutex s_mutex; /* Access to this structure */
+
+	/* Camera island clock */
+	struct clk *clk;
 };
 
 

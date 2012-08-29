@@ -136,7 +136,13 @@ struct mmp2_adma_desc {
  * ...except that on the XO 1.75 we know that the second device will
  * never exist, so we dedicate the full ADMA area to device 0.
  */
-#ifdef CONFIG_SND_MMP2_SOC
+#ifdef CONFIG_SND_MMP3_SOC
+#define AUDIO_SRAM_BASE			0xd1030000
+#define SUBSTREAM_SRAM_BYTES	32768
+#define SUBSTREAM_DESC_BYTES	512
+#define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
+
+#else
 #define AUDIO_SRAM_BASE			0xe0000000
 #ifdef CONFIG_MMP2_AUDIO_SINGLE_DEV
 #define SUBSTREAM_SRAM_BYTES	16384
@@ -146,16 +152,8 @@ struct mmp2_adma_desc {
 #define SUBSTREAM_DESC_BYTES	256
 #endif
 #define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
-
-#else  // MMP3
-#define AUDIO_SRAM_BASE			0xd1030000
-// Assume single device
-#define SUBSTREAM_SRAM_BYTES	32768
-#define SUBSTREAM_DESC_BYTES	512
-
-#define SUBSTREAM_AUDIO_BYTES	(SUBSTREAM_SRAM_BYTES - SUBSTREAM_DESC_BYTES)
-
 #endif
+
 static const struct snd_pcm_hardware mmp2_pcm_hardware = {
 	.info			= SNDRV_PCM_INFO_MMAP |
 				  SNDRV_PCM_INFO_MMAP_VALID |

@@ -28,6 +28,7 @@
 #include <media/videobuf2-vmalloc.h>
 #include <media/videobuf2-dma-contig.h>
 #include <media/videobuf2-dma-sg.h>
+#include <linux/of_i2c.h>
 
 #include "mcam-core.h"
 
@@ -1754,7 +1755,28 @@ static struct siv120d_config siv120d_cfg = {
 	.clock_speed = 24,
 };
 
-int mccic_register(struct mcam_camera *cam)
+static void find_sensor_from_dt(struct mcam_camera *cam)
+{
+	struct v4l2_subdev *sensor;
+	struct i2c_client *client;
+	int len;
+	const __be32 *addr;
+
+	/* FIXME: need to move sensor_cfg bits to DT */
+
+	/* FIXME need module locking such as in
+	 * v4l2_i2c_new_subdev_board() here? */
+	client = of_find_i2c_device_by_node(cam->sensor_node);
+	sensor = i2c_get_clientdata(client);
+	if (v4l2_device_register_subdev(&cam->v4l2_dev, sensor))
+		return;
+
+	cam->sensor = sensor;
+	addr = of_get_property(cam->sensor_node, "reg", &len);
+	cam->sensor_addr = be32_to_cpup(addr);
+}
+
+static void probe_for_sensor(struct mcam_camera *cam)
 {
 	struct i2c_board_info mcam_info[] = {
 		{
@@ -1768,10 +1790,26 @@ int mccic_register(struct mcam_camera *cam)
 			.platform_data = &siv120d_cfg,
 		},
 	};
-	int ret;
-	int i;
-	bool sensor_found;
 	struct v4l2_subdev *sensor;
+	int i;
+
+	/*
+	 * Try to find the sensor by probing for it.
+	 */
+	for(i=0; i<ARRAY_SIZE(mcam_info); i++)
+	{
+		sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
+				cam->i2c_adapter, &mcam_info[i], NULL);
+		if (sensor != NULL) {
+			cam->sensor_addr = mcam_info[i].addr;
+			cam->sensor = sensor;
+		}
+	}
+}
+
+int mccic_register(struct mcam_camera *cam)
+{
+	int ret;
 
 	/*
 	 * Validate the requested buffer mode.
@@ -1808,21 +1846,12 @@ int mccic_register(struct mcam_camera *cam)
 	sensor_cfg.clock_speed = cam->clock_speed;
 	sensor_cfg.use_smbus = cam->use_smbus;
 
-	/*
-	 * Try to find the sensor.
-	 */
-	sensor_found = 0;
-	for(i=0; i<ARRAY_SIZE(mcam_info); i++)
-	{
-		sensor = v4l2_i2c_new_subdev_board(&cam->v4l2_dev,
-				cam->i2c_adapter, &mcam_info[i], NULL);
-		if (sensor != NULL) {
-			sensor_found = 1;
-			cam->sensor_addr = mcam_info[i].addr;
-			cam->sensor = sensor;
-		}
-	}
-	if (!sensor_found) {
+	if (cam->sensor_node)
+		find_sensor_from_dt(cam);
+	else
+		probe_for_sensor(cam);
+
+	if (!cam->sensor) {
 		ret = -ENODEV;
 		goto out_unregister;
 	}

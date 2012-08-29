@@ -1539,14 +1539,17 @@ static int ov7670_probe(struct i2c_client *client,
 			info->clock_speed = config->clock_speed;
 	}
 
-	/* Make sure it's an ov7670 */
-	ret = ov7670_detect(sd);
-	if (ret) {
-		v4l_dbg(1, debug, client,
-			"chip found @ 0x%x (%s) is not an ov7670 chip.\n",
-			client->addr << 1, client->adapter->name);
-		kfree(info);
-		return ret;
+	if (!client->dev.of_node) {
+		/* If we weren't probed from the device tree, make sure it's
+		 * an ov7670 */
+		ret = ov7670_detect(sd);
+		if (ret) {
+			v4l_info(client, "chip found @ 0x%x (%s) is not an "
+				"ov7670 chip.\n",
+				client->addr << 1, client->adapter->name);
+			kfree(info);
+			return ret;
+		}
 	}
 	v4l_info(client, "chip found @ 0x%02x (%s)\n",
 			client->addr << 1, client->adapter->name);
@@ -1573,10 +1576,17 @@ static const struct i2c_device_id ov7670_id[] = {
 };
 MODULE_DEVICE_TABLE(i2c, ov7670_id);
 
+static const struct of_device_id ov7670_dt_ids[] = {
+	{ .compatible = "omnivision,ov7670", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, ov7670_dt_ids);
+
 static struct i2c_driver ov7670_driver = {
 	.driver = {
 		.owner	= THIS_MODULE,
 		.name	= "ov7670",
+		.of_match_table = ov7670_dt_ids,
 	},
 	.probe		= ov7670_probe,
 	.remove		= ov7670_remove,

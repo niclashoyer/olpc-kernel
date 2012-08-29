@@ -233,7 +233,6 @@ static int mmpcam_probe(struct platform_device *pdev)
 	 * Power/clock memory is elsewhere; get it too.  Perhaps this
 	 * should really be managed outside of this driver?
 	 */
-	// FIXME can find this in "clocks" node of camera device
 	np = of_parse_phandle(np, "clocks", 0);
 	if (!np) {
 		dev_err(&pdev->dev, "Cant find clock unit!\n");
@@ -244,19 +243,11 @@ static int mmpcam_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "can't find clock resource!\n");
 		goto out_unmap1;
 	}
-	/*
-	 * Find the i2c adapter.  This assumes, of course, that the
-	 * i2c bus is already up and functioning.
-	 */
-	// FIXME: is there a better way here? should the camera device have a
-	// phandle to its i2c node, or vice-versa?
-	// or should the camera node be a child of its i2c node, like the dcon?
-	np = of_find_node_by_name(NULL, "camera-i2c");
-	mcam->i2c_adapter = of_find_i2c_adapter_by_node(np);
-	if (mcam->i2c_adapter == NULL) {
-		dev_err(&pdev->dev, "No i2c adapter\n");
-		goto out_unmap2;
-	}
+
+	/* Find the image sensor */
+	np = pdev->dev.of_node;
+	mcam->sensor_node = of_parse_phandle(np, "image-sensor", 0);
+
 	/*
 	 * Sensor GPIO pins.
 	 */

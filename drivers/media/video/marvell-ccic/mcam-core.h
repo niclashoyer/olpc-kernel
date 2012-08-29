@@ -112,6 +112,7 @@ struct mcam_camera {
 	 * Subsystem structures.
 	 */
 	struct video_device vdev;
+	struct device_node *sensor_node;
 	struct v4l2_subdev *sensor;
 	unsigned short sensor_addr;
 

@@ -38,6 +38,7 @@
 
 #include "common.h"
 #include "clock.h"
+#define CONFIG_SND_MMP3_SOC
 
 
 #ifndef CONFIG_OF
@@ -92,18 +93,6 @@ static struct mfp_addr_map mmp2_addr_map[] __initdata = {
 	MFP_ADDR_END,
 };
 #endif
-
-static AUD_CLK_OPS(audio, &audio_clk_ops);
-static AUD_CLK_OPS(sspa1, &sspa1_clk_ops);
-static AUD_CLK_OPS(sspa2, &sspa2_clk_ops);
-static AUD_CLK_OPS(sysclk, &sysclk_ops);
-
-static struct clk_lookup mmp2_clkregs[] = {
-	INIT_CLKREG(&clk_audio, NULL, "mmp-audio"),
-	INIT_CLKREG(&clk_sysclk, NULL, "mmp-sysclk"),
-	INIT_CLKREG(&clk_sspa1, "mmp-sspa-dai.0", NULL),
-	INIT_CLKREG(&clk_sspa2, "mmp-sspa-dai.1", NULL),
-};
 
 void mmp2_clear_pmic_int(void)
 {
@@ -175,6 +164,50 @@ static void mmp2_init_l2x0(void)
 }
 #endif
 
+#ifdef CONFIG_SND_MMP3_SOC
+static struct resource mmp2_resource_adma0[] = {
+	{
+		.start	= 0xc0ffd800,
+		.end	= 0xc0ffd8ff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+	        .start	= 47,
+		.end	= 47,
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+static struct resource mmp2_resource_adma1[] = {
+	{
+		.start	= 0xc0ffd900,
+		.end	= 0xc0ffd9ff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+		.start	= 48, 
+		.end	= 48, 
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+static struct resource mmp2_resource_sspa1[] = {
+	{
+		.start	= 0xc0ffdc00,
+		.end	= 0xc0ffdcaf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+static struct resource mmp2_resource_sspa2[] = {
+	{
+		.start	= 0xc0ffdd00,
+		.end	= 0xc0ffddaf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+MMP2_DEVICE(asram, "asram", -1, NONE, 0xd1030000, 0x8000);
+
+#else // mmp2
 static struct resource mmp2_resource_adma0[] = {
 	{
 		.start	= 0xd42a0800,
@@ -187,6 +220,36 @@ static struct resource mmp2_resource_adma0[] = {
 	},
 };
 
+static struct resource mmp2_resource_adma1[] = {
+	{
+		.start	= 0xd42a0900,
+		.end	= 0xd42a09ff,
+		.flags	= IORESOURCE_MEM,
+	}, {
+		.start	= 48, 
+		.end	= 48, 
+		.flags	= IORESOURCE_IRQ,
+	},
+};
+
+static struct resource mmp2_resource_sspa1[] = {
+	{
+		.start	= 0xd42a0c00,
+		.end	= 0xd42a0caf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+
+static struct resource mmp2_resource_sspa2[] = {
+	{
+		.start	= 0xd42a0d00,
+		.end	= 0xd42a0daf,
+		.flags	= IORESOURCE_MEM,
+	},
+};
+MMP2_DEVICE(asram, "asram", -1, NONE, 0xe0000000, 0x4000);
+#endif
+
 struct platform_device mmp2_device_adma0 = {
 	.name		= "mmp-adma",
 	.id		= 0,
@@ -194,18 +257,6 @@ struct platform_device mmp2_device_adma0 = {
 	.resource	= mmp2_resource_adma0,
 	.dev		= {
 		.coherent_dma_mask = DMA_BIT_MASK(64),
-	},
-};
-
-static struct resource mmp2_resource_adma1[] = {
-	{
-		.start	= 0xd42a0900,
-		.end	= 0xd42a09ff,
-		.flags	= IORESOURCE_MEM,
-	}, {
-	  .start	= 48, //IRQ_DMA(20),
-	  .end	= 48, //IRQ_DMA(21),
-		.flags	= IORESOURCE_IRQ,
 	},
 };
 
@@ -219,27 +270,11 @@ struct platform_device mmp2_device_adma1 = {
 	},
 };
 
-static struct resource mmp2_resource_sspa1[] = {
-	{
-		.start	= 0xd42a0c00,
-		.end	= 0xd42a0caf,
-		.flags	= IORESOURCE_MEM,
-	},
-};
-
 struct platform_device mmp_device_asoc_sspa1 = {
 	.name		= "mmp-sspa-dai",
 	.id		= 0,
 	.num_resources	= ARRAY_SIZE(mmp2_resource_sspa1),
 	.resource	= mmp2_resource_sspa1,
-};
-
-static struct resource mmp2_resource_sspa2[] = {
-	{
-		.start	= 0xd42a0d00,
-		.end	= 0xd42a0daf,
-		.flags	= IORESOURCE_MEM,
-	},
 };
 
 struct platform_device mmp_device_asoc_sspa2 = {
@@ -279,7 +314,6 @@ struct platform_device mmp_device_asoc_platform = {
 	.dev = {
 		.platform_data  = &mmp_audio_pdata,
 	},
-
 };
 
 struct platform_device mmp_audio_device = {
@@ -291,11 +325,6 @@ static struct sram_platdata mmp2_asram_platdata = {
 	.pool_name	= "asram",
 	.granularity	= SRAM_GRANULARITY,
 };
-
-
-MMP2_DEVICE(asram, "asram", -1, NONE, 0xe0000000, 0x4000);
-//MMP2_DEVICE(pcmaudio0, "mmp-pcm-audio", 0, DMA_RIQ, 0xd42a0800, 0x100);
-//MMP2_DEVICE(pcmaudio1, "mmp-pcm-audio", 1, DMA_RIQ, 0xd42a0900, 0x100);
 
 static int __init mmp2_init(void)
 {

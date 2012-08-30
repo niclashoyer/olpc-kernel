@@ -29,6 +29,6 @@ config SPEAR_THERMAL
 
 config MMP3_THERMAL
 	bool "MMP3 Thermal interface support"
-	depends on THERMAL && CPU_MMP3
+	depends on THERMAL
 	help
-	  Adds thermal management for MMP3.
+	  Adds thermal management for Marvell MMP3.

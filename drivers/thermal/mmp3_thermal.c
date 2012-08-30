@@ -25,36 +25,78 @@
 #include <linux/cpufreq.h>
 #include <linux/smp.h>
 #include <mach/regs-apbc.h>
+#include <linux/of_address.h>
 
-/* This function decode 4bit long number of gray code into original binary */
-static int gray_decode(unsigned int gray)
+static struct thermal_zone_device      *therm_dev;
+static void __iomem *therm_base;
+
+#define THERM_BASE(x)     (therm_base + (x))
+
+#define TEMP_RESERVED		(1 << 31)
+#define TEMP_START		(1 << 30)
+#define TEMP_STATUS		(1 << 29)
+#define TEMP_OVER_INT		(1 << 28)
+#define TEMP_LOWRANGE		(1 << 27)
+#define TEMP_EN_WDOG		(1 << 26)
+#define TEMP_TEMP_INT		(1 << 25)
+#define TEMP_EN_OVER_INT	(1 << 24)
+#define TEMP_EN_TEMP_INT	(1 << 23)
+#define TEMP_AUTO_READ		(1 << 21)
+#define TEMP_WDOG_THSHLD	0x0f00
+#define TEMP_INT_TSHLD_MASK	0x00f0
+#define TEMP_TEMP_VALUE_MASK	0x000f
+
+#define MMP3_THERMAL_POLLING_PERIOD_MS 1000
+
+int gray_hirange[] = {
+     780,  830,  855,  805,  955,  930,  880,  905,
+       0, 1130, 1080, 1105,  980, 1005, 1055, 1030,
+};
+
+int gray_lorange[] = {
+    260, 285, 335, 310, 435, 410, 360, 385,
+    0,	 610, 560, 585, 460, 485, 535, 510,
+};
+
+static int gray_decode(int hi, int data)
 {
-	int num, i, tmp;
-
-	if (gray >= 16)
-		return 0;
-
-	num = gray & 0x8;
-	tmp = num >> 3;
-	for (i = 2; i >= 0; i --) {
-		tmp = ((gray & (1 << i)) >> i) ^ tmp;
-		num |= tmp << i;
-	}
-
-	return num;
+    data &= 0xf;
+    if (hi)
+	return gray_hirange[data];
+    else
+	return gray_lorange[data];
 }
 
-static unsigned long read_temperature_sensor(int index)
+unsigned int
+mmp3_thermal_get_bits(int index, unsigned int bits)
+{
+	return readl(THERM_BASE(index * 4)) & bits;
+}
+
+void
+mmp3_thermal_set_bits(int index, unsigned int bits)
+{
+	__raw_writel(readl(THERM_BASE(index * 4)) | bits, THERM_BASE(index * 4));
+}
+
+void
+mmp3_thermal_clear_bits(int index, unsigned int bits)
+{
+	__raw_writel(readl(THERM_BASE(index * 4)) & ~bits, THERM_BASE(index * 4));
+}
+
+static unsigned long read_temperature_sensor(int hirange, int index)
 {
 	int i;
 	unsigned long data;
 
-	__raw_writel(readl(CPBC_REG(index * 4)) | (1 << 27),
-			CPBC_REG(index * 4));
-	__raw_writel(readl(CPBC_REG(index * 4)) | (1 << 30),
-			CPBC_REG(index * 4));
+	if (hirange)
+		mmp3_thermal_clear_bits(index, TEMP_LOWRANGE);
+	else
+		mmp3_thermal_set_bits(index, TEMP_LOWRANGE);
+	mmp3_thermal_set_bits(index, TEMP_START);
 	for (i = 0; i < 1000; i++) {
-		if (readl(CPBC_REG(index * 4)) & (1 << 29))
+		if (mmp3_thermal_get_bits(index, TEMP_STATUS))
 			break;
 		udelay(1000);
 	}
@@ -62,20 +104,40 @@ static unsigned long read_temperature_sensor(int index)
 		printk(KERN_EMERG "timeout to get sensor %d temperature!\n",
 				index);
 
-	data = readl(CPBC_REG(index * 4)) & 0xf;
+	data = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
 
-	return gray_decode(data) * 5 / 2 + 26;
+	data = gray_decode(hirange, data);
+	// return value is tenths, C
+	return data;
 }
 
 static int th_sys_get_temp(struct thermal_zone_device *thermal,
 		unsigned long *temp)
 {
-	*temp = (read_temperature_sensor(0) +
-			read_temperature_sensor(1) +
-			read_temperature_sensor(2)) / 3;
+	int t;
+	t = (read_temperature_sensor(0, 0) +
+			read_temperature_sensor(0, 1) +
+			read_temperature_sensor(0, 2)) / 3;
+
+	if (t > 600) {
+		t = (read_temperature_sensor(1, 0) +
+			read_temperature_sensor(1, 1) +
+			read_temperature_sensor(1, 2)) / 3;
+
+		// the sensors can't report values between 60 and 80
+		if (t < 800)
+			t = 700;
+
+	}
+
+	*temp = t * 100; // return value is in millidegrees C
 
 	return 0;
 }
+
+#ifdef LATER
+
+#define MMP3_THERMAL_NUM_TRIPS 4
 
 static int th_sys_get_mode(struct thermal_zone_device *thermal,
 		enum thermal_device_mode *mode)
@@ -110,29 +172,78 @@ static struct thermal_zone_device_ops g_dev_ops = {
 	.get_crit_temp = th_sys_get_crit_temp,
 };
 
+#else
+
+#define MMP3_THERMAL_NUM_TRIPS 0
+
+static struct thermal_zone_device_ops g_dev_ops = {
+	.get_temp = th_sys_get_temp,
+};
+
+#endif
+
 static irqreturn_t thermal_irq(int irq, void *devid)
 {
 	int i;
+
 	for (i = 0; i < 4; i ++)
-		__raw_writel(readl(CPBC_REG(i * 4)) | 0x92000000,
-				CPBC_REG(i *4));
+		mmp3_thermal_set_bits(i, 
+			(TEMP_RESERVED | TEMP_OVER_INT | TEMP_TEMP_INT));
+
 	return IRQ_HANDLED;
 }
 
-#define MMP3_THERMAL_POLLING_FREQUENCY_MS 1000
-static struct thermal_zone_device      *therm_dev;
+
 static int mmp3_thermal_probe(struct platform_device *pdev)
 {
-	int ret = 0, irq;
-	struct clk* therclk;
+	int ret = 0, irq, i;
+	struct clk *tclk1, *tclk2, *tclk3, *tclk4;
+	struct device_node *np;
 
-	therclk = clk_get(NULL, "THERMALCLK");
-	if (IS_ERR(therclk)) {
-		printk(KERN_ERR "Could not get thermal clock\n");
-		return PTR_ERR(therclk);
+	np = pdev->dev.of_node;
+	if (np) {
+		struct resource r;
+
+		ret = of_address_to_resource(np, 0, &r);
+		if (ret != 0) {
+			printk(KERN_ERR "Could not get i/o memory\n");
+			return ret;
+		}
+		therm_base = ioremap(r.start, r.end - r.start + 1);
+		if (therm_base == NULL) {
+			return -ENOMEM;
+		}
+		tclk1 = clk_get(&pdev->dev, "THSENS1");
+		tclk2 = clk_get(&pdev->dev, "THSENS2");
+		tclk3 = clk_get(&pdev->dev, "THSENS3");
+		tclk4 = clk_get(&pdev->dev, "THSENS4");
+		if (IS_ERR(tclk1) || IS_ERR(tclk2) || IS_ERR(tclk3) || IS_ERR(tclk4)) {
+			printk(KERN_ERR "Could not get all thermal clocks\n");
+			return PTR_ERR(tclk1);
+		}
+		clk_enable(tclk1);
+		clk_enable(tclk2);
+		clk_enable(tclk3);
+		clk_enable(tclk4);
+
+	} else {
+		tclk1 = clk_get(NULL, "THERMALCLK");
+		if (IS_ERR(tclk1)) {
+			printk(KERN_ERR "Could not get thermal clock\n");
+			return PTR_ERR(tclk1);
+		}
+
+		clk_enable(tclk1);
+
+		therm_base = APB_VIRT_BASE + 0x03b000;
+
 	}
 
-	clk_enable(therclk);
+	for (i = 0; i < 4; i++) {
+		mmp3_thermal_clear_bits(i,
+			TEMP_EN_WDOG|TEMP_EN_OVER_INT|TEMP_EN_TEMP_INT);
+		mmp3_thermal_set_bits(i, TEMP_AUTO_READ);
+	}
 
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0) {
@@ -148,8 +259,9 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 	}
 
 	therm_dev = thermal_zone_device_register(
-			"mmp3-temp_sens", 4,
-			NULL, &g_dev_ops, 0, 0, MMP3_THERMAL_POLLING_FREQUENCY_MS, 0);
+			"mmp3-temp_sens", MMP3_THERMAL_NUM_TRIPS,
+			NULL, &g_dev_ops, 0, 0,
+			MMP3_THERMAL_POLLING_PERIOD_MS, 0);
 
 	if (IS_ERR(therm_dev)) {
 		pr_err("Failed to register thermal zone device\n");
@@ -163,12 +275,21 @@ static int mmp3_thermal_remove(struct platform_device *pdev)
 {
 	thermal_zone_device_unregister(therm_dev);
 	pr_info("MMP3: Kernel Thermal management unregistered\n");
+
+	return 0;
 }
+
+static struct of_device_id mmp3_thermal_driver_dt_ids[] = {
+	{ .compatible = "marvell,mmp3-thermal", },
+	{}
+};
+MODULE_DEVICE_TABLE(of, mmp3_thermal_driver_dt_ids);
 
 static struct platform_driver mmp3_thermal_driver = {
 	.driver = {
 		.name	= "mmp-thermal",
 		.owner	= THIS_MODULE,
+		.of_match_table = mmp3_thermal_driver_dt_ids,
 	},
 	.probe		= mmp3_thermal_probe,
 	.remove		= mmp3_thermal_remove,
@@ -191,4 +312,3 @@ MODULE_AUTHOR("Marvell Semiconductor");
 MODULE_DESCRIPTION("MMP3 SoC thermal driver");
 MODULE_LICENSE("GPL");
 MODULE_ALIAS("platform:mmp3-thermal");
-

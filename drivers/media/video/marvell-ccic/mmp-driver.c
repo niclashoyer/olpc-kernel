@@ -124,6 +124,7 @@ static void mmpcam_power_up_ctlr(struct mmp_camera *cam)
 static void mmpcam_power_up(struct mcam_camera *mcam)
 {
 	struct mmp_camera *cam = mcam_to_cam(mcam);
+	int ret;
 
 	/* Turn on power and clocks to the controller. */
 	if (IS_ERR(mcam->clk)) {

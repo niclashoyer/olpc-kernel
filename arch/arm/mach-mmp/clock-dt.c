@@ -28,7 +28,6 @@
 #include <linux/bootmem.h>
 #include <linux/clk-provider.h>
 #include <linux/delay.h>
-#include <mach/regs-apmu.h>
 
 /*
  * This file implements the Linux clock API, via the COMMON_CLK framework,
@@ -71,12 +70,109 @@ struct clk_mmp {
 
 #define to_clk_mmp(_hw)  container_of(_hw, struct clk_mmp, hw)
 
-static DEFINE_SPINLOCK(clocks_lock);
-#define MASK_REG(reg, mask)  (void __iomem *)((unsigned int)reg & mask)
+static void __iomem *apmu_base;
+static int apmu_is_mmp2 = 0;		/* Enables special behavior for some power islands */
+static int apmu_is_mmp3 = 0;		/* Enables special behavior for some power islands */
 
-static void camera_island_on(void)
+static void __iomem *apbc_base;
+static int apbc_is_mmp2 = 0;		/* Currently unused but provided for symmetry */
+static int apbc_is_mmp3 = 0;		/* Currently unused but provided for symmetry */
+
+static DEFINE_SPINLOCK(clocks_lock);
+
+static void mmp3_audio_island_on(void)
 {
-	void __iomem *island_ctl = APMU_REG(0x1fc);
+	void __iomem *clock_reg = apmu_base + 0x10c;
+
+	void __iomem *dsa_reg = apmu_base + 0x164;
+	void __iomem *sram_reg = apmu_base + 0x240;
+	void __iomem *dspa_reg = apmu_base + 0x1e4;
+	uint32_t regval;
+
+	__raw_writel(0x200, clock_reg);		/* Power partially on */
+	udelay(10);
+	__raw_writel(0x600, clock_reg);		/* Power fully on */
+	udelay(10);
+	__raw_writel(0x1, sram_reg);		/* SRAM partially on */
+	udelay(10);
+	__raw_writel(0x3, sram_reg);		/* SRAM fully on */
+	udelay(10);
+	__raw_writel(0x7, sram_reg);		/* Core partially on */
+	udelay(10);
+	__raw_writel(0xf, sram_reg);		/* Core fully on */
+	udelay(10);
+	__raw_writel(0x700, clock_reg);		/* Disable isolation */
+
+	__raw_writel(0x604, clock_reg);		/* Start redundancy repair */
+	do {
+	} while (__raw_readl(clock_reg) & 4);	/* and wait until done */
+
+	__raw_writel(0x1, dsa_reg);		/* Unreset AXI */
+	__raw_writel(0x5, dsa_reg);		/* Unreset APB */
+
+	regval = __raw_readl(dspa_reg);
+	regval |= 0x10;
+	__raw_writel(regval | 0x10, dspa_reg);	/* Enable dummy clocks to SRAMs */
+	udelay(250);
+	__raw_writel(regval & ~0x10, dspa_reg);	/* Disable dummy clocks to SRAMs */
+
+	__raw_writel(0x7, dsa_reg);		/* Enable AXI clock */
+	__raw_writel(0xf, dsa_reg);		/* Enable APB clock */
+}
+
+static void mmp3_audio_island_off(void)
+{
+	void __iomem *clock_reg = apmu_base + 0x10c;
+	void __iomem *dsa_reg = apmu_base + 0x164;
+	void __iomem *sram_reg = apmu_base + 0x240;
+
+	__raw_writel(0x5, dsa_reg);		/* Disable AXI and APB clocks */
+	__raw_writel(0x0, dsa_reg);		/* Reset AXI and APB clocks */
+	__raw_writel(0x600, clock_reg);		/* Disable isolation */
+	__raw_writel(0x3, sram_reg);		/* Core off */
+	__raw_writel(0x0, sram_reg);		/* SRAM off */
+	__raw_writel(0x000, clock_reg);		/* Power switch off */
+}
+
+static void mmp2_audio_island_on(void)
+{
+	void __iomem *clock_reg = apmu_base + 0x10c;
+
+	__raw_writel(0x600, clock_reg);		/* Island power fully on */
+	__raw_writel(0x610, clock_reg);		/* Enable clock */
+	__raw_writel(0x710, clock_reg);		/* Disable isolation */
+	__raw_writel(0x712, clock_reg);		/* Release reset */
+}
+
+static void mmp2_audio_island_off(void)
+{
+	void __iomem *clock_reg = apmu_base + 0x10c;
+	__raw_writel(0x710, clock_reg);		/* Set peripheral reset */
+	__raw_writel(0x610, clock_reg);		/* Enable isolation */
+	__raw_writel(0x600, clock_reg);		/* Disable clock */
+	__raw_writel(0x000, clock_reg);		/* Power off */
+}
+
+static void clk_mmp_enable_audio(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3)
+		mmp3_audio_island_on();
+	if (apmu_is_mmp2)
+		mmp2_audio_island_on();
+}
+
+static void clk_mmp_disable_audio(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3)
+		mmp3_audio_island_off();
+	if (apmu_is_mmp2)
+		mmp2_audio_island_off();
+}
+
+
+static void mmp3_camera_island_on(void)
+{
+	void __iomem *island_ctl = apmu_base + 0x1fc;
 
 	__raw_writel(0, island_ctl);		/* Island power off */
 	__raw_writel(0x200, island_ctl);	/* Island power partially on */
@@ -86,30 +182,33 @@ static void camera_island_on(void)
 	__raw_writel(0x700, island_ctl);	/* Island un-isolated */
 }
 
-static void camera_island_off(void)
+static void mmp3_camera_island_off(void)
 {
-	void __iomem *island_ctl = APMU_REG(0x1fc);
+	void __iomem *island_ctl = apmu_base + 0x1fc;
 
 	__raw_writel(0, island_ctl);		/* Island power off */
 }
 
 static void clk_mmp_enable_ccic(void __iomem *clk_reg)
 {
-	/* XXX: Should be contingent on mmp3 */
-	camera_island_on();
+	if (apmu_is_mmp3) {
+		mmp3_camera_island_on();
 
-	__raw_writel(0x08238, clk_reg);	/* Enable CCIC clocks */
-	__raw_writel(0x1833f, clk_reg);	/* Deassert CCIC resets */
-	/* XXX: for mmp2 the correct value is 0x3805b */
+		__raw_writel(0x08238, clk_reg);	/* Enable CCIC clocks */
+		__raw_writel(0x1833f, clk_reg);	/* Deassert CCIC resets */
+	}
+
+	if (apmu_is_mmp2) {
+		__raw_writel(0x3805b, clk_reg);	/* Deassert CCIC resets */
+	}
 }
 
 static void clk_mmp_disable_ccic(void __iomem *clk_reg)
 {
-	/* Turn off and reset CCIC clocks */
-	__raw_writel(0, clk_reg);
+	__raw_writel(0, clk_reg);		/* Turn off and reset CCIC clocks */
 
-	/* XXX: Should be contingent on mmp3 */
-	camera_island_off();
+	if (apmu_is_mmp3)
+		mmp3_camera_island_off();
 }
 
 int clk_mmp_enable(struct clk_hw *hw)
@@ -121,20 +220,19 @@ int clk_mmp_enable(struct clk_hw *hw)
 	/* XXX: Other arches disable interrupts here; do we need to? */
 	spin_lock(&clocks_lock);
 	if (clk_mmp->enabled++ == 0) {
-		switch ((int)clk_reg)
+		switch (clk_reg - apmu_base)
 		{
-		case (int)APMU_CCIC:
+		case 0x50:	/* CCIC */
 			pr_info("calling clk_mmp_enable_ccic\n");
 			clk_mmp_enable_ccic(clk_reg);
 			break;
-#ifdef NOTYET
-		case (int) APMU_CCIC2: /* APMU_REG(0xf4) */
+		case 0xf4:	/* CCIC2 */
 			clk_mmp_enable_ccic(clk_reg);
 			break;
-		case (int) APMU_AUDIO_CLK_RES_CTRL: /* APMU_REG(0x10c) */
+		case 0x10c:	/* AUDIO */
+			pr_info("calling clk_mmp_enable_audio\n");
 			clk_mmp_enable_audio(clk_reg);
 			break;
-#endif
 		default:
 			clk_val  =  __raw_readl(clk_reg);
 			clk_val &= ~clk_mmp->mask_val;
@@ -158,20 +256,19 @@ void clk_mmp_disable(struct clk_hw *hw)
 	/* XXX: Other arches disable interrupts here; do we need to? */
 	spin_lock(&clocks_lock);
 	if (--clk_mmp->enabled == 0) {
-		switch ((int)clk_reg)
+		switch (clk_reg - apmu_base)
 		{
-		case (int)APMU_CCIC:
+		case 0x50:	/* CCIC */
 			pr_info("calling clk_mmp_disable_ccic\n");
 			clk_mmp_disable_ccic(clk_reg);
 			break;
-#ifdef NOTYET
-		case (int)APMU_CCIC2: /* APMU_REG(0xf4) */
+		case 0xf4:	/* CCIC2 */
 			clk_mmp_disable_ccic(clk_reg);
 			break;
-		case (int)APMU_AUDIO_CLK_RES_CTRL: /* APMU_REG(0x10c) */
+		case 0x10c:	/* AUDIO */
+			pr_info("calling clk_mmp_disable_audio\n");
 			clk_mmp_disable_audio(clk_reg);
 			break;
-#endif
 		default:
 			clk_val  =  __raw_readl(clk_reg);
 			clk_val &= ~clk_mmp->mask_val;
@@ -231,7 +328,7 @@ static struct clk *pxa_of_clk_get(struct of_phandle_args *clkspec,
 	return (clk_array->clks[clock_num]).hw.clk;
 }
 
-static __init void pxa_of_clk_setup(struct device_node *node)
+static __init void pxa_of_clk_setup(struct device_node *node, void __iomem **outbase)
 {
         const __be32 *enable_regs;
 	struct clk *clk;
@@ -252,6 +349,7 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	}
 
 	baseaddr = ioremap(res.start, resource_size(&res));
+	*outbase = baseaddr;
 
 	enable_regs = of_get_property(node, "clock-enable-registers", &len);
 	if (!enable_regs || (len % (4 * sizeof(__be32)) != 0)) {
@@ -297,9 +395,54 @@ static __init void pxa_of_clk_setup(struct device_node *node)
 	return;
 }
 
+static __init void pxa_of_clk_apmu_setup(struct device_node *node)
+{
+	pr_info("matched_pxa_of_clk_apmu_setup\n");
+	apmu_is_mmp3 = 1;			/* XXX temporary compatibility - remove before upstreaming */
+	pxa_of_clk_setup(node, &apmu_base);
+}
+
+static __init void pxa_of_clk_apbc_setup(struct device_node *node)
+{
+	pr_info("matched_pxa_of_clk_apbc_setup\n");
+	pxa_of_clk_setup(node, &apbc_base);
+}
+
+static __init void mmp2_of_clk_apmu_setup(struct device_node *node)
+{
+	pr_info("matched_mmp2_of_clk_apmu_setup\n");
+	apmu_is_mmp2 = 1;
+	pxa_of_clk_setup(node, &apmu_base);
+}
+
+static __init void mmp2_of_clk_apbc_setup(struct device_node *node)
+{
+	pr_info("matched_mmp2_of_clk_apbc_setup\n");
+	apbc_is_mmp2 = 1;
+	pxa_of_clk_setup(node, &apbc_base);
+}
+
+static __init void mmp3_of_clk_apmu_setup(struct device_node *node)
+{
+	pr_info("matched_mmp3_of_clk_apmu_setup\n");
+	apmu_is_mmp3 = 1;
+	pxa_of_clk_setup(node, &apmu_base);
+}
+
+static __init void mmp3_of_clk_apbc_setup(struct device_node *node)
+{
+	pr_info("matched_mmp3_of_clk_apbc_setup\n");
+	apbc_is_mmp3 = 1;
+	pxa_of_clk_setup(node, &apbc_base);
+}
+
 static const __initconst struct of_device_id clk_match[] = {
-	{ .compatible = "mrvl,pxa-apmu", .data = pxa_of_clk_setup, }, 
-	{ .compatible = "mrvl,pxa-apbc", .data = pxa_of_clk_setup, },
+	{ .compatible = "marvell,mmp3-apmu", .data = mmp3_of_clk_apmu_setup, },
+	{ .compatible = "marvell,mmp3-apbc", .data = mmp3_of_clk_apbc_setup, },
+	{ .compatible = "marvell,mmp2-apmu", .data = mmp2_of_clk_apmu_setup, },
+	{ .compatible = "marvell,mmp2-apbc", .data = mmp2_of_clk_apbc_setup, },
+	{ .compatible = "mrvl,pxa-apmu", .data = pxa_of_clk_apmu_setup, },
+	{ .compatible = "mrvl,pxa-apbc", .data = pxa_of_clk_apbc_setup, },
 	{}
 };
 

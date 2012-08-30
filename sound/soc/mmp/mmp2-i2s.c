@@ -16,6 +16,7 @@
 #include <mach/addr-map.h>
 #include "mmp2-i2s.h"
 #include <asm/delay.h>
+
 /*
  * - Reading from the SSPA RX FIFO via the SSPA_RX_DATA register and
  *   writing to the TX FIFO via the SSPA_TX_DATA register doesn't appear
@@ -37,7 +38,6 @@
 
 #define PMUM_ISCCR1		(APB_VIRT_BASE + 0x50040)
 #define PMUM_ISCCR2		(APB_VIRT_BASE + 0x50044)
-//#define SSPA_AUD_CTRL0		(AXI_VIRT_BASE + 0xa0c34)
 
 #define RX_CTRL_OFF		0x0008
 #define RX_SP_CTRL_OFF		0x000c
@@ -45,9 +45,9 @@
 #define TX_CTRL_OFF		0x0088
 #define TX_SP_CTRL_OFF		0x008c
 #define TX_FIFO_LL_OFF		0x0090
+#define SSPA_AUD_CTRL0_OFFSET	0x0034
 
 #ifdef CONFIG_SND_MMP3_SOC
-#define SSPA_AUD_CTRL0_OFFSET	34
 #define PMUA_AUDIO_BASE 		(AXI_VIRT_BASE + 0x82800)
 #define PMUA_AUDIO_CLK_RES_CTRL 	(PMUA_AUDIO_BASE + 0x10c)
 #define PMUA_AUDIO_DSA 			(PMUA_AUDIO_BASE + 0x164)
@@ -202,7 +202,6 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	 * is SSPA1, set the I2S:SYSCLK ratio to 1:1 and enable SYSCLK
 	 * output.
 	 */
-	//	val = __raw_readl(SSPA_AUD_CTRL0);
 	val = __raw_readl(priv->regs + SSPA_AUD_CTRL0_OFFSET);
 
 

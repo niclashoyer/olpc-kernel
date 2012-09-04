@@ -73,6 +73,9 @@ static void __iomem *therm_base;
 
 #define MMP3_THERMAL_POLLING_PERIOD_MS 1000
 
+#define LORANGE 0
+#define HIRANGE 1
+
 int gray_hirange[] = {
      780,  805,  855,  830,  955,  930,  880,  905,
        0, 1130, 1080, 1105,  980, 1005, 1055, 1030,
@@ -139,13 +142,21 @@ static unsigned long read_temperature_sensor(int hirange, int index)
 static int th_sys_get_temp(struct thermal_zone_device *thermal,
 		unsigned long *temp)
 {
-	int t;
-	t = (read_temperature_sensor(0, 1) +
-		read_temperature_sensor(0, 2)) / 2;
+	int t, t0, t1, t2;
 
+	// sensor 0 is dedicated to the watchdog, and therefore must
+	// remain in the high range at all times.
+	t1 = read_temperature_sensor(LORANGE, 1);
+	t2 = read_temperature_sensor(LORANGE, 2);
+
+	t = max(t1,t2);
 	if (t > 600) {
-		t = (read_temperature_sensor(1, 1) +
-			read_temperature_sensor(1, 2)) / 2;
+		t0 = read_temperature_sensor(HIRANGE, 0);
+		t1 = read_temperature_sensor(HIRANGE, 1);
+		t2 = read_temperature_sensor(HIRANGE, 2);
+
+		t = max(t0,t1);
+		t = max(t,t2);
 
 		// the sensors can't report values between 60 and 80
 		if (t < 800)

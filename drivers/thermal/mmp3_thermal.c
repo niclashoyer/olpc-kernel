@@ -27,6 +27,28 @@
 #include <mach/regs-apbc.h>
 #include <linux/of_address.h>
 
+static bool enable_watchdog = 1;
+void mmp3_thermal_modify_watchdog(void);
+
+static int param_set_watchdog(const char *val, const struct kernel_param *kp)
+{
+	int ret;
+	ret = param_set_bool(val, kp);
+	if (ret)
+		return ret;
+
+	mmp3_thermal_modify_watchdog();
+
+	return 0;
+}
+
+static const struct kernel_param_ops param_ops_watchdog = {
+	.set = param_set_watchdog,
+	.get = param_get_bool,
+};
+
+module_param_cb(enable_watchdog, &param_ops_watchdog, &enable_watchdog, 0644);
+
 static struct thermal_zone_device      *therm_dev;
 static void __iomem *therm_base;
 
@@ -43,13 +65,16 @@ static void __iomem *therm_base;
 #define TEMP_EN_TEMP_INT	(1 << 23)
 #define TEMP_AUTO_READ		(1 << 21)
 #define TEMP_WDOG_THSHLD	0x0f00
+#define TEMP_WDOG_SHIFT		8
 #define TEMP_INT_TSHLD_MASK	0x00f0
 #define TEMP_TEMP_VALUE_MASK	0x000f
+
+#define WDOG_TEMP_LIMIT		4    // 95.5C in high-range gray code
 
 #define MMP3_THERMAL_POLLING_PERIOD_MS 1000
 
 int gray_hirange[] = {
-     780,  830,  855,  805,  955,  930,  880,  905,
+     780,  805,  855,  830,  955,  930,  880,  905,
        0, 1130, 1080, 1105,  980, 1005, 1055, 1030,
 };
 
@@ -115,14 +140,12 @@ static int th_sys_get_temp(struct thermal_zone_device *thermal,
 		unsigned long *temp)
 {
 	int t;
-	t = (read_temperature_sensor(0, 0) +
-			read_temperature_sensor(0, 1) +
-			read_temperature_sensor(0, 2)) / 3;
+	t = (read_temperature_sensor(0, 1) +
+		read_temperature_sensor(0, 2)) / 2;
 
 	if (t > 600) {
-		t = (read_temperature_sensor(1, 0) +
-			read_temperature_sensor(1, 1) +
-			read_temperature_sensor(1, 2)) / 3;
+		t = (read_temperature_sensor(1, 1) +
+			read_temperature_sensor(1, 2)) / 2;
 
 		// the sensors can't report values between 60 and 80
 		if (t < 800)
@@ -186,13 +209,25 @@ static irqreturn_t thermal_irq(int irq, void *devid)
 {
 	int i;
 
-	for (i = 0; i < 4; i ++)
+	for (i = 0; i < 3; i ++)
 		mmp3_thermal_set_bits(i, 
 			(TEMP_RESERVED | TEMP_OVER_INT | TEMP_TEMP_INT));
 
 	return IRQ_HANDLED;
 }
 
+void
+mmp3_thermal_modify_watchdog(void)
+{
+	mmp3_thermal_clear_bits(0, TEMP_EN_WDOG);
+	if (!enable_watchdog)
+		return
+
+	// watchdog will always be in the high range
+	mmp3_thermal_clear_bits(0, TEMP_LOWRANGE|(0xf << TEMP_WDOG_SHIFT));
+	mmp3_thermal_set_bits(0, WDOG_TEMP_LIMIT << TEMP_WDOG_SHIFT);
+	mmp3_thermal_set_bits(0, TEMP_EN_WDOG);
+}
 
 static int mmp3_thermal_probe(struct platform_device *pdev)
 {
@@ -239,11 +274,13 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 
 	}
 
-	for (i = 0; i < 4; i++) {
+	for (i = 0; i < 3; i++) {
 		mmp3_thermal_clear_bits(i,
 			TEMP_EN_WDOG|TEMP_EN_OVER_INT|TEMP_EN_TEMP_INT);
 		mmp3_thermal_set_bits(i, TEMP_AUTO_READ);
 	}
+
+	mmp3_thermal_modify_watchdog();
 
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0) {

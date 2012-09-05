@@ -174,11 +174,16 @@ static void mmp3_camera_island_on(void)
 {
 	void __iomem *island_ctl = apmu_base + 0x1fc;
 
+	/* The MMP3 docs suggest sleeping for 10us below.
+	 * However, a sample XDB script from Marvell used 10ms, and we also
+	 * found that sleeping for only 10us sometimes hangs the system
+	 * while executing this function. So we use 10ms too. */
+
 	__raw_writel(0, island_ctl);		/* Island power off */
 	__raw_writel(0x200, island_ctl);	/* Island power partially on */
-	udelay(10);
+	mdelay(10);
 	__raw_writel(0x400, island_ctl);	/* Island power fully on */
-	udelay(10);
+	mdelay(10);
 	__raw_writel(0x700, island_ctl);	/* Island un-isolated */
 }
 

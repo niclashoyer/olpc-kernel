@@ -254,7 +254,7 @@ static int mmp_sspa_set_dai_sysclk(struct snd_soc_dai *cpu_dai,
 				    int clk_id, unsigned int freq, int dir)
 {
 	int ret = 0;
-
+	printk ("Enter mmp ssp sysclk\n");
 	switch (clk_id) {
 	case MMP_SSPA_CLK_AUDIO:
 #ifdef MMP_CLOCK
@@ -338,7 +338,7 @@ static int mmp_sspa_set_dai_pll(struct snd_soc_dai *cpu_dai, int pll_id,
 	struct sspa_priv *sspa_priv = snd_soc_dai_get_drvdata(cpu_dai);
 	struct ssp_device *sspa = sspa_priv->sspa;
 	int ret = 0;
-
+	printk ("Enter ssp dai pll\n");
 	switch (pll_id) {
 	case MMP_SYSCLK:
 #ifdef MMP_CLOCK
@@ -383,6 +383,7 @@ static int mmp_sspa_set_dai_fmt(struct snd_soc_dai *cpu_dai,
 	struct ssp_device *sspa = sspa_priv->sspa;
 	u32 sspa_sp, sspa_ctrl;
 
+	printk ("Enter ssp dai fmt\n");
 	/* check if we need to change anything at all */
 	if (sspa_priv->dai_fmt == fmt)
 		return 0;
@@ -608,7 +609,6 @@ struct snd_soc_dai_driver mmp_sspa_dai = {
 
 static __devinit int asoc_mmp_sspa_probe(struct platform_device *pdev)
 {
-	int ret;
 	struct sspa_priv *priv;
 	struct resource *res;
 
@@ -672,6 +672,7 @@ static int __init mmp_sspa_modinit(void)
 {
 #ifdef MMP_CLK
 	audio_clk = clk_get(NULL, "mmp-audio");
+
 	if (IS_ERR(audio_clk))
 		return PTR_ERR(audio_clk);
 

@@ -175,7 +175,7 @@ static int mmp_tdma_config_chan(struct mmp_tdma_chan *tdmac)
 {
 	struct mmp_tdma_data *tdma_data = tdmac->chan.private;
 	unsigned int tdcr;
-
+	printk ("Enter mmp tdma config chan\n");
 	mmp_tdma_disable_chan(tdmac);
 
 	if (tdmac->dir == DMA_MEM_TO_DEV)
@@ -278,7 +278,7 @@ static irqreturn_t mmp_tdma_int_handler(int irq, void *dev_id)
 	struct mmp_tdma_device *tdev = dev_id;
 	int i, ret;
 	int irq_num = 0;
-
+	printk ("Enter mmp tdma int handler\n");
 	for (i = 0; i < TDMA_CHANNEL_NUM; i++) {
 		struct mmp_tdma_chan *tdmac = tdev->tdmac[i];
 
@@ -408,6 +408,7 @@ static struct dma_async_tx_descriptor *mmp_tdma_prep_dma_cyclic(
 	int i = 0, buf = 0;
 	int ret;
 
+	printk ("Enter mmp tdma prep\n");
 	if (tdmac->status != DMA_SUCCESS)
 		return NULL;
 

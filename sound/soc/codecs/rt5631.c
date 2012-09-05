@@ -369,12 +369,13 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	/* OUTVOL */
 	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
 		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 1),
-
+#if 0
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
 		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
+
 	/* MONO OUT */
 	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_MUTE_MONO_SHIFT, 1, 1),
@@ -384,7 +385,7 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 		RT5631_VOL_MASK, 1, out_vol_tlv),
-
+#endif
 	/* DMIC */
 	SOC_SINGLE_EXT("DMIC Switch", 0, 0, 1, 0,
 		rt5631_dmic_get, rt5631_dmic_put),
@@ -1930,6 +1931,7 @@ static int rt5631_i2c_probe(struct i2c_client *i2c,
 
 	ret = snd_soc_register_codec(&i2c->dev, &soc_codec_dev_rt5631,
 			rt5631_dai, ARRAY_SIZE(rt5631_dai));
+	printk ("Rt regsiter codec returns %d\n", ret);
 	return ret;
 }
 

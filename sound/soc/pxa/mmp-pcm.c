@@ -74,6 +74,7 @@ static int mmp_pcm_hw_params(struct snd_pcm_substream *substream,
 	int ret;
 	struct dma_slave_config slave_config;
 
+	printk ("Enter pcm hw params\n");
 	dma_params = snd_soc_dai_get_dma_data(rtd->cpu_dai, substream);
 	if (!dma_params)
 		return 0;
@@ -142,6 +143,7 @@ static int mmp_pcm_open(struct snd_pcm_substream *substream)
 	struct resource *r;
 	int ret;
 
+	printk ("Enter mmp pcm open\n");
 	r = platform_get_resource(pdev, IORESOURCE_DMA, substream->stream);
 	if (!r)
 		return -EBUSY;

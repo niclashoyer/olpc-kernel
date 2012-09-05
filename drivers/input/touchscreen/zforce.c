@@ -43,9 +43,9 @@
 
 #define DRIVER_NAME		"zforce"
 
-// report legacy non-multitouch events as well as MT events
-static bool legacy_mode;
-module_param(legacy_mode, bool, 0644);
+// if unset, send traditional events rather than multitouch
+static bool multitouch;
+module_param(multitouch, bool, 0644);
 
 // override the low power scanning frequency
 static int idlescanfreq;
@@ -55,14 +55,18 @@ module_param(idlescanfreq, int, 0644);
 static int fullscanfreq;
 module_param(fullscanfreq, int, 0644);
 
+// flip the axis orientation(s)
+static int flip_x = 1;
+module_param(flip_x, int, 0644);
+static int flip_y = 0;
+module_param(flip_y, int, 0644);
+
 // these are arbitrary -- we tell the firmware our dimensions
 #define MAX_WIDTH  1200
 #define MAX_HEIGHT  900
 
 #define MAX_TOUCHES 2
-// if the driver sends releases after new touches in the same
-// response, we may need more slots than touches (2x as many).
-#define NSLOTS (MAX_TOUCHES*2)
+#define NSLOTS MAX_TOUCHES
 
 #define ZF_FRAMESTART 0xee
 #define ZF_SUCCESS 0	// command return code
@@ -95,7 +99,7 @@ struct zforce_priv {
 	struct input_dev *input;
 
 	struct {
-		int id, x, y, pressure;
+		int active, x, y, pressure;
 	} slot[NSLOTS];
 
 	/* there's just one command and one response in play at a time. */
@@ -146,34 +150,10 @@ DEFINE_MUTEX(zforce_cmd_mutex);
 void
 slot_clear(struct zforce_priv *priv, int s)
 {
-	priv->slot[s].id =
+	priv->slot[s].active = 0;
 	priv->slot[s].x =
 	priv->slot[s].y =
 	priv->slot[s].pressure = -1;
-}
-
-static void
-slot_set(struct zforce_priv *priv, int slot)
-{
-	static int last_slot = -1;
-	if (slot != last_slot) {
-		input_mt_slot(priv->input, slot);
-		last_slot = slot;
-	}
-}
-
-int
-slot_find(struct zforce_priv *priv, int id, int state)
-{
-	int s;
-	for (s = 0; s < NSLOTS; s++) {
-		if (priv->slot[s].id == id) {
-			return s;
-		}
-	}
-	printk(KERN_WARNING "%s: no slot for touch! (state 0x%x)\n",
-		__func__, state);
-	return -1;
 }
 
 void
@@ -183,9 +163,31 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 
 	x = (ti->xhigh << 8) | ti->xlow;
 	y = (ti->yhigh << 8) | ti->ylow;
-	p = ti->pressure;
+
+	if (flip_x) x = MAX_WIDTH - x;
+	if (flip_y) y = MAX_HEIGHT - y;
+
+	// we don't get non-zero pressure values.  use area instead.
+	// p = ti->pressure;
+	p = ti->width * ti->height;
+
+	if (!multitouch) {
+		input_report_abs(priv->input, ABS_X, x);
+		input_report_abs(priv->input, ABS_Y, y);
+		input_report_key(priv->input, BTN_TOUCH, 1);
+		input_sync(priv->input);
+		return;
+	}
+
+	input_mt_slot(priv->input, s);
 
 	/* suppress redundant events */
+	if (!priv->slot[s].active ) {
+		int tid = input_mt_new_trkid(priv->input);
+		input_report_abs(priv->input, ABS_MT_TRACKING_ID, tid);
+		priv->slot[s].active = 1;
+	}
+
 	if (x != priv->slot[s].x) {
 		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
 		priv->slot[s].x = x;
@@ -198,25 +200,38 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 		input_report_abs(priv->input, ABS_MT_PRESSURE, p);
 		priv->slot[s].pressure = p;
 	}
+	input_mt_sync(priv->input);
 }
 
 
+void
+zforce_touch_done(struct zforce_priv *priv, int s)
+{
+	if (!multitouch) {
+		input_report_key(priv->input, BTN_TOUCH, 0);
+		input_sync(priv->input);
+		return;
+	}
+
+	input_mt_slot(priv->input, s);
+	input_report_abs(priv->input, ABS_MT_TRACKING_ID, -1);
+	input_mt_sync(priv->input);
+	slot_clear(priv, s);
+}
 
 void
 zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 {
 	int i;
 
-	/* could potentially get a full set of releases and a
-	 * full set of touches at once */
-	if (t->count > MAX_TOUCHES*2) {
+	if (t->count > MAX_TOUCHES) {
 		printk(KERN_WARNING "%s: too many touches: %d\n",
 			__func__, t->count);
 		return;
 	}
 
 	for (i = 0; i < t->count; i++) {
-		int touch_id, touch_state, s;
+		int touch_id, touch_state;
 		struct TouchInfo *ti = &t->touch[i];
 
 		touch_id = (ti->id_state >> 2);
@@ -225,45 +240,16 @@ zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 		switch(touch_state) {
 
 		case ZF_TOUCHSTATE_DOWN:
-			s = slot_find(priv, -1, touch_state);
-			if (s != -1) {
-				priv->slot[s].id = touch_id;
-				slot_set(priv, s);
-				input_event(priv->input, EV_ABS,
-					ABS_MT_TRACKING_ID, touch_id);
-				input_event(priv->input, EV_ABS,
-					ABS_MT_TOOL_TYPE, MT_TOOL_FINGER);
-				zforce_touch_motion(priv, ti, s);
-			}
-			break;
-
 		case ZF_TOUCHSTATE_MOVE:
-			s = slot_find(priv, touch_id, touch_state);
-			if (s != -1) {
-				slot_set(priv, s);
-				input_event(priv->input, EV_ABS,
-					ABS_MT_TRACKING_ID, touch_id);
-				input_event(priv->input, EV_ABS,
-					ABS_MT_TOOL_TYPE, MT_TOOL_FINGER);
-				zforce_touch_motion(priv, ti, s);
-			}
+			zforce_touch_motion(priv, ti, touch_id - 1);
 			break;
 
 		case ZF_TOUCHSTATE_UP:
-			s = slot_find(priv, touch_id, touch_state);
-			if (s != -1) {
-				slot_set(priv, s);
-				input_event(priv->input, EV_ABS,
-					ABS_MT_TRACKING_ID, -1);
-				input_sync(priv->input);
-				slot_clear(priv, s);
-			}
+			zforce_touch_done(priv, touch_id - 1);
 			break;
 		}
 	}
-
-	if (legacy_mode)
-		input_mt_report_pointer_emulation(priv->input, true);
+	// input_mt_sync(priv->input);
 
 	input_sync(priv->input);
 }
@@ -656,26 +642,29 @@ zforce_input_setup(struct zforce_priv *priv)
 
 	input->evbit[0] = BIT_MASK(EV_ABS);
 
-	input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
-	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
-	input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
-	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 8, 0, 0);
 
-	input_mt_init_slots(input, NSLOTS);
+	/* these seem like they should only be needed for legacy
+	 * mode, but we won't be recognized as a touchscreen (by
+	 * either udev or evdev) uless we have all three.
+	 */
+	input->evbit[0] |= BIT_MASK(EV_KEY);
+	input->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH);
+	input_set_abs_params(input, ABS_X, 0, priv->max_x, 0, 0);
+	input_set_abs_params(input, ABS_Y, 0, priv->max_y, 0, 0);
 
-
-	if (1 /* legacy_mode */) {
-		// this is unconditional, so the legacy_mode
-		// parameter can be a run-time control
-		input->evbit[0] |= BIT_MASK(EV_KEY);
-		input->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH);
-		input_set_abs_params(input, ABS_X, 0, priv->max_x, 0, 0);
-		input_set_abs_params(input, ABS_Y, 0, priv->max_y, 0, 0);
+	if (multitouch) {
+	    input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
+	    input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
+	    input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
+	    input_mt_init_slots(input, NSLOTS);
 	}
 
 	input->name = "zForce touchscreen";
 	input->id.bustype = BUS_I2C;
 	input->dev.parent = &priv->client->dev;
+
+	printk(KERN_INFO "%s: running in %stouch mode\n", __func__,
+		multitouch ? "multi":"single ");
 
 	ret = input_register_device(input);
 	if (ret) {

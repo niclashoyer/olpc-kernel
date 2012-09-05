@@ -209,6 +209,7 @@ void mfp_write(int mfp, unsigned long val)
 	mfpr_sync();
 	spin_unlock_irqrestore(&mfp_spin_lock, flags);
 }
+EXPORT_SYMBOL(mfp_write);
 
 
 void __init mfp_init_base(void __iomem *mfpr_base)
@@ -233,6 +234,7 @@ unsigned long mfp_setedge(int mfp, int edge)
 
 	return m;
 }
+EXPORT_SYMBOL(mfp_setedge);
 
 void __init mfp_init_addr(struct mfp_addr_map *map)
 {

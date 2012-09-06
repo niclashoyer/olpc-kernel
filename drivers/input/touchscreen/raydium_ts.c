@@ -231,7 +231,6 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 	printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, points);
 	if (!points) {
 		input_mt_sync(priv->input);
-		input_report_key(priv->input, BTN_TOUCH, 0);
 		input_sync(priv->input);
 		return 0;
 	}
@@ -259,11 +258,8 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
 		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
 		input_report_abs(priv->input, ABS_MT_PRESSURE, z);
-		input_report_abs(priv->input, ABS_MT_TRACKING_ID, i);
 		input_mt_sync(priv->input);
 	}
-
-	input_report_key(priv->input, BTN_TOUCH, points > 0);
 
 	if (priv->legacy_mode)
 		input_mt_report_pointer_emulation(priv->input, true);
@@ -447,6 +443,10 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	}
 
 	input->evbit[0] = BIT_MASK(EV_KEY) | BIT_MASK(EV_ABS);
+
+	/* We report the BTN_TOUCH key so that udev identifies us as a
+	 * touchscreen, but we don't report BTN_TOUCH presses anywhere as there
+	 * is no need. */
 	input->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH);
 
 	input_set_abs_params(input, ABS_X, 0, priv->max_x, 0, 0);
@@ -455,7 +455,6 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
 	input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
 	input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
-	input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, 8, 0, 0);
 
 	input->name = DRIVER_NAME;
 	input->id.bustype = BUS_I2C;

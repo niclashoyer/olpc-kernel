@@ -76,12 +76,12 @@ static void __iomem *therm_base;
 #define LORANGE 0
 #define HIRANGE 1
 
-int gray_hirange[] = {
+static int gray_hirange[] = {
      780,  805,  855,  830,  955,  930,  880,  905,
        0, 1130, 1080, 1105,  980, 1005, 1055, 1030,
 };
 
-int gray_lorange[] = {
+static int gray_lorange[] = {
     260, 285, 335, 310, 435, 410, 360, 385,
     0,	 610, 560, 585, 460, 485, 535, 510,
 };
@@ -95,48 +95,102 @@ static int gray_decode(int hi, int data)
 	return gray_lorange[data];
 }
 
-unsigned int
+static unsigned int
 mmp3_thermal_get_bits(int index, unsigned int bits)
 {
 	return readl(THERM_BASE(index * 4)) & bits;
 }
 
-void
+static void
 mmp3_thermal_set_bits(int index, unsigned int bits)
 {
 	__raw_writel(readl(THERM_BASE(index * 4)) | bits, THERM_BASE(index * 4));
 }
 
-void
+static void
 mmp3_thermal_clear_bits(int index, unsigned int bits)
 {
 	__raw_writel(readl(THERM_BASE(index * 4)) & ~bits, THERM_BASE(index * 4));
 }
 
+// return the median of an array of values.  this will both
+// reject outliers and, if there are only two values (likely),
+// choose the one in the majority.  note:  the array is sorted in
+// place.
+#define MEDIANCOUNT 5  // must be odd
+int medianfilter(int *vals)
+{
+	unsigned int i, j, t;
+
+#if 1
+	int svals[MEDIANCOUNT];
+	for (i = 0; i < 5; i++)
+	    svals[i] = vals[i];
+#endif
+
+	for (i = 0; i < MEDIANCOUNT - 1; i++) {
+		for (j = i + 1; j < MEDIANCOUNT; j++) {
+			if (vals[i] > vals[j]) {
+				t = vals[i];
+				vals[i] = vals[j];
+				vals[j] = t;
+			}
+		}
+	}
+#if 1
+	if (vals[MEDIANCOUNT-1] - vals[0] > 25) {
+		printk("mmp3_thermal: %3d %3d %3d %3d %3d\n",
+			svals[0],svals[1],svals[2],svals[3],svals[4]);
+	}
+#endif
+	return vals[MEDIANCOUNT / 2];
+}
+
+DEFINE_MUTEX(mmp3_thermal_sensor_mutex);
+
 static unsigned long read_temperature_sensor(int hirange, int index)
 {
 	int i;
-	unsigned long data;
+	unsigned int gray, data;
+
+	mutex_lock(&mmp3_thermal_sensor_mutex);
 
 	if (hirange)
 		mmp3_thermal_clear_bits(index, TEMP_LOWRANGE);
 	else
 		mmp3_thermal_set_bits(index, TEMP_LOWRANGE);
+
+	// delay between setting range and starting read
+	usleep_range(300, 1000);
+
 	mmp3_thermal_set_bits(index, TEMP_START);
 	for (i = 0; i < 1000; i++) {
 		if (mmp3_thermal_get_bits(index, TEMP_STATUS))
 			break;
-		udelay(1000);
+		usleep_range(300, 1000);
 	}
 	if (i == 1000)
 		printk(KERN_EMERG "timeout to get sensor %d temperature!\n",
 				index);
 
-	data = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
+	gray = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
 
-	data = gray_decode(hirange, data);
-	// return value is tenths, C
-	return data;
+	mutex_unlock(&mmp3_thermal_sensor_mutex);
+
+	data = gray_decode(hirange, gray);
+
+	return data;	// return value is tenths, C
+}
+
+
+static int read_filtered_temp(int range, int sensor)
+{
+	int i, tvals[MEDIANCOUNT];
+
+	for (i = 0; i < MEDIANCOUNT; i++)
+		tvals[i] = read_temperature_sensor(range, sensor);
+
+	return medianfilter(tvals);
 }
 
 static int th_sys_get_temp(struct thermal_zone_device *thermal,
@@ -146,14 +200,14 @@ static int th_sys_get_temp(struct thermal_zone_device *thermal,
 
 	// sensor 0 is dedicated to the watchdog, and therefore must
 	// remain in the high range at all times.
-	t1 = read_temperature_sensor(LORANGE, 1);
-	t2 = read_temperature_sensor(LORANGE, 2);
+	t1 = read_filtered_temp(LORANGE, 1);
+	t2 = read_filtered_temp(LORANGE, 2);
 
 	t = max(t1,t2);
 	if (t > 600) {
-		t0 = read_temperature_sensor(HIRANGE, 0);
-		t1 = read_temperature_sensor(HIRANGE, 1);
-		t2 = read_temperature_sensor(HIRANGE, 2);
+		t0 = read_filtered_temp(HIRANGE, 0);
+		t1 = read_filtered_temp(HIRANGE, 1);
+		t2 = read_filtered_temp(HIRANGE, 2);
 
 		t = max(t0,t1);
 		t = max(t,t2);
@@ -237,6 +291,7 @@ mmp3_thermal_modify_watchdog(void)
 	// watchdog will always be in the high range
 	mmp3_thermal_clear_bits(0, TEMP_LOWRANGE|(0xf << TEMP_WDOG_SHIFT));
 	mmp3_thermal_set_bits(0, WDOG_TEMP_LIMIT << TEMP_WDOG_SHIFT);
+	mmp3_thermal_set_bits(0, TEMP_AUTO_READ);
 	mmp3_thermal_set_bits(0, TEMP_EN_WDOG);
 }
 
@@ -286,9 +341,8 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 	}
 
 	for (i = 0; i < 3; i++) {
-		mmp3_thermal_clear_bits(i,
-			TEMP_EN_WDOG|TEMP_EN_OVER_INT|TEMP_EN_TEMP_INT);
-		mmp3_thermal_set_bits(i, TEMP_AUTO_READ);
+		mmp3_thermal_clear_bits(i, TEMP_AUTO_READ|TEMP_EN_WDOG|
+			TEMP_EN_OVER_INT|TEMP_EN_TEMP_INT);
 	}
 
 	mmp3_thermal_modify_watchdog();

@@ -1458,14 +1458,16 @@ static int siv120d_probe(struct i2c_client *client,
 	info->frame_rate = &siv120d_frame_rates[0];
 	info->wsize = &siv120d_win_sizes[0];
 
-	/* Make sure it's an siv120d */
-	ret = siv120d_detect(sd);
-	if (ret) {
-		v4l_dbg(1, debug, client,
-			"chip found @ 0x%x (%s) is not an siv120d chip.\n",
-			client->addr << 1, client->adapter->name);
-		kfree(info);
-		return ret;
+	if (!client->dev.of_node) {
+		/* If we weren't probed from the DT, make sure it's an siv120d */
+		ret = siv120d_detect(sd);
+		if (ret) {
+			v4l_dbg(1, debug, client,
+				"chip found @ 0x%x (%s) is not a siv120d.\n",
+				client->addr << 1, client->adapter->name);
+			kfree(info);
+			return ret;
+		}
 	}
 	v4l_info(client, "chip found @ 0x%02x (%s)\n",
 			client->addr << 1, client->adapter->name);
@@ -1488,10 +1490,17 @@ static const struct i2c_device_id siv120d_id[] = {
 };
 MODULE_DEVICE_TABLE(i2c, siv120d_id);
 
+static const struct of_device_id siv120d_dt_ids[] = {
+	{ .compatible = "seti,siv120d", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, siv120d_dt_ids);
+
 static struct i2c_driver siv120d_driver = {
 	.driver = {
 		.owner	= THIS_MODULE,
 		.name	= "siv120d",
+		.of_match_table = siv120d_dt_ids,
 	},
 	.probe		= siv120d_probe,
 	.remove		= siv120d_remove,

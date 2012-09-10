@@ -16,7 +16,6 @@
  *
  */
 
-// #define TOUCHDATA_TEST 1
 
 #include <linux/module.h>
 #include <linux/kernel.h>
@@ -1318,144 +1317,6 @@ static struct file_operations zforce_debugfs_settings_fops = {
 	.release	= single_release,
 };
 
-#ifdef TOUCHDATA_TEST
-
-// crude test harness to generate touch responses w/o hardware
-
-#define setxy(i, x, y, is, p) \
-		{ tr->touch[i].xlow = (x) & 0xff; \
-		tr->touch[i].xhigh = (x) >> 8; \
-		tr->touch[i].ylow = (y) & 0xff; \
-		tr->touch[i].yhigh = (y) >> 8; \
-		tr->touch[i].id_state = (is); \
-		tr->touch[i].pressure = (p); \
-		}
-
-static ssize_t
-zforce_debugfs_touchdata_write(struct file *f,
-		const char __user *user_buf, size_t count, loff_t *ppos)
-{
-	struct zforce_priv *priv = f->private_data;
-	struct TouchResponse *tr;
-	char tbuf[256];
-	char buf[10];
-	int s;
-
-
-	//  "echo 2 > touchdata" to run a specific test
-	count = simple_write_to_buffer(buf, sizeof(buf), ppos, user_buf, count);
-	if (count < 1)
-		return -EINVAL;
-
-	tr = (struct TouchResponse *)tbuf;
-
-	switch(buf[0]) {
-	case '1':
-		for (s = 0; s < NSLOTS; s++)
-			slot_clear(priv, s);
-		tr->count = 1;
-		setxy(0, 3*MAX_WIDTH/4, 3*MAX_HEIGHT/4,
-			ZF_TOUCHSTATE_DOWN | 1, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: put 1 at 3/4 3/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 1;
-		setxy(0, 1*MAX_WIDTH/4, 3*MAX_HEIGHT/4,
-			ZF_TOUCHSTATE_DOWN | 2, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: put 2 at 1/4 3/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 2;
-		setxy(0, 0, 0, ZF_TOUCHSTATE_UP | 1, 0);
-		setxy(1, 1*MAX_WIDTH/4, 1*MAX_HEIGHT/4,
-			ZF_TOUCHSTATE_DOWN | 3, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: raised 1\n", __func__);
-		printk("%s: put 3 at 1/4 1/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 1;
-		setxy(0, 1*MAX_WIDTH/2, 1*MAX_HEIGHT/2,
-			ZF_TOUCHSTATE_MOVE | 2, 0x80);
-		    zforce_touchdata(priv, tr);
-		printk("%s: moved 2 at 1/2 1/2 \n", __func__);
-		msleep(1000);
-
-		tr->count = 2;
-		setxy(0, 0, 0, ZF_TOUCHSTATE_UP | 2, 0);
-		setxy(1, 0, 0, ZF_TOUCHSTATE_UP | 3, 0);
-		zforce_touchdata(priv, tr);
-		printk("%s: raised 2 and 3\n", __func__);
-		break;
-
-
-	case '2':
-		for (s = 0; s < NSLOTS; s++)
-			slot_clear(priv, s);
-		tr->count = 1;
-		setxy(0, 3*MAX_WIDTH/4, 3*MAX_HEIGHT/4,
-		     ZF_TOUCHSTATE_DOWN | 1, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: put 1 at 3/4 3/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 1;
-		setxy(0, 1*MAX_WIDTH/4, 1*MAX_HEIGHT/4,
-		    ZF_TOUCHSTATE_MOVE | 1, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: move 1 to 1/4 1/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 1;
-		setxy(0, 0, 0, ZF_TOUCHSTATE_UP | 1, 0);
-		zforce_touchdata(priv, tr);
-		printk("%s: raised 1\n", __func__);
-		break;
-
-	case '3':
-		for (s = 0; s < NSLOTS; s++)
-			slot_clear(priv, s);
-		tr->count = 2;
-		setxy(0, 3*MAX_WIDTH/4, 3*MAX_HEIGHT/4,
-		     ZF_TOUCHSTATE_DOWN | 1, 0x80);
-		setxy(1, 1*MAX_WIDTH/4, 1*MAX_HEIGHT/4,
-		     ZF_TOUCHSTATE_DOWN | 2, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: put 1 at 3/4 3/4\n", __func__);
-		printk("%s: put 2 to 1/4 1/4\n", __func__);
-		msleep(1000);
-
-		tr->count = 4;
-		setxy(2, 0, 0, ZF_TOUCHSTATE_UP | 1, 0);
-		setxy(3, 0, 0, ZF_TOUCHSTATE_UP | 2, 0);
-		setxy(0, 1*MAX_WIDTH/4, 3*MAX_HEIGHT/4,
-		     ZF_TOUCHSTATE_DOWN | 3, 0x80);
-		setxy(1, 3*MAX_WIDTH/4, 1*MAX_HEIGHT/4,
-		     ZF_TOUCHSTATE_DOWN | 4, 0x80);
-		zforce_touchdata(priv, tr);
-		printk("%s: raised 1 2, put 3 4 \n", __func__);
-		msleep(1000);
-
-		tr->count = 2;
-		setxy(0, 0, 0, ZF_TOUCHSTATE_UP | 3, 0);
-		setxy(1, 0, 0, ZF_TOUCHSTATE_UP | 4, 0);
-		zforce_touchdata(priv, tr);
-		printk("%s: raised 3 4 \n", __func__);
-		break;
-	}
-
-	return count;
-}
-
-static struct file_operations zforce_debugfs_touchdata_fops = {
-	.owner		= THIS_MODULE,
-	.open		= zforce_debugfs_null_open,
-	.write		= zforce_debugfs_touchdata_write,
-};
-#endif
-
 struct zforce_debugfs {
 
 	struct dentry *zforce_debugfs_dir;
@@ -1498,12 +1359,6 @@ setup_debugfs(struct zforce_priv *priv)
 	debugfs_create_file("settings", 0444,
 			priv->debugfs->zforce_debugfs_dir, priv,
 			&zforce_debugfs_settings_fops);
-
-#ifdef TOUCHDATA_TEST
-	debugfs_create_file("touchdata", 0200,
-			priv->debugfs->zforce_debugfs_dir, priv,
-			&zforce_debugfs_touchdata_fops);
-#endif
 }
 
 static void

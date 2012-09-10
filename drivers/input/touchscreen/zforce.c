@@ -61,6 +61,10 @@ module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
 
+// debug level
+static int debug;
+module_param(debug, int, 0644);
+
 // these are arbitrary -- we tell the firmware our dimensions
 #define MAX_WIDTH  1200
 #define MAX_HEIGHT  900
@@ -172,12 +176,17 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 	p = ti->width * ti->height;
 
 	if (!multitouch) {
+		if (debug)
+			printk("zforce: legacy x %d y %d\n", x, y);
 		input_report_abs(priv->input, ABS_X, x);
 		input_report_abs(priv->input, ABS_Y, y);
 		input_report_key(priv->input, BTN_TOUCH, 1);
 		input_sync(priv->input);
 		return;
 	}
+
+	if (debug)
+		printk("zforce: mt x %d y %d p %d s %d\n", x, y, p, s);
 
 	input_mt_slot(priv->input, s);
 
@@ -186,6 +195,8 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 		int tid = input_mt_new_trkid(priv->input);
 		input_report_abs(priv->input, ABS_MT_TRACKING_ID, tid);
 		priv->slot[s].active = 1;
+		if (debug)
+			printk("zforce: new tid %d s %d\n", tid, s);
 	}
 
 	if (x != priv->slot[s].x) {
@@ -208,10 +219,15 @@ void
 zforce_touch_done(struct zforce_priv *priv, int s)
 {
 	if (!multitouch) {
+		if (debug)
+			printk("zforce: legacy up\n");
 		input_report_key(priv->input, BTN_TOUCH, 0);
 		input_sync(priv->input);
 		return;
 	}
+
+	if (debug)
+		printk("zforce: s %d up\n", s);
 
 	input_mt_slot(priv->input, s);
 	input_report_abs(priv->input, ABS_MT_TRACKING_ID, -1);
@@ -307,6 +323,9 @@ zforce_process(struct zforce_priv *priv)
 
 	priv->cmd_reply_id = priv->rcv_frame.payload.id;
 
+	if (debug > 1)
+		printk("zforce: reply id 0x%x\n", priv->cmd_reply_id);
+
 	switch(priv->cmd_reply_id) {
 
 	// shouldn't happen -- we reset w/o interrupts enabled
@@ -396,7 +415,6 @@ zforce_i2c_irq_work_queue_func(struct work_struct *work)
 		}
 
 		if (kthread_should_stop()) {
-			printk(KERN_DEBUG "%s: stop\n", __func__);
 			break;
 		}
 	}
@@ -569,9 +587,9 @@ zforce_command(struct zforce_priv *priv, unsigned char cmd,
 	priv->caller_buf = rdata;
 	priv->caller_len = (rlen >= 0) ? rlen : 0;
 
-#ifdef DEBUG
-	printk(KERN_DEBUG "%s: command 0x%x, write %d, read %d\n", __func__, cmd, len, rlen);
-#endif
+	if (debug > 1)
+		printk("zforce: command 0x%x, write %d, read %d\n", cmd, len, rlen);
+
 	ret = zforce_write(priv->client, (char *)&priv->cmd_frame, (int)sizeof(struct zf_frame));
 	if (ret < 0) {
 		mutex_unlock(&zforce_cmd_mutex);
@@ -663,7 +681,7 @@ zforce_input_setup(struct zforce_priv *priv)
 	input->id.bustype = BUS_I2C;
 	input->dev.parent = &priv->client->dev;
 
-	printk(KERN_INFO "%s: running in %stouch mode\n", __func__,
+	printk(KERN_INFO "zforce: running in %stouch mode\n",
 		multitouch ? "multi":"single ");
 
 	ret = input_register_device(input);
@@ -753,7 +771,7 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out;
 	}
 
-	printk("%s: found zForce firmware %d.%d.%d.%d\n", __func__,
+	printk("zforce: found zForce firmware %d.%d.%d.%d\n",
 		priv->settings.major, priv->settings.minor,
 		priv->settings.build, priv->settings.revision);
 
@@ -799,7 +817,6 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out;
 	}
 
-	printk(KERN_DEBUG "%s: complete\n", __func__);
 	return 0;
 
     out:
@@ -840,7 +857,6 @@ zforce_i2c_remove(struct i2c_client *client)
 	input_unregister_device(priv->input);
 	zforce_gpio_free(priv);
 
-	printk(KERN_DEBUG "%s\n", __func__);
 	return 0;
 }
 
@@ -1527,7 +1543,6 @@ zforce_suspend(struct device *dev)
 	}
 
 	disable_irq(priv->dr_irq);
-	printk(KERN_DEBUG "%s: disable i2c irq\n", __func__);
 
 	return 0;
 }

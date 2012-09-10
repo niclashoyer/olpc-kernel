@@ -47,14 +47,6 @@
 struct olpc_platform_t olpc_platform_info;
 EXPORT_SYMBOL_GPL(olpc_platform_info);
 
-int ttyS2 = 0;
-static int __init ttyS2_setup(char *__unused)
-{
-	ttyS2 = 1;
-	return 1;
-}
-__setup("ttyS2", ttyS2_setup);
-
 int ttyS3 = 0;
 static int __init ttyS3_setup(char *__unused)
 {
@@ -710,8 +702,7 @@ static void __init olpc_xo_1_75_init(void)
 	 * an unpopulated (and difficult to install) ribbon cable connector.
 	 *  mmp2_add_uart(1);  // ttyS0: on the 20-pin jtag/debug connector
 	 */
-	if (ttyS2)
-	    mmp2_add_uart(3);  // ttyS2: normal console/debug
+	mmp2_add_uart(3);  // ttyS2: normal console/debug
 	/*
 	 * configure ttyS3, it might be useful under linux.  this is
 	 * okay even if cforth is asked to keep control of the port,

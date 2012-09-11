@@ -104,7 +104,7 @@ static void mmp3_audio_island_on(void)
 	udelay(10);
 	__raw_writel(0x700, clock_reg);		/* Disable isolation */
 
-	__raw_writel(0x604, clock_reg);		/* Start redundancy repair */
+	__raw_writel(0x704, clock_reg);		/* Start redundancy repair */
 	do {
 	} while (__raw_readl(clock_reg) & 4);	/* and wait until done */
 

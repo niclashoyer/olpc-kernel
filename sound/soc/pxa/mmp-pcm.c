@@ -24,11 +24,14 @@
 #include <sound/soc.h>
 #include <mach/sram.h>
 #include <sound/dmaengine_pcm.h>
+#include <linux/of.h>
 
 struct mmp_dma_data {
 	int ssp_id;
 	struct resource *dma_res;
 	struct mmp_tdma_data tdma_data;
+	struct device_node *of_node;
+	int chan_id;
 };
 
 #define MMP_PCM_INFO (SNDRV_PCM_INFO_MMAP |	\
@@ -74,7 +77,6 @@ static int mmp_pcm_hw_params(struct snd_pcm_substream *substream,
 	int ret;
 	struct dma_slave_config slave_config;
 
-	printk ("Enter pcm hw params\n");
 	dma_params = snd_soc_dai_get_dma_data(rtd->cpu_dai, substream);
 	if (!dma_params)
 		return 0;
@@ -119,63 +121,80 @@ static int mmp_pcm_hw_params(struct snd_pcm_substream *substream,
 static bool filter(struct dma_chan *chan, void *param)
 {
 	struct mmp_dma_data *dma_data = param;
+	struct device *dev = chan->device->dev;
 	bool found = false;
-	char *devname;
 
-	devname = kasprintf(GFP_KERNEL, "%s.%d", dma_data->dma_res->name,
-		dma_data->ssp_id);
-	if ((strcmp(dev_name(chan->device->dev), devname) == 0) &&
-		(chan->chan_id == dma_data->dma_res->start)) {
-		chan->private = &dma_data->tdma_data;
-		found = true;
+	if (dma_data->dma_res) {
+		char *devname;
+		devname = kasprintf(GFP_KERNEL, "%s.%d", dma_data->dma_res->name,
+				    dma_data->ssp_id);
+		if ((strcmp(dev_name(dev), devname) == 0) &&
+		    (chan->chan_id == dma_data->dma_res->start)) {
+			found = true;
+		}
+		kfree(devname);
+	} else {
+		if ((dma_data->of_node == dev->of_node) &&
+		    (chan->chan_id == dma_data->chan_id)){
+			found = true;
+		}
 	}
+	if (found)
+		chan->private = &dma_data->tdma_data;
 
-	kfree(devname);
 	return found;
 }
 
 static int mmp_pcm_open(struct snd_pcm_substream *substream)
 {
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
-	struct platform_device *pdev = to_platform_device(rtd->platform->dev);
-	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
 	struct mmp_dma_data *dma_data;
+	struct platform_device *pdev = to_platform_device(rtd->platform->dev);
+#ifdef USE_PDATA
+	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
 	struct resource *r;
-	int ret;
+#endif
+	int ret = 0;
 
 	printk ("Enter mmp pcm open\n");
-	r = platform_get_resource(pdev, IORESOURCE_DMA, substream->stream);
-	if (!r)
-		return -EBUSY;
-
 	snd_soc_set_runtime_hwparams(substream,
 				&mmp_pcm_hardware[substream->stream]);
+
 	dma_data = devm_kzalloc(&pdev->dev,
 			sizeof(struct mmp_dma_data), GFP_KERNEL);
 	if (dma_data == NULL)
 		return -ENOMEM;
-
-	dma_data->dma_res = r;
-	dma_data->ssp_id = cpu_dai->id;
-
-	ret = snd_dmaengine_pcm_open(substream, filter, dma_data);
-	if (ret) {
-		devm_kfree(&pdev->dev, dma_data);
-		return ret;
+ 
+#ifdef USE_PDATA
+	r = platform_get_resource(pdev, IORESOURCE_DMA, substream->stream);
+	if (!r) {
+		ret = -EBUSY;
+		goto out;
 	}
 
+	dma_data->ssp_id = cpu_dai->id;
+	dma_data->dma_res = r;
+#else
+	dma_data->of_node = platform_get_drvdata(pdev);
+	/* In mmp_tdma, channel 0 is playback, channel 1 is capture, */
+	/* (coincidentally?) the same numbering as the SNDRV_PCM_STREAM_.. enum */
+	dma_data->chan_id = substream->stream == SNDRV_PCM_STREAM_PLAYBACK ? 0 : 1;
+#endif
+	ret = snd_dmaengine_pcm_open(substream, filter, dma_data);
+	if (ret)
+		goto out;
+
 	snd_dmaengine_pcm_set_data(substream, dma_data);
-	return 0;
+
+out:
+	if (ret)
+		devm_kfree(&pdev->dev, dma_data);
+	return ret;
 }
 
 static int mmp_pcm_close(struct snd_pcm_substream *substream)
 {
-	struct mmp_dma_data *dma_data = snd_dmaengine_pcm_get_data(substream);
-	struct snd_soc_pcm_runtime *rtd = substream->private_data;
-	struct platform_device *pdev = to_platform_device(rtd->platform->dev);
-
 	snd_dmaengine_pcm_close(substream);
-	devm_kfree(&pdev->dev, dma_data);
 	return 0;
 }
 
@@ -282,17 +301,45 @@ struct snd_soc_platform_driver mmp_soc_platform = {
 static __devinit int mmp_pcm_probe(struct platform_device *pdev)
 {
 	struct mmp_audio_platdata *pdata = pdev->dev.platform_data;
+	struct device_node *np = pdev->dev.of_node;
+	int pbbuf, pbper, capbuf, capper;
 
-	if (pdata) {
-		mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].buffer_bytes_max =
-						pdata->buffer_max_playback;
-		mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].period_bytes_max =
-						pdata->period_max_playback;
-		mmp_pcm_hardware[SNDRV_PCM_STREAM_CAPTURE].buffer_bytes_max =
-						pdata->buffer_max_capture;
-		mmp_pcm_hardware[SNDRV_PCM_STREAM_CAPTURE].period_bytes_max =
-						pdata->period_max_capture;
-	}
+	pr_err("mmp_pcm_probe\n");
+	pbbuf = 4096;
+	pbper = 2048;
+	capbuf = 4096;
+	capper = 2048;
+	if (np) {
+		int proplen = 0;
+		const __be32 *propval;
+		struct device_node *of_node;
+
+		of_node = of_parse_phandle(np, "adma-node", 0);
+		if (!of_node) {
+			printk(KERN_ERR "%s: missing adma-node property\n", __func__);
+			return -ENODEV;
+		}
+		platform_set_drvdata(pdev, of_node);
+		of_node_put(of_node);
+
+		propval = of_get_property(np, "marvell,buffer-sizes", &proplen);
+		if ((!!propval) && (proplen == 4 * sizeof(__be32))) {
+			pbbuf = be32_to_cpup(propval++);
+			pbper = be32_to_cpup(propval++);
+			capbuf = be32_to_cpup(propval++);
+			capper = be32_to_cpup(propval++);
+		}
+	} else if (pdata) {
+		pbbuf = pdata->buffer_max_playback;
+		pbper = pdata->period_max_playback;
+		capbuf = pdata->buffer_max_capture;
+		capper = pdata->period_max_capture;
+        }
+	mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].buffer_bytes_max = pbbuf;
+	mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].period_bytes_max = pbper;
+	mmp_pcm_hardware[SNDRV_PCM_STREAM_CAPTURE].buffer_bytes_max = capbuf;
+	mmp_pcm_hardware[SNDRV_PCM_STREAM_CAPTURE].period_bytes_max = capper;
+
 	return snd_soc_register_platform(&pdev->dev, &mmp_soc_platform);
 }
 
@@ -302,10 +349,17 @@ static int __devexit mmp_pcm_remove(struct platform_device *pdev)
 	return 0;
 }
 
+static const struct of_device_id mmp_pcm_dt_ids[] = {
+	{ .compatible = "marvell,mmp-pcm-audio", },
+	{ },
+};
+MODULE_DEVICE_TABLE(of, mmp_pcm_ids);
+
 static struct platform_driver mmp_pcm_driver = {
 	.driver = {
 		.name = "mmp-pcm-audio",
 		.owner = THIS_MODULE,
+                .of_match_table = mmp_pcm_dt_ids,
 	},
 
 	.probe = mmp_pcm_probe,

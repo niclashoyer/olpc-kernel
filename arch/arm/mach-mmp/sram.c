@@ -21,6 +21,7 @@
 #include <linux/err.h>
 #include <linux/slab.h>
 #include <linux/genalloc.h>
+#include <linux/of.h>
 
 #include <mach/sram.h>
 
@@ -61,16 +62,45 @@ struct gen_pool *sram_get_gpool(char *pool_name)
 }
 EXPORT_SYMBOL(sram_get_gpool);
 
+static const struct of_device_id sram_dt_ids[] = {
+	{ .compatible = "marvell,mmp-asram", .data = "asram", },
+	{ .compatible = "marvell,mmp-isram", .data = "isram", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, sram_dt_ids);
+
 static int __devinit sram_probe(struct platform_device *pdev)
 {
-	struct sram_platdata *pdata = pdev->dev.platform_data;
 	struct sram_bank_info *info;
 	struct resource *res;
+	struct device_node *np = pdev->dev.of_node;
+        char *pool_name;
+	int granularity;
 	int ret = 0;
 
-	if (!pdata && !pdata->pool_name)
-		return -ENODEV;
+        if (np) {
+		const struct  of_device_id *match;
+		const __be32* propval;
+		int proplen;
 
+		match = of_match_node(sram_dt_ids, np);
+		pool_name = match->data;
+		propval = of_get_property(np, "granularity", &proplen);
+		if (!!propval && proplen == sizeof(__be32))
+			granularity = be32_to_cpup(propval);
+		else
+			granularity = 512;
+
+	} else {
+		struct sram_platdata *pdata = pdev->dev.platform_data;
+
+		if (!pdata && !pdata->pool_name) {
+			return -ENODEV;
+		} else {
+			pool_name = pdata->pool_name;
+			granularity = pdata->granularity;
+		}
+	}
 	info = kzalloc(sizeof(*info), GFP_KERNEL);
 	if (!info)
 		return -ENOMEM;
@@ -88,8 +118,8 @@ static int __devinit sram_probe(struct platform_device *pdev)
 	info->sram_phys   = (phys_addr_t)res->start;
 	info->sram_size   = resource_size(res);
 	info->sram_virt   = ioremap(info->sram_phys, info->sram_size);
-	info->pool_name	  = kstrdup(pdata->pool_name, GFP_KERNEL);
-	info->granularity = pdata->granularity;
+	info->pool_name	  = kstrdup(pool_name, GFP_KERNEL);
+	info->granularity = granularity;
 
 	info->gpool = gen_pool_create(ilog2(info->granularity), -1);
 	if (!info->gpool) {
@@ -155,6 +185,7 @@ static struct platform_driver sram_driver = {
 	.remove		= sram_remove,
 	.driver		= {
 		.name	= "mmp-sram",
+                .of_match_table = sram_dt_ids,
 	},
 	.id_table	= sram_id_table,
 };

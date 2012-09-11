@@ -34,6 +34,15 @@
 #define SSPA_RXFIFO_NOFS	(0x1c)
 #define SSPA_RXFIFO_SIZE	(0x20)
 
+#define SSPA_AUD_CTRL0		(0x34)
+#define SSPA_AUD_CTL		(0x34)
+
+#define SSPA_AUD_CTRL1		(0x38)
+#define SSPA_AUD_PLL_CTL0	(0x38)
+
+#define SSPA_AUD_CTRL2		(0x3c)
+#define SSPA_AUD_PLL_CTL1	(0x3c)
+
 #define SSPA_TXD		(0x80)
 #define SSPA_TXID		(0x84)
 #define SSPA_TXCTL		(0x88)

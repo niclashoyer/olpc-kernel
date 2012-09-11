@@ -152,8 +152,7 @@ static void mmp_tdma_enable_chan(struct mmp_tdma_chan *tdmac)
 
 static void mmp_tdma_disable_chan(struct mmp_tdma_chan *tdmac)
 {
-	writel(readl(tdmac->reg_base + TDCR) & ~TDCR_CHANEN,
-					tdmac->reg_base + TDCR);
+	writel(readl(tdmac->reg_base + TDCR) & ~TDCR_CHANEN, tdmac->reg_base + TDCR);
 	tdmac->status = DMA_SUCCESS;
 }
 
@@ -175,7 +174,7 @@ static int mmp_tdma_config_chan(struct mmp_tdma_chan *tdmac)
 {
 	struct mmp_tdma_data *tdma_data = tdmac->chan.private;
 	unsigned int tdcr;
-	printk ("Enter mmp tdma config chan\n");
+
 	mmp_tdma_disable_chan(tdmac);
 
 	if (tdmac->dir == DMA_MEM_TO_DEV)
@@ -266,8 +265,12 @@ static irqreturn_t mmp_tdma_chan_handler(int irq, void *dev_id)
 	struct mmp_tdma_chan *tdmac = dev_id;
 
 	if (mmp_tdma_clear_chan_irq(tdmac)) {
-		tdmac->pos = (tdmac->pos + tdmac->period_len) % tdmac->buf_len;
-		tasklet_schedule(&tdmac->tasklet);
+		if (tdmac->buf_len == 0) {
+			pr_err("%s: IRQ with buf_len == 0\n", __func__);
+		} else {
+			tdmac->pos = (tdmac->pos + tdmac->period_len) % tdmac->buf_len;
+			tasklet_schedule(&tdmac->tasklet);
+		}
 		return IRQ_HANDLED;
 	} else
 		return IRQ_NONE;
@@ -278,7 +281,7 @@ static irqreturn_t mmp_tdma_int_handler(int irq, void *dev_id)
 	struct mmp_tdma_device *tdev = dev_id;
 	int i, ret;
 	int irq_num = 0;
-	printk ("Enter mmp tdma int handler\n");
+
 	for (i = 0; i < TDMA_CHANNEL_NUM; i++) {
 		struct mmp_tdma_chan *tdmac = tdev->tdmac[i];
 
@@ -330,8 +333,6 @@ static int mmp_tdma_alloc_chan_resources(struct dma_chan *chan)
 	struct mmp_tdma_chan *tdmac = to_mmp_tdma_chan(chan);
 	int ret;
 
-	dev_dbg(tdmac->dev, "%s: enter\n", __func__);
-
 	dma_async_tx_descriptor_init(&tdmac->desc, chan);
 	tdmac->desc.tx_submit = mmp_tdma_tx_submit;
 
@@ -353,11 +354,11 @@ static void mmp_tdma_free_chan_resources(struct dma_chan *chan)
 {
 	struct mmp_tdma_chan *tdmac = to_mmp_tdma_chan(chan);
 
-	dev_dbg(tdmac->dev, "%s: enter\n", __func__);
+	mmp_tdma_disable_chan(tdmac);
 
 	if (tdmac->irq)
 		devm_free_irq(tdmac->dev, tdmac->irq, tdmac);
-	mmp_tdma_disable_chan(tdmac);
+
 	mmp_tdma_free_descriptor(tdmac);
 	return;
 }
@@ -381,8 +382,6 @@ static int mmp_tdma_alloc_descriptor(struct mmp_tdma_chan *tdmac)
 {
 	struct gen_pool *gpool;
 	int size = tdmac->desc_num * sizeof(struct mmp_tdma_desc);
-
-	dev_dbg(tdmac->dev, "%s: enter\n", __func__);
 
 	gpool = sram_get_gpool("asram");
 	if (!gpool)
@@ -408,7 +407,6 @@ static struct dma_async_tx_descriptor *mmp_tdma_prep_dma_cyclic(
 	int i = 0, buf = 0;
 	int ret;
 
-	printk ("Enter mmp tdma prep\n");
 	if (tdmac->status != DMA_SUCCESS)
 		return NULL;
 
@@ -533,8 +531,14 @@ static int __devinit mmp_tdma_chan_init(struct mmp_tdma_device *tdev,
 		dev_err(tdev->dev, "no free memory for DMA channels!\n");
 		return -ENOMEM;
 	}
+#ifdef NOTDEF
 	if (irq)
 		tdmac->irq = irq + idx;
+#else
+// XXX We need to fix ADMA IRQs!
+	if (irq)
+		tdmac->irq = irq;
+#endif
 	tdmac->dev	   = tdev->dev;
 	tdmac->chan.device = &tdev->device;
 	tdmac->idx	   = idx;
@@ -553,13 +557,26 @@ static int __devinit mmp_tdma_chan_init(struct mmp_tdma_device *tdev,
 
 static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 {
-	const struct platform_device_id *id = platform_get_device_id(pdev);
-	enum mmp_tdma_type type = id->driver_data;
+	const struct platform_device_id *id;
+	enum mmp_tdma_type type;
 	struct mmp_tdma_device *tdev;
 	struct resource *iores;
 	int i, ret;
 	int irq = 0;
 	int chan_num = TDMA_CHANNEL_NUM;
+	struct device_node *np;
+
+	np = pdev->dev.of_node;
+	if (np) {
+		/* XXX Need to be more sophisticated about this */
+		type = MMP_AUD_TDMA;
+		pdev->dev.coherent_dma_mask = DMA_BIT_MASK(64);
+		irq = 48;  /* Until we fix ADMA IRQs */
+		pr_err("XXX mmp_tdma.c: Fix ADMA interrupts!!!\n");
+	} else {
+		id = platform_get_device_id(pdev);
+		type = id->driver_data;
+	}
 
 	/* always have couple channels */
 	tdev = devm_kzalloc(&pdev->dev, sizeof(*tdev), GFP_KERNEL);
@@ -567,14 +584,17 @@ static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	tdev->dev = &pdev->dev;
-	iores = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
-	if (!iores)
-		return -EINVAL;
 
-	if (resource_size(iores) != chan_num)
-		tdev->irq = iores->start;
-	else
-		irq = iores->start;
+	if (!irq) {
+		iores = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+		if (!iores)
+			return -EINVAL;
+
+		if (resource_size(iores) != chan_num)
+			tdev->irq = iores->start;
+		else
+			irq = iores->start;
+	}
 
 	iores = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (!iores)
@@ -634,10 +654,17 @@ static const struct platform_device_id mmp_tdma_id_table[] = {
 	{ },
 };
 
+static const struct of_device_id mmp_tdma_dt_ids[] = {
+	{ .compatible = "marvell,mmp-audio-dma", },
+	{ },
+};
+MODULE_DEVICE_TABLE(of, mmp_tdma_dt_ids);
+
 static struct platform_driver mmp_tdma_driver = {
 	.driver		= {
 		.name	= "mmp-tdma",
 		.owner  = THIS_MODULE,
+                .of_match_table = mmp_tdma_dt_ids,
 	},
 	.id_table	= mmp_tdma_id_table,
 	.probe		= mmp_tdma_probe,

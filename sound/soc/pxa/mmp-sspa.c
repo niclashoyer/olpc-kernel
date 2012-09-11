@@ -22,6 +22,7 @@
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/platform_device.h>
+#include <linux/pm_runtime.h>
 #include <linux/delay.h>
 #include <linux/clk.h>
 #include <linux/slab.h>
@@ -49,13 +50,10 @@ struct sspa_priv {
 	int dai_fmt;
 	int running_cnt;
 };
-#ifdef MMP_CLOCK
-static struct clk *audio_clk;
-static struct clk *sysclk;
-#endif
 
 #define MMP_VCXO_VAL	26000000
 
+/* XXX This needs to be in sspa_priv because there are two SSPAs */
 static unsigned long aclk_rate = AUDIO_CLOCK_RATE_PRE_INIT;
 
 /* audio pll -> audio clk */
@@ -101,12 +99,17 @@ static struct apll_set ap_set[] = {
 
 static void mmp_sspa_write_reg(struct ssp_device *sspa, u32 reg, u32 val)
 {
+	printk ("SSPA: %08x -> %02x\n", val, reg);
+
 	__raw_writel(val, sspa->mmio_base + reg);
 }
 
 static u32 mmp_sspa_read_reg(struct ssp_device *sspa, u32 reg)
 {
-	return __raw_readl(sspa->mmio_base + reg);
+	u32 ret;
+	ret =  __raw_readl(sspa->mmio_base + reg);
+	return ret;
+
 }
 
 static void mmp_sspa_tx_enable(struct ssp_device *sspa)
@@ -116,6 +119,9 @@ static void mmp_sspa_tx_enable(struct ssp_device *sspa)
 	sspa_sp = mmp_sspa_read_reg(sspa, SSPA_TXSP);
 	sspa_sp |= SSPA_SP_S_EN;
 	sspa_sp |= SSPA_SP_WEN;
+	// pr_err("FORCING TX setup\n");
+	// mmp_sspa_write_reg(sspa, SSPA_RXSP, 0x80f101f0); // RX off, not master
+	// sspa_sp = 0x80f501f1;
 	mmp_sspa_write_reg(sspa, SSPA_TXSP, sspa_sp);
 }
 
@@ -149,27 +155,51 @@ static void mmp_sspa_rx_disable(struct ssp_device *sspa)
 	mmp_sspa_write_reg(sspa, SSPA_RXSP, sspa_sp);
 }
 
+static int mmp_sspa_runtime_resume(struct device *dev)
+{
+	struct ssp_device *sspa = dev_get_drvdata(dev);
+	return clk_prepare_enable(sspa->clk);
+}
+
+static int mmp_sspa_runtime_suspend(struct device *dev)
+{
+	struct ssp_device *sspa = dev_get_drvdata(dev);
+	clk_disable_unprepare(sspa->clk);
+	return 0;
+}
+
+static const struct dev_pm_ops mmp_sspa_pm __devinitconst = {
+	SET_RUNTIME_PM_OPS(mmp_sspa_runtime_suspend, mmp_sspa_runtime_resume, NULL)
+};
+
+static void mmp_sspa_enable_clock(struct snd_pcm_substream *substream,
+	struct snd_soc_dai *dai)
+{
+}
+
 static int mmp_sspa_startup(struct snd_pcm_substream *substream,
 	struct snd_soc_dai *dai)
 {
 	struct sspa_priv *sspa_priv = snd_soc_dai_get_drvdata(dai);
 	struct ssp_device *sspa = sspa_priv->sspa;
-#ifdef MMP_CLOCK
-
-	clk_enable(sysclk);
-	clk_enable(sspa->clk);
-#else
 	unsigned int val;
-	val = __raw_readl(AUD_CTL);
-	__raw_writel(val | AUD_CTL_SYSCLK_ENA, AUD_CTL);
 
-	val = __raw_readl(AUD_CTL);
-	printk ("sspa base is %08x\n", (u32)(sspa->phys_base));
-	if (sspa->phys_base == 0xd42a0c00)
-		__raw_writel(val | AUD_CTL_S1_ENA, AUD_CTL);
-	else
-		__raw_writel(val | AUD_CTL_S2_ENA, AUD_CTL);
-#endif
+	//	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTRL0);
+
+	// __raw_writel(val | AUD_CTL_SYSCLK_ENA, AUD_CTL);
+	mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val | AUD_CTL_SYSCLK_ENA);
+
+	//	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTRL0);
+
+//	if (sspa->phys_base == 0xd42a0c00)
+	  //__raw_writel(val | AUD_CTL_S1_ENA, AUD_CTL);
+	  mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val | AUD_CTL_S1_ENA);
+//	else
+	  //		__raw_writel(val | AUD_CTL_S2_ENA, AUD_CTL);
+//	  mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val | AUD_CTL_S2_ENA);
+
 	return 0;
 }
 
@@ -178,30 +208,23 @@ static void mmp_sspa_shutdown(struct snd_pcm_substream *substream,
 {
 	struct sspa_priv *sspa_priv = snd_soc_dai_get_drvdata(dai);
 	struct ssp_device *sspa = sspa_priv->sspa;
-#ifdef MMP_CLOCK
-
-
-	clk_disable(sspa->clk);
-	clk_disable(sysclk);
-#else
 	unsigned int val;
 
-	val = __raw_readl(AUD_CTL);
-	printk ("sspa base is %08x\n", (u32)(sspa->phys_base));
-	if (sspa->phys_base == 0xd42a0c00)
-		__raw_writel(val & ~AUD_CTL_S1_ENA, AUD_CTL);
-	else
-		__raw_writel(val & ~AUD_CTL_S2_ENA, AUD_CTL);
+	//	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTRL0);
+//	if (sspa->phys_base == 0xd42a0c00)
+	  //__raw_writel(val & ~AUD_CTL_S1_ENA, AUD_CTL);
+	  mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val & ~AUD_CTL_S1_ENA);
+//	else
+	  //__raw_writel(val & ~AUD_CTL_S2_ENA, AUD_CTL);
+//	  mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val & ~AUD_CTL_S2_ENA);
 
-	val = __raw_readl(AUD_CTL);
-	__raw_writel(val & ~AUD_CTL_SYSCLK_ENA, AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTRL0);
+	mmp_sspa_write_reg(sspa, SSPA_AUD_CTRL0, val & ~AUD_CTL_SYSCLK_ENA);
 
-#endif
 	return;
 }
-
-
-static int audio_clk_setrate(unsigned long rate)
+static int audio_clk_setrate(struct ssp_device *sspa, unsigned long rate)
 {
 	int i, j;
 	struct apll_set *ap_s;
@@ -234,7 +257,7 @@ found:
 	val = AUD_PLL_CTL1_CLK_SEL_AUDIO_PLL |
 	      AUD_PLL_CTL1_PLL_LOCK |
 	      AUD_PLL_CTL1_DIV_OCLK_PATTERN(ac_s->oclk_pattern);
-	__raw_writel(val, AUD_PLL_CTL1);
+	mmp_sspa_write_reg(sspa, SSPA_AUD_PLL_CTL1, val);
 
 	val = AUD_PLL_CTL0_DIV_OCLK_MODULO(ac_s->oclk_modulo) |
 	      AUD_PLL_CTL0_FRACT(ap_s->fract) |
@@ -242,7 +265,11 @@ found:
 	      AUD_PLL_CTL0_DIV_FBCCLK(ap_s->fbcclk) |
 	      AUD_PLL_CTL0_DIV_MCLK(ap_s->mclk) |
 	      AUD_PLL_CTL0_PU;
-	__raw_writel(val, AUD_PLL_CTL0);
+
+/* HACK HACK FIXME - incorporate new code for MMP3 PLL setting */
+	val |= 0x80000004;  /* Additional DIV_MCLK bits */
+
+	mmp_sspa_write_reg(sspa, SSPA_AUD_PLL_CTL0, val);
 
 	aclk_rate = rate;
 	return 0;
@@ -253,15 +280,13 @@ found:
 static int mmp_sspa_set_dai_sysclk(struct snd_soc_dai *cpu_dai,
 				    int clk_id, unsigned int freq, int dir)
 {
+	struct sspa_priv *sspa_priv = snd_soc_dai_get_drvdata(cpu_dai);
+	struct ssp_device *sspa = sspa_priv->sspa;
 	int ret = 0;
-	printk ("Enter mmp ssp sysclk\n");
+
 	switch (clk_id) {
 	case MMP_SSPA_CLK_AUDIO:
-#ifdef MMP_CLOCK
-		ret = clk_set_rate(audio_clk, freq);
-#else
-		ret = audio_clk_setrate(freq);
-#endif
+		ret = audio_clk_setrate(sspa, freq);
 		if (ret)
 			return ret;
 		break;
@@ -275,7 +300,7 @@ static int mmp_sspa_set_dai_sysclk(struct snd_soc_dai *cpu_dai,
 
 	return 0;
 }
-static int sysclk_setrate(unsigned long rate)
+static int sysclk_setrate(struct ssp_device *sspa, unsigned long rate)
 {
 	int val, div;
 
@@ -286,14 +311,16 @@ static int sysclk_setrate(unsigned long rate)
 	div = aclk_rate;
 	do_div(div, rate);
 
-	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTL);
+
 	val &= ~AUD_CTL_SYSCLK_DIV_MASK;
 	val |= AUD_CTL_SYSCLK_DIV(div);
-	__raw_writel(val, AUD_CTL);
+
+	mmp_sspa_write_reg(sspa, SSPA_AUD_CTL, val);
 
 	return 0;
 }
-static int sspa1_clk_setrate(unsigned long rate)
+static int sspa1_clk_setrate(struct ssp_device *sspa, unsigned long rate)
 {
 	int val, div;
 
@@ -304,15 +331,18 @@ static int sspa1_clk_setrate(unsigned long rate)
 	div = aclk_rate;
 	do_div(div, rate);
 
-	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTL);
 	val &= ~AUD_CTL_S1_CLK_DIV_MASK;
 	val |= AUD_CTL_S1_CLK_DIV(div);
-	__raw_writel(val, AUD_CTL);
+
+	mmp_sspa_write_reg(sspa, SSPA_AUD_CTL, val);
 
 	return 0;
 }
 
-static int sspa2_clk_setrate(unsigned long rate)
+#ifdef NOTDEF
+/* XXX this isn't going to work right as-is because the SSPA2 clock regs are in SSPA1 */
+static int sspa2_clk_setrate(struct ssp_device *sspa, unsigned long rate)
 {
 	int val, div;
 
@@ -323,13 +353,13 @@ static int sspa2_clk_setrate(unsigned long rate)
 	div = aclk_rate;
 	do_div(div, rate);
 
-	val = __raw_readl(AUD_CTL);
+	val = mmp_sspa_read_reg(sspa, SSPA_AUD_CTL);
 	val &= ~AUD_CTL_S2_CLK_DIV_MASK;
 	val |= AUD_CTL_S2_CLK_DIV(div);
-	__raw_writel(val, AUD_CTL);
-
+	mmp_sspa_write_reg(sspa, SSPA_AUD_CTL, val);
 	return 0;
 }
+#endif
 
 static int mmp_sspa_set_dai_pll(struct snd_soc_dai *cpu_dai, int pll_id,
 				 int source, unsigned int freq_in,
@@ -338,28 +368,18 @@ static int mmp_sspa_set_dai_pll(struct snd_soc_dai *cpu_dai, int pll_id,
 	struct sspa_priv *sspa_priv = snd_soc_dai_get_drvdata(cpu_dai);
 	struct ssp_device *sspa = sspa_priv->sspa;
 	int ret = 0;
-	printk ("Enter ssp dai pll\n");
+
 	switch (pll_id) {
 	case MMP_SYSCLK:
-#ifdef MMP_CLOCK
-		ret = clk_set_rate(sysclk, freq_out);
-
-#else
-		sysclk_setrate(freq_out);
-#endif
+		sysclk_setrate(sspa, freq_out);
 		if (ret)
 			return ret;
 		break;
 	case MMP_SSPA_CLK:
-#ifdef MMP_CLOCK
-		ret = clk_set_rate(sspa->clk, freq_out);
-
-#else
-		if (sspa->phys_base == 0xd42a0c00)
-			sspa1_clk_setrate(freq_out);
-		else
-			sspa2_clk_setrate(freq_out);
-#endif
+//		if (sspa->phys_base == 0xd42a0c00)
+		sspa1_clk_setrate(sspa, freq_out);
+//		else
+//			sspa2_clk_setrate(sspa, freq_out);
 		if (ret)
 			return ret;
 		break;
@@ -383,7 +403,6 @@ static int mmp_sspa_set_dai_fmt(struct snd_soc_dai *cpu_dai,
 	struct ssp_device *sspa = sspa_priv->sspa;
 	u32 sspa_sp, sspa_ctrl;
 
-	printk ("Enter ssp dai fmt\n");
 	/* check if we need to change anything at all */
 	if (sspa_priv->dai_fmt == fmt)
 		return 0;
@@ -471,6 +490,8 @@ static int mmp_sspa_hw_params(struct snd_pcm_substream *substream,
 	struct pxa2xx_pcm_dma_params *dma_params;
 	u32 sspa_ctrl;
 
+	mmp_sspa_enable_clock(substream, dai);
+
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 		sspa_ctrl = mmp_sspa_read_reg(sspa, SSPA_TXCTL);
 	else
@@ -501,6 +522,8 @@ static int mmp_sspa_hw_params(struct snd_pcm_substream *substream,
 	default:
 		return -EINVAL;
 	}
+// pr_err("FORCING SSPA FORMAT\n");
+// sspa_ctrl = 0x80428042;
 
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 		mmp_sspa_write_reg(sspa, SSPA_TXCTL, sspa_ctrl);
@@ -635,83 +658,52 @@ static __devinit int asoc_mmp_sspa_probe(struct platform_device *pdev)
 	priv->sspa->mmio_base = devm_request_and_ioremap(&pdev->dev, res);
 	if (priv->sspa->mmio_base == NULL)
 		return -ENODEV;
-#ifdef MMP_CLOCK
+
 	priv->sspa->clk = clk_get(&pdev->dev, NULL);
 	if (IS_ERR(priv->sspa->clk)) {
 		dev_err(&pdev->dev, "unable to get clock!\n");
 		return (PTR_ERR(priv->sspa->clk));
 	}
-#endif
+
 	priv->dai_fmt = (unsigned int) -1;
 	platform_set_drvdata(pdev, priv);
+
+	pm_runtime_enable(&pdev->dev);
+	/* Need some error handling here, see tegra20_i2s.c */
+
 	return snd_soc_register_dai(&pdev->dev, &mmp_sspa_dai);
 }
 
 static int __devexit asoc_mmp_sspa_remove(struct platform_device *pdev)
 {
-	struct sspa_priv *priv = platform_get_drvdata(pdev);
+	struct sspa_priv *priv;
 
+	pm_runtime_disable(&pdev->dev);
 	snd_soc_unregister_dai(&pdev->dev);
-#ifdef MMP_CLOCK
+
+        priv = platform_get_drvdata(pdev);
 	clk_put(priv->sspa->clk);
-#endif
 	return 0;
 }
+
+static const struct of_device_id asoc_mmp_sspa_dt_ids[] = {
+	{ .compatible = "marvell,mmp-sspa-dai", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, asoc_mmp_sspa_dt_ids);
 
 static struct platform_driver asoc_mmp_sspa_driver = {
 	.driver = {
 		.name = "mmp-sspa-dai",
 		.owner = THIS_MODULE,
+                .of_match_table = asoc_mmp_sspa_dt_ids,
+		.pm = &mmp_sspa_pm,
 	},
 	.probe = asoc_mmp_sspa_probe,
 	.remove = __devexit_p(asoc_mmp_sspa_remove),
 };
 
-
-static int __init mmp_sspa_modinit(void)
-{
-#ifdef MMP_CLK
-	audio_clk = clk_get(NULL, "mmp-audio");
-
-	if (IS_ERR(audio_clk))
-		return PTR_ERR(audio_clk);
-
-	sysclk = clk_get(NULL, "mmp-sysclk");
-	if (IS_ERR(sysclk))
-		return PTR_ERR(sysclk);
-
-	clk_enable(audio_clk);
-#else
-	unsigned int val;
-	val = __raw_readl(APMU_AUDIO);
-	__raw_writel(val | (APMU_AUDIO_RST_DIS |
-			     APMU_AUDIO_ISO_DIS |
-			     APMU_AUDIO_CLK_ENA |
-			     APMU_AUDIO_PWR_UP), APMU_AUDIO);
-
-#endif
-	return platform_driver_register(&asoc_mmp_sspa_driver);
-}
-module_init(mmp_sspa_modinit);
-
-static void __exit mmp_sspa_exit(void)
-{
-#ifdef MMP_CLOCK
-	clk_disable(audio_clk);
-	clk_put(sysclk);
-	clk_put(audio_clk);
-#else
-	unsigned int val;
-	val = __raw_readl(APMU_AUDIO);
-	__raw_writel(val & ~(APMU_AUDIO_RST_DIS |
-			     APMU_AUDIO_ISO_DIS |
-			     APMU_AUDIO_CLK_ENA |
-			     APMU_AUDIO_PWR_UP), APMU_AUDIO);
-
-#endif
-	platform_driver_unregister(&asoc_mmp_sspa_driver);
-}
-module_exit(mmp_sspa_exit);
+module_platform_driver(asoc_mmp_sspa_driver);
 
 MODULE_AUTHOR("Leo Yan <leoy at marvell.com <http://lists.infradead.org/mailman/listinfo/linux-arm-kernel>>");
 MODULE_DESCRIPTION("MMP SSPA SoC Interface");

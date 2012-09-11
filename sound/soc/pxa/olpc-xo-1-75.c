@@ -29,8 +29,50 @@
 #include <asm/mach-types.h>
 #include <mach/hardware.h>
 #include <mach/olpc-xo-1-75.h>
+#include "mmp-sspa.h"
 
-#define MMP2_I2S_SYSCLK		0
+struct rt5631_init_reg {
+  u8 reg;
+  u16 val;
+};
+
+static struct rt5631_init_reg init_list[] = {
+//  {RT5631_SPK_OUT_VOL, 0xd8d8},
+  {RT5631_SPK_OUT_VOL, 0x5050},
+  {RT5631_HP_OUT_VOL, 0xc0c0},
+  {RT5631_MONO_AXO_1_2_VOL, 0xa080},
+  {RT5631_STEREO_DAC_VOL_1, 0x0000},
+  {RT5631_STEREO_DAC_VOL_2, 0x0000},
+  {RT5631_AUX_IN_VOL, 0x0000},
+  {RT5631_ADC_REC_MIXER, 0xb0b0},
+  {RT5631_MIC_CTRL_2, 0x7700},
+  {RT5631_OUTMIXER_L_CTRL, 0xdfC0},
+  {RT5631_OUTMIXER_R_CTRL, 0xdfC0},
+  {RT5631_SPK_MIXER_CTRL, 0xd8d8},
+  {RT5631_MONO_INPUT_VOL, 0x8404},
+  {RT5631_SPK_MONO_OUT_CTRL, 0x6c00},
+  {RT5631_GEN_PUR_CTRL_REG, 0x4e00},
+  {RT5631_SPK_MONO_HP_OUT_CTRL, 0xcc00},
+  {RT5631_INT_ST_IRQ_CTRL_2, 0x4f18},
+  {RT5631_MIC_CTRL_1        , 0x0000},
+};
+
+#define RT5631_INIT_REG_LEN ARRAY_SIZE(init_list)
+
+static int rt5631_reg_init(struct snd_soc_codec *codec)
+{
+	int i;
+
+	pr_err("OLPC CODEC Init\n");
+	for (i = 0; i < RT5631_INIT_REG_LEN; i++) {
+		snd_soc_write(codec, init_list[i].reg, init_list[i].val);
+	}
+	pr_err("OLPC CODEC Init End\n");
+
+	return 0;
+}
+
+static struct snd_soc_dai_link olpc_xo_1_75_dai;
 
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_pcm_hw_params *params)
@@ -87,8 +129,18 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 		return ret;
 	}
 
-	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
+//	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
+	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP_SSPA_CLK_AUDIO, clk,
 				     SND_SOC_CLOCK_OUT);
+	if (ret < 0)
+		return ret;
+
+	ret = snd_soc_dai_set_fmt(codec_dai, olpc_xo_1_75_dai.dai_fmt);
+        if (ret < 0)
+		return ret;
+
+        /* Set the AP DAI configuration */
+        ret = snd_soc_dai_set_fmt(cpu_dai, olpc_xo_1_75_dai.dai_fmt);
 	if (ret < 0)
 		return ret;
 
@@ -216,25 +268,30 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 				     mic_jack_gpios);
 	if (ret)
 		goto err;
+
+//	rt5631_reg_init(rtd->codec);
+
 	return 0;
 err:
 	return ret;
 }
 
+#define DEFAULT_DAI_FORMAT \
+  (SND_SOC_DAIFMT_I2S|SND_SOC_DAIFMT_NB_NF|SND_SOC_DAIFMT_CBS_CFS)
+
 /* olpc_xo_1_75 digital audio interface glue - connects codec <--> CPU */
 static struct snd_soc_dai_link olpc_xo_1_75_dai = {
+#ifndef CONFIG_OF
 	.name		= "rt5631",
 	.stream_name	= "rt5631",
 	.codec_name	= "rt5631.2-001a",
-	.platform_name	= "mmp-pcm-audio",
-	.cpu_dai_name	= "mmp-sspa-dai.0",
+	.platform_name	= "0.pcm",	     // mmp-pcm.c
+	.cpu_dai_name	= "c0ffdc00.audio",  // mmp-sspa.c
 	.codec_dai_name	= "rt5631-hifi",
+#endif
+	.dai_fmt = DEFAULT_DAI_FORMAT,
 	.init		= olpc_xo_1_75_alc5631_init,
 	.ops		= &olpc_xo_1_75_ops,
-	.dai_fmt = SND_SOC_DAIFMT_I2S
-                           | SND_SOC_DAIFMT_NB_NF
-                           | SND_SOC_DAIFMT_CBS_CFS,
-
 };
 
 /* olpc_xo_1_75 audio machine driver */
@@ -252,7 +309,38 @@ static struct snd_soc_card snd_soc_olpc_xo_1_75 = {
 
 static int __devinit olpc_xo_1_75_probe(struct platform_device *pdev)
 {
+	struct device_node *np = pdev->dev.of_node;
 	int ret;
+
+	if (np) {
+		struct device_node *other_np;
+
+		other_np = of_parse_phandle(np, "codec-node", 0);
+		if (other_np) {
+			olpc_xo_1_75_dai.codec_of_node = other_np;
+			olpc_xo_1_75_dai.codec_name = NULL;
+			of_node_put(other_np);
+		}
+
+		other_np = of_parse_phandle(np, "cpu-dai-node", 0);
+		if (other_np) {
+			olpc_xo_1_75_dai.cpu_dai_of_node = other_np;
+			olpc_xo_1_75_dai.cpu_dai_name = NULL;
+			of_node_put(other_np);
+		}
+
+		other_np = of_parse_phandle(np, "platform-node", 0);
+		if (other_np) {
+			olpc_xo_1_75_dai.platform_of_node = other_np;
+			olpc_xo_1_75_dai.platform_name = NULL;
+			of_node_put(other_np);
+		}
+
+		of_property_read_u32(np, "dai-format", &olpc_xo_1_75_dai.dai_fmt);
+		of_property_read_string(np, "codec-dai-name", &olpc_xo_1_75_dai.codec_dai_name);
+		of_property_read_string(np, "dai-link-name", &olpc_xo_1_75_dai.name);
+		of_property_read_string(np, "codec-dai-name", &olpc_xo_1_75_dai.stream_name);
+	}
 
 	snd_soc_olpc_xo_1_75.dev = &pdev->dev;
 	ret = snd_soc_register_card(&snd_soc_olpc_xo_1_75);
@@ -269,10 +357,20 @@ static int __devexit olpc_xo_1_75_remove(struct platform_device *pdev)
 	return 0;
 }
 
+static const struct of_device_id olpc_xo_1_75_dt_ids[] = {
+	{ .compatible = "olpc,xo4-audio", },
+	{ .compatible = "olpc,xo3-audio", },
+	{ .compatible = "olpc,xo1.75-audio", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, olpc_xo_1_75_dt_ids);
+
+
 static struct platform_driver olpc_xo_1_75_snd_driver = {
 	.driver		= {
 		.name	= "olpc-xo-1-75-audio",
 		.owner	= THIS_MODULE,
+                .of_match_table = olpc_xo_1_75_dt_ids,
 	},
 	.probe		= olpc_xo_1_75_probe,
 	.remove		= __devexit_p(olpc_xo_1_75_remove),

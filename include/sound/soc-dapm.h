@@ -41,6 +41,7 @@ struct device;
 /* codec domain */
 #define SND_SOC_DAPM_VMID(wname) \
 {	.id = snd_soc_dapm_vmid, .name = wname, .kcontrol_news = NULL, \
+        /* WMB */ .reg = SND_SOC_NOPM,                                  \
 	.num_kcontrols = 0}
 
 /* platform domain */

@@ -27,13 +27,12 @@
 #include <mach/regs-apbc.h>
 #include <linux/of_address.h>
 
-static bool enable_watchdog = 1;
 void mmp3_thermal_modify_watchdog(void);
 
 static int param_set_watchdog(const char *val, const struct kernel_param *kp)
 {
 	int ret;
-	ret = param_set_bool(val, kp);
+	ret = param_set_int(val, kp);
 	if (ret)
 		return ret;
 
@@ -47,7 +46,15 @@ static const struct kernel_param_ops param_ops_watchdog = {
 	.get = param_get_bool,
 };
 
+
+
+/* the value of the "enable_watchdog" module parameter is 0 to
+ * disable, otherwise it's an index into gray_hirange[], below.
+ */
+#define DEFAULT_WDOG_TEMP_LIMIT		4    // 95.5C
+static int enable_watchdog = DEFAULT_WDOG_TEMP_LIMIT;
 module_param_cb(enable_watchdog, &param_ops_watchdog, &enable_watchdog, 0644);
+
 
 static struct thermal_zone_device      *therm_dev;
 static void __iomem *therm_base;
@@ -68,8 +75,6 @@ static void __iomem *therm_base;
 #define TEMP_WDOG_SHIFT		8
 #define TEMP_INT_TSHLD_MASK	0x00f0
 #define TEMP_TEMP_VALUE_MASK	0x000f
-
-#define WDOG_TEMP_LIMIT		4    // 95.5C in high-range gray code
 
 #define MMP3_THERMAL_POLLING_PERIOD_MS 1000
 
@@ -275,7 +280,7 @@ static irqreturn_t thermal_irq(int irq, void *devid)
 	int i;
 
 	for (i = 0; i < 3; i ++)
-		mmp3_thermal_set_bits(i, 
+		mmp3_thermal_set_bits(i,
 			(TEMP_RESERVED | TEMP_OVER_INT | TEMP_TEMP_INT));
 
 	return IRQ_HANDLED;
@@ -285,12 +290,19 @@ void
 mmp3_thermal_modify_watchdog(void)
 {
 	mmp3_thermal_clear_bits(0, TEMP_EN_WDOG);
-	if (!enable_watchdog)
-		return
+	if (!enable_watchdog || gray_hirange[enable_watchdog & 0xf] == 0)
+		return;
+
+	enable_watchdog &= 0xf;
 
 	// watchdog will always be in the high range
+
+	printk(KERN_INFO "mmp3_thermal: setting thermal watchdog to %d.%dC\n",
+		gray_hirange[enable_watchdog] / 10,
+		gray_hirange[enable_watchdog] % 10);
+
 	mmp3_thermal_clear_bits(0, TEMP_LOWRANGE|(0xf << TEMP_WDOG_SHIFT));
-	mmp3_thermal_set_bits(0, WDOG_TEMP_LIMIT << TEMP_WDOG_SHIFT);
+	mmp3_thermal_set_bits(0, enable_watchdog << TEMP_WDOG_SHIFT);
 	mmp3_thermal_set_bits(0, TEMP_AUTO_READ);
 	mmp3_thermal_set_bits(0, TEMP_EN_WDOG);
 }

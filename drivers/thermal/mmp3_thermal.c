@@ -51,7 +51,7 @@ static const struct kernel_param_ops param_ops_watchdog = {
 /* the value of the "enable_watchdog" module parameter is 0 to
  * disable, otherwise it's an index into gray_hirange[], below.
  */
-#define DEFAULT_WDOG_TEMP_LIMIT		4    // 95.5C
+#define DEFAULT_WDOG_TEMP_LIMIT		13    // 100.5C
 static int enable_watchdog = DEFAULT_WDOG_TEMP_LIMIT;
 module_param_cb(enable_watchdog, &param_ops_watchdog, &enable_watchdog, 0644);
 

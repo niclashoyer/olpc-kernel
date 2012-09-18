@@ -1,3 +1,4 @@
+#define DEBUG 1
 /*
  * sound/soc/mmp/olpc-xo-1-75.c
  *
@@ -29,8 +30,9 @@
 #include <asm/mach-types.h>
 #include <mach/hardware.h>
 #include <mach/olpc-xo-1-75.h>
-#include "mmp-sspa.h"
+#include <mach/regs-sspa.h>
 
+#ifdef DANGEROUS_REGISTER_SLAMMING
 struct rt5631_init_reg {
   u8 reg;
   u16 val;
@@ -71,6 +73,7 @@ static int rt5631_reg_init(struct snd_soc_codec *codec)
 
 	return 0;
 }
+#endif
 
 static struct snd_soc_dai_link olpc_xo_1_75_dai;
 
@@ -80,70 +83,89 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_soc_pcm_runtime *rtd = substream->private_data;
 	struct snd_soc_dai *codec_dai = rtd->codec_dai;
 	struct snd_soc_dai *cpu_dai = rtd->cpu_dai;
-	unsigned int clk = 0;
-	int bfs, rfs = 256, ret;
+	unsigned int mclk = 0;
+	int bfs = 32, rfs = 256;
+	int ret;
 	u32 pll_out;
+	int sample_rate = params_rate(params);
+	int denom, div;
+
 	printk ("Enter olpc hw params\n");
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_U8:
 	case SNDRV_PCM_FORMAT_S8:
-		bfs = 16;
+		bfs = 32;
 		break;
 	case SNDRV_PCM_FORMAT_U16_LE:
 	case SNDRV_PCM_FORMAT_S16_LE:
-		bfs = 32;
+		bfs = 64;
 		break;
 	}
-
-	switch (params_rate(params)) {
-	case 8000:
-	case 16000:
-	case 32000:
-	case 48000:
-	case 96000:
-		clk = 12288000;
-		rfs = 256;
-		break;
-	case 22050:
-	case 44100:
-	case 88200:
-		clk = 11289600;
-		rfs = 256;
-		break;
-	case 64000:
-		clk = 12288000;
-		rfs = 384;
-		break;
-	case 11025:
-		clk = 11289600;
-		rfs = 512;
-		break;
-	}
-
-	pll_out = params_rate(params) * rfs;
-
-	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out,
-				     SND_SOC_CLOCK_OUT);
-	if (ret < 0) {
-		pr_err("codec_dai sysclk err!\n");
-		return ret;
-	}
-
-//	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP2_I2S_SYSCLK, clk,
-	ret = snd_soc_dai_set_sysclk(cpu_dai, MMP_SSPA_CLK_AUDIO, clk,
-				     SND_SOC_CLOCK_OUT);
-	if (ret < 0)
-		return ret;
-
-	ret = snd_soc_dai_set_fmt(codec_dai, olpc_xo_1_75_dai.dai_fmt);
-        if (ret < 0)
-		return ret;
 
         /* Set the AP DAI configuration */
         ret = snd_soc_dai_set_fmt(cpu_dai, olpc_xo_1_75_dai.dai_fmt);
 	if (ret < 0)
 		return ret;
 
+	switch (sample_rate) {
+	case 8000:
+	case 16000:
+	case 32000:
+	case 48000:
+	case 96000:
+		mclk = 12288000;
+		rfs = 256;
+		break;
+	case 22050:
+	case 44100:
+	case 88200:
+		mclk = 11289600;
+		rfs = 256;
+		break;
+	case 64000:
+		mclk = 12288000;
+		rfs = 384;
+		break;
+	case 11025:
+		mclk = 11289600;
+		rfs = 512;	/* Should this be 1024 ?? */
+		break;
+	}
+
+	pll_out = sample_rate * rfs;
+
+	pr_debug("%s: sample_rate %d, mclk %d, pll_out %d,"
+		 " rfs %d, bfs %d, s*b %d \n",
+		 __func__, sample_rate, mclk, pll_out,
+		 rfs, bfs, sample_rate * bfs);
+
+	ret = snd_soc_dai_set_pll(cpu_dai, SSPA_AUDIO_PLL, 0, 26000000, mclk);
+	if (ret < 0)
+		return ret;
+
+	denom = sample_rate * bfs; /* This is the desired codec bit clock rate */
+	div = mclk;                /* div starts as the numerator - mclk */
+	do_div(div, denom);        /* Now div is the divisor from mclk to bitclk */
+
+	ret = snd_soc_dai_set_clkdiv(cpu_dai, SSPA_AUDIO_PLL, div);
+	if (ret < 0)
+		return ret;
+
+	ret = snd_soc_dai_set_sysclk(cpu_dai, 0, sample_rate * bfs, SND_SOC_CLOCK_OUT);
+	if (ret < 0)
+		return ret;
+
+	/* Setup the CODEC after the SSPA SYSCLK is on */
+	ret = snd_soc_dai_set_sysclk(codec_dai, 0, pll_out, SND_SOC_CLOCK_OUT);
+	if (ret < 0) {
+		pr_err("%s: codec_dai sysclk err!\n", __func__);
+		return ret;
+	}
+
+	ret = snd_soc_dai_set_fmt(codec_dai, olpc_xo_1_75_dai.dai_fmt);
+        if (ret < 0)
+		return ret;
+	printk ("Exit olpc hw params\n");
 	return 0;
 }
 
@@ -268,8 +290,6 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 				     mic_jack_gpios);
 	if (ret)
 		goto err;
-
-//	rt5631_reg_init(rtd->codec);
 
 	return 0;
 err:

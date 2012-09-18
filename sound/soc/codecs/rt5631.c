@@ -437,9 +437,6 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 				RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_R_MUTE_SHIFT, 1, 1),
-	/* OUTVOL */
-	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 1),
 #if 0
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
@@ -1854,6 +1851,12 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	else
 		rt5631->codec_version = 0;
 
+	/*
+	 * Note: this sequence that sets VREF, MAIN_BIAS, FAST_VREF is redundant
+	 * with rt5631_set_bias_level(..SND_SOC_BIAS_STANDBY), called below,
+	 * which does exactly the same thing (and also sets codec->dapm.bias_level) .
+	 * Is it necessary to do this here?
+	 */
 	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1888,6 +1891,12 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
 	// codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
 
+	/*
+	 * Likely bug! (wmb)
+	 * I think mark_dirty() should be done in the suspend routine, not here.
+	 * Otherwise sync will only happen on the first resume, and not on
+	 * subsequent resumes, because regcache_sync clears cache_dirty
+	 */
 	if (rt5631->regmap)
 		regcache_mark_dirty(rt5631->regmap);
 
@@ -2014,8 +2023,7 @@ static const struct regmap_config rt5631_regmap_config = {
 	.num_reg_defaults = ARRAY_SIZE(rt5631_reg_defaults),
 	.readable_reg = rt5631_readable_register,
 	.volatile_reg = rt5631_volatile_register,
-//	.cache_type = REGCACHE_RBTREE,
-	.cache_type = REGCACHE_NONE,
+	.cache_type = REGCACHE_RBTREE,
 };
 
 static int rt5631_i2c_probe(struct i2c_client *i2c,

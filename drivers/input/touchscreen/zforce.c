@@ -69,7 +69,6 @@ module_param(debug, int, 0644);
 #define MAX_HEIGHT  900
 
 #define MAX_TOUCHES 2
-#define NSLOTS MAX_TOUCHES
 
 #define ZF_FRAMESTART 0xee
 #define ZF_SUCCESS 0	// command return code
@@ -103,7 +102,7 @@ struct zforce_priv {
 
 	struct {
 		int active, x, y, pressure;
-	} slot[NSLOTS];
+	} slot[MAX_TOUCHES];
 
 	/* there's just one command and one response in play at a time. */
 	struct zf_frame cmd_frame;
@@ -239,18 +238,17 @@ zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 {
 	int i;
 
-	if (t->count > MAX_TOUCHES) {
-		printk(KERN_WARNING "%s: too many touches: %d\n",
-			__func__, t->count);
-		return;
-	}
-
 	for (i = 0; i < t->count; i++) {
 		int touch_id, touch_state;
 		struct TouchInfo *ti = &t->touch[i];
 
-		touch_id = (ti->id_state >> 2);
 		touch_state = (ti->id_state & ZF_TOUCHSTATE_MASK);
+		touch_id = (ti->id_state >> 2);
+		if (touch_id == 0 || touch_id > MAX_TOUCHES) {
+			printk(KERN_WARNING "%s: touch_id out of range: %d\n",
+				__func__, t->count);
+			continue;
+		}
 
 		switch(touch_state) {
 
@@ -673,7 +671,7 @@ zforce_input_setup(struct zforce_priv *priv)
 	    input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
 	    input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
 	    input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
-	    input_mt_init_slots(input, NSLOTS);
+	    input_mt_init_slots(input, MAX_TOUCHES);
 	}
 
 	input->name = "zForce touchscreen";
@@ -714,7 +712,7 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	priv->max_x = MAX_WIDTH;
 	priv->max_y = MAX_HEIGHT;
 
-	for (s = 0; s < NSLOTS; s++)
+	for (s = 0; s < MAX_TOUCHES; s++)
 		slot_clear(priv, s);
 
 	if ((client->addr == 0) || (client->adapter == 0)

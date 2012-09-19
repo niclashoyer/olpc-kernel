@@ -69,6 +69,9 @@ static int param_set_scan_freq(const char *val, const struct kernel_param *kp)
 	if (ret)
 		return ret;
 
+	if (!zforce_param_priv) // during module load
+		return 0;
+
 	zforce_modify_scan_freq(zforce_param_priv);
 
 	return 0;
@@ -93,6 +96,9 @@ static int param_set_touch_size(const char *val, const struct kernel_param *kp)
 	int ret = param_set_int(val, kp);
 	if (ret)
 		return ret;
+
+	if (!zforce_param_priv) // during module load
+		return 0;
 
 	zforce_modify_touch_size(zforce_param_priv);
 
@@ -842,6 +848,9 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out;
 	}
 
+
+	zforce_param_priv = priv;  // for later dynamic parameter changes
+
 	// set scanning frequencies and touch area parameters
 	ret = zforce_modify_scan_freq(priv);
 	if (ret) {
@@ -852,8 +861,6 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	if (ret) {
 		goto out;
 	}
-
-	zforce_param_priv = priv;  // for later dynamic parameter changes
 
 
 	// finally send TouchDataRequest to start things up

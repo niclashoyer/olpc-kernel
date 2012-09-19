@@ -42,17 +42,14 @@
 
 #define DRIVER_NAME		"zforce"
 
+
+// debug level
+static int debug;
+module_param(debug, int, 0644);
+
 // if unset, send traditional events rather than multitouch
 static bool multitouch;
 module_param(multitouch, bool, 0644);
-
-// override the low power scanning frequency
-static int idlescanfreq;
-module_param(idlescanfreq, int, 0644);
-
-// override the "touch active" scanning frequency
-static int fullscanfreq;
-module_param(fullscanfreq, int, 0644);
 
 // flip the axis orientation(s)
 static int flip_x = 1;
@@ -60,9 +57,61 @@ module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
 
-// debug level
-static int debug;
-module_param(debug, int, 0644);
+
+// static priv pointer needed for the dynamic module parameters
+static struct zforce_priv *zforce_param_priv;
+int zforce_modify_scan_freq(struct zforce_priv *priv);
+int zforce_modify_touch_size(struct zforce_priv *priv);
+
+static int param_set_scan_freq(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_int(val, kp);
+	if (ret)
+		return ret;
+
+	zforce_modify_scan_freq(zforce_param_priv);
+
+	return 0;
+}
+
+static const struct kernel_param_ops param_ops_scan_freq = {
+	.set = param_set_scan_freq,
+	.get = param_get_int,
+};
+
+// override the low power "no touch detected yet" scanning frequency
+static int idlescanfreq = 20; // hz
+module_param_cb(idlescanfreq, &param_ops_scan_freq, &idlescanfreq, 0644);
+
+// override the "touch is active" scanning frequency
+static int fullscanfreq = 60; // hz
+module_param_cb(fullscanfreq, &param_ops_scan_freq, &fullscanfreq, 0644);
+
+
+static int param_set_touch_size(const char *val, const struct kernel_param *kp)
+{
+	int ret = param_set_int(val, kp);
+	if (ret)
+		return ret;
+
+	zforce_modify_touch_size(zforce_param_priv);
+
+	return 0;
+}
+
+static const struct kernel_param_ops param_ops_touch_size = {
+	.set = param_set_touch_size,
+	.get = param_get_int,
+};
+
+// if non-zero, the smallest allowable dimension of a permissible touch
+static int mintouchsize = 0; // mm
+module_param_cb(mintouchsize, &param_ops_touch_size, &mintouchsize, 0644);
+
+// if non-zero, the largest allowable dimension of a permissible touch
+static int maxtouchsize = 30; // mm
+module_param_cb(maxtouchsize, &param_ops_touch_size, &maxtouchsize, 0644);
+
 
 // these are arbitrary -- we tell the firmware our dimensions
 #define MAX_WIDTH  1200
@@ -793,20 +842,19 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out;
 	}
 
-	// set ScanningFrequency from cmdline args, if needed.
-	if (idlescanfreq || fullscanfreq) {
-		struct ScanningFrequencyInfo sfi;
-		sfi.idleFrequency = idlescanfreq ?:
-			priv->settings.frequencyData.idleFrequency;
-		sfi.fullScanningFrequency = fullscanfreq ?:
-			priv->settings.frequencyData.fullScanningFrequency;
-		sfi.penFrequency = priv->settings.frequencyData.penFrequency;
-		ret = zforce_command(priv, ZF_ScanningFrequency,
-				(char *)&sfi, sizeof(sfi), NULL, 0);
-		if (ret) {
-			goto out;
-		}
+	// set scanning frequencies and touch area parameters
+	ret = zforce_modify_scan_freq(priv);
+	if (ret) {
+		goto out;
 	}
+
+	ret = zforce_modify_touch_size(priv);
+	if (ret) {
+		goto out;
+	}
+
+	zforce_param_priv = priv;  // for later dynamic parameter changes
+
 
 	// finally send TouchDataRequest to start things up
 	ret = zforce_command(priv, ZF_TouchData, NULL, 0, NULL, -1);
@@ -857,9 +905,37 @@ zforce_i2c_remove(struct i2c_client *client)
 	return 0;
 }
 
-/*
- * debugfs interface
- */
+int zforce_modify_scan_freq(struct zforce_priv *priv)
+{
+	struct ScanningFrequencyInfo sfi;
+
+	sfi.idleFrequency = idlescanfreq;
+	sfi.fullScanningFrequency = fullscanfreq;
+	sfi.penFrequency = 0;
+
+	return zforce_command(priv, ZF_ScanningFrequency,
+			(char *)&sfi, sizeof(sfi), NULL, 0);
+}
+
+int zforce_modify_touch_size(struct zforce_priv *priv)
+{
+	struct TouchAreaSizes tas;
+
+	if (mintouchsize) {
+		tas.min.enabled = 1;
+		tas.min.size = mintouchsize;
+	} else {
+		tas.min.enabled = tas.min.size = 0;
+	}
+	if (maxtouchsize) {
+		tas.max.enabled = 1;
+		tas.max.size = maxtouchsize;
+	} else {
+		tas.max.enabled = tas.max.size = 0;
+	}
+	return zforce_command(priv, ZF_TouchAreaSizes,
+			(char *)&tas, sizeof(tas), NULL, 0);
+}
 
 #ifdef CONFIG_TOUCHSCREEN_ZFORCE_DEBUG_FS
 

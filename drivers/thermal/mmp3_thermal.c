@@ -43,7 +43,7 @@ static int param_set_watchdog(const char *val, const struct kernel_param *kp)
 
 static const struct kernel_param_ops param_ops_watchdog = {
 	.set = param_set_watchdog,
-	.get = param_get_bool,
+	.get = param_get_int,
 };
 
 

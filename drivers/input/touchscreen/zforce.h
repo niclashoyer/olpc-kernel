@@ -71,7 +71,7 @@ struct TouchInfo {
 
 	u8 width;		// mm, range 0-255
 	u8 height;		// mm, range 0-255
-	u8 pressure;		// range 0-255
+	u8 pressure;		// range 0-255, but always reported as 0.
 	u8 probability;		// range 0-100
 };
 
@@ -91,6 +91,11 @@ struct TouchResponse {
 	// o: 6 bytes	    sets the scanning frequency for
 	//		    idle and full scanning mode.
 	// i: 1 byte	    success/fail
+	// these numbers affect detection latency, and power
+	// consumption.  changes can be made without deactivating
+	// touch reports.  (the pen frequency would be used a on
+	// a device with specific pen support, but isn't used on
+	// the OLPC XO-4 screen.)
 struct ScanningFrequencyInfo {
 	u16 idleFrequency;
 	u16 fullScanningFrequency;
@@ -102,6 +107,11 @@ struct ScanningFrequencyInfo {
 	// o: 4 bytes	    sets the maximum or minimum size of
 	//		    object that generates touch.
 	// i: 1 byte	    success/fail
+	// size is expressed as a dimension in mm, and is a
+	// minimum for _both_ x and y -- i.e., a 31mm x 5mm touch
+	// won't trigger if the configured minimum is 20mm. 
+	// changes can be made without deactivating touch
+	// reports.
 struct TouchAreaSizeInfo {
 	u8 enabled;			// 0 = off, 1 = on
 	u8 size;			// In millimeter

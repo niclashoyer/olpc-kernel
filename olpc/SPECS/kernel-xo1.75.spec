@@ -1,5 +1,6 @@
 # We have to override the new %%install behavior because, well... the kernel is special.
 %global __spec_install_pre %{___build_pre}
+%define olpc 1
 
 Summary: The Linux kernel (the core of the Linux operating system)
 
@@ -42,7 +43,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 #
 %define kversion 3.0.%{sublevel}%{?extraversion}
 %define rpmversion 3.0.%{sublevel}%{?extraversion}_xo1.75
-%define release %(date "+%Y%m%d.%H%M").%{?dist}.%{?head}
+%define release %(date "+%Y%m%d.%H%M").olpc.%{?head}
 %define signmodules 0
 %define make_target zImage
 %define kernel_image zImage
@@ -208,7 +209,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # scripts use them.
 #
 # FIXME: kernel-firmware req should be kernel-firmware >= %{rpmversion}-%{release} instead of linux-firmware
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware, linux-firmware
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware
 
 Name: kernel
 Group: System Environment/Kernel
@@ -241,6 +242,7 @@ AutoProv: yes
 #
 BuildPreReq: module-init-tools, patch >= 2.5.4, bash >= 2.03, sh-utils, tar
 BuildPreReq: bzip2, findutils, gzip, m4, perl, make >= 3.78, diffutils
+BuildRequires: hostname
 %if %{signmodules}
 BuildPreReq: gnupg
 %endif

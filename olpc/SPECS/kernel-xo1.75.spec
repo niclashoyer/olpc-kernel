@@ -209,7 +209,7 @@ Summary: The Linux kernel (the core of the Linux operating system)
 # scripts use them.
 #
 # FIXME: kernel-firmware req should be kernel-firmware >= %{rpmversion}-%{release} instead of linux-firmware
-%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1, libertas-sd8686-firmware
+%define kernel_prereq  fileutils, module-init-tools, initscripts >= 8.11.1-1
 
 Name: kernel
 Group: System Environment/Kernel
@@ -252,6 +252,7 @@ BuildRequires: unifdef
 %endif
 BuildConflicts: rhbuildsys(DiskFree) < 500Mb
 
+BuildRequires: libertas-usb8388-olpc-firmware libertas-sd8686-firmware libertas-sd8787-firmware
 BuildRequires: dracut, dracut-modules-olpc
 
 Source0: olpc-3.0.tar.bz2
@@ -612,6 +613,20 @@ BuildKernel() {
     rm -f modnames
 
 %if "%{buildinitramfs}" == "1"
+	export OLPC_WIFI_FW_SELECT=1
+
+	case %{xoversion} in
+		1)
+			export OLPC_WIFI_FW_8388=1 ;;
+		1.5)
+			export OLPC_WIFI_FW_8686=1 ;;
+		1.75)
+			export OLPC_WIFI_FW_8686=1 ;;
+		4)
+			export OLPC_WIFI_FW_8686=1
+			export OLPC_WIFI_FW_8787=1 ;;
+	esac
+
     runrd=$RPM_BUILD_ROOT/boot/initrd-%{KVERREL}.img
     actrd=$RPM_BUILD_ROOT/boot/actrd-%{KVERREL}.img
     /sbin/dracut --conf /etc/dracut-olpc-runrd.conf --force --kmoddir $RPM_BUILD_ROOT/lib/modules/$KernelVer/ $runrd %{KVERREL} || exit $?

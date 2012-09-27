@@ -11,6 +11,7 @@
 
 #include <linux/clk-provider.h>
 #include <linux/module.h>
+#include <linux/slab.h>
 #include <linux/io.h>
 #include <linux/err.h>
 #include <linux/of.h>
@@ -55,7 +56,7 @@ struct clk *clk_register_fixed_rate(struct device *dev, const char *name,
 	struct clk_init_data init;
 
 	/* allocate fixed-rate clock */
-	fixed = clk_alloc(sizeof(struct clk_fixed_rate));
+	fixed = kzalloc(sizeof(struct clk_fixed_rate), GFP_KERNEL);
 	if (!fixed) {
 		pr_err("%s: could not allocate fixed clk\n", __func__);
 		return ERR_PTR(-ENOMEM);

@@ -15,6 +15,7 @@
 #include <linux/spinlock.h>
 #include <linux/err.h>
 #include <linux/list.h>
+#include <linux/slab.h>
 #include <linux/of.h>
 
 static DEFINE_SPINLOCK(enable_lock);
@@ -23,22 +24,6 @@ static DEFINE_MUTEX(prepare_lock);
 static HLIST_HEAD(clk_root_list);
 static HLIST_HEAD(clk_orphan_list);
 static LIST_HEAD(clk_notifier_list);
-
-/**
- * clk_alloc - allocate memory for clock data structures.
- * @size: Number of bytes to allocate.
- *
- * clk_alloc chooses an appropriate base allocator depending on how early it
- * is in the system init sequence.  Clocks must sometime be setup before
- * the slab allocator (kzalloc) is available.
- */
-void *clk_alloc(size_t size)
-{
-	if (slab_is_available())
-		return kzalloc(size, GFP_KERNEL);
-	else
-		return alloc_bootmem(size);
-}
 
 /***        debugfs support        ***/
 
@@ -1015,7 +1000,8 @@ static struct clk *__clk_init_parent(struct clk *clk)
 
 	if (!clk->parents)
 		clk->parents =
-			clk_alloc((sizeof(struct clk*) * clk->num_parents));
+			kmalloc((sizeof(struct clk*) * clk->num_parents),
+					GFP_KERNEL);
 
 	if (!clk->parents)
 		ret = __clk_lookup(clk->parent_names[index]);
@@ -1245,7 +1231,8 @@ int __clk_init(struct device *dev, struct clk *clk)
 	 * for clock drivers to statically initialize clk->parents.
 	 */
 	if (clk->num_parents && !clk->parents) {
-            clk->parents = clk_alloc((sizeof(struct clk*) * clk->num_parents));
+		clk->parents = kmalloc((sizeof(struct clk*) * clk->num_parents),
+				GFP_KERNEL);
 		/*
 		 * __clk_lookup returns NULL for parents that have not been
 		 * clk_init'd; thus any access to clk->parents[] must check
@@ -1376,7 +1363,7 @@ struct clk *clk_register(struct device *dev, struct clk_hw *hw)
 	int i, ret;
 	struct clk *clk;
 
-	clk = clk_alloc(sizeof(*clk));
+	clk = kzalloc(sizeof(*clk), GFP_KERNEL);
 	if (!clk) {
 		pr_err("%s: could not allocate clk\n", __func__);
 		ret = -ENOMEM;
@@ -1396,7 +1383,8 @@ struct clk *clk_register(struct device *dev, struct clk_hw *hw)
 	hw->clk = clk;
 
 	/* allocate local copy in case parent_names is __initdata */
-	clk->parent_names = clk_alloc((sizeof(char*) * clk->num_parents));
+	clk->parent_names = kzalloc((sizeof(char*) * clk->num_parents),
+			GFP_KERNEL);
 
 	if (!clk->parent_names) {
 		pr_err("%s: could not allocate clk->parent_names\n", __func__);
@@ -1491,7 +1479,7 @@ int clk_notifier_register(struct clk *clk, struct notifier_block *nb)
 
 	/* if clk wasn't in the notifier list, allocate new clk_notifier */
 	if (cn->clk != clk) {
-		cn = clk_alloc(sizeof(struct clk_notifier));
+		cn = kzalloc(sizeof(struct clk_notifier), GFP_KERNEL);
 		if (!cn)
 			goto out;
 

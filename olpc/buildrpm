@@ -81,7 +81,6 @@ rpmbuild_args="--target=$rpm_target --define \"_builddir $builddir\"
         --define \"_rpmdir $rpm_outdir\" --define \"_sourcedir $sources\"
         --define \"_specdir $specdir\" --define \"_srcrpmdir $rpm_outdir\""
 
-make olpc-tarball
 mkdir -p $builddir $rpm_outdir
 eval rpmbuild -bs ${specdir}/kernel.spec $rpmbuild_args
 retcode=$?

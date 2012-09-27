@@ -57,6 +57,15 @@ module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
 
+// scale the axes (in tenths of a percent)
+// the default is to scale "outward" by a bit.  this makes it possible for
+// an average finger to point at pixels right at the edge of the screen,
+// where the bezel makes it difficult otherwise.
+static int scale_x = 1070;
+module_param(scale_x, int, 0644);
+static int scale_y = 1090;
+module_param(scale_y, int, 0644);
+
 
 // static priv pointer needed for the dynamic module parameters
 static struct zforce_priv *zforce_param_priv;
@@ -223,6 +232,14 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 
 	if (flip_x) x = MAX_WIDTH - x;
 	if (flip_y) y = MAX_HEIGHT - y;
+
+	x = ((x - MAX_WIDTH/2) * scale_x / 1000) + MAX_WIDTH/2;
+	if (x < 0) x = 0;
+	else if (x >= MAX_WIDTH) x = MAX_WIDTH - 1;
+
+	y = ((y - MAX_HEIGHT/2) * scale_y / 1000) + MAX_HEIGHT/2;
+	if (y < 0) y = 0;
+	else if (y >= MAX_HEIGHT) y = MAX_HEIGHT - 1;
 
 	// we don't get non-zero pressure values.  use area instead.
 	// p = ti->pressure;

@@ -68,7 +68,7 @@ int of_clk_add_provider(struct device_node *np,
 {
 	struct of_clk_provider *cp;
 
-	cp = alloc_bootmem(sizeof(struct of_clk_provider));
+	cp = kzalloc(sizeof(struct of_clk_provider), GFP_KERNEL);
 	if (!cp)
 		return -ENOMEM;
 

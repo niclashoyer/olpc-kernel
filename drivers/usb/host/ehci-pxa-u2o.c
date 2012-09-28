@@ -172,6 +172,7 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	int 			irq, retval;
 	void __iomem 		*regbase;
 	struct resource		*res;
+	struct clk 		*clk;
 
 	if (usb_disabled())
 		return -ENODEV;
@@ -253,6 +254,12 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	gpio_request(146, "pxau2o-ehci");
 	gpio_direction_output(146, 1);
 
+ 	clk = clk_get(dev, "USBPHYCLK");
+	if (IS_ERR(clk))
+		printk(KERN_ERR "pxa9xx_ehci: can't find USBPHYCLK\n");
+	else
+ 		clk_enable(clk);
+
 	return 0;
 
 err2:
@@ -263,15 +270,21 @@ err1:
 	return retval;	
 }
 
-static int pxa9xx_ehci_remove(struct platform_device *dev)
+static int pxa9xx_ehci_remove(struct platform_device *pdev)
 {
-	struct ehci_hcd		*ehci = dev_get_drvdata(&dev->dev);
+	struct device 		*dev = &pdev->dev;
+	struct ehci_hcd		*ehci = dev_get_drvdata(dev);
 	struct usb_hcd		*hcd = ehci_to_hcd(ehci);
+	struct clk *clk;
 
 	if (HC_IS_RUNNING(hcd->state))
 		hcd->state = HC_STATE_QUIESCING;
 
 	gpio_free(146);
+
+ 	clk = clk_get(dev, "USBPHYCLK");
+	if (!IS_ERR(clk))
+ 		clk_disable(clk);
 
 	usb_disconnect(&hcd->self.root_hub);
 	hcd->driver->stop (hcd);
@@ -297,8 +310,10 @@ static int pxa9xx_driver_suspend(struct platform_device *pdev,
 {
 	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
 	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct device *dev = &pdev->dev;
 	struct usb_hcd *hcd = ehci_to_hcd(ehci);
 	struct ehci_regs __iomem *hc_reg = ehci->regs;
+	struct clk *clk;
 	unsigned long flags;
 
 	/* TODO: core platform code should pass up callback hooks for
@@ -310,7 +325,10 @@ static int pxa9xx_driver_suspend(struct platform_device *pdev,
 	clear_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
 	spin_unlock_irqrestore(&ehci->lock, flags);
 
-	clk_disable(clk_get(NULL, "USBPHYCLK"));
+ 	clk = clk_get(dev, "USBPHYCLK");
+	if (!IS_ERR(clk))
+ 		clk_disable(clk);
+
 	gpio_set_value(146, 0);
 
 	/*
@@ -326,8 +344,10 @@ static int pxa9xx_driver_resume(struct platform_device *pdev)
 {
 	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
 	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct device *dev = &pdev->dev;
 	struct usb_hcd *hcd = ehci_to_hcd(ehci);
 	struct ehci_regs __iomem *hc_reg = ehci->regs;
+	struct clk *clk;
 	u32 val;
 
 	/*
@@ -341,7 +361,9 @@ static int pxa9xx_driver_resume(struct platform_device *pdev)
 	gpio_set_value(146, 1);
 
 	/* handle phy init */
-	clk_enable(clk_get(NULL, "USBPHYCLK"));
+ 	clk = clk_get(dev, "USBPHYCLK");
+	if (!IS_ERR(clk))
+ 		clk_enable(clk);
 
 	set_bit(HCD_FLAG_HW_ACCESSIBLE, &hcd->flags);
 	pxa9xx_u2o_host_enable(ehci);

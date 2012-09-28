@@ -28,6 +28,7 @@
 #include <linux/of.h>
 #include <linux/of_irq.h>
 #include <linux/of_address.h>
+#include <linux/of_gpio.h>
 
 #ifdef NEEDED_ANYMORE
 #define U2xUSBCMD		0x140
@@ -118,6 +119,7 @@ static irqreturn_t pxa9xx_ehci_irq (struct usb_hcd *hcd)
 struct pxa9xxx_ehci_hcd {
 	struct ehci_hcd ehci_hcd;
 	u8 port_speed;
+	int hub_reset_gpio;
 };
 
 static const struct hc_driver pxa_u2o_ehci_hc_driver = {
@@ -167,8 +169,10 @@ static u64 pxa9xx_ehci_dma_mask = DMA_BIT_MASK(32);
 static int pxa9xx_ehci_probe(struct platform_device *pdev)
 {
 	struct device 		*dev = &pdev->dev;
+	struct device_node	*np = dev->of_node;
 	struct usb_hcd		*hcd;
 	struct ehci_hcd		*ehci;
+	struct pxa9xxx_ehci_hcd *pxa_ehci;
 	int 			irq, retval;
 	void __iomem 		*regbase;
 	struct resource		*res;
@@ -191,6 +195,7 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 	}
 
 	ehci = hcd_to_ehci(hcd);
+	pxa_ehci = container_of(ehci, struct pxa9xxx_ehci_hcd, ehci_hcd);
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "u2o");
 	if (!res) {
@@ -210,6 +215,8 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 		retval = -ENODEV;
 		goto err1;
 	}
+
+	pxa_ehci->hub_reset_gpio = of_get_named_gpio(np, "usb-hub-reset-gpios", 0);
 
 	hcd->rsrc_start = res->start;
 	hcd->rsrc_len = 0x1ff;
@@ -251,8 +258,10 @@ static int pxa9xx_ehci_probe(struct platform_device *pdev)
 //	clk_disable(clk_get(NULL, "USBCLK"));
 
 	/* usb power toggle gpio */
-	gpio_request(146, "pxau2o-ehci");
-	gpio_direction_output(146, 1);
+	if (pxa_ehci->hub_reset_gpio >= 0) {
+		gpio_request(pxa_ehci->hub_reset_gpio, "pxau2o-ehci");
+		gpio_direction_output(pxa_ehci->hub_reset_gpio, 1);
+	}
 
  	clk = clk_get(dev, "USBPHYCLK");
 	if (IS_ERR(clk))
@@ -273,14 +282,16 @@ err1:
 static int pxa9xx_ehci_remove(struct platform_device *pdev)
 {
 	struct device 		*dev = &pdev->dev;
-	struct ehci_hcd		*ehci = dev_get_drvdata(dev);
+	struct ehci_hcd		*ehci = platform_get_drvdata(pdev);
+	struct pxa9xxx_ehci_hcd *pxa_ehci = container_of(ehci, struct pxa9xxx_ehci_hcd, ehci_hcd);
 	struct usb_hcd		*hcd = ehci_to_hcd(ehci);
 	struct clk *clk;
 
 	if (HC_IS_RUNNING(hcd->state))
 		hcd->state = HC_STATE_QUIESCING;
 
-	gpio_free(146);
+	if (pxa_ehci->hub_reset_gpio >= 0)
+		gpio_free(pxa_ehci->hub_reset_gpio );
 
  	clk = clk_get(dev, "USBPHYCLK");
 	if (!IS_ERR(clk))
@@ -308,8 +319,8 @@ static void pxa9xx_ehci_shutdown(struct platform_device *pdev)
 static int pxa9xx_driver_suspend(struct platform_device *pdev,
 		pm_message_t message)
 {
-	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
 	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct pxa9xxx_ehci_hcd *pxa_ehci = container_of(ehci, struct pxa9xxx_ehci_hcd, ehci_hcd);
 	struct device *dev = &pdev->dev;
 	struct usb_hcd *hcd = ehci_to_hcd(ehci);
 	struct ehci_regs __iomem *hc_reg = ehci->regs;
@@ -329,7 +340,8 @@ static int pxa9xx_driver_suspend(struct platform_device *pdev,
 	if (!IS_ERR(clk))
  		clk_disable(clk);
 
-	gpio_set_value(146, 0);
+	if (pxa_ehci->hub_reset_gpio >= 0)
+		gpio_set_value(pxa_ehci->hub_reset_gpio , 0);
 
 	/*
 	 * Graphics Clock depends upon this; allow lower level platform
@@ -342,8 +354,8 @@ static int pxa9xx_driver_suspend(struct platform_device *pdev,
 
 static int pxa9xx_driver_resume(struct platform_device *pdev)
 {
-	struct pxa9xxx_ehci_hcd *pxa_ehci = platform_get_drvdata(pdev);
 	struct ehci_hcd *ehci = platform_get_drvdata(pdev);
+	struct pxa9xxx_ehci_hcd *pxa_ehci = container_of(ehci, struct pxa9xxx_ehci_hcd, ehci_hcd);
 	struct device *dev = &pdev->dev;
 	struct usb_hcd *hcd = ehci_to_hcd(ehci);
 	struct ehci_regs __iomem *hc_reg = ehci->regs;
@@ -356,9 +368,11 @@ static int pxa9xx_driver_resume(struct platform_device *pdev)
 	 */
 
 	/* toggle usb power */
-	gpio_set_value(146, 0);
-	msleep(10);
-	gpio_set_value(146, 1);
+	if (pxa_ehci->hub_reset_gpio >= 0) {
+		gpio_set_value(pxa_ehci->hub_reset_gpio , 0);
+		msleep(10);
+		gpio_set_value(pxa_ehci->hub_reset_gpio , 1);
+	}
 
 	/* handle phy init */
  	clk = clk_get(dev, "USBPHYCLK");

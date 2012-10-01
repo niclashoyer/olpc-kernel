@@ -120,18 +120,13 @@ mmp3_thermal_clear_bits(int index, unsigned int bits)
 
 // return the median of an array of values.  this will both
 // reject outliers and, if there are only two values (likely),
-// choose the one in the majority.  note:  the array is sorted in
-// place.
-#define MEDIANCOUNT 5  // must be odd
+// choose the one in the majority.
+#define MEDIANCOUNT 3  // must be odd
 int medianfilter(int *vals)
 {
+#if MEDIANCOUNT > 3
+	// note:  the array is sorted in place.
 	unsigned int i, j, t;
-
-#if 1
-	int svals[MEDIANCOUNT];
-	for (i = 0; i < 5; i++)
-	    svals[i] = vals[i];
-#endif
 
 	for (i = 0; i < MEDIANCOUNT - 1; i++) {
 		for (j = i + 1; j < MEDIANCOUNT; j++) {
@@ -142,13 +137,21 @@ int medianfilter(int *vals)
 			}
 		}
 	}
-#if 1
-	if (vals[MEDIANCOUNT-1] - vals[0] > 25) {
-		printk("mmp3_thermal: %3d %3d %3d %3d %3d\n",
-			svals[0],svals[1],svals[2],svals[3],svals[4]);
-	}
-#endif
 	return vals[MEDIANCOUNT / 2];
+#else
+        unsigned int a = vals[0];
+        unsigned int b = vals[1];
+        unsigned int c = vals[2];
+
+        // sort the values 
+        if (a > b) swap(a, b);
+        if (b > c) swap(b, c);
+        if (a > b) swap(a, b);
+
+        // return the middle value 
+        return b;
+
+#endif
 }
 
 DEFINE_MUTEX(mmp3_thermal_sensor_mutex);

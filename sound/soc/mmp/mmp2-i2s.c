@@ -102,34 +102,42 @@ static void mmp2_reset_clock_control(void)
 	u32 val;
 
 #ifdef CONFIG_SND_MMP3_SOC
-	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
-	val |= 0x200;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	__raw_writel(0x200, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
 
-	val |= 0x400;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
+	__raw_writel(0x600, PMUA_AUDIO_CLK_RES_CTRL);
 	udelay(10);
 
-	val |= 0x1;
-	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	__raw_writel(0x1, PMUA_AUDIO_SRAM_PWR);
 	udelay(10);
 
-	val |= 0x2;
-	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	__raw_writel(0x3, PMUA_AUDIO_SRAM_PWR);
 	udelay(10);
 
-	val |= 0x4;
-	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	__raw_writel(0x7, PMUA_AUDIO_SRAM_PWR);
 	udelay(10);
 
-	val |= 0x8;
-	__raw_writel(val, PMUA_AUDIO_SRAM_PWR);
+	__raw_writel(0xf, PMUA_AUDIO_SRAM_PWR);
 	udelay(10);
 
-	val |= 0x100;
-	__raw_writel(val, PMUA_AUDIO_CLK_RES_CTRL);
-	udelay(10);
+	__raw_writel(0x700, PMUA_AUDIO_CLK_RES_CTRL);
+	__raw_writel(0x704, PMUA_AUDIO_CLK_RES_CTRL);
+
+	do {
+	} while (__raw_readl(PMUA_AUDIO_CLK_RES_CTRL) & 4);	/* and wait until done */
+
+	__raw_writel(0x1, PMUA_AUDIO_DSA);		/* Unreset AXI */
+	__raw_writel(0x5, PMUA_AUDIO_DSA);		/* Unreset APB */
+
+	val = __raw_readl(PMUA_AUDIO_ISLD_DSPA_CTRL);
+	val |= 0x10;
+	__raw_writel(val | 0x10, PMUA_AUDIO_ISLD_DSPA_CTRL);	/* Enable dummy clocks to SRAMs */
+	udelay(250);
+	__raw_writel(val & ~0x10, PMUA_AUDIO_ISLD_DSPA_CTRL);/* Disable dummy clocks to SRAMs */
+
+	__raw_writel(0x7, PMUA_AUDIO_DSA);		/* Unreset AXI */
+	__raw_writel(0xf, PMUA_AUDIO_DSA);		/* Unreset APB */
+
 #else
 	val = __raw_readl(PMUA_AUDIO_CLK_RES_CTRL);
 	val |= PMUA_AUDIO_PWRUP;

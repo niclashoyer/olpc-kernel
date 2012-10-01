@@ -28,6 +28,7 @@
 #include <linux/bootmem.h>
 #include <linux/clk-provider.h>
 #include <linux/delay.h>
+#include <mach/addr-map.h>
 
 /*
  * This file implements the Linux clock API, via the COMMON_CLK framework,
@@ -216,6 +217,38 @@ static void clk_mmp_disable_ccic(void __iomem *clk_reg)
 		mmp3_camera_island_off();
 }
 
+int mmp2_u2o_phy_deinit(u32 base);
+int mmp2_u2o_phy_init(u32 base);
+int mmp3_pxa_usb_phy_init(unsigned int base);
+void mmp3_pxa_usb_phy_deinit(unsigned int base);
+static void clk_mmp_enable_usb(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3) {
+		__raw_writel(__raw_readl(clk_reg) | 0x09, clk_reg);
+		mmp3_pxa_usb_phy_init((unsigned int)(AXI_VIRT_BASE + 0x07000));
+	}
+
+	if (apmu_is_mmp2) {
+		// lower-level code handles clk_u2o ?
+		mmp2_u2o_phy_init((unsigned int)(AXI_VIRT_BASE + 0x07000));
+	}
+}
+
+static void clk_mmp_disable_usb(void __iomem *clk_reg)
+{
+	__raw_writel(0, clk_reg);		/* Turn off and reset CCIC clocks */
+
+	if (apmu_is_mmp3) {
+		mmp3_pxa_usb_phy_deinit((unsigned int)(AXI_VIRT_BASE + 0x07000));
+		__raw_writel(__raw_readl(clk_reg) & ~0x09, clk_reg);
+	}
+
+	if (apmu_is_mmp2) {
+		mmp2_u2o_phy_deinit((unsigned int)(AXI_VIRT_BASE + 0x07000));
+		// lower-level code handles clk_u2o ?
+	}
+}
+
 int clk_mmp_enable(struct clk_hw *hw)
 {
 	struct clk_mmp *clk_mmp = to_clk_mmp(hw);
@@ -230,6 +263,9 @@ int clk_mmp_enable(struct clk_hw *hw)
 		case 0x50:	/* CCIC */
 			pr_info("calling clk_mmp_enable_ccic\n");
 			clk_mmp_enable_ccic(clk_reg);
+			break;
+		case 0x5c:	/* USB */
+			clk_mmp_enable_usb(clk_reg);
 			break;
 		case 0xf4:	/* CCIC2 */
 			clk_mmp_enable_ccic(clk_reg);
@@ -266,6 +302,9 @@ void clk_mmp_disable(struct clk_hw *hw)
 		case 0x50:	/* CCIC */
 			pr_info("calling clk_mmp_disable_ccic\n");
 			clk_mmp_disable_ccic(clk_reg);
+			break;
+		case 0x5c:	/* USB */
+			clk_mmp_disable_usb(clk_reg);
 			break;
 		case 0xf4:	/* CCIC2 */
 			clk_mmp_disable_ccic(clk_reg);

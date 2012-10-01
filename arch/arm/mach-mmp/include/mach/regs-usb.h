@@ -117,8 +117,8 @@
 #define UTMI_TX_AMP_MASK			(0x7 << 0)
 
 /* For UTMI_RX Register */
-#define UTMI_REG_SQ_LENGTH_SHIFT                15
-#define UTMI_REG_SQ_LENGTH_MASK                 (0x3 << 15)
+#define UTMI_RX_SQ_LENGTH_SHIFT                15
+#define UTMI_RX_SQ_LENGTH_MASK                 (0x3 << 15)
 
 #define UTMI_RX_SQ_THRESH_SHIFT                 4
 #define UTMI_RX_SQ_THRESH_MASK                  (0xf << 4)

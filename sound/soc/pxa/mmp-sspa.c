@@ -90,23 +90,25 @@ struct sspa_priv {
 
 static u32 mmp2_sspa_read_reg(struct ssp_device *sspa, u32 reg)
 {
+	pr_err("%s: Reading %02x\n", __func__, reg);
 	return __raw_readl(sspa->mmio_base + reg);
 }
 
 static void mmp2_sspa_write_reg(struct ssp_device *sspa, u32 reg, u32 val)
 {
-	pr_debug("%s: %02x <- %08x\n", __func__, reg, val);
+	pr_err("%s: %02x <- %08x\n", __func__, reg, val);
 	__raw_writel(val, sspa->mmio_base + reg);
 }
 
 static u32 mmp2_sspa_read_clk(u32 reg)
 {
+	pr_err("%s: Reading %02x\n", __func__, reg);
 	return __raw_readl(mmp2_sspa_clk_mmio_base + reg);
 }
 
 static void mmp2_sspa_write_clk(u32 val, u32 reg)
 {
-	pr_debug("%s: %02x <- %08x\n", __func__, reg, val);
+	pr_err("%s: %02x <- %08x\n", __func__, reg, val);
 	__raw_writel(val, mmp2_sspa_clk_mmio_base + reg);
 }
 
@@ -898,12 +900,9 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 	 * operation to hang when running this code. There must be some
 	 * timing related misbehavior
 	 */
-	printk ("Enter OLD_DMA\n");
         dma_data = &priv->dma_params[substream->stream == SNDRV_PCM_STREAM_PLAYBACK];
-	printk ("   dma_data = %08x\n", (u32)(dma_data));
         dma_data->dev_addr = sspa->phys_base +
 		(substream->stream == SNDRV_PCM_STREAM_PLAYBACK) ? SSPA_TXD : SSPA_RXD;
-	printk ("   dev_addr = %08x\n", (u32)(dma_data->dev_addr));
 #else
 	dma_data = mmp2_sspa_get_dma_params(sspa->port_id, sspa, as_width,
 			substream->stream == SNDRV_PCM_STREAM_PLAYBACK);

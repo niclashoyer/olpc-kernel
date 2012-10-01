@@ -1,4 +1,3 @@
-#define DEBUG 1
 /*
  * sound/soc/mmp/olpc-xo-1-75.c
  *
@@ -76,7 +75,8 @@ static int rt5631_reg_init(struct snd_soc_codec *codec)
 #endif
 
 static struct snd_soc_dai_link olpc_xo_1_75_dai;
-
+#define OLPC_DAI_FORMAT \
+	(SND_SOC_DAIFMT_I2S|SND_SOC_DAIFMT_NB_NF|SND_SOC_DAIFMT_CBS_CFS)
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_pcm_hw_params *params)
 {
@@ -103,7 +103,7 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	}
 
         /* Set the AP DAI configuration */
-        ret = snd_soc_dai_set_fmt(cpu_dai, olpc_xo_1_75_dai.dai_fmt);
+        ret = snd_soc_dai_set_fmt(cpu_dai, OLPC_DAI_FORMAT);
 	if (ret < 0)
 		return ret;
 
@@ -162,7 +162,7 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 		return ret;
 	}
 
-	ret = snd_soc_dai_set_fmt(codec_dai, olpc_xo_1_75_dai.dai_fmt);
+	ret = snd_soc_dai_set_fmt(codec_dai, OLPC_DAI_FORMAT);
         if (ret < 0)
 		return ret;
 	printk ("Exit olpc hw params\n");
@@ -259,12 +259,13 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_enable_pin(dapm, "Headphone Jack");
 	snd_soc_dapm_enable_pin(dapm, "Mic Jack");
 	snd_soc_dapm_sync(dapm);
-
+#if 0
+	// Removing this causes lots of rt5631 accesses - good?
 	ret = snd_soc_dapm_add_routes(dapm, olpc_xo_1_75_audio_map,
 				      ARRAY_SIZE(olpc_xo_1_75_audio_map));
 	if (ret)
 		return ret;
-
+#endif
 	ret = snd_soc_jack_new(codec, "Mic Jack", SND_JACK_MICROPHONE,
 			       &mic_jack);
 	if (ret)
@@ -296,20 +297,14 @@ err:
 	return ret;
 }
 
-#define DEFAULT_DAI_FORMAT \
-  (SND_SOC_DAIFMT_I2S|SND_SOC_DAIFMT_NB_NF|SND_SOC_DAIFMT_CBS_CFS)
-
 /* olpc_xo_1_75 digital audio interface glue - connects codec <--> CPU */
+/* It is important that the .dai_link field be left un-set, i.e. at 0.
+ * Otherwise, system hangs can result because snd_soc_register_card()
+ * tries to set the dai format in the dai driver, resulting in register
+ * accesses before the clocks and audio island power are turned on.
+ */
+
 static struct snd_soc_dai_link olpc_xo_1_75_dai = {
-#ifndef CONFIG_OF
-	.name		= "rt5631",
-	.stream_name	= "rt5631",
-	.codec_name	= "rt5631.2-001a",
-	.platform_name	= "0.pcm",	     // mmp-pcm.c
-	.cpu_dai_name	= "c0ffdc00.audio",  // mmp-sspa.c
-	.codec_dai_name	= "rt5631-hifi",
-#endif
-	.dai_fmt = DEFAULT_DAI_FORMAT,
 	.init		= olpc_xo_1_75_alc5631_init,
 	.ops		= &olpc_xo_1_75_ops,
 };
@@ -323,8 +318,8 @@ static struct snd_soc_card snd_soc_olpc_xo_1_75 = {
 
 	.dapm_widgets = olpc_xo_1_75_dapm_widgets,
         .num_dapm_widgets = ARRAY_SIZE(olpc_xo_1_75_dapm_widgets),
-        .dapm_routes = olpc_xo_1_75_audio_map,
-        .num_dapm_routes = ARRAY_SIZE(olpc_xo_1_75_audio_map),
+	//        .dapm_routes = olpc_xo_1_75_audio_map,
+	//        .num_dapm_routes = ARRAY_SIZE(olpc_xo_1_75_audio_map),
 };
 
 static int __devinit olpc_xo_1_75_probe(struct platform_device *pdev)
@@ -356,7 +351,6 @@ static int __devinit olpc_xo_1_75_probe(struct platform_device *pdev)
 			of_node_put(other_np);
 		}
 
-		of_property_read_u32(np, "dai-format", &olpc_xo_1_75_dai.dai_fmt);
 		of_property_read_string(np, "codec-dai-name", &olpc_xo_1_75_dai.codec_dai_name);
 		of_property_read_string(np, "dai-link-name", &olpc_xo_1_75_dai.name);
 		of_property_read_string(np, "codec-dai-name", &olpc_xo_1_75_dai.stream_name);

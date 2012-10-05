@@ -840,8 +840,6 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 	sspa_sp &= ~SSPA_SP_FPER_MASK;
 	sspa_sp &= ~SSPA_SP_FWID_MASK;
 
-	printk (" hw_params format =%d\n", params_format(params));
-
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_S8:
 		word_size = SSPA_CTL_8_BITS;
@@ -861,6 +859,7 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 		word_size = SSPA_CTL_32_BITS;
 		bits_per_frame = 64;
 		as_width = TDCR_SSZ_32_BITS;
+
 		break;
 	default:
 		return -EINVAL;
@@ -909,7 +908,12 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 #endif
 
 	snd_soc_dai_set_dma_data(cpu_dai, substream, dma_data);
-
+#ifdef TEST_CAPTURE
+	if  (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+	  printk ("Early enable of receive\n");
+	  mmp2_sspa_rx_enable(sspa);
+	}
+#endif
 	return 0;
 }
 

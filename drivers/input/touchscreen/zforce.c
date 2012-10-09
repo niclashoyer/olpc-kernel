@@ -57,13 +57,13 @@ module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
 
-// scale the axes (in tenths of a percent)
-// the default is to scale "outward" by a bit.  this makes it possible for
+// scale the axes (in tenths of a percent, so 1000 means no scaling)
+// this allows scaling "outward" by a bit.  this can make it possible for
 // an average finger to point at pixels right at the edge of the screen,
-// where the bezel makes it difficult otherwise.
-static int scale_x = 1070;
+// where the bezel makes it difficult otherwise.  overall accuracy suffers.
+static int scale_x = 1000;
 module_param(scale_x, int, 0644);
-static int scale_y = 1090;
+static int scale_y = 1000;
 module_param(scale_y, int, 0644);
 
 

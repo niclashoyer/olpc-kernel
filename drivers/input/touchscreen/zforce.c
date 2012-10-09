@@ -48,7 +48,7 @@ static int debug;
 module_param(debug, int, 0644);
 
 // if unset, send traditional events rather than multitouch
-static bool multitouch;
+static bool multitouch = 1;
 module_param(multitouch, bool, 0644);
 
 // flip the axis orientation(s)

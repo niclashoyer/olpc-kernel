@@ -39,7 +39,6 @@
 #include <linux/pxa2xx_ssp.h>
 #include <sound/pxa2xx-lib.h>
 #include "mmp-sspa.h"
-//#include "mmp2-squ.h"
 
 #include "../../../arch/arm/mach-mmp/common.h"
 #include "../../../arch/arm/mach-mmp/clock.h"
@@ -90,25 +89,25 @@ struct sspa_priv {
 
 static u32 mmp2_sspa_read_reg(struct ssp_device *sspa, u32 reg)
 {
-	pr_err("%s: Reading %02x\n", __func__, reg);
+	//pr_err("%s: Reading %02x\n", __func__, reg);
 	return __raw_readl(sspa->mmio_base + reg);
 }
 
 static void mmp2_sspa_write_reg(struct ssp_device *sspa, u32 reg, u32 val)
 {
-	pr_err("%s: %02x <- %08x\n", __func__, reg, val);
+	//pr_err("%s: %02x <- %08x\n", __func__, reg, val);
 	__raw_writel(val, sspa->mmio_base + reg);
 }
 
 static u32 mmp2_sspa_read_clk(u32 reg)
 {
-	pr_err("%s: Reading %02x\n", __func__, reg);
+	//pr_err("%s: Reading %02x\n", __func__, reg);
 	return __raw_readl(mmp2_sspa_clk_mmio_base + reg);
 }
 
 static void mmp2_sspa_write_clk(u32 val, u32 reg)
 {
-	pr_err("%s: %02x <- %08x\n", __func__, reg, val);
+	//pr_err("%s: %02x <- %08x\n", __func__, reg, val);
 	__raw_writel(val, mmp2_sspa_clk_mmio_base + reg);
 }
 
@@ -864,6 +863,7 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 	default:
 		return -EINVAL;
 	}
+
 	/* I2S protocol: need to double the audio sample size to ensure
 	 * that word_size bit can be sent out. the word_size - 1 length of
 	 * 0 would be ignored in codec. it should be also appiled to other

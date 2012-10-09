@@ -57,13 +57,6 @@ static const struct of_dev_auxdata mmp2_auxdata_lookup[] __initconst = {
 	{}
 };
 
-static struct i2c_board_info olpc_xo_1_75_twsi1_info[] = {
-	[0] = {
-		.type	= "rt5631",
-		.addr	= 0x1a,
-	},
-};
-
 static void __init mmp2_dt_init(void)
 {
 	extern bool olpc_platform_detect(void);
@@ -80,9 +73,6 @@ static void __init mmp2_dt_init(void)
 	pm_power_off = olpc_xo_1_75_poweroff;
 	arm_pm_restart = olpc_xo_1_75_restart;
 #endif /* CONFIG_MACH_OLPC_XO_1_75 */
-
-	mmp2_add_twsi(1, NULL, ARRAY_AND_SIZE(olpc_xo_1_75_twsi1_info));
-
 }
 
 static const char *mmp2_dt_board_compat[] __initdata = {

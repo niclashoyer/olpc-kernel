@@ -391,5 +391,8 @@
 /* PMIC */
 #define PMIC_PMIC_INT		MFP_CFG(PMIC_INT, AF0)
 
+/* Codec*/
+#define GPIO45_WM8994_LDOEN	MFP_CFG(GPIO45, AF0)
+
 #endif /* __ASM_MACH_MFP_MMP2_H */
 

@@ -147,7 +147,6 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 		pr_err("Spurious irq %d in MMP INTC\n", irq);
 		return;
 	}
-
 	mask = readl_relaxed(data->reg_mask);
 	while (1) {
 		status = readl_relaxed(data->reg_status) & ~mask;
@@ -226,7 +225,7 @@ void __init mmp2_init_icu(void)
 {
 	int irq;
 
-	max_icu_nr = 8;
+	max_icu_nr = 32;
 	mmp_icu_base = ioremap(0xd4282000, 0x1000);
 	icu_data[0].conf_enable = mmp2_conf.conf_enable;
 	icu_data[0].conf_disable = mmp2_conf.conf_disable;
@@ -301,6 +300,16 @@ void __init mmp2_init_icu(void)
 						   icu_data[7].virq_base, 0,
 						   &irq_domain_simple_ops,
 						   &icu_data[7]);
+	icu_data[8].reg_status = mmp_icu_base + 0x128;
+	icu_data[8].reg_mask = mmp_icu_base + 0x11C;
+	icu_data[8].nr_irqs = 32;
+	icu_data[8].cascade_irq = IRQ_MMP2_DMA_RIQ;
+	icu_data[8].virq_base = IRQ_DMA_START;
+	icu_data[8].domain = irq_domain_add_legacy(NULL, icu_data[8].nr_irqs,
+						   icu_data[8].virq_base, 0,
+						   &irq_domain_simple_ops,
+						   &icu_data[8]);
+	printk("IRQ_MMP2_MUX_END=%d\n", IRQ_MMP2_MUX_END);
 	for (irq = 0; irq < IRQ_MMP2_MUX_END; irq++) {
 		icu_mask_irq(irq_get_irq_data(irq));
 		switch (irq) {
@@ -311,6 +320,7 @@ void __init mmp2_init_icu(void)
 		case IRQ_MMP2_MISC_MUX:
 		case IRQ_MMP2_MIPI_HSI1_MUX:
 		case IRQ_MMP2_MIPI_HSI0_MUX:
+		case IRQ_MMP2_DMA_RIQ:
 			irq_set_chip(irq, &icu_irq_chip);
 			irq_set_chained_handler(irq, icu_mux_irq_demux);
 			break;

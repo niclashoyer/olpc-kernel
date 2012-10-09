@@ -340,7 +340,7 @@ static int __init mmp2_init(void)
 		mfp_init_addr(mmp2_addr_map);
 #endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
-		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
+		//		clkdev_add_table(ARRAY_AND_SIZE(mmp2_clkregs));
 	}
 
 	platform_device_register(&mmp_audio_device);

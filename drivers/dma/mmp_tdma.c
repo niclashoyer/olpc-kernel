@@ -531,14 +531,11 @@ static int __devinit mmp_tdma_chan_init(struct mmp_tdma_device *tdev,
 		dev_err(tdev->dev, "no free memory for DMA channels!\n");
 		return -ENOMEM;
 	}
-#ifdef NOTDEF
-	if (irq)
-		tdmac->irq = irq + idx;
-#else
-// XXX We need to fix ADMA IRQs!
-	if (irq)
-		tdmac->irq = irq;
-#endif
+	/*
+	 * irq is zero if a single shared IRQ is being used, otherwise it
+	 * is a nonzero per-channel IRQ.
+	 */
+	tdmac->irq	   = irq;
 	tdmac->dev	   = tdev->dev;
 	tdmac->chan.device = &tdev->device;
 	tdmac->idx	   = idx;
@@ -562,17 +559,14 @@ static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 	struct mmp_tdma_device *tdev;
 	struct resource *iores;
 	int i, ret;
-	int irq = 0;
+	int irq[TDMA_CHANNEL_NUM] = { 0, };
 	int chan_num = TDMA_CHANNEL_NUM;
 	struct device_node *np;
 
 	np = pdev->dev.of_node;
 	if (np) {
-		/* XXX Need to be more sophisticated about this */
 		type = MMP_AUD_TDMA;
 		pdev->dev.coherent_dma_mask = DMA_BIT_MASK(64);
-		irq = 48;  /* Until we fix ADMA IRQs */
-		pr_err("XXX mmp_tdma.c: Fix ADMA interrupts!!!\n");
 	} else {
 		id = platform_get_device_id(pdev);
 		type = id->driver_data;
@@ -585,15 +579,57 @@ static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 
 	tdev->dev = &pdev->dev;
 
-	if (!irq) {
-		iores = platform_get_resource(pdev, IORESOURCE_IRQ, 0);
+	/*
+	 * There are two general possibilities - one IRQ or two.
+	 * If there is one IRQ, we will install a single handler
+	 * that demultiplexes it.  If there are two, we will install
+	 * per-channel handler.
+	 *
+	 * In the two-IRQ case, it can be specified either as a single
+	 * IRQ resource of size two, or as two separate size-one IRQ resources.
+	 * Platform data can use the size-two representation; device
+	 * tree can only specify (some number of) size-one IRQ resoures.
+	 *
+	 * In the following loop we populate the irq[] array with 0,
+	 * 1, or 2 entries according to the number of specified IRQs.
+	 */
+	for (i = 0; i < chan_num; i++) {
+ 		iores = platform_get_resource(pdev, IORESOURCE_IRQ, i);
 		if (!iores)
 			return -EINVAL;
 
-		if (resource_size(iores) != chan_num)
-			tdev->irq = iores->start;
-		else
-			irq = iores->start;
+		irq[i] = iores->start;
+
+		/*
+		 * This handles the case where there is a single size-two IRQ
+		 * resource specifying two consecutive IRQs.
+		 */
+		if (i == 0 && resource_size(iores) == chan_num) {
+			irq[1] = iores->start + 1;
+			break;
+		}
+	}
+
+	/*
+	 * Having populated the irq[] array, we determine the number of
+	 * specified IRQs and thus decide whether to use shared or
+	 * per-channel interrupt handling.
+	 */
+
+	/* We need at least one IRQ */
+	if (irq[0] <= 0)
+		return -EINVAL;
+
+	if (irq[1] <= 0) {
+		/* One IRQ available so use shared IRQ */
+		tdev->irq = irq[0];
+
+		/* Set per-channel IRQs to NoIRQ so they will not be installed */
+		irq[0] = irq[1] = 0;
+	} else {
+		/* Two IRQs available so use per-channel IRQs */
+		/* Set shared IRQ to NoIRQ */
+		tdev->irq = 0;
 	}
 
 	iores = platform_get_resource(pdev, IORESOURCE_MEM, 0);
@@ -618,7 +654,7 @@ static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 
 	/* initialize channel parameters */
 	for (i = 0; i < chan_num; i++) {
-		ret = mmp_tdma_chan_init(tdev, i, irq, type);
+		ret = mmp_tdma_chan_init(tdev, i, irq[i], type);
 		if (ret)
 			return ret;
 	}

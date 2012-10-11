@@ -908,12 +908,12 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 #endif
 
 	snd_soc_dai_set_dma_data(cpu_dai, substream, dma_data);
-#ifdef TEST_CAPTURE
+
 	if  (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 	  printk ("Early enable of receive\n");
 	  mmp2_sspa_rx_enable(sspa);
 	}
-#endif
+
 	return 0;
 }
 
@@ -928,6 +928,7 @@ static int mmp3_sspa_trigger(struct snd_pcm_substream *substream,
 	case SNDRV_PCM_TRIGGER_START:
 	case SNDRV_PCM_TRIGGER_RESUME:
 	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+	  //	  printk (" PCM TRIGGER START\n");
 		/*
 		 * whatever playback or capture, must enable rx.
 		 * this is a hw issue, so need check if rx has been
@@ -946,6 +947,7 @@ static int mmp3_sspa_trigger(struct snd_pcm_substream *substream,
 	case SNDRV_PCM_TRIGGER_STOP:
 	case SNDRV_PCM_TRIGGER_SUSPEND:
 	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+	  //	  printk (" PCM TRIGGER stop\n");
 		priv->running_cnt--;
 
 		if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)

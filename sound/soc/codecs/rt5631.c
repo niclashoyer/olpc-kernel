@@ -356,8 +356,10 @@ static const struct snd_kcontrol_new rt5631_vol_snd_controls[] = {
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
 		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+
 	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
+
 	/* MONO OUT */
 	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_MUTE_MONO_SHIFT, 1, 1),
@@ -392,33 +394,23 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_VOL_MASK, 1, in_vol_tlv),
 	/* DAC */
-#if 0
-	SOC_DOUBLE_TLV("Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
+
+	SOC_DOUBLE_TLV("FAKE Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
 			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
 			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
+	SOC_DOUBLE("FAKE Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
 			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-#endif
-
-	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
-			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-
-	SOC_DOUBLE("PCM Playback Switch", RT5631_STEREO_DAC_VOL_1,
-			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
-
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_R_MUTE_SHIFT, 1, 1),
-#if 0
 	/* SPK */
 	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
 		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
-
+#if 0
 	/* MONO OUT */
 	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
 				RT5631_MUTE_MONO_SHIFT, 1, 1),
@@ -1602,8 +1594,8 @@ int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 		if (!rt5631->spkr_mute)
 			rt5631->spkr_mute = 0;
 		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE,
-				rt5631->spkr_mute);
+				    RT5631_L_MUTE | RT5631_R_MUTE,
+				    rt5631->spkr_mute);
 	}
 
 	msleep(100);
@@ -1746,6 +1738,7 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 	switch (level) {
 	case SND_SOC_BIAS_ON:
 		depop_seq_power_stage(codec, 1);
+		break;
 	case SND_SOC_BIAS_PREPARE:
 		break;
 	case SND_SOC_BIAS_STANDBY:
@@ -1898,11 +1891,21 @@ static void rt5631_shutdown(struct snd_pcm_substream *substream,
 			    struct snd_soc_dai *dai)
 {
 	struct snd_soc_codec *codec = dai->codec;
-	printk ("^^^ shutdown\n");
+//	printk ("^^^ shutdown\n");
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+//		printk ("         capture\n");
+		snd_soc_update_bits(codec,
+				    RT5631_PWR_MANAG_ADD2,
+				    RT5631_PWR_MICBIAS1_VOL |
+				    RT5631_PWR_MICBIAS2_VOL,
+				    0);
+	}
+#if 0
 	snd_soc_write(codec, RT5631_PWR_MANAG_ADD1, 0x0000);
 	snd_soc_write(codec, RT5631_PWR_MANAG_ADD2, 0x0000);
 	snd_soc_write(codec, RT5631_PWR_MANAG_ADD3, 0x0000);
 	snd_soc_write(codec, RT5631_PWR_MANAG_ADD4, 0x0000);
+#endif
 }
 
 static	int rt5631_mute(struct snd_soc_dai *dai, int mute)
@@ -1910,10 +1913,12 @@ static	int rt5631_mute(struct snd_soc_dai *dai, int mute)
 	struct snd_soc_codec *codec = dai->codec;
 	if (mute) {
 		printk ("^^^ mute\n");
-		// if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
-		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
+		snd_soc_update_bits(codec,
+				    RT5631_PWR_MANAG_ADD2,
+				    RT5631_PWR_MICBIAS1_VOL |
+				    RT5631_PWR_MICBIAS2_VOL,
 				    0);
+
 	}
 	else
 		printk ("^^^ unmute\n");
@@ -1924,7 +1929,7 @@ static int rt5631_prepare(struct snd_pcm_substream *stream,
 {
 	struct snd_soc_codec *codec = dai->codec;
 	printk ("^^^ prepare\n");
-	if (stream->stream == 1) {
+	if (stream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 		printk ("^^^ prepare capture\n");
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
 				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
@@ -1933,10 +1938,26 @@ static int rt5631_prepare(struct snd_pcm_substream *stream,
 
 	return 0;
 }
-static int rt5631_trigger(struct snd_pcm_substream *p, int i, struct snd_soc_dai *d)
+static int rt5631_trigger(struct snd_pcm_substream *substream, int cmd, struct snd_soc_dai *d)
 {
 	/* May use this for something later */
 	printk ("^^^ trigger\n");
+#if 0
+	switch (cmd) {
+	case SNDRV_PCM_TRIGGER_STOP:
+	case SNDRV_PCM_TRIGGER_SUSPEND:
+	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+		if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
+			snd_soc_update_bits(codec,
+					    RT5631_PWR_MANAG_ADD2,
+					    RT5631_PWR_MICBIAS1_VOL |
+					    RT5631_PWR_MICBIAS2_VOL,
+					    0);
+		break;
+	default:
+		break;
+	}
+#endif
 	return 0;
 }
 

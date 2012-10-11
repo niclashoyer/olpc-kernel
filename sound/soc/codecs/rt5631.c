@@ -49,57 +49,6 @@ struct rt5631_priv {
 	int dmic_used_flag;
 	int spkr_mute;
 };
-#if 0
-static struct reg_default  rt5631_reg_defaults[] = {
-	{ RT5631_SPK_OUT_VOL, 0xd8d8 }, 	/* R02 */
-	{ RT5631_HP_OUT_VOL, 0xc0c0 }, 		/* R04 */
-	{ RT5631_MONO_AXO_1_2_VOL, 0xa080 }, 	/* R06 */
-	{ RT5631_AUX_IN_VOL, 0x0000 },		/* R0A */
-	{ RT5631_STEREO_DAC_VOL_1, 0x0000},	/* R0C */
-	{ RT5631_MIC_CTRL_1, 0x0000 }, 		/* R0E */
-	{ RT5631_STEREO_DAC_VOL_2, 0x0000 },	/* R10 */
-	{ RT5631_ADC_CTRL_1,  0x0000},		/* R12 */
-	{ RT5631_ADC_REC_MIXER, 0xb0b0 },	/* R14 */
-	{ RT5631_ADC_CTRL_2, 0x0000 },		/* R16 */
-	{ RT5631_OUTMIXER_L_CTRL, 0xdfc0 },	/* R1A */
-	{ RT5631_OUTMIXER_R_CTRL, 0xdfc0 },	/* R1C */
-	{ RT5631_AXO1MIXER_CTRL, 0x88c0 },	/* R1E */
-	{ RT5631_AXO2MIXER_CTRL, 0x88c0 },	/* R20 */
-	{ RT5631_MIC_CTRL_2, 0x7700 },		/* R22 */
-	{ RT5631_DIG_MIC_CTRL, 0x3000 },	/* R24 */
-	{ RT5631_MONO_INPUT_VOL, 0x8404 },	/* R26 */
-	{ RT5631_SPK_MIXER_CTRL, 0xd8d8 },	/* R28 */
-	{ RT5631_SPK_MONO_OUT_CTRL, 0x6c00 }, 	/* R2A */
-	{ RT5631_SPK_MONO_HP_OUT_CTRL, 0x0000 },/* R2C */
-	{ RT5631_SDP_CTRL, 0x8000 },		/* R34 */
-	{ RT5631_MONO_SDP_CTRL, 0x8000 },	/* R36 */
-	{ RT5631_STEREO_AD_DA_CLK_CTRL, 0x2010 },/* R38 */
-	{ RT5631_PWR_MANAG_ADD1, 0x0000 },	/* R3A */
-	{ RT5631_PWR_MANAG_ADD2, 0x0000},	/* R3B */
-	{ RT5631_PWR_MANAG_ADD3, 0x0000},	/* R3C */
-	{ RT5631_PWR_MANAG_ADD4, 0x0000},	/* R3E */
-	{ RT5631_GEN_PUR_CTRL_REG, 0x4e00 },	/* R40 */
-	{ RT5631_GLOBAL_CLK_CTRL, 0x0000 },	/* R42 */
-	{ RT5631_PLL_CTRL, 0x0000 }, 		/* R44 */
-	{ RT5631_INT_ST_IRQ_CTRL_1, 0x0000 },	/* R48 */
-	{ RT5631_INT_ST_IRQ_CTRL_2, 0x4f18 },	/* R4A */
-	{ RT5631_GPIO_CTRL, 0x0000 },		/* R4C */
-	{ RT5631_MISC_CTRL, 0x2040 },		/* R52 */
-	{ RT5631_DEPOP_FUN_CTRL_1, 0x8000 },	/* R54 */
-	{ RT5631_DEPOP_FUN_CTRL_2, 0x8000 },	/* R56 */
-	{ RT5631_JACK_DET_CTRL, 0x0000 },	/* R5A */
-	{ RT5631_SOFT_VOL_CTRL, 0x07e0 },	/* R5C */
-	{ RT5631_ALC_CTRL_1, 0x0206 },		/* R64 */
-	{ RT5631_ALC_CTRL_2, 0x0000 },		/* R65 */
-	{ RT5631_ALC_CTRL_3, 0x2000 },		/* R66 */
-	{ RT5631_PSEUDO_SPATL_CTRL, 0x0553 },	/* R68 */
-	{ RT5631_INDEX_ADD, 0x0000 },		/* R6A */
-	{ RT5631_INDEX_DATA, 0x0000}, 		/* R6C*/
-	{ RT5631_EQ_CTRL, 0x0000}, 		/* R6E */
-	{ RT5631_VENDOR_ID, 0x0000}, 		/* R7A */
-	{ RT5631_VENDOR_ID1, 0x0000},		/* R7C */
-	{ RT5631_VENDOR_ID2, 0x0000 },		/* R7E */
-#endif
 
 /* These match empirically-determined values seen after a reset */
 static struct reg_default  rt5631_reg_defaults[] = {
@@ -149,38 +98,64 @@ static struct reg_default  rt5631_reg_defaults[] = {
 	{ RT5631_INDEX_DATA, 0x0000}, 		/* R6C*/
 	{ RT5631_EQ_CTRL, 0x0000}, 		/* R6E */
 };
-#if 0
-
-static struct reg_default rt5631_reg_defaults[] = {
-	{RT5631_SPK_OUT_VOL,  0x8888},
-	{RT5631_HP_OUT_VOL,  0xc0c0},  // 8080
-	{RT5631_MONO_AXO_1_2_VOL,  0xa080},
-	{RT5631_AUX_IN_VOL,  0x0000},  // 0808 
-	{RT5631_ADC_REC_MIXER,  0xb0b0},  // f0f0
-	{RT5631_VDAC_DIG_VOL,  0x0010},
-	{RT5631_ADC_CTRL_1,  0x0000}, //8080
-	{RT5631_OUTMIXER_L_CTRL,  0xdfc0}, // ffc0
-	{RT5631_OUTMIXER_R_CTRL,  0xdfc0}, // ffc0
-	{RT5631_AXO1MIXER_CTRL,  0x88c0},
-	{RT5631_AXO2MIXER_CTRL,  0x88c0},
-	{RT5631_DIG_MIC_CTRL,  0x3000},
-	{RT5631_MONO_INPUT_VOL,  0x8404}, // 8808
-	{RT5631_SPK_MIXER_CTRL,  0xd8d8}, // f8f8
-	{RT5631_SPK_MONO_OUT_CTRL,  0x6c00}, // fc00
-	{RT5631_SPK_MONO_HP_OUT_CTRL,  0x0000}, // 4440
-	{RT5631_SDP_CTRL,  0x8000},
-	{RT5631_MONO_SDP_CTRL,  0x8000},
-	{RT5631_STEREO_AD_DA_CLK_CTRL,  0x2010},
-	{RT5631_GEN_PUR_CTRL_REG,  0x4e00}, //  0e00
-	{RT5631_INT_ST_IRQ_CTRL_2,  0x4f18}, // 071a
-	{RT5631_MISC_CTRL,  0x2040},
-	{RT5631_DEPOP_FUN_CTRL_2,  0x8000},
-	{RT5631_SOFT_VOL_CTRL,  0x07e0},
-	{RT5631_ALC_CTRL_1,  0x0206},
-	{RT5631_ALC_CTRL_3,  0x2000},
-	{RT5631_PSEUDO_SPATL_CTRL,  0x0553},
+static const u16 rt_reg[] = {
+	0x0000, 	/* R00 dummy?*/
+	0x8888, 	/* R02 */
+	0x8080, 	/* R04 */
+	0xa080, 	/* R06 */
+	0x0000, 	/* R08 dummy?*/
+	0x0808,		/* R0A */
+	0x0000,		/* R0C */
+	0x0000, 	/* R0E */
+	0x0000,		/* R10 */
+	0x0000,		/* R12 */
+	0xf0f0,		/* R14 */
+	0x0000,		/* R16 */
+	0x0000, 	/* R18 dummy?*/
+	0xffc0,		/* R1A */
+	0xffc0,		/* R1C */
+	0x88c0,		/* R1E */
+	0x88c0,		/* R20 */
+	0x0000,		/* R22 */
+	0x3000,		/* R24 */
+	0x8808,		/* R26 */
+	0xf8f8,		/* R28 */
+	0xfc00, 	/* R2A */
+	0x4440,		/* R2C */
+	0x0000,		/* R2E */
+	0x0000,		/* R30 */
+	0x0000,		/* R32 */
+	0x8000,		/* R34 */
+	0x8000,		/* R36 */
+	0x2010,		/* R38 */
+	0x0000,		/* R3A */
+	//	0x0000,	/* R3B */
+	0x0000,		/* R3C */
+	0x0000,		/* R3E */
+	0x0e00,		/* R40 */
+	0x0000,		/* R42 */
+	0x0000, 	/* R44 */
+	0x0000, 	/* R46 */
+	0x0000,		/* R48 */
+	0x071c,		/* R4A */
+	0x0000,		/* R4C */
+	0x0000,		/* R50 */
+	0x2040,		/* R52 */
+	0x0000,		/* R54 */
+	0x8000,		/* R56 */
+	0x0000,		/* R58 */
+	0x0000,		/* R5A */
+	0x07e0,		/* R5C */
+	0x0000,		/* R60 */
+	0x0000,		/* R62 */
+	0x0206,		/* R64 */
+	//	0x0000,		/* R65 */
+	0x2000,		/* R66 */
+	0x0553,		/* R68 */
+	0x0000,		/* R6A */
+	0x0000, 	/* R6C*/
+	0x0000,		/* R6E */
 };
-#endif
 
 static int dc_mode_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
@@ -1792,7 +1767,7 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 
 	pr_err("rt5631_probe\n");
 	codec->control_data = rt5631->regmap;
-	ret = snd_soc_codec_set_cache_io(codec, 8, 16, SND_SOC_REGMAP);
+	ret = snd_soc_codec_set_cache_io(codec, 8, 16, SND_SOC_I2C);
 
 	if (ret != 0) {
 		dev_err(codec->dev, "Failed to set cache I/O: %d\n", ret);
@@ -2011,6 +1986,11 @@ static struct snd_soc_codec_driver soc_codec_dev_rt5631 = {
 	.num_dapm_widgets = ARRAY_SIZE(rt5631_dapm_widgets),
 	.dapm_routes = rt5631_dapm_routes,
 	.num_dapm_routes = ARRAY_SIZE(rt5631_dapm_routes),
+	.idle_bias_off = true,
+	.reg_cache_size = ARRAY_SIZE(rt_reg) * 2,
+	.reg_cache_default = rt_reg,
+	.reg_cache_step		= 2,
+	.reg_word_size		= sizeof(u16),
 };
 
 static const struct i2c_device_id rt5631_i2c_id[] = {

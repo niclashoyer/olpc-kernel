@@ -38,7 +38,6 @@
 
 #include "common.h"
 #include "clock.h"
-#define CONFIG_SND_MMP3_SOC
 
 void mmp2_clear_pmic_int(void)
 {

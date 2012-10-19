@@ -368,36 +368,44 @@ static int __devexit sdhci_pxav3_remove(struct platform_device *pdev)
 }
 
 #ifdef CONFIG_PM
-static int sdhci_pxav3_suspend(struct platform_device *dev, pm_message_t state)
+static int sdhci_pxav3_suspend(struct device *dev)
 {
-	struct sdhci_host *host = platform_get_drvdata(dev);
+        struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
+#if 0
 	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
 	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
+#endif
 
 	int err;
 
 	err = sdhci_suspend_host(host);
+#if 0
 	if (pdata->suspend && !err)
-		err = pdata->suspend(dev, state);
+		err = pdata->suspend(dev);
+#endif
 	if (!err)
 		clk_disable(pxa->clk);
 
 	return err;
 }
 
-static int sdhci_pxav3_resume(struct platform_device *dev)
+static int sdhci_pxav3_resume(struct device *dev)
 {
-	struct sdhci_host *host = platform_get_drvdata(dev);
+        struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
+#if 0
 	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
 	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
+#endif
 
 	int err = 0;
 
 	clk_enable(pxa->clk);
+#if 0
 	if (pdata->resume && !err)
 		err = pdata->resume(dev);
+#endif
 	if (!err)
 		err = sdhci_resume_host(host);
 
@@ -408,6 +416,11 @@ static int sdhci_pxav3_resume(struct platform_device *dev)
 #define sdhci_pxa_resume	NULL
 #endif
 
+static const struct dev_pm_ops pxav3_pm_ops = {
+	.suspend = sdhci_pxav3_suspend,
+	.resume = sdhci_pxav3_resume,
+};
+
 static struct platform_driver sdhci_pxav3_driver = {
 	.driver		= {
 		.name	= "sdhci-pxav3",
@@ -415,10 +428,8 @@ static struct platform_driver sdhci_pxav3_driver = {
 		.of_match_table = sdhci_pxav3_of_match,
 #endif
 		.owner	= THIS_MODULE,
-		.pm	= SDHCI_PLTFM_PMOPS,
+		.pm = &pxav3_pm_ops,
 	},
-	.suspend	= sdhci_pxav3_suspend,
-	.resume		= sdhci_pxav3_resume,
 	.probe		= sdhci_pxav3_probe,
 	.remove		= __devexit_p(sdhci_pxav3_remove),
 };

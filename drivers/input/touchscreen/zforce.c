@@ -323,12 +323,12 @@ zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 		}
 
 		switch(touch_state) {
-
 		case ZF_TOUCHSTATE_DOWN:
 		case ZF_TOUCHSTATE_MOVE:
 			zforce_touch_motion(priv, ti, touch_id - 1);
 			break;
 
+		case ZF_TOUCHSTATE_INVALID:
 		case ZF_TOUCHSTATE_UP:
 			zforce_touch_done(priv, touch_id - 1);
 			break;
@@ -740,10 +740,10 @@ zforce_input_setup(struct zforce_priv *priv)
 	input_set_abs_params(input, ABS_Y, 0, priv->max_y, 0, 0);
 
 	if (multitouch) {
-	    input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
-	    input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
-	    input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
-	    input_mt_init_slots(input, MAX_TOUCHES);
+		input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
+		input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
+		input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
+		input_mt_init_slots(input, MAX_TOUCHES);
 	}
 
 	input->name = "zForce touchscreen";

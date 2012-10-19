@@ -67,6 +67,7 @@ struct TouchInfo {
 #define ZF_TOUCHSTATE_DOWN      0
 #define ZF_TOUCHSTATE_MOVE      1
 #define ZF_TOUCHSTATE_UP        2
+#define ZF_TOUCHSTATE_INVALID   3
 
 
 	u8 width;		// mm, range 0-255

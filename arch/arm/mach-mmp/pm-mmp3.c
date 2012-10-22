@@ -317,8 +317,6 @@ void mmp3_set_wakeup_src(void)
 {
 	int val = 0;
 
-	/* enable wakeup 7 as wakeup input source */
-	val |= (1 << 7);
 	/* enable rtc as wakeup input source */
 	val |= ((1 << 17) | (1 << 4));
 	/* enable gpio as wakeup input source */
@@ -356,10 +354,10 @@ static void d2(void)
 	__raw_writel(0xbe086000, MPMU_CPCR);
 
 	apcr = __raw_readl(MPMU_APCR);
-	/* PJ power control, wake up port 2(gpio),4(rtc),7(pmic) enabled*/
+	/* PJ power control, wake up port 2(gpio),4(rtc) enabled*/
 	__raw_writel(__raw_readl(MPMU_APCR) | (1 << 31) | (1 << 27) |
 			(1 << 26) | (1 << 20) | (1 << 22) | (1 << 23) |
-			(1 << 19) | (1 << 16) | (1 << 17) | (1 << 25),
+			(1 << 19) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 25),
 			MPMU_APCR);
 }
 

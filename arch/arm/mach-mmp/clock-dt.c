@@ -316,7 +316,6 @@ void clk_mmp_disable(struct clk_hw *hw)
 		default:
 			clk_val  =  __raw_readl(clk_reg);
 			clk_val &= ~clk_mmp->mask_val;
-			clk_val &= ~clk_mmp->enable_val;
 			__raw_writel(clk_val, clk_reg);
 		}
 	}

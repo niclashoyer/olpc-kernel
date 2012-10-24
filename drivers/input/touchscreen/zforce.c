@@ -66,6 +66,10 @@ module_param(scale_x, int, 0644);
 static int scale_y = 1000;
 module_param(scale_y, int, 0644);
 
+// set jitter to 0 for fully raw event reporting
+static unsigned int jitter = 1;
+module_param(jitter, uint, 0644);
+
 
 // static priv pointer needed for the dynamic module parameters
 static struct zforce_priv *zforce_param_priv;
@@ -167,7 +171,7 @@ struct zforce_priv {
 	struct input_dev *input;
 
 	struct {
-		int active, x, y, pressure;
+		int active, x, y, size;
 	} slot[MAX_TOUCHES];
 
 	/* there's just one command and one response in play at a time. */
@@ -221,15 +225,15 @@ slot_clear(struct zforce_priv *priv, int s)
 	priv->slot[s].active = 0;
 	priv->slot[s].x =
 	priv->slot[s].y =
-	priv->slot[s].pressure = -1;
+	priv->slot[s].size = -10000; // ensure initial deltas are huge
 }
 
 int
 zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 		int slot, int state)
 {
-	int x, y, p;
-	int reported = 0;
+	int x, y, size;
+	int delta_x, delta_y, delta_s;
 
 	x = (ti->xhigh << 8) | ti->xlow;
 	y = (ti->yhigh << 8) | ti->ylow;
@@ -245,13 +249,13 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 	if (y < 0) y = 0;
 	else if (y >= MAX_HEIGHT) y = MAX_HEIGHT - 1;
 
-	// we don't get non-zero pressure values.  use area instead.
-	// p = ti->pressure;
-	p = ti->width * ti->height;
+	size = (ti->width + ti->height)/2;
 
 	if (!multitouch) {
-		if (debug)
-			printk("zforce: legacy x %d y %d %s\n", x, y, ts_name[state]);
+		if (debug) {
+			printk("zforce: legacy x %d y %d %s\n",
+				x, y, ts_name[state]);
+		}
 		input_report_abs(priv->input, ABS_X, x);
 		input_report_abs(priv->input, ABS_Y, y);
 		input_report_key(priv->input, BTN_TOUCH, 1);
@@ -259,8 +263,10 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 		return 1;
 	}
 
-	if (debug)
-		printk("zforce: mt x %d y %d p %d slot %d %s\n", x, y, p, slot, ts_name[state]);
+	if (debug) {
+		printk("zforce: mt x %d y %d size %d slot %d %s\n",
+			x, y, size, slot, ts_name[state]);
+	}
 
 	input_mt_slot(priv->input, slot);
 
@@ -268,31 +274,36 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 	if (!priv->slot[slot].active ) {
 		int tid = input_mt_new_trkid(priv->input);
 		input_report_abs(priv->input, ABS_MT_TRACKING_ID, tid);
-		reported = 1;
 		priv->slot[slot].active = 1;
 		if (debug)
 			printk("zforce: new tid %d slot %d\n", tid, slot);
 	}
 
-	if (x != priv->slot[slot].x) {
-		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
-		reported = 1;
-		priv->slot[slot].x = x;
-	}
-	if (y != priv->slot[slot].y) {
-		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
-		reported = 1;
-		priv->slot[slot].y = y;
-	}
-	if (p != priv->slot[slot].pressure) {
-		input_report_abs(priv->input, ABS_MT_PRESSURE, p);
-		reported = 1;
-		priv->slot[slot].pressure = p;
-	}
-	if (reported)
+	delta_x = abs(x - priv->slot[slot].x);
+	delta_y = abs(y - priv->slot[slot].y);
+	delta_s = abs(size - priv->slot[slot].size);
+
+	// if any delta exceeds the jitter threshold, report them all
+	if (delta_x > jitter || delta_y > jitter || delta_s > jitter) {
+		if (delta_x > 0) {
+			input_report_abs(priv->input, ABS_MT_POSITION_X, x);
+			priv->slot[slot].x = x;
+		}
+		if (delta_y > 0) {
+			input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
+			priv->slot[slot].y = y;
+		}
+		if (delta_s > 0) {
+			input_report_abs(priv->input, ABS_MT_PRESSURE, size * size);
+			priv->slot[slot].size = size;
+		}
+
 		input_mt_sync(priv->input);
 
-	return reported;
+		return 1;
+	}
+
+	return 0;
 }
 
 

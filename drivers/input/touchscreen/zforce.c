@@ -72,6 +72,8 @@ static struct zforce_priv *zforce_param_priv;
 int zforce_modify_scan_freq(struct zforce_priv *priv);
 int zforce_modify_touch_size(struct zforce_priv *priv);
 
+static char *ts_name[] = { "down", "move", "up", "invalid"};
+
 static int param_set_scan_freq(const char *val, const struct kernel_param *kp)
 {
 	int ret = param_set_int(val, kp);
@@ -222,10 +224,12 @@ slot_clear(struct zforce_priv *priv, int s)
 	priv->slot[s].pressure = -1;
 }
 
-void
-zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
+int
+zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
+		int slot, int state)
 {
 	int x, y, p;
+	int reported = 0;
 
 	x = (ti->xhigh << 8) | ti->xlow;
 	y = (ti->yhigh << 8) | ti->ylow;
@@ -247,68 +251,77 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti, int s)
 
 	if (!multitouch) {
 		if (debug)
-			printk("zforce: legacy x %d y %d\n", x, y);
+			printk("zforce: legacy x %d y %d %s\n", x, y, ts_name[state]);
 		input_report_abs(priv->input, ABS_X, x);
 		input_report_abs(priv->input, ABS_Y, y);
 		input_report_key(priv->input, BTN_TOUCH, 1);
 		input_sync(priv->input);
-		return;
+		return 1;
 	}
 
 	if (debug)
-		printk("zforce: mt x %d y %d p %d s %d\n", x, y, p, s);
+		printk("zforce: mt x %d y %d p %d slot %d %s\n", x, y, p, slot, ts_name[state]);
 
-	input_mt_slot(priv->input, s);
+	input_mt_slot(priv->input, slot);
 
 	/* suppress redundant events */
-	if (!priv->slot[s].active ) {
+	if (!priv->slot[slot].active ) {
 		int tid = input_mt_new_trkid(priv->input);
 		input_report_abs(priv->input, ABS_MT_TRACKING_ID, tid);
-		priv->slot[s].active = 1;
+		reported = 1;
+		priv->slot[slot].active = 1;
 		if (debug)
-			printk("zforce: new tid %d s %d\n", tid, s);
+			printk("zforce: new tid %d slot %d\n", tid, slot);
 	}
 
-	if (x != priv->slot[s].x) {
+	if (x != priv->slot[slot].x) {
 		input_report_abs(priv->input, ABS_MT_POSITION_X, x);
-		priv->slot[s].x = x;
+		reported = 1;
+		priv->slot[slot].x = x;
 	}
-	if (y != priv->slot[s].y) {
+	if (y != priv->slot[slot].y) {
 		input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
-		priv->slot[s].y = y;
+		reported = 1;
+		priv->slot[slot].y = y;
 	}
-	if (p != priv->slot[s].pressure) {
+	if (p != priv->slot[slot].pressure) {
 		input_report_abs(priv->input, ABS_MT_PRESSURE, p);
-		priv->slot[s].pressure = p;
+		reported = 1;
+		priv->slot[slot].pressure = p;
 	}
-	input_mt_sync(priv->input);
+	if (reported)
+		input_mt_sync(priv->input);
+
+	return reported;
 }
 
 
-void
-zforce_touch_done(struct zforce_priv *priv, int s)
+int
+zforce_touch_done(struct zforce_priv *priv, int slot, int state)
 {
 	if (!multitouch) {
 		if (debug)
-			printk("zforce: legacy up\n");
+			printk("zforce: legacy %s\n", ts_name[state]);
 		input_report_key(priv->input, BTN_TOUCH, 0);
 		input_sync(priv->input);
-		return;
+		return 1;
 	}
 
 	if (debug)
-		printk("zforce: s %d up\n", s);
+		printk("zforce: slot %d %s\n", slot, ts_name[state]);
 
-	input_mt_slot(priv->input, s);
+	input_mt_slot(priv->input, slot);
 	input_report_abs(priv->input, ABS_MT_TRACKING_ID, -1);
 	input_mt_sync(priv->input);
-	slot_clear(priv, s);
+	slot_clear(priv, slot);
+	return 1;
 }
 
 void
 zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 {
 	int i;
+	int reported = 0;
 
 	for (i = 0; i < t->count; i++) {
 		int touch_id, touch_state;
@@ -325,18 +338,18 @@ zforce_touchdata(struct zforce_priv *priv, struct TouchResponse *t)
 		switch(touch_state) {
 		case ZF_TOUCHSTATE_DOWN:
 		case ZF_TOUCHSTATE_MOVE:
-			zforce_touch_motion(priv, ti, touch_id - 1);
+			reported = zforce_touch_motion(priv, ti, touch_id - 1, touch_state);
 			break;
 
 		case ZF_TOUCHSTATE_INVALID:
 		case ZF_TOUCHSTATE_UP:
-			zforce_touch_done(priv, touch_id - 1);
+			reported = zforce_touch_done(priv, touch_id - 1, touch_state);
 			break;
 		}
 	}
-	// input_mt_sync(priv->input);
 
-	input_sync(priv->input);
+	if (reported)
+		input_sync(priv->input);
 }
 
 int

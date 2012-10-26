@@ -984,9 +984,9 @@ static int __devexit pxa168fb_remove(struct platform_device *pdev)
 
 #ifdef CONFIG_PM
 
-static int pxa168fb_suspend(struct platform_device *pdev, pm_message_t mesg)
+static int pxa168fb_suspend(struct device *dev)
 {
-	struct pxa168fb_info *fbi = platform_get_drvdata(pdev);
+	struct pxa168fb_info *fbi = dev_get_drvdata(dev);
 
 	/* disable DMA transfers while suspending */
 	writel(0x0, fbi->reg_base + LCD_SPU_DMA_CTRL0);
@@ -994,9 +994,9 @@ static int pxa168fb_suspend(struct platform_device *pdev, pm_message_t mesg)
 	return 0;
 }
 
-static int pxa168fb_resume(struct platform_device *pdev)
+static int pxa168fb_resume(struct device *dev)
 {
-	struct pxa168fb_info *fbi = platform_get_drvdata(pdev);
+	struct pxa168fb_info *fbi = dev_get_drvdata(dev);
 
 	/* turn DMA back on (XXX: do we care about control1?) */
 	set_dma_control0(fbi);
@@ -1009,14 +1009,18 @@ static int pxa168fb_resume(struct platform_device *pdev)
 #define pxa168fb_resume		NULL
 #endif
 
+static const struct dev_pm_ops pxa168fb_pm_ops = {
+	.suspend = pxa168fb_suspend,
+	.resume = pxa168fb_resume,
+};
+
 static struct platform_driver pxa168fb_driver = {
 	.driver		= {
 		.name	= "pxa168-fb",
 		.owner	= THIS_MODULE,
 		.of_match_table = pxa168fb_of_match,
+		.pm = &pxa168fb_pm_ops,
 	},
-	.suspend	= pxa168fb_suspend,
-	.resume		= pxa168fb_resume,
 	.probe		= pxa168fb_probe,
 	.remove		= __devexit_p(pxa168fb_remove),
 };

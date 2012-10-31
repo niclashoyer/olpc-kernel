@@ -52,7 +52,7 @@ static bool multitouch = 1;
 module_param(multitouch, bool, 0644);
 
 // flip the axis orientation(s)
-static int flip_x = 1;
+static int flip_x = 0;
 module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
@@ -867,6 +867,14 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	printk("zforce: found zForce firmware %d.%d.%d.%d\n",
 		priv->settings.major, priv->settings.minor,
 		priv->settings.build, priv->settings.revision);
+
+	// we can drop this check eventually -- early firmware has X flipped
+	if (priv->settings.major == 0 &&
+	    priv->settings.minor == 0 &&
+	    priv->settings.build == 0 &&
+	    priv->settings.revision <= 5) {
+		flip_x = 1;
+	}
 
 	// send Activate
 	ret = zforce_command(priv, ZF_Activate, NULL, 0, NULL, 0);

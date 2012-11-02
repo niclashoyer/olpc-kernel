@@ -408,6 +408,7 @@ void mmp3_set_wakeup_src(void)
 	/* enable gpio as wakeup input source */
 	val |= (1 << 2);
 	__raw_writel(val, MPMU_AWUCRM);
+	__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP; wake up cforth for debugging */
 }
 
 static void d2(void)
@@ -486,8 +487,8 @@ pr_err("%s 5\n", __func__);
 	printk("before suspend\n");
 
 	/* d2 workaround: enable RTC & GPIO ICU wake up */
-	__raw_writel(0x2f, ICU1_REG(0x14));
-	__raw_writel(0x2f, ICU1_REG(0xc4));
+	__raw_writel(0x3f, ICU1_REG(0x14));
+	__raw_writel(0x3f, ICU1_REG(0xc4));
 pr_err("%s 6\n", __func__);
 
 

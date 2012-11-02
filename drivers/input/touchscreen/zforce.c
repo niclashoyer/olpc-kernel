@@ -141,7 +141,11 @@ module_param_cb(maxtouchsize, &param_ops_touch_size, &maxtouchsize, 0644);
 #define MAX_TOUCHES 2
 
 #define ZF_FRAMESTART 0xee
-#define ZF_SUCCESS 0	// command return code
+
+#define ZF_SUCCESS 0	    // successful command completion
+
+#define ZF_ASIC_ERROR 0xe0  // from BootComplete: no NN1001 ASIC detected,
+			    // which likely means the IR PCB isn't connected
 
 #define I2C_RETRY_COUNT		3
 
@@ -730,7 +734,10 @@ zforce_reset(struct zforce_priv *priv)
 		return ret;
 	}
 
-	if (priv->rcv_frame.payload.data[0] != ZF_SUCCESS) {
+	if (priv->rcv_frame.payload.data[0] == ZF_ASIC_ERROR) {
+		printk(KERN_ERR "%s: ASIC error: no touchscreen connected?\n", __func__);
+		return -1;
+	} else if (priv->rcv_frame.payload.data[0] != ZF_SUCCESS) {
 		printk(KERN_ERR "%s: unsuccessful BootComplete: 0x%02x\n",
 			__func__, priv->rcv_frame.payload.data[0]);
 		return -1;

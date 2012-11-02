@@ -248,6 +248,92 @@ static struct mmp3_percpu_config {
 	},
 };
 
+struct mmp3_dmcu {
+	u32 base;
+	u32 table;
+	int entry;
+	int cs_map;
+};
+
+#define DMCU_REG(dmcu, reg) ((dmcu)->base + (reg))
+
+static int dmcu_transact(struct mmp3_dmcu *dmcu, u32 val, int reg)
+{
+	if (dmcu->entry >= 32) {
+		pr_err("DRAM init table overflow!\n");
+		return -EIO;
+	}
+
+	__raw_writel(val, DMCU_REG(dmcu, 0x1c8));
+	__raw_writel(reg, DMCU_REG(dmcu, 0x1cc));
+	__raw_writel((dmcu->table << 5) | dmcu->entry | (1 << 31),
+			DMCU_REG(dmcu, 0x1c0));
+
+	dmcu->entry++;
+	return 0;
+}
+
+static void mmp3_ddr3_recal_table(int mc_nr)
+{
+	u32 tmp;
+	struct mmp3_dmcu dmcu = {
+		.base = DMCU_VIRT_BASE + (mc_nr * 0x10000),
+//		0,
+//	};
+		.table = 0,
+		.entry = 0,
+		.cs_map = 0,
+	};
+
+	if (__raw_readl(DMCU_REG(&dmcu, 0x10)) & 1)
+		dmcu.cs_map |= (1 << 28);
+	if (__raw_readl(DMCU_REG(&dmcu, 0x14)) & 1)
+		dmcu.cs_map |= (1 << 29);
+
+	/* SDRAM_CTRL14 - Halt scheduler */
+	dmcu_transact(&dmcu, 2, 0x68);
+	/* PHY_CTRL14 - PHY DLL reset */
+	dmcu_transact(&dmcu, 1<<29, 0x24c);
+	/* PHY_CTRL14 - PHY DLL update */
+	dmcu_transact(&dmcu, 1<<30, 0x24c);
+	/* PHY_CTRL14 - Sync 2x clock */
+	dmcu_transact(&dmcu, 1<<31, 0x10000 | 0x24c);
+
+	/* SDRAM_CTRL1 - set DLL_RESET bit */
+	tmp = __raw_readl(DMCU_REG(&dmcu, 0x50)) | 0x40;
+	dmcu_transact(&dmcu, tmp, 0x50);
+
+	/* USER_COMMAND0 - Send LMR0 DLL */
+	dmcu_transact(&dmcu, dmcu.cs_map | 1<<8, 0x160);
+	/* USER_COMMAND0 - Send LMR2 DLL */
+	dmcu_transact(&dmcu, dmcu.cs_map | 1<<10, 0x160);
+	/* USER_COMMAND0 - ZQ Calibration */
+	dmcu_transact(&dmcu, dmcu.cs_map | 1<<12, 0x160);
+	
+	/* SDRAM_CTRL14 - Resume scheduler */
+	dmcu_transact(&dmcu, 0, 0x20000 | 0x68);
+
+	/* PMUA_MC_PAR_CTRL */
+	dmcu.table <<= 5;
+	if (mc_nr) {
+		dmcu.table <<= 3;
+		tmp = 0x700;
+	} else {
+		tmp = 0xe0;
+	}
+	dmcu.table |= (__raw_readl(APMU_REG(0x11c)) & ~tmp);
+	__raw_writel(dmcu.table, APMU_REG(0x11c));
+}
+
+static void mmp3_ddr3_recal_tables(void)
+{
+	mmp3_ddr3_recal_table(0);
+	if (true /*mc2-enabled?*/)
+		mmp3_ddr3_recal_table(1);
+	else
+		/*2 h# 190 pmua-set*/;
+}
+
 /* Low Power IDLE related function */
 static inline void mmp3_mod_idle_config(struct mmp3_cpu_idle_config *cic,
 			u32 target_value) {
@@ -352,6 +438,7 @@ static void d2(void)
 
 	/* Dragonite power control */
 	__raw_writel(0xbe086000, MPMU_CPCR);
+	mmp3_ddr3_recal_tables();
 
 	apcr = __raw_readl(MPMU_APCR);
 	/* PJ power control, wake up port 2(gpio),4(rtc) enabled*/

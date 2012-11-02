@@ -37,6 +37,11 @@ static struct map_desc standard_io_desc[] __initdata = {
 		.virtual	= (unsigned long)AXI_VIRT_BASE,
 		.length		= AXI_PHYS_SIZE,
 		.type		= MT_DEVICE,
+        }, {
+		.pfn            = __phys_to_pfn(DMCU_PHYS_BASE),
+		.virtual        = DMCU_VIRT_BASE,
+		.length         = DMCU_PHYS_SIZE,
+		.type           = MT_DEVICE,
 	},
 };
 

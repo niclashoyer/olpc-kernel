@@ -25,6 +25,10 @@
 #define AXI_VIRT_BASE		IOMEM(0xfe200000)
 #define AXI_PHYS_SIZE		0x00200000
 
+#define DMCU_PHYS_BASE		0xd0000000
+#define DMCU_VIRT_BASE		0xfe500000
+#define DMCU_PHYS_SIZE		0x00020000
+
 /* Static Memory Controller - Chip Select 0,1,2 and 3 */
 #define SMC_CS0_PHYS_BASE	0x80000000
 #define SMC_CS0_PHYS_SIZE	0x10000000

@@ -491,6 +491,13 @@ pr_err("%s 5\n", __func__);
 	__raw_writel(0x3f, ICU1_REG(0xc4));
 pr_err("%s 6\n", __func__);
 
+	/* disable global irq of ICU for MP1, MP2, MM*/
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
 
 	flush_cache_all();
 	dsb();
@@ -535,14 +542,6 @@ pr_err("%s 11\n", __func__);
 	/* __raw_writel(__raw_readl(APMU_CC2_PJ) & ~(1u << 31), APMU_CC2_PJ); */
 	/* workaround: clear SL2 power bit */
 	__raw_writel(__raw_readl(0xfe282a48) & ~(1 << 15), 0xfe282a48);
-
-	/* disable global irq of ICU for MP1, MP2, MM*/
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
 
 	__raw_writel(apcr, MPMU_APCR);
 

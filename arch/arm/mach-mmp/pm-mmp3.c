@@ -485,8 +485,7 @@ pr_err("%s 5\n", __func__);
 
 	printk("before suspend\n");
 
-	/* d2 workaround: enable RTC & PMIC & GPIO ICU wake up */
-	__raw_writel(0x2f, ICU1_REG(0x10));
+	/* d2 workaround: enable RTC & GPIO ICU wake up */
 	__raw_writel(0x2f, ICU1_REG(0x14));
 	__raw_writel(0x2f, ICU1_REG(0xc4));
 pr_err("%s 6\n", __func__);
@@ -518,7 +517,6 @@ pr_err("%s 9\n", __func__);
 	__asm__ __volatile__ ("wfi");
 pr_err("%s 10\n", __func__);
 
-	__raw_writel(0x0, ICU1_REG(0x10));
 	__raw_writel(0x0, ICU1_REG(0x14));
 	__raw_writel(0x0, ICU1_REG(0xc4));
 pr_err("%s 11\n", __func__);

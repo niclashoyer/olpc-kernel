@@ -436,15 +436,18 @@ static void d2(void)
 	reg |= (0x3 << 10);
 	__raw_writel(reg, APMU_AUDIO_SRAM_PWR);
 
-	/* Dragonite power control */
-	__raw_writel(0xbe086000, MPMU_CPCR);
 	mmp3_ddr3_recal_tables();
 
+	/* PJ & SP power control, wake up port 2(gpio),4(rtc) enabled*/
+	__raw_writel(0xbe086000 |
+			(1 << 20) | (1 << 22) | (1 << 23) | /* WU3, WU1, WU0 */
+			(1 << 15) | (1 << 16) | (1 << 17), /* WU7, WU6, WU5 */
+			MPMU_CPCR);
 	apcr = __raw_readl(MPMU_APCR);
 	/* PJ power control, wake up port 2(gpio),4(rtc) enabled*/
-	__raw_writel(__raw_readl(MPMU_APCR) | (1 << 31) | (1 << 27) | (1 << 29) |
-			(1 << 26) | (1 << 20) | (1 << 22) | (1 << 23) |
-			(1 << 19) | (1 << 15) | (1 << 16) | (1 << 17) | (1 << 25),
+	__raw_writel(0xbe086000 |
+			(1 << 20) | (1 << 22) | (1 << 23) | /* WU3, WU1, WU0 */
+			(1 << 15) | (1 << 16) | (1 << 17), /* WU7, WU6, WU5 */
 			MPMU_APCR);
 }
 

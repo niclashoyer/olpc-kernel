@@ -202,6 +202,7 @@ struct zforce_priv {
 
 	struct zforce_debugfs *debugfs;
 
+	int use_ints;
 	struct workqueue_struct *irq_work_queue;
 	struct work_struct irq_work;
 #ifdef CONFIG_MACH_OLPC_XO_1_75
@@ -401,7 +402,7 @@ zforce_receive(struct zforce_priv *priv)
 }
 
 static int
-zforce_process(struct zforce_priv *priv)
+zforce_process(struct zforce_priv *priv, int completion)
 {
 	int ret;
 
@@ -425,17 +426,11 @@ zforce_process(struct zforce_priv *priv)
 
 	switch(priv->cmd_reply_id) {
 
-	// shouldn't happen -- we reset w/o interrupts enabled
-	case ZF_BootComplete:
-		printk(KERN_WARNING "%s: received BootComplete with interrupt\n", __func__);
-		priv->cmd_status = priv->rcv_frame.payload.data[0];
-		complete(&priv->cmd_done);
-		break;
-
 	// asynchronous -- not in response to a command
 	case ZF_TouchData:
 		zforce_touchdata(priv,
 			(struct TouchResponse *)&priv->rcv_frame.payload.data);
+		completion = 0;
 		break;
 
 
@@ -444,6 +439,7 @@ zforce_process(struct zforce_priv *priv)
 		printk(KERN_WARNING "%s: invalid command response 0x%02x\n",
 			__func__, priv->rcv_frame.payload.data[0]);
 		// fallthrough
+	case ZF_BootComplete:
 	case ZF_Deactivate:
 	case ZF_Activate:
 	case ZF_Resolution:
@@ -453,7 +449,6 @@ zforce_process(struct zforce_priv *priv)
 	case ZF_ForceCalibration:
 	case ZF_ActiveLeds:
 		priv->cmd_status = priv->rcv_frame.payload.data[0];
-		complete(&priv->cmd_done);
 		break;
 
 	// "bulky" commands -- have data to return
@@ -472,21 +467,23 @@ zforce_process(struct zforce_priv *priv)
 				__func__, priv->rcv_frame.payload.id);
 			priv->cmd_status = !ZF_SUCCESS;
 		}
-		complete(&priv->cmd_done);
 		break;
 
 	// errors
 	case ZF_Overrun:
 		printk(KERN_WARNING "%s: overrun reported, command lost\n", __func__);
 		priv->cmd_status = -1;
-		complete(&priv->cmd_done);
 		break;
 
 	default:
 		printk(KERN_WARNING "%s: unhandled command response 0x%02x\n",
 			__func__, priv->rcv_frame.payload.data[0]);
+		completion = 0;
 		break;
 	}
+
+	if (completion)
+		complete(&priv->cmd_done);
 
 	return ret;
 }
@@ -506,7 +503,7 @@ zforce_i2c_irq_work_queue_func(struct work_struct *work)
 
 	// irq transitions low, and stays low while a touch is detected
 	while (zforce_data_ready(priv)) {
-		if (zforce_process(priv) < 0) {
+		if (zforce_process(priv, 1) < 0) {
 			msleep(3000);
 			printk(KERN_ERR "%s: process error\n", __func__);
 		}
@@ -614,12 +611,19 @@ zforce_gpio_requests(struct zforce_priv *priv)
 }
 
 int
-zforce_wait_receive(struct zforce_priv *priv, unsigned char expected, int poll)
+zforce_wait_receive(struct zforce_priv *priv, unsigned char expected)
 {
 	int i = 0;
 	int ret;
 
-	if (poll) {  // polling is useful before we first enable interrupts
+	if (priv->use_ints) {
+		if (!wait_for_completion_timeout(&priv->cmd_done,
+				msecs_to_jiffies(2000))) {
+			printk(KERN_ERR "%s: timeout expecting 0x%02x\n", __func__, expected);
+			return -ETIMEDOUT;
+		}
+	} else {
+		// polling is useful before we first enable interrupts
 		while (!zforce_data_ready(priv)) {
 			msleep(10);
 			if (i++ > 200) {
@@ -628,18 +632,11 @@ zforce_wait_receive(struct zforce_priv *priv, unsigned char expected, int poll)
 			}
 		}
 
-		ret = zforce_receive(priv);
+		ret = zforce_process(priv, 0);
 		if (ret < 0) {
 			return ret;
 		}
 
-		priv->cmd_reply_id = priv->rcv_frame.payload.id;
-	} else {
-		if (!wait_for_completion_timeout(&priv->cmd_done,
-				msecs_to_jiffies(2000))) {
-			printk(KERN_ERR "%s: timeout expecting 0x%02x\n", __func__, expected);
-			return -ETIMEDOUT;
-		}
 	}
 
 	if (priv->cmd_reply_id != expected) {
@@ -681,8 +678,11 @@ zforce_command(struct zforce_priv *priv, unsigned char cmd,
 	priv->cmd_frame.datasize = len + 1;
 	priv->cmd_frame.framestart = ZF_FRAMESTART;
 
+	priv->rcv_frame.payload.id = 0xff;
+
 	priv->caller_buf = rdata;
 	priv->caller_len = (rlen >= 0) ? rlen : 0;
+
 
 	if (debug > 1)
 		printk("zforce: command 0x%x, write %d, read %d\n", cmd, len, rlen);
@@ -701,7 +701,7 @@ zforce_command(struct zforce_priv *priv, unsigned char cmd,
 
 	// exception: the response to ZF_ForcedLEDLevels is ZF_LEDLevels
 	ret = zforce_wait_receive(priv,
-		(cmd == ZF_ForcedLEDLevels) ? ZF_LEDLevels : cmd, 0);
+		(cmd == ZF_ForcedLEDLevels) ? ZF_LEDLevels : cmd);
 	if (ret < 0) {
 		mutex_unlock(&zforce_cmd_mutex);
 		return ret;
@@ -729,21 +729,21 @@ zforce_reset(struct zforce_priv *priv)
 	gpio_set_value(priv->gpio_reset, 1);
 	msleep(100);
 
-	ret = zforce_wait_receive(priv, ZF_BootComplete, 1);
+	priv->rcv_frame.payload.id = 0xff;
+
+	ret = zforce_wait_receive(priv, ZF_BootComplete);
 	if (ret < 0) {
 		return ret;
 	}
 
-	if (priv->rcv_frame.payload.data[0] == ZF_ASIC_ERROR) {
+	ret = priv->cmd_status;
+	if (ret == ZF_ASIC_ERROR) {
 		printk(KERN_ERR "%s: ASIC error: no touchscreen connected?\n", __func__);
-		return -1;
-	} else if (priv->rcv_frame.payload.data[0] != ZF_SUCCESS) {
-		printk(KERN_ERR "%s: unsuccessful BootComplete: 0x%02x\n",
-			__func__, priv->rcv_frame.payload.data[0]);
-		return -1;
+	} else if (ret != ZF_SUCCESS) {
+		printk(KERN_ERR "%s: unsuccessful BootComplete: 0x%02x\n", __func__, ret);
 	}
 
-	return 0;
+	return ret;
 }
 
 int
@@ -801,7 +801,7 @@ static int
 zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 {
 	struct zforce_priv *priv;
-	int ret, s;
+	int ret, zf_status, s;
 	struct SizeInfo si;
 	struct ConfigurationInfo ci;
 
@@ -831,8 +831,22 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out4;
 	}
 
-	ret = zforce_reset(priv);
+	zf_status = zforce_reset(priv);
+	if (zf_status < 0) {
+		goto out3;
+	}
+
+	ret = zforce_command(priv, ZF_StatusCommand, NULL, 0,
+		(char *)&priv->settings, sizeof(priv->settings));
 	if (ret) {
+		goto out3;
+	}
+
+	printk("zforce: found zForce firmware %d.%d.%d.%d\n",
+		priv->settings.major, priv->settings.minor,
+		priv->settings.build, priv->settings.revision);
+
+	if (zf_status != ZF_SUCCESS) {
 		goto out3;
 	}
 
@@ -863,17 +877,9 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out1;
 	}
 
+	priv->use_ints = 1;
+
 	setup_debugfs(priv);
-
-	ret = zforce_command(priv, ZF_StatusCommand, NULL, 0,
-		(char *)&priv->settings, sizeof(priv->settings));
-	if (ret) {
-		goto out;
-	}
-
-	printk("zforce: found zForce firmware %d.%d.%d.%d\n",
-		priv->settings.major, priv->settings.minor,
-		priv->settings.build, priv->settings.revision);
 
 	// we can drop this check eventually -- early firmware has X flipped
 	if (priv->settings.major == 0 &&

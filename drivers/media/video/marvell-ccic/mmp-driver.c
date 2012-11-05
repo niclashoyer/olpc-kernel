@@ -309,7 +309,6 @@ static int mmpcam_remove(struct mmp_camera *cam)
 	mmpcam_remove_device(cam);
 	free_irq(cam->irq, mcam);
 	mccic_shutdown(mcam);
-	mmpcam_power_down(mcam);
 	gpio_free(cam->reset_gpio);
 	gpio_free(cam->power_gpio);
 	iounmap(cam->power_regs);

@@ -16,6 +16,7 @@
 #include <linux/mutex.h>
 #include <linux/clk.h>
 #include <linux/io.h>
+#include <linux/irq.h>
 #include <linux/pm.h>
 #include <linux/sched.h>
 #include <linux/delay.h>
@@ -195,6 +196,13 @@ static struct notifier_block __cpuinitdata mmp3_pm_cpu_notifier = {
 	&mmp3_pm_cpu_callback, NULL, 0
 };
 #endif
+
+// temporary no-op to satisfy the need for a platform handler
+// for set_wake.
+int mmp2_set_wake(struct irq_data *d, unsigned int on)
+{
+	return 0;
+}
 
 #define pm_print(args...) printk(args)
 

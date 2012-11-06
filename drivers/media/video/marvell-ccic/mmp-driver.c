@@ -350,7 +350,7 @@ static int mmpcam_resume(struct platform_device *pdev)
 	 * touch a register even if nothing was active before; trust
 	 * me, it's better this way.
 	 */
-	mmpcam_power_up(cam);
+	mmpcam_power_up(&cam->mcam);
 	return mccic_resume(&cam->mcam);
 }
 

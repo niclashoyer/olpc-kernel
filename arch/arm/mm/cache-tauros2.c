@@ -123,104 +123,20 @@ static inline void __init write_extra_features(u32 u)
 	__asm__("mcr p15, 1, %0, c15, c1, 0" : : "r" (u));
 }
 
-/* disable L2 prefetch */
-static void __init tauros2_disable_prefetch(void)
+static void __init tauros2_set_extra_features(void)
 {
-        u32 u;
+	u32 u;
 
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Disable L2 Prefetch bit is set.
-         */
-        u = read_extra_features();
-        if (!(u & 0x01000000)) {
-                write_extra_features(u | 0x01000000);
-        }
-        printk(KERN_INFO "Tauros2: Disabling L2 prefetch.\n");
+	u = read_extra_features();
+	/*Disable L2 prefetch*/
+	u |= 1<<24;
+	/*Disable L2 burst 8*/
+	u &= ~(1<<20);
+	/*Disable WCO*/
+	u &= ~(1<<8);
+	write_extra_features(u);
+	printk(KERN_INFO "Tauros2: Disable L2 prefetch, burst8 and WCO.\n");
 }
-
-/* enable L2 prefetch */
-#ifndef CONFIG_CACHE_TAUROS2_PREFETCH_OFF
-static void __init tauros2_enable_prefetch(void)
-{
-        u32 u;
-
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Disable L2 Prefetch bit is set.
-         */
-        u = read_extra_features();
-        if ((u & 0x01000000)) {
-                write_extra_features(u & 0xfeffffff);
-        }
-        printk(KERN_INFO "Tauros2: Enable L2 prefetch. \n");
-}
-#endif
-
-#ifdef CONFIG_CACHE_TAUROS2_LINEFILL_BURST8
-static void __init tauros2_enable_burst8(void)
-{
-        u32 u;
-
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Enable L2 burst lenght 8 bit is clear.
-         */
-        u = read_extra_features();
-        if (!(u & 0x00100000)) {
-                write_extra_features(u | 0x00100000);
-        }
-        printk(KERN_INFO "Tauros2: Enable L2 Burst Length 8\n");
-}
-#endif
-
-static void __init tauros2_disable_burst8(void)
-{
-        u32 u;
-
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Enable L2 burst lenght 8 bit is set.
-         */
-        u = read_extra_features();
-        if (u & 0x00100000) {
-                write_extra_features(u & 0xffefffff);
-        }
-        printk(KERN_INFO "Tauros2: Disable L2 Burst Length 8\n");
-}
-
-#ifndef CONFIG_CACHE_TAUROS2_WRITEBUFFER_COALESCING_OFF
-static void __init tauros2_enable_writebuffer_coalescing(void)
-{
-        u32 u;
-
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Enable write buffer coalescing bit is set.
-         */
-        u = read_extra_features();
-        if (!(u & 0x100)) {
-                write_extra_features(u | 0x100);
-        }
-        printk(KERN_INFO "Tauros2: Enable L2 write buffer coalescing \n");
-}
-#else
-
-static void __init tauros2_disable_writebuffer_coalescing(void)
-{
-        u32 u;
-
-        /*
-         * Read the CPU Extra Features register and verify that the
-         * Enable write buffer coalescing bit is clear.
-         */
-        u = read_extra_features();
-        if (u & 0x100) {
-                write_extra_features(u & ~(0x100));
-        }
-        printk(KERN_INFO "Tauros2: Disabling L2 write buffer coalescing \n");
-}
-#endif
 
 static inline int __init cpuid_scheme(void)
 {
@@ -250,27 +166,6 @@ static inline u32 __init read_actlr(void)
 static inline void __init write_actlr(u32 actlr)
 {
 	__asm__("mcr p15, 0, %0, c1, c0, 1\n" : : "r" (actlr));
-}
-
-static void __init tauros2_set_extra_features(void)
-{
-#ifndef CONFIG_CACHE_TAUROS2_PREFETCH_OFF
-        tauros2_enable_prefetch();
-#else
-        tauros2_disable_prefetch();
-#endif
-
-#ifdef CONFIG_CACHE_TAUROS2_LINEFILL_BURST8
-        tauros2_enable_burst8();
-#else
-        tauros2_disable_burst8();
-#endif
-
-#ifndef CONFIG_CACHE_TAUROS2_WRITEBUFFER_COALESCING_OFF
-        tauros2_enable_writebuffer_coalescing();
-#else
-        tauros2_disable_writebuffer_coalescing();
-#endif
 }
 
 void __init tauros2_init(void)

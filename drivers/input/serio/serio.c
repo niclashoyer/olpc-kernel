@@ -932,15 +932,18 @@ static int serio_uevent(struct device *dev, struct kobj_uevent_env *env)
 #ifdef CONFIG_PM
 static int serio_suspend(struct device *dev)
 {
+#ifndef CONFIG_OLPC
 	struct serio *serio = to_serio_port(dev);
 
 	serio_cleanup(serio);
+#endif
 
 	return 0;
 }
 
 static int serio_resume(struct device *dev)
 {
+#ifndef CONFIG_OLPC
 	struct serio *serio = to_serio_port(dev);
 
 	/*
@@ -948,6 +951,7 @@ static int serio_resume(struct device *dev)
 	 * deal with it.
 	 */
 	serio_queue_event(serio, NULL, SERIO_RECONNECT_PORT);
+#endif
 
 	return 0;
 }

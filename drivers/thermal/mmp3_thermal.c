@@ -158,11 +158,12 @@ DEFINE_MUTEX(mmp3_thermal_sensor_mutex);
 
 static unsigned long read_temperature_sensor(int hirange, int index)
 {
-	int i;
+	int i,j;
 	unsigned int gray, data;
 
 	mutex_lock(&mmp3_thermal_sensor_mutex);
 
+	mmp3_thermal_clear_bits(index, TEMP_START);
 	if (hirange)
 		mmp3_thermal_clear_bits(index, TEMP_LOWRANGE);
 	else
@@ -171,17 +172,26 @@ static unsigned long read_temperature_sensor(int hirange, int index)
 	// delay between setting range and starting read
 	usleep_range(300, 1000);
 
-	mmp3_thermal_set_bits(index, TEMP_START);
-	for (i = 0; i < 1000; i++) {
-		if (mmp3_thermal_get_bits(index, TEMP_STATUS))
-			break;
+	for (i = 0; i < 10; i++) {
+		mmp3_thermal_set_bits(index, TEMP_START);
+	    	for (j = 0; j < 10; j++) {
+			usleep_range(300, 1000);
+			if (mmp3_thermal_get_bits(index, TEMP_STATUS))
+				goto done;
+		}
 		usleep_range(300, 1000);
+		mmp3_thermal_clear_bits(index, TEMP_START);
 	}
-	if (i == 1000)
-		printk(KERN_EMERG "timeout to get sensor %d temperature!\n",
-				index);
+    done:
 
 	gray = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
+
+	if (i == 10) {
+		printk(KERN_ERR "mmp3_thermal: timeout reading sensor %d, range %d, gray %d\n",
+			index, hirange, gray);
+		mmp3_thermal_clear_bits(index, TEMP_START);
+	}
+
 
 	mutex_unlock(&mmp3_thermal_sensor_mutex);
 
@@ -322,7 +332,7 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 
 		ret = of_address_to_resource(np, 0, &r);
 		if (ret != 0) {
-			printk(KERN_ERR "Could not get i/o memory\n");
+			printk(KERN_ERR "mmp3_thermal: Could not get i/o memory\n");
 			return ret;
 		}
 		therm_base = ioremap(r.start, r.end - r.start + 1);
@@ -334,7 +344,7 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 		tclk3 = clk_get(&pdev->dev, "THSENS3");
 		tclk4 = clk_get(&pdev->dev, "THSENS4");
 		if (IS_ERR(tclk1) || IS_ERR(tclk2) || IS_ERR(tclk3) || IS_ERR(tclk4)) {
-			printk(KERN_ERR "Could not get all thermal clocks\n");
+			printk(KERN_ERR "mmp3_thermal: Could not get all thermal clocks\n");
 			return PTR_ERR(tclk1);
 		}
 		clk_enable(tclk1);
@@ -345,7 +355,7 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 	} else {
 		tclk1 = clk_get(NULL, "THERMALCLK");
 		if (IS_ERR(tclk1)) {
-			printk(KERN_ERR "Could not get thermal clock\n");
+			printk(KERN_ERR "mmp3_thermal: Could not get thermal clock\n");
 			return PTR_ERR(tclk1);
 		}
 

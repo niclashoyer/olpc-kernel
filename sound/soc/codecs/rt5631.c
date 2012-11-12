@@ -711,7 +711,6 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 
 	switch (event) {
 	case SND_SOC_DAPM_PRE_PMD:
-		printk("DepopH(\n");
 		if (rt5631->codec_version) {
 			onebit_depop_mute_stage(codec, 0);
 			onebit_depop_power_stage(codec, 0);
@@ -719,11 +718,9 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 			depop_seq_mute_stage(codec, 0);
 			depop_seq_power_stage(codec, 0);
 		}
-		printk(")depopH\n");
 		break;
 
 	case SND_SOC_DAPM_POST_PMU:
-		printk("DepopHP(\n");
 		if (rt5631->codec_version) {
 			onebit_depop_power_stage(codec, 1);
 			onebit_depop_mute_stage(codec, 1);
@@ -731,7 +728,6 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 			depop_seq_power_stage(codec, 1);
 			depop_seq_mute_stage(codec, 1);
 		}
-		printk(")depopHP\n");
 		break;
 
 	default:
@@ -1871,7 +1867,6 @@ static int rt5631_startup(struct snd_pcm_substream *substream,
 {
 	struct snd_soc_codec *codec = dai->codec;
 
-	printk ("^^^ startup\n");
 	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 			    RT5631_PWR_VREF |
@@ -1891,9 +1886,7 @@ static void rt5631_shutdown(struct snd_pcm_substream *substream,
 			    struct snd_soc_dai *dai)
 {
 	struct snd_soc_codec *codec = dai->codec;
-//	printk ("^^^ shutdown\n");
 	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
-//		printk ("         capture\n");
 		snd_soc_update_bits(codec,
 				    RT5631_PWR_MANAG_ADD2,
 				    RT5631_PWR_MICBIAS1_VOL |
@@ -1912,7 +1905,6 @@ static	int rt5631_mute(struct snd_soc_dai *dai, int mute)
 {
 	struct snd_soc_codec *codec = dai->codec;
 	if (mute) {
-		printk ("^^^ mute\n");
 		snd_soc_update_bits(codec,
 				    RT5631_PWR_MANAG_ADD2,
 				    RT5631_PWR_MICBIAS1_VOL |
@@ -1920,17 +1912,15 @@ static	int rt5631_mute(struct snd_soc_dai *dai, int mute)
 				    0);
 
 	}
-	else
-		printk ("^^^ unmute\n");
+
 	return 0;
 }
 static int rt5631_prepare(struct snd_pcm_substream *stream,
 		struct snd_soc_dai *dai)
 {
 	struct snd_soc_codec *codec = dai->codec;
-	printk ("^^^ prepare\n");
+
 	if (stream->stream == SNDRV_PCM_STREAM_CAPTURE) {
-		printk ("^^^ prepare capture\n");
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
 				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
 				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL);
@@ -1941,7 +1931,7 @@ static int rt5631_prepare(struct snd_pcm_substream *stream,
 static int rt5631_trigger(struct snd_pcm_substream *substream, int cmd, struct snd_soc_dai *d)
 {
 	/* May use this for something later */
-	printk ("^^^ trigger\n");
+
 #if 0
 	switch (cmd) {
 	case SNDRV_PCM_TRIGGER_STOP:

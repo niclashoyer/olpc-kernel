@@ -46,4 +46,53 @@
 #define ICU2_VIRT_BASE   (AXI_VIRT_BASE + 0x84000)
 #define ICU2_REG(x)      (ICU2_VIRT_BASE + (x))
 
+/*
+ * Wakeup sources that feed into the MMP's MPMU.  These are what wakeup
+ * the SoC, and may or may not correspond to IRQs (many are MFPs).
+ * Even for those that correspond to IRQs that Linux is listening for,
+ * something else may process the interrupt before Linux ever sees it.
+ */
+enum mmp3_wakeup_src_t {
+	/* WakeUp src 1 */
+	MMP_WAKEUP_AUDIO = 1,
+
+	/* WakeUp src 2 */
+	MMP_WAKEUP_GPIO = 2,
+
+	/* WakeUp src 5 */
+	MMP_WAKEUP_USB_PHY = 5,
+
+	/* WakeUp src 7 */
+	MMP_WAKEUP_PMIC = 7,
+
+	/* WakeUp src 4 */
+	MMP_WAKEUP_TIMER1_1 = 8,
+	MMP_WAKEUP_TIMER1_2 = 9,
+	MMP_WAKEUP_TIMER1_3 = 10,
+	MMP_WAKEUP_TIMER2_1 = 14,
+	MMP_WAKEUP_TIMER2_2 = 15,
+	MMP_WAKEUP_TIMER2_3 = 16,
+	MMP_WAKEUP_RTC = 17,
+	MMP_WAKEUP_WDT2 = 18,
+
+	/* WakeUp src 3 */
+	MMP_WAKEUP_ROTARY = 19,
+	MMP_WAKEUP_TRACKBALL = 20,
+	MMP_WAKEUP_KEYPRESS = 21,
+
+	/* WakeUp src 6 */
+	MMP_WAKEUP_SDH3 = 22,
+	MMP_WAKEUP_SDH1 = 23,
+
+	/* WakeUp src 4 */
+	MMP_WAKEUP_WDT1 = 26,
+
+	/* WakeUp src 0 */
+	MMP_WAKEUP_SSP3 = 27,
+	MMP_WAKEUP_SSP1 = 28,
+	MMP_WAKEUP_MIPI_HSI = 30,
+};
+
+void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable);
+
 #endif

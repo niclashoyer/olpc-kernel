@@ -22,6 +22,7 @@
 #include <linux/delay.h>
 #include <linux/err.h>
 #include <linux/slab.h>
+#include <linux/interrupt.h>
 #include <linux/clocksource.h>
 #include <linux/time.h>
 #include <linux/cpu.h>
@@ -43,6 +44,7 @@
 #include <mach/pm-mmp3.h>
 //#include <mach/smp.h>
 //#include <mach/mmp_cm.h>
+#include <mach/irqs.h>
 
 #define hard_smp_processor_id()                 \
         ({                                              \
@@ -197,10 +199,98 @@ static struct notifier_block __cpuinitdata mmp3_pm_cpu_notifier = {
 };
 #endif
 
-// temporary no-op to satisfy the need for a platform handler
-// for set_wake.
+void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
+{
+	u32 val = 1 << wakeup;
+
+	switch (wakeup) {
+	case MMP_WAKEUP_GPIO:
+		if (enable)
+			enable_irq_wake(IRQ_MMP2_GPIO);
+		else
+			disable_irq_wake(IRQ_MMP2_GPIO);
+		break;
+	/* WU0 */
+	case MMP_WAKEUP_SSP3:
+	case MMP_WAKEUP_SSP1:
+	case MMP_WAKEUP_MIPI_HSI:
+		val |= 1 << 0;
+		break;
+	/* WU3 */
+	case MMP_WAKEUP_ROTARY:
+	case MMP_WAKEUP_TRACKBALL:
+	case MMP_WAKEUP_KEYPRESS:
+		val |= 1 << 3;
+		break;
+	/* WU4 */
+	case MMP_WAKEUP_TIMER1_1:
+	case MMP_WAKEUP_TIMER1_2:
+	case MMP_WAKEUP_TIMER1_3:
+	case MMP_WAKEUP_TIMER2_1:
+	case MMP_WAKEUP_TIMER2_2:
+	case MMP_WAKEUP_TIMER2_3:
+	case MMP_WAKEUP_WDT1:
+	case MMP_WAKEUP_WDT2:
+	case MMP_WAKEUP_RTC:
+		val |= 1 << 4;
+		break;
+	/* WU6 */
+	case MMP_WAKEUP_SDH3:
+	case MMP_WAKEUP_SDH1:
+		val |= 1 << 6;
+		break;
+	}
+
+	/* keep both PJ4 and SP wakeup masks consistent */
+	if (enable) {
+		val |= __raw_readl(MPMU_AWUCRM);
+		__raw_writel(val, MPMU_AWUCRM);
+		__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP */
+	} else {
+		val = ~val & __raw_readl(MPMU_AWUCRM);
+		__raw_writel(val, MPMU_AWUCRM);
+		__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP */
+	}
+}
+EXPORT_SYMBOL_GPL(mmp3_set_wakeup);
+
+/* secondary interrupt of INT #5 */
+#define IRQ_MMP3_RTC_BASE               (IRQ_MMP2_MUX_BASE + 4)
+#define IRQ_MMP3_RTC_ALARM              (IRQ_MMP3_RTC_BASE + 0)
+#define IRQ_MMP3_RTC                    (IRQ_MMP3_RTC_BASE + 1)
+
 int mmp2_set_wake(struct irq_data *d, unsigned int on)
 {
+	int irq = d->irq;
+	struct irq_desc *desc = irq_to_desc(irq);
+
+	if (unlikely(irq >= nr_irqs)) {
+		pr_err("IRQ #%d is too high (%d max IRQs)!\n", irq, nr_irqs);
+		return -EINVAL;
+	}
+
+	if (desc->action) {
+		if (on)
+			desc->action->flags |= IRQF_NO_SUSPEND;
+		else
+			desc->action->flags &= ~IRQF_NO_SUSPEND;
+	}
+
+	/* Enable the IRQ as a wakeup source */
+	switch (irq) {
+	case IRQ_MMP3_RTC:
+	case IRQ_MMP3_RTC_ALARM:
+		mmp3_set_wakeup(MMP_WAKEUP_RTC, on);
+		break;
+	case IRQ_MMP2_PMIC:
+		mmp3_set_wakeup(MMP_WAKEUP_PMIC, on);
+		break;
+	case IRQ_MMP2_MMC2:
+//	case IRQ_MMP2_GPIO:
+		/* mmc use WAKEUP2, same as GPIO wakeup source */
+		mmp3_set_wakeup(MMP_WAKEUP_GPIO, on);
+		break;
+	}
 	return 0;
 }
 
@@ -483,9 +573,6 @@ pr_err("%s 2\n", __func__);
 	writel(the_value, cic->idle_config);
 pr_err("%s 3\n", __func__);
 
-	mmp3_set_wakeup_src();
-pr_err("%s 4\n", __func__);
-
 	/* workaround: keep SL2 power on */
 	__raw_writel(__raw_readl(0xfe282a48) | (1 << 15), 0xfe282a48);
 	/* d2 workaround: pclk off */
@@ -493,11 +580,6 @@ pr_err("%s 4\n", __func__);
 pr_err("%s 5\n", __func__);
 
 	printk("before suspend\n");
-
-	/* d2 workaround: enable RTC & GPIO ICU wake up */
-	__raw_writel(0x3f, ICU1_REG(0x14));
-	__raw_writel(0x3f, ICU1_REG(0xc4));
-pr_err("%s 6\n", __func__);
 
 	/* disable global irq of ICU for MP1, MP2, MM*/
 	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
@@ -532,10 +614,6 @@ pr_err("%s 9\n", __func__);
 
 	__asm__ __volatile__ ("wfi");
 pr_err("%s 10\n", __func__);
-
-	__raw_writel(0x0, ICU1_REG(0x14));
-	__raw_writel(0x0, ICU1_REG(0xc4));
-pr_err("%s 11\n", __func__);
 
 	printk("after resume\n");
 

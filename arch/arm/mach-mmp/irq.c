@@ -125,11 +125,13 @@ static void icu_unmask_irq(struct irq_data *d)
 
 	hwirq = d->irq - data->virq_base;
 	if (data == &icu_data[0]) {
+		/* Base IRQs */
 		r = readl_relaxed(mmp_icu_base + (hwirq << 2));
 		r &= ~data->conf_mask;
 		r |= data->conf_enable;
 		writel_relaxed(r, mmp_icu_base + (hwirq << 2));
 	} else {
+		/* Muxed IRQs */
 		r = readl_relaxed(data->reg_mask) & ~(1 << hwirq);
 		writel_relaxed(r, data->reg_mask);
 	}
@@ -208,9 +210,9 @@ static struct mmp_intc_conf mmp2_conf = {
 };
 
 static struct mmp_intc_conf mmp3_conf = {
-	.conf_enable	= 0x20,
+	.conf_enable	= 0x30,
 	.conf_disable	= 0x0,
-	.conf_mask	= 0x60,
+	.conf_mask	= 0x70,
 	.conf2_mask	= 0xf0,
 };
 

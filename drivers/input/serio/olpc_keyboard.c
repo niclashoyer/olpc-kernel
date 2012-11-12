@@ -28,6 +28,7 @@
 #include <linux/of_address.h>
 #include <asm/irq.h>
 #include <mach/hardware.h>
+#include <mach/pm-mmp3.h>
 #include <asm/system.h>
 #include <linux/delay.h>
 #include <plat/mfp.h>
@@ -285,6 +286,7 @@ static int olpc_keyboard_pm_suspend(struct device *dev)
 	int i;
 
 	if (device_may_wakeup(dev)) {
+		mmp3_set_wakeup(MMP_WAKEUP_GPIO, true);
 		if_priv->save_kbd_mfpr =
 			mfp_setedge(KBDCLK_MFPR, MFP_SETEDGE_FALLING);
 		if_priv->save_tpad_mfpr =
@@ -308,6 +310,7 @@ static int olpc_keyboard_pm_resume(struct device *dev)
 		mfp_write(TPADCLK_MFPR, if_priv->save_tpad_mfpr);
 		for (i = 0; i < 9; i++)
 		    mfp_write(KPAD_START_MFPR + i, if_priv->save_kpad_mfpr[i]);
+		mmp3_set_wakeup(MMP_WAKEUP_GPIO, false);
 	}
 
 	return 0;

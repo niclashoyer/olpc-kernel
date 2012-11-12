@@ -91,13 +91,13 @@ static int gray_lorange[] = {
     0,	 610, 560, 585, 460, 485, 535, 510,
 };
 
-static int gray_decode(int hi, int data)
+static unsigned long gray_to_temp(int hi, int gray)
 {
-    data &= 0xf;
+    gray &= 0xf;
     if (hi)
-	return gray_hirange[data];
+	return gray_hirange[gray];
     else
-	return gray_lorange[data];
+	return gray_lorange[gray];
 }
 
 static unsigned int
@@ -122,11 +122,12 @@ mmp3_thermal_clear_bits(int index, unsigned int bits)
 // reject outliers and, if there are only two values (likely),
 // choose the one in the majority.
 #define MEDIANCOUNT 3  // must be odd
-int medianfilter(int *vals)
+unsigned long medianfilter(unsigned long *vals)
 {
 #if MEDIANCOUNT > 3
 	// note:  the array is sorted in place.
-	unsigned int i, j, t;
+	int i, j
+	unsigned long t;
 
 	for (i = 0; i < MEDIANCOUNT - 1; i++) {
 		for (j = i + 1; j < MEDIANCOUNT; j++) {
@@ -139,9 +140,9 @@ int medianfilter(int *vals)
 	}
 	return vals[MEDIANCOUNT / 2];
 #else
-        unsigned int a = vals[0];
-        unsigned int b = vals[1];
-        unsigned int c = vals[2];
+        unsigned long a = vals[0];
+        unsigned long b = vals[1];
+        unsigned long c = vals[2];
 
         // sort the values 
         if (a > b) swap(a, b);
@@ -158,8 +159,8 @@ DEFINE_MUTEX(mmp3_thermal_sensor_mutex);
 
 static unsigned long read_temperature_sensor(int hirange, int index)
 {
-	int i,j;
-	unsigned int gray, data;
+	int i, j, gray;
+	unsigned long temp;
 
 	mutex_lock(&mmp3_thermal_sensor_mutex);
 
@@ -184,26 +185,26 @@ static unsigned long read_temperature_sensor(int hirange, int index)
 	}
     done:
 
-	gray = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
-
 	if (i == 10) {
-		printk(KERN_ERR "mmp3_thermal: timeout reading sensor %d, range %d, gray %d\n",
-			index, hirange, gray);
+		printk(KERN_ERR "mmp3_thermal: timeout reading sensor %d, range %d\n",
+			index, hirange);
 		mmp3_thermal_clear_bits(index, TEMP_START);
+		temp = 0;  // filtering may fix this
+	} else {
+		gray = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
+		temp = gray_to_temp(hirange, gray);
 	}
-
 
 	mutex_unlock(&mmp3_thermal_sensor_mutex);
 
-	data = gray_decode(hirange, gray);
-
-	return data;	// return value is tenths, C
+	return temp;	// return value is tenths, C
 }
 
 
-static int read_filtered_temp(int range, int sensor)
+static unsigned long read_filtered_temp(int range, int sensor)
 {
-	int i, tvals[MEDIANCOUNT];
+	int i;
+	unsigned long tvals[MEDIANCOUNT];
 
 	for (i = 0; i < MEDIANCOUNT; i++)
 		tvals[i] = read_temperature_sensor(range, sensor);
@@ -214,7 +215,7 @@ static int read_filtered_temp(int range, int sensor)
 static int th_sys_get_temp(struct thermal_zone_device *thermal,
 		unsigned long *temp)
 {
-	int t, t0, t1, t2;
+	unsigned long t, t0, t1, t2;
 
 	// sensor 0 is dedicated to the watchdog, and therefore must
 	// remain in the high range at all times.

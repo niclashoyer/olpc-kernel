@@ -199,28 +199,37 @@ static struct notifier_block __cpuinitdata mmp3_pm_cpu_notifier = {
 };
 #endif
 
+static u32 apcr_wakeups = (0xf << 20) | (0xf << 15);
+
 void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 {
-	u32 val = 1 << wakeup;
+	u32 val, pcr;
+
+	val = 1 << wakeup;
+	pcr = 0;
 
 	switch (wakeup) {
+	/* WU2 */
 	case MMP_WAKEUP_GPIO:
 		if (enable)
 			enable_irq_wake(IRQ_MMP2_GPIO);
 		else
 			disable_irq_wake(IRQ_MMP2_GPIO);
+		pcr = 1 << 21;
 		break;
 	/* WU0 */
 	case MMP_WAKEUP_SSP3:
 	case MMP_WAKEUP_SSP1:
 	case MMP_WAKEUP_MIPI_HSI:
 		val |= 1 << 0;
+		pcr = 1 << 23;
 		break;
 	/* WU3 */
 	case MMP_WAKEUP_ROTARY:
 	case MMP_WAKEUP_TRACKBALL:
 	case MMP_WAKEUP_KEYPRESS:
 		val |= 1 << 3;
+		pcr = 1 << 20;
 		break;
 	/* WU4 */
 	case MMP_WAKEUP_TIMER1_1:
@@ -233,23 +242,38 @@ void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 	case MMP_WAKEUP_WDT2:
 	case MMP_WAKEUP_RTC:
 		val |= 1 << 4;
+		pcr = 1 << 18;
 		break;
 	/* WU6 */
 	case MMP_WAKEUP_SDH3:
 	case MMP_WAKEUP_SDH1:
 		val |= 1 << 6;
+		pcr = 1 << 16;
 		break;
+	/* WU1 */
+	case MMP_WAKEUP_AUDIO:
+		pcr = 1 << 22;
+		break;
+	/* WU5 */
+	case MMP_WAKEUP_USB_PHY:
+		pcr = 1 << 17;
+		break;
+	/* WU7 */
+	case MMP_WAKEUP_PMIC:
+		pcr = 1 << 15;
 	}
 
 	/* keep both PJ4 and SP wakeup masks consistent */
 	if (enable) {
 		val |= __raw_readl(MPMU_AWUCRM);
-		__raw_writel(val, MPMU_AWUCRM);
+		__raw_writel(val, MPMU_AWUCRM); /* WUCRM_PJ */
 		__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP */
+		apcr_wakeups &= ~pcr;
 	} else {
 		val = ~val & __raw_readl(MPMU_AWUCRM);
-		__raw_writel(val, MPMU_AWUCRM);
+		__raw_writel(val, MPMU_AWUCRM); /* WUCRM_PJ */
 		__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP */
+		apcr_wakeups |= pcr;
 	}
 }
 EXPORT_SYMBOL_GPL(mmp3_set_wakeup);
@@ -497,17 +521,6 @@ static void mmp3_do_idle(void)
 }
 
 static u32 ccic, gc, vmeta, audio_clk, audio_dsa, isld, apcr;
-void mmp3_set_wakeup_src(void)
-{
-	int val = 0;
-
-	/* enable rtc as wakeup input source */
-	val |= ((1 << 17) | (1 << 4));
-	/* enable gpio as wakeup input source */
-	val |= (1 << 2);
-	__raw_writel(val, MPMU_AWUCRM);
-	__raw_writel(val, MPMU_REG(0x4c)); /* WUCRM_SP; wake up cforth for debugging */
-}
 
 static void d2(void)
 {
@@ -537,17 +550,10 @@ static void d2(void)
 
 	mmp3_ddr3_recal_tables();
 
-	/* PJ & SP power control, wake up port 2(gpio),4(rtc) enabled*/
-	__raw_writel(0xbe086000 |
-			(1 << 20) | (1 << 22) | (1 << 23) | /* WU3, WU1, WU0 */
-			(1 << 15) | (1 << 16) | (1 << 17), /* WU7, WU6, WU5 */
-			MPMU_CPCR);
+	/* PJ & SP power control, wake up ports are set via apcr_wakeups */
+	__raw_writel(0xbe086000 | apcr_wakeups, MPMU_CPCR);
 	apcr = __raw_readl(MPMU_APCR);
-	/* PJ power control, wake up port 2(gpio),4(rtc) enabled*/
-	__raw_writel(0xbe086000 |
-			(1 << 20) | (1 << 22) | (1 << 23) | /* WU3, WU1, WU0 */
-			(1 << 15) | (1 << 16) | (1 << 17), /* WU7, WU6, WU5 */
-			MPMU_APCR);
+	__raw_writel(0xbe086000 | apcr_wakeups, MPMU_APCR);
 }
 
 void mmp3_pm_enter_d2(void)

@@ -1,5 +1,6 @@
 /*
  * Copyright 2012 Marvell Semiconductor, Inc.
+ * Copyright 2012 One Laptop per Child
  *
  * The code contained herein is licensed under the GNU General Public
  * License. You may obtain a copy of the GNU General Public License
@@ -47,7 +48,6 @@ static const struct kernel_param_ops param_ops_watchdog = {
 };
 
 
-
 /* the value of the "enable_watchdog" module parameter is 0 to
  * disable, otherwise it's an index into gray_hirange[], below.
  */
@@ -61,7 +61,7 @@ static void __iomem *therm_base;
 
 #define THERM_BASE(x)     (therm_base + (x))
 
-#define TEMP_RESERVED		(1 << 31)
+#define TEMP_RESERVED		(1 << 31) // undoc'd, appears in original marvell code
 #define TEMP_START		(1 << 30)
 #define TEMP_STATUS		(1 << 29)
 #define TEMP_OVER_INT		(1 << 28)
@@ -70,7 +70,7 @@ static void __iomem *therm_base;
 #define TEMP_TEMP_INT		(1 << 25)
 #define TEMP_EN_OVER_INT	(1 << 24)
 #define TEMP_EN_TEMP_INT	(1 << 23)
-#define TEMP_AUTO_READ		(1 << 21)
+#define TEMP_AUTO_READ		(1 << 21) // undoc'd, useful for watchdog but causes interrupt storm
 #define TEMP_WDOG_THSHLD	0x0f00
 #define TEMP_WDOG_SHIFT		8
 #define TEMP_INT_TSHLD_MASK	0x00f0
@@ -91,10 +91,10 @@ static int gray_lorange[] = {
     0,	 610, 560, 585, 460, 485, 535, 510,
 };
 
-static unsigned long gray_to_temp(int hi, int gray)
+static unsigned long gray_to_temp(int range, int gray)
 {
     gray &= 0xf;
-    if (hi)
+    if (range == HIRANGE)
 	return gray_hirange[gray];
     else
 	return gray_lorange[gray];
@@ -157,7 +157,7 @@ unsigned long medianfilter(unsigned long *vals)
 
 DEFINE_MUTEX(mmp3_thermal_sensor_mutex);
 
-static unsigned long read_temperature_sensor(int hirange, int index)
+static unsigned long read_temperature_sensor(int range, int index)
 {
 	int i, j, gray;
 	unsigned long temp;
@@ -165,7 +165,7 @@ static unsigned long read_temperature_sensor(int hirange, int index)
 	mutex_lock(&mmp3_thermal_sensor_mutex);
 
 	mmp3_thermal_clear_bits(index, TEMP_START);
-	if (hirange)
+	if (range == HIRANGE)
 		mmp3_thermal_clear_bits(index, TEMP_LOWRANGE);
 	else
 		mmp3_thermal_set_bits(index, TEMP_LOWRANGE);
@@ -187,12 +187,12 @@ static unsigned long read_temperature_sensor(int hirange, int index)
 
 	if (i == 10) {
 		printk(KERN_ERR "mmp3_thermal: timeout reading sensor %d, range %d\n",
-			index, hirange);
+			index, range);
 		mmp3_thermal_clear_bits(index, TEMP_START);
 		temp = 0;  // filtering may fix this
 	} else {
 		gray = readl(THERM_BASE(index * 4)) & TEMP_TEMP_VALUE_MASK;
-		temp = gray_to_temp(hirange, gray);
+		temp = gray_to_temp(range, gray);
 	}
 
 	mutex_unlock(&mmp3_thermal_sensor_mutex);
@@ -209,6 +209,12 @@ static unsigned long read_filtered_temp(int range, int sensor)
 	for (i = 0; i < MEDIANCOUNT; i++)
 		tvals[i] = read_temperature_sensor(range, sensor);
 
+#if 0
+	printk("mmp3_thermal: s %d range %d, ", sensor, range);
+	for (i = 0; i < MEDIANCOUNT; i++)
+		printk("%3d ", tvals[i]);
+	printk("\n");
+#endif
 	return medianfilter(tvals);
 }
 
@@ -242,44 +248,6 @@ static int th_sys_get_temp(struct thermal_zone_device *thermal,
 	return 0;
 }
 
-#ifdef LATER
-
-#define MMP3_THERMAL_NUM_TRIPS 4
-
-static int th_sys_get_mode(struct thermal_zone_device *thermal,
-		enum thermal_device_mode *mode)
-{
-	*mode = THERMAL_DEVICE_ENABLED;
-	return 0;
-}
-
-static int th_sys_get_trip_type(struct thermal_zone_device *thermal, int trip,
-		enum thermal_trip_type *type)
-{
-	return 0;
-}
-
-static int th_sys_get_trip_temp(struct thermal_zone_device *thermal, int trip,
-		unsigned long *temp)
-{
-	return 0;
-}
-
-static int th_sys_get_crit_temp(struct thermal_zone_device *thermal,
-		unsigned long *temp)
-{
-	return -EINVAL;
-}
-
-static struct thermal_zone_device_ops g_dev_ops = {
-	.get_temp = th_sys_get_temp,
-	.get_mode = th_sys_get_mode,
-	.get_trip_type = th_sys_get_trip_type,
-	.get_trip_temp = th_sys_get_trip_temp,
-	.get_crit_temp = th_sys_get_crit_temp,
-};
-
-#else
 
 #define MMP3_THERMAL_NUM_TRIPS 0
 
@@ -287,7 +255,6 @@ static struct thermal_zone_device_ops g_dev_ops = {
 	.get_temp = th_sys_get_temp,
 };
 
-#endif
 
 void
 mmp3_thermal_modify_watchdog(void)

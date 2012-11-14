@@ -289,17 +289,6 @@ static struct thermal_zone_device_ops g_dev_ops = {
 
 #endif
 
-static irqreturn_t thermal_irq(int irq, void *devid)
-{
-	int i;
-
-	for (i = 0; i < 3; i ++)
-		mmp3_thermal_set_bits(i,
-			(TEMP_RESERVED | TEMP_OVER_INT | TEMP_TEMP_INT));
-
-	return IRQ_HANDLED;
-}
-
 void
 mmp3_thermal_modify_watchdog(void)
 {
@@ -323,7 +312,7 @@ mmp3_thermal_modify_watchdog(void)
 
 static int mmp3_thermal_probe(struct platform_device *pdev)
 {
-	int ret = 0, irq, i;
+	int ret = 0, i;
 	struct clk *tclk1, *tclk2, *tclk3, *tclk4;
 	struct device_node *np;
 
@@ -372,19 +361,6 @@ static int mmp3_thermal_probe(struct platform_device *pdev)
 	}
 
 	mmp3_thermal_modify_watchdog();
-
-	irq = platform_get_irq(pdev, 0);
-	if (irq < 0) {
-		dev_err(&pdev->dev, "no IRQ resource defined\n");
-		return -ENXIO;
-	}
-
-	ret = request_irq(irq, thermal_irq, IRQF_DISABLED,
-			  pdev->name, NULL);
-	if (ret < 0) {
-		dev_err(&pdev->dev, "failed to request IRQ\n");
-		return -ENXIO;
-	}
 
 	therm_dev = thermal_zone_device_register(
 			"mmp3-temp_sens", MMP3_THERMAL_NUM_TRIPS,

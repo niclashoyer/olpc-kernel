@@ -31,6 +31,7 @@
 #include <linux/of.h>
 #include <linux/of_device.h>
 #include <linux/of_gpio.h>
+#include <mach/mfp.h>
 
 #include "sdhci.h"
 #include "sdhci-pltfm.h"
@@ -208,6 +209,8 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 
 	pdata->ext_cd_gpio = of_get_named_gpio(np, "cd-gpios", 0);
 	pdata->power_gpio = of_get_named_gpio_flags(np, "power-gpios", 0, &gpio_flags);
+	pdata->power_mfp = pdata->power_gpio;
+
 	if (gpio_flags == OF_GPIO_ACTIVE_LOW)
 		pdata->power_gpio_invert = true;
 
@@ -256,6 +259,10 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 	host->quirks = SDHCI_QUIRK_BROKEN_TIMEOUT_VAL
 		| SDHCI_QUIRK_NO_ENDATTR_IN_NOPDESC
 		| SDHCI_QUIRK_32BIT_ADMA_SIZE;
+
+	/* turn on KEEP_POWER for wifi */
+	host->mmc->pm_caps |= MMC_PM_KEEP_POWER;
+	host->mmc->pm_caps |= MMC_PM_WAKE_SDIO_IRQ;
 
 	/* enable 1/8V DDR capable */
 	host->mmc->caps |= MMC_CAP_1_8V_DDR;
@@ -327,6 +334,7 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 		goto err_add_host;
 	}
 
+	pdev->dev.platform_data = pdata;
 	platform_set_drvdata(pdev, host);
 
 	return 0;
@@ -368,24 +376,52 @@ static int __devexit sdhci_pxav3_remove(struct platform_device *pdev)
 }
 
 #ifdef CONFIG_PM
+static unsigned long save_wol_mfpr;
+static int powered_suspend = false;
+#define WLAN_1BIT_MODE_IRQ 39
 static int sdhci_pxav3_suspend(struct device *dev)
 {
         struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
-#if 0
-	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
-	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
-#endif
+	struct sdhci_pxa_platdata *pdata = dev_get_platdata(dev);
+	int err = sdhci_suspend_host(host);
+	unsigned long mfpr;
 
-	int err;
+	if (pdata->power_mfp > 0) {
+		mfpr = mfp_read(pdata->power_mfp);
+		if (mmc_card_keep_power(host->mmc)) {
+			powered_suspend = true;
+			pr_info("%s: keeping power over suspend\n",
+				mmc_hostname(host->mmc));
+			mfpr |= 0x100;
+		} else {
+			powered_suspend= false;
+			mfpr &= ~0x100;
+			/*
+			 * Disabling the clock over a powered-suspend causes
+			 * command timeouts after resume, don't know why yet.
+			 */
+			if (!err)
+				clk_disable(pxa->clk);
+		}
 
-	err = sdhci_suspend_host(host);
-#if 0
-	if (pdata->suspend && !err)
-		err = pdata->suspend(dev);
-#endif
-	if (!err)
-		clk_disable(pxa->clk);
+		save_wol_mfpr = mfpr = mfp_read(WLAN_1BIT_MODE_IRQ);
+		if (mmc_card_wake_sdio_irq(host->mmc))
+		{
+			mfpr &= ~(MFPR_EDGE_CLEAR|MFPR_EDGE_RISE);
+			mfpr |= MFPR_EDGE_FALL;
+			mfpr |= MFPR_PULLUP_EN;
+			pr_info("%s: setting up for WOL wakeups: %lx",
+				mmc_hostname(host->mmc), mfpr);
+		} else {
+			mfpr |= MFPR_EDGE_CLEAR;
+			pr_info("%s: configuring for no WOL wakeups: %lx",
+				mmc_hostname(host->mmc), mfpr);
+		}
+
+		mfp_write(pdata->power_mfp, mfpr);
+		mfp_write(WLAN_1BIT_MODE_IRQ, mfpr);
+	}
 
 	return err;
 }
@@ -394,22 +430,16 @@ static int sdhci_pxav3_resume(struct device *dev)
 {
         struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
-#if 0
-	struct platform_device *pdev = to_platform_device(mmc_dev(host->mmc));
-	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
-#endif
 
-	int err = 0;
+	if (!powered_suspend)
+		clk_enable(pxa->clk);
 
-	clk_enable(pxa->clk);
-#if 0
-	if (pdata->resume && !err)
-		err = pdata->resume(dev);
-#endif
-	if (!err)
-		err = sdhci_resume_host(host);
+	/* Reset for next time */
+	powered_suspend = false;
 
-	return err;
+	mfp_write(WLAN_1BIT_MODE_IRQ, save_wol_mfpr);
+
+	return sdhci_resume_host(host);
 }
 #else
 #define sdhci_pxa_suspend	NULL

@@ -138,7 +138,7 @@ module_param_cb(maxtouchsize, &param_ops_touch_size, &maxtouchsize, 0644);
 #define MAX_WIDTH  1200
 #define MAX_HEIGHT  900
 
-#define MAX_TOUCHES 2
+#define MAX_TOUCHES 4
 
 #define ZF_FRAMESTART 0xee
 
@@ -847,6 +847,7 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		priv->settings.build, priv->settings.revision);
 
 	if (zf_status != ZF_SUCCESS) {
+		ret = -ENXIO;
 		goto out3;
 	}
 

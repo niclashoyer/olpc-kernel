@@ -261,7 +261,7 @@ int clk_mmp_enable(struct clk_hw *hw)
 		switch (clk_reg - apmu_base)
 		{
 		case 0x50:	/* CCIC */
-			pr_info("calling clk_mmp_enable_ccic\n");
+			//pr_info("calling clk_mmp_enable_ccic\n");
 			clk_mmp_enable_ccic(clk_reg);
 			break;
 		case 0x5c:	/* USB */
@@ -271,7 +271,7 @@ int clk_mmp_enable(struct clk_hw *hw)
 			clk_mmp_enable_ccic(clk_reg);
 			break;
 		case 0x10c:	/* AUDIO */
-			pr_info("calling clk_mmp_enable_audio\n");
+			//pr_info("calling clk_mmp_enable_audio\n");
 			clk_mmp_enable_audio(clk_reg);
 			break;
 		default:
@@ -300,7 +300,7 @@ void clk_mmp_disable(struct clk_hw *hw)
 		switch (clk_reg - apmu_base)
 		{
 		case 0x50:	/* CCIC */
-			pr_info("calling clk_mmp_disable_ccic\n");
+			//pr_info("calling clk_mmp_disable_ccic\n");
 			clk_mmp_disable_ccic(clk_reg);
 			break;
 		case 0x5c:	/* USB */
@@ -310,7 +310,7 @@ void clk_mmp_disable(struct clk_hw *hw)
 			clk_mmp_disable_ccic(clk_reg);
 			break;
 		case 0x10c:	/* AUDIO */
-			pr_info("calling clk_mmp_disable_audio\n");
+			//pr_info("calling clk_mmp_disable_audio\n");
 			clk_mmp_disable_audio(clk_reg);
 			break;
 		default:
@@ -440,41 +440,41 @@ static __init void pxa_of_clk_setup(struct device_node *node, void __iomem **out
 
 static __init void pxa_of_clk_apmu_setup(struct device_node *node)
 {
-	pr_info("matched_pxa_of_clk_apmu_setup\n");
+	//pr_info("matched_pxa_of_clk_apmu_setup\n");
 	apmu_is_mmp3 = 1;			/* XXX temporary compatibility - remove before upstreaming */
 	pxa_of_clk_setup(node, &apmu_base);
 }
 
 static __init void pxa_of_clk_apbc_setup(struct device_node *node)
 {
-	pr_info("matched_pxa_of_clk_apbc_setup\n");
+	//pr_info("matched_pxa_of_clk_apbc_setup\n");
 	pxa_of_clk_setup(node, &apbc_base);
 }
 
 static __init void mmp2_of_clk_apmu_setup(struct device_node *node)
 {
-	pr_info("matched_mmp2_of_clk_apmu_setup\n");
+	//pr_info("matched_mmp2_of_clk_apmu_setup\n");
 	apmu_is_mmp2 = 1;
 	pxa_of_clk_setup(node, &apmu_base);
 }
 
 static __init void mmp2_of_clk_apbc_setup(struct device_node *node)
 {
-	pr_info("matched_mmp2_of_clk_apbc_setup\n");
+	//pr_info("matched_mmp2_of_clk_apbc_setup\n");
 	apbc_is_mmp2 = 1;
 	pxa_of_clk_setup(node, &apbc_base);
 }
 
 static __init void mmp3_of_clk_apmu_setup(struct device_node *node)
 {
-	pr_info("matched_mmp3_of_clk_apmu_setup\n");
+	//pr_info("matched_mmp3_of_clk_apmu_setup\n");
 	apmu_is_mmp3 = 1;
 	pxa_of_clk_setup(node, &apmu_base);
 }
 
 static __init void mmp3_of_clk_apbc_setup(struct device_node *node)
 {
-	pr_info("matched_mmp3_of_clk_apbc_setup\n");
+	//pr_info("matched_mmp3_of_clk_apbc_setup\n");
 	apbc_is_mmp3 = 1;
 	pxa_of_clk_setup(node, &apbc_base);
 }

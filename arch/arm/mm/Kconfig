@@ -352,6 +352,12 @@ config CPU_PJ4
 	select CPU_V7
 	select ARM_THUMBEE
 
+# Marvell PJ4B
+config CPU_PJ4B
+	bool
+	select CPU_V7
+	select ARM_THUMBEE
+
 # ARMv6
 config CPU_V6
 	bool "Support ARM V6 processor" if ARCH_INTEGRATOR || MACH_REALVIEW_EB || MACH_REALVIEW_PBX
@@ -874,3 +880,12 @@ config ARCH_HAS_BARRIERS
 	help
 	  This option allows the use of custom mandatory barriers
 	  included via the mach/barriers.h file.
+
+config PJ4_RETURNSTACK_ISSUE
+        bool "PJ4 core issue: enable return stack would cause system unstable"
+        depends on CPU_PJ4 || CPU_PJ4B
+        default y
+        help
+                This option enables the workaround for Marvell PJ4 to disable return
+                stack which might cause system unstable.
+

@@ -90,7 +90,6 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	int sample_rate = params_rate(params);
 	int denom, div;
 
-	printk ("Enter olpc hw params\n");
 	switch (params_format(params)) {
 	case SNDRV_PCM_FORMAT_U8:
 	case SNDRV_PCM_FORMAT_S8:
@@ -165,7 +164,6 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	ret = snd_soc_dai_set_fmt(codec_dai, OLPC_DAI_FORMAT);
         if (ret < 0)
 		return ret;
-	printk ("Exit olpc hw params\n");
 	return 0;
 }
 

@@ -156,7 +156,6 @@ static int mmp_pcm_open(struct snd_pcm_substream *substream)
 #endif
 	int ret = 0;
 
-	printk ("Enter mmp pcm open\n");
 	snd_soc_set_runtime_hwparams(substream,
 				&mmp_pcm_hardware[substream->stream]);
 

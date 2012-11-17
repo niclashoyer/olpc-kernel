@@ -203,6 +203,12 @@ void olpc_ec_deregister_event_callback(int);
 #define CMD_OLS_GET_LIMITS               0x6a  // out: u16, u16
 #define CMD_OLS_SET_CEILING              0x6b  // in: u16
 #define CMD_OLS_GET_CEILING              0x6c  // out: u16
+#define CMD_READ_HOST_SUS_PWR            0x6d  // out: s16
+#define CMD_SET_USB_POWER                0x6e  // in: u8
+// reserved for EXT SD power   0x6f
+#define CMD_READ_BATTERY_STATUS16        0x70  // out: u16, bitmask
+# define EC_BAT_STATUS16 CMD_READ_BATTERY_STATUS16
+
 
 
 /*

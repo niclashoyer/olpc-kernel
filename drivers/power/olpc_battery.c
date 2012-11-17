@@ -31,6 +31,7 @@
 #define BAT_STAT_CHARGING	0x20
 #define BAT_STAT_DISCHARGING	0x40
 #define BAT_STAT_TRICKLE	0x80
+#define BAT_STAT_COOLING	0x100
 
 #define BAT_ERR_INFOFAIL	0x02
 #define BAT_ERR_OVERVOLTAGE	0x04
@@ -84,6 +85,32 @@ static struct power_supply olpc_ac = {
 	.get_property = olpc_ac_get_prop,
 };
 
+static int olpc_bat_status(int *status)
+{
+	static int use_new_cmd = 1;
+	uint8_t ec_byte;
+	ecword_t ec_word;
+	int ret;
+
+	if (use_new_cmd) {
+		ret = olpc_ec_cmd(EC_BAT_STATUS16, NULL, 0, (void *)&ec_word, 2);
+		if (!ret)
+			*status = ecword_to_cpu(ec_word);
+
+		if (ret != -EBADRQC) // worked, or other error
+			return ret;
+
+		use_new_cmd = 0;
+	}
+
+	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &ec_byte, 1);
+	if (!ret)
+		*status = ec_byte;
+
+	return ret;
+}
+
+
 /*********************************************************************
  *		Power
  *********************************************************************/
@@ -93,11 +120,11 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 			    union power_supply_propval *val)
 {
 	int ret = 0;
-	uint8_t status;
+	int status;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_ONLINE:
-		ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
+		ret = olpc_bat_status(&status);
 		if (ret)
 			return ret;
 
@@ -112,23 +139,23 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 
 static char bat_serial[17]; /* Ick */
 
-static int olpc_bat_get_status(union power_supply_propval *val, uint8_t ec_byte)
+static int olpc_bat_get_status(union power_supply_propval *val, int ec_status)
 {
 	if (olpc_board_at_least(olpc_board(0x1a0)) /* XO-1.75 */ ||
 	    (olpc_platform_info.ecver > 0x44) /* XO-1 and 1.5 */ ) {
-		if (ec_byte & (BAT_STAT_CHARGING | BAT_STAT_TRICKLE))
+		if (ec_status & (BAT_STAT_CHARGING | BAT_STAT_TRICKLE))
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
-		else if (ec_byte & BAT_STAT_DISCHARGING)
+		else if (ec_status & BAT_STAT_DISCHARGING)
 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
-		else if (ec_byte & BAT_STAT_FULL)
+		else if (ec_status & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
 		else /* er,... */
 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 	} else {
 		/* Older EC didn't report charge/discharge bits */
-		if (!(ec_byte & BAT_STAT_AC)) /* No AC means discharging */
+		if (!(ec_status & BAT_STAT_AC)) /* No AC means discharging */
 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
-		else if (ec_byte & BAT_STAT_FULL)
+		else if (ec_status & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
 		else /* Not _necessarily_ true but EC doesn't tell all yet */
 			val->intval = POWER_SUPPLY_STATUS_CHARGING;
@@ -348,8 +375,9 @@ static int olpc_bat_get_property(struct power_supply *psy,
 	ecword_t ec_word;
 	uint8_t ec_byte;
 	__be64 ser_buf;
+	int ec_bat_status;
 
-	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &ec_byte, 1);
+	ret = olpc_bat_status(&ec_bat_status);
 	if (ret)
 		return ret;
 
@@ -359,31 +387,31 @@ static int olpc_bat_get_property(struct power_supply *psy,
 	   It doesn't matter though -- the EC will return the last-known
 	   information, and it's as if we just ran that _little_ bit faster
 	   and managed to read it out before the battery went away. */
-	if (!(ec_byte & (BAT_STAT_PRESENT | BAT_STAT_TRICKLE)) &&
+	if (!(ec_bat_status & (BAT_STAT_PRESENT | BAT_STAT_TRICKLE)) &&
 			psp != POWER_SUPPLY_PROP_PRESENT)
 		return -ENODEV;
 
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
-		ret = olpc_bat_get_status(val, ec_byte);
+		ret = olpc_bat_get_status(val, ec_bat_status);
 		if (ret)
 			return ret;
 		break;
 	case POWER_SUPPLY_PROP_CHARGE_TYPE:
-		if (ec_byte & BAT_STAT_TRICKLE)
+		if (ec_bat_status & BAT_STAT_TRICKLE)
 			val->intval = POWER_SUPPLY_CHARGE_TYPE_TRICKLE;
-		else if (ec_byte & BAT_STAT_CHARGING)
+		else if (ec_bat_status & BAT_STAT_CHARGING)
 			val->intval = POWER_SUPPLY_CHARGE_TYPE_FAST;
 		else
 			val->intval = POWER_SUPPLY_CHARGE_TYPE_NONE;
 		break;
 	case POWER_SUPPLY_PROP_PRESENT:
-		val->intval = !!(ec_byte & (BAT_STAT_PRESENT |
+		val->intval = !!(ec_bat_status & (BAT_STAT_PRESENT |
 					    BAT_STAT_TRICKLE));
 		break;
 
 	case POWER_SUPPLY_PROP_HEALTH:
-		if (ec_byte & BAT_STAT_DESTROY)
+		if (ec_bat_status & BAT_STAT_DESTROY)
 			val->intval = POWER_SUPPLY_HEALTH_DEAD;
 		else {
 			ret = olpc_bat_get_health(val);
@@ -425,9 +453,9 @@ static int olpc_bat_get_property(struct power_supply *psy,
 		val->intval = ec_byte;
 		break;
 	case POWER_SUPPLY_PROP_CAPACITY_LEVEL:
-		if (ec_byte & BAT_STAT_FULL)
+		if (ec_bat_status & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_FULL;
-		else if (ec_byte & BAT_STAT_LOW)
+		else if (ec_bat_status & BAT_STAT_LOW)
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_LOW;
 		else
 			val->intval = POWER_SUPPLY_CAPACITY_LEVEL_NORMAL;
@@ -649,7 +677,7 @@ MODULE_DEVICE_TABLE(of, olpc_bat_driver_dt_ids);
 static int olpc_bat_probe(struct platform_device *pdev)
 {
 	int ret = 0;
-	uint8_t status;
+	int status;
 
 	if (!olpc_platform_info.ecver)
 		return -ENXIO;
@@ -666,7 +694,7 @@ static int olpc_bat_probe(struct platform_device *pdev)
 	}
 
 	/* Ignore the status. It doesn't actually matter */
-	ret = olpc_ec_cmd(EC_BAT_STATUS, NULL, 0, &status, 1);
+	ret = olpc_bat_status(&status);
 	if (ret)
 		return ret;
 

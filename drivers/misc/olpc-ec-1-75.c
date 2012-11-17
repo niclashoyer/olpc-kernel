@@ -687,7 +687,10 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 		/* EC-provided error is in the single response byte */
 		pr_err(DRIVER_NAME ": command 0x%x returned error 0x%x\n",
 				cmd[0], ec->resp[0]);
-		ret = -EREMOTEIO;
+		if (ec->resp[0] == ERR_EC_BAD_COMMAND)
+			ret = -EBADRQC;
+		else
+			ret = -EREMOTEIO;
 	} else if (ec->resp_len != nr_bytes) {
 		pr_err(DRIVER_NAME ": command 0x%x returned %d bytes, expected %d bytes\n",
 				cmd[0], ec->resp_len, nr_bytes);

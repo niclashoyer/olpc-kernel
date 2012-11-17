@@ -100,9 +100,9 @@ static ssize_t wake_on_ebook_store(struct device *dev, struct device_attribute *
 }
 
 static struct device_attribute dev_attr_wake_on_close =
-    __ATTR(wake-on-close, S_IRUGO|S_IWUSR, wake_on_close_show, wake_on_close_store);
+	__ATTR(wake-on-close, S_IRUGO|S_IWUSR, wake_on_close_show, wake_on_close_store);
 static struct device_attribute dev_attr_wake_on_ebook =
-    __ATTR(wake-on-ebook, S_IRUGO|S_IWUSR, wake_on_ebook_show, wake_on_ebook_store);
+	__ATTR(wake-on-ebook, S_IRUGO|S_IWUSR, wake_on_ebook_show, wake_on_ebook_store);
 
 /*
  * ebook and lid switch support
@@ -122,7 +122,7 @@ static irqreturn_t olpc_switch_1_75_ebook_irq(int irq, void *dev_id)
 
 static irqreturn_t olpc_switch_1_75_lid_irq(int irq, void *dev_id)
 {
-	struct olpc_switch_1_75   *sw;
+	struct olpc_switch_1_75 *sw;
 
 	sw = dev_id;
 	sw->lid_state = gpio_get_value(sw->gpio_lid);
@@ -186,13 +186,15 @@ err:
 	return ret;
 }
 
-static void olpc_switch_init_regs(struct olpc_switch_1_75   *sw)
+static void olpc_switch_synchronize(struct olpc_switch_1_75 *sw)
 {
-	gpio_direction_input(sw->gpio_ebook);
-	gpio_direction_input(sw->gpio_lid);
-
 	sw->ebook_state = gpio_get_value(sw->gpio_ebook);
+	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !sw->ebook_state);
+	input_sync(sw->ebook_dev);
+
 	sw->lid_state = gpio_get_value(sw->gpio_lid);
+	input_report_switch(sw->lid_dev, SW_LID, !sw->lid_state);
+	input_sync(sw->lid_dev);
 }
 
 #ifdef CONFIG_OF
@@ -256,12 +258,16 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 		ret = -EBUSY;
 		goto out_inputdevs;
 	}
+	gpio_direction_input(sw->gpio_ebook);
 
 	ret = gpio_request(sw->gpio_lid, "olpc-ec-1.75 lid");
 	if (ret < 0) {
 		ret = -EBUSY;
 		goto out_gpio_ebook;
 	}
+	gpio_direction_input(sw->gpio_lid);
+
+	olpc_switch_synchronize(sw);
 
 	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
 	if (ret) 
@@ -270,8 +276,6 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
 	if (ret)
 		goto out_sysfs_ebook;
-
-	olpc_switch_init_regs(sw);
 
 	ret = request_irq(gpio_to_irq(sw->gpio_ebook), olpc_switch_1_75_ebook_irq,
 			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
@@ -347,18 +351,18 @@ static int olpc_switch_1_75_suspend(struct device *dev)
 	if (device_may_wakeup(&pdev->dev)) {
 
 		if (sw->wake_on_ebook)
-		    sw->save_ebook_mfpr =
-			mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_BOTH);
+			sw->save_ebook_mfpr =
+				mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_BOTH);
 		else
-		    sw->save_ebook_mfpr =
-			mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_NONE);
+			sw->save_ebook_mfpr =
+				mfp_setedge(sw->gpio_ebook, MFP_SETEDGE_NONE);
 
 		if (sw->wake_on_close)
-		    sw->save_lid_mfpr =
-			mfp_setedge(sw->gpio_lid, MFP_SETEDGE_BOTH);
+			sw->save_lid_mfpr =
+				mfp_setedge(sw->gpio_lid, MFP_SETEDGE_BOTH);
 		else
-		    sw->save_lid_mfpr =
-			mfp_setedge(sw->gpio_lid, MFP_SETEDGE_RISING);
+			sw->save_lid_mfpr =
+				mfp_setedge(sw->gpio_lid, MFP_SETEDGE_RISING);
 	}
 
 	return 0;
@@ -373,6 +377,8 @@ static int olpc_switch_1_75_resume(struct device *dev)
 		mfp_write(sw->gpio_ebook, sw->save_ebook_mfpr);
 		mfp_write(sw->gpio_lid, sw->save_lid_mfpr);
 	}
+
+	olpc_switch_synchronize(sw);
 
 	return 0;
 }

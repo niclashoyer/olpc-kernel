@@ -51,15 +51,20 @@ static const struct kernel_param_ops param_ops_watchdog = {
 /* the value of the "enable_watchdog" module parameter is 0 to
  * disable, otherwise it's an index into gray_hirange[], below.
  */
-#define DEFAULT_WDOG_TEMP_LIMIT		13    // 100.5C
+#define DEFAULT_WDOG_TEMP_LIMIT		13	// 100.5
 static int enable_watchdog = DEFAULT_WDOG_TEMP_LIMIT;
 module_param_cb(enable_watchdog, &param_ops_watchdog, &enable_watchdog, 0644);
 
+// debug level:
+//	bit 0 to show all reads,
+//	bit 1 to show final filtered sensor values
+static int debug;
+module_param(debug, int, 0644);
 
-static struct thermal_zone_device      *therm_dev;
+static struct thermal_zone_device *therm_dev;
 static void __iomem *therm_base;
 
-#define THERM_BASE(x)     (therm_base + (x))
+#define THERM_BASE(x)	(therm_base + (x))
 
 #define TEMP_RESERVED		(1 << 31) // undoc'd, appears in original marvell code
 #define TEMP_START		(1 << 30)
@@ -93,11 +98,11 @@ static int gray_lorange[] = {
 
 static unsigned long gray_to_temp(int range, int gray)
 {
-    gray &= 0xf;
-    if (range == HIRANGE)
-	return gray_hirange[gray];
-    else
-	return gray_lorange[gray];
+	gray &= 0xf;
+	if (range == HIRANGE)
+		return gray_hirange[gray];
+	else
+		return gray_lorange[gray];
 }
 
 static unsigned int
@@ -140,17 +145,17 @@ unsigned long medianfilter(unsigned long *vals)
 	}
 	return vals[MEDIANCOUNT / 2];
 #else
-        unsigned long a = vals[0];
-        unsigned long b = vals[1];
-        unsigned long c = vals[2];
+	unsigned long a = vals[0];
+	unsigned long b = vals[1];
+	unsigned long c = vals[2];
 
-        // sort the values 
-        if (a > b) swap(a, b);
-        if (b > c) swap(b, c);
-        if (a > b) swap(a, b);
+	// sort the values 
+	if (a > b) swap(a, b);
+	if (b > c) swap(b, c);
+	if (a > b) swap(a, b);
 
-        // return the middle value 
-        return b;
+	// return the middle value 
+	return b;
 
 #endif
 }
@@ -175,7 +180,7 @@ static unsigned long read_temperature_sensor(int range, int index)
 
 	for (i = 0; i < 10; i++) {
 		mmp3_thermal_set_bits(index, TEMP_START);
-	    	for (j = 0; j < 10; j++) {
+		for (j = 0; j < 10; j++) {
 			usleep_range(300, 1000);
 			if (mmp3_thermal_get_bits(index, TEMP_STATUS))
 				goto done;
@@ -209,12 +214,12 @@ static unsigned long read_filtered_temp(int range, int sensor)
 	for (i = 0; i < MEDIANCOUNT; i++)
 		tvals[i] = read_temperature_sensor(range, sensor);
 
-#if 0
-	printk("mmp3_thermal: s %d range %d, ", sensor, range);
-	for (i = 0; i < MEDIANCOUNT; i++)
-		printk("%3d ", tvals[i]);
-	printk("\n");
-#endif
+	if (debug & 1) {
+		printk("mmp3_thermal: s %d range %d, ", sensor, range);
+		for (i = 0; i < MEDIANCOUNT; i++)
+			printk("%3ld ", tvals[i]);
+		printk("\n");
+	}
 	return medianfilter(tvals);
 }
 
@@ -223,24 +228,31 @@ static int th_sys_get_temp(struct thermal_zone_device *thermal,
 {
 	unsigned long t, t0, t1, t2;
 
-	// sensor 0 is dedicated to the watchdog, and therefore must
-	// remain in the high range at all times.
-	t1 = read_filtered_temp(LORANGE, 1);
-	t2 = read_filtered_temp(LORANGE, 2);
+	t0 = read_filtered_temp(HIRANGE, 0);
+	t1 = read_filtered_temp(HIRANGE, 1);
+	t2 = read_filtered_temp(HIRANGE, 2);
 
-	t = max(t1,t2);
-	if (t > 600) {
-		t0 = read_filtered_temp(HIRANGE, 0);
-		t1 = read_filtered_temp(HIRANGE, 1);
-		t2 = read_filtered_temp(HIRANGE, 2);
+	t = max(t0,t1);
+	t = max(t,t2);
 
-		t = max(t0,t1);
-		t = max(t,t2);
+	if (t < 800) {
+		t0 = read_filtered_temp(LORANGE, 0);
+		t2 = read_filtered_temp(LORANGE, 2);
+		t = max(t0,t2);
+
+		// when sensor 0 is doing watchdog duty, don't change ranges
+		if (!enable_watchdog) {
+			t1 = read_filtered_temp(LORANGE, 1);
+			t = max(t,t1);
+		}
 
 		// the sensors can't report values between 60 and 80
-		if (t < 800)
+		if (t > 600)
 			t = 700;
+	}
 
+	if (debug & 2) {
+		printk("mmp3_thermal: %ld %ld %ld\n", t0, t1, t2);
 	}
 
 	*temp = t * 100; // return value is in millidegrees C
@@ -259,7 +271,7 @@ static struct thermal_zone_device_ops g_dev_ops = {
 void
 mmp3_thermal_modify_watchdog(void)
 {
-	mmp3_thermal_clear_bits(0, TEMP_EN_WDOG);
+	mmp3_thermal_clear_bits(1, TEMP_EN_WDOG);
 	if (!enable_watchdog || gray_hirange[enable_watchdog & 0xf] == 0)
 		return;
 
@@ -271,10 +283,10 @@ mmp3_thermal_modify_watchdog(void)
 		gray_hirange[enable_watchdog] / 10,
 		gray_hirange[enable_watchdog] % 10);
 
-	mmp3_thermal_clear_bits(0, TEMP_LOWRANGE|(0xf << TEMP_WDOG_SHIFT));
-	mmp3_thermal_set_bits(0, enable_watchdog << TEMP_WDOG_SHIFT);
-	mmp3_thermal_set_bits(0, TEMP_AUTO_READ);
-	mmp3_thermal_set_bits(0, TEMP_EN_WDOG);
+	mmp3_thermal_clear_bits(1, TEMP_LOWRANGE|(0xf << TEMP_WDOG_SHIFT));
+	mmp3_thermal_set_bits(1, enable_watchdog << TEMP_WDOG_SHIFT);
+	mmp3_thermal_set_bits(1, TEMP_AUTO_READ);
+	mmp3_thermal_set_bits(1, TEMP_EN_WDOG);
 }
 
 static int mmp3_thermal_probe(struct platform_device *pdev)

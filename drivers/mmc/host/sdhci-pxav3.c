@@ -404,6 +404,7 @@ static int sdhci_pxav3_suspend(struct device *dev)
 			if (!err)
 				clk_disable(pxa->clk);
 		}
+		mfp_write(pdata->power_mfp, mfpr);
 
 		save_wol_mfpr = mfpr = mfp_read(WLAN_1BIT_MODE_IRQ);
 		if (mmc_card_wake_sdio_irq(host->mmc))
@@ -418,9 +419,8 @@ static int sdhci_pxav3_suspend(struct device *dev)
 			pr_info("%s: configuring for no WOL wakeups: %lx",
 				mmc_hostname(host->mmc), mfpr);
 		}
-
-		mfp_write(pdata->power_mfp, mfpr);
 		mfp_write(WLAN_1BIT_MODE_IRQ, mfpr);
+
 	}
 
 	return err;

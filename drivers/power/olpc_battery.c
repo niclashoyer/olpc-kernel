@@ -69,6 +69,7 @@ static int olpc_ac_get_prop(struct power_supply *psy,
 
 static struct power_supply olpc_bat = {
 	.name = "olpc-battery",
+	.type = POWER_SUPPLY_TYPE_BATTERY,
 	.get_property = olpc_bat_get_property,
 	.use_for_apm = 1,
 };

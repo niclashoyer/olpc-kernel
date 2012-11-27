@@ -31,52 +31,10 @@
 #include <mach/olpc-xo-1-75.h>
 #include <mach/regs-sspa.h>
 
-#ifdef DANGEROUS_REGISTER_SLAMMING
-struct rt5631_init_reg {
-  u8 reg;
-  u16 val;
-};
-
-static struct rt5631_init_reg init_list[] = {
-//  {RT5631_SPK_OUT_VOL, 0xd8d8},
-  {RT5631_SPK_OUT_VOL, 0x5050},
-  {RT5631_HP_OUT_VOL, 0xc0c0},
-  {RT5631_MONO_AXO_1_2_VOL, 0xa080},
-  {RT5631_STEREO_DAC_VOL_1, 0x0000},
-  {RT5631_STEREO_DAC_VOL_2, 0x0000},
-  {RT5631_AUX_IN_VOL, 0x0000},
-  {RT5631_ADC_REC_MIXER, 0xb0b0},
-  {RT5631_MIC_CTRL_2, 0x7700},
-  {RT5631_OUTMIXER_L_CTRL, 0xdfC0},
-  {RT5631_OUTMIXER_R_CTRL, 0xdfC0},
-  {RT5631_SPK_MIXER_CTRL, 0xd8d8},
-  {RT5631_MONO_INPUT_VOL, 0x8404},
-  {RT5631_SPK_MONO_OUT_CTRL, 0x6c00},
-  {RT5631_GEN_PUR_CTRL_REG, 0x4e00},
-  {RT5631_SPK_MONO_HP_OUT_CTRL, 0xcc00},
-  {RT5631_INT_ST_IRQ_CTRL_2, 0x4f18},
-  {RT5631_MIC_CTRL_1        , 0x0000},
-};
-
-#define RT5631_INIT_REG_LEN ARRAY_SIZE(init_list)
-
-static int rt5631_reg_init(struct snd_soc_codec *codec)
-{
-	int i;
-
-	pr_err("OLPC CODEC Init\n");
-	for (i = 0; i < RT5631_INIT_REG_LEN; i++) {
-		snd_soc_write(codec, init_list[i].reg, init_list[i].val);
-	}
-	pr_err("OLPC CODEC Init End\n");
-
-	return 0;
-}
-#endif
-
 static struct snd_soc_dai_link olpc_xo_1_75_dai;
 #define OLPC_DAI_FORMAT \
 	(SND_SOC_DAIFMT_I2S|SND_SOC_DAIFMT_NB_NF|SND_SOC_DAIFMT_CBS_CFS)
+
 static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 	struct snd_pcm_hw_params *params)
 {
@@ -172,7 +130,6 @@ static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
         struct snd_kcontrol *k, int event)
 {
 	struct snd_soc_codec *codec = w->dapm->codec;
-
         if (SND_SOC_DAPM_EVENT_ON(event)) {
                 rt5631_spkr_mute(codec, 1);
         } else {
@@ -182,7 +139,7 @@ static int olpc_xo_1_75_hp_event(struct snd_soc_dapm_widget *w,
 }
 
 static const struct snd_soc_dapm_widget olpc_xo_1_75_dapm_widgets[] = {
-	SND_SOC_DAPM_HP("Headphone Jack", NULL),
+	SND_SOC_DAPM_HP("Headphone Jack", olpc_xo_1_75_hp_event),
 	SND_SOC_DAPM_MIC("Mic Jack", NULL),
 };
 static const struct snd_soc_dapm_route olpc_xo_1_75_audio_map[] = {
@@ -191,9 +148,8 @@ static const struct snd_soc_dapm_route olpc_xo_1_75_audio_map[] = {
 	{"MIC2", NULL, "Mic Jack"},
 };
 
-#if 1 /* Need to make this conditional for mmp3 */
+#if 1 /* Need to get this from device tree */
 #define HP_GPIO 13
-
 #else
 #define HP_GPIO 97
 #endif
@@ -207,7 +163,6 @@ static struct snd_soc_jack_pin hp_jack_pins[] = {
 		.pin	= "Headphone Jack",
 		.mask	= SND_JACK_HEADPHONE,
 	},
-
 };
 
 static struct snd_soc_jack_pin mic_jack_pins[] = {
@@ -220,7 +175,6 @@ static struct snd_soc_jack_pin mic_jack_pins[] = {
 static struct snd_soc_jack_gpio hp_jack_gpios[] = {
 	{
 		.gpio		= HP_GPIO,
-
 		.name		= "hsdet-gpio",
 		.report		= SND_JACK_HEADPHONE,
 		.debounce_time	= 200,
@@ -257,13 +211,12 @@ static int olpc_xo_1_75_alc5631_init(struct snd_soc_pcm_runtime *rtd)
 	snd_soc_dapm_enable_pin(dapm, "Headphone Jack");
 	snd_soc_dapm_enable_pin(dapm, "Mic Jack");
 	snd_soc_dapm_sync(dapm);
-#if 0
-	// Removing this causes lots of rt5631 accesses - good?
+
 	ret = snd_soc_dapm_add_routes(dapm, olpc_xo_1_75_audio_map,
 				      ARRAY_SIZE(olpc_xo_1_75_audio_map));
 	if (ret)
 		return ret;
-#endif
+
 	ret = snd_soc_jack_new(codec, "Mic Jack", SND_JACK_MICROPHONE,
 			       &mic_jack);
 	if (ret)

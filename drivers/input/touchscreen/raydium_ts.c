@@ -155,7 +155,7 @@ static ssize_t raydium_ts_calibrate(struct device *dev,
 
 	if (raydium_i2c_readwrite(client, RAYDIUM_TP_CMD_Cmd,
 			1, (cmd = RTP_Cmd_INIT, &cmd), 1) < 0)
-		printk("%s: recalibrate command failed", __func__, cmd);
+		printk("%s: recalibrate command failed", __func__);
 	else
 		msleep(2000);
 
@@ -164,7 +164,7 @@ static ssize_t raydium_ts_calibrate(struct device *dev,
 
 static ssize_t raydium_ts_legacy_mode_show(struct device *dev,
                                      struct device_attribute *attr,
-                                     const char *buf)
+                                     char *buf)
 {
 	struct i2c_client *client = to_i2c_client(dev);
 	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
@@ -180,7 +180,6 @@ static ssize_t raydium_ts_legacy_mode_store(struct device *dev,
 	struct raydium_ts_priv *priv = i2c_get_clientdata(client);
 	unsigned long val;
 	int error;
-	uint8_t cmd;
 
 	error = strict_strtoul(buf, 10, &val);
 	if (error)
@@ -228,7 +227,7 @@ raydium_i2c_process_and_report(struct raydium_ts_priv *priv)
 		return ret;
 	}
 
-	printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, points);
+	// printk(KERN_DEBUG "%s, %d touchpoints\n", __func__, points);
 	if (!points) {
 		input_mt_sync(priv->input);
 		input_sync(priv->input);
@@ -326,7 +325,7 @@ raydium_i2c_irq_work_queue_func(struct work_struct *work)
 	while (raydium_ts_irq_active(priv)) {
 
 		if (kthread_should_stop()) {
-			printk(KERN_DEBUG "%s, stop\n", __func__);
+			// printk(KERN_DEBUG "%s, stop\n", __func__);
 			break;
 		}
 
@@ -373,7 +372,7 @@ raydium_suspend(struct device *dev)
 	}
 
 	disable_irq(priv->client->irq);
-	printk(KERN_DEBUG "%s, disable i2c irq\n", __func__);
+	// printk(KERN_DEBUG "%s, disable i2c irq\n", __func__);
 
 	return 0;
 }
@@ -506,7 +505,7 @@ raydium_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		printk(KERN_WARNING "%s: failed to create calibration nodes\n", __func__);
 	}
 
-	printk(KERN_DEBUG "%s, i2c new style format\n", __func__);
+	// printk(KERN_DEBUG "%s, i2c new style format\n", __func__);
 	return 0;
 }
 
@@ -518,11 +517,11 @@ raydium_i2c_remove(struct i2c_client *client)
 	free_irq(client->irq, priv);
 	if (priv->irq_work_queue) {
 		destroy_workqueue(priv->irq_work_queue);
-		printk(KERN_DEBUG "%s, destory work queue\n", __func__);
+		// printk(KERN_DEBUG "%s, destory work queue\n", __func__);
 	}
 
 	input_unregister_device(priv->input);
-	printk(KERN_DEBUG "%s\n", __func__);
+	// printk(KERN_DEBUG "%s\n", __func__);
 	return 0;
 }
 

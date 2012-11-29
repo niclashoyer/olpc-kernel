@@ -187,6 +187,23 @@ static inline int __pxa_irq_to_gpio(int irq) { return -1; }
 #endif
 
 #ifdef CONFIG_ARCH_MMP
+#ifdef CONFIG_OF
+static int irq_base;
+static inline int __mmp_gpio_to_irq(int gpio)
+{
+	if (gpio_is_mmp_type(gpio_type))
+		return gpio + irq_base;
+	return -1;
+}
+
+static inline int __mmp_irq_to_gpio(int irq)
+{
+	if (gpio_is_mmp_type(gpio_type))
+		return irq - irq_base;
+	return -1;
+}
+
+#else
 static inline int __mmp_gpio_to_irq(int gpio)
 {
 	if (gpio_is_mmp_type(gpio_type))
@@ -200,6 +217,7 @@ static inline int __mmp_irq_to_gpio(int irq)
 		return irq - MMP_GPIO_TO_IRQ(0);
 	return -1;
 }
+#endif
 #else
 static inline int __mmp_gpio_to_irq(int gpio) { return -1; }
 static inline int __mmp_irq_to_gpio(int irq) { return -1; }
@@ -535,7 +553,7 @@ const struct irq_domain_ops pxa_irq_domain_ops = {
 #ifdef CONFIG_OF
 static int __devinit pxa_gpio_probe_dt(struct platform_device *pdev)
 {
-	int ret, nr_banks, nr_gpios, irq_base;
+	int ret, nr_banks, nr_gpios;
 	struct device_node *prev, *next, *np = pdev->dev.of_node;
 	const struct of_device_id *of_id =
 				of_match_device(pxa_gpio_dt_ids, &pdev->dev);

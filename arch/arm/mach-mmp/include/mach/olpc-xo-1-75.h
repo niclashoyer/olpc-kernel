@@ -207,6 +207,7 @@ void olpc_ec_deregister_event_callback(int);
 #define CMD_SET_USB_POWER                0x6e  // in: u8
 // reserved for EXT SD power   0x6f
 #define CMD_READ_BATTERY_STATUS16        0x70  // out: u16, bitmask
+#define CMD_READ_BATTERY_CAPACITY        0x71  // out: u16, bitmask
 # define EC_BAT_STATUS16 CMD_READ_BATTERY_STATUS16
 
 

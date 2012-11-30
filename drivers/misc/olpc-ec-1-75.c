@@ -568,6 +568,8 @@ static const struct ec_cmd_t olpc_ec_1_75_cmds[] = {
 	{ CMD_OLS_GET_CEILING, 2 },
 	{ CMD_READ_EXT_SCI_MASK, 2 },
 	{ CMD_WRITE_EXT_SCI_MASK, 0 },
+	{ CMD_READ_BATTERY_STATUS16, 2 },
+	{ CMD_READ_BATTERY_CAPACITY, 2 },
 
 	{ 0 },
 };

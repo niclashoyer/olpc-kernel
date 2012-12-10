@@ -192,11 +192,8 @@ static int __devinit i2c_gpio_probe(struct platform_device *pdev)
 
 	if (adap->dev.of_node) {
 		ret = of_alias_get_id(adap->dev.of_node, "i2c");
-		if (ret < 0) {
-			dev_err(&pdev->dev, "failed to get alias id, errno %d\n", ret);
-			goto err_add_bus;
-		}
-		pdev->id = ret;
+		if (ret >= 0)
+			pdev->id = ret;
 	}
 
 	adap->nr = pdev->id;

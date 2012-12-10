@@ -1043,6 +1043,10 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_input_alloc;
 	}
 
+	/* ACK should stay low when we sleep. */
+	mfp_write(ec->gpio_ack, (mfp_read(ec->gpio_ack) & ~0x0100));
+
+
 	INIT_WORK(&ec->event_queue_work, event_queue_worker);
 
 	platform_set_drvdata(pdev, ec);

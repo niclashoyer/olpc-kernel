@@ -9,6 +9,8 @@
  * Licensed under the GPL v2 or later.
  */
 
+#define EC_INTR_HANDLE 1
+
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
@@ -449,6 +451,13 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 
+#if EC_INTR_HANDLE
+static irqreturn_t olpc_ec_1_75_ecirq_handler(int irq, void *dev_id)
+{
+	return IRQ_HANDLED;
+}
+
+#endif
 static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
@@ -996,18 +1005,31 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_ack;
 	}
 
-	ret = request_irq(ec->ssp_irq, olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
+	ret = request_irq(ec->ssp_irq,
+		olpc_ec_1_75_ssp_handler, 0, "olpc-ec-1.75", ec);
 	if (ret) {
-		printk(KERN_CRIT DRIVER_NAME ": error requesting irq\n");
+		printk(KERN_CRIT DRIVER_NAME ": error requesting ssp irq\n");
 		ret = -EBUSY;
 		goto out_gpio_cmd;
 	}
 
+#if EC_INTR_HANDLE
+	ret = request_irq( gpio_to_irq(ec->gpio_ecirq),
+			olpc_ec_1_75_ecirq_handler,
+			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
+			"olpc-ec-1.75-wake", ec);
+	if (ret) {
+		printk(KERN_CRIT DRIVER_NAME ": error requesting ecirq\n");
+		ret = -EBUSY;
+		goto out_ssp_irq;
+	}
+
+#endif
 	/* set up power button input device */
 	ec->pwrbtn = input_allocate_device();
 	if (!ec->pwrbtn) {
 		ret = -ENOMEM;
-		goto out_irq;
+		goto out_ec_irq;
 	}
 
 	ec->pwrbtn->name       = "Power Button";
@@ -1047,7 +1069,12 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 out_input_alloc:
 	input_free_device(ec->pwrbtn);
 
-out_irq:
+out_ec_irq:
+#if EC_INTR_HANDLE
+	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
+
+out_ssp_irq:
+#endif
 	free_irq(ec->ssp_irq, ec);
 
 out_gpio_cmd:
@@ -1117,7 +1144,9 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 	 */
 
 	if (device_may_wakeup(&pdev->dev)) {
-		ec->save_ecirq_mfpr = mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_FALLING);
+		ec->save_ecirq_mfpr =
+			mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_BOTH);
+		enable_irq_wake(gpio_to_irq(ec->gpio_ecirq));
 	}
 
 	/*

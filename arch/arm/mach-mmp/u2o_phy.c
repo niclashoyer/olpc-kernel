@@ -135,7 +135,8 @@ static int mmp3_usb_phy_init_internal(unsigned int base)
 
 	temp = __raw_readl(PMUA_REG(0x100));
 	temp &= ~0xF00;
-	temp |= 0xd00;
+	// temp |= 0xd00;   // Select 26 MHz VCXO clock
+	temp |= 0;	    // Select crystal
 	__raw_writel(temp, PMUA_REG(0x100));
 
 	udelay(100);

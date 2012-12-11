@@ -198,7 +198,8 @@ static int mwifiex_sdio_suspend(struct device *dev)
 	adapter->is_suspended = true;
 
 	for (i = 0; i < adapter->priv_num; i++)
-		netif_carrier_off(adapter->priv[i]->netdev);
+		if (adapter->priv[i]->netdev)
+			netif_carrier_off(adapter->priv[i]->netdev);
 
 	return ret;
 }

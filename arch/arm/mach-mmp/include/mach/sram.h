@@ -17,12 +17,15 @@
 #include <linux/genalloc.h>
 
 /* ARBITRARY:  SRAM allocations are multiples of this 2^N size */
+#define AUDIO_SRAM_GRANULARITY  1024
+#define VIDEO_SRAM_GRANULARITY  64
 #define SRAM_GRANULARITY	512
 
 enum sram_type {
-	MMP_SRAM_UNDEFINED = 0,
+	MMP_DMA_UNDEFINED = 0,
 	MMP_ASRAM,
 	MMP_ISRAM,
+	MMP_VSRAM,
 };
 
 struct sram_platdata {
@@ -31,5 +34,7 @@ struct sram_platdata {
 };
 
 extern struct gen_pool *sram_get_gpool(char *pool_name);
+extern void *sram_alloc(char *name, size_t len, dma_addr_t *dma);
+extern void sram_free(char *name, void *addr, size_t len);
 
 #endif /* __ASM_ARCH_SRAM_H */

@@ -28,7 +28,6 @@
 #include <mach/irqs.h>
 #include <mach/olpc-xo-1-75.h>
 #include <media/mmp-camera.h>
-#include <video/pxa168fb.h>
 #include <linux/platform_data/pxa_sdhci.h>
 #include <mach/sram.h>
 #include <linux/mmc/sdhci.h>

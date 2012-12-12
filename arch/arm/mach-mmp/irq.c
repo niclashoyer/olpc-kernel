@@ -210,9 +210,9 @@ static struct mmp_intc_conf mmp2_conf = {
 };
 
 static struct mmp_intc_conf mmp3_conf = {
-	.conf_enable	= 0x30,
+	.conf_enable	= 0x20,
 	.conf_disable	= 0x0,
-	.conf_mask	= 0x70,
+	.conf_mask	= 0x60,
 	.conf2_mask	= 0xf0,
 };
 

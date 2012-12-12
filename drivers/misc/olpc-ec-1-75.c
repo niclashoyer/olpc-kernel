@@ -454,10 +454,48 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 #if EC_INTR_HANDLE
 static irqreturn_t olpc_ec_1_75_ecirq_handler(int irq, void *dev_id)
 {
+	pr_err("button press\n");
 	return IRQ_HANDLED;
 }
 
+static int olpc_ec_1_75_request_ecirq(struct olpc_ec_1_75 *ec)
+{
+	int err;
+
+	err = gpio_request(ec->gpio_ecirq, "olpc-ec-1.75-wake");
+	if (err) {
+		printk(KERN_CRIT DRIVER_NAME ": error requesting ecirq gpio\n");
+		err = -EBUSY;
+		goto done;
+	}
+
+	err = request_irq(gpio_to_irq(ec->gpio_ecirq),
+			olpc_ec_1_75_ecirq_handler,
+			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
+			"olpc-ec-1.75-wake", ec);
+	if (err) {
+		printk(KERN_CRIT DRIVER_NAME ": error requesting ecirq\n");
+		gpio_free(ec->gpio_ecirq);
+		err = -EBUSY;
+	}
+done:
+	return err;
+}
+
+static void olpc_ec_1_75_free_ecirq(struct olpc_ec_1_75 *ec)
+{
+	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
+	gpio_free(ec->gpio_ecirq);
+}
+
+#else
+
+static inline int
+olpc_ec_1_75_request_ecirq(struct olpc_ec_1_75 *ec) { return 0; }
+static inline void olpc_ec_1_75_free_ecirq(struct olpc_ec_1_75 *ec) {}
+
 #endif
+
 static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
@@ -1013,18 +1051,10 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 		goto out_gpio_cmd;
 	}
 
-#if EC_INTR_HANDLE
-	ret = request_irq( gpio_to_irq(ec->gpio_ecirq),
-			olpc_ec_1_75_ecirq_handler,
-			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
-			"olpc-ec-1.75-wake", ec);
-	if (ret) {
-		printk(KERN_CRIT DRIVER_NAME ": error requesting ecirq\n");
-		ret = -EBUSY;
+	ret = olpc_ec_1_75_request_ecirq(ec);
+	if (ret)
 		goto out_ssp_irq;
-	}
 
-#endif
 	/* set up power button input device */
 	ec->pwrbtn = input_allocate_device();
 	if (!ec->pwrbtn) {
@@ -1074,11 +1104,9 @@ out_input_alloc:
 	input_free_device(ec->pwrbtn);
 
 out_ec_irq:
-#if EC_INTR_HANDLE
-	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
+	olpc_ec_1_75_free_ecirq(ec);
 
 out_ssp_irq:
-#endif
 	free_irq(ec->ssp_irq, ec);
 
 out_gpio_cmd:
@@ -1200,6 +1228,7 @@ static int olpc_ec_1_75_resume(struct device *dev)
 	ec->wakeup_mask = 0xffff;
 
 	if (device_may_wakeup(&pdev->dev)) {
+		disable_irq_wake(gpio_to_irq(ec->gpio_ecirq));
 		mfp_write(ec->gpio_ecirq, ec->save_ecirq_mfpr);
 	}
 

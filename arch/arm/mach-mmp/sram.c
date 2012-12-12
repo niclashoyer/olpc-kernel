@@ -130,6 +130,7 @@ EXPORT_SYMBOL(sram_free);
 static const struct of_device_id sram_dt_ids[] = {
 	{ .compatible = "marvell,mmp-asram", .data = "asram", },
 	{ .compatible = "marvell,mmp-isram", .data = "isram", },
+	{ .compatible = "marvell,mmp-vsram", .data = "vsram", },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, sram_dt_ids);

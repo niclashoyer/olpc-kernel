@@ -18,6 +18,7 @@
 #include <linux/input.h>
 #include <linux/i2c-gpio.h>
 #include <linux/olpc-ec-1-75.h>
+#include <linux/module.h>
 #include <linux/dma-mapping.h>
 #include <linux/clk.h>
 #include <asm/mach-types.h>

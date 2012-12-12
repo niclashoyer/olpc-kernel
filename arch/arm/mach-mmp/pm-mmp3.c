@@ -809,8 +809,6 @@ static int mmp3_pm_enter(suspend_state_t state)
 
 static int mmp3_pm_valid(suspend_state_t state)
 {
-pr_err("%s\n", __func__);
-
 	return ((state == PM_SUSPEND_STANDBY) || (state == PM_SUSPEND_MEM));
 }
 
@@ -826,7 +824,6 @@ static int __init mmp3_suspend_init(void)
 {
 	/* if (!cpu_is_mmp3()) return -EIO; */
 
-pr_err("%s\n", __func__);
 	suspend_set_ops(&mmp3_pm_ops);
 
 	return 0;

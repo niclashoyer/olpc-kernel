@@ -21,9 +21,9 @@
 #include <linux/err.h>
 #include <linux/slab.h>
 #include <linux/genalloc.h>
+#include <linux/of.h>
 
 #include <mach/sram.h>
-#include <asm/mach/map.h>
 
 struct sram_bank_info {
 	char *pool_name;
@@ -60,6 +60,7 @@ struct gen_pool *sram_get_gpool(char *pool_name)
 
 	return info->gpool;
 }
+EXPORT_SYMBOL(sram_get_gpool);
 
 static struct sram_bank_info *sram_get_avail(char *pool_name)
 {
@@ -126,23 +127,50 @@ void sram_free(char *pool_name, void *addr, size_t len)
 }
 EXPORT_SYMBOL(sram_free);
 
+static const struct of_device_id sram_dt_ids[] = {
+	{ .compatible = "marvell,mmp-asram", .data = "asram", },
+	{ .compatible = "marvell,mmp-isram", .data = "isram", },
+	{ /* sentinel */ }
+};
+MODULE_DEVICE_TABLE(of, sram_dt_ids);
+
 static int __devinit sram_probe(struct platform_device *pdev)
 {
-	struct sram_platdata *pdata = pdev->dev.platform_data;
 	struct sram_bank_info *info;
 	struct resource *res;
-	int ret = 0;
+	struct device_node *np = pdev->dev.of_node;
+	char *pool_name;
+	int granularity;
+        int ret = 0;
+ 
+	if (np) {
+		const struct  of_device_id *match;
+		const __be32* propval;
+		int proplen;
 
-	pr_info("SRAM: enter\n");
-	if (!pdata || !pdata->pool_name)
-		return -ENODEV;
+		match = of_match_node(sram_dt_ids, np);
+		pool_name = match->data;
+		propval = of_get_property(np, "granularity", &proplen);
+		if (!!propval && proplen == sizeof(__be32))
+			granularity = be32_to_cpup(propval);
+		else
+			granularity = 512;
 
-	pr_info("SRAM: first check\n");
+	} else {
+		struct sram_platdata *pdata = pdev->dev.platform_data;
+
+		if (!pdata && !pdata->pool_name) {
+			return -ENODEV;
+		} else {
+			pool_name = pdata->pool_name;
+			granularity = pdata->granularity;
+		}
+	}
+
 	info = kzalloc(sizeof(*info), GFP_KERNEL);
 	if (!info)
 		return -ENOMEM;
 
-	pr_info("SRAM: next check\n");
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (res == NULL) {
 		dev_err(&pdev->dev, "no memory resource defined\n");
@@ -153,21 +181,16 @@ static int __devinit sram_probe(struct platform_device *pdev)
 	if (!resource_size(res))
 		return 0;
 
-	pr_info("SRAM: created resource\n");
 	info->sram_phys   = (phys_addr_t)res->start;
 	info->sram_size   = resource_size(res);
-	/*info->sram_virt   = __arm_ioremap(info->sram_phys, info->sram_size,
-					  MT_MEMORY_NONCACHED);
-	*/
 	info->sram_virt   = ioremap(info->sram_phys, info->sram_size);
 	if (!info->sram_virt) {
 		dev_err(&pdev->dev, "create pool failed failed to remap memory\n");
 		ret = -ENOMEM;
 		goto create_pool_err;
 	}
-	info->pool_name	  = kstrdup(pdata->pool_name, GFP_KERNEL);
-	info->granularity = pdata->granularity;
-	pr_info("SRAM: created basic info\n");
+	info->pool_name	  = kstrdup(pool_name, GFP_KERNEL);
+	info->granularity = granularity;
 
 	info->gpool = gen_pool_create(ilog2(info->granularity), -1);
 	if (!info->gpool) {
@@ -175,7 +198,6 @@ static int __devinit sram_probe(struct platform_device *pdev)
 		ret = -ENOMEM;
 		goto create_pool_err;
 	}
-	pr_info("SRAM: created gpool\n");
 
 	ret = gen_pool_add_virt(info->gpool, (unsigned long)info->sram_virt,
 				info->sram_phys, info->sram_size, -1);
@@ -184,7 +206,6 @@ static int __devinit sram_probe(struct platform_device *pdev)
 		ret = -ENOMEM;
 		goto add_chunk_err;
 	}
-	pr_info("SRAM: added virt\n");
 
 	mutex_lock(&sram_lock);
 	list_add(&info->node, &sram_bank_list);
@@ -192,7 +213,6 @@ static int __devinit sram_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, info);
 
-	pr_info("SRAM: we are good\n");
 	dev_info(&pdev->dev, "initialized\n");
 	return 0;
 
@@ -237,6 +257,7 @@ static struct platform_driver sram_driver = {
 	.remove		= sram_remove,
 	.driver		= {
 		.name	= "mmp-sram",
+		.of_match_table = sram_dt_ids,
 	},
 	.id_table	= sram_id_table,
 };
@@ -245,12 +266,6 @@ static int __init sram_init(void)
 {
 	return platform_driver_register(&sram_driver);
 }
+core_initcall(sram_init);
 
-static void __exit sram_exit(void)
-{
-	platform_driver_unregister(&sram_driver);
-}
-
-module_init(sram_init);
-module_exit(sram_exit);
 MODULE_LICENSE("GPL");

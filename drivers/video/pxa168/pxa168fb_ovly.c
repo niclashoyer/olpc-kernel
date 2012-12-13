@@ -900,8 +900,6 @@ static int __init pxa168fb_ovly_probe(struct platform_device *pdev)
 	fbi->id = pdev->id;
 	fbi->vid = 1;
 
-	ovly_info.fbi[fbi->id] = fbi;
-
 	platform_set_drvdata(pdev, fbi);
 	fbi->fb_info = fi;
 	fbi->dev = &pdev->dev;
@@ -1048,6 +1046,8 @@ static int __init pxa168fb_ovly_probe(struct platform_device *pdev)
 		pr_err("device attr create fail: %d\n", ret);
 		goto failed;
 	}
+
+	ovly_info.fbi[fbi->id] = fbi;
 
 	return 0;
 

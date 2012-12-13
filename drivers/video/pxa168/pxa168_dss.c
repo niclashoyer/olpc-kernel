@@ -1042,6 +1042,14 @@ static int __init pxa168fb_dss_init_devices(void)
 		if (of_device_is_compatible(mach_info.mi[id]->device_node, "mrvl,pxa688-hdmi"))
 			pxa688_hdmi_init_platform_driver(pdev);
 
+		sprintf(&devname[0], "pxa168fb_ovly.%d", id);
+		pdev = of_platform_device_create(mach_info.mi[id]->device_node,
+						 devname, &pxa168fb_dss.pdev->dev);
+		if (!pdev)
+			continue;
+
+		pdev->id = id;
+		pxa168fb_ovly_init_platform_driver(pdev);
 	}
 
 	return 0;

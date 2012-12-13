@@ -152,11 +152,11 @@ int pxa688fb_partdisp_set(struct mvdisp_partdisp grap)
 	/* horizontal register setting */
 	mask = grap.horpix_start | (color3_0 << 12)
 		| (grap.horpix_end << 16) | (color7_4 << 28);
-	writel(mask, (u32)fbi->reg_base + gra_partdisp_ctrl_hor(grap.id));
+	dss_writel(mask, gra_partdisp_ctrl_hor(grap.id));
 	/* vertical register setting */
 	mask = grap.vertline_start	| (color11_8  << 12)
 		| (grap.vertline_end << 16) | (color15_12 << 28);
-	writel(mask, (u32)fbi->reg_base + gra_partdisp_ctrl_ver(grap.id));
+	dss_writel(mask, gra_partdisp_ctrl_ver(grap.id));
 
 	return 0;
 }
@@ -178,8 +178,7 @@ void pxa688fb_partdisp_update(int id)
 		/* no need to update partial display */
 		return;
 
-	base = dss_reg(0);
-	mask = readl(base + gra_partdisp_ctrl_ver(id));
+	mask = dss_readl(gra_partdisp_ctrl_ver(id));
 
 	/* get original partial display vertical setting */
 	vertline_start = mask & 0xfff;
@@ -196,15 +195,14 @@ void pxa688fb_partdisp_update(int id)
 
 	mask &= ~0xfff0fff;
 	mask |= vertline_start | (vertline_end << 16);
-	writel(mask, base + gra_partdisp_ctrl_ver(id));
+	dss_writel(mask, gra_partdisp_ctrl_ver(id));
 	fbi->scrn_act_bak = screen_active;
 }
 
 static int pxa688fb_map_layers(int src, int dst, int vid, int en)
 {
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	u32 map = (u32)fbi->reg_base + LCD_IO_OVERL_MAP_CTRL;
-	u32 val = readl(map), shift;
+	u32 val = dss_readl(LCD_IO_OVERL_MAP_CTRL), shift;
 #ifdef CONFIG_PXA688_VDMA
 	struct pxa168fb_vdma_info *lcd_vdma = 0;
 	u32 vdma;
@@ -217,8 +215,7 @@ static int pxa688fb_map_layers(int src, int dst, int vid, int en)
 			shift = vid ? 6 : 7;
 		else if (src == 1) {
 			/* tv -> pn */
-			map = (u32)fbi->reg_base + LCD_TOP_CTRL;
-			val = readl(map);
+			val = dss_readl(LCD_TOP_CTRL);
 			shift = 22;
 			val &= ~(3 << shift);
 			if (en)
@@ -233,8 +230,7 @@ static int pxa688fb_map_layers(int src, int dst, int vid, int en)
 			shift = vid ? 10 : 9;
 		else if (src == 0) {
 			/* pn -> tv */
-			map = (u32)fbi->reg_base + LCD_TOP_CTRL;
-			val = readl(map);
+			val = dss_readl(LCD_TOP_CTRL);
 			shift = 22;
 			val &= ~(3 << shift);
 			if (en)
@@ -262,16 +258,16 @@ static int pxa688fb_map_layers(int src, int dst, int vid, int en)
 	else
 		val &= ~(1 << shift);
 top_ctrl:
-	writel(val, map);
+	dss_writel(val, LCD_IO_OVERL_MAP_CTRL);
 	if (debug)
 		pr_info("%s %d: src %d dst %d vid %d shift %d map(%x): 0x%x\n",
-			__func__, en, src, dst, vid, shift, map & 0xfff, val);
+			__func__, en, src, dst, vid, shift, LCD_IO_OVERL_MAP_CTRL & 0xfff, val);
 
 
 #ifdef CONFIG_PXA688_VDMA
 	lcd_vdma = request_vdma(dst, vid);
 	if (lcd_vdma && lcd_vdma->enable) {
-		vdma = readl((u32)fbi->reg_base + LCD_PN2_SQULN2_CTRL);
+		vdma = dss_readl(LCD_PN2_SQULN2_CTRL);
 		switch (src) {
 		case 2:
 			/* vdma0-pn/vdma1-tv is used for p2 */
@@ -287,7 +283,7 @@ top_ctrl:
 				__func__, src, dst);
 		return -EINVAL;
 		}
-		writel(vdma, (u32)fbi->reg_base + LCD_PN2_SQULN2_CTRL);
+		dss_writel(vdma, LCD_PN2_SQULN2_CTRL);
 		if (debug)
 			pr_info("vdma 0x%x\n", vdma);
 	}
@@ -300,7 +296,7 @@ top_ctrl:
 static int pxa688fb_vsmooth_config(int filter, int dst, int vid, int en)
 {
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	int vsmooth = (u32)fbi->reg_base + LCD_AFA_ALL2ONE, shift, val, x;
+	int vsmooth = (u32)dss_reg(LCD_AFA_ALL2ONE), shift, val, x;
 
 	switch (filter) {
 	case 0:
@@ -348,7 +344,7 @@ static int pxa688fb_vsmooth_config(int filter, int dst, int vid, int en)
 static int pxa688_colorkey_get(int id, int vid)
 {
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	u32 base = (u32)fbi->reg_base, tmp = dma_ctrl_read(1, 1), en = 0;
+	u32 base = (u32)dss_reg(0), tmp = dma_ctrl_read(1, 1), en = 0;
 
 	if (id == 0)
 		en = vid ? ((tmp & (1 << 18)) >> 18) :
@@ -368,7 +364,7 @@ static int pxa688_colorkey_get(int id, int vid)
 static void pxa688_colorkey_set(int id, int vid, int en)
 {
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	u32 base = (u32)fbi->reg_base, mask;
+	u32 base = (u32)dss_reg(0), mask;
 
 	if (id <= 1) {
 		mask = id ? (vid ? (en << 20) : (en << 21)) :
@@ -463,11 +459,11 @@ static void pxa688fb_clone_vdma(int src, int dst, int vid)
 {
 #ifdef CONFIG_PXA688_VDMA
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	u32 base = (u32)fbi->reg_base, mask, vdma;
+	u32 mask, vdma;
 	struct pxa168fb_vdma_info *lcd_vdma = 0;
 
-	mask = readl(base + LCD_PN2_SQULN2_CTRL);
-	vdma = readl(base + squln_ctrl(src));
+	mask = dss_readl(LCD_PN2_SQULN2_CTRL);
+	vdma = dss_readl(squln_ctrl(src));
 	lcd_vdma = request_vdma(src, vid);
 	if (lcd_vdma && lcd_vdma->enable) {
 		if (!lcd_vdma->vid) {
@@ -480,8 +476,8 @@ static void pxa688fb_clone_vdma(int src, int dst, int vid)
 				(1 << 26)) : (1 << 24);
 		}
 	}
-	writel(vdma, base + squln_ctrl(dst));
-	writel(mask, base + LCD_PN2_SQULN2_CTRL);
+	dss_writel(vdma, squln_ctrl(dst));
+	dss_writel(mask, LCD_PN2_SQULN2_CTRL);
 #endif
 }
 
@@ -491,11 +487,11 @@ static void pxa688fb_clone_partdisp_ctrl(int src, int dst)
 	struct fb_info *info = fbi->fb_info;
 	struct fb_var_screeninfo *var = &info->var;
 
-	u32 base = (u32)fbi->reg_base, mask, region, bytespp,
+	u32 mask, region, bytespp,
 		horpix_end_src, horpix_end_dst, horpix_start,
 		threshold_src, threshold_dst;
 
-	mask = readl(base + gra_partdisp_ctrl_hor(src));
+	mask = dss_readl(gra_partdisp_ctrl_hor(src));
 	bytespp = var->bits_per_pixel >> 3;
 	horpix_end_src = (mask & 0xfff0000) >> 16;
 	horpix_start = mask & 0xfff;
@@ -516,9 +512,9 @@ static void pxa688fb_clone_partdisp_ctrl(int src, int dst)
 		mask &= ~0xfff0000;
 		mask |= horpix_end_dst << 16;
 	}
-	writel(mask, base + gra_partdisp_ctrl_hor(dst));
-	writel(readl(base + gra_partdisp_ctrl_ver(src)),
-		base + gra_partdisp_ctrl_ver(dst));
+	dss_writel(mask, gra_partdisp_ctrl_hor(dst));
+	dss_writel(dss_readl(gra_partdisp_ctrl_ver(src)),
+		gra_partdisp_ctrl_ver(dst));
 }
 
 static void pxa688fb_clone_base(int src, int dst, int vid)
@@ -526,7 +522,7 @@ static void pxa688fb_clone_base(int src, int dst, int vid)
 	struct lcd_regs *regs_src = get_regs(src);
 	struct lcd_regs *regs_dst = get_regs(dst);
 	struct pxa168fb_info *fbi = gfx_info.fbi[0];
-	u32 base = (u32)fbi->reg_base, mask, cokey_en;
+	u32 mask, cokey_en;
 
 	/* screen info */
 	writel(readl(&regs_src->screen_size), &regs_dst->screen_size);
@@ -549,8 +545,8 @@ static void pxa688fb_clone_base(int src, int dst, int vid)
 
 	/* DMA burst length */
 	if (dst == 2)
-		writel(readl(base + PN2_IOPAD_CONTROL) |
-			(3 << 10) | (3 << 8), base + PN2_IOPAD_CONTROL);
+		dss_writel(dss_readl(PN2_IOPAD_CONTROL) |
+			(3 << 10) | (3 << 8), PN2_IOPAD_CONTROL);
 
 	/* DMA color key */
 	cokey_en = pxa688_colorkey_get(src, vid);
@@ -675,7 +671,9 @@ static int pxa168fb_vsmooth_check(int id, int src, int dst, int vid, int en)
 int pxa688fb_vsmooth_set(int id, int vid, int en)
 {
 	int filter = fb_filter, dst = fb_vsmooth, ret = 0;
+	int i=0;
 
+	pr_info("pxa688fb_vsmooth_set: %d\n", i++);
 	ret = pxa168fb_vsmooth_check(id, filter, dst, vid, en);
 	if (ret) {
 		if (ret == 1)
@@ -685,6 +683,7 @@ int pxa688fb_vsmooth_set(int id, int vid, int en)
 			return -EINVAL;
 	}
 
+	pr_info("pxa688fb_vsmooth_set: %d\n", i++);
 	if (vid)
 		ret = pxa688fb_clone_ovly(dst, filter, en);
 	else
@@ -696,10 +695,13 @@ int pxa688fb_vsmooth_set(int id, int vid, int en)
 		return -EIO;
 	}
 
+	pr_info("pxa688fb_vsmooth_set: %d\n", i++);
 	/* vdma clone */
 	pxa688fb_clone_vdma(dst, filter, vid);
 
+	pr_info("pxa688fb_vsmooth_set: %d\n", i++);
 	pxa688fb_map_layers(filter, dst, vid, en);
+	pr_info("pxa688fb_vsmooth_set: %d\n", i++);
 	pxa688fb_vsmooth_config(filter, dst, vid, en);
 	return 0;
 }
@@ -807,8 +809,7 @@ dump:
 
 static void dither_dump(struct pxa168fb_info *fbi)
 {
-	u32 base = (u32)fbi->reg_base;
-	u32 mask = readl(base + LCD_DITHER_CTRL);
+	u32 mask = dss_readl(LCD_DITHER_CTRL);
 	int enabled, mode, table;
 
 	enabled = mask & (fbi->id ? DITHER_EN2 : DITHER_EN1);
@@ -826,37 +827,36 @@ static void dither_dump(struct pxa168fb_info *fbi)
 			fbi->id, mode, table);
 		mask &= ~DITHER_TBL_INDEX_SEL(3);
 		if (!table) {
-			writel(mask, base + LCD_DITHER_CTRL);
+			dss_writel(mask, LCD_DITHER_CTRL);
 			pr_info("4x4table index0:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
-			writel(mask | DITHER_TBL_INDEX_SEL(1),
-				base + LCD_DITHER_CTRL);
+				dss_readl(LCD_DITHER_TBL_DATA));
+			dss_writel(mask | DITHER_TBL_INDEX_SEL(1),
+				LCD_DITHER_CTRL);
 			pr_info("4x4table index1:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
+				readl(LCD_DITHER_TBL_DATA));
 		} else {
-			writel(mask, base + LCD_DITHER_CTRL);
+			dss_writel(mask, LCD_DITHER_CTRL);
 			pr_info("4x8table index0:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
-			writel(mask | DITHER_TBL_INDEX_SEL(1),
-				base + LCD_DITHER_CTRL);
+				dss_readl(LCD_DITHER_TBL_DATA));
+			dss_writel(mask | DITHER_TBL_INDEX_SEL(1),
+				LCD_DITHER_CTRL);
 			pr_info("4x8table index1:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
-			writel(mask | DITHER_TBL_INDEX_SEL(2),
-				base + LCD_DITHER_CTRL);
+				dss_readl(LCD_DITHER_TBL_DATA));
+			dss_writel(mask | DITHER_TBL_INDEX_SEL(2),
+				LCD_DITHER_CTRL);
 			pr_info("4x8table index2:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
-			writel(mask | DITHER_TBL_INDEX_SEL(3),
-				base + LCD_DITHER_CTRL);
+				dss_readl(LCD_DITHER_TBL_DATA));
+			dss_writel(mask | DITHER_TBL_INDEX_SEL(3),
+				LCD_DITHER_CTRL);
 			pr_info("4x8table index3:%x",
-				readl(base + LCD_DITHER_TBL_DATA));
+				dss_readl(LCD_DITHER_TBL_DATA));
 		}
 	}
 }
 
 void dither_set(struct pxa168fb_info *fbi, int table, int mode, int enable)
 {
-	u32 base = (u32)fbi->reg_base;
-	u32 mask = readl(base + LCD_DITHER_CTRL);
+	u32 mask = dss_readl(LCD_DITHER_CTRL);
 
 	if (fbi->id && fbi->id != 2) {
 		pr_err("%s fbi:%d dither not support\n", __func__, fbi->id);
@@ -865,7 +865,7 @@ void dither_set(struct pxa168fb_info *fbi, int table, int mode, int enable)
 
 	if (!enable) {
 		mask &= ~(fbi->id ? DITHER_EN2 : DITHER_EN1);
-		writel(mask, base + LCD_DITHER_CTRL);
+		dss_writel(mask, LCD_DITHER_CTRL);
 		goto dump;
 	}
 
@@ -881,20 +881,20 @@ void dither_set(struct pxa168fb_info *fbi, int table, int mode, int enable)
 
 	if (!table) {
 		/* 4X4 table */
-		writel(mask, base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X4_INDEX0, base + LCD_DITHER_TBL_DATA);
-		writel(mask | DITHER_TBL_INDEX_SEL(1), base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X4_INDEX1, base + LCD_DITHER_TBL_DATA);
+		dss_writel(mask, LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X4_INDEX0, LCD_DITHER_TBL_DATA);
+		dss_writel(mask | DITHER_TBL_INDEX_SEL(1), LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X4_INDEX1, LCD_DITHER_TBL_DATA);
 	} else {
 		/* 4X8 table */
-		writel(mask, base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X8_INDEX0, base + LCD_DITHER_TBL_DATA);
-		writel(mask | DITHER_TBL_INDEX_SEL(1), base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X8_INDEX1, base + LCD_DITHER_TBL_DATA);
-		writel(mask | DITHER_TBL_INDEX_SEL(2), base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X8_INDEX2, base + LCD_DITHER_TBL_DATA);
-		writel(mask | DITHER_TBL_INDEX_SEL(3), base + LCD_DITHER_CTRL);
-		writel(DITHER_TB_4X8_INDEX3, base + LCD_DITHER_TBL_DATA);
+		dss_writel(mask, LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X8_INDEX0, LCD_DITHER_TBL_DATA);
+		dss_writel(mask | DITHER_TBL_INDEX_SEL(1), LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X8_INDEX1, LCD_DITHER_TBL_DATA);
+		dss_writel(mask | DITHER_TBL_INDEX_SEL(2), LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X8_INDEX2, LCD_DITHER_TBL_DATA);
+		dss_writel(mask | DITHER_TBL_INDEX_SEL(3), LCD_DITHER_CTRL);
+		dss_writel(DITHER_TB_4X8_INDEX3, LCD_DITHER_TBL_DATA);
 	}
 
 dump:

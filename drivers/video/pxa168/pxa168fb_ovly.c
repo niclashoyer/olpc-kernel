@@ -922,6 +922,7 @@ static int __init pxa168fb_ovly_probe(struct platform_device *pdev)
 		    FBINFO_HWACCEL_XPAN | FBINFO_HWACCEL_YPAN;
 	fi->node = -1;
 	strcpy(fi->fix.id, mi->id);
+	strcat(fi->fix.id, " - overlay");
 	fi->fix.type = FB_TYPE_PACKED_PIXELS;
 	fi->fix.type_aux = 0;
 	fi->fix.xpanstep = 1;
@@ -961,7 +962,7 @@ static int __init pxa168fb_ovly_probe(struct platform_device *pdev)
 			fbi->fb_start = (void *)__get_free_pages
 			(GFP_DMA | GFP_KERNEL, get_order(fbi->fb_size));
 			fbi->fb_start_dma = (dma_addr_t)__virt_to_phys
-						(fbi->fb_start);
+						((unsigned long)fbi->fb_start);
 		}
 
 		if (fbi->fb_start == NULL) {

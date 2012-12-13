@@ -1405,9 +1405,8 @@ void pxa168fb_set_regs(struct pxa168fb_info *fbi, struct regshadow *shadowreg)
 			/* resolution, dst size */
 			writel(shadowreg->dst_size, &regs->v_size_z);
 
-			writel(shadowreg->zoom, fbi->reg_base +
-			 ((fbi->id == 2) ? (LCD_PN2_LAYER_ALPHA_SEL1) :
-			 (LCD_AFA_ALL2ONE)));
+			dss_writel(shadowreg->zoom, ((fbi->id == 2) ?
+			 (LCD_PN2_LAYER_ALPHA_SEL1) : (LCD_AFA_ALL2ONE)));
 		} else {
 			/* start address on screen */
 			writel(shadowreg->start_point, &regs->g_start);
@@ -1463,7 +1462,7 @@ static int pxa168fb_regs_dump(int id, char *buf)
 	struct lcd_regs *regs = get_regs(id);
 	int s = 0, f = DUMP_SPRINTF;
 
-	mvdisp_dump(f, "register base: 0x%p\n", dss_reg(0));
+	mvdisp_dump(f, "register base: 0x%8x\n", dss_reg(0));
 	mvdisp_dump(f, "  video layer\n");
 	mvdisp_dump(f, "\tv_y0        ( @%3x ) 0x%x\n",
 		 (int)(&regs->v_y0) & 0xfff, readl(&regs->v_y0));

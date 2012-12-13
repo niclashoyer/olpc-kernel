@@ -328,7 +328,7 @@
 #define	HDMI_PLL_CFG_0_INTPI_MSK	((0xf) << 27)
 #define	HDMI_PLL_CFG_0_INTPI_BASE	27
 /* HDMI PLL CLK_DET_EN Config */
-#define	HDMI_PLL_CFG_0_CLK_DET_EN	(1 << 26)
+#define	HDMI_PLL_CFG_0_CLK_DET_EN	26
 /* HDMI PLL DCC_CTRL Config */
 #define	HDMI_PLL_CFG_0_RESET_OFFSET	(1 << 25)			
 #define	HDMI_PLL_CFG_0_KVCO_MSK		((0x1f) << 20)	/* HDMI PLL KVCO Config */
@@ -337,7 +337,7 @@
 #define	HDMI_PLL_CFG_0_EN_TST_CLK	(1 << 19)			
 /* HDMI PLL VREG_IVREF Config */
 #define	HDMI_PLL_CFG_0_VREG_IVREF_MSK	((0x3) << 17)
-#define	HDMI_PLL_CFG_0_VREG_IVREF_BASE	(1 << 17)			
+#define	HDMI_PLL_CFG_0_VREG_IVREF_BASE	17			
 /* HDMI PLL POSTDIV Config */
 #define	HDMI_PLL_CFG_0_POSTDIV_MSK	((0x7) << 14)
 #define	HDMI_PLL_CFG_0_POSTDIV_BASE	14

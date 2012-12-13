@@ -526,7 +526,7 @@ void pxa688_vdma_init(struct pxa168fb_vdma_info *lcd_vdma)
 
 	if (mi->vdma_enable) {
 		lcd_vdma->sram_size = mi->sram_size;
-		lcd_vdma->sram_vaddr = (u32)sram_alloc("mmp-vsram",
+		lcd_vdma->sram_vaddr = (u32)sram_alloc("vsram",
 			mi->sram_size, (dma_addr_t *)&lcd_vdma->sram_paddr);
 		if (lcd_vdma->sram_paddr) {
 			vdma_sel_config(lcd_vdma);

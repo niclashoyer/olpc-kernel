@@ -1029,7 +1029,7 @@ static int __init pxa168fb_dss_init_devices(void)
 	for (id = 0; id < 3; id++ ) {
 		if (!mach_info.mi[id])
 			continue;
-		sprintf(&devname[0], "pxa168fb_gfx-%d", id);
+		sprintf(&devname[0], "pxa168fb_gfx.%d", id);
 		pdev = of_platform_device_create(mach_info.mi[id]->device_node,
 						 devname, &pxa168fb_dss.pdev->dev);
 
@@ -1092,7 +1092,7 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 				   IRQF_DISABLED, mi->id, fbi);
 #else
 	ret = request_irq(pxa168fb_dss.irq, pxa168fb_handle_irq, IRQF_DISABLED,
-				 "pxa168fb-dss", pdev->id);
+				 "pxa168fb-dss", &pxa168fb_dss);
 #endif
 	if (ret < 0) {
 		dev_err(&pdev->dev, "unable to request IRQ\n");
@@ -1112,6 +1112,12 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 		pr_err("device attr create fail: %d\n", ret);
 		goto failed_free_irq;
 	}
+
+        ret = device_create_file(&pdev->dev, &dev_attr_vsync);
+        if (ret < 0) {
+                pr_err("device attr create fail: %d\n", ret);
+                goto failed_free_irq;
+        }
 
 	pxa168fb_dss.active = 1;
 

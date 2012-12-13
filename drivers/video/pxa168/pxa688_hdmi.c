@@ -431,7 +431,7 @@ static const struct hdmi_config *hdmi_get_timings(struct hdmi_info *hi)
 	return hdmi_find_timing(hi, arr, len);
 }
 
-static const void hdmi_get_edidinfo(struct hdmi_info *hi)
+static void hdmi_get_edidinfo(struct hdmi_info *hi)
 {
 	if (!hi->adapter)
 		return;
@@ -441,7 +441,7 @@ static const void hdmi_get_edidinfo(struct hdmi_info *hi)
 }
 
 static int hdmi_is_valid_mode(struct fb_videomode *mode,
-                struct hdmi_info *hi, struct hdmi_config *arr, int len)
+                const struct hdmi_info *hi, const struct hdmi_config *arr, int len)
 {
 	int i = 0;
 
@@ -465,7 +465,7 @@ static void hdmi_get_config(struct hdmi_info *hi)
 	const struct hdmi_config *timing;
 	struct fb_videomode *modes;
 	int len, i, cfg, num_modes;
-	int prefered = NULL;
+	int prefered = 0;
 
 	hdmi_get_edidinfo(hi);
 #ifdef FIXME
@@ -482,7 +482,7 @@ static void hdmi_get_config(struct hdmi_info *hi)
 	}
 	*/
 #endif
-	hi->cfg.cm.mode == HDMI_HDMI;
+	hi->cfg.cm.mode = HDMI_HDMI;
 	arr = cea_timings;
 	len = ARRAY_SIZE(cea_timings);
 	
@@ -490,18 +490,18 @@ static void hdmi_get_config(struct hdmi_info *hi)
 		modes = kzalloc(hi->monspecs->modedb_len * sizeof(*modes), GFP_KERNEL);
 		num_modes = 0;
 		if (!modes)
-			return NULL;
+			return;
                 for (i = 0; i < hi->monspecs->modedb_len; i++) {
                         cfg = hdmi_is_valid_mode(&hi->monspecs->modedb[i], hi, arr, len);
                         if (cfg >= 0) {
 				if (i == 0) {
 					hi->cfg = arr[cfg];
 					prefered = 1;
-				} else if ((prefered == NULL) && ((arr[cfg].timings.x_res == 1920) &&
+				} else if ((prefered == 0) && ((arr[cfg].timings.x_res == 1920) &&
 						 (arr[cfg].timings.y_res == 1080))) {
 					hi->cfg = arr[cfg];
 					prefered = 1;
-				} else if ((prefered == NULL) && ((arr[cfg].timings.x_res == 1280) &&
+				} else if ((prefered == 0) && ((arr[cfg].timings.x_res == 1280) &&
 						 (arr[cfg].timings.y_res == 720))) {
 					hi->cfg = arr[cfg];
 					prefered = 1;
@@ -549,6 +549,7 @@ static int hdmi_power_on(struct hdmi_info *hi)
 	ret = hdmi_pll_enable(hi);
 	if (ret)
 		return -EIO;
+
 	ret = hdmi_phy_enable(hi);
 	if (ret)
 		return -EIO;
@@ -560,8 +561,6 @@ static int hdmi_power_on(struct hdmi_info *hi)
 
 static void delayed_disable(struct work_struct *work)
 {
-        struct hdmi_info *hi = container_of((struct delayed_work *)work,
-                        struct hdmi_info, delay_disable);
         if (late_disable_flag) {
 		hdmi_ref_clock(0);
                 late_disable_flag = 0;
@@ -659,15 +658,11 @@ static inline struct pxa688_hdmi_mach_info *pxa688_hdmi_dt_get_mi(struct device 
 
 static int __init pxa688_hdmi_probe(struct platform_device *pdev)
 {
-        struct resource *res;
 	struct pxa688_hdmi_mach_info *mi;
 	struct fb_monspecs *monspecs;
         struct hdmi_info *hi;
         int ret;
-	int i = 0;
 
-	
-	pr_info("pxa688_hdmi_probe: %d\n", i++);
 	mi = pxa688_hdmi_dt_get_mi(pdev->dev.of_node);
         if (mi)
                 pdev->dev.platform_data = mi;
@@ -679,7 +674,6 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
                 return -EINVAL;
         }
  
-	pr_info("pxa688_hdmi_probe: %d\n", i++);
 	hi = kzalloc(sizeof(struct hdmi_info), GFP_KERNEL);
         if (hi == NULL) {
                 printk(KERN_ERR "hdmi_probe: out of memory\n");
@@ -691,6 +685,7 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
                 dev_err(&pdev->dev, "Can't get hdmi hpd gpio\n");
                 goto failed_freemem;
         }
+
         ret = gpio_direction_input(mi->hpd_gpio);
         if (ret) {
                 dev_err(&pdev->dev, "Failed to set hdmi hpd gpio direction\n");
@@ -716,10 +711,6 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
 	hi->monspecs = monspecs;
 	INIT_LIST_HEAD(&hi->modes);
 	
-	hdmi_ref_clock(1);
-
-	pr_info("pxa688_hdmi_probe: %d\n", i++);
-
 	/* avoid cable hot plug/pull out jitter within 1s*/
 	setup_timer(&hi->jitter_timer, work_launch, (unsigned long)hi);
 	INIT_WORK(&hi->work, hdmi_hpd_work);
@@ -727,7 +718,6 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
 
 	/* silicon issue on MMP: delayed 300ms to disable clk when cable pull out*/
         INIT_DELAYED_WORK(&hi->delay_disable, delayed_disable);
-	pr_info("pxa688_hdmi_probe: %d\n", i++);
 
 	hdmi_hpd_work(&hi->work);
         platform_set_drvdata(pdev, hi);
@@ -735,7 +725,6 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
         return 0;
 
 failed_freemem:
-        iounmap(HDMI_OFFSET);
 	kfree(hi);
 
         return ret;
@@ -743,7 +732,7 @@ failed_freemem:
 
 static int __devexit pxa688_hdmi_remove(struct platform_device *pdev)
 {
-	struct hdmi_info *hi = platform_get_drvdata(pdev);
+	//struct hdmi_info *hi = platform_get_drvdata(pdev);
 
 	return 0;
 }

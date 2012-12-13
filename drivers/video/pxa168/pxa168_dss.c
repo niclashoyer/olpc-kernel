@@ -165,7 +165,7 @@ int debug_flag = 0;
 
 struct lcd_regs *get_regs(int id)
 {
-	struct lcd_regs *regs;
+	struct lcd_regs *regs = NULL;
 
 	if (id == 0)
 		regs = (struct lcd_regs *)((unsigned)pxa168fb_dss.reg_base + 0xc0);
@@ -930,6 +930,8 @@ static struct pxa168fb_mach_info *pxa168fb_dss_dt_get_mi(struct device_node *chi
         if (!mi)
                 return NULL;
 
+	mi->device_node = child;
+
         if(0 == of_property_read_string(child, "model", &id))
                 strlcpy(mi->id, id, 16);
         else
@@ -993,62 +995,54 @@ static int __init pxa168fb_dss_init_devices(void)
         struct pxa168fb_mach_info *mi;
         struct device_node *dss, *child;
 	char devname[16];
-	int i,id = 0;
+	int id = 0;
 
 	dss = pxa168fb_dss.pdev->dev.of_node;
 
-	pr_info("pxa168fb_dss_init_fbs: Enter\n");
+	pr_debug("pxa168fb_dss_init_fbs: Enter\n");
 
 	memset(&mach_info, 0, sizeof(mach_info));
-
-	/* Find first dumb-panel node as a starter point */
-        child = of_find_compatible_node(dss, NULL, "mrvl,dumb-panel");
-	if (!child) {
-		pr_info("pxa168fb_dss_init_fbs: Unable to find panel node\n");
-                return NULL;
-	}
 
 	mi = kzalloc(sizeof(*mi), GFP_KERNEL);
         if (!mi) {
 		pr_info("pxa168fb_dss_init_fbs: Unable to alloc mi\n");
-                return NULL;
+                return 0;
 	}
 		
-	while (child) {
+	for_each_child_of_node(dss, child) {
 		mi = pxa168fb_dss_dt_get_mi(child);
         	if (mi) {
-                	strlcpy(devname, mi->id, 16);
-			strcat(devname, "-gfx");	 
-			pdev = of_platform_device_create(child, devname, &pxa168fb_dss.pdev->dev);
-			pr_info("pxa168fb_dss_init_fbs: got mi for %s\n", child->full_name);
-			if (mach_info.mi[id])
-				id++;
-
-			mach_info.mi[id] = mi;
-
-			if (!pdev)
-				continue;
-
-			pr_info("pxa168fb_dss_init_fbs: setting up pdev %d\n", id);
-			pdev->id = id; 
-			pxa168fb_gfx_init_platform_driver(pdev);
+			/* TV is always display device 1 */
 			if (of_device_is_compatible(child, "mrvl,pxa688-hdmi"))
-				pxa688_hdmi_init_platform_driver(pdev);
-#if 0
-               		strlcpy(devname, mi->id, 16);
-			strcat(devname, "-ovly");	 
-			pdev = of_platform_device_create(gfx_info.fbi[i]->dev->of_node, strcat(mi->id, "-ovly"), &pxa168fb_dss.pdev->dev);
-			if (pdev) {
-				pdev->id = i; 
-				//pxa168fb_ovly_init_platform_driver(pdev);
+				mach_info.mi[1] = mi;
+
+			if (of_device_is_compatible(child, "mrvl,dumb-panel")) {
+				if (mach_info.mi[0])
+					mach_info.mi[2] = mi;
+				else
+					mach_info.mi[0] = mi;
 			}
-#endif
+
 		}
-		if (id >= 2)
-			break;
-		id++;
-		child = of_get_next_child(dss, child);
 	} 
+
+	for (id = 0; id < 3; id++ ) {
+		if (!mach_info.mi[id])
+			continue;
+		sprintf(&devname[0], "pxa168fb_gfx-%d", id);
+		pdev = of_platform_device_create(mach_info.mi[id]->device_node,
+						 devname, &pxa168fb_dss.pdev->dev);
+
+		if (!pdev)
+			continue;
+
+		pdev->id = id;
+		pxa168fb_gfx_init_platform_driver(pdev);
+
+		if (of_device_is_compatible(mach_info.mi[id]->device_node, "mrvl,pxa688-hdmi"))
+			pxa688_hdmi_init_platform_driver(pdev);
+
+	}
 
 	return 0;
 }
@@ -1116,7 +1110,7 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 	ret = device_create_file(&pdev->dev, &dev_attr_itc);
 	if (ret < 0) {
 		pr_err("device attr create fail: %d\n", ret);
-		return ret;
+		goto failed_free_irq;
 	}
 
 	pxa168fb_dss.active = 1;

@@ -294,6 +294,8 @@ struct cmu_res {
  */
 struct pxa168fb_mach_info {
 	char	id[16];
+	struct device_node *device_node;
+
 	unsigned int	sclk_src;
 	unsigned int	sclk_div;
 

@@ -577,7 +577,9 @@ static void hdmi_hpd_work(struct work_struct *work)
                         late_disable_flag = 1; /*wait for hdmi disabled*/
                         /*if hdmi_state change, report hpd*/
                         //uio_event_notify(&hi->uio_info);
-                }
+                } else {
+			hdmi_pll_enable(hi);
+		}
         } else {
                 if (atomic_cmpxchg(&hdmi_state, 0, 1) == 0) {
 			hdmi_ref_clock(1);

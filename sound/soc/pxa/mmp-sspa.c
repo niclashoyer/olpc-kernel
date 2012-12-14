@@ -844,6 +844,7 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 		word_size = SSPA_CTL_8_BITS;
 		bits_per_frame = 16;
 		as_width = TDCR_SSZ_8_BITS;
+		break;
 	case SNDRV_PCM_FORMAT_S16_LE:
 		word_size = SSPA_CTL_32_BITS;
 		bits_per_frame = 32;

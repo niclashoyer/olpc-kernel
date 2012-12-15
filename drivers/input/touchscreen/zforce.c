@@ -831,8 +831,15 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out4;
 	}
 
+	if (gpio_get_value(priv->gpio_host_disable) == 0) {
+		printk("zforce: host-disable asserted, assuming no touchscreen\n");
+		ret = -ENODEV;
+		goto out3;
+	}
+
 	zf_status = zforce_reset(priv);
 	if (zf_status < 0) {
+		ret = zf_status;
 		goto out3;
 	}
 
@@ -846,7 +853,7 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		priv->settings.major, priv->settings.minor,
 		priv->settings.build, priv->settings.revision);
 
-	if (zf_status != ZF_SUCCESS) {
+	if (zf_status != ZF_SUCCESS) {  // probably ZF_ASIC_ERROR 
 		ret = -ENXIO;
 		goto out3;
 	}

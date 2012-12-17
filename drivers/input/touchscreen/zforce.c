@@ -939,6 +939,9 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out;
 	}
 
+	if (!device_can_wakeup(&client->dev))
+		device_init_wakeup(&client->dev, 0);
+
 	return 0;
 
     out:

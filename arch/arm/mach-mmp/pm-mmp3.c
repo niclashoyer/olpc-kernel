@@ -801,6 +801,7 @@ static int mmp3_pm_enter(suspend_state_t state)
 	 * TODO: If any wakeup source uses thread to handle its interrupt,
 	 * make sure the interrupt is enabled here.
 	 */
+	mmp3_set_wakeup(MMP_WAKEUP_GPIO, true);
 
 	mmp3_pm_enter_d2();
 

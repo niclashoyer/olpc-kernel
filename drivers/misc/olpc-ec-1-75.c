@@ -471,7 +471,7 @@ static int olpc_ec_1_75_request_ecirq(struct olpc_ec_1_75 *ec)
 
 	err = request_irq(gpio_to_irq(ec->gpio_ecirq),
 			olpc_ec_1_75_ecirq_handler,
-			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
+			IRQF_SHARED|IRQF_TRIGGER_RISING, // trailing edge of negative pulse
 			"olpc-ec-1.75-wake", ec);
 	if (err) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting ecirq\n");
@@ -1177,7 +1177,7 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 
 	if (device_may_wakeup(&pdev->dev)) {
 		ec->save_ecirq_mfpr =
-			mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_BOTH);
+			mfp_setedge(ec->gpio_ecirq, MFP_SETEDGE_FALLING);
 		enable_irq_wake(gpio_to_irq(ec->gpio_ecirq));
 	}
 

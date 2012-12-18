@@ -454,7 +454,7 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 #if EC_INTR_HANDLE
 static irqreturn_t olpc_ec_1_75_ecirq_handler(int irq, void *dev_id)
 {
-	pr_err("button press\n");
+	pr_err("ec_irq\n");
 	return IRQ_HANDLED;
 }
 
@@ -519,8 +519,8 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 
 	if (!(sssr & SSSR_RNE)) {
 		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
-				    "without data waiting\n");
-		ec->flummoxed = true;
+				    "without data waiting: 0x%x\n", sssr);
+		return IRQ_HANDLED;
 	}
 
 	/*

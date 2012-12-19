@@ -846,7 +846,7 @@ static int mmp3_sspa_hw_params(struct snd_pcm_substream *substream,
 		as_width = TDCR_SSZ_8_BITS;
 		break;
 	case SNDRV_PCM_FORMAT_S16_LE:
-		word_size = SSPA_CTL_32_BITS;
+		word_size = SSPA_CTL_16_BITS;
 		bits_per_frame = 32;
 		as_width = TDCR_SSZ_16_BITS;
 		break;
@@ -994,7 +994,7 @@ struct snd_soc_dai_driver mmp3_sspa_dai = {
 	.resume = mmp3_sspa_resume,
 	.playback = {
 		.channels_min = 1,
-		.channels_max = 128,
+		.channels_max = 2,
 		.rates = MMP_SSPA_RATES,
 		.formats = MMP_SSPA_FORMATS,
 	},

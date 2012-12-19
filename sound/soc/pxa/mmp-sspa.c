@@ -1043,6 +1043,7 @@ static __devinit int asoc_sspa_probe(struct platform_device *pdev)
 	if (res == NULL)
 		return -ENOMEM;
 
+	priv->sspa->pdev = pdev;
 	priv->sspa->phys_base = res->start;
 
 	/* It is tempting to use pdev->id to determine the SSPA

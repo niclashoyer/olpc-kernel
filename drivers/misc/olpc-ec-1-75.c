@@ -219,7 +219,9 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 	u8 txlen = (readl(ec->base + SSSR) >> 8) & 0xf;
 
 	/* before we ACK, we should always have either 2 or 8 bytes in TxFIFO */
-	WARN_ON(txlen != 2 && txlen != 8);
+	if (txlen != 2 && txlen != 8) {
+		printk(KERN_WARNING DRIVER_NAME ": found %d bytes in TxFIFO\n", txlen);
+	}
 
 	gpio_set_value(ec->gpio_ack, 1);
 	udelay(1);
@@ -262,7 +264,7 @@ static void olpc_ec_1_75_send_command(struct olpc_ec_1_75 *ec, u8 *cmd, size_t c
 	 * data in the right place.
 	 */
 	if ((readl(ec->base + SSSR) & (SSSR_TFL_MASK | SSSR_TNF)) != SSSR_TNF) {
-		pr_warning(DRIVER_NAME ": transmit FIFO not empty\n");
+		pr_warning(DRIVER_NAME ": transmit FIFO not empty, resetting\n");
 
 		/* clear the fifo by disabling/enabling SSE */
 		olpc_ec_1_75_reset_sse(ec);

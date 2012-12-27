@@ -526,6 +526,7 @@ out:
 
 static int atkbd_set_repeat_rate(struct atkbd *atkbd)
 {
+#ifndef CONFIG_OLPC
 	const short period[32] =
 		{ 33,  37,  42,  46,  50,  54,  58,  63,  67,  75,  83,  92, 100, 109, 116, 125,
 		 133, 149, 167, 182, 200, 217, 232, 250, 270, 303, 333, 370, 400, 435, 470, 500 };
@@ -546,10 +547,14 @@ static int atkbd_set_repeat_rate(struct atkbd *atkbd)
 
 	param = i | (j << 5);
 	return ps2_command(&atkbd->ps2dev, &param, ATKBD_CMD_SETREP);
+#else
+	return 0;
+#endif
 }
 
 static int atkbd_set_leds(struct atkbd *atkbd)
 {
+#ifndef CONFIG_OLPC
 	struct input_dev *dev = atkbd->dev;
 	unsigned char param[2];
 
@@ -569,6 +574,7 @@ static int atkbd_set_leds(struct atkbd *atkbd)
 		if (ps2_command(&atkbd->ps2dev, param, ATKBD_CMD_EX_SETLEDS))
 			return -1;
 	}
+#endif
 
 	return 0;
 }
@@ -803,6 +809,7 @@ static int atkbd_select_set(struct atkbd *atkbd, int target_set, int allow_extra
 
 static int atkbd_reset_state(struct atkbd *atkbd)
 {
+#ifndef CONFIG_OLPC
         struct ps2dev *ps2dev = &atkbd->ps2dev;
 	unsigned char param[1];
 
@@ -822,6 +829,7 @@ static int atkbd_reset_state(struct atkbd *atkbd)
 	if (ps2_command(ps2dev, param, ATKBD_CMD_SETREP))
 		return -1;
 
+#endif
 	return 0;
 }
 

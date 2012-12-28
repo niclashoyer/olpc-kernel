@@ -389,6 +389,7 @@ static int sdhci_pxav3_suspend(struct device *dev)
 	int err = sdhci_suspend_host(host);
 	unsigned long mfpr;
 
+	powered_suspend = false;
 	if (pdata->power_mfp > 0) {
 		mfpr = mfp_read(pdata->power_mfp);
 		if (mmc_card_keep_power(host->mmc)) {
@@ -397,14 +398,7 @@ static int sdhci_pxav3_suspend(struct device *dev)
 				mmc_hostname(host->mmc));
 			mfpr |= 0x100;
 		} else {
-			powered_suspend= false;
 			mfpr &= ~0x100;
-			/*
-			 * Disabling the clock over a powered-suspend causes
-			 * command timeouts after resume, don't know why yet.
-			 */
-			if (!err)
-				clk_disable(pxa->clk);
 		}
 		mfp_write(pdata->power_mfp, mfpr);
 
@@ -424,6 +418,12 @@ static int sdhci_pxav3_suspend(struct device *dev)
 		mfp_write(WLAN_1BIT_MODE_IRQ, mfpr);
 
 	}
+	/*
+	 * Disabling the clock over a powered-suspend causes
+	 * command timeouts after resume, don't know why yet.
+	 */
+	if (!err && !powered_suspend)
+		clk_disable(pxa->clk);
 
 	return err;
 }

@@ -967,7 +967,6 @@ static int mmp3_sspa_trigger(struct snd_pcm_substream *substream,
 #define MMP_SSPA_FORMATS (SNDRV_PCM_FMTBIT_S8 | \
 		SNDRV_PCM_FMTBIT_S16_LE | \
 		SNDRV_PCM_FMTBIT_S32_LE)
-#endif
 
 static struct snd_soc_dai_ops mmp3_sspa_dai_ops = {
 	.startup	= mmp3_sspa_startup,

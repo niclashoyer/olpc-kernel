@@ -36,6 +36,7 @@
 #include <linux/debugfs.h>
 #include <mach/mfp-mmp2.h>
 #include <linux/input/mt.h>
+#include <mach/olpc-xo-1-75.h>
 
 
 #include "zforce.h"
@@ -70,6 +71,9 @@ module_param(scale_y, int, 0644);
 static unsigned int jitter = 1;
 module_param(jitter, uint, 0644);
 
+// ignore the host-disable signal
+static unsigned int forceload = 0;
+module_param(forceload, uint, 0644);
 
 // static priv pointer needed for the dynamic module parameters
 static struct zforce_priv *zforce_param_priv;
@@ -831,14 +835,18 @@ zforce_i2c_probe(struct i2c_client *client, const struct i2c_device_id *id)
 		goto out4;
 	}
 
-	if (gpio_get_value(priv->gpio_host_disable) == 0) {
-#ifdef LATER
-		printk("zforce: host-disable asserted, assuming no touchscreen\n");
+	// if TOUCH_HD# ("host disable") is asserted low, we assume that
+	// either the touchscreen controller is missing, or debug mode is
+	// being requested via neonode's connector.  early (B1) XO-4 laptops
+	// are excluded because many have clear lightguides which demand
+	// older firmware which drives the TOUCH_HD# signal incorrectly.
+	if (gpio_get_value(priv->gpio_host_disable) == 0 && !forceload &&
+		    olpc_board_at_least(olpc_board(0x4c1))) 
+	{
+		printk("zforce: host-disable asserted, skipping driver load\n");
+		printk("zforce: set forceload=1 to override\n");
 		ret = -ENODEV;
 		goto out3;
-#else
-		printk("zforce: host-disable asserted, touchscreen may be missing\n");
-#endif
 	}
 
 	zf_status = zforce_reset(priv);

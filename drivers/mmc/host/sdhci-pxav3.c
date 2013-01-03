@@ -408,11 +408,11 @@ static int sdhci_pxav3_suspend(struct device *dev)
 			mfpr &= ~(MFPR_EDGE_CLEAR|MFPR_EDGE_RISE);
 			mfpr |= MFPR_EDGE_FALL;
 			mfpr |= MFPR_PULLUP_EN;
-			pr_info("%s: setting up for WOL wakeups: %lx",
+			pr_info("%s: setting up for WOL wakeups: %lx\n",
 				mmc_hostname(host->mmc), mfpr);
 		} else {
 			mfpr |= MFPR_EDGE_CLEAR;
-			pr_info("%s: configuring for no WOL wakeups: %lx",
+			pr_info("%s: configuring for no WOL wakeups: %lx\n",
 				mmc_hostname(host->mmc), mfpr);
 		}
 		mfp_write(WLAN_1BIT_MODE_IRQ, mfpr);

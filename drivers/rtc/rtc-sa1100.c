@@ -56,6 +56,7 @@ struct sa1100_rtc {
 
 static irqreturn_t sa1100_rtc_interrupt(int irq, void *dev_id)
 {
+	struct platform_device *pdev = to_platform_device(dev_id);
 	struct sa1100_rtc *info = dev_get_drvdata(dev_id);
 	struct rtc_device *rtc = info->rtc;
 	unsigned int rtsr;
@@ -90,8 +91,10 @@ static irqreturn_t sa1100_rtc_interrupt(int irq, void *dev_id)
 	RTSR = rtsr & (RTSR_ALE | RTSR_HZE);
 
 	/* update irq data & counter */
-	if (rtsr & RTSR_AL)
+	if (rtsr & RTSR_AL) {
 		events |= RTC_AF | RTC_IRQF;
+		pm_wakeup_event(&pdev->dev, 1000);
+	}
 	if (rtsr & RTSR_HZ)
 		events |= RTC_UF | RTC_IRQF;
 

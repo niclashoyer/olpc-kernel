@@ -150,8 +150,10 @@ static int olpc_bat_get_status(union power_supply_propval *val, int ec_status)
 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
 		else if (ec_status & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
-		else /* er,... */
+		else if (ec_status & BAT_STAT_COOLING)
 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
+		else
+			val->intval = POWER_SUPPLY_STATUS_UNKNOWN;
 	} else {
 		/* Older EC didn't report charge/discharge bits */
 		if (!(ec_status & BAT_STAT_AC)) /* No AC means discharging */

@@ -150,8 +150,6 @@ static int olpc_bat_get_status(union power_supply_propval *val, int ec_status)
 			val->intval = POWER_SUPPLY_STATUS_DISCHARGING;
 		else if (ec_status & BAT_STAT_FULL)
 			val->intval = POWER_SUPPLY_STATUS_FULL;
-		else if (ec_status & BAT_STAT_COOLING)
-			val->intval = POWER_SUPPLY_STATUS_COOLING;
 		else /* er,... */
 			val->intval = POWER_SUPPLY_STATUS_NOT_CHARGING;
 	} else {

@@ -1934,8 +1934,6 @@ int mccic_resume(struct mcam_camera *cam)
 	if (cam->users > 0) {
 		mcam_ctlr_power_up(cam);
 		__mcam_cam_reset(cam);
-	} else {
-		mcam_ctlr_power_down(cam);
 	}
 	mutex_unlock(&cam->s_mutex);
 

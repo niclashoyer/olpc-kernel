@@ -45,7 +45,7 @@ static const struct of_device_id mfpr_ids[] __initconst = {
 	{}
 };
 
-void __init pxa_dt_mfp_init(void)
+static int __init pxa_dt_mfp_init(void)
 {
 	struct device_node *node;
 	void __iomem *baseaddr = NULL;
@@ -102,12 +102,12 @@ void __init pxa_dt_mfp_init(void)
 
 	kfree(map);
 
-	return;
+	return 0;
 err:
 	if (baseaddr)
 		iounmap(baseaddr);
 	if (map)
 		kfree(map);
-	return;
+	return -1;
 }
 postcore_initcall(pxa_dt_mfp_init);

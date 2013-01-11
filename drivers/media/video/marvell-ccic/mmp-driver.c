@@ -187,6 +187,7 @@ static int mmpcam_probe(struct platform_device *pdev)
 	struct mmp_camera *cam;
 	struct mcam_camera *mcam;
 	struct device_node *np = pdev->dev.of_node;
+	const char *sensor_compatible;
 	int ret = -ENODEV;
 
 	if (!np) {
@@ -255,6 +256,11 @@ static int mmpcam_probe(struct platform_device *pdev)
 	/* Find the image sensor */
 	np = pdev->dev.of_node;
 	mcam->sensor_node = of_parse_phandle(np, "image-sensor", 0);
+	if (of_property_read_string(mcam->sensor_node, "compatible",
+			&sensor_compatible) != 0) {
+		dev_err(&pdev->dev, "No image sensor\n");
+		goto out_unmap2;
+	}
 
 	/* Sensor GPIO pins. */
 	ret = gpio_request(cam->power_gpio, "cam-power");

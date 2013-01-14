@@ -403,6 +403,13 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 	pdev->dev.platform_data = pdata;
 	platform_set_drvdata(pdev, host);
 
+	if (pdata->pm_caps & MMC_PM_KEEP_POWER) {
+		device_init_wakeup(&pdev->dev, 1);
+		host->mmc->pm_flags |= MMC_PM_WAKE_SDIO_IRQ;
+	} else {
+		device_init_wakeup(&pdev->dev, 0);
+	}
+
 	sdhci_pxav3_toggle_reset_gpio(dev);
 
 	return 0;

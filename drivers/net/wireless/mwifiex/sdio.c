@@ -145,6 +145,9 @@ mwifiex_sdio_remove(struct sdio_func *func)
 	kfree(card);
 }
 
+static bool mwifiex_always_poweroff_on_sleep = 1;
+module_param(mwifiex_always_poweroff_on_sleep, bool, 0644);
+
 /*
  * SDIO suspend.
  *
@@ -164,6 +167,9 @@ static int mwifiex_sdio_suspend(struct device *dev)
 	int hs_actived = 0;
 	int i;
 	int ret = 0;
+
+	if (mwifiex_always_poweroff_on_sleep)
+		return -ENOSYS;
 
 	if (func) {
 		pm_flag = sdio_get_host_pm_caps(func);

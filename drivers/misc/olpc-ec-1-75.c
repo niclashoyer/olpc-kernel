@@ -24,6 +24,8 @@
 #include <linux/ctype.h>
 #include <linux/olpc-ec-1-75.h>
 #include <linux/pxa2xx_ssp.h>
+#undef SSSR_TFL_MASK  // pxa2xx_ssp header is incorrect, wrt MMP2/MMP3
+#define SSSR_TFL_MASK	(0xf << 8)	/* Transmit FIFO Level mask */
 #include <linux/sched.h>
 #include <linux/power_supply.h>
 #include <linux/debugfs.h>

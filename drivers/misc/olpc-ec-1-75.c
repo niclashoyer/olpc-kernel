@@ -228,9 +228,19 @@ static void olpc_ec_1_75_strobe_ack(struct olpc_ec_1_75 *ec)
 
 static void olpc_ec_1_75_reset_sse(struct olpc_ec_1_75 *ec)
 {
+	/* disable the interface */
+	writel(0, ec->base + SSCR0);
+
+	/* toggle the reset bit */
+#define APBC_SSP3_CLK_RST  (APB_VIRT_BASE + 0x015058)
+	writel(0x00000007, APBC_SSP3_CLK_RST);
+	writel(0x00000003, APBC_SSP3_CLK_RST);
+
+	/* configure */
 	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
-			SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+		SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+	/* enable */
 	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 }
 
@@ -914,10 +924,6 @@ static void olpc_ec_1_75_init_regs(struct olpc_ec_1_75 *ec)
 
 	gpio_direction_output(ec->gpio_ack, 0);
 	gpio_direction_output(ec->gpio_cmd, 0);
-
-#define APBC_SSP3_CLK_RST  (APB_VIRT_BASE + 0x015058)
-	writel(0x00000007, APBC_SSP3_CLK_RST);
-	writel(0x00000003, APBC_SSP3_CLK_RST);
 
 	olpc_ec_1_75_reset_sse(ec);
 

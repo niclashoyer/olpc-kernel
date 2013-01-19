@@ -201,7 +201,7 @@ static struct notifier_block __cpuinitdata mmp3_pm_cpu_notifier = {
 
 static u32 apcr_wakeups = (0xf << 20) | (0xf << 15);
 
-void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
+static void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 {
 	u32 val, pcr;
 
@@ -211,10 +211,6 @@ void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 	switch (wakeup) {
 	/* WU2 */
 	case MMP_WAKEUP_GPIO:
-		if (enable)
-			enable_irq_wake(IRQ_MMP2_GPIO);
-		else
-			disable_irq_wake(IRQ_MMP2_GPIO);
 		pcr = 1 << 21;
 		break;
 	/* WU0 */
@@ -276,7 +272,6 @@ void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 		apcr_wakeups |= pcr;
 	}
 }
-EXPORT_SYMBOL_GPL(mmp3_set_wakeup);
 
 /* secondary interrupt of INT #5 */
 #define IRQ_MMP3_RTC_BASE               (IRQ_MMP2_MUX_BASE + 4)
@@ -310,7 +305,7 @@ int mmp2_set_wake(struct irq_data *d, unsigned int on)
 		mmp3_set_wakeup(MMP_WAKEUP_PMIC, on);
 		break;
 	case IRQ_MMP2_MMC2:
-//	case IRQ_MMP2_GPIO:
+	case IRQ_MMP2_GPIO:
 		/* mmc use WAKEUP2, same as GPIO wakeup source */
 		mmp3_set_wakeup(MMP_WAKEUP_GPIO, on);
 		break;
@@ -801,9 +796,9 @@ static int mmp3_pm_enter(suspend_state_t state)
 	 * TODO: If any wakeup source uses thread to handle its interrupt,
 	 * make sure the interrupt is enabled here.
 	 */
-	mmp3_set_wakeup(MMP_WAKEUP_GPIO, true);
-
+	enable_irq_wake(IRQ_MMP2_GPIO);
 	mmp3_pm_enter_d2();
+	disable_irq_wake(IRQ_MMP2_GPIO);
 
 	return 0;
 }

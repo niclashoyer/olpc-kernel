@@ -93,6 +93,4 @@ enum mmp3_wakeup_src_t {
 	MMP_WAKEUP_MIPI_HSI = 30,
 };
 
-void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable);
-
 #endif

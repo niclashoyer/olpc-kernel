@@ -17,6 +17,7 @@
 #include <linux/gpio.h>
 #include <linux/gpio-pxa.h>
 #include <linux/init.h>
+#include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/irqdomain.h>
 #include <linux/io.h>
@@ -96,6 +97,7 @@ static DEFINE_SPINLOCK(gpio_lock);
 static struct pxa_gpio_chip *pxa_gpio_chips;
 static int gpio_type;
 static void __iomem *gpio_reg_base;
+static int irq_mux;
 
 #define for_each_gpio_chip(i, c)			\
 	for (i = 0, c = &pxa_gpio_chips[0]; i <= pxa_last_gpio; i += 32, c++)
@@ -594,8 +596,19 @@ err:
 	iounmap(gpio_reg_base);
 	return ret;
 }
+
+static int mmp_gpio_set_wake(unsigned int gpio, unsigned int on)
+{
+	if (on) 
+		enable_irq_wake(irq_mux);
+	else
+		disable_irq_wake(irq_mux);
+	return 0;
+}
+
 #else
 #define pxa_gpio_probe_dt(pdev)		(-1)
+#define mmp_gpio_set_wake(d, on)	(0)
 #endif
 
 static int __devinit pxa_gpio_probe(struct platform_device *pdev)
@@ -605,7 +618,7 @@ static int __devinit pxa_gpio_probe(struct platform_device *pdev)
 	struct clk *clk;
 	struct pxa_gpio_platform_data *info;
 	int gpio, irq, ret, use_of = 0;
-	int irq0 = 0, irq1 = 0, irq_mux, gpio_offset = 0;
+	int irq0 = 0, irq1 = 0, gpio_offset = 0;
 
 	ret = pxa_gpio_probe_dt(pdev);
 	if (ret < 0)
@@ -654,7 +667,10 @@ static int __devinit pxa_gpio_probe(struct platform_device *pdev)
 
 	/* Initialize GPIO chips */
 	info = dev_get_platdata(&pdev->dev);
-	pxa_init_gpio_chip(pxa_last_gpio, info ? info->gpio_set_wake : NULL);
+	if (!info && use_of) 
+		pxa_init_gpio_chip(pxa_last_gpio, mmp_gpio_set_wake);
+	else
+		pxa_init_gpio_chip(pxa_last_gpio, info ? info->gpio_set_wake : NULL);
 
 	/* clear all GPIO edge detects */
 	for_each_gpio_chip(gpio, c) {

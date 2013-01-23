@@ -473,7 +473,9 @@ static int sdhci_pxav3_resume(struct device *dev)
 	/* Reset for next time */
 	powered_suspend = false;
 
-	mfp_write(WLAN_1BIT_MODE_IRQ, save_wol_mfpr);
+	if (pdata->power_mfp > 0) {
+		mfp_write(WLAN_1BIT_MODE_IRQ, save_wol_mfpr);
+	}
 
 	return sdhci_resume_host(host);
 }

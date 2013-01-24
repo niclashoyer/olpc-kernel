@@ -298,6 +298,15 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 					      !pdata->power_gpio_invert);
 		}
 
+		if (gpio_is_valid(pdata->power_gpio+2)) {
+			ret = gpio_request(pdata->power_gpio+2, "sdhci_reset");
+			if (ret) {
+				dev_err(mmc_dev(host->mmc),
+					"failed to allocate reset gpio\n");
+				goto err_reset_req;
+			}
+		}
+
 		if (gpio_is_valid(pdata->ext_cd_gpio)) {
 			ret = gpio_request(pdata->ext_cd_gpio, "sdhci_cd");
 			if (ret) {
@@ -350,6 +359,9 @@ err_cd_irq_req:
 	if (gpio_is_valid(pdata->ext_cd_gpio))
 		gpio_free(pdata->ext_cd_gpio);
 err_cd_req:
+	if (gpio_is_valid(pdata->power_gpio+2))
+		gpio_free(pdata->power_gpio+2);
+err_reset_req:
 	if (gpio_is_valid(pdata->power_gpio))
 		gpio_free(pdata->power_gpio);
 err_power_req:
@@ -422,8 +434,11 @@ static int sdhci_pxav3_suspend(struct device *dev)
 	 * Disabling the clock over a powered-suspend causes
 	 * command timeouts after resume, don't know why yet.
 	 */
-	if (!err && !powered_suspend)
+	if (!err && !powered_suspend) {
 		clk_disable(pxa->clk);
+		if (gpio_is_valid(pdata->power_gpio))
+			gpio_set_value(pdata->power_gpio, pdata->power_gpio_invert);
+	}
 
 	return err;
 }
@@ -432,9 +447,28 @@ static int sdhci_pxav3_resume(struct device *dev)
 {
         struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
+        struct sdhci_pxa_platdata *pdata = dev_get_platdata(dev);
 
-	if (!powered_suspend)
+	if (!powered_suspend) {
 		clk_enable(pxa->clk);
+		if (gpio_is_valid(pdata->power_gpio)) {
+			gpio_set_value(pdata->power_gpio,
+				!pdata->power_gpio_invert);
+			/* Give some time for the card to come up. */
+			msleep(1);
+
+			/* Hit the wlan reset gpio */
+			if ((strncmp(mmc_hostname(host->mmc), "mmc0", 4) == 0)
+			   && gpio_is_valid(pdata->power_gpio+2)) {
+				gpio_direction_output(pdata->power_gpio+2, 0);
+				udelay(10);
+				gpio_set_value(pdata->power_gpio+2, 1);
+				msleep(5);
+				pr_info("%s: done resetting wlan\n",
+					mmc_hostname(host->mmc));
+			}
+		}
+	}
 
 	/* Reset for next time */
 	powered_suspend = false;

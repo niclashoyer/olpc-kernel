@@ -50,6 +50,9 @@ static struct {
         struct clk *clk;
 	void *reg_base;
 
+	u32 mmio_start; 
+	u32 mmio_len;
+
 	struct fbi_info gfx_info;
 	struct fbi_info ovly_info;
 	struct mach_info mach_info;
@@ -180,6 +183,16 @@ struct lcd_regs *get_regs(int id)
 u32 dss_reg(u16 id)
 {
 	return (u32)pxa168fb_dss.reg_base + id;
+}
+
+u32 dss_mmio_start()
+{
+	return (u32)pxa168fb_dss.mmio_start;
+}
+
+u32 dss_mmio_len()
+{
+	return (u32)pxa168fb_dss.mmio_len;
 }
 
 u32 dss_readl(u16 id)
@@ -944,6 +957,8 @@ static struct pxa168fb_mach_info *pxa168fb_dss_dt_get_mi(struct device_node *chi
 	mi->phy_type = 0;
         mi->active = 1;
 	mi->mmap = 1;
+	mi->spi_ctrl = -1;
+	mi->pxa168fb_lcd_power = NULL; 
 
         /* XXX I need to work out some generic way to describe pixel formats */
         if (0 == of_property_read_u32(child, "lcd-pn-ctrl0-regval", &propval)) {
@@ -1081,6 +1096,9 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 		ret = -ENOENT;
 		goto failed_put_clk;
 	}
+
+	pxa168fb_dss.mmio_start = res->start;
+	pxa168fb_dss.mmio_len = res->end - res->start + 1;
 
 	/* Map LCD controller registers */
 	pxa168fb_dss.reg_base = devm_ioremap_nocache(&pdev->dev, res->start,

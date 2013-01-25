@@ -13,6 +13,7 @@
  * License. See the file COPYING in the main directory of this archive for
  * more details.
  */
+#define DEBUG
 
 #include <linux/module.h>
 #include <linux/moduleparam.h>
@@ -32,6 +33,7 @@
 #include <linux/uaccess.h>
 #include <linux/proc_fs.h>
 #include <linux/platform_device.h>
+#include <linux/gcd.h>
 #include <asm/cacheflush.h>
 
 #include <mach/gpio.h>
@@ -381,6 +383,13 @@ static int pxa168fb_set_par(struct fb_info *info)
 		info->fix.visual = FB_VISUAL_TRUECOLOR;
 
 	info->fix.line_length = var->xres_virtual * var->bits_per_pixel / 8;
+
+        /* This probably needs to be refined. For now we want
+         * to be able to pan either a fully rotated resolution
+         * or a another full screen.  To do this we set the 
+         * ypanstep to gcd of x and y of resolution
+         */
+        info->fix.ypanstep = gcd(var->yres, var->xres);
 
 	/* when lcd is suspend, read or write lcd controller's
 	* register is not effective, so just return*/
@@ -1109,10 +1118,9 @@ static int __init pxa168fb_gfx_probe(struct platform_device *pdev)
 	info->fix.xpanstep = 1;
 	info->fix.ypanstep = 1;
 	info->fix.ywrapstep = 0;
-#ifdef FIXME
-	info->fix.mmio_start = res->start;
-	info->fix.mmio_len = res->end - res->start + 1;
-#endif
+	info->fix.mmio_start = dss_mmio_start();
+	info->fix.mmio_len = dss_mmio_len();
+	pr_info("MMIO start 0x%8x, size %d\n", info->fix.mmio_start, info->fix.mmio_len);
 	info->fix.accel = FB_ACCEL_NONE;
 	info->fbops = &pxa168fb_ops;
 	info->pseudo_palette = fbi->pseudo_palette;

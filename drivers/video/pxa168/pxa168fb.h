@@ -456,6 +456,8 @@ extern void dss_register_gfx_info(struct pxa168fb_info *fbi);
 extern void dss_register_ovly_info(struct pxa168fb_info *fbi); 
 extern int dss_active(void);
 extern u32 dss_reg(u16 id);
+extern u32 dss_mmio_start(void);
+extern u32 dss_mmio_len(void);
 extern u32 dss_readl(u16 id);
 extern void dss_writel(u32 value, u16 id);
 extern u32 dma_ctrl_read(int id, int ctrl1);

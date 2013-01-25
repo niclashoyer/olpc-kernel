@@ -54,7 +54,7 @@ struct hdmi_info {
 
 	u32		gpio;
 	unsigned int	irq;
-	bool		hpd_in;
+	int		hpd_in;
 
 	struct i2c_adapter	*adapter;
 	u8		*edid;
@@ -610,6 +610,14 @@ static irqreturn_t hdmi_hpd_handler(int irq, void *dev_id)
         return IRQ_NONE;
 }
 
+static ssize_t hdmi_show_hpd(struct device *dev,
+                struct device_attribute *attr, char *buf)
+{
+	return sprintf(buf, "%d\n", atomic_read(&hdmi_state));
+}
+
+static DEVICE_ATTR(hpd, S_IRUGO , hdmi_show_hpd, NULL);
+
 #ifdef CONFIG_OF
 static const struct of_device_id pxa688_hdmi_of_match[] = {
         {
@@ -721,6 +729,12 @@ static int __init pxa688_hdmi_probe(struct platform_device *pdev)
 
 	hdmi_hpd_work(&hi->work);
         platform_set_drvdata(pdev, hi);
+
+	ret = device_create_file(&pdev->dev, &dev_attr_hpd);
+        if (ret < 0) {
+                pr_err("device attr create fail: %d\n", ret);
+                goto failed_freemem;
+        }
 
         return 0;
 

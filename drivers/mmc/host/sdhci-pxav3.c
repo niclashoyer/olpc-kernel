@@ -209,10 +209,14 @@ static struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 
 	pdata->ext_cd_gpio = of_get_named_gpio(np, "cd-gpios", 0);
 	pdata->power_gpio = of_get_named_gpio_flags(np, "power-gpios", 0, &gpio_flags);
-	pdata->power_mfp = pdata->power_gpio;
-
 	if (gpio_flags == OF_GPIO_ACTIVE_LOW)
 		pdata->power_gpio_invert = true;
+
+	pdata->reset_gpio = of_get_named_gpio_flags(np, "reset-gpios", 0, &gpio_flags);
+	if (gpio_flags == OF_GPIO_ACTIVE_LOW)
+		pdata->reset_gpio_invert = true;
+
+	pdata->power_mfp = pdata->power_gpio;
 
 	return pdata;
 }
@@ -298,8 +302,8 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 					      !pdata->power_gpio_invert);
 		}
 
-		if (gpio_is_valid(pdata->power_gpio+2)) {
-			ret = gpio_request(pdata->power_gpio+2, "sdhci_reset");
+		if (gpio_is_valid(pdata->reset_gpio)) {
+			ret = gpio_request(pdata->reset_gpio, "sdhci_reset");
 			if (ret) {
 				dev_err(mmc_dev(host->mmc),
 					"failed to allocate reset gpio\n");
@@ -359,8 +363,8 @@ err_cd_irq_req:
 	if (gpio_is_valid(pdata->ext_cd_gpio))
 		gpio_free(pdata->ext_cd_gpio);
 err_cd_req:
-	if (gpio_is_valid(pdata->power_gpio+2))
-		gpio_free(pdata->power_gpio+2);
+	if (gpio_is_valid(pdata->reset_gpio))
+		gpio_free(pdata->reset_gpio);
 err_reset_req:
 	if (gpio_is_valid(pdata->power_gpio))
 		gpio_free(pdata->power_gpio);
@@ -458,11 +462,12 @@ static int sdhci_pxav3_resume(struct device *dev)
 			msleep(1);
 
 			/* Hit the wlan reset gpio */
-			if ((strncmp(mmc_hostname(host->mmc), "mmc0", 4) == 0)
-			   && gpio_is_valid(pdata->power_gpio+2)) {
-				gpio_direction_output(pdata->power_gpio+2, 0);
+			if (gpio_is_valid(pdata->reset_gpio)) {
+				gpio_direction_output(pdata->reset_gpio,
+					!pdata->reset_gpio_invert);
 				udelay(10);
-				gpio_set_value(pdata->power_gpio+2, 1);
+				gpio_set_value(pdata->reset_gpio,
+					pdata->reset_gpio_invert);
 				msleep(5);
 				pr_info("%s: done resetting wlan\n",
 					mmc_hostname(host->mmc));

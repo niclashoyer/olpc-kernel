@@ -55,8 +55,10 @@ struct sdhci_pxa_platdata {
 	unsigned int	ext_cd_gpio;
 	bool		ext_cd_gpio_invert;
 	unsigned int	power_gpio;
-	int		power_mfp;
 	bool		power_gpio_invert;
+	unsigned int	reset_gpio;
+	bool		reset_gpio_invert;
+	int		power_mfp;
 	unsigned int	max_speed;
 	unsigned int	host_caps;
 	unsigned int	quirks;

@@ -195,6 +195,170 @@ static void mmp3_camera_island_off(void)
 	__raw_writel(0, island_ctl);		/* Island power off */
 }
 
+#define GC2D_CLK_DIV(n)         ((n & 0xF) << 28)
+#define GC2D_CLK_DIV_MSK        GC2D_CLK_DIV(0xF)
+#define GC2D_CLK_SRC_SEL(n)     ((n & 3) << 12)
+#define GC2D_CLK_SRC_SEL_MSK    GC2D_CLK_SRC_SEL(3)
+#define GC2D_AXICLK_EN          (1u << 19)
+#define GC2D_AXI_RST_N          (1u << 18)
+
+#define GC3D_CLK_DIV(n)         ((n & 0xF) << 24)
+#define GC3D_CLK_DIV_MSK        GC3D_CLK_DIV(0xF)
+#define GC3D_CLK_SRC_SEL(n)     ((n & 3) << 6)
+#define GC3D_CLK_SRC_SEL_MSK    GC3D_CLK_SRC_SEL(3)
+#define GC3D_ACLK_SEL(n)        ((n & 3) << 4)
+#define GC3D_ACLK_SEL_MSK       GC3D_ACLK_SEL(3)
+#define GC3D_AXICLK_EN          (1u << 2)
+#define GC3D_AXI_RST_N          (1u << 0)
+
+#define GC2D3D_CLK_EN           (1u << 3)
+#define GC2D_CLK_EN             (1u << 20)
+#define GC2D3D_RST_N            (1u << 1)
+
+#define GC_PWRUP(n)             ((n & 3) << 9)
+#define GC_PWRUP_MSK            GC_PWRUP(3)
+#define GC_ISB                  (1u << 8)
+
+#define GC_CLK_RATE(div, src, aclk)                             \
+        (GC2D_CLK_DIV(div) | GC2D_CLK_SRC_SEL(src)              \
+        | GC3D_CLK_DIV(div) | GC3D_CLK_SRC_SEL(src)             \
+        | GC3D_ACLK_SEL(aclk))
+
+#define GC_CLK_RATE_MSK                                         \
+        (GC2D_CLK_DIV_MSK | GC2D_CLK_SRC_SEL_MSK                \
+        | GC3D_CLK_DIV_MSK | GC3D_CLK_SRC_SEL_MSK               \
+        | GC3D_ACLK_SEL_MSK)
+
+#define GC_SET_BITS(set, clear) {\
+        unsigned long tmp;\
+        tmp = __raw_readl(apmu_base + 0xcc);\
+        tmp &= ~(clear);\
+        tmp |= set;\
+        __raw_writel(tmp, apmu_base + 0xcc);\
+}
+
+static void mmp3_gc_island_on(void)
+{
+	void __iomem *island_ctl = apmu_base + 0x1f4;
+	void __iomem *clk_reg = apmu_base + 0xcc;
+	unsigned long gc_rate_cfg;
+
+        unsigned long regval;
+        regval = __raw_readl(clk_reg);
+
+	if (regval & (GC_PWRUP_MSK | GC_ISB))
+		goto enable_clock; /*Pwr is already on*/
+
+        pr_info("gc_pwr turning it on...\n");
+        /* 0, set to boot default value, source on PLL1*/
+        writel(GC_CLK_RATE(3, 0, 0), clk_reg);
+
+        /* 1. Turn on power switches */
+        regval = __raw_readl(clk_reg);
+	regval = readl(clk_reg);
+	regval &= ~GC_PWRUP_MSK;
+	regval |= GC_PWRUP(1);
+	writel(regval, clk_reg);
+	udelay(10);
+	regval |= GC_PWRUP(3);
+	writel(regval, clk_reg);
+	udelay(10);
+
+	/* 2. disable isolation*/
+	regval = readl(clk_reg);
+	regval |= GC_ISB;
+	writel(regval, clk_reg);
+
+	/* 3. enable SRAM dummy clock*/
+	regval = readl(island_ctl);
+	regval |= (1u << 4);
+	writel(regval, island_ctl);
+	udelay(250);
+	regval = readl(island_ctl);
+	regval &= ~(1u << 4);
+	writel(regval, island_ctl);
+
+	/* 4. enable AXI clocks*/
+	regval = readl(clk_reg);
+	regval |= (GC3D_AXICLK_EN | GC2D_AXICLK_EN);
+	writel(regval, clk_reg);
+
+	/* 5. change source if necessary*/
+
+	/* 6. enable GC clock */
+	regval = readl(clk_reg);
+	regval |= GC2D3D_CLK_EN | GC2D_CLK_EN;
+	writel(regval, clk_reg);
+
+	/* 7. deassert resets*/
+	/* GC300 requires AXI reset first, not align with B0 datasheet*/
+	regval = readl(clk_reg);
+	regval |= (1u << 1);
+	writel(regval, clk_reg);
+	udelay(100);
+	regval = readl(clk_reg);
+	regval |= ((1u << 18) | (1u << 0));
+	writel(regval, clk_reg);
+
+	/* 8 gate clock */
+	regval = readl(clk_reg);
+	regval &= ~(GC2D_AXICLK_EN | GC3D_AXICLK_EN | GC2D3D_CLK_EN
+			| GC2D_CLK_EN);
+	writel(regval, clk_reg);
+
+enable_clock:
+        gc_rate_cfg = GC_CLK_RATE(2, 2, 2);
+        gc_rate_cfg &= GC_CLK_RATE_MSK;
+
+        GC_SET_BITS(gc_rate_cfg, GC_CLK_RATE_MSK);
+        GC_SET_BITS(GC2D_CLK_EN | GC2D3D_CLK_EN | GC2D_AXICLK_EN\
+                        | GC3D_AXICLK_EN, 0);
+}
+
+static void mmp3_gc_island_off(void)
+{
+	void __iomem *clk_reg = apmu_base + 0xcc;
+
+        unsigned long regval;
+        regval = __raw_readl(clk_reg);
+
+	if ((regval & (GC_PWRUP_MSK | GC_ISB)) == 0)
+		return; /*Pwr is already off*/
+
+	/* 1. isolation */
+	regval = readl(clk_reg);
+	regval &= ~GC_ISB;
+	writel(regval, clk_reg);
+
+	/* 2. reset*/
+	regval = readl(clk_reg);
+	regval &= ~(GC2D_AXI_RST_N | GC3D_AXI_RST_N | GC2D3D_RST_N);
+	writel(regval, clk_reg);
+
+	/* 3. make sure clock disabled*/
+	regval = readl(clk_reg);
+	regval &= ~(GC2D_AXICLK_EN | GC3D_AXICLK_EN | GC2D3D_CLK_EN | GC2D_CLK_EN);
+	writel(regval, clk_reg);
+
+	/* 4. turn off power */
+	regval = readl(clk_reg);
+	regval &= ~GC_PWRUP_MSK;
+	writel(regval, clk_reg);
+}
+
+static void clk_mmp_enable_gc(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3) {
+		mmp3_gc_island_on();
+	}
+}
+
+static void clk_mmp_disable_gc(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3)
+		mmp3_gc_island_off();
+}
+
 static void clk_mmp_enable_ccic(void __iomem *clk_reg)
 {
 	if (apmu_is_mmp3) {
@@ -267,6 +431,9 @@ int clk_mmp_enable(struct clk_hw *hw)
 		case 0x5c:	/* USB */
 			clk_mmp_enable_usb(clk_reg);
 			break;
+		case 0xcc:	/* GC */
+			clk_mmp_enable_gc(clk_reg);
+			break;
 		case 0xf4:	/* CCIC2 */
 			clk_mmp_enable_ccic(clk_reg);
 			break;
@@ -305,6 +472,9 @@ void clk_mmp_disable(struct clk_hw *hw)
 			break;
 		case 0x5c:	/* USB */
 			clk_mmp_disable_usb(clk_reg);
+			break;
+		case 0xcc:	/* GC */
+			clk_mmp_disable_gc(clk_reg);
 			break;
 		case 0xf4:	/* CCIC2 */
 			clk_mmp_disable_ccic(clk_reg);

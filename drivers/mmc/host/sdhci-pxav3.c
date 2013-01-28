@@ -227,6 +227,20 @@ static inline struct sdhci_pxa_platdata *pxav3_get_mmc_pdata(struct device *dev)
 }
 #endif
 
+static void sdhci_pxav3_toggle_reset_gpio(struct device *dev) {
+	struct sdhci_host *host = dev_get_drvdata(dev);
+	struct sdhci_pxa_platdata *pdata = dev_get_platdata(dev);
+
+	if (gpio_is_valid(pdata->reset_gpio)) {
+		gpio_direction_output(pdata->reset_gpio,
+				     !pdata->reset_gpio_invert);
+		udelay(10);
+		gpio_set_value(pdata->reset_gpio, pdata->reset_gpio_invert);
+		msleep(5);
+		pr_info("%s: done resetting wlan\n", mmc_hostname(host->mmc));
+	}
+}
+
 static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 {
 	struct sdhci_pltfm_host *pltfm_host;
@@ -352,6 +366,8 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 	pdev->dev.platform_data = pdata;
 	platform_set_drvdata(pdev, host);
 
+	sdhci_pxav3_toggle_reset_gpio(dev);
+
 	return 0;
 
 err_add_host:
@@ -462,16 +478,7 @@ static int sdhci_pxav3_resume(struct device *dev)
 			msleep(1);
 
 			/* Hit the wlan reset gpio */
-			if (gpio_is_valid(pdata->reset_gpio)) {
-				gpio_direction_output(pdata->reset_gpio,
-					!pdata->reset_gpio_invert);
-				udelay(10);
-				gpio_set_value(pdata->reset_gpio,
-					pdata->reset_gpio_invert);
-				msleep(5);
-				pr_info("%s: done resetting wlan\n",
-					mmc_hostname(host->mmc));
-			}
+			sdhci_pxav3_toggle_reset_gpio(dev);
 		}
 	}
 

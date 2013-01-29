@@ -458,15 +458,45 @@ pxa168fb_setcolreg(unsigned int regno, unsigned int red, unsigned int green,
 	return 0;
 }
 
+static void pxa168fb_cursor(struct pxa168fb_info *fbi, int store)
+{
+	int i;
+
+	if (store) {
+		for (i=0; i < 256; i++) {
+			dss_writel((0x0 << 14) | (0xc << 8 ) | i, LCD_SPU_SRAM_CTRL);
+			fbi->cursor_image[i] = *((u32*)dss_reg(LCD_SPU_HWC_RDDAT));
+		}
+		fbi->cursor_status = *((u32*)dss_reg(LCD_SPU_DMA_CTRL0));
+	} else {
+	        dss_writel((0x1 << 15) | (0x0 << 7), LCD_SPU_SRAM_PARA1);
+
+		for (i=0; i < 256; i++) {
+			dss_writel(fbi->cursor_image[i], LCD_SPU_SRAM_WRDAT);
+			dss_writel((0x2 << 14) | (0xc << 8 ) | i, LCD_SPU_SRAM_CTRL);
+		}
+
+		if (fbi->cursor_status & CFG_HWC_ENA_MASK) {
+			gfx_info.fbi[0]->cursor_status &= ~CFG_HWC_ENA_MASK;
+			dss_writel(fbi->cursor_status |= (CFG_HWC_ENA(0x1) & 0x07000000),
+                        LCD_SPU_DMA_CTRL0);
+        	}
+
+        }
+}
+
 static int pxa168fb_active(struct pxa168fb_info *fbi, int active)
 {
 	struct pxa168fb_mach_info *mi = fbi->dev->platform_data;
 
 	dev_dbg(fbi->fb_info->dev, "Enter %s fbi[%d] active %d\n",
 			__func__, fbi->id, active);
+
 	if (!active && fbi->active) {
 		atomic_set(&fbi->w_intr, 1);
 		wake_up(&fbi->w_intr_wq);
+
+		pxa168fb_cursor(fbi, 1);
 
 		/* disable external panel power */
 		if (pxa168fb_power(fbi, mi, 0))
@@ -493,6 +523,8 @@ static int pxa168fb_active(struct pxa168fb_info *fbi, int active)
 			pr_err("%s fbi %d phy error\n", __func__, fbi->id);
 			return -EIO;
 		}
+
+		pxa168fb_cursor(fbi, 0);
 
 		fbi->active = 1;
 		set_dma_active(fbi);

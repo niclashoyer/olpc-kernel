@@ -217,6 +217,9 @@ struct pxa168fb_info {
 
 	/* gamma correction */
 	struct mvdisp_gamma	gamma;
+
+	u32			cursor_image[256];
+	u32			cursor_status;
 };
 
 struct dsi_phy {

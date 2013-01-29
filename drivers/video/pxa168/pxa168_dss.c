@@ -618,12 +618,12 @@ static irqreturn_t pxa168fb_handle_irq(int irq, void *dev_id)
 static int pxa168fb_dss_suspend(struct device *dev)
 {
 	u32 mask = CFG_GRA_ENA_MASK;
-	pr_info("PXA168FB going down!!!\n");
 
 	/* stop all dma transaction */
 #ifndef CONFIG_PXA168_V4L2_OVERLAY
 	mask |= CFG_DMA_ENA_MASK;
 #endif
+
 	dma_ctrl_set(0, 0, mask, 0);
 	dma_ctrl_set(1, 0, mask, 0);
 
@@ -1075,8 +1075,6 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 	struct resource *res;
 	int ret = 0;
 
-	pr_info("pxa168fb_dss_probe\n");
-
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	if (res == NULL) {
 		dev_err(&pdev->dev, "no IO memory defined\n");
@@ -1214,6 +1212,7 @@ static struct platform_driver pxa168fb_dss_driver = {
 		.name	= "pxa168fb-dss",
 		.owner	= THIS_MODULE,
 		.of_match_table = pxa168fb_dss_of_match,
+//                .pm     = &pxa168fb_pm_ops,
 	},
 //	.probe		= pxa168fb_dss_probe,
 	.remove		= __devexit_p(pxa168fb_remove),

@@ -136,7 +136,7 @@ config CPU_MMP2
 config MMP2_GPU
 tristate "Vivante Graphics Accelerator GCx00"
 	depends on CPU_MMP2
-	select VIVANTE_GC_SUPPORT
+	select GALCORE 
 	select GALCORE_ENABLE_ARM_L2_CACHE
 	select GALCORE_PLATFORM_GPU
 	select GALCORE_USE_3D_VG

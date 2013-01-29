@@ -932,7 +932,7 @@ static void pxa168fb_set_default(struct pxa168fb_info *fbi,
 	 * any other LCD registers read/write, or there maybe issues.
 	 */
 	tmp = dss_readl(LCD_TOP_CTRL);
-	tmp |= 0xfff0;		/* FIXME */
+	tmp |= 0xffc0;		/* FIXME */
 	dss_writel(tmp, LCD_TOP_CTRL);
 	/* enable 16 cycle burst length to get better formance */
 	//dss_writel(mi->io_pad_ctrl, SPU_IOPAD_CONTROL);

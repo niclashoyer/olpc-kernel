@@ -364,7 +364,7 @@
         This define enables the power management code.
 */
 #ifndef gcdPOWER_MANAGEMENT
-#   define gcdPOWER_MANAGEMENT                  1
+#   define gcdPOWER_MANAGEMENT                  0
 #endif
 
 /*

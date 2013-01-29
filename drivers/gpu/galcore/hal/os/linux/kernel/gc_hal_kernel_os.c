@@ -31,6 +31,7 @@
 #include <linux/math64.h>
 #endif
 #include <linux/delay.h>
+#include <linux/clk.h>
 
 #if MRVL_VIDEO_MEMORY_USE_PMEM
 #ifdef MRVL_VIDEO_MEMORY_USE_ION
@@ -1155,7 +1156,7 @@ _FreeAllNonPagedMemoryCache(
         }
 
 #ifndef NO_DMA_COHERENT
-    dma_free_coherent(gcvNULL,
+    dma_free_coherent(Os->device->dev,
                     cache->size,
                     cache->addr,
                     cache->dmaHandle);
@@ -1941,7 +1942,7 @@ gckOS_MapMemory(
         }
 
 #ifndef NO_DMA_COHERENT
-        if (dma_mmap_coherent(gcvNULL,
+        if (dma_mmap_coherent(Os->device->dev,
                     mdlMap->vma,
                     mdl->addr,
                     mdl->dmaHandle,
@@ -2269,10 +2270,11 @@ gckOS_AllocateNonPagedMemory(
     if (addr == gcvNULL)
 #endif
     {
-        addr = dma_alloc_coherent(gcvNULL,
+        //addr = dma_alloc_coherent(Os->device->dev,
+        addr = dma_alloc_writecombine(Os->device->dev,
                 mdl->numPages * PAGE_SIZE,
                 &mdl->dmaHandle,
-                GFP_KERNEL | __GFP_NOWARN);
+                GFP_ATOMIC);
     }
 #else
     size    = mdl->numPages * PAGE_SIZE;
@@ -2303,7 +2305,9 @@ gckOS_AllocateNonPagedMemory(
 
     vaddr           = (gctPOINTER)page_address(page);
     mdl->dmaHandle  = virt_to_phys(vaddr);
+#ifdef NO_DMA_COHERENT
     mdl->kaddr      = vaddr;
+#endif
 
 #if gcdNONPAGED_MEMORY_CACHEABLE
     addr = vaddr;
@@ -2435,7 +2439,7 @@ gckOS_AllocateNonPagedMemory(
         }
 
 #ifndef NO_DMA_COHERENT
-        if (dma_mmap_coherent(gcvNULL,
+        if (dma_mmap_coherent(Os->device->dev,
                 mdlMap->vma,
                 mdl->addr,
                 mdl->dmaHandle,
@@ -2521,11 +2525,13 @@ OnError:
         gcmkVERIFY_OK(_DestroyMdlMap(mdl, mdlMap));
     }
 
+#ifdef NO_DMA_COHERENT
     if (mdl->kaddr != gcvNULL)
     {
         /* Free pages if fails in mapping. */
         free_pages((gctUINT32)mdl->kaddr, get_order(mdl->numPages * PAGE_SIZE));
     }
+#endif
 
     if (mdl != gcvNULL)
     {
@@ -2608,7 +2614,7 @@ gceSTATUS gckOS_FreeNonPagedMemory(
                                  mdl->dmaHandle))
 #endif
     {
-        dma_free_coherent(gcvNULL,
+        dma_free_coherent(Os->device->dev,
                 mdl->numPages * PAGE_SIZE,
                 mdl->addr,
                 mdl->dmaHandle);
@@ -5641,7 +5647,9 @@ gckOS_AllocateVidmemFromMemblock(
     MEMORY_LOCK(Os);
     locked = gcvTRUE;
 
+#ifdef NO_DMA_COHERENT
     mdl->kaddr = addr;
+#endif
     mdl->addr = gcvNULL;
 
     /* Return allocated memory. */
@@ -6759,9 +6767,11 @@ gckOS_WriteMemory(
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 
+#if NO_USER_DIRECT_ACCESS_FROM_KERNEL
 OnError:
     gcmkFOOTER();
     return status;
+#endif
 }
 
 /*******************************************************************************
@@ -8649,6 +8659,7 @@ gckOS_SetGPUPower(
     gcmkHEADER_ARG("Os=0x%X Core=%d Clock=%d Power=%d", Os, Core, Clock, Power);
 
     /* TODO: Put your code here. */
+    gckOS_GpuPowerEnable(Os, Clock, Power, 0);
 
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
@@ -10000,6 +10011,7 @@ gckOS_VerifyThread(
 
 static gceSTATUS
 _GetGcClock(
+    IN gckOS Os,
     OUT struct clk** Clk
     )
 {
@@ -10010,7 +10022,10 @@ _GetGcClock(
         struct clk * tmp = gcvNULL;
         *Clk = gcvNULL;
 
-        tmp = clk_get(gcvNULL, "GCCLK");
+	if (Os->device)
+        	tmp = clk_get(Os->device->dev, "GCCLK");
+	else
+        	tmp = clk_get(gcvNULL, "GCCLK");
 
         if (IS_ERR(tmp))
         {
@@ -10068,7 +10083,7 @@ gckOS_QueryClkRate(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Rate != gcvNULL);
 
-    gcmkONERROR(_GetGcClock(&clkGC));
+    gcmkONERROR(_GetGcClock(Os, &clkGC));
     rate = clk_get_rate(clkGC);
 
     if(rate == (unsigned long)-1)
@@ -10116,7 +10131,7 @@ gckOS_GpuPowerEnable(
         }
 #endif
         /* 2. enable gc clock */
-        gcmkONERROR(_GetGcClock(&clkGC));
+        gcmkONERROR(_GetGcClock(Os, &clkGC));
 
 #if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_988
         if(Frequency != 0)
@@ -10163,7 +10178,7 @@ gckOS_GpuPowerDisable(
     {
         /* 2. disable GC clock */
         struct clk * clkGC = gcvNULL;
-        gcmkONERROR(_GetGcClock(&clkGC));
+        gcmkONERROR(_GetGcClock(Os, &clkGC));
         clk_disable(clkGC);
 
 #if MRVL_CONFIG_AXICLK_CONTROL

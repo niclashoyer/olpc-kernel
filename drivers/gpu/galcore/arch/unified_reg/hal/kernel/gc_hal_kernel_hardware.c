@@ -2599,6 +2599,7 @@ gckHARDWARE_Interrupt(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
 
+    gcmkVERIFY_OBJECT(Hardware->kernel, gcvOBJ_KERNEL);
     /* Extract gckEVENT object. */
     eventObj = Hardware->kernel->eventObj;
     gcmkVERIFY_OBJECT(eventObj, gcvOBJ_EVENT);

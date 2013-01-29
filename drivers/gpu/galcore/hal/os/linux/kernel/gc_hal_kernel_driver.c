@@ -43,6 +43,8 @@
 #include <mach/hardware.h>
 #endif
 
+#include <linux/of_platform.h>
+
 /* Zone used for header/footer. */
 #define _GC_OBJ_ZONE    gcvZONE_DRIVER
 
@@ -83,7 +85,7 @@ module_param(registerMemBaseVG, ulong, 0644);
 static ulong registerMemSizeVG = 2 << 10;
 module_param(registerMemSizeVG, ulong, 0644);
 
-static ulong contiguousSize = 4 << 20;
+static ulong contiguousSize = 50 << 20;
 module_param(contiguousSize, ulong, 0644);
 
 static ulong contiguousBase = 0;
@@ -994,7 +996,7 @@ OnError:
 #if !USE_PLATFORM_DRIVER
 static int __init drv_init(void)
 #else
-static int drv_init(void)
+static int drv_init(struct platform_device *pdev)
 #endif
 {
     int ret, i;
@@ -1006,8 +1008,10 @@ static int drv_init(void)
     gcmkHEADER();
 
 
+#if 0
 #if ENABLE_GPU_CLOCK_BY_DRIVER && (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28))
     gcmkONERROR(gckOS_GpuPowerEnable(gcvNULL, gcvTRUE, gcvTRUE, coreClock*1000*1000));
+#endif
 #endif
 
 #if MRVL_PLATFORM_NEVO
@@ -1077,7 +1081,7 @@ static int drv_init(void)
         pmemSize,
 #endif
         bankSize, fastClear, compression, baseAddress, physSize, signal,
-        logFileSize,
+        logFileSize, &pdev->dev,
         &device
         ));
 
@@ -1381,6 +1385,30 @@ static int __devinit gpu_probe(struct platform_device *pdev)
 
     gcmkHEADER();
 
+#ifdef CONFIG_OF
+    irqLine = platform_get_irq(pdev, 0);
+
+    if (irqLine < 0) {
+        printk(KERN_ERR "%s: No irq.\n",__FUNCTION__);
+        goto gpu_probe_fail;
+    }
+
+    irqLine2D = platform_get_irq(pdev, 1);
+
+    res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
+
+    if (!res)
+    {
+        printk(KERN_ERR "%s: No register base supplied.\n",__FUNCTION__);
+        goto gpu_probe_fail;
+    }
+
+    registerMemBaseVG = res->end;
+    registerMemSizeVG = res->end - res->start + 1;
+
+    registerMemBase2D = registerMemBaseVG + registerMemSizeVG + 1;
+    registerMemSize2D = res->end - res->start + 1;
+#else    
     res = platform_get_resource_byname(pdev, IORESOURCE_IRQ, "gpu_irq");
 
     if (!res)
@@ -1398,6 +1426,7 @@ static int __devinit gpu_probe(struct platform_device *pdev)
         printk(KERN_ERR "%s: No register base supplied.\n",__FUNCTION__);
         goto gpu_probe_fail;
     }
+#endif
 
     registerMemBase = res->start;
     registerMemSize = res->end - res->start + 1;
@@ -1418,7 +1447,7 @@ static int __devinit gpu_probe(struct platform_device *pdev)
     printk("\n[galcore] GC Version: %s\n", _GC_VERSION_STRING_);
     printk("\ncontiguousBase:%08x, contiguousSize:%08x\n", (gctUINT32)contiguousBase, (gctUINT32)contiguousSize);
 
-    ret = drv_init();
+    ret = drv_init(pdev);
 
     if (!ret)
     {
@@ -1706,6 +1735,14 @@ static const struct dev_pm_ops gpu_pm_ops = {
 };
 #endif
 
+static const struct of_device_id gpu_of_match[] = {
+        {
+                .compatible = "mrvl,galcore",
+        },
+        {},
+};
+MODULE_DEVICE_TABLE(of, gpu_of_match);
+
 static struct platform_driver gpu_driver = {
     .probe      = gpu_probe,
     .remove     = gpu_remove,
@@ -1720,6 +1757,7 @@ static struct platform_driver gpu_driver = {
 #if MRVL_CONFIG_USE_PM_RUNTIME
         .pm     = &gpu_pm_ops,
 #endif
+	.of_match_table = gpu_of_match,
     }
 };
 

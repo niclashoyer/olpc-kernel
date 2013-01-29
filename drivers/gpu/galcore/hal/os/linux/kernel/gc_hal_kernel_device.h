@@ -214,6 +214,7 @@ gceSTATUS gckGALDEVICE_Construct(
     IN gctUINT32 PhysSize,
     IN gctINT Signal,
     IN gctUINT LogFileSize,
+    IN struct device *dev,
     OUT gckGALDEVICE *Device
     );
 

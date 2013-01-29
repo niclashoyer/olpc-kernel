@@ -605,6 +605,7 @@ gckGALDEVICE_Construct(
     IN gctUINT32 PhysSize,
     IN gctINT Signal,
     IN gctUINT LogFileSize,
+    IN struct device *dev,
     OUT gckGALDEVICE *Device
     )
 {
@@ -734,6 +735,8 @@ gckGALDEVICE_Construct(
     /* Set up the contiguous memory. */
     device->contiguousSize = ContiguousSize;
 
+    device->dev = dev;
+
     /* Construct the gckOS object. */
     gcmkONERROR(gckOS_Construct(device, &device->os));
 
@@ -774,6 +777,7 @@ gckGALDEVICE_Construct(
     {
         device->kernels[gcvCORE_MAJOR] = gcvNULL;
     }
+
 
     if (IrqLine2D != -1)
     {
@@ -856,8 +860,6 @@ gckGALDEVICE_Construct(
     {
         device->kernels[gcvCORE_VG] = gcvNULL;
     }
-
-    device->dev                     = gcvNULL;
 
     /* Initialize power related values. */
     device->powerOffWhenIdle        = gcvTRUE;
@@ -1265,7 +1267,7 @@ gckGALDEVICE_Setup_ISR(
 #else
     ret = request_irq(
         Device->irqLines[gcvCORE_MAJOR], isrRoutine, IRQF_DISABLED,
-        "galcore interrupt service", Device
+        "galcore interrupt service", &Device
         );
 #endif
 

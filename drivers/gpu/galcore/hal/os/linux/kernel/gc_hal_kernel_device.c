@@ -756,10 +756,18 @@ gckGALDEVICE_Construct(
         }
 
         /* Setup the ISR manager. */
+#ifdef FIXME 
         gcmkONERROR(gckHARDWARE_SetIsrManager(
             device->kernels[gcvCORE_MAJOR]->hardware,
             (gctISRMANAGERFUNC) gckGALDEVICE_Setup_ISR,
             (gctISRMANAGERFUNC) gckGALDEVICE_Release_ISR,
+            device
+            ));
+#endif
+        gcmkONERROR(gckHARDWARE_SetIsrManager(
+            device->kernels[gcvCORE_MAJOR]->hardware,
+            (gctISRMANAGERFUNC) gckGALDEVICE_Enable_ISR,
+            (gctISRMANAGERFUNC) gckGALDEVICE_Disable_ISR,
             device
             ));
 
@@ -816,10 +824,18 @@ gckGALDEVICE_Construct(
         }
 
         /* Setup the ISR manager. */
+#ifdef FIXME
         gcmkONERROR(gckHARDWARE_SetIsrManager(
             device->kernels[gcvCORE_2D]->hardware,
             (gctISRMANAGERFUNC) gckGALDEVICE_Setup_ISR_2D,
             (gctISRMANAGERFUNC) gckGALDEVICE_Release_ISR_2D,
+            device
+            ));
+#endif
+        gcmkONERROR(gckHARDWARE_SetIsrManager(
+            device->kernels[gcvCORE_2D]->hardware,
+            (gctISRMANAGERFUNC) gckGALDEVICE_Enable_ISR_2D,
+            (gctISRMANAGERFUNC) gckGALDEVICE_Disable_ISR_2D,
             device
             ));
 
@@ -1412,6 +1428,90 @@ OnError:
 
 /*******************************************************************************
 **
+**  gckGALDEVICE_Enable_ISR
+**
+**  Start the ISR routine.
+**
+**  INPUT:
+**
+**      gckGALDEVICE Device
+**          Pointer to an gckGALDEVICE object.
+**
+**  OUTPUT:
+**
+**      Nothing.
+**
+**  RETURNS:
+**
+**      gcvSTATUS_OK
+**          Setup successfully.
+**      gcvSTATUS_GENERIC_IO
+**          Setup failed.
+*/
+gceSTATUS
+gckGALDEVICE_Enable_ISR(
+    IN gckGALDEVICE Device
+    )
+{
+    gceSTATUS status;
+
+    gcmkHEADER_ARG("Device=0x%x", Device);
+
+    gcmkVERIFY_ARGUMENT(Device != NULL);
+
+    if (Device->irqLines[gcvCORE_MAJOR] < 0)
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    if (!Device->isrInitializeds[gcvCORE_MAJOR])
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    gckOS_ResumeInterruptEx(Device->os, gcvCORE_MAJOR);
+
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    gcmkFOOTER();
+    return status;
+}
+
+gceSTATUS
+gckGALDEVICE_Enable_ISR_2D(
+    IN gckGALDEVICE Device
+    )
+{
+    gceSTATUS status;
+
+    gcmkHEADER_ARG("Device=0x%x", Device);
+
+    gcmkVERIFY_ARGUMENT(Device != NULL);
+
+    if (Device->irqLines[gcvCORE_2D] < 0)
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    if (!Device->isrInitializeds[gcvCORE_2D])
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    gckOS_ResumeInterruptEx(Device->os, gcvCORE_2D);
+
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    gcmkFOOTER();
+    return status;
+}
+
+/*******************************************************************************
+**
 **  gckGALDEVICE_Release_ISR
 **
 **  Release the irq line.
@@ -1502,6 +1602,90 @@ gckGALDEVICE_Release_ISR_VG(
 
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
+}
+
+/*******************************************************************************
+**
+**  gckGALDEVICE_Disable_ISR
+**
+**  Start the ISR routine.
+**
+**  INPUT:
+**
+**      gckGALDEVICE Device
+**          Pointer to an gckGALDEVICE object.
+**
+**  OUTPUT:
+**
+**      Nothing.
+**
+**  RETURNS:
+**
+**      gcvSTATUS_OK
+**          Setup successfully.
+**      gcvSTATUS_GENERIC_IO
+**          Setup failed.
+*/
+gceSTATUS
+gckGALDEVICE_Disable_ISR(
+    IN gckGALDEVICE Device
+    )
+{
+    gceSTATUS status;
+
+    gcmkHEADER_ARG("Device=0x%x", Device);
+
+    gcmkVERIFY_ARGUMENT(Device != NULL);
+
+    if (Device->irqLines[gcvCORE_MAJOR] < 0)
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    if (!Device->isrInitializeds[gcvCORE_MAJOR])
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    gckOS_SuspendInterruptEx(Device->os, gcvCORE_MAJOR);
+
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    gcmkFOOTER();
+    return status;
+}
+
+gceSTATUS
+gckGALDEVICE_Disable_ISR_2D(
+    IN gckGALDEVICE Device
+    )
+{
+    gceSTATUS status;
+
+    gcmkHEADER_ARG("Device=0x%x", Device);
+
+    gcmkVERIFY_ARGUMENT(Device != NULL);
+
+    if (Device->irqLines[gcvCORE_2D] < 0)
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    if (!Device->isrInitializeds[gcvCORE_2D])
+    {
+        gcmkONERROR(gcvSTATUS_GENERIC_IO);
+    }
+
+    gckOS_SuspendInterruptEx(Device->os, gcvCORE_2D);
+
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    gcmkFOOTER();
+    return status;
 }
 
 /*******************************************************************************

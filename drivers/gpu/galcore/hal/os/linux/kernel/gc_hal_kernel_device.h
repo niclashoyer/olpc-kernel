@@ -164,7 +164,19 @@ gceSTATUS gckGALDEVICE_Setup_ISR_VG(
     IN gckGALDEVICE Device
     );
 
+gceSTATUS gckGALDEVICE_Enable_ISR(
+    IN gckGALDEVICE Device
+    );
+
+gceSTATUS gckGALDEVICE_Enable_ISR_2D(
+    IN gckGALDEVICE Device
+    );
+
 gceSTATUS gckGALDEVICE_Release_ISR(
+    IN gckGALDEVICE Device
+    );
+
+gceSTATUS gckGALDEVICE_Disable_ISR(
     IN gckGALDEVICE Device
     );
 
@@ -173,6 +185,14 @@ gceSTATUS gckGALDEVICE_Release_ISR_2D(
     );
 
 gceSTATUS gckGALDEVICE_Release_ISR_VG(
+    IN gckGALDEVICE Device
+    );
+
+gceSTATUS gckGALDEVICE_Disable_ISR(
+    IN gckGALDEVICE Device
+    );
+
+gceSTATUS gckGALDEVICE_Disable_ISR_2D(
     IN gckGALDEVICE Device
     );
 

@@ -176,7 +176,7 @@
         When non-zero, FSCALE_VAL when gcvPOWER_ON can be adjusted externally.
  */
 #ifndef gcdENABLE_FSCALE_VAL_ADJUST
-#   define gcdENABLE_FSCALE_VAL_ADJUST          1
+#   define gcdENABLE_FSCALE_VAL_ADJUST          0 //1
 #endif
 
 /*
@@ -364,7 +364,7 @@
         This define enables the power management code.
 */
 #ifndef gcdPOWER_MANAGEMENT
-#   define gcdPOWER_MANAGEMENT                  0
+#   define gcdPOWER_MANAGEMENT                  1
 #endif
 
 /*
@@ -446,7 +446,7 @@
         This define enables no-context 2D command buffer.
 */
 #ifndef gcdCMD_NO_2D_CONTEXT
-#   define gcdCMD_NO_2D_CONTEXT                 1
+#   define gcdCMD_NO_2D_CONTEXT                 0
 #endif
 
 /*
@@ -501,7 +501,7 @@
         (gckOS_BroadcastCalibrateSpeed).
 */
 #ifndef gcdDYNAMIC_SPEED
-#    define gcdDYNAMIC_SPEED                    2000
+#    define gcdDYNAMIC_SPEED                    0 //2000
 #endif
 
 /*
@@ -886,7 +886,7 @@
 #define MRVL_SWAP_BUFFER_IN_EVERY_DRAW          0
 
 #ifdef CONFIG_CPU_MMP2
-#define MRVL_PLATFORM_MMP2                      1
+#define MRVL_PLATFORM_MMP2                      0 //1
 #else
 #define MRVL_PLATFORM_MMP2                      0
 #endif
@@ -894,7 +894,7 @@
 #ifdef CONFIG_CPU_MMP3
 #define MRVL_PLATFORM_MMP3                      1
 #else
-#define MRVL_PLATFORM_MMP3                      0
+#define MRVL_PLATFORM_MMP3                      1 //0
 #endif
 
 #ifdef  CONFIG_CPU_PXA978
@@ -940,7 +940,7 @@
 #endif
 
 #if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_NEVO || MRVL_PLATFORM_988
-#define MRVL_CONFIG_POWER_CLOCK_SEPARATED       1
+#define MRVL_CONFIG_POWER_CLOCK_SEPARATED       0 //1
 #else
 #define MRVL_CONFIG_POWER_CLOCK_SEPARATED       0
 #endif
@@ -974,7 +974,7 @@
 #if (defined CONFIG_PM_RUNTIME) && (MRVL_PLATFORM_988)
 #define MRVL_CONFIG_USE_PM_RUNTIME              1
 #else
-#define MRVL_CONFIG_USE_PM_RUNTIME              0
+#define MRVL_CONFIG_USE_PM_RUNTIME              1 //0
 #endif
 
 /*

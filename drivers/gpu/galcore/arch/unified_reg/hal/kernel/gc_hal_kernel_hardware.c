@@ -3539,7 +3539,7 @@ gckHARDWARE_SetFastClear(
                                   0x00414,
                                   debug));
 
-        /* Store fast clear and comprersison flags. */
+        /* Store fast clear and compression flags. */
         Hardware->allowFastClear   = Enable;
         Hardware->allowCompression = Compression;
 
@@ -3744,8 +3744,11 @@ gckHARDWARE_SetPowerManagementState(
                                     gcvPOWER_FLAG_STOP      |
                                     gcvPOWER_FLAG_POWER_OFF |
                                     gcvPOWER_FLAG_CLOCK_OFF ,
+            /* IDLE              */ 0,
+#ifdef FIXME
             /* IDLE              */ gcvPOWER_FLAG_ACQUIRE   |
                                     gcvPOWER_FLAG_STALL     ,
+#endif
             /* SUSPEND           */ gcvPOWER_FLAG_ACQUIRE   |
                                     gcvPOWER_FLAG_STALL     |
                                     gcvPOWER_FLAG_STOP      |
@@ -4077,7 +4080,6 @@ gckHARDWARE_SetPowerManagementState(
                 goto OnError;
             }
         }
-
         else
         {
             /* Acquire the command queue. */
@@ -4179,7 +4181,7 @@ gckHARDWARE_SetPowerManagementState(
 	((((gctUINT32)(clock)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9)))));
 	        /* Update 2D and 3D disable flag. */
 	Hardware->clk2D3D_Enable = !( (((((gctUINT32)(clock)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1)))))))|| (((((gctUINT32)(clock)) >> (0 ? 1:1)) &((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))));
-	    }
+    }
 
     /* Get time until set register. */
     gcmkPROFILE_QUERY(time, regTime);

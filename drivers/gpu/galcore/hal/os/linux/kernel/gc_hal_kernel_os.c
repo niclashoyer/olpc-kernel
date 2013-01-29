@@ -6964,7 +6964,7 @@ OnError:
                     pte_unmap_unlock(pte, ptl);
 
                 if (((Os->device->kernels[Core]->hardware->mmuVersion == 0)
-                     && !((physical - Os->device->baseAddress) & 0x80000000))
+                    && !((physical - Os->device->baseAddress) & 0x80000000))
                     || (Os->device->kernels[Core]->hardware->mmuVersion != 0) )
                 {
                     /* Release page info struct. */
@@ -8660,6 +8660,8 @@ gckOS_SetGPUPower(
 
     /* TODO: Put your code here. */
     gckOS_GpuPowerEnable(Os, Clock, Power, 0);
+
+    gckOS_GpuPowerDisable(Os, !Clock, !Power);
 
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;

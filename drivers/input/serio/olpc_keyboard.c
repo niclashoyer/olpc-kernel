@@ -74,7 +74,7 @@ static int olpc_kbd_pad_write(struct serio *port, unsigned char val)
 		which = 0x100; /* bit 8 is set for a touchpad write */
 	dbg("olpc_kbd_pad_write which=%x val=%x\n", which, val);
 	for (i=0; i < 50; i++) {
-		if ((readl(if_priv->base + COMMAND_FIFO_STATUS) & 0x03) != 3) {
+		if ((readl(if_priv->base + COMMAND_FIFO_STATUS) & 0x7) < 4) {
 			writel(which | (u32)val, if_priv->base);
 			return 0;
 		}

@@ -32,7 +32,6 @@ const char lbs_driver_version[] = "COMM-USB8388-" DRIVER_RELEASE_VERSION
 #endif
     "";
 
-
 /* Module parameters */
 unsigned int lbs_debug;
 EXPORT_SYMBOL_GPL(lbs_debug);
@@ -1014,7 +1013,14 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 	INIT_WORK(&priv->mcast_work, lbs_set_mcast_worker);
 
 	priv->wol_criteria = EHS_REMOVE_WAKEUP;
-	priv->wol_gpio = 0xff;
+
+	{
+		extern int use_wol_fallback;
+		if (use_wol_fallback)
+			priv->wol_gpio = 0xff;
+		else
+			priv->wol_gpio = 2;
+	}
 	priv->wol_gap = 20;
 	priv->ehs_remove_supported = true;
 

@@ -507,6 +507,12 @@ static void hdmi_get_config(struct hdmi_info *hi)
 					prefered = 1;
 				}
 
+				if ((prefered == 0) && !hi->cfg.timings.x_res)
+					hi->cfg = arr[cfg];
+
+				if ((prefered == 0) && (arr[cfg].timings.x_res > hi->cfg.timings.x_res))
+					hi->cfg = arr[cfg];
+
 				modes[num_modes] = hi->monspecs->modedb[i];
 
 				pr_info("Adding mode %dx%d\n", modes[num_modes].xres, modes[num_modes].yres);

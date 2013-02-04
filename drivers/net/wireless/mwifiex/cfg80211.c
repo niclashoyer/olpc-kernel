@@ -37,6 +37,74 @@ static const struct ieee80211_iface_combination mwifiex_iface_comb_ap_sta = {
 	.beacon_int_infra_match = true,
 };
 
+
+static void mwifiex_ethtool_get_drvinfo(struct net_device *dev,
+					struct ethtool_drvinfo *info)
+{
+	struct mwifiex_private *priv = dev->ml_priv;
+	struct mwifiex_adapter *adapter = priv->adapter;
+	union {
+		u32 l;
+		u8 c[4];
+	} ver;
+		
+	ver.l = adapter->fw_release_number;
+
+	snprintf(info->fw_version, sizeof(info->fw_version),
+		"%u.%u.%u.p%u",
+		 ver.c[2], ver.c[1], ver.c[0], ver.c[3]);
+
+	strlcpy(info->driver, "mwifiex", sizeof(info->driver));
+	mwifiex_drv_get_driver_version(adapter,
+				       info->version,
+				       sizeof(info->version));
+}
+
+static void mwifiex_ethtool_get_wol(struct net_device *dev,
+				    struct ethtool_wolinfo *wol)
+{
+	struct mwifiex_private *priv = dev->ml_priv;
+	struct mwifiex_adapter *adapter = priv->adapter;
+
+	wol->supported = WAKE_UCAST|WAKE_MCAST|WAKE_BCAST|WAKE_PHY;
+
+	if (adapter->hs_cfg.conditions & HOST_SLEEP_CFG_UNICAST_DATA)
+		wol->wolopts |= WAKE_UCAST;
+	if (adapter->hs_cfg.conditions & HOST_SLEEP_CFG_MULTICAST_DATA)
+		wol->wolopts |= WAKE_MCAST;
+	if (adapter->hs_cfg.conditions & HOST_SLEEP_CFG_BROADCAST_DATA)
+		wol->wolopts |= WAKE_BCAST;
+	if (adapter->hs_cfg.conditions & HOST_SLEEP_CFG_MAC_EVENT)
+		wol->wolopts |= WAKE_PHY;
+}
+
+static int mwifiex_ethtool_set_wol(struct net_device *dev,
+				   struct ethtool_wolinfo *wol)
+{
+	struct mwifiex_private *priv = dev->ml_priv;
+	struct mwifiex_adapter *adapter = priv->adapter;
+
+	if (wol->wolopts & ~(WAKE_UCAST|WAKE_MCAST|WAKE_BCAST|WAKE_PHY))
+		return -EOPNOTSUPP;
+
+	adapter->hs_cfg.conditions = 0;
+	if (wol->wolopts & WAKE_UCAST)
+		adapter->hs_cfg.conditions |= HOST_SLEEP_CFG_UNICAST_DATA;
+	if (wol->wolopts & WAKE_MCAST)
+		adapter->hs_cfg.conditions |= HOST_SLEEP_CFG_MULTICAST_DATA;
+	if (wol->wolopts & WAKE_BCAST)
+		adapter->hs_cfg.conditions |= HOST_SLEEP_CFG_BROADCAST_DATA;
+	if (wol->wolopts & WAKE_PHY)
+		adapter->hs_cfg.conditions |= HOST_SLEEP_CFG_MAC_EVENT;
+	return 0;
+}
+
+const struct ethtool_ops mwifiex_ethtool_ops = {
+	.get_drvinfo = mwifiex_ethtool_get_drvinfo,
+	.get_wol = mwifiex_ethtool_get_wol,
+	.set_wol = mwifiex_ethtool_set_wol,
+};
+
 /*
  * This function maps the nl802.11 channel type into driver channel type.
  *
@@ -1575,6 +1643,9 @@ struct net_device *mwifiex_add_virtual_intf(struct wiphy *wiphy,
 	dev->flags |= IFF_BROADCAST | IFF_MULTICAST;
 	dev->watchdog_timeo = MWIFIEX_DEFAULT_WATCHDOG_TIMEOUT;
 	dev->hard_header_len += MWIFIEX_MIN_DATA_HEADER_LEN;
+	dev->ethtool_ops = &mwifiex_ethtool_ops;
+
+	dev->ml_priv = priv;
 
 	mdev_priv = netdev_priv(dev);
 	*((unsigned long *) mdev_priv) = (unsigned long) priv;

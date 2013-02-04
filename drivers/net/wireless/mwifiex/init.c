@@ -238,6 +238,11 @@ static void mwifiex_init_adapter(struct mwifiex_adapter *adapter)
 	adapter->is_hs_configured = false;
 	adapter->hs_cfg.conditions = cpu_to_le32(HOST_SLEEP_CFG_COND_DEF);
 	adapter->hs_cfg.gpio = HOST_SLEEP_CFG_GPIO_DEF;
+	{
+		extern int use_wol_fallback;
+		if (use_wol_fallback)
+			adapter->hs_cfg.gpio = 4;
+	}
 	adapter->hs_cfg.gap = HOST_SLEEP_CFG_GAP_DEF;
 	adapter->hs_activated = false;
 

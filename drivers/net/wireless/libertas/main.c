@@ -1017,10 +1017,9 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 	{
 		extern int use_wol_fallback;
 		if (use_wol_fallback)
-			priv->wol_gpio = 0xff;
-		else
-			// priv->wol_gpio = 2;
 			priv->wol_gpio = 4;
+		else
+			priv->wol_gpio = 0xff;
 	}
 	priv->wol_gap = 20;
 	priv->ehs_remove_supported = true;

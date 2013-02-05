@@ -196,8 +196,10 @@ static int mwifiex_sdio_suspend(struct device *dev)
 	/* Enable the Host Sleep */
 	hs_actived = mwifiex_enable_hs(adapter);
 	if (hs_actived) {
-		pr_debug("cmd: suspend with MMC_PM_KEEP_POWER\n");
-		ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
+		pr_debug("cmd: suspend with MMC_PM_KEEP_POWER|MMC_PM_WAKE_SDIO_IRQ\n");
+		ret = sdio_set_host_pm_flags(func,
+					     MMC_PM_KEEP_POWER|
+					     MMC_PM_WAKE_SDIO_IRQ);
 	}
 
 	/* Indicate device suspended */

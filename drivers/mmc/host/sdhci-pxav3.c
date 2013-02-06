@@ -373,32 +373,20 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 			host->mmc->pm_caps |= pdata->pm_caps;
 
 		if (pdata->power_mfp) {
-		    if (!use_wol_fallback) {
-			dev_dbg(mmc_dev(host->mmc), "%s using sdhci int wol wakeups\n", __func__);
-			ret = request_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN),
-				 sdhci_wakeup_irq,
-				 IRQF_SHARED|IRQF_TRIGGER_FALLING|IRQF_TRIGGER_RISING,
-				 "sdhci_wakeup_irq", host);
-			disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
-		    } else {
-			unsigned long mfpr;
-			dev_dbg(mmc_dev(host->mmc), "%s using fallback wakeups\n", __func__);
-			mfpr = mfp_read(WLAN_FALLBACK_MODE_PIN);
-			pr_info("%s: previous mfpr was %lx\n",
-				mmc_hostname(host->mmc), mfpr);
-			// allow for falling edge, and force GPIO function,
-			// then enable falling edge and pullup
-			mfpr &= ~(MFPR_EDGE_CLEAR|MFPR_EDGE_RISE|0x7);
-			mfpr |= MFPR_SLEEP_OE_N|MFPR_EDGE_FALL|MFPR_PULLUP_EN;
-			pr_info("%s: configuring pin %d for WOL wakeups: %lx\n",
-				mmc_hostname(host->mmc),
-				WLAN_FALLBACK_MODE_PIN, mfpr);
-			mfp_write(WLAN_FALLBACK_MODE_PIN, mfpr);
-			ret = request_irq(gpio_to_irq(WLAN_FALLBACK_MODE_PIN),
-				 sdhci_wakeup_irq,
-				 IRQF_SHARED|IRQF_TRIGGER_FALLING,
-				 "sdhci_wakeup_irq", host);
-		    }
+			if (use_wol_fallback) {
+				dev_dbg(mmc_dev(host->mmc), "%s using fallback wakeups\n", __func__);
+				ret = request_irq(gpio_to_irq(WLAN_FALLBACK_MODE_PIN),
+					 sdhci_wakeup_irq,
+					 IRQF_SHARED|IRQF_TRIGGER_FALLING,
+					 "sdhci_wakeup_irq", host);
+			} else {
+				dev_dbg(mmc_dev(host->mmc), "%s using sdhci int wol wakeups\n", __func__);
+				ret = request_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN),
+					 sdhci_wakeup_irq,
+					 IRQF_SHARED|IRQF_TRIGGER_FALLING|IRQF_TRIGGER_RISING,
+					 "sdhci_wakeup_irq", host);
+				disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
+			}
 		}
 	}
 
@@ -459,8 +447,7 @@ static int __devexit sdhci_pxav3_remove(struct platform_device *pdev)
 }
 
 #ifdef CONFIG_PM
-static unsigned long save_wol_mfpr;
-static int powered_suspend = false;
+
 static int sdhci_pxav3_suspend(struct device *dev)
 {
         struct sdhci_host *host = dev_get_drvdata(dev);
@@ -468,52 +455,53 @@ static int sdhci_pxav3_suspend(struct device *dev)
 	struct sdhci_pxa_platdata *pdata = dev_get_platdata(dev);
 	int err = sdhci_suspend_host(host);
 	unsigned long mfpr;
+	int powered_suspend = false;
 
-	powered_suspend = false;
 	if (pdata->power_mfp > 0) {
+		// ideally the wlan power would be controlled just by
+		// the gpio -- that's what it's for.  but gpio values
+		// aren't available at their respective pins when the SoC
+		// sleeps (!) -- we have to rely on the data output
+		// capabilities of the pin mux, controlled by the MFPR
+		// for that pin.  so when the SoC is awake wlan power is
+		// controlled by the gpio, and when it's asleep, wlan power
+		// is controlled by the MFPR for the pin.
 		mfpr = mfp_read(pdata->power_mfp);
 		if (mmc_card_keep_power(host->mmc)) {
 			powered_suspend = true;
 			pr_info("%s: keeping power over suspend\n",
 				mmc_hostname(host->mmc));
-			mfpr |= 0x100;
+			mfpr |= MFPR_SLEEP_DATA(1);
 		} else {
 			pr_info("%s: dropping power over suspend\n",
 				mmc_hostname(host->mmc));
-			mfpr &= ~0x100;
+			mfpr &= ~MFPR_SLEEP_DATA(1);
 		}
 		mfp_write(pdata->power_mfp, mfpr);
-
-	    if (!use_wol_fallback) {
-		save_wol_mfpr = mfpr = mfp_read(WLAN_1BIT_MODE_PIN);
-		if (mmc_card_wake_sdio_irq(host->mmc))
-		{
-			pr_info("%s: mfpr was %lx\n",
-				mmc_hostname(host->mmc), mfpr);
-			// allow for falling edge, and force GPIO function,
-			// then enable falling edge and pullup
-			mfpr &= ~(MFPR_EDGE_CLEAR|MFPR_EDGE_RISE|0x7);
-			mfpr |= MFPR_SLEEP_OE_N|MFPR_EDGE_FALL|MFPR_PULLUP_EN;
-			pr_info("%s: configuring pin %d for WOL wakeups: %lx\n",
-				mmc_hostname(host->mmc),
-				WLAN_1BIT_MODE_PIN, mfpr);
-		} else {
-			mfpr |= MFPR_EDGE_CLEAR;
-			pr_info("%s: configuring for no WOL wakeups: %lx\n",
-				mmc_hostname(host->mmc), mfpr);
-		}
-		mfp_write(WLAN_1BIT_MODE_PIN, mfpr);
-		enable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
-	    }
-
 	}
+
+	/* set up for wakeups if we'll remain powered */
+	if (powered_suspend && mmc_card_wake_sdio_irq(host->mmc)) {
+		if (use_wol_fallback) {
+			mfp_setedge(WLAN_FALLBACK_MODE_PIN, MFP_SETEDGE_FALLING);
+		} else {
+			/* configure wakeup edge on the pin, in
+			 * gpio mode.  */
+			mfpr = mfp_read(WLAN_1BIT_MODE_PIN);
+			mfpr &= ~(MFPR_EDGE_MASK|0x7);
+			mfpr |= MFPR_EDGE_FALL|MFPR_PULLUP_EN;
+			mfp_write(WLAN_1BIT_MODE_PIN, mfpr);
+			enable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
+		}
+	}
+
 	/*
 	 * Disabling the clock over a powered-suspend causes
 	 * command timeouts after resume, don't know why yet.
 	 */
 	if (!err && !powered_suspend) {
-		clk_disable(pxa->clk);
-		if (gpio_is_valid(pdata->power_gpio))
+	    	clk_disable(pxa->clk);
+		if (gpio_is_valid(pdata->power_gpio)) // power down
 			gpio_set_value(pdata->power_gpio, pdata->power_gpio_invert);
 	}
 
@@ -525,13 +513,27 @@ static int sdhci_pxav3_resume(struct device *dev)
         struct sdhci_host *host = dev_get_drvdata(dev);
 	struct sdhci_pltfm_host *pxa = sdhci_priv(host);
         struct sdhci_pxa_platdata *pdata = dev_get_platdata(dev);
+	int powered_suspend = false;
 
-	if (!use_wol_fallback && pdata->power_mfp > 0) {
-		disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
-		mfp_write(WLAN_1BIT_MODE_PIN, save_wol_mfpr);
+	if (pdata->power_mfp > 0 && mmc_card_keep_power(host->mmc))
+		powered_suspend = true;
+
+	if (powered_suspend && mmc_card_wake_sdio_irq(host->mmc)) {
+		/* deconfigure wakeups */
+		if (use_wol_fallback) {
+			mfp_setedge(WLAN_FALLBACK_MODE_PIN, MFP_SETEDGE_NONE);
+		} else {
+			unsigned long mfpr;
+			disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
+			mfpr = mfp_read(WLAN_1BIT_MODE_PIN);
+			mfpr &= ~(MFPR_EDGE_MASK|MFPR_PULLUP_EN|0x7);
+			mfpr |= MFPR_EDGE_CLEAR | 1; // alt. function 1
+			mfp_write(WLAN_1BIT_MODE_PIN, mfpr);
+		}
 	}
 
 	if (!powered_suspend) {
+		/* power back up */
 		clk_enable(pxa->clk);
 		if (gpio_is_valid(pdata->power_gpio)) {
 			gpio_set_value(pdata->power_gpio,
@@ -543,9 +545,6 @@ static int sdhci_pxav3_resume(struct device *dev)
 			sdhci_pxav3_toggle_reset_gpio(dev);
 		}
 	}
-
-	/* Reset for next time */
-	powered_suspend = false;
 
 	return sdhci_resume_host(host);
 }

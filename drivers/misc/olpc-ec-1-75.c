@@ -9,8 +9,6 @@
  * Licensed under the GPL v2 or later.
  */
 
-#define EC_INTR_HANDLE 1
-
 #include <linux/delay.h>
 #include <linux/io.h>
 #include <linux/gpio.h>
@@ -465,10 +463,9 @@ static void quiesce_ec(struct olpc_ec_1_75 *ec)
 	spin_unlock_irqrestore(&ec->cmd_state_lock, flags);
 }
 
-#if EC_INTR_HANDLE
 static irqreturn_t olpc_ec_1_75_ecirq_handler(int irq, void *dev_id)
 {
-	pr_err("ec_irq\n");
+	/* null handler to satisfy MMP3 wakeup requirements */
 	return IRQ_HANDLED;
 }
 
@@ -501,14 +498,6 @@ static void olpc_ec_1_75_free_ecirq(struct olpc_ec_1_75 *ec)
 	free_irq(gpio_to_irq(ec->gpio_ecirq), ec);
 	gpio_free(ec->gpio_ecirq);
 }
-
-#else
-
-static inline int
-olpc_ec_1_75_request_ecirq(struct olpc_ec_1_75 *ec) { return 0; }
-static inline void olpc_ec_1_75_free_ecirq(struct olpc_ec_1_75 *ec) {}
-
-#endif
 
 static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {

@@ -249,7 +249,6 @@ static void mmp3_gc_island_on(void)
 	if (regval & (GC_PWRUP_MSK | GC_ISB))
 		goto enable_clock; /*Pwr is already on*/
 
-        pr_info("gc_pwr turning it on...\n");
         /* 0, set to boot default value, source on PLL1*/
         writel(GC_CLK_RATE(3, 0, 0), clk_reg);
 
@@ -307,7 +306,7 @@ static void mmp3_gc_island_on(void)
 	writel(regval, clk_reg);
 
 enable_clock:
-        gc_rate_cfg = GC_CLK_RATE(2, 2, 2);
+        gc_rate_cfg = GC_CLK_RATE(2, 0, 0); //400Mhz
         gc_rate_cfg &= GC_CLK_RATE_MSK;
 
         GC_SET_BITS(gc_rate_cfg, GC_CLK_RATE_MSK);
@@ -323,7 +322,7 @@ static void mmp3_gc_island_off(void)
         regval = __raw_readl(clk_reg);
 
 	if ((regval & (GC_PWRUP_MSK | GC_ISB)) == 0)
-		return; /*Pwr is already off*/
+		goto disable_clock; /*Pwr is already off*/
 
 	/* 1. isolation */
 	regval = readl(clk_reg);
@@ -344,6 +343,10 @@ static void mmp3_gc_island_off(void)
 	regval = readl(clk_reg);
 	regval &= ~GC_PWRUP_MSK;
 	writel(regval, clk_reg);
+
+disable_clock:
+        GC_SET_BITS(0, GC2D_AXICLK_EN | GC3D_AXICLK_EN | GC2D3D_CLK_EN\
+                        | GC2D_CLK_EN);
 }
 
 static void clk_mmp_enable_gc(void __iomem *clk_reg)

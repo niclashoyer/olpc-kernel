@@ -556,7 +556,6 @@ void mmp3_pm_enter_d2(void)
 	struct mmp3_cpu_idle_config *cic;
 	int core_id = mmp3_smpid();
 	u32 the_value;
-	register u32 reg;
 
 pr_err("%s\n", __func__);
 	cic = &(mmp3_percpu[core_id].cic);
@@ -590,33 +589,16 @@ pr_err("%s\n", __func__);
 	/* flush outer cache */
 	outer_flush_all();
 	dsb();
-
-	/* set FW = 0 */
-	__asm__ volatile ("mrc p15, 0, %0, c1, c0, 1" : "=r" (reg));
-	reg &= ~(1 << 0);
-	__asm__ volatile ("mcr p15, 0, %0, c1, c0, 1" : : "r" (reg));
-	isb();
-	dsb();
-
-	/* set SMPnAMP = 0 */
-	__asm__ volatile ("mrc p15, 0, %0, c1, c0, 1" : "=r" (reg));
-	reg &= ~(1 << 6);
-	__asm__ volatile ("mcr p15, 0, %0, c1, c0, 1" : : "r" (reg));
-	isb();
-	dsb();
-pr_err("%s 9\n", __func__);
+        outer_disable();
 
 	__asm__ __volatile__ ("wfi");
-pr_err("%s 10\n", __func__);
+
+	outer_inv_all();
+	dsb();
+	outer_resume();
+	dsb();
 
 	printk("after resume\n");
-
-	/* set FW = 1 */
-	__asm__ volatile ("mrc p15, 0, %0, c1, c0, 1" : "=r" (reg));
-	reg |= ((1 << 0) | (1 << 6));
-	__asm__ volatile ("mcr p15, 0, %0, c1, c0, 1" : : "r" (reg));
-	isb();
-	dsb();
 
 	__raw_writel(apcr, MPMU_APCR);
 

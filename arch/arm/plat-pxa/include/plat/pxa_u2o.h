@@ -272,20 +272,6 @@
 
 #define res_size(res)   ((res)->end - (res)->start + 1)
 
-enum usb_phy_type {
-	USB_PHY_TYPE_UNKNOWN = 0,
-	USB_PHY_TYPE_OTG,
-	USB_PHY_TYPE_HSIC,
-	USB_PHY_TYPE_ULPI,
-};
-
-enum usb_port_speed {
-	USB_PORT_SPEED_FULL = 0,	/* full speed: 0x0 */
-	USB_PORT_SPEED_LOW,			/* low speed: 0x1 */
-	USB_PORT_SPEED_HIGH,		/* high speed: 0x2 */
-	USB_PORT_SPEED_UNKNOWN,		/* unknown speed: 0x3 */
-};
-
 struct pxa_usb_plat_info {
 	int (*phy_init) (unsigned int base, unsigned int phy);
 	int (*phy_deinit) (unsigned int base, unsigned int phy);

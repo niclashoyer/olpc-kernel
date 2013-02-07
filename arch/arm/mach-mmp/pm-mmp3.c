@@ -562,25 +562,13 @@ pr_err("%s\n", __func__);
 	cic = &(mmp3_percpu[core_id].cic);
 
 	d2();
-pr_err("%s 1\n", __func__);
-
 	mmp3_mod_idle_config(cic, MMP3_PM_D2_L2_PWD);
-pr_err("%s 2\n", __func__);
 
 	/* d2 workaround: shut down AT clock by setting bit [31]
 	 * of PMUA_PJ_IDLE_CONFIG */
 	the_value = readl(cic->idle_config);
 	the_value &= ~(1 << 31);
 	writel(the_value, cic->idle_config);
-pr_err("%s 3\n", __func__);
-
-	/* workaround: keep SL2 power on */
-	__raw_writel(__raw_readl(0xfe282a48) | (1 << 15), 0xfe282a48);
-	/* d2 workaround: pclk off */
-	/* __raw_writel(__raw_readl(APMU_CC2_PJ) | (1u << 31), APMU_CC2_PJ); */
-pr_err("%s 5\n", __func__);
-
-	printk("before suspend\n");
 
 	/* disable global irq of ICU for MP1, MP2, MM*/
 	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
@@ -590,12 +578,18 @@ pr_err("%s 5\n", __func__);
 	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
 	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
 
+        /* workaround: keep SL2 power off */
+        __raw_writel(__raw_readl(0xfe282a48) & ~(1 << 15), 0xfe282a48);
+        __raw_writel(__raw_readl(0xfe282a4c) & ~(1 << 15), 0xfe282a4c);
+        __raw_writel(__raw_readl(0xfe282a50) & ~(1 << 15), 0xfe282a50);
+
+	printk("before suspend\n");
+
 	flush_cache_all();
 	dsb();
 	/* flush outer cache */
 	outer_flush_all();
 	dsb();
-pr_err("%s 7\n", __func__);
 
 	/* set FW = 0 */
 	__asm__ volatile ("mrc p15, 0, %0, c1, c0, 1" : "=r" (reg));
@@ -603,7 +597,6 @@ pr_err("%s 7\n", __func__);
 	__asm__ volatile ("mcr p15, 0, %0, c1, c0, 1" : : "r" (reg));
 	isb();
 	dsb();
-pr_err("%s 8\n", __func__);
 
 	/* set SMPnAMP = 0 */
 	__asm__ volatile ("mrc p15, 0, %0, c1, c0, 1" : "=r" (reg));
@@ -624,11 +617,6 @@ pr_err("%s 10\n", __func__);
 	__asm__ volatile ("mcr p15, 0, %0, c1, c0, 1" : : "r" (reg));
 	isb();
 	dsb();
-
-	/* d2 workaround: no need to shut pclk off anymore */
-	/* __raw_writel(__raw_readl(APMU_CC2_PJ) & ~(1u << 31), APMU_CC2_PJ); */
-	/* workaround: clear SL2 power bit */
-	__raw_writel(__raw_readl(0xfe282a48) & ~(1 << 15), 0xfe282a48);
 
 	__raw_writel(apcr, MPMU_APCR);
 

@@ -10024,10 +10024,11 @@ _GetGcClock(
         struct clk * tmp = gcvNULL;
         *Clk = gcvNULL;
 
-	if (Os->device)
+	if (Os->device) {
         	tmp = clk_get(Os->device->dev, "GCCLK");
-	else
+	} else {
         	tmp = clk_get(gcvNULL, "GCCLK");
+	}
 
         if (IS_ERR(tmp))
         {
@@ -10135,7 +10136,8 @@ gckOS_GpuPowerEnable(
         /* 2. enable gc clock */
         gcmkONERROR(_GetGcClock(Os, &clkGC));
 
-#if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_988
+//#if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_988
+#if MRVL_PLATFORM_988
         if(Frequency != 0)
         {
             /*

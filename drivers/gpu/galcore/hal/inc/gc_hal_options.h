@@ -110,7 +110,7 @@
         counter profiling depends on this.
 */
 #ifndef PROFILE_HAL_COUNTERS
-#   define PROFILE_HAL_COUNTERS                 1
+#   define PROFILE_HAL_COUNTERS                 0
 #endif
 
 /*
@@ -119,7 +119,7 @@
         This define enables HW counter profiling support.
 */
 #ifndef PROFILE_HW_COUNTERS
-#   define PROFILE_HW_COUNTERS                  1
+#   define PROFILE_HW_COUNTERS                  0
 #endif
 
 /*
@@ -128,7 +128,7 @@
         This define enables SHADER counter profiling support.
 */
 #ifndef PROFILE_SHADER_COUNTERS
-#   define PROFILE_SHADER_COUNTERS              1
+#   define PROFILE_SHADER_COUNTERS              0
 #endif
 
 /*
@@ -176,7 +176,7 @@
         When non-zero, FSCALE_VAL when gcvPOWER_ON can be adjusted externally.
  */
 #ifndef gcdENABLE_FSCALE_VAL_ADJUST
-#   define gcdENABLE_FSCALE_VAL_ADJUST          0 //1
+#   define gcdENABLE_FSCALE_VAL_ADJUST          1
 #endif
 
 /*
@@ -355,7 +355,7 @@
         too big.
 */
 #ifndef gcdHEAP_SIZE
-#   define gcdHEAP_SIZE                         (64 << 10)
+#   define gcdHEAP_SIZE                         (128 << 10)
 #endif
 
 /*
@@ -501,7 +501,7 @@
         (gckOS_BroadcastCalibrateSpeed).
 */
 #ifndef gcdDYNAMIC_SPEED
-#    define gcdDYNAMIC_SPEED                    0 //2000
+#    define gcdDYNAMIC_SPEED                    2000
 #endif
 
 /*
@@ -653,7 +653,7 @@
  */
 
 #ifndef gcdPOWEROFF_TIMEOUT
-#   define gcdPOWEROFF_TIMEOUT                  0
+#   define gcdPOWEROFF_TIMEOUT                  2000
 #endif
 
 /*
@@ -924,7 +924,7 @@
 #if defined(ANDROID)
 #define MRVL_ENABLE_GC_POWER_CLOCK              1
 #else
-#define MRVL_ENABLE_GC_POWER_CLOCK              0
+#define MRVL_ENABLE_GC_POWER_CLOCK              1
 #endif
 
 #if (defined ANDROID) && ((MRVL_PLATFORM_NEVO))
@@ -954,7 +954,7 @@
 #if (defined ANDROID) && ((MRVL_PLATFORM_NEVO) || (MRVL_PLATFORM_988))
 #define MRVL_POLICY_CLKOFF_WHEN_IDLE            1
 #else
-#define MRVL_POLICY_CLKOFF_WHEN_IDLE            0
+#define MRVL_POLICY_CLKOFF_WHEN_IDLE            1
 #endif
 
 /*
@@ -974,7 +974,7 @@
 #if (defined CONFIG_PM_RUNTIME) && (MRVL_PLATFORM_988)
 #define MRVL_CONFIG_USE_PM_RUNTIME              1
 #else
-#define MRVL_CONFIG_USE_PM_RUNTIME              1 //0
+#define MRVL_CONFIG_USE_PM_RUNTIME              0
 #endif
 
 /*

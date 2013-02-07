@@ -535,8 +535,6 @@ gckHARDWARE_Construct(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Hardware != gcvNULL);
 
-    /* Enable the GPU. */
-    gcmkONERROR(gckOS_SetGPUPower(Os, Core, gcvTRUE, gcvTRUE));
 #if MRVL_PLATFORM_988_FPGA
     /* Soft reset the GPU. */
     gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900 | 0x1000));
@@ -3744,11 +3742,8 @@ gckHARDWARE_SetPowerManagementState(
                                     gcvPOWER_FLAG_STOP      |
                                     gcvPOWER_FLAG_POWER_OFF |
                                     gcvPOWER_FLAG_CLOCK_OFF ,
-            /* IDLE              */ 0,
-#ifdef FIXME
             /* IDLE              */ gcvPOWER_FLAG_ACQUIRE   |
                                     gcvPOWER_FLAG_STALL     ,
-#endif
             /* SUSPEND           */ gcvPOWER_FLAG_ACQUIRE   |
                                     gcvPOWER_FLAG_STALL     |
                                     gcvPOWER_FLAG_STOP      |
@@ -4042,7 +4037,8 @@ gckHARDWARE_SetPowerManagementState(
                                             gcvTRUE,
                                             (flag & gcvPOWER_FLAG_CLOCK_ON) ? gcvFALSE : gcvTRUE));
 #else
-        gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvTRUE, gcvTRUE));
+        gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvTRUE,
+				      (flag & gcvPOWER_FLAG_CLOCK_ON) ? gcvFALSE : gcvTRUE));
 #endif
 
         /* Mark clock and power as enabled. */

@@ -740,6 +740,9 @@ gckGALDEVICE_Construct(
     /* Construct the gckOS object. */
     gcmkONERROR(gckOS_Construct(device, &device->os));
 
+    /* Power the GPU and Clocks. */
+    gcmkONERROR(gckOS_SetGPUPower(device->os, gcvCORE_MAJOR, gcvTRUE, gcvTRUE));
+
     if (IrqLine != -1)
     {
         /* Construct the gckKERNEL object. */

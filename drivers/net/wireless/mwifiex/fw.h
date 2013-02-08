@@ -305,7 +305,7 @@ enum ENH_PS_MODES {
 #define HOST_SLEEP_CFG_MAC_EVENT      	0x00000004
 #define HOST_SLEEP_CFG_MULTICAST_DATA 	0x00000008
 #define HOST_SLEEP_CFG_GPIO_DEF		0xff
-#define HOST_SLEEP_CFG_GAP_DEF		0
+#define HOST_SLEEP_CFG_GAP_DEF		0xff
 
 #define CMD_F_HOSTCMD           (1 << 0)
 #define CMD_F_CANCELED          (1 << 1)

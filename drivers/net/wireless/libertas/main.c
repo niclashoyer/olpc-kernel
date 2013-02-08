@@ -41,6 +41,10 @@ unsigned int lbs_disablemesh;
 EXPORT_SYMBOL_GPL(lbs_disablemesh);
 module_param_named(libertas_disablemesh, lbs_disablemesh, int, 0644);
 
+unsigned int lbs_wol_gap;
+EXPORT_SYMBOL_GPL(lbs_wol_gap);
+module_param_named(libertas_wol_gap, lbs_wol_gap, int, 0644);
+
 
 /*
  * This global structure is used to send the confirm_sleep command as
@@ -1014,6 +1018,10 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 
 	priv->wol_criteria = EHS_REMOVE_WAKEUP;
 
+#ifdef CONFIG_OLPC
+	/* FIXME:  both wol_gpio and wol_gap should come
+	 * from module parameters.
+	 */
 	{
 		extern int use_wol_fallback;
 		if (use_wol_fallback)
@@ -1021,7 +1029,14 @@ struct lbs_private *lbs_add_card(void *card, struct device *dmdev)
 		else
 			priv->wol_gpio = 0xff;
 	}
+	if (lbs_wol_gap)
+		priv->wol_gap = lbs_wol_gap;
+	else
+		priv->wol_gap = 80;
+#else
+	priv->wol_gpio = 0xff;
 	priv->wol_gap = 20;
+#endif
 	priv->ehs_remove_supported = true;
 
 	goto done;

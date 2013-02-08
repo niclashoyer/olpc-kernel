@@ -27,6 +27,7 @@
 #include <mach/addr-map.h>
 #include <mach/regs-apbc.h>
 #include <mach/regs-apmu.h>
+#include <mach/regs-ciu.h>
 #include <mach/cputype.h>
 #include <mach/irqs.h>
 #include <mach/dma.h>
@@ -99,6 +100,93 @@ static void mmp2_init_l2x0(void)
 }
 #endif
 
+#define DMCU_REG(mcu, x) (DMCU_VIRT_BASE + ((mcu) * 0x10000) + (x))
+#define DMCU0_PORT_PRIORITY_VA DMCU_REG(0, 0x140)
+#define DMCU1_PORT_PRIORITY_VA DMCU_REG(1, 0x140)
+/* raise display related DDR ports to critical with low latency requirement*/
+#define DEFAULT_DDR_PORT_PRI (0xff003030)
+
+static void mmp3_fabric_ddr_config(void)
+{
+        u32  regval;
+
+        /* fabric dynamic clock gating */
+        regval = __raw_readl(CIU_FABRIC_CKGT_CTRL0);
+        regval &= ~(0xFE00AAAA);        /* clear reserved bits */
+                                        /* [31:25] reserved*/
+        regval &= ~(0x1 << 24);         /*Fab11 aclk, VMETA AXI*/
+        regval &= ~(0x1 << 23);         /*Fab9 aclk, MDMA/VDMA*/
+        regval &= ~(0x7f << 16);        /*MC1x2 fabrics*/
+                                        /* 15, reserved*/
+        regval &= ~(0x1 << 14);         /*fabric2 aclk, LCD/FE/IRE/Fabric5*/
+                                        /* 13, reserved*/
+        /* disable DCG on fabric 3, JIRA:MMP3-1586 */
+        regval |= (0x1 << 12);          /*fabric3 aclk3, ISP/CCIC/Fabric4*/
+                                        /* 11, reserved*/
+        regval &= ~(0x1 << 10);         /*fabric1 aclk2, PJ/SP/APB/AHB*/
+                                        /* 9, reserved*/
+        regval &= ~(0x1 << 8);          /*fabric4 aclk, USB/SD/NFC/SMC*/
+                                        /* 7, reserved*/
+        regval &= ~(0x1 << 6);          /*fabric4 aclk2, USB/SD/NFC/SMC*/
+                                        /* 5, reserved*/
+        regval &= ~(0x1 << 4);          /*fabric10 aclk, USB/SD/NFC/SMC*/
+                                        /* 3, reserved*/
+        regval &= ~(0x1 << 2);          /*fabric10 aclk2, USB/SD/NFC/SMC*/
+                                        /* 1, reserved*/
+        regval &= ~(0x1 << 0);          /*fabric5 aclk5, HSI/SPMI/SLIMBUS0*/
+        __raw_writel(regval, CIU_FABRIC_CKGT_CTRL0);
+
+        regval = __raw_readl(CIU_FABRIC_CKGT_CTRL1);
+        regval &= ~(0xFFFFFFFC);        /* clear reserved bits */
+                                        /* [31:2] reserved*/
+        regval &= ~(0x1 << 1);          /*audio fabric*/
+        regval &= ~(0x1 << 0);          /*DDR P5*/
+        __raw_writel(regval, CIU_FABRIC_CKGT_CTRL1);
+
+        regval = __raw_readl(CIU_FABRIC_CKGT_CTRL2);
+        regval &= ~(0xFFFFFFFE);        /* clear reserved bits */
+                                        /* [31:1] reserved*/
+        regval &= ~(0x1 << 0);          /*GC Fabric*/
+        __raw_writel(regval, CIU_FABRIC_CKGT_CTRL2);
+
+        dsb();
+        pr_info("%s: 0x%08x, 0x%08x, 0x%08x\n", __func__
+                , __raw_readl(CIU_FABRIC_CKGT_CTRL0)
+                , __raw_readl(CIU_FABRIC_CKGT_CTRL1)
+                , __raw_readl(CIU_FABRIC_CKGT_CTRL2)
+                );
+
+        /* update priority*/
+        pr_info("%s: DDR interleave size %d KB\n", __func__
+                , ciu_ddr_ilv_size()/1024);
+        if (ciu_ddr_ilv_on()) {
+                __raw_writel(DEFAULT_DDR_PORT_PRI, DMCU0_PORT_PRIORITY_VA);
+                __raw_writel(DEFAULT_DDR_PORT_PRI, DMCU1_PORT_PRIORITY_VA);
+                pr_info("%s: DDR Port Priority %x, %x\n", __func__
+                        , __raw_readl(DMCU0_PORT_PRIORITY_VA)
+                        , __raw_readl(DMCU1_PORT_PRIORITY_VA)
+                        );
+        } else {
+                __raw_writel(DEFAULT_DDR_PORT_PRI, DMCU0_PORT_PRIORITY_VA);
+                pr_info("%s: DDR Port Priority %x\n", __func__
+                        , __raw_readl(DMCU0_PORT_PRIORITY_VA));
+
+                /* make sure 2nd MC is off */
+                regval = __raw_readl(APMU_BUS);
+                regval &= ~(1u << 1);
+                __raw_writel(regval, APMU_BUS);
+
+                /* force 2nd MC clock generating block to be clock gated*/
+                regval = __raw_readl(APMU_REG(0x40));
+                regval &= ~(3u << 18);
+                regval |= (1u << 18);
+                __raw_writel(regval, APMU_REG(0x40));
+        }
+
+        dsb();
+
+}
+
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -107,6 +195,7 @@ static int __init mmp2_init(void)
 #endif
 #ifdef CONFIG_CACHE_L2X0
 		mmp2_init_l2x0();
+		mmp3_fabric_ddr_config();
 #endif
 #ifndef CONFIG_OF
 		mfp_init_base(MFPR_VIRT_BASE);

@@ -94,7 +94,7 @@ static void mmp2_init_l2x0(void)
 		  64KB way-size
 		  clear bit[16] to make sure l2x0_init call take it as 8-way
 		*/
-		l2x0_init(l2x0_base, 0x00860000, 0xE200FFFF);
+		l2x0_init(l2x0_base, 0x30860000, 0xC200FFFF);
 	}
 }
 #endif

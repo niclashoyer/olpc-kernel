@@ -219,9 +219,9 @@ static void mmp3_camera_island_off(void)
 #define GC_PWRUP_MSK            GC_PWRUP(3)
 #define GC_ISB                  (1u << 8)
 
-#define GC_CLK_RATE(div, src, aclk)                             \
-        (GC2D_CLK_DIV(div) | GC2D_CLK_SRC_SEL(src)              \
-        | GC3D_CLK_DIV(div) | GC3D_CLK_SRC_SEL(src)             \
+#define GC_CLK_RATE(div2d, div3d, src, aclk)                             \
+        (GC2D_CLK_DIV(div2d) | GC2D_CLK_SRC_SEL(src)              \
+        | GC3D_CLK_DIV(div3d) | GC3D_CLK_SRC_SEL(src)             \
         | GC3D_ACLK_SEL(aclk))
 
 #define GC_CLK_RATE_MSK                                         \
@@ -250,7 +250,7 @@ static void mmp3_gc_island_on(void)
 		goto enable_clock; /*Pwr is already on*/
 
         /* 0, set to boot default value, source on PLL1*/
-        writel(GC_CLK_RATE(3, 0, 0), clk_reg);
+        writel(GC_CLK_RATE(3, 3, 0, 0), clk_reg);
 
         /* 1. Turn on power switches */
         regval = __raw_readl(clk_reg);
@@ -306,7 +306,7 @@ static void mmp3_gc_island_on(void)
 	writel(regval, clk_reg);
 
 enable_clock:
-        gc_rate_cfg = GC_CLK_RATE(2, 0, 0); //400Mhz
+        gc_rate_cfg = GC_CLK_RATE(2, 8, 0, 0); //400Mhz
         gc_rate_cfg &= GC_CLK_RATE_MSK;
 
         GC_SET_BITS(gc_rate_cfg, GC_CLK_RATE_MSK);

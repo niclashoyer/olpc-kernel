@@ -193,6 +193,11 @@ static int mwifiex_sdio_suspend(struct device *dev)
 
 	adapter = card->adapter;
 
+	if (adapter->hs_cfg.conditions == 0) {
+		/* if no wakeup conditions, just let the card be powered down */
+		return -ENOSYS;
+	}
+
 	/* Enable the Host Sleep */
 	hs_actived = mwifiex_enable_hs(adapter);
 	if (hs_actived) {

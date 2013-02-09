@@ -73,7 +73,7 @@ extern int of_irq_to_resource_table(struct device_node *dev,
 		struct resource *res, int nr_irqs);
 extern struct device_node *of_irq_find_parent(struct device_node *child);
 
-extern void of_irq_init(const struct of_device_id *matches);
+extern int of_irq_init(const struct of_device_id *matches);
 
 #endif /* CONFIG_OF_IRQ */
 

@@ -404,13 +404,15 @@ struct intc_desc {
  * @matches: 0 terminated array of nodes to match and init function to call
  *
  * This function scans the device tree for matching interrupt controller nodes,
- * and calls their initialization functions in order with parents first.
+ * and calls their initialization functions in order with parents first.  If
+ * there are any successful interrupt controller matches, 0 is returned.
  */
-void __init of_irq_init(const struct of_device_id *matches)
+int __init of_irq_init(const struct of_device_id *matches)
 {
 	struct device_node *np, *parent = NULL;
 	struct intc_desc *desc, *temp_desc;
 	struct list_head intc_desc_list, intc_parent_list;
+	int err = -ENODEV;
 
 	INIT_LIST_HEAD(&intc_desc_list);
 	INIT_LIST_HEAD(&intc_parent_list);
@@ -423,8 +425,10 @@ void __init of_irq_init(const struct of_device_id *matches)
 		 * pointer, interrupt-parent device_node etc.
 		 */
 		desc = kzalloc(sizeof(*desc), GFP_KERNEL);
-		if (WARN_ON(!desc))
-			goto err;
+		if (WARN_ON(!desc)) {
+			err = -ENOMEM;
+			goto cleanup;
+		}
 
 		desc->dev = np;
 		desc->interrupt_parent = of_irq_find_parent(np);
@@ -469,6 +473,9 @@ void __init of_irq_init(const struct of_device_id *matches)
 			if (ret) {
 				kfree(desc);
 				continue;
+			} else {
+				/* At least one good controller */
+				err = 0;
 			}
 
 			/*
@@ -493,9 +500,10 @@ void __init of_irq_init(const struct of_device_id *matches)
 		list_del(&desc->list);
 		kfree(desc);
 	}
-err:
+cleanup:
 	list_for_each_entry_safe(desc, temp_desc, &intc_desc_list, list) {
 		list_del(&desc->list);
 		kfree(desc);
 	}
+	return err;
 }

@@ -55,6 +55,8 @@
 #define GFER_OFFSET	0x3C
 #define GEDR_OFFSET	0x48
 #define GAFR_OFFSET	0x54
+#define GSDR_OFFSET	0x54
+#define GCDR_OFFSET	0x60
 #define ED_MASK_OFFSET	0x9C	/* GPIO edge detection for AP side */
 
 #define BANK_OFF(n)	(((n) < 3) ? (n) << 2 : 0x100 + (((n) - 3) << 2))
@@ -254,12 +256,22 @@ static int pxa_gpio_direction_input(struct gpio_chip *chip, unsigned offset)
 
 	spin_lock_irqsave(&gpio_lock, flags);
 
+#if 0
 	value = readl_relaxed(base + GPDR_OFFSET);
 	if (__gpio_is_inverted(chip->base + offset))
 		value |= mask;
 	else
 		value &= ~mask;
 	writel_relaxed(value, base + GPDR_OFFSET);
+#else
+	/* Use bit-wise access on MMP3. The above GPDR approach is racy with
+	 * the SP which may be changing direction bits at the same time as we
+	 * do. */
+	if (__gpio_is_inverted(chip->base + offset))
+		writel_relaxed(mask, base + GSDR_OFFSET);
+	else
+		writel_relaxed(mask, base + GCDR_OFFSET);
+#endif
 
 	spin_unlock_irqrestore(&gpio_lock, flags);
 	return 0;
@@ -276,12 +288,22 @@ static int pxa_gpio_direction_output(struct gpio_chip *chip,
 
 	spin_lock_irqsave(&gpio_lock, flags);
 
+#if 0
 	tmp = readl_relaxed(base + GPDR_OFFSET);
 	if (__gpio_is_inverted(chip->base + offset))
 		tmp &= ~mask;
 	else
 		tmp |= mask;
 	writel_relaxed(tmp, base + GPDR_OFFSET);
+#else
+	/* Use bit-wise access on MMP3. The above GPDR approach is racy with
+	 * the SP which may be changing direction bits at the same time as we
+	 * do. */
+	if (__gpio_is_inverted(chip->base + offset))
+		writel_relaxed(mask, base + GCDR_OFFSET);
+	else
+		writel_relaxed(mask, base + GSDR_OFFSET);
+#endif
 
 	spin_unlock_irqrestore(&gpio_lock, flags);
 	return 0;

@@ -145,7 +145,7 @@ mwifiex_sdio_remove(struct sdio_func *func)
 	kfree(card);
 }
 
-static bool mwifiex_always_poweroff_on_sleep = 1;
+static bool mwifiex_always_poweroff_on_sleep = 0;
 module_param(mwifiex_always_poweroff_on_sleep, bool, 0644);
 
 /*

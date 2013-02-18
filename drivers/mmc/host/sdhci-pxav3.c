@@ -24,6 +24,7 @@
 #include <linux/gpio.h>
 #include <linux/mmc/card.h>
 #include <linux/mmc/host.h>
+#include <linux/mmc/slot-gpio.h>
 #include <linux/platform_data/pxa_sdhci.h>
 #include <linux/slab.h>
 #include <linux/delay.h>
@@ -318,9 +319,6 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 		if (pdata->flags & PXA_FLAG_BROKEN_CD)
 			host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
 
-		pr_info("%s: FIXME: setting broken card detection quirk, remove this hack once the 'broken-cd' DT property is in-place.\n", mmc_hostname(host->mmc));
-		host->quirks |= SDHCI_QUIRK_BROKEN_CARD_DETECTION;
-
 		/* If slot design supports 8 bit data, indicate this to MMC. */
 		if (pdata->flags & PXA_FLAG_SD_8_BIT_CAPABLE_SLOT)
 			host->mmc->caps |= MMC_CAP_8_BIT_DATA;
@@ -346,23 +344,11 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 		}
 
 		if (gpio_is_valid(pdata->ext_cd_gpio)) {
-			ret = gpio_request(pdata->ext_cd_gpio, "sdhci_cd");
+			ret = mmc_gpio_request_cd(host->mmc, pdata->ext_cd_gpio);
 			if (ret) {
-				dev_err(mmc_dev(host->mmc),
-					"failed to allocate cd gpio\n");
+				dev_err(mmc_dev(host->mmc), "request cd_gpio error\n");
 				goto err_cd_req;
 			}
-			gpio_direction_input(pdata->ext_cd_gpio);
-/*
-			ret = request_irq(gpio_to_irq(pdata->ext_cd_gpio), carddetect_irq,
-					 IRQF_TRIGGER_FALLING | IRQF_TRIGGER_RISING,
-					 mmc_hostname(host->mmc), host);
-*/
-			if (ret) {
-				dev_err(mmc_dev(host->mmc), "request irq error\n");
-				goto err_cd_irq_req;
-			}
-
 		}
 
 		if (pdata->quirks)
@@ -417,11 +403,7 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 err_add_host:
 	clk_disable(clk);
 	clk_put(clk);
-	if (gpio_is_valid(pdata->ext_cd_gpio))
-		free_irq(gpio_to_irq(pdata->ext_cd_gpio), host);
-err_cd_irq_req:
-	if (gpio_is_valid(pdata->ext_cd_gpio))
-		gpio_free(pdata->ext_cd_gpio);
+	mmc_gpio_free_cd(host->mmc);
 err_cd_req:
 	if (gpio_is_valid(pdata->reset_gpio))
 		gpio_free(pdata->reset_gpio);
@@ -440,6 +422,10 @@ static int __devexit sdhci_pxav3_remove(struct platform_device *pdev)
 	struct sdhci_host *host = platform_get_drvdata(pdev);
 	struct sdhci_pltfm_host *pltfm_host = sdhci_priv(host);
 	struct sdhci_pxa *pxa = pltfm_host->priv;
+	struct sdhci_pxa_platdata *pdata = pdev->dev.platform_data;
+
+	if (gpio_is_valid(pdata->ext_cd_gpio))
+		mmc_gpio_free_cd(host->mmc);
 
 	sdhci_remove_host(host, 1);
 

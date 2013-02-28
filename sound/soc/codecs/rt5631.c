@@ -2256,6 +2256,11 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	rt5631_write_index(codec, 0x48, 0xf73c);
 
 	snd_soc_write(codec, RT5631_STEREO_DAC_VOL_2, 0x0101);
+
+	/* Enable pseudo-stereo to duplicate mono sounds in both channels */
+	snd_soc_update_bits(codec, RT5631_PSEUDO_SPATL_CTRL,
+			    RT5631_PSEUDO_STEREO_EN,
+			    RT5631_PSEUDO_STEREO_EN);
 	return 0;
 }
 

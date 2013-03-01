@@ -591,7 +591,11 @@ pr_err("%s\n", __func__);
 	dsb();
         outer_disable();
 
+	if (__raw_readl(cic->wake_status) != 0x80000000)
+		goto recover;
+
 	__asm__ __volatile__ ("wfi");
+recover:
 
 	outer_inv_all();
 	dsb();

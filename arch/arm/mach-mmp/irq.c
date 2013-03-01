@@ -22,6 +22,7 @@
 #include <linux/of_irq.h>
 
 #include <mach/irqs.h>
+#include <asm/exception.h>
 
 #ifdef CONFIG_CPU_MMP2
 #include <mach/pm-mmp2.h>
@@ -512,5 +513,46 @@ err:
 	if (conf == &mmp3_conf)
 		iounmap(mmp_icu2_base);
 	iounmap(mmp_icu_base);
+}
+
+#define INT_PENDING (1<<6)
+#define SEL_INT_NUM_MASK (0x3f)
+
+asmlinkage void __exception_irq_entry icu_handle_irq(struct pt_regs *regs)
+{
+	unsigned int stat;
+
+#if 0
+        .macro  get_irqnr_preamble, base, tmp
+
+	// unused; this checks CPUID to determine if we're running MMP1 or
+	// MMP2.  If MMP2, poke at PJ4's IRQ_SEL.  TODO: PJ1 support
+        mrc     p15, 0, \tmp, c0, c0, 0         @ CPUID
+        and     \tmp, \tmp, #0xff00
+        cmp     \tmp, #0x5800
+
+	// load D428.2000 + 0x104 into base (ICU_IRQ1_SEL_INT_NUM)
+	ldr     \base, =mmp_icu_base
+	ldr     \base, [\base, #0]
+	addne   \base, \base, #0x10c            @ PJ1 AP INT SEL register
+	addeq   \base, \base, #0x104            @ PJ4 IRQ SEL register
+
+	.macro  get_irqnr_and_base, irqnr, irqstat, base, tmp
+
+	// tmp = readl(base)
+	ldr     \tmp, [\base, #0]
+#endif
+	stat = __raw_readl(mmp_icu_base + 0x104); /* ICU_IRQ1_SEL_INT_NUM */
+
+#if 0
+	// irqnr = tmp & SEL_INT_NUM_MASK
+	and     \irqnr, \tmp, #0x3f
+	// if (tmp & INT_PENDING)
+	tst     \tmp, #(1 << 6)
+#endif
+	if (stat & INT_PENDING) {
+		stat &= SEL_INT_NUM_MASK;
+		handle_IRQ(stat, regs);
+	}
 }
 #endif

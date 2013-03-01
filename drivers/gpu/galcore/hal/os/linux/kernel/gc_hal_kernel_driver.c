@@ -44,6 +44,7 @@
 #endif
 
 #include <linux/of_platform.h>
+#include <linux/of_irq.h>
 
 /* Zone used for header/footer. */
 #define _GC_OBJ_ZONE    gcvZONE_DRIVER
@@ -1386,14 +1387,13 @@ static int __devinit gpu_probe(struct platform_device *pdev)
     gcmkHEADER();
 
 #ifdef CONFIG_OF
-    irqLine = platform_get_irq(pdev, 0);
-
+    irqLine = irq_of_parse_and_map(pdev->dev.of_node, 0);
     if (irqLine < 0) {
         printk(KERN_ERR "%s: No irq.\n",__FUNCTION__);
         goto gpu_probe_fail;
     }
 
-    irqLine2D = platform_get_irq(pdev, 1);
+    irqLine2D = irq_of_parse_and_map(pdev->dev.of_node, 1);
 
     res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 

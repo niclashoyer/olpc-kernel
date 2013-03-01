@@ -88,15 +88,12 @@ static void icu_mask_ack_irq(struct irq_data *d)
 	}
 }
 
-static void icu_mask_irq(struct irq_data *d)
+static void __icu_mask_irq(int hwirq, struct icu_chip_data *data)
 {
-	struct irq_domain *domain = d->domain;
-	struct icu_chip_data *data = (struct icu_chip_data *)domain->host_data;
-	int hwirq;
 	u32 r;
 
-	hwirq = d->irq - data->virq_base;
 	if (data == &icu_data[0]) {
+		/* Base IRQs */
 		r = readl_relaxed(mmp_icu_base + (hwirq << 2));
 		r &= ~data->conf_mask;
 		r |= data->conf_disable;
@@ -112,7 +109,34 @@ static void icu_mask_irq(struct irq_data *d)
 			writel_relaxed(r, mmp_icu2_base + (hwirq << 2));
 		}
 	} else {
+		/* Mux IRQs */
 		r = readl_relaxed(data->reg_mask) | (1 << hwirq);
+		writel_relaxed(r, data->reg_mask);
+	}
+}
+
+static void icu_mask_irq(struct irq_data *d)
+{
+	struct irq_domain *domain = d->domain;
+	struct icu_chip_data *data = (struct icu_chip_data *)domain->host_data;
+	int hwirq = d->irq - data->virq_base;
+
+	__icu_mask_irq(hwirq, data);
+}
+
+static void __icu_unmask_irq(int hwirq, struct icu_chip_data *data)
+{
+	u32 r;
+
+	if (data == &icu_data[0]) {
+		/* Base IRQs */
+		r = readl_relaxed(mmp_icu_base + (hwirq << 2));
+		r &= ~data->conf_mask;
+		r |= data->conf_enable;
+		writel_relaxed(r, mmp_icu_base + (hwirq << 2));
+	} else {
+		/* Mux IRQs */
+		r = readl_relaxed(data->reg_mask) & ~(1 << hwirq);
 		writel_relaxed(r, data->reg_mask);
 	}
 }
@@ -121,21 +145,9 @@ static void icu_unmask_irq(struct irq_data *d)
 {
 	struct irq_domain *domain = d->domain;
 	struct icu_chip_data *data = (struct icu_chip_data *)domain->host_data;
-	int hwirq;
-	u32 r;
+	int hwirq = d->irq - data->virq_base;
 
-	hwirq = d->irq - data->virq_base;
-	if (data == &icu_data[0]) {
-		/* Base IRQs */
-		r = readl_relaxed(mmp_icu_base + (hwirq << 2));
-		r &= ~data->conf_mask;
-		r |= data->conf_enable;
-		writel_relaxed(r, mmp_icu_base + (hwirq << 2));
-	} else {
-		/* Muxed IRQs */
-		r = readl_relaxed(data->reg_mask) & ~(1 << hwirq);
-		writel_relaxed(r, data->reg_mask);
-	}
+	__icu_unmask_irq(hwirq, data);
 }
 
 static struct irq_chip icu_irq_chip = {

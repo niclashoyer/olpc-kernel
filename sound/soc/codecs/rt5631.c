@@ -2165,7 +2165,7 @@ static struct rt5631_init_reg init_list[] = {
 	{RT5631_SPK_MONO_OUT_CTRL,    0x6c00}, // R2A SPK{L,R}VOL -> SPO{L,R}MIX
 	{RT5631_SPK_MONO_HP_OUT_CTRL,      0}, // R2C SPO{L,R}MIX -> {L,R} Speakers
 	//     HPOVOL{L,R} -> HPO_{L,R} 
-	{RT5631_GEN_PUR_CTRL_REG,     0x7e00}, // R40 Highest Speaker Gain Ratio,
+	{RT5631_GEN_PUR_CTRL_REG,     0x4e00}, // R40 3.86dB Speaker Gain Ratio,
 					       //  use hipass filters
 #ifdef FORCE_MONO_MIC
 	{RT5631_INT_ST_IRQ_CTRL_2,    0x4f10}, // R4a Use left channel for both

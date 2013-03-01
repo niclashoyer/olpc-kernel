@@ -1782,6 +1782,7 @@ static int __init gpu_init(void)
 {
     int ret = 0;
 
+#if 0
 #ifndef CONFIG_DOVE_GPU
 #if !MRVL_USE_GPU_RESERVE_MEM
     gpu_resources[0].start = gpu_resources[0].end = irqLine;
@@ -1815,6 +1816,7 @@ static int __init gpu_init(void)
     }
 #endif
 #endif
+#endif
 
     ret = platform_driver_register(&gpu_driver);
     if (!ret)
@@ -1822,11 +1824,13 @@ static int __init gpu_init(void)
         goto out;
     }
 
+#if 0
 #ifndef CONFIG_DOVE_GPU
 #if !MRVL_USE_GPU_RESERVE_MEM
     platform_device_del(gpu_device);
 put_dev:
     platform_device_put(gpu_device);
+#endif
 #endif
 #endif
 

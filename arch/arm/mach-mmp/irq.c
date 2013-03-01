@@ -22,6 +22,9 @@
 #include <linux/of_irq.h>
 
 #include <mach/irqs.h>
+#include <mach/pm-mmp3.h>
+#include <asm/mach/irq.h>
+#include <asm/irq.h>
 #include <asm/exception.h>
 
 #ifdef CONFIG_CPU_MMP2
@@ -30,6 +33,8 @@
 #ifdef CONFIG_CPU_PXA910
 #include <mach/pm-pxa910.h>
 #endif
+
+#include <asm/hardware/gic.h>
 
 #include "common.h"
 
@@ -159,10 +164,13 @@ static struct irq_chip icu_irq_chip = {
 
 static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 {
+	struct irq_chip *chip = irq_get_chip(irq);
 	struct irq_domain *domain;
 	struct icu_chip_data *data;
 	int i;
 	unsigned long mask, status, n;
+
+	chained_irq_enter(chip, desc);
 
 	for (i = 1; i < max_icu_nr; i++) {
 		if (irq == icu_data[i].cascade_irq) {
@@ -173,7 +181,7 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 	}
 	if (i >= max_icu_nr) {
 		pr_err("Spurious irq %d in MMP INTC\n", irq);
-		return;
+		goto out;
 	}
 	mask = readl_relaxed(data->reg_mask);
 	while (1) {
@@ -186,6 +194,8 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 			n = find_next_bit(&status, BITS_PER_LONG, n + 1);
 		}
 	}
+out:
+	chained_irq_exit(chip, desc);
 }
 
 static int mmp_irq_domain_map(struct irq_domain *d, unsigned int irq,
@@ -193,6 +203,14 @@ static int mmp_irq_domain_map(struct irq_domain *d, unsigned int irq,
 {
 	irq_set_chip_and_handler(irq, &icu_irq_chip, handle_level_irq);
 	set_irq_flags(irq, IRQF_VALID);
+	return 0;
+}
+
+static int gic_irq_domain_map(struct irq_domain *d, unsigned int irq,
+		irq_hw_number_t hw)
+{
+	irq_set_chip_and_handler(irq, &icu_irq_chip, handle_level_irq);
+	set_irq_flags(irq, IRQF_VALID | IRQF_PROBE);
 	return 0;
 }
 
@@ -373,6 +391,92 @@ void __init mmp2_init_icu(void)
 }
 
 #ifdef CONFIG_OF
+
+#ifdef CONFIG_ARM_GIC
+static const struct irq_domain_ops gic_irq_domain_ops = {
+	.map		= gic_irq_domain_map,
+	.xlate		= mmp_irq_domain_xlate,
+};
+
+static const struct of_device_id mmp_gic_match[] __initconst = {
+	{ .compatible = "arm,arm11mp-gic", },
+	{}
+};
+
+static const struct of_device_id mmp_gic_mux_match[] __initconst = {
+	{ .compatible = "mrvl,mmp3-mux-intc", },
+	{}
+};
+
+static int __init mmp_dt_gic_init(void)
+{
+	struct device_node *node;
+	int err;
+
+	node = of_find_matching_node(NULL, mmp_gic_match);
+	if (!node)
+		return -ENODEV;
+
+	err = gic_of_init(node, NULL);
+	if (err)
+		return err;
+	handle_arch_irq = gic_handle_irq;
+
+	pr_err("%s: GIC enabled\n", __func__);
+
+	/*
+	 * Disable the global IRQs of ICU for MP1, MP2, MM.  Ignore
+	 * IRQ0, as it goes to the SP.
+	 */
+
+	/* PJ4-MP1 */
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
+	/* PJ4-MP2 */
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
+	/* PJ4-MM */
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
+
+#if 0
++               /*
++                * FIXME
++                * It is required to unmask ICU1_INT_35_MASK_NPMUIRQ_[0-2], 24-2
++                * bit to enable IRQ_MMP3_PMU_CPU[0-2] (via sysint[86-88])
++                */
++               {
++                       int val;
++                       val = __raw_readl(MMP3_ICU_INT_35_MASK);
++                       val &= ~((1<<24) | (1<<23) | (1<<22));
++                       __raw_writel(val, MMP3_ICU_INT_35_MASK);
++               }
++
+#endif
+
+	gic_arch_extn.irq_set_wake = mmp2_set_wake;
+
+#if 0
+	/*
+	 * Note: IRQ_MMP3_PMIC requires the PMIC MFPR register
+	 * to be written to clear the interrupt.
+	 */
+	pmic_set_ack(IRQ_MMP3_PMIC);
+#endif
+
+	return 0;
+}
+
+#else
+
+static const struct irq_domain_ops gic_irq_domain_ops = {};
+static int mmp_dt_gic_init(void) { return -ENODEV; }
+static const struct of_device_id mmp_gic_mux_match[] __initconst = {
+	{}
+};
+
+#endif /* CONFIG_ARM_GIC */
+
 static const struct of_device_id intc_ids[] __initconst = {
 	{ .compatible = "mrvl,mmp-intc", .data = &mmp_conf },
 	{ .compatible = "mrvl,mmp2-intc", .data = &mmp2_conf },
@@ -385,23 +489,32 @@ static const struct of_device_id mmp_mux_irq_match[] __initconst = {
 	{}
 };
 
-int __init mmp2_mux_init(struct device_node *parent)
+int __init mmp2_mux_init(struct device_node *parent, bool gic_disabled)
 {
 	struct device_node *node;
-	const struct of_device_id *of_id;
+	const struct of_device_id *of_id, *matches;
+	const struct irq_domain_ops *d_ops;
 	const __be32    *addrp;
 	u64		size;
 	unsigned int	flags;
 	int i, irq_base, ret, irq;
 	u32 nr_irqs, mfp_irq;
 
+	if (gic_disabled) {
+		d_ops = &mmp_irq_domain_ops;
+		matches = mmp_mux_irq_match;
+	} else {
+		d_ops = &gic_irq_domain_ops;
+		matches = mmp_gic_mux_match;
+	}
+
 	node = parent;
 	max_icu_nr = 1;
 	for (i = 1; i < MAX_ICU_NR; i++) {
-		node = of_find_matching_node(node, mmp_mux_irq_match);
+		node = of_find_matching_node(node, matches);
 		if (!node)
 			break;
-		of_id = of_match_node(&mmp_mux_irq_match[0], node);
+		of_id = of_match_node(matches, node);
 		ret = of_property_read_u32(node, "mrvl,intc-nr-irqs",
 					   &nr_irqs);
 		if (ret) {
@@ -445,11 +558,15 @@ int __init mmp2_mux_init(struct device_node *parent)
 		icu_data[i].nr_irqs = nr_irqs;
 		icu_data[i].virq_base = irq_base;
 		icu_data[i].domain = irq_domain_add_legacy(node, nr_irqs,
-							   irq_base, 0,
-							   &mmp_irq_domain_ops,
+							   irq_base, 0, d_ops,
 							   &icu_data[i]);
 		for (irq = irq_base; irq < irq_base + nr_irqs; irq++)
 			icu_mask_irq(irq_get_irq_data(irq));
+
+		/* Manually unmask cascaded irq if we're not using the ICU */
+		if (!gic_disabled)
+			__icu_unmask_irq(icu_data[i].cascade_irq, &icu_data[0]);
+		/* XXX: ^ necessary if the GIC is handling these IRQs? */
 	}
 	max_icu_nr = i;
 	return 0;
@@ -465,7 +582,12 @@ void __init mmp_dt_irq_init(void)
 	const struct of_device_id *of_id;
 	struct mmp_intc_conf *conf;
 	int nr_irqs, irq_base, ret, irq;
+	int gic_disabled;
 
+	/* Try enabling the GIC first before touching any of the ICU stuff */
+	gic_disabled = mmp_dt_gic_init();
+
+	/* Deal with the ICU hardware */
 	node = of_find_matching_node(NULL, intc_ids);
 	if (!node) {
 		pr_err("Failed to find interrupt controller in arch-mmp\n");
@@ -494,13 +616,15 @@ void __init mmp_dt_irq_init(void)
 		}
 	}
 
-	irq_base = irq_alloc_descs(-1, 0, nr_irqs - NR_IRQS_LEGACY, 0);
-	if (irq_base < 0) {
-		pr_err("Failed to allocate IRQ numbers\n");
-		goto err;
-	} else if (irq_base != NR_IRQS_LEGACY) {
-		pr_err("ICU's irqbase should be started from 0\n");
-		goto err;
+	if (gic_disabled) {
+		irq_base = irq_alloc_descs(-1, 0, nr_irqs - NR_IRQS_LEGACY, 0);
+		if (irq_base < 0) {
+			pr_err("Failed to allocate IRQ numbers\n");
+			goto err;
+		} else if (irq_base != NR_IRQS_LEGACY) {
+			pr_err("ICU's irqbase should be started from 0\n");
+			goto err;
+		}
 	}
 	icu_data[0].conf_enable = conf->conf_enable;
 	icu_data[0].conf_disable = conf->conf_disable;
@@ -508,13 +632,19 @@ void __init mmp_dt_irq_init(void)
 	icu_data[0].conf2_mask = conf->conf2_mask;
 	icu_data[0].nr_irqs = nr_irqs;
 	icu_data[0].virq_base = 0;
-	icu_data[0].domain = irq_domain_add_legacy(node, nr_irqs, 0, 0,
+	if (gic_disabled) {
+		icu_data[0].domain = irq_domain_add_legacy(node, nr_irqs, 0, 0,
 						   &mmp_irq_domain_ops,
 						   &icu_data[0]);
-	irq_set_default_host(icu_data[0].domain);
-	for (irq = 0; irq < nr_irqs; irq++)
-		icu_mask_irq(irq_get_irq_data(irq));
-	mmp2_mux_init(node);
+		irq_set_default_host(icu_data[0].domain);
+		for (irq = 0; irq < nr_irqs; irq++)
+			icu_mask_irq(irq_get_irq_data(irq));
+	} else {
+		for (irq = 0; irq < nr_irqs; irq++)
+			__icu_mask_irq(irq, &icu_data[0]);
+	}
+
+	mmp2_mux_init(node, gic_disabled);
 #ifdef CONFIG_CPU_MMP2
 	icu_irq_chip.irq_set_wake = mmp2_set_wake;
 #elif defined(CONFIG_CPU_PXA910)

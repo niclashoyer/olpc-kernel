@@ -17,6 +17,7 @@
  * device tree to actual irq numbers on an interrupt controller
  * driver.
  */
+#define DEBUG 1
 
 #include <linux/errno.h>
 #include <linux/list.h>

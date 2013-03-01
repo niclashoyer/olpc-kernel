@@ -183,6 +183,7 @@ static int gic_set_type(struct irq_data *d, unsigned int type)
 	u32 confoff = (gicirq / 16) * 4;
 	bool enabled = false;
 	u32 val;
+pr_err("%s: gicirq=%d, type=%d\n", __func__, gicirq, type);
 
 	/* Interrupt configuration for SGIs can't be changed */
 	if (gicirq < 16)
@@ -703,6 +704,7 @@ void __init gic_init_bases(unsigned int gic_nr, int irq_start,
 	if (gic_irqs > 1020)
 		gic_irqs = 1020;
 	gic->gic_irqs = gic_irqs;
+pr_err("%s: gic_irqs=%d\n", __func__, gic_irqs);
 
 	gic_irqs -= hwirq_base; /* calculate # of irqs to allocate */
 	irq_base = irq_alloc_descs(irq_start, 16, gic_irqs, numa_node_id());

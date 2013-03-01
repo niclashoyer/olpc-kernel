@@ -170,6 +170,7 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 	int i;
 	unsigned long mask, status, n;
 
+pr_err("%s: enter\n", __func__);
 	chained_irq_enter(chip, desc);
 
 	for (i = 1; i < max_icu_nr; i++) {
@@ -179,6 +180,7 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 			break;
 		}
 	}
+pr_err("%s: cascade irq %d == icu_data[%d]\n", __func__, irq, i);
 	if (i >= max_icu_nr) {
 		pr_err("Spurious irq %d in MMP INTC\n", irq);
 		goto out;
@@ -190,6 +192,7 @@ static void icu_mux_irq_demux(unsigned int irq, struct irq_desc *desc)
 			break;
 		n = find_first_bit(&status, BITS_PER_LONG);
 		while (n < BITS_PER_LONG) {
+pr_err("%s: found bit %d set; virq %d\n", __func__, n, icu_data[i].virq_base + n);
 			generic_handle_irq(icu_data[i].virq_base + n);
 			n = find_next_bit(&status, BITS_PER_LONG, n + 1);
 		}
@@ -209,6 +212,7 @@ static int mmp_irq_domain_map(struct irq_domain *d, unsigned int irq,
 static int gic_irq_domain_map(struct irq_domain *d, unsigned int irq,
 		irq_hw_number_t hw)
 {
+pr_err("%s: irq=%d\n", __func__, irq);
 	irq_set_chip_and_handler(irq, &icu_irq_chip, handle_level_irq);
 	set_irq_flags(irq, IRQF_VALID | IRQF_PROBE);
 	return 0;
@@ -219,6 +223,7 @@ static int mmp_irq_domain_xlate(struct irq_domain *d, struct device_node *node,
 				unsigned long *out_hwirq,
 				unsigned int *out_type)
 {
+pr_err("%s: intspec[0] = %d\n", __func__, intspec[0]);
 	*out_hwirq = intspec[0];
 	return 0;
 }

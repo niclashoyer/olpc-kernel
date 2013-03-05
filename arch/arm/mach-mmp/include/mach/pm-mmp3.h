@@ -35,6 +35,8 @@
 #define MMP3_ICU_GBL_IRQ5_MSK         ICU2_REG(0x114)
 #define MMP3_ICU_GBL_IRQ6_MSK         ICU2_REG(0x190)
 
+#define MMP3_ICU_GBL_FIQ_MSK         ICU1_REG(0x304)
+
 #define APMU_DEBUG              APMU_REG(0x0088)
 #define APMU_DEBUG2          APMU_REG(0x0190)
 #define APMU_IRWC            APMU_REG(0x009c)

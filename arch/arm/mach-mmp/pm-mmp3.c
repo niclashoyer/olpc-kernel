@@ -584,16 +584,6 @@ pr_err("%s\n", __func__);
 	the_value &= ~(1 << 31);
 	writel(the_value, cic->idle_config);
 
-#if 0
-	/* disable global irq of ICU for MP1, MP2, MM*/
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
-#endif
-
         /* workaround: keep SL2 power off */
         __raw_writel(__raw_readl(0xfe282a48) & ~(1 << 15), 0xfe282a48);
         __raw_writel(__raw_readl(0xfe282a4c) & ~(1 << 15), 0xfe282a4c);
@@ -614,6 +604,15 @@ pr_err("%s\n", __func__);
 
 	__asm__ __volatile__ ("wfi");
 recover:
+
+	/* disable irqs we still want off -- they're automatically
+	 * enabled on resume.  */
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_FIQ_MSK);
 
 	txdbg('A');
 

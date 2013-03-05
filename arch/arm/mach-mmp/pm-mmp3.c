@@ -571,6 +571,7 @@ void mmp3_pm_enter_d2(void)
 	struct mmp3_cpu_idle_config *cic;
 	int core_id = mmp3_smpid();
 	u32 the_value;
+	u32 wake_status;
 
 pr_err("%s\n", __func__);
 	cic = &(mmp3_percpu[core_id].cic);
@@ -599,8 +600,12 @@ pr_err("%s\n", __func__);
 	dsb();
         outer_disable();
 
-	if (__raw_readl(cic->wake_status) != 0x80000000)
+	wake_status = 0;
+	if (__raw_readl(cic->wake_status) & 0x40000000) {
+		wake_status = __raw_readl(cic->wake_status);
+		txdbg('R');
 		goto recover;
+	}
 
 	__asm__ __volatile__ ("wfi");
 recover:
@@ -622,6 +627,9 @@ recover:
 	dsb();
 
 	printk("after resume\n");
+	if (wake_status) {
+		printk("suspend avoided, wake_status 0x%08x\n", wake_status);
+	}
 
 	__raw_writel(apcr, MPMU_APCR);
 

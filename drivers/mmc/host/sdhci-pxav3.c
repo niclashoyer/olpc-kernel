@@ -371,7 +371,6 @@ static int __devinit sdhci_pxav3_probe(struct platform_device *pdev)
 					 sdhci_wakeup_irq,
 					 IRQF_SHARED|IRQF_TRIGGER_FALLING|IRQF_TRIGGER_RISING,
 					 "sdhci_wakeup_irq", host);
-				disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
 			}
 		}
 	}
@@ -484,7 +483,6 @@ static int sdhci_pxav3_suspend(struct device *dev)
 			mfpr &= ~(MFPR_EDGE_MASK|0x7);
 			mfpr |= MFPR_EDGE_FALL|MFPR_PULLUP_EN;
 			mfp_write(WLAN_1BIT_MODE_PIN, mfpr);
-			enable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
 		}
 	}
 
@@ -517,7 +515,6 @@ static int sdhci_pxav3_resume(struct device *dev)
 			mfp_setedge(WLAN_FALLBACK_MODE_PIN, MFP_SETEDGE_NONE);
 		} else {
 			unsigned long mfpr;
-			disable_irq(gpio_to_irq(WLAN_1BIT_MODE_PIN));
 			mfpr = mfp_read(WLAN_1BIT_MODE_PIN);
 			mfpr &= ~(MFPR_EDGE_MASK|MFPR_PULLUP_EN|0x7);
 			mfpr |= MFPR_EDGE_CLEAR | 1; // alt. function 1

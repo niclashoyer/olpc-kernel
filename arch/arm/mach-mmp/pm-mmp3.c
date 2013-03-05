@@ -46,6 +46,21 @@
 //#include <mach/mmp_cm.h>
 #include <mach/irqs.h>
 
+#define UART2REG ((unsigned int volatile *)0xfe017000)
+#define UART1REG ((unsigned int volatile *)0xfe030000)  
+void txdbg(char c)
+{
+#if 0
+    /* minimal tracing support.  one of these is the linux
+     * console, and will require no_console_suspend to work.  the
+     * other is the cforth serial port
+     */
+    __raw_writel(c, UART2REG);
+    __raw_writel(c, UART1REG);
+#endif
+}
+
+
 #define hard_smp_processor_id()                 \
         ({                                              \
                 unsigned int cpunum;                    \
@@ -585,6 +600,7 @@ pr_err("%s\n", __func__);
         __raw_writel(__raw_readl(0xfe282a50) & ~(1 << 15), 0xfe282a50);
 
 	printk("before suspend\n");
+	txdbg('B');
 
 	flush_cache_all();
 	dsb();
@@ -598,6 +614,8 @@ pr_err("%s\n", __func__);
 
 	__asm__ __volatile__ ("wfi");
 recover:
+
+	txdbg('A');
 
 	outer_inv_all();
 	dsb();

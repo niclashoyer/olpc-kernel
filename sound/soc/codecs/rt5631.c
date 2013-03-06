@@ -94,7 +94,8 @@ struct rt5631_priv {
 	int rx_rate;
 	int bclk_rate;
 	int dmic_used_flag;
-	int spkr_mute;
+	int spkr_mute;		/* saved speaker mute at headphone plug time */
+	int hp;			/* headphones are plugged */
 };
 
 #ifdef HAVE_DC_MODE
@@ -327,7 +328,7 @@ static const DECLARE_TLV_DB_SCALE(adc_vol_tlv, -9690, 38, 0);
 static const DECLARE_TLV_DB_SCALE(master_vol_tlv, -5850, 150, 0);
 
 
-static int snd_soc_get_volsw_rt5631(struct snd_kcontrol *kcontrol,
+static int snd_soc_get_vol_rt5631(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
@@ -336,12 +337,14 @@ static int snd_soc_get_volsw_rt5631(struct snd_kcontrol *kcontrol,
 	val = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
 
 	ucontrol->value.integer.value[0] = 39 - ((val >> 0) & 0x3f);
-	ucontrol->value.integer.value[1] = 39 - ((val >> 8) & 0x3f);
+
+	pr_err("%s: %d (codec) -> %ld (control)\n", __func__,
+	       val & 0x3f, ucontrol->value.integer.value[0]);
 
 	return 0;
 }
 
-static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
+static int snd_soc_put_vol_rt5631(struct snd_kcontrol *kcontrol,
 				    struct snd_ctl_elem_value *ucontrol)
 {
 	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
@@ -350,6 +353,8 @@ static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
 
 	/* Invert so that 0 means +12dB, 39 means -46.5 dB */
 	val = 39 - ucontrol->value.integer.value[0];
+	pr_err("%s: %d (codec) <- %ld (control)\n", __func__,
+	       val & 0x3f, ucontrol->value.integer.value[0]);
 
 	val2 = (val << 8) | val;
 	val_mask = 0x3f3f;
@@ -368,6 +373,41 @@ static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
 
 	return snd_soc_update_bits(codec, RT5631_HP_OUT_VOL, val_mask, val2);
 }
+
+static int snd_soc_get_volsw_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	int reg;
+	unsigned short val;
+
+	reg = rt5631->hp ? RT5631_HP_OUT_VOL : RT5631_SPK_OUT_VOL;
+	val = snd_soc_read(codec, reg) & (RT5631_L_MUTE | RT5631_R_MUTE);
+	ucontrol->value.enumerated.item[0] = val ? 0 : 1;
+
+	pr_err("%s: %d (control) <- (codec)\n", __func__,
+	       ucontrol->value.enumerated.item[0]);
+	return 0;
+}
+
+static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	int reg;
+	unsigned short val, val_mask = RT5631_L_MUTE | RT5631_R_MUTE;
+
+	reg = rt5631->hp ? RT5631_HP_OUT_VOL : RT5631_SPK_OUT_VOL;
+	val = ucontrol->value.enumerated.item[0] ? 0 : val_mask;
+	snd_soc_update_bits(codec, reg, val_mask, val);
+
+	pr_err("%s: %d (control) -> (codec)\n", __func__,
+	       ucontrol->value.enumerated.item[0]);
+	return 0;
+}
+
 #endif
 
 /* {0, +20, +24, +30, +35, +40, +44, +50, +52}dB */
@@ -472,13 +512,15 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 #endif
 
 #ifdef SIMPLE_UI
-	SOC_DOUBLE_EXT_TLV("Master Playback Volume",
-			   0, 0, 0, 39, 0,
-			   snd_soc_get_volsw_rt5631,
-			   snd_soc_put_volsw_rt5631, master_vol_tlv),
+	SOC_SINGLE_EXT_TLV("Master Playback Volume",
+			   0, 0, 39, 0,
+			   snd_soc_get_vol_rt5631,
+			   snd_soc_put_vol_rt5631, master_vol_tlv),
 
-	SOC_DOUBLE("Master Playback Switch", RT5631_SPK_OUT_VOL,
-		   RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_SINGLE_BOOL_EXT("Master Playback Switch",
+			    0,
+			    snd_soc_get_volsw_rt5631,
+			    snd_soc_put_volsw_rt5631),
 #endif
 
 #ifdef SELECTABLE_ADC_VOLUME
@@ -1983,6 +2025,7 @@ int rt5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 				RT5631_L_MUTE | RT5631_R_MUTE,
 				rt5631->spkr_mute);
 	}
+	rt5631->hp = mute;
 
 	msleep(100);
 	return 0;

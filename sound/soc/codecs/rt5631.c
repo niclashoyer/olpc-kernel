@@ -338,7 +338,7 @@ static int snd_soc_get_vol_rt5631(struct snd_kcontrol *kcontrol,
 
 	ucontrol->value.integer.value[0] = 39 - ((val >> 0) & 0x3f);
 
-	pr_err("%s: %d (codec) -> %ld (control)\n", __func__,
+	pr_debug("%s: %d (codec) -> %ld (control)\n", __func__,
 	       val & 0x3f, ucontrol->value.integer.value[0]);
 
 	return 0;
@@ -353,7 +353,7 @@ static int snd_soc_put_vol_rt5631(struct snd_kcontrol *kcontrol,
 
 	/* Invert so that 0 means +12dB, 39 means -46.5 dB */
 	val = 39 - ucontrol->value.integer.value[0];
-	pr_err("%s: %d (codec) <- %ld (control)\n", __func__,
+	pr_debug("%s: %d (codec) <- %ld (control)\n", __func__,
 	       val & 0x3f, ucontrol->value.integer.value[0]);
 
 	val2 = (val << 8) | val;
@@ -386,7 +386,7 @@ static int snd_soc_get_volsw_rt5631(struct snd_kcontrol *kcontrol,
 	val = snd_soc_read(codec, reg) & (RT5631_L_MUTE | RT5631_R_MUTE);
 	ucontrol->value.enumerated.item[0] = val ? 0 : 1;
 
-	pr_err("%s: %d (control) <- (codec)\n", __func__,
+	pr_debug("%s: %d (control) <- (codec)\n", __func__,
 	       ucontrol->value.enumerated.item[0]);
 	return 0;
 }
@@ -403,7 +403,7 @@ static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
 	val = ucontrol->value.enumerated.item[0] ? 0 : val_mask;
 	snd_soc_update_bits(codec, reg, val_mask, val);
 
-	pr_err("%s: %d (control) -> (codec)\n", __func__,
+	pr_debug("%s: %d (control) -> (codec)\n", __func__,
 	       ucontrol->value.enumerated.item[0]);
 	return 0;
 }

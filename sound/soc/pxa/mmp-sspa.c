@@ -337,6 +337,9 @@ static void mmp3_sspa_shutdown(struct snd_pcm_substream *substream,
 	struct sspa_priv *priv = snd_soc_dai_get_drvdata(dai);
 	struct ssp_device *sspa = priv->sspa;
 
+	if (dai->active) /* another stream active */
+		return;
+
 	mmp2_sspa_clk_disable(sspa);
 
 	/* When the SSPA is off, other code might power off the audio island

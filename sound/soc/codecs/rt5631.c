@@ -2386,6 +2386,7 @@ static struct snd_soc_dai_driver rt5631_dai[] = {
 			.formats = RT5631_FORMAT,
 		},
 		.ops = &rt5631_ops,
+		.symmetric_rates = 1,
 	},
 };
 

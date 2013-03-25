@@ -1,1 +1,1 @@
-obj-y			+= drm/ vga/ stub/ galcore/
+obj-y			+= drm/ vga/ stub/ ion/ galcore/

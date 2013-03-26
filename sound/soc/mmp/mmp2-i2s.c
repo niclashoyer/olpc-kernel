@@ -35,6 +35,7 @@
  *   - bits   6:0 generate SSPA1 SYSCLK from its source clock.
  */
 
+#define PMUM_ACGR		(APB_VIRT_BASE + 0x51024)
 #define PMUM_ISCCR1		(APB_VIRT_BASE + 0x50040)
 #define PMUM_ISCCR2		(APB_VIRT_BASE + 0x50044)
 #define SSPA_AUD_CTRL0		(AXI_VIRT_BASE + 0xa0c34)
@@ -124,7 +125,7 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 			       int clk_id, unsigned int freq, int dir)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	u32 val;
+	u32 val, val2;
 
 	if (clk_id != MMP2_I2S_SYSCLK || dir != SND_SOC_CLOCK_OUT)
 		return -EINVAL;
@@ -148,10 +149,18 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 		return -EINVAL;
 	}
 
-	if (priv->id == 0)
+	
+	val2 = __raw_readl(PMUM_ACGR);
+	if (priv->id == 0) {
 		__raw_writel(val, PMUM_ISCCR1);
-	else
+		/* The manual says that the I2S_SYSCLK to SSPA1 gate */
+		/* is bit 5, but empirically, it is bit 21 */
+		val2 |= 0x200000;	/* Gate I2S_SYSCLK to SSPA1 */
+	} else {
 		__raw_writel(val, PMUM_ISCCR2);
+		val2 |= 0x100000;	/* Gate I2S_SYSCLK to SSPA2 */
+	}
+	__raw_writel(val2, PMUM_ACGR);
 
 	priv->mclk = freq;
 

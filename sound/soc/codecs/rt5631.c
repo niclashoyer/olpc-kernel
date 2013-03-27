@@ -2334,7 +2334,15 @@ static int rt5631_resume(struct snd_soc_codec *codec)
 #define rt5631_resume NULL
 #endif
 
-#define RT5631_STEREO_RATES SNDRV_PCM_RATE_8000_96000
+/* FIXME: capture at non-48k rates is unreliable (#12289).
+ * Also, as we require symmetric rates (for simultaneous capture/playback
+ * streams) but do want to support such simultaneous streams, we must be
+ * careful to offer exactly the same rates for both capture and playback.
+ * This avoids situations like #12498 where an active playback stream
+ * with a rate unsupported for capture prevents the mere creation of a
+ * capture stream due to the system being unable to meet symmetry requirements.
+ */
+#define RT5631_STEREO_RATES SNDRV_PCM_RATE_48000
 #define RT5631_FORMAT	(SNDRV_PCM_FMTBIT_S16_LE | \
 			SNDRV_PCM_FMTBIT_S20_3LE | \
 			SNDRV_PCM_FMTBIT_S24_LE | \

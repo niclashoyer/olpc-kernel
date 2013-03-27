@@ -1003,8 +1003,7 @@ struct snd_soc_dai_driver mmp3_sspa_dai = {
 	.capture = {
 		.channels_min = 1,
 		.channels_max = 2,
-		/* FIXME: other recording rates are unreliable (#12289) */
-		.rates = SNDRV_PCM_RATE_48000,
+		.rates = MMP_SSPA_RATES,
 		.formats = MMP_SSPA_FORMATS,
 	},
 	.ops = &mmp3_sspa_dai_ops,

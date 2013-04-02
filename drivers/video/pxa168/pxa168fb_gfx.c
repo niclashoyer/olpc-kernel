@@ -496,6 +496,13 @@ static int pxa168fb_active(struct pxa168fb_info *fbi, int active)
 		atomic_set(&fbi->w_intr, 1);
 		wake_up(&fbi->w_intr_wq);
 
+		/* FIXME: it is a little strange that we save the hardware
+		 * cursor contents in this codepath, which is only used for
+		 * blanking, at time of writing. Blanking alone does not
+		 * destroy the cursor data; suspend/resume is needed for that
+		 * to happen. So it would make more sense for this code to be
+		 * exclusive to the suspend/resume pm handlers.
+		 */
 		pxa168fb_cursor(fbi, 1);
 
 		/* disable external panel power */

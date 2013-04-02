@@ -37,6 +37,10 @@
 #include <linux/dma-mapping.h>
 #include <linux/platform_data/mmp_audio.h>
 
+#if defined(CONFIG_ION_MMP)
+#include <linux/ion.h>
+#endif
+
 #include "common.h"
 #include "clock.h"
 
@@ -187,6 +191,43 @@ static void mmp3_fabric_ddr_config(void)
 
 }
 
+#if defined(CONFIG_ION_MMP)
+struct ion_platform_heap mmp2_ion_heaps[] = {
+	[0] = {
+		.type = ION_HEAP_TYPE_DMA,
+		.id = 1,
+		.name = "ion-cma-heap-1",
+		.base = 0,
+		.size = 0,
+	},
+};
+
+static struct ion_platform_data mmp2_ion_data = {
+	.heaps = mmp2_ion_heaps,
+	.nr = ARRAY_SIZE(mmp2_ion_heaps),
+};
+
+static struct platform_device mmp2_ion_device = {
+        .name = "ion-mmp",
+        .id = -1,
+        .dev = {
+                .platform_data = &mmp2_ion_data,
+        },
+	.num_resources = 0,
+};
+
+static struct platform_device *mmp2_platform_devs[] __initdata = {
+        &mmp2_ion_device,
+};
+
+static void __init mmp2_ion_mm(void)
+{
+        platform_add_devices(ARRAY_AND_SIZE(mmp2_platform_devs));
+}
+
+#endif
+
+
 static int __init mmp2_init(void)
 {
 	if (cpu_is_mmp2()) {
@@ -203,6 +244,9 @@ static int __init mmp2_init(void)
 #endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
 	}
+#if defined(CONFIG_ION_MMP)
+	mmp2_ion_mm();
+#endif
 
 	return 0;
 }

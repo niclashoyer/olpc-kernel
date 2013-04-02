@@ -13,8 +13,6 @@
  * License. See the file COPYING in the main directory of this archive for
  * more details.
  */
-#define DEBUG
-
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/kernel.h>

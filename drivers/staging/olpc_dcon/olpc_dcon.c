@@ -219,6 +219,30 @@ static int dcon_set_mono_mode(struct dcon_priv *dcon, bool enable_mono)
 	return 0;
 }
 
+static bool dcon_blank_fb(struct dcon_priv *dcon, bool blank)
+{
+	int err;
+
+	if (!lock_fb_info(dcon->fbinfo)) {
+		dev_err(&dcon->client->dev, "unable to lock framebuffer\n");
+		return false;
+	}
+	console_lock();
+	dcon->ignore_fb_events = true;
+	err = fb_blank(dcon->fbinfo,
+			blank ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK);
+	dcon->ignore_fb_events = false;
+	console_unlock();
+	unlock_fb_info(dcon->fbinfo);
+
+	if (err) {
+		dev_err(&dcon->client->dev, "couldn't %sblank framebuffer\n",
+				blank ? "" : "un");
+		return false;
+	}
+	return true;
+}
+
 /* For now, this will be really stupid - we need to address how
  * DCONLOAD works in a sleep and account for it accordingly
  */
@@ -258,7 +282,7 @@ static void dcon_sleep(struct dcon_priv *dcon, bool sleep)
 		dcon_set_backlight(dcon, dcon->bl_val);
 	}
 
-	/* We should turn off some stuff in the framebuffer - but what? */
+	dcon_blank_fb(dcon, dcon->asleep);
 }
 
 /* the DCON seems to get confused if we change DCONLOAD too
@@ -278,30 +302,6 @@ static void dcon_load_holdoff(struct dcon_priv *dcon)
 		}
 		mdelay(4);
 	}
-}
-
-static bool dcon_blank_fb(struct dcon_priv *dcon, bool blank)
-{
-	int err;
-
-	if (!lock_fb_info(dcon->fbinfo)) {
-		dev_err(&dcon->client->dev, "unable to lock framebuffer\n");
-		return false;
-	}
-	console_lock();
-	dcon->ignore_fb_events = true;
-	err = fb_blank(dcon->fbinfo,
-			blank ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK);
-	dcon->ignore_fb_events = false;
-	console_unlock();
-	unlock_fb_info(dcon->fbinfo);
-
-	if (err) {
-		dev_err(&dcon->client->dev, "couldn't %sblank framebuffer\n",
-				blank ? "" : "un");
-		return false;
-	}
-	return true;
 }
 
 /* Set the source of the display (CPU or DCON) */

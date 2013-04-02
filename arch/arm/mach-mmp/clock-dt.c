@@ -240,7 +240,7 @@ static void mmp3_camera_island_off(void)
 static void mmp3_gc_island_on(void)
 {
 	void __iomem *island_ctl = apmu_base + 0x1f4;
-	void __iomem *clk_reg = apmu_base + 0xcc;
+	void __iomem *clk_reg = apmu_base + 0x0cc;
 	unsigned long gc_rate_cfg;
 
         unsigned long regval;
@@ -316,7 +316,7 @@ enable_clock:
 
 static void mmp3_gc_island_off(void)
 {
-	void __iomem *clk_reg = apmu_base + 0xcc;
+	void __iomem *clk_reg = apmu_base + 0x0cc;
 
         unsigned long regval;
         regval = __raw_readl(clk_reg);
@@ -360,6 +360,190 @@ static void clk_mmp_disable_gc(void __iomem *clk_reg)
 {
 	if (apmu_is_mmp3)
 		mmp3_gc_island_off();
+}
+
+/* VMeta Technology Power Mode */
+#define APMU_VMETA_CLK_DIV_MASK                 (0xF << 16)
+#define APMU_VMETA_CLK_DIV_1                    (0x1 << 16)
+#define APMU_VMETA_CLK_DIV_2                    (0x2 << 16)
+#define APMU_VMETA_CLK_DIV_4                    (0x4 << 16)
+#define APMU_VMETA_CLK_DIV_8                    (0x8 << 16)
+#define APMU_VMETA_CLK_DIV_SHIFT                16
+#define APMU_VMETA_CLK_PLL2                     (0x1 << 6)
+#define APMU_VMETA_CLK_SEL_SHIFT                6
+#define APMU_VMETA_ACLK_MASK                    (0x3 << 11)
+#define APMU_VMETA_ACLK_SEL_SHIFT               11
+/* VMeta Technology Power Up */
+#define APMU_VMETA_PWRUP_ON                     (3 << 9)
+#define APMU_VMETA_PWRUP_SLOW_RAMP              (1 << 9)
+#define APMU_VMETA_PWRUP_MASK                   (3 << 9)
+/* VMeta Technology Isolation Enable */
+#define APMU_VMETA_ISB                          (1 << 8)
+/* VMeta Technology Clock Select */
+#define APMU_VMETA_CLK_SEL_MASK                 (3 << 6)
+/* VMeta Technology Peripheral Clock Enable */
+#define APMU_VMETA_CLK_EN                       (1 << 4)
+/* VMeta Technology AXI Clock Enable */
+#define APMU_VMETA_AXICLK_EN                    (1 << 3)
+/* VMeta Technology Memory Redundancy Repair Start */
+#define APMU_VMETA_REDUN_START                  (1 << 2)
+/* VMeta Technology Peripheral Reset 1 */
+#define APMU_VMETA_RST                          (1 << 1)
+/* VMeta Technology AXI Reset */
+#define APMU_VMETA_AXI_RST                      (1 << 0)
+#define APMU_VMETA_CLK_RES_CTRL_DFT             (APMU_VMETA_CLK_DIV_4)
+
+#define APMU_ISLD_CMEM_DMMYCLK_EN		(1u << 4)
+
+
+static void mmp3_vmeta_island_on(void)
+{
+	void __iomem *island_ctl = apmu_base + 0x1f0;
+	void __iomem *clk_reg = apmu_base + 0x0a4;
+	unsigned int timeout;
+
+        unsigned long regval;
+        regval = readl(clk_reg);
+
+	if (regval & (APMU_VMETA_PWRUP_ON | APMU_VMETA_ISB))
+	{
+		goto enable_clock; /* Pwr is already on */
+	}
+
+        /* 0, set to boot default value, source on PLL1 */
+        writel(APMU_VMETA_CLK_RES_CTRL_DFT, clk_reg);
+
+        /* 1. Turn on power switches */
+        regval = __raw_readl(clk_reg);
+	regval |= APMU_VMETA_PWRUP_SLOW_RAMP;
+	writel(regval, clk_reg);
+	udelay(10);
+        regval = __raw_readl(clk_reg);
+	regval |= APMU_VMETA_PWRUP_ON;
+	writel(regval, clk_reg);
+	udelay(10);
+
+	/* 2. disable isolation */
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_ISB;
+	writel(regval, clk_reg);
+
+	/* 3. assert the redundancy repair signal */
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_REDUN_START;
+	writel(regval, clk_reg);
+	timeout = 1000;
+	do {
+		if (--timeout == 0) {
+			WARN(1, "vmeta: REDUN_START timeout!\n");
+			return;
+		}
+		udelay(10);
+		regval = readl(clk_reg);
+	} while (regval & APMU_VMETA_REDUN_START);
+
+	/* 4. enable SRAM dummy clock */
+	regval = readl(island_ctl);
+	regval |= APMU_ISLD_CMEM_DMMYCLK_EN;
+	writel(regval, island_ctl);
+	udelay(250);
+	regval = readl(island_ctl);
+	regval &= ~APMU_ISLD_CMEM_DMMYCLK_EN;
+	writel(regval, island_ctl);
+
+	/* 5. enable AXI clocks */
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_AXICLK_EN;
+	writel(regval, clk_reg);
+
+	/* 6. enable vMeta clock */
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_CLK_EN;
+	writel(regval, clk_reg);
+
+	/* 7. deassert resets*/
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_AXI_RST;
+	writel(regval, clk_reg);
+
+	regval = readl(clk_reg);
+	regval |= APMU_VMETA_RST;
+	writel(regval, clk_reg);
+	udelay(10);
+
+	/* 8 gate clock */
+	regval = readl(clk_reg);
+	regval &= ~APMU_VMETA_CLK_EN;
+	writel(regval, clk_reg);
+	regval = readl(clk_reg);
+	regval &= ~APMU_VMETA_AXICLK_EN;
+	writel(regval, clk_reg);
+
+enable_clock:
+	regval = readl(clk_reg);
+	/* vMeta clock setting */
+	regval &= ~APMU_VMETA_CLK_SEL_MASK;
+	regval &= ~APMU_VMETA_CLK_DIV_MASK;
+	/* Until we implement clock frequency shifting we default to 400Mhz */
+	regval |= (2 << APMU_VMETA_CLK_SEL_SHIFT);
+	regval |= (2 << APMU_VMETA_CLK_DIV_SHIFT);
+	/* vMeta bus clock setting */
+	regval &= ~APMU_VMETA_ACLK_MASK;
+	regval |= (2 << APMU_VMETA_ACLK_SEL_SHIFT);
+	writel(regval, clk_reg);
+
+	regval = readl(clk_reg);
+	regval |= (APMU_VMETA_AXICLK_EN | APMU_VMETA_CLK_EN);
+	writel(regval, clk_reg);
+}
+
+static void mmp3_vmeta_island_off(void)
+{
+	void __iomem *clk_reg = apmu_base + 0x0a4;
+
+        unsigned long regval;
+        regval = readl(clk_reg);
+
+	if ((regval & (APMU_VMETA_PWRUP_ON | APMU_VMETA_ISB)) == 0)
+		goto disable_clock; /*Pwr is already off*/
+
+	/* 1. isolation */
+	regval = readl(clk_reg);
+	regval &= ~APMU_VMETA_ISB;
+	writel(regval, clk_reg);
+
+	/* 2. reset*/
+	regval = readl(clk_reg);
+	regval &= ~(APMU_VMETA_AXI_RST | APMU_VMETA_RST);
+	writel(regval, clk_reg);
+
+	/* 3. make sure clock disabled*/
+	regval = readl(clk_reg);
+	regval &= ~(APMU_VMETA_CLK_EN | APMU_VMETA_AXICLK_EN);
+	writel(regval, clk_reg);
+
+	/* 4. turn off power */
+	regval = readl(clk_reg);
+	regval &= ~APMU_VMETA_PWRUP_ON;
+	writel(regval, clk_reg);
+
+disable_clock:
+	regval = readl(clk_reg);
+	regval &= ~(APMU_VMETA_CLK_EN | APMU_VMETA_AXICLK_EN);
+	writel(regval, clk_reg);
+}
+
+static void clk_mmp_enable_vmeta(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3) {
+		mmp3_vmeta_island_on();
+	}
+}
+
+static void clk_mmp_disable_vmeta(void __iomem *clk_reg)
+{
+	if (apmu_is_mmp3)
+		mmp3_vmeta_island_off();
 }
 
 static void clk_mmp_enable_ccic(void __iomem *clk_reg)
@@ -434,6 +618,9 @@ int clk_mmp_enable(struct clk_hw *hw)
 		case 0x5c:	/* USB */
 			clk_mmp_enable_usb(clk_reg);
 			break;
+		case 0xa4:	/* VMETA */
+			clk_mmp_enable_vmeta(clk_reg);
+			break;
 		case 0xcc:	/* GC */
 			clk_mmp_enable_gc(clk_reg);
 			break;
@@ -475,6 +662,9 @@ void clk_mmp_disable(struct clk_hw *hw)
 			break;
 		case 0x5c:	/* USB */
 			clk_mmp_disable_usb(clk_reg);
+			break;
+		case 0xa4:	/* VMETA */
+			clk_mmp_disable_vmeta(clk_reg);
 			break;
 		case 0xcc:	/* GC */
 			clk_mmp_disable_gc(clk_reg);

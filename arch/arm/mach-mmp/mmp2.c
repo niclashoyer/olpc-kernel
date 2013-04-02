@@ -241,8 +241,8 @@ static int __init mmp2_init(void)
 #ifndef CONFIG_OF
 		mfp_init_base(MFPR_VIRT_BASE);
 		mfp_init_addr(mmp2_addr_map);
-#endif
 		pxa_init_dma(IRQ_MMP2_DMA_RIQ, 16);
+#endif
 	}
 #if defined(CONFIG_ION_MMP)
 	mmp2_ion_mm();

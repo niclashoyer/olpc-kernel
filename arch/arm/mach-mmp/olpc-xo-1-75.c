@@ -137,6 +137,7 @@ void olpc_xo_1_75_poweroff(void)
 	ec_cmd[0] = CMD_POWER_OFF;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+	ssleep(2);
 }
 
 void olpc_xo_1_75_restart(char mode, const char *cmd)
@@ -145,6 +146,7 @@ void olpc_xo_1_75_restart(char mode, const char *cmd)
 	ec_cmd[0] = CMD_POWER_CYCLE;
 
 	olpc_xo_1_75_ec_cmd(ec_cmd, NULL, 0);
+	ssleep(2);
 }
 
 /*

@@ -166,6 +166,7 @@ static int mwifiex_sdio_suspend(struct device *dev)
 	mmc_pm_flag_t pm_flag = 0;
 	int hs_actived = 0;
 	int ret = 0;
+	int i;
 
 	if (mwifiex_always_poweroff_on_sleep)
 		return -ENOSYS;
@@ -196,6 +197,10 @@ static int mwifiex_sdio_suspend(struct device *dev)
 		/* if no wakeup conditions, just let the card be powered down */
 		return -ENOSYS;
 	}
+
+	for (i = 0; i < adapter->priv_num; i++)
+		if (adapter->priv[i]->netdev)
+			netif_device_detach(adapter->priv[i]->netdev);
 
 	/* Enable the Host Sleep */
 	hs_actived = mwifiex_enable_hs(adapter);
@@ -228,6 +233,7 @@ static int mwifiex_sdio_resume(struct device *dev)
 	struct sdio_mmc_card *card;
 	struct mwifiex_adapter *adapter;
 	mmc_pm_flag_t pm_flag = 0;
+	int i;
 
 	if (func) {
 		pm_flag = sdio_get_host_pm_caps(func);
@@ -253,6 +259,10 @@ static int mwifiex_sdio_resume(struct device *dev)
 	/* Disable Host Sleep */
 	mwifiex_cancel_hs(mwifiex_get_priv(adapter, MWIFIEX_BSS_ROLE_STA),
 			  MWIFIEX_ASYNC_CMD);
+
+	for (i = 0; i < adapter->priv_num; i++)
+		if (adapter->priv[i]->netdev)
+			netif_device_attach(adapter->priv[i]->netdev);
 
 	return 0;
 }

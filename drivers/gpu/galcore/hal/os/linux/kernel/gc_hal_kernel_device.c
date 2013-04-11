@@ -1286,7 +1286,7 @@ gckGALDEVICE_Setup_ISR(
 #else
     ret = request_irq(
         Device->irqLines[gcvCORE_MAJOR], isrRoutine, IRQF_DISABLED,
-        "galcore interrupt service", &Device
+        "galcore interrupt service", Device
         );
 #endif
 

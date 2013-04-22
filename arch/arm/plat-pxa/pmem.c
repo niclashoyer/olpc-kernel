@@ -38,6 +38,9 @@ void __init pxa_add_pmem(char *name, size_t size,
 		return ;
 	}
 
+#if 0
+	/* moved to pmem code as a hack to avoid creating this allocation even
+	/* when vmeta is never used. */
 	android_pmem_device->dev.coherent_dma_mask = DMA_BIT_MASK(32);
 
         addr = dma_alloc_coherent(&android_pmem_device->dev,
@@ -51,6 +54,9 @@ void __init pxa_add_pmem(char *name, size_t size,
 	} else {
 		pr_info("PMEM: Allocated %ld bytes at 0x%08lx\n", size, addr);
 	}
+#else
+	android_pmem_pdata->start = 0;
+#endif
 
 	android_pmem_pdata->no_allocator = no_allocator;
 	android_pmem_pdata->size = size;

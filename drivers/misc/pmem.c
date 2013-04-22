@@ -337,6 +337,25 @@ static int pmem_open(struct inode *inode, struct file *file)
 	int id = get_id(file);
 	int ret = 0;
 
+	/* FIXME: ugly vmeta hack!
+	 * We want to avoid allocating vmeta's DMA area until it is used for
+	 * the first time. So we do that here. */
+	if (pmem[id].base == 0) {
+		void *addr;
+
+		pmem[id].dev.this_device->coherent_dma_mask = DMA_BIT_MASK(32);
+		addr = dma_alloc_coherent(pmem[id].dev.this_device,
+					  pmem[id].size, &pmem[id].base,
+					  GFP_KERNEL);
+
+		if (addr == NULL) {
+			pr_info("PMEM: pxa_add_pmem failed to allocate memory\n");
+			return -1;
+		}
+
+		pr_info("PMEM: Allocated %ld bytes at 0x%08lx\n", pmem[id].size, addr);
+	}
+
 	DLOG("current %u file %p(%d)\n", current->pid, file, file_count(file));
 	/* setup file->private_data to indicate its unmapped */
 	/*  you can only open a pmem device one time */

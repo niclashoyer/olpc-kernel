@@ -61,7 +61,6 @@ __setup("ttyS3", ttyS3_setup);
 
 /* Graphics Memory **********************************************************/
 #define XO_1_75_GRAPHICS_MEM_SIZE SZ_64M
-#define XO_1_75_COHERENT_MEM_SIZE XO_1_75_GRAPHICS_MEM_SIZE + SZ_32M + SZ_16M
 
 /* EC command handling ******************************************************/
 // NOTE! this is shared with xo-3 currently
@@ -576,7 +575,12 @@ static struct platform_device mmp2_gpu = {
 
 static void __init olpc_xo_1_75_reserve(void)
 {
-	platform_set_coherent_pool_size(XO_1_75_COHERENT_MEM_SIZE);
+	/* Lame galcore always allocates with GFP_ATOMIC, including when reserving
+	 * the 64mb video memory. Rather than auditing galcore to figure out if
+	 * we can set this to GFP_KERNEL without breaking any codepaths, just
+	 * hack a large platform-defined pool for atomic coherent allocations,
+	 * defined by the size of the video memory plus 1mb for other users. */
+	platform_set_coherent_pool_size(XO_1_75_GRAPHICS_MEM_SIZE + SZ_1M);
 }
 
 /*
@@ -792,7 +796,7 @@ static void __init olpc_xo_1_75_init(void)
 	pxa_register_device(&mmp2_device_vmeta, NULL, 0);
 
 #ifdef CONFIG_ANDROID_PMEM
-	pxa_add_pmem("pmem_adsp", SZ_32M, 0, 0, 0);
+	pxa_add_pmem("pmem_adsp", 40 * 1024 * 1024, 0, 0, 0);
 #endif
 }
 

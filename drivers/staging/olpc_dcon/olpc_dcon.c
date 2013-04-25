@@ -247,7 +247,7 @@ static bool dcon_blank_fb(struct dcon_priv *dcon, bool blank)
  * DCONLOAD works in a sleep and account for it accordingly
  */
 
-static void dcon_sleep(struct dcon_priv *dcon, bool sleep)
+static void dcon_sleep(struct dcon_priv *dcon, bool sleep, bool is_fb_callback)
 {
 	int x;
 
@@ -282,7 +282,11 @@ static void dcon_sleep(struct dcon_priv *dcon, bool sleep)
 		dcon_set_backlight(dcon, dcon->bl_val);
 	}
 
-	dcon_blank_fb(dcon, dcon->asleep);
+	/* Blank or unblank the framebuffer accordingly. But only do this when
+	 * we aren't being called in the context of a framebuffer state change,
+	 * to avoid recursion! */
+	if (!is_fb_callback)
+		dcon_blank_fb(dcon, dcon->asleep);
 }
 
 /* the DCON seems to get confused if we change DCONLOAD too
@@ -543,7 +547,7 @@ static ssize_t dcon_sleep_store(struct device *dev,
 	if (ret)
 		return ret;
 
-	dcon_sleep(dev_get_drvdata(dev), output ? true : false);
+	dcon_sleep(dev_get_drvdata(dev), output ? true : false, false);
 	return count;
 }
 
@@ -626,7 +630,7 @@ static int dcon_fb_notifier(struct notifier_block *self,
 	if (((event != FB_EVENT_BLANK) && (event != FB_EVENT_CONBLANK)) ||
 			dcon->ignore_fb_events)
 		return 0;
-	dcon_sleep(dcon, *blank ? true : false);
+	dcon_sleep(dcon, *blank ? true : false, true);
 	return 0;
 }
 

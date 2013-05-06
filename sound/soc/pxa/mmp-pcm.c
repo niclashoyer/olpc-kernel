@@ -337,6 +337,17 @@ static __devinit int mmp_pcm_probe(struct platform_device *pdev)
 		capbuf = pdata->buffer_max_capture;
 		capper = pdata->period_max_capture;
         }
+
+	/* We have determined experimentally that sound recording is bad when
+	 * the first DMA period does not transfer data to an ASRAM address on
+	 * an 8kb boundary.
+	 * As genpool (the ASRAM manager) does not allow us to request specific
+	 * alignments, just reduce the buffer sizes so that they neatly sit
+	 * on 8kb boundaries, having the side effect that ASRAM pool
+	 * allocations are 8kb aligned. */
+	pbbuf &= ~0x1ffff
+	capbuf &= ~0x1fff;
+
 	mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].buffer_bytes_max = pbbuf;
 	mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].period_bytes_max = pbper;
 	mmp_pcm_hardware[SNDRV_PCM_STREAM_CAPTURE].buffer_bytes_max = capbuf;

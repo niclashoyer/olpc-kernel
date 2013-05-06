@@ -304,12 +304,9 @@ static __devinit int mmp_pcm_probe(struct platform_device *pdev)
 	int pbbuf, pbper, capbuf, capper;
 
 	pr_err("mmp_pcm_probe\n");
-	/* FIXME: temporarily hacked buffer sizes to 32kb for XO-4.
-	 * This should be fixed in the firmware (#12400) and later reverted, as it
-	 * is too big for XO-1.75 and perhaps other platforms too. */
-	pbbuf = 32 * 1024;
+	pbbuf = 4096;
 	pbper = 2048;
-	capbuf = 32 * 1024;
+	capbuf = 4096;
 	capper = 2048;
 	if (np) {
 		int proplen = 0;

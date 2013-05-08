@@ -193,8 +193,10 @@ static int mwifiex_sdio_suspend(struct device *dev)
 
 	adapter = card->adapter;
 
-	if (adapter->hs_cfg.conditions == 0) {
-		/* if no wakeup conditions, just let the card be powered down */
+	/* Enable the Host Sleep */
+	hs_actived = mwifiex_enable_hs(adapter);
+	if (!hs_actived) {
+		/* we weren't able to tell the card we're suspending */
 		return -ENOSYS;
 	}
 
@@ -202,9 +204,7 @@ static int mwifiex_sdio_suspend(struct device *dev)
 		if (adapter->priv[i]->netdev)
 			netif_device_detach(adapter->priv[i]->netdev);
 
-	/* Enable the Host Sleep */
-	hs_actived = mwifiex_enable_hs(adapter);
-	if (hs_actived) {
+	if (adapter->hs_cfg.conditions != 0) {
 		pr_debug("cmd: suspend with MMC_PM_KEEP_POWER|MMC_PM_WAKE_SDIO_IRQ\n");
 		ret = sdio_set_host_pm_flags(func,
 					     MMC_PM_KEEP_POWER|

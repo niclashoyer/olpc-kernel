@@ -33,6 +33,13 @@
 
 #define VERSION "1.0"
 
+/* temporary, so we can test powered/unpowered suspends.  this
+ * substitutes for the driver condition that says "i need the
+ * card to remain powered", much like the wol flags for wifi.
+ */
+static bool bt_powered_suspend = 0;
+module_param(bt_powered_suspend , bool, 0644);
+
 /* The btmrvl_sdio_remove() callback function is called
  * when user removes this module from kernel space or ejects
  * the card from the slot. The driver handles these 2 cases
@@ -1040,7 +1047,7 @@ static void btmrvl_sdio_remove(struct sdio_func *func)
 							MODULE_SHUTDOWN_REQ);
 				btmrvl_sdio_disable_host_int(card);
 			}
-			BT_DBG("unregester dev");
+			BT_DBG("unregister dev");
 			btmrvl_sdio_unregister_dev(card);
 			btmrvl_remove_card(card->priv);
 			kfree(card);
@@ -1055,6 +1062,8 @@ static int btmrvl_sdio_suspend(struct device *dev)
 	struct btmrvl_private *priv;
 	mmc_pm_flag_t pm_flags;
 	struct hci_dev *hcidev;
+	int hs_activated;
+	int ret = 0;
 
 	if (func) {
 		pm_flags = sdio_get_host_pm_caps(func);
@@ -1065,6 +1074,7 @@ static int btmrvl_sdio_suspend(struct device *dev)
 			       sdio_func_id(func));
 			return -ENOSYS;
 		}
+
 		card = sdio_get_drvdata(func);
 		if (!card || !card->priv) {
 			BT_ERR("card or priv structure is not valid");
@@ -1078,26 +1088,30 @@ static int btmrvl_sdio_suspend(struct device *dev)
 	priv = card->priv;
 
 	if (priv->adapter->hs_state != HS_ACTIVATED) {
-		if (btmrvl_enable_hs(priv)) {
-			BT_ERR("HS not actived, suspend failed!");
-			return -EBUSY;
-		}
+		hs_activated = (btmrvl_enable_hs(priv) == 0);
+	} else {
+		hs_activated = 1;
 	}
+
+	if (!hs_activated) {
+		/* we weren't able to tell the card we're suspending */
+		return -ENOSYS;
+	}
+
 	hcidev = priv->btmrvl_dev.hcidev;
 	BT_DBG("%s: SDIO suspend", hcidev->name);
 	hci_suspend_dev(hcidev);
 	skb_queue_purge(&priv->adapter->tx_queue);
 
+	if (bt_powered_suspend) {
+		BT_DBG("suspend with MMC_PM_KEEP_POWER\n");
+		ret = sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
+	}
+
+	/* Indicate device suspended */
 	priv->adapter->is_suspended = true;
 
-	/* We will keep the power when hs enabled successfully */
-	if (priv->adapter->hs_state == HS_ACTIVATED) {
-		BT_DBG("suspend with MMC_PM_KEEP_POWER");
-		return sdio_set_host_pm_flags(func, MMC_PM_KEEP_POWER);
-	} else {
-		BT_DBG("suspend without MMC_PM_KEEP_POWER");
-		return 0;
-	}
+	return ret;
 }
 
 static int btmrvl_sdio_resume(struct device *dev)
@@ -1129,6 +1143,7 @@ static int btmrvl_sdio_resume(struct device *dev)
 	}
 
 	priv->adapter->is_suspended = false;
+
 	hcidev = priv->btmrvl_dev.hcidev;
 	BT_DBG("%s: SDIO resume", hcidev->name);
 	hci_resume_dev(hcidev);

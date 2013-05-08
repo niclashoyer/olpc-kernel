@@ -912,6 +912,17 @@ static int mmc_sdio_suspend(struct mmc_host *host)
 				break;
 		}
 	}
+
+	/* drivers may return 0 without setting any "keep power"
+	 * flags, indicating that while they have no reason to
+	 * keep the card powered, they're okay if it does remain
+	 * so.  but if in the end no card function has requested
+	 * power be kept, we cause it to be removed.
+	 */
+	if (!mmc_card_keep_power(host)) {
+		err = -ENOSYS;
+	}
+
 	while (err && --i >= 0) {
 		struct sdio_func *func = host->card->sdio_func[i];
 		if (func && sdio_func_present(func) && func->dev.driver) {

@@ -342,7 +342,7 @@ static __devinit int mmp_pcm_probe(struct platform_device *pdev)
 	 * alignments, just reduce the buffer sizes so that they neatly sit
 	 * on 8kb boundaries, having the side effect that ASRAM pool
 	 * allocations are 8kb aligned. */
-	pbbuf &= ~0x1ffff;
+	pbbuf &= ~0x1fff;
 	capbuf &= ~0x1fff;
 
 	mmp_pcm_hardware[SNDRV_PCM_STREAM_PLAYBACK].buffer_bytes_max = pbbuf;

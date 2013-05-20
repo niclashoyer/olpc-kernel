@@ -42,7 +42,6 @@ struct rt5631_priv {
 	int rx_rate;
 	int bclk_rate;
 	int dmic_used_flag;
-	int spkr_mute;
 };
 
 static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
@@ -303,8 +302,6 @@ static const struct snd_kcontrol_new rt5631_snd_controls[] = {
 		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
 
 	/* SPK */
-	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
 		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
 	/* MONO OUT */
@@ -1438,19 +1435,14 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 int alc5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 {
-	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
-
 	if (mute) {
-		rt5631->spkr_mute = snd_soc_read(codec, RT5631_SPK_OUT_VOL);
 		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
 				RT5631_L_MUTE | RT5631_R_MUTE,
 				RT5631_L_MUTE | RT5631_R_MUTE);
 	} else {
-		if (!rt5631->spkr_mute)
-			rt5631->spkr_mute = 0; 
 		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
 				RT5631_L_MUTE | RT5631_R_MUTE,
-				rt5631->spkr_mute);
+				0);
 	}
 
 	msleep(100);
@@ -1579,7 +1571,7 @@ struct rt5631_init_reg {
 };
 
 static struct rt5631_init_reg init_list[] = {
-	{RT5631_SPK_OUT_VOL		, 0xd8d8},
+	{RT5631_SPK_OUT_VOL		, 0x5858},
 	{RT5631_HP_OUT_VOL		, 0xc0c0},
 	{RT5631_MONO_AXO_1_2_VOL	, 0xa080},
 	{RT5631_STEREO_DAC_VOL_2	, 0x0000},

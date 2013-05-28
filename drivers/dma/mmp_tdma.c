@@ -133,40 +133,46 @@ struct mmp_tdma_device {
 
 #define to_mmp_tdma_chan(dchan) container_of(dchan, struct mmp_tdma_chan, chan)
 
+static u32 tdma_readl(struct mmp_tdma_chan *tdmac, int offset)
+{
+	return readl(tdmac->reg_base + offset);
+}
+
+static void tdma_writel(struct mmp_tdma_chan *tdmac, u32 value, int offset)
+{
+	writel(value, tdmac->reg_base + offset);
+}
+
 static void mmp_tdma_chan_set_desc(struct mmp_tdma_chan *tdmac, dma_addr_t phys)
 {
-	writel(phys, tdmac->reg_base + TDNDPR);
-	writel(readl(tdmac->reg_base + TDCR) | TDCR_FETCHND,
-					tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, phys, TDNDPR);
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) | TDCR_FETCHND, TDCR);
 }
 
 static void mmp_tdma_enable_chan(struct mmp_tdma_chan *tdmac)
 {
 	/* enable irq */
-	writel(TDIMR_COMP, tdmac->reg_base + TDIMR);
+	tdma_writel(tdmac, TDIMR_COMP, TDIMR);
 	/* enable dma chan */
-	writel(readl(tdmac->reg_base + TDCR) | TDCR_CHANEN,
-					tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) | TDCR_CHANEN, TDCR);
 	tdmac->status = DMA_IN_PROGRESS;
 }
 
 static void mmp_tdma_disable_chan(struct mmp_tdma_chan *tdmac)
 {
-	writel(readl(tdmac->reg_base + TDCR) & ~TDCR_CHANEN, tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) & ~TDCR_CHANEN, TDCR);
 	tdmac->status = DMA_SUCCESS;
 }
 
 static void mmp_tdma_resume_chan(struct mmp_tdma_chan *tdmac)
 {
-	writel(readl(tdmac->reg_base + TDCR) | TDCR_CHANEN,
-					tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) | TDCR_CHANEN, TDCR);
 	tdmac->status = DMA_IN_PROGRESS;
 }
 
 static void mmp_tdma_pause_chan(struct mmp_tdma_chan *tdmac)
 {
-	writel(readl(tdmac->reg_base + TDCR) & ~TDCR_CHANEN,
-					tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) & ~TDCR_CHANEN, TDCR);
 	tdmac->status = DMA_PAUSED;
 }
 
@@ -242,18 +248,18 @@ static int mmp_tdma_config_chan(struct mmp_tdma_chan *tdmac)
 		tdcr |= TDCR_SSPMOD;
 	}
 
-	writel(tdcr, tdmac->reg_base + TDCR);
+	tdma_writel(tdmac, tdcr, TDCR);
 	return 0;
 }
 
 static int mmp_tdma_clear_chan_irq(struct mmp_tdma_chan *tdmac)
 {
-	u32 reg = readl(tdmac->reg_base + TDISR);
+	u32 reg = tdma_readl(tdmac, TDISR);
 
 	if (reg & TDISR_COMP) {
 		/* clear irq */
 		reg &= ~TDISR_COMP;
-		writel(reg, tdmac->reg_base + TDISR);
+		tdma_writel(tdmac, reg, TDISR);
 
 		return 1;
 	}

@@ -67,22 +67,21 @@ static int mmp2_sspa_is_mmp3;
  */
 struct sspa_priv {
 	struct ssp_device *sspa;
-	unsigned int pll_freq;
+	int pll_id;
+	unsigned int freq_in;
+	unsigned int freq_out;
+	int clk_divisor;
+	unsigned int sysclk_freq;
 	unsigned int sspa_freq;
 	int dai_fmt;
 	int suspend;
 	int running_cnt;
-/* Guarded by nonexistent config because not yet tested */
-#ifdef CONFIG_MMP3_SSPA_PM
 	uint32_t rxctrl;
 	uint32_t rxsp;
 	uint32_t rxfifo_ul;
-	uint32_t rxint_mask;
 	uint32_t txctrl;
 	uint32_t txsp;
 	uint32_t txfifo_ll;
-	uint32_t txint_mask;
-#endif
 
 	struct pxa2xx_pcm_dma_params *dma_params;
 };
@@ -198,7 +197,6 @@ static void mmp2_sspa_sysclk_enable(struct ssp_device *sspa)
 	mmp2_sspa_write_clk(val, SSPA_AUD_CTRL0);
 }
 
-#ifdef CONFIG_MMP3_SSPA_PM
 static void mmp2_sspa_sysclk_disable(struct ssp_device *sspa)
 {
 	unsigned int val;
@@ -208,10 +206,9 @@ static void mmp2_sspa_sysclk_disable(struct ssp_device *sspa)
 		return;
 
 	val = mmp2_sspa_read_clk(SSPA_AUD_CTRL0);
-	val &= ~AUD_CTL_SYSCLK_ENA;	/* AKA SSPA1_CLK_DIV2_EN */
+	val &= ~SSPA_AUD_CTRL_SYSCLK_ENA;	/* AKA SSPA1_CLK_DIV2_EN */
 	mmp2_sspa_write_clk(val, SSPA_AUD_CTRL0);
 }
-#endif
 
 static void mmp2_sspa_dump_reg(struct ssp_device *sspa)
 {
@@ -350,121 +347,10 @@ static void mmp3_sspa_shutdown(struct snd_pcm_substream *substream,
 
 	return;
 }
-#ifdef CONFIG_MMP3_SSPA_PM
 
 static uint32_t aud_ctrl;
 static uint32_t aud_pll_ctrl0;
 static uint32_t aud_pll_ctrl1;
-
-static int mmp3_sspa_suspend(struct snd_soc_dai *cpu_dai)
-{
-	struct sspa_priv *priv = snd_soc_dai_get_drvdata(cpu_dai);
-	struct ssp_device *sspa = priv->sspa;
-
-	pr_debug("%s: sspa id = %d\n", __func__, cpu_dai->id);
-
-	/* other card's dai link has suspended already */
-	if (priv->suspend)
-		return 0;
-
-	if (!cpu_dai->active)
-		mmp2_sspa_clk_enable(priv)
-
-	priv->rxctrl      = mmp2_sspa_read_reg(sspa, SSPA_RXCTL);
-	priv->rxsp        = mmp2_sspa_read_reg(sspa, SSPA_RXSP);
-	priv->rxfifo_ul   = mmp2_sspa_read_reg(sspa, SSPA_RXFIFO_UL);
-	priv->rxint_mask  = mmp2_sspa_read_reg(sspa, SSPA_RXINT_MASK);
-
-	priv->txctrl      = mmp2_sspa_read_reg(sspa, SSPA_TXCTL);
-	priv->txsp        = mmp2_sspa_read_reg(sspa, SSPA_TXSP);
-	priv->txfifo_ll   = mmp2_sspa_read_reg(sspa, SSPA_TXFIFO_LL);
-	priv->txint_mask  = mmp2_sspa_read_reg(sspa, SSPA_TXINT_MASK);
-
-	pr_debug("rxctrl %x rxsp %x rxfifo_ul %x rxint_mask %x\n",
-		priv->rxctrl, priv->rxsp,
-		priv->rxfifo_ul, priv->rxint_mask);
-	pr_debug("txctrl %x txsp %x txfifo_ll %x txint_mask %x\n",
-		priv->txctrl, priv->txsp,
-		priv->txfifo_ll, priv->txint_mask);
-
-	if (cpu_dai->id == MMP2_SSPA1) {
-		aud_ctrl      = mmp2_sspa_read_clk(SSPA_AUD_CTRL0);
-		aud_pll_ctrl0 = mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL0);
-		aud_pll_ctrl1 = mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL1);
-		mmp2_sspa_sysclk_disable(sspa);
-	}
-
-	mmp2_sspa_tx_disable(sspa);
-	mmp2_sspa_rx_disable(sspa);
-	mmp2_sspa_clk_disable(sspa);
-	priv->suspend = 1;
-	return 0;
-}
-
-static int mmp3_sspa_resume(struct snd_soc_dai *cpu_dai)
-{
-	struct sspa_priv *priv = snd_soc_dai_get_drvdata(cpu_dai);
-	struct ssp_device *sspa = priv->sspa;
-	u32 sspa_sp;
-
-	pr_debug("%s: sspa id = %d\n", __func__, cpu_dai->id);
-
-	if (!priv->suspend)
-		return 0;
-
-	if (cpu_dai->id == MMP2_SSPA1) {
-		mmp2_sspa_write_clk(aud_ctrl,      SSPA_AUD_CTRL0);
-		mmp2_sspa_write_clk(aud_pll_ctrl0, SSPA_AUD_PLL_CTL0);
-		mmp2_sspa_write_clk(aud_pll_ctrl1, SSPA_AUD_PLL_CTL1);
-		mmp2_sspa_sysclk_enable(sspa);
-	}
-
-	mmp2_sspa_clk_enable(sspa, cpu_dai->id);
-
-	pr_debug("%s: aud_ctrl = %x, aud_pll_ctrl0 = %x, "
-			"aud_pll_ctrl1 = %x\n",
-			__func__,
-			mmp2_sspa_read_clk(SSPA_AUD_CTRL0),
-			mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL0),
-			mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL1));
-
-	pr_debug("rxctrl %x rxsp %x rxfifo_ul %x rxint_mask %x\n",
-		priv->rxctrl, priv->rxsp,
-		priv->rxfifo_ul, priv->rxint_mask);
-	pr_debug("txctrl %x txsp %x txfifo_ll %x txint_mask %x\n",
-		priv->txctrl, priv->txsp,
-		priv->txfifo_ll, priv->txint_mask);
-
-	sspa_sp = priv->rxsp | SSPA_SP_WEN |
-		  SSPA_SP_FFLUSH | SSPA_SP_S_RST;
-	mmp2_sspa_write_reg(sspa, SSPA_RXSP, sspa_sp);
-	mmp2_sspa_write_reg(sspa, SSPA_RXCTL, priv->rxctrl);
-	mmp2_sspa_write_reg(sspa, SSPA_RXFIFO_UL, priv->rxfifo_ul);
-	mmp2_sspa_write_reg(sspa, SSPA_RXINT_MASK, priv->rxint_mask);
-	sspa_sp &= ~(SSPA_SP_FFLUSH | SSPA_SP_S_RST);
-	mmp2_sspa_write_reg(sspa, SSPA_RXSP, sspa_sp);
-
-	sspa_sp = priv->txsp | SSPA_SP_WEN |
-		  SSPA_SP_FFLUSH | SSPA_SP_S_RST;
-	mmp2_sspa_write_reg(sspa, SSPA_TXSP, sspa_sp);
-	mmp2_sspa_write_reg(sspa, SSPA_TXCTL, priv->txctrl);
-	mmp2_sspa_write_reg(sspa, SSPA_TXFIFO_LL, priv->txfifo_ll);
-	mmp2_sspa_write_reg(sspa, SSPA_TXINT_MASK, priv->txint_mask);
-	sspa_sp &= ~(SSPA_SP_FFLUSH | SSPA_SP_S_RST);
-	mmp2_sspa_write_reg(sspa, SSPA_TXSP, sspa_sp);
-
-	if (!cpu_dai->active)
-		mmp2_sspa_clk_disable(sspa, cpu_dai->id);
-
-	mmp2_sspa_dump_reg(sspa);
-	priv->suspend = 0;
-	return 0;
-}
-
-#else
-#define mmp3_sspa_suspend	NULL
-#define mmp3_sspa_resume	NULL
-#endif
 
 /*
  * Set the SSP ports SYSCLK.
@@ -476,6 +362,7 @@ static int mmp3_sspa_set_dai_sysclk(struct snd_soc_dai *cpu_dai,
 	struct ssp_device *sspa = priv->sspa;
 	int val, div;
 
+	priv->sysclk_freq = freq;
 	div = priv->sspa_freq;
 	do_div(div, freq);
 	pr_debug("%s: divider = %d\n", __func__, div);
@@ -510,7 +397,8 @@ static int mmp2_sspa_set_dai_clkdiv(struct snd_soc_dai *cpu_dai,
 	}
 	mmp2_sspa_write_clk(val, SSPA_AUD_CTRL0);
 
-	numerator = priv->pll_freq;
+	priv->clk_divisor = divisor;
+	numerator = priv->freq_out;
 	do_div(numerator, divisor);
 	priv->sspa_freq = numerator;
 
@@ -730,8 +618,11 @@ static int mmp2_sspa_set_dai_pll(struct snd_soc_dai *cpu_dai, int pll_id,
 		ret = -ENODEV;
 	}
 
-	if (!ret)
-		priv->pll_freq = freq_out;
+	if (!ret) {
+		priv->pll_id = pll_id;
+		priv->freq_in = freq_in;
+		priv->freq_out = freq_out;
+	}
 
 	return ret;
 }
@@ -809,6 +700,85 @@ static int mmp2_sspa_set_dai_fmt(struct snd_soc_dai *cpu_dai,
 	 * know parameters like the sample size.
 	 */
 	priv->dai_fmt = fmt;
+	return 0;
+}
+
+static int mmp3_sspa_suspend(struct snd_soc_dai *cpu_dai)
+{
+	struct sspa_priv *priv = snd_soc_dai_get_drvdata(cpu_dai);
+	struct ssp_device *sspa = priv->sspa;
+
+	pr_debug("%s: sspa id = %d\n", __func__, cpu_dai->id);
+
+	/* other card's dai link has suspended already */
+	if (priv->suspend)
+		return 0;
+
+	/* card is not in use */
+	if (!cpu_dai->active)
+		return 0;
+
+	priv->rxctrl      = mmp2_sspa_read_reg(sspa, SSPA_RXCTL);
+	priv->rxsp        = mmp2_sspa_read_reg(sspa, SSPA_RXSP);
+	priv->rxfifo_ul   = mmp2_sspa_read_reg(sspa, SSPA_RXFIFO_UL);
+	priv->txctrl      = mmp2_sspa_read_reg(sspa, SSPA_TXCTL);
+	priv->txsp        = mmp2_sspa_read_reg(sspa, SSPA_TXSP);
+	priv->txfifo_ll   = mmp2_sspa_read_reg(sspa, SSPA_TXFIFO_LL);
+
+	pr_debug("rxctrl %x rxsp %x rxfifo_ul %x\n",
+		priv->rxctrl, priv->rxsp, priv->rxfifo_ul);
+	pr_debug("txctrl %x txsp %x txfifo_ll %x\n",
+		priv->txctrl, priv->txsp, priv->txfifo_ll);
+
+	if (cpu_dai->id == MMP2_SSPA1) {
+		aud_ctrl      = mmp2_sspa_read_clk(SSPA_AUD_CTRL0);
+		aud_pll_ctrl0 = mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL0);
+		aud_pll_ctrl1 = mmp2_sspa_read_clk(SSPA_AUD_PLL_CTL1);
+		mmp2_sspa_sysclk_disable(sspa);
+	}
+
+	mmp2_sspa_tx_disable(sspa);
+	mmp2_sspa_rx_disable(sspa);
+	mmp2_sspa_clk_disable(sspa);
+	priv->suspend = 1;
+	return 0;
+}
+
+static int mmp3_sspa_resume(struct snd_soc_dai *cpu_dai)
+{
+	struct sspa_priv *priv = snd_soc_dai_get_drvdata(cpu_dai);
+	struct ssp_device *sspa = priv->sspa;
+
+	pr_debug("%s: sspa id = %d\n", __func__, cpu_dai->id);
+	if (!cpu_dai->active || !priv->suspend)
+		return 0;
+
+	if (cpu_dai->id == MMP2_SSPA1) {
+		mmp2_sspa_write_clk(aud_ctrl,      SSPA_AUD_CTRL0);
+		mmp2_sspa_write_clk(aud_pll_ctrl0, SSPA_AUD_PLL_CTL0);
+		mmp2_sspa_write_clk(aud_pll_ctrl1, SSPA_AUD_PLL_CTL1);
+		mmp2_sspa_sysclk_enable(sspa);
+	}
+
+	mmp2_sspa_clk_enable(sspa);
+	mmp2_sspa_set_dai_fmt(cpu_dai, priv->dai_fmt);
+	mmp2_sspa_set_dai_pll(cpu_dai, priv->pll_id, 0, priv->freq_in, priv->freq_out);
+	mmp2_sspa_set_dai_clkdiv(cpu_dai, 0, priv->clk_divisor);
+	mmp3_sspa_set_dai_sysclk(cpu_dai, 0, priv->sysclk_freq, 0);
+
+	pr_debug("rxctrl %x rxsp %x rxfifo_ul %x\n",
+		priv->rxctrl, priv->rxsp, priv->rxfifo_ul);
+	pr_debug("txctrl %x txsp %x txfifo_ll %x\n",
+		priv->txctrl, priv->txsp, priv->txfifo_ll);
+
+	mmp2_sspa_write_reg(sspa, SSPA_RXCTL, priv->rxctrl);
+	mmp2_sspa_write_reg(sspa, SSPA_RXFIFO_UL, priv->rxfifo_ul);
+	mmp2_sspa_write_reg(sspa, SSPA_RXSP, priv->rxsp | SSPA_SP_WEN);
+	mmp2_sspa_write_reg(sspa, SSPA_TXCTL, priv->txctrl);
+	mmp2_sspa_write_reg(sspa, SSPA_TXFIFO_LL, priv->txfifo_ll);
+	mmp2_sspa_write_reg(sspa, SSPA_TXSP, priv->txsp | SSPA_SP_WEN);
+
+	priv->suspend = 0;
 	return 0;
 }
 

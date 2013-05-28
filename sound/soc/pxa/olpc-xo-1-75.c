@@ -335,6 +335,7 @@ static struct platform_driver olpc_xo_1_75_snd_driver = {
 	.driver		= {
 		.name	= "olpc-xo-1-75-audio",
 		.owner	= THIS_MODULE,
+		.pm = &snd_soc_pm_ops,
                 .of_match_table = olpc_xo_1_75_dt_ids,
 	},
 	.probe		= olpc_xo_1_75_probe,

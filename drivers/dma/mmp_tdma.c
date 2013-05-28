@@ -120,6 +120,10 @@ struct mmp_tdma_chan {
 	size_t				buf_len;
 	size_t				period_len;
 	size_t				pos;
+
+	/* Power management */
+	u32 resume_desc;
+	bool needs_resume;
 };
 
 #define TDMA_CHANNEL_NUM 2
@@ -162,18 +166,6 @@ static void mmp_tdma_disable_chan(struct mmp_tdma_chan *tdmac)
 {
 	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) & ~TDCR_CHANEN, TDCR);
 	tdmac->status = DMA_SUCCESS;
-}
-
-static void mmp_tdma_resume_chan(struct mmp_tdma_chan *tdmac)
-{
-	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) | TDCR_CHANEN, TDCR);
-	tdmac->status = DMA_IN_PROGRESS;
-}
-
-static void mmp_tdma_pause_chan(struct mmp_tdma_chan *tdmac)
-{
-	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) & ~TDCR_CHANEN, TDCR);
-	tdmac->status = DMA_PAUSED;
 }
 
 static int mmp_tdma_config_chan(struct mmp_tdma_chan *tdmac)
@@ -250,6 +242,30 @@ static int mmp_tdma_config_chan(struct mmp_tdma_chan *tdmac)
 
 	tdma_writel(tdmac, tdcr, TDCR);
 	return 0;
+}
+
+static void mmp_tdma_resume_chan(struct mmp_tdma_chan *tdmac)
+{
+	/* After a system suspend, we don't reprogram/resume the channel
+	 * until now. If we were to do it at system resume time, the audio
+	 * device would not yet be set up, and this hardware is not happy
+	 * if the DMA channel is configured before the audio device is running.
+	 */
+	if (tdmac->needs_resume) {
+		tdmac->needs_resume = false;
+		mmp_tdma_config_chan(tdmac);
+		mmp_tdma_chan_set_desc(tdmac, tdmac->resume_desc);
+		mmp_tdma_enable_chan(tdmac);
+	} else {
+		tdma_writel(tdmac, tdma_readl(tdmac, TDCR) | TDCR_CHANEN, TDCR);
+		tdmac->status = DMA_IN_PROGRESS;
+	}
+}
+
+static void mmp_tdma_pause_chan(struct mmp_tdma_chan *tdmac)
+{
+	tdma_writel(tdmac, tdma_readl(tdmac, TDCR) & ~TDCR_CHANEN, TDCR);
+	tdmac->status = DMA_PAUSED;
 }
 
 static int mmp_tdma_clear_chan_irq(struct mmp_tdma_chan *tdmac)
@@ -521,6 +537,35 @@ static int __devexit mmp_tdma_remove(struct platform_device *pdev)
 	return 0;
 }
 
+static int mmp_tdma_suspend(struct device *dev)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct mmp_tdma_device *tdev = platform_get_drvdata(pdev);
+	int i;
+
+	for (i = 0; i < TDMA_CHANNEL_NUM; i++) {
+		struct mmp_tdma_chan *tdmac = tdev->tdmac[i];
+		int count = 0;
+
+		/* We can only suspend channels that have already been paused */
+		if (tdmac->status != DMA_PAUSED)
+			continue;
+
+		while (tdma_readl(tdmac, TDISR) & TDISR_COMP) {
+			if (++count > 100000)
+				break;
+			tdma_writel(tdmac, 0, TDISR);
+		}
+
+		/* We'll resume from the same descriptor we were in the middle
+		 * of transferring. That might mean a bit of repeated audio,
+		 * I doubt anyone will notice. */
+		tdmac->resume_desc = tdma_readl(tdmac, TDCDPR);
+		tdmac->needs_resume = true;
+	}
+	return 0;
+}
+
 static int __devinit mmp_tdma_chan_init(struct mmp_tdma_device *tdev,
 						int idx, int irq, int type)
 {
@@ -690,6 +735,10 @@ static int __devinit mmp_tdma_probe(struct platform_device *pdev)
 	return 0;
 }
 
+static const struct dev_pm_ops mmp_tdma_pm_ops = {
+	.suspend_noirq = mmp_tdma_suspend,
+};
+
 static const struct platform_device_id mmp_tdma_id_table[] = {
 	{ "mmp-adma",	MMP_AUD_TDMA },
 	{ "pxa910-squ",	PXA910_SQU },
@@ -706,6 +755,7 @@ static struct platform_driver mmp_tdma_driver = {
 	.driver		= {
 		.name	= "mmp-tdma",
 		.owner  = THIS_MODULE,
+		.pm     = &mmp_tdma_pm_ops,
                 .of_match_table = mmp_tdma_dt_ids,
 	},
 	.id_table	= mmp_tdma_id_table,

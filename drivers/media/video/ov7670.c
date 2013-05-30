@@ -1550,6 +1550,12 @@ static int ov7670_probe(struct i2c_client *client,
 			kfree(info);
 			return ret;
 		}
+	} else {
+		/* FIXME: when finalizing/upstreaming DT design, make this come from
+		 * DT as well. Excludes QCIF mode because it only captures a small
+		 * portion of the sensor FOV. */
+		info->min_width = 320;
+		info->min_height = 240;
 	}
 	v4l_info(client, "chip found @ 0x%02x (%s)\n",
 			client->addr << 1, client->adapter->name);

@@ -1235,9 +1235,9 @@ static int olpc_ec_1_75_resume(struct device *dev)
 }
 
 static const struct dev_pm_ops olpc_ec_1_75_pm_ops = {
-	.suspend	= olpc_ec_1_75_suspend,
+	.suspend_late	= olpc_ec_1_75_suspend,
 	.resume_noirq	= olpc_ec_1_75_resume_noirq,
-	.resume		= olpc_ec_1_75_resume,
+	.resume_early	= olpc_ec_1_75_resume,
 };
 #endif
 

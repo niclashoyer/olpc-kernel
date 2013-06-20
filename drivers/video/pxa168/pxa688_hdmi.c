@@ -113,12 +113,13 @@ static const struct hdmi_config vesa_timings[] = {
 };
 
 static const struct hdmi_pll_config pll_config[] = {
-{25, 3, 0x11C47, 39, 0, 0x4},
-{27, 3, 0x12D03, 42, 0, 0x4},
-{54, 2, 0x12D02, 42, 0, 0x4},
-{74, 2, 0x0084B, 57, 0, 0x4},
-{108, 1, 0x12D03, 42, 0, 0x4},
-{148, 1, 0x0084B, 57, 0, 0x4}
+/* These values for operation with a 26 MHz crystal  */
+{25, 3, 0x0171d, 39, 0, 0x2},
+{27, 3, 0x02710, 42, 0, 0x2},
+{54, 2, 0x02710, 42, 0, 0x2},
+{74, 2, 0x107e8, 57, 0, 0x4},
+{108, 1, 0x0247d, 42, 0, 0x2},
+{148, 1, 0x107e8, 57, 0, 0x4}
 };
 
 void hdmi_reg_write(struct hdmi_info *hi, unsigned int addr,
@@ -197,6 +198,8 @@ int hdmi_pll_enable(struct hdmi_info *hi)
 	        (hi->cfg.cm.mode << HDMI_PLL_CFG_1_EN_HDMI)	|
 	        (hi->pll_cfg.freq_offset_inner << HDMI_PLL_CFG_1_FREQ_OFFSET_INNER_BASE)|
 	        (MODE << HDMI_PLL_CFG_1_MODE) | 0; 
+	dss_writel(value, HDMI_OFFSET + HDMI_PLL_CFG_1);
+	value |= 1 << HDMI_PLL_CFG_1_FREQ_OFFSET_READY_ADJ;
 	dss_writel(value, HDMI_OFFSET + HDMI_PLL_CFG_1);
 
 	dss_writel(0, HDMI_OFFSET + HDMI_PLL_CFG_2);

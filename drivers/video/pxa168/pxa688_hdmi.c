@@ -114,12 +114,12 @@ static const struct hdmi_config vesa_timings[] = {
 
 static const struct hdmi_pll_config pll_config[] = {
 /* These values for operation with a 26 MHz crystal  */
-{25, 3, 0x0171d, 39, 0, 0x2},
-{27, 3, 0x02710, 42, 0, 0x2},
-{54, 2, 0x02710, 42, 0, 0x2},
-{74, 2, 0x107e8, 57, 0, 0x4},
-{108, 1, 0x0247d, 42, 0, 0x2},
-{148, 1, 0x107e8, 57, 0, 0x4}
+{25, 3, 0x1171d, 39, 0, 0x2},
+{27, 3, 0x12710, 42, 0, 0x2},
+{54, 2, 0x12710, 42, 0, 0x2},
+{74, 2, 0x007e8, 57, 0, 0x4},
+{108, 1, 0x1247d, 42, 0, 0x2},
+{148, 1, 0x007e8, 57, 0, 0x4}
 };
 
 void hdmi_reg_write(struct hdmi_info *hi, unsigned int addr,

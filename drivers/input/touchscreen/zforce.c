@@ -58,6 +58,16 @@ module_param(flip_x, int, 0644);
 static int flip_y = 0;
 module_param(flip_y, int, 0644);
 
+// on the XO-4 hardware, the bezel is thick enough that it's hard
+// to use a finger to select icons that are very close to the
+// edge of the screen (like narrow scrollbars).  the values
+// included as defaults, below, cause no scaling.  to enable 2x
+// scaling of events that are within 80 pixels of the screen
+// edges, use the following commands:
+//   # cd /sys/module/zforce/parameters
+//   # echo 2000 > scale_x
+//   # echo 2000 > scale_y
+
 // scale the axes (in tenths of a percent, so 1000 means no scaling)
 // this allows scaling "outward" by a bit.  this can make it possible for
 // an average finger to point at pixels right at the edge of the screen,
@@ -66,6 +76,13 @@ static int scale_x = 1000;
 module_param(scale_x, int, 0644);
 static int scale_y = 1000;
 module_param(scale_y, int, 0644);
+
+// if a margin is given, only apply the scaling to that region at
+// the edge of the screen, rather to the whole screen.
+static int margin_x = 80; // pixels from edge
+module_param(margin_x, int, 0644);
+static int margin_y = 80; // pixels from edge
+module_param(margin_y, int, 0644);
 
 // set jitter to 0 for fully raw event reporting
 static unsigned int jitter = 1;
@@ -238,6 +255,27 @@ slot_clear(struct zforce_priv *priv, int s)
 }
 
 int
+zforce_scale(int n, int max, int scale, int margin)
+{
+	if (margin == 0){ // either scale the whole screen...
+		n = ((n - max/2) * scale / 1000) + max/2;
+	} else { // ... or just scale the margins
+		if (n < margin) {
+			n = margin - ((margin - n) * scale / 1000);
+		} else if (n > (max - margin)) {
+			n = (max - margin) +
+				((margin - (max - n)) * scale / 1000);
+		}
+	}
+
+	// and clamp the result
+	if (n < 0) n = 0;
+	else if (n >= max) n = max - 1;
+
+	return n;
+}
+
+int
 zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 		int slot, int state)
 {
@@ -250,13 +288,8 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 	if (flip_x) x = MAX_WIDTH - x;
 	if (flip_y) y = MAX_HEIGHT - y;
 
-	x = ((x - MAX_WIDTH/2) * scale_x / 1000) + MAX_WIDTH/2;
-	if (x < 0) x = 0;
-	else if (x >= MAX_WIDTH) x = MAX_WIDTH - 1;
-
-	y = ((y - MAX_HEIGHT/2) * scale_y / 1000) + MAX_HEIGHT/2;
-	if (y < 0) y = 0;
-	else if (y >= MAX_HEIGHT) y = MAX_HEIGHT - 1;
+	x = zforce_scale(x, MAX_WIDTH, scale_x, margin_x);
+	y = zforce_scale(y, MAX_HEIGHT, scale_y, margin_y);
 
 	size = (ti->width + ti->height)/2;
 

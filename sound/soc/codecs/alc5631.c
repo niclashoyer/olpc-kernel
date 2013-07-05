@@ -206,7 +206,8 @@ static int rt5631_readable_register(struct snd_soc_codec *codec,
 }
 
 static const DECLARE_TLV_DB_SCALE(out_vol_tlv, -4650, 150, 0);
-static const DECLARE_TLV_DB_SCALE(dac_vol_tlv, -95625, 375, 0);
+/* Really -95.665 @ .375dB steps */
+static const DECLARE_TLV_DB_SCALE(dac_vol_tlv, -9690, 38, 0);
 static const DECLARE_TLV_DB_SCALE(in_vol_tlv, -3450, 150, 0);
 /* {0, +20, +24, +30, +35, +40, +44, +50, +52} dB */
 static unsigned int mic_bst_tlv[] = {

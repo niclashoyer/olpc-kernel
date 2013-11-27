@@ -539,6 +539,16 @@ static int mwifiex_get_rd_port(struct mwifiex_adapter *adapter, u8 *port)
 			*port, rd_bitmap, card->mp_rd_bitmap);
 	}
 	return 0;
+/*
+ * Rollback the effects of _get_rd_port above.
+ */
+static void mwifiex_put_rd_port(struct mwifiex_adapter *adapter, u8 port)
+{
+	struct sdio_mmc_card *card = adapter->card;
+
+	card->mp_rd_bitmap |= (1 << port);
+	if (port != CTRL_PORT)
+		card->curr_rd_port = port;
 }
 
 /*
@@ -916,6 +926,11 @@ static void mwifiex_process_interrupt(struct mwifiex_adapter *adapter)
 		spin_lock_irqsave(&adapter->int_lock, flags);
 		adapter->int_status |= sdio_ireg;
 		spin_unlock_irqrestore(&adapter->int_lock, flags);
+
+		card->mp_rd_bitmap = ((u16) card->mp_regs[RD_BITMAP_U]) << 8;
+		card->mp_rd_bitmap |= (u16) card->mp_regs[RD_BITMAP_L];
+		dev_dbg(adapter->dev, "int: UPLD: rd_bitmap=0x%04x\n",
+			card->mp_rd_bitmap);
 	}
 
 	mwifiex_main_process(adapter);
@@ -1240,10 +1255,6 @@ static int mwifiex_process_int_status(struct mwifiex_adapter *adapter)
 	dev_dbg(adapter->dev, "info: cmd_sent=%d data_sent=%d\n",
 		adapter->cmd_sent, adapter->data_sent);
 	if (sdio_ireg & UP_LD_HOST_INT_STATUS) {
-		card->mp_rd_bitmap = ((u16) card->mp_regs[RD_BITMAP_U]) << 8;
-		card->mp_rd_bitmap |= (u16) card->mp_regs[RD_BITMAP_L];
-		dev_dbg(adapter->dev, "int: UPLD: rd_bitmap=0x%04x\n",
-			card->mp_rd_bitmap);
 
 		while (true) {
 			ret = mwifiex_get_rd_port(adapter, &port);
@@ -1273,9 +1284,13 @@ static int mwifiex_process_int_status(struct mwifiex_adapter *adapter)
 			skb = dev_alloc_skb(rx_len);
 
 			if (!skb) {
-				dev_err(adapter->dev, "%s: failed to alloc skb",
-					__func__);
-				return -1;
+				net_ratelimited_function(dev_err, adapter->dev,
+					"failed to alloc skb\n");
+				mwifiex_put_rd_port(adapter, port);
+				spin_lock_irqsave(&adapter->int_lock, flags);
+				adapter->int_status |= UP_LD_HOST_INT_STATUS;
+				spin_unlock_irqrestore(&adapter->int_lock, flags);
+				break;
 			}
 
 			skb_put(skb, rx_len);

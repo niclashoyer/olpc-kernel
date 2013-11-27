@@ -1317,6 +1317,21 @@ static int mwifiex_process_int_status(struct mwifiex_adapter *adapter)
 				spin_lock_irqsave(&adapter->int_lock, flags);
 				adapter->int_status |= UP_LD_HOST_INT_STATUS;
 				spin_unlock_irqrestore(&adapter->int_lock, flags);
+				/*
+				 * Hack.  Without this sleep,
+				 * ksdioirqd consumes all CPU, and
+				 * both interactive response and
+				 * network flow suffers.  With this
+				 * sleep, ksdioirqd consumes 30% CPU.
+				 * Presumably not handling the
+				 * interrupt properly causes the
+				 * thread to keep executing until
+				 * memory is available.  Since memory
+				 * isn't likely to be freed by the
+				 * thread, we need to give other tasks
+				 * some time to do so.
+				 */
+				msleep(1);
 				break;
 			}
 

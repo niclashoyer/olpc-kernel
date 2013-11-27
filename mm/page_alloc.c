@@ -1917,8 +1917,8 @@ static inline bool should_suppress_show_mem(void)
 }
 
 static DEFINE_RATELIMIT_STATE(nopage_rs,
-		DEFAULT_RATELIMIT_INTERVAL,
-		DEFAULT_RATELIMIT_BURST);
+		120 * HZ,
+		1);
 
 void warn_alloc_failed(gfp_t gfp_mask, int order, const char *fmt, ...)
 {

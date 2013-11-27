@@ -511,6 +511,7 @@ static int mwifiex_get_rd_port(struct mwifiex_adapter *adapter, u8 *port)
 {
 	struct sdio_mmc_card *card = adapter->card;
 	u16 rd_bitmap = card->mp_rd_bitmap;
+	int n;
 
 	dev_dbg(adapter->dev, "data: mp_rd_bitmap=0x%04x\n", rd_bitmap);
 
@@ -522,23 +523,49 @@ static int mwifiex_get_rd_port(struct mwifiex_adapter *adapter, u8 *port)
 		*port = CTRL_PORT;
 		dev_dbg(adapter->dev, "data: port=%d mp_rd_bitmap=0x%04x\n",
 			*port, card->mp_rd_bitmap);
-	} else {
-		if (card->mp_rd_bitmap & (1 << card->curr_rd_port)) {
-			card->mp_rd_bitmap &= (u16)
-						(~(1 << card->curr_rd_port));
-			*port = card->curr_rd_port;
+		return 0;
+	}
 
-			if (++card->curr_rd_port == MAX_PORT)
-				card->curr_rd_port = 1;
-		} else {
-			return -1;
-		}
+	/* check next expected data port */
+	if (card->mp_rd_bitmap & (1 << card->curr_rd_port)) {
+		card->mp_rd_bitmap &= (u16)
+			(~(1 << card->curr_rd_port));
+		*port = card->curr_rd_port;
+
+		if (++card->curr_rd_port == MAX_PORT)
+			card->curr_rd_port = 1;
 
 		dev_dbg(adapter->dev,
 			"data: port=%d mp_rd_bitmap=0x%04x -> 0x%04x\n",
 			*port, rd_bitmap, card->mp_rd_bitmap);
+		return 0;
 	}
-	return 0;
+
+	/*
+	 * Sometimes we see the next expected data port unset, but
+	 * other data ports set, especially if the host has recently
+	 * been unable to read the data due to alloc skb fail.
+	 */
+	for (n=0;n<16;n++) {
+		if (++card->curr_rd_port == MAX_PORT)
+			card->curr_rd_port = 1;
+		if (card->mp_rd_bitmap & (1 << card->curr_rd_port)) {
+			card->mp_rd_bitmap &= (u16)
+				(~(1 << card->curr_rd_port));
+			*port = card->curr_rd_port;
+
+			if (++card->curr_rd_port == MAX_PORT)
+				card->curr_rd_port = 1;
+
+			dev_dbg(adapter->dev,
+				"data: port=%d mp_rd_bitmap=0x%04x -> 0x%04x\n",
+				*port, rd_bitmap, card->mp_rd_bitmap);
+			return 0;
+		}
+	}
+	return -1;
+}
+
 /*
  * Rollback the effects of _get_rd_port above.
  */

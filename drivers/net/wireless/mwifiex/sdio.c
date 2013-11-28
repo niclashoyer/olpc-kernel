@@ -50,6 +50,10 @@ static struct mwifiex_if_ops sdio_ops;
 
 static struct semaphore add_remove_card_sem;
 
+static DEFINE_RATELIMIT_STATE(noskb_rs,
+		120 * HZ,
+		1);
+
 static int mwifiex_sdio_resume(struct device *dev);
 
 /*
@@ -1311,8 +1315,9 @@ static int mwifiex_process_int_status(struct mwifiex_adapter *adapter)
 			skb = dev_alloc_skb(rx_len);
 
 			if (!skb) {
-				net_ratelimited_function(dev_err, adapter->dev,
-					"failed to alloc skb\n");
+				if (__ratelimit(&noskb_rs))
+					dev_err(adapter->dev,
+						"failed to alloc skb\n");
 				mwifiex_put_rd_port(adapter, port);
 				spin_lock_irqsave(&adapter->int_lock, flags);
 				adapter->int_status |= UP_LD_HOST_INT_STATUS;

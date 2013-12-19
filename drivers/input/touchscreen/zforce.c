@@ -84,9 +84,9 @@ module_param(margin_x, int, 0644);
 static int margin_y = 80; // pixels from edge
 module_param(margin_y, int, 0644);
 
-// set jitter to 0 for fully raw event reporting
-static unsigned int jitter = 1;
-module_param(jitter, uint, 0644);
+// set jitter to -1 for fully raw event reporting
+static int jitter = 1;
+module_param(jitter, int, 0644);
 
 // ignore the host-disable signal
 static unsigned int forceload = 0;
@@ -196,7 +196,7 @@ struct zforce_priv {
 	struct input_dev *input;
 
 	struct {
-		int active, x, y, size;
+		int active, x, y, size, trackId;
 	} slot[MAX_TOUCHES];
 
 	/* there's just one command and one response in play at a time. */
@@ -252,6 +252,7 @@ slot_clear(struct zforce_priv *priv, int s)
 	priv->slot[s].x =
 	priv->slot[s].y =
 	priv->slot[s].size = -10000; // ensure initial deltas are huge
+	priv->slot[s].trackId = -1;
 }
 
 int
@@ -305,20 +306,21 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 		return 1;
 	}
 
-	if (debug) {
-		printk("zforce: mt x %d y %d size %d slot %d %s\n",
-			x, y, size, slot, ts_name[state]);
-	}
-
-	input_mt_slot(priv->input, slot);
-
 	/* suppress redundant events */
 	if (!priv->slot[slot].active ) {
 		int tid = input_mt_new_trkid(priv->input);
-		input_report_abs(priv->input, ABS_MT_TRACKING_ID, tid);
 		priv->slot[slot].active = 1;
+		priv->slot[slot].trackId = tid;
+		input_report_abs(priv->input, ABS_MT_TRACKING_ID, priv->slot[slot].trackId);
 		if (debug)
-			printk("zforce: new tid %d slot %d\n", tid, slot);
+			printk("zforce: mt x %d y %d size %d new tid %d slot %d %s\n", x, y, size,
+				priv->slot[slot].trackId, slot, ts_name[state]);
+		}
+	else {
+		input_report_abs(priv->input, ABS_MT_TRACKING_ID, priv->slot[slot].trackId);
+		if (debug)
+			printk("zforce: mt x %d y %d size %d old tid %d slot %d %s\n", x, y, size,
+				priv->slot[slot].trackId, slot, ts_name[state]);
 	}
 
 	delta_x = abs(x - priv->slot[slot].x);
@@ -327,24 +329,22 @@ zforce_touch_motion(struct zforce_priv *priv, struct TouchInfo *ti,
 
 	// if any delta exceeds the jitter threshold, report them all
 	if (delta_x > jitter || delta_y > jitter || delta_s > jitter) {
-		if (delta_x > 0) {
+		if (delta_x > jitter) {
 			input_report_abs(priv->input, ABS_MT_POSITION_X, x);
 			priv->slot[slot].x = x;
 		}
-		if (delta_y > 0) {
+		if (delta_y > jitter) {
 			input_report_abs(priv->input, ABS_MT_POSITION_Y, y);
 			priv->slot[slot].y = y;
 		}
-		if (delta_s > 0) {
+		if (delta_s > jitter) {
 			input_report_abs(priv->input, ABS_MT_PRESSURE, size * size);
 			priv->slot[slot].size = size;
 		}
 
 		input_mt_sync(priv->input);
-
 		return 1;
 	}
-
 	return 0;
 }
 
@@ -363,7 +363,7 @@ zforce_touch_done(struct zforce_priv *priv, int slot, int state)
 	if (debug)
 		printk("zforce: slot %d %s\n", slot, ts_name[state]);
 
-	input_mt_slot(priv->input, slot);
+	/* input_mt_slot(priv->input, slot); */
 	input_report_abs(priv->input, ABS_MT_TRACKING_ID, -1);
 	input_mt_sync(priv->input);
 	slot_clear(priv, slot);
@@ -803,15 +803,21 @@ zforce_input_setup(struct zforce_priv *priv)
 	 * either udev or evdev) uless we have all three.
 	 */
 	input->evbit[0] |= BIT_MASK(EV_KEY);
-	input->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH);
+	/* input->keybit[BIT_WORD(BTN_TOUCH)] = BIT_MASK(BTN_TOUCH); */
 	input_set_abs_params(input, ABS_X, 0, priv->max_x, 0, 0);
 	input_set_abs_params(input, ABS_Y, 0, priv->max_y, 0, 0);
+
+	set_bit(KEY_BACK, input->keybit);
+	set_bit(KEY_MENU, input->keybit);
+	set_bit(KEY_HOME, input->keybit);
 
 	if (multitouch) {
 		input_set_abs_params(input, ABS_MT_POSITION_X, 0, priv->max_x, 0, 0);
 		input_set_abs_params(input, ABS_MT_POSITION_Y, 0, priv->max_y, 0, 0);
 		input_set_abs_params(input, ABS_MT_PRESSURE, 0, 255, 0, 0);
-		input_mt_init_slots(input, MAX_TOUCHES);
+		input_set_abs_params(input, ABS_MT_TRACKING_ID, 0, MAX_TOUCHES- 1, 0, 0);
+		// We use protocol A, don't tell user we are going to use slots for protocol B
+		/* input_mt_init_slots(input, MAX_TOUCHES); */
 	}
 
 	input->name = "zForce touchscreen";

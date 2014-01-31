@@ -400,13 +400,13 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		switch (byte) {
 
 		case EVENT_POWER_PRESSED:
+		case EVENT_POWER_PRESS_WAKE:
 			input_report_key(ec->pwrbtn, KEY_POWER, 1);
 			input_sync(ec->pwrbtn);
 			input_report_key(ec->pwrbtn, KEY_POWER, 0);
 			input_sync(ec->pwrbtn);
 			// fall through
 
-		case EVENT_POWER_PRESS_WAKE:
 		case EVENT_TIMED_HOST_WAKE:
 			pm_wakeup_event(ec->pwrbtn->dev.parent, 1000);
 		    	break;

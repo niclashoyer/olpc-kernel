@@ -17,3 +17,9 @@ config ION_MMP
 	help
 	  Choose this option if you wish to use ion on MMP.
 
+config ION_PXA
+	tristate "Ion for PXA"
+	depends on ARCH_MMP && ION
+	help
+	  Choose this option if you wish to use ion on PXA.
+

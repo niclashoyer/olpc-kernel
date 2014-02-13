@@ -195,7 +195,7 @@ static void mmp3_fabric_ddr_config(void)
 struct ion_platform_heap mmp2_ion_heaps[] = {
 	[0] = {
 		.type = ION_HEAP_TYPE_DMA,
-		.id = 1,
+		.id = ION_HEAP_TYPE_DMA,
 		.name = "ion-cma-heap-1",
 		.base = 0,
 		.size = 0,
@@ -208,7 +208,7 @@ static struct ion_platform_data mmp2_ion_data = {
 };
 
 static struct platform_device mmp2_ion_device = {
-        .name = "ion-mmp",
+        .name = "pxa-ion",
         .id = -1,
         .dev = {
                 .platform_data = &mmp2_ion_data,

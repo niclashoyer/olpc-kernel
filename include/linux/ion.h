@@ -234,6 +234,10 @@ int ion_share_dma_buf(struct ion_client *client, struct ion_handle *handle);
  */
 struct ion_handle *ion_import_dma_buf(struct ion_client *client, int fd);
 
+bool ion_handle_validate(struct ion_client *client, struct ion_handle *handle);
+
+struct vm_area_struct *pxa_ion_find_vma(struct ion_buffer *buffer);
+
 #endif /* __KERNEL__ */
 
 /**

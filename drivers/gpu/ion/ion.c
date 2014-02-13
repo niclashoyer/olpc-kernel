@@ -21,6 +21,7 @@
 #include <linux/anon_inodes.h>
 #include <linux/ion.h>
 #include <linux/list.h>
+#include <linux/pxa_ion.h>
 #include <linux/memblock.h>
 #include <linux/miscdevice.h>
 #include <linux/export.h>
@@ -345,7 +346,7 @@ static struct ion_handle *ion_handle_lookup(struct ion_client *client,
 	return NULL;
 }
 
-static bool ion_handle_validate(struct ion_client *client, struct ion_handle *handle)
+bool ion_handle_validate(struct ion_client *client, struct ion_handle *handle)
 {
 	struct rb_node *n = client->handles.rb_node;
 
@@ -791,6 +792,19 @@ static void ion_buffer_sync_for_device(struct ion_buffer *buffer,
 	mutex_unlock(&buffer->lock);
 }
 
+struct vm_area_struct *pxa_ion_find_vma(struct ion_buffer *buffer)
+{
+       struct ion_vma_list *vma_list;
+
+       list_for_each_entry(vma_list, &buffer->vmas, list) {
+               struct vm_area_struct *vma = vma_list->vma;
+               if (vma->vm_mm == current->mm) {
+                       return vma;
+               }
+       }
+       return NULL;
+}
+
 int ion_vm_fault(struct vm_area_struct *vma, struct vm_fault *vmf)
 {
 	struct ion_buffer *buffer = vma->vm_private_data;
@@ -851,6 +865,11 @@ struct vm_operations_struct ion_vma_ops = {
 	.fault = ion_vm_fault,
 };
 
+struct vm_operations_struct pxa_ion_vma_ops = {
+	.open = ion_vm_open,
+	.close = ion_vm_close,
+};
+
 static int ion_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
 {
 	struct ion_buffer *buffer = dmabuf->priv;
@@ -876,6 +895,15 @@ static int ion_mmap(struct dma_buf *dmabuf, struct vm_area_struct *vma)
 	/* now map it to userspace */
 	ret = buffer->heap->ops->map_user(buffer->heap, buffer, vma);
 	mutex_unlock(&buffer->lock);
+
+	/* set up the vma here, so that we can find it via pxa_ion_find_vma */
+	if ((buffer->flags & ION_FLAG_CACHED) &&
+		(buffer->flags & ION_FLAG_CACHED_NEEDS_SYNC)) {
+		vma->vm_private_data = buffer;
+		/* without vm fault hook */
+		vma->vm_ops = &pxa_ion_vma_ops;
+		ion_vm_open(vma);
+	}
 
 	if (ret)
 		pr_err("%s: failure mapping buffer to userspace\n",

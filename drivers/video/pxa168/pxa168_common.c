@@ -795,6 +795,70 @@ static int get_list_count(struct regshadow_list *reglist)
 }
 #endif
 
+/*
+ * flip buffer vsync would only do flip for user allocated buffer
+ * and wait vsync to make sure buffer flipped on
+ * only user allocated buffer is supported
+ */
+int flip_buffer_vsync(struct fb_info *info, unsigned long arg)
+{
+	void __user *argp = (void __user *)arg;
+	struct pxa168fb_info *fbi = (struct pxa168fb_info *)info->par;
+	struct regshadow shadowreg;
+	struct _sOvlySurface surface;
+	u8 *start_addr[3], *input_data;
+	int ret;
+
+	mutex_lock(&fbi->access_ok);
+
+	/* Get user-mode data. */
+	if (copy_from_user(&surface, argp,
+				sizeof(struct _sOvlySurface))
+		&& unsupport_format(fbi, surface.viewPortInfo,
+				surface.videoMode))
+		goto failed;
+
+	update_surface(&surface);
+
+	start_addr[0] = surface.videoBufferAddr.startAddr[0];
+	input_data = surface.videoBufferAddr.inputData;
+
+	if (fbi->debug == 1)
+		pr_info("%s: fbi %d vid %d flip buf %p\n",
+			__func__, fbi->id, fbi->vid, start_addr[0]);
+	/*
+	 * Has DMA addr?
+	 */
+	if (!start_addr[0] || (input_data)) {
+		pr_err("%s only support DMA buffer\n", __func__);
+		goto failed;
+	}
+
+	ret = check_surface(info, &surface);
+	if (ret < 0) {
+		pr_err("fbi %d (line %d): vid %d, check surface"
+			" return error\n", fbi->id, __LINE__, fbi->vid);
+		goto failed;
+	}
+
+	pxa168fb_set_var(info, &shadowreg, ret);
+	/* we update immediately if only addr update */
+	if (shadowreg.flags == UPDATE_ADDR)
+		pxa168fb_set_regs(fbi, &shadowreg);
+	else
+		memcpy(&fbi->shadowreg, &shadowreg, sizeof(shadowreg));
+
+	mutex_unlock(&fbi->access_ok);
+
+	wait_for_vsync(fbi, SYNC_SELF);
+
+	return 0;
+
+failed:
+	mutex_unlock(&fbi->access_ok);
+	return -EFAULT;
+}
+
 int flip_buffer(struct fb_info *info, unsigned long arg)
 {
 	void __user *argp = (void __user *)arg;
@@ -1081,12 +1145,68 @@ void clear_dispd_irq(struct pxa168fb_info *fbi)
 	}
 }
 
+void irq_mask_eof(int id)
+{
+#if defined(CONFIG_CPU_PXA988) || defined(CONFIG_CPU_PXA1088)
+	struct pxa168fb_info *fbi = gfx_info.fbi[id];
+	int irq_mask = display_done_imask(fbi->id);
+
+	spin_lock(&fbi->var_lock);
+	if (atomic_dec_and_test(&fbi->irq_en_count)) {
+		if (fbi->active) {
+			irq_mask_set(fbi->id, irq_mask, 0);
+			if (!has_feat_video_replace_graphics_dma() &&
+					has_feat_vsync_int_with_aclk())
+				pm_qos_update_request(&fbi->qos_idle,
+					PM_QOS_CPUIDLE_BLOCK_DEFAULT_VALUE);
+		} else {
+			fbi->irq_mask &= ~irq_mask;
+			pr_err("%s: LCD is suspended, do nothing\n", __func__);
+		}
+	}
+	spin_unlock(&fbi->var_lock);
+
+	dev_dbg(fbi->dev, "mask eof intr: irq enable count %d\n",
+		atomic_read(&fbi->irq_en_count));
+#endif
+
+}
+
+void irq_unmask_eof(int id)
+{
+#if defined(CONFIG_CPU_PXA988) || defined(CONFIG_CPU_PXA1088)
+	struct pxa168fb_info *fbi = gfx_info.fbi[id];
+	int irq_mask = display_done_imask(fbi->id);
+
+	spin_lock(&fbi->var_lock);
+	if (!atomic_read(&fbi->irq_en_count)) {
+		if (fbi->active) {
+			if (!has_feat_video_replace_graphics_dma() &&
+					has_feat_vsync_int_with_aclk())
+				pm_qos_update_request(&fbi->qos_idle,
+					PM_QOS_CPUIDLE_BLOCK_AXI_VALUE);
+			irq_status_clear(fbi->id, irq_mask);
+			irq_mask_set(fbi->id, irq_mask, irq_mask);
+		} else {
+			fbi->irq_mask |= irq_mask;
+			pr_err("%s: LCD is suspended, do nothing\n", __func__);
+		}
+	}
+	atomic_inc(&fbi->irq_en_count);
+	spin_unlock(&fbi->var_lock);
+
+	dev_dbg(fbi->dev, "unmask eof intr: irq enable count %d\n",
+		atomic_read(&fbi->irq_en_count));
+#endif
+}
 void wait_for_vsync(struct pxa168fb_info *fbi, unsigned char param)
 {
 	struct fbi_info *info = fbi->vid ? &ovly_info : &gfx_info;
 	int ret = 0;
 
 	pr_debug("fbi->id %d vid: %d\n", fbi->id, fbi->vid);
+
+	irq_unmask_eof(fbi->id);
 
 	switch (param) {
 	case SYNC_SELF:
@@ -1126,6 +1246,90 @@ void wait_for_vsync(struct pxa168fb_info *fbi, unsigned char param)
 	default:
 		break;
 	}
+	irq_mask_eof(fbi->id);
+}
+
+static struct VSYNC_JOB *todo_job;
+
+static void irq_mask_vsync(int id)
+{
+#if defined(CONFIG_CPU_PXA988) || defined(CONFIG_CPU_PXA1088)
+	struct pxa168fb_info *fbi = gfx_info.fbi[id];
+	int irq_mask = vsync_imask(fbi->id);
+
+	spin_lock(&fbi->var_lock);
+	if (atomic_dec_and_test(&fbi->vsync_en_count)) {
+		if (fbi->active) {
+			irq_mask_set(fbi->id, irq_mask, 0);
+		} else {
+			fbi->irq_mask &= ~irq_mask;
+			dev_info(fbi->dev, "LCD is suspended, do nothing\n");
+		}
+	}
+	spin_unlock(&fbi->var_lock);
+
+	dev_dbg(fbi->dev, "mask vsync intr: irq enable count %d\n",
+		atomic_read(&fbi->vsync_en_count));
+#endif
+
+}
+
+static void irq_unmask_vsync(int id)
+{
+#if defined(CONFIG_CPU_PXA988) || defined(CONFIG_CPU_PXA1088)
+	struct pxa168fb_info *fbi = gfx_info.fbi[id];
+	int irq_mask = vsync_imask(fbi->id);
+
+	spin_lock(&fbi->var_lock);
+	if (!atomic_read(&fbi->vsync_en_count)) {
+		if (fbi->active) {
+			irq_status_clear(fbi->id, irq_mask);
+			irq_mask_set(fbi->id, irq_mask, irq_mask);
+		} else {
+			fbi->irq_mask |= irq_mask;
+			dev_info(fbi->dev, "LCD is suspended, do nothing\n");
+		}
+	}
+	atomic_inc(&fbi->vsync_en_count);
+	spin_unlock(&fbi->var_lock);
+
+	dev_dbg(fbi->dev, "unmask vsync intr: irq enable count %d\n",
+		atomic_read(&fbi->vsync_en_count));
+#endif
+}
+
+static int wait_for_vsync_signal(struct pxa168fb_info *fbi)
+{
+	int ret;
+
+	irq_unmask_vsync(fbi->id);
+	atomic_set(&fbi->vsync_intr, 0);
+	ret = wait_event_interruptible_timeout(fbi->vsync_intr_wq,
+				atomic_read(&fbi->vsync_intr), HZ/20);
+	irq_mask_vsync(fbi->id);
+
+	if (!ret) {
+		dev_info(fbi->dev, "wait for vsync intr timeout.\n");
+		clear_dispd_irq(fbi);
+		return -ETIMEDOUT;
+	}
+	return 0;
+}
+
+int wait_for_vsync_job(struct pxa168fb_info *fbi, struct VSYNC_JOB *job)
+{
+	int ret = 0;
+#ifdef VSYNC_DSI_CMD
+	mutex_lock(&fbi->vsync_mutex);
+#endif
+	todo_job = job;
+	ret = wait_for_vsync_signal(fbi);
+	todo_job = NULL;
+
+#ifdef VSYNC_DSI_CMD
+	mutex_unlock(&fbi->vsync_mutex);
+#endif
+	return ret;
 }
 
 void pxa168fb_list_init(struct pxa168fb_info *fbi)
@@ -1424,11 +1628,55 @@ void pxa168fb_set_regs(struct pxa168fb_info *fbi, struct regshadow *shadowreg)
 	pxa168fb_misc_update(fbi);
 }
 
+void handle_vsync_irq(struct pxa168fb_info *fbi)
+{
+#ifdef VSYNC_DSI_CMD
+	int loop;
+	struct VSYNC_DSI_TX_CMD_DATA *txcmd_data;
+
+	/* wake up queue, for some operations which must be done
+	 * after vsync happen, so it should be done by sequence
+	 */
+	if (atomic_read(&fbi->vsync_intr))
+		return;
+
+	atomic_set(&fbi->vsync_intr, 1);
+	if (todo_job) {
+		switch (todo_job->type) {
+		case VSYNC_DSI_SEND_COMMAND:
+			txcmd_data =
+				(struct VSYNC_DSI_TX_CMD_DATA *)todo_job->data;
+				for (loop = 0; loop < txcmd_data->count; loop++)
+					dsi_send_prepared_cmd_tx(
+						txcmd_data->fbi,
+						txcmd_data->cmds[loop],
+						txcmd_data->buffer +
+						DSI_MAX_DATA_BYTES * loop,
+						txcmd_data->packet_len[loop]);
+			break;
+		case VSYNC_DSI_READ_COMMAND:
+			break;
+		case VSYNC_DSI_LANE_RESET:
+			/* some panel can be recover by
+			 * just reset mipi lane
+			reset_lanes(fbi);
+			 */
+			break;
+		default:
+			break;
+		}
+		todo_job = NULL;
+	}
+	wake_up_all(&gfx_info.fbi[0]->vsync_intr_wq);
+#endif
+}
+
 irqreturn_t pxa168_fb_isr(int id)
 {
 	struct pxa168fb_info *fbi;
 	struct regshadow *shadowreg;
 	int vid;
+	struct timespec vsync_time;
 
 	/* First do video layer update, then graphics layer */
 	for (vid = 1; vid >= 0; vid--) {
@@ -1451,6 +1699,19 @@ irqreturn_t pxa168_fb_isr(int id)
 		if (atomic_read(&fbi->w_intr) == 0) {
 			atomic_set(&fbi->w_intr, 1);
 			wake_up(&gfx_info.fbi[0]->w_intr_wq);
+
+		}
+
+		atomic_set(&fbi->vsync_cnt, 2);
+
+		if (fbi->vsync_en) {
+			/* Get time stamp of vsync */
+			ktime_get_ts(&vsync_time);
+			fbi->vsync_ts_nano = ((uint64_t)vsync_time.tv_sec)
+				* 1000 * 1000 * 1000 +
+				((uint64_t)vsync_time.tv_nsec);
+			/* notify sysfs in work queue */
+			queue_work(fbi->workqueue, &fbi->vsync_work);
 		}
 	}
 	return IRQ_HANDLED;

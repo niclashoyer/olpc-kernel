@@ -92,6 +92,7 @@
 
 /* VDMA enable/disable */
 #define FB_IOCTL_VDMA_SET			_IO(FB_IOC_MAGIC, 25)
+#define FB_IOCTL_FLIP_VSYNC		_IO(FB_IOC_MAGIC, 26)
 
 /* enable/disable 3D mode. Hardcode ioctl id for hdmi stack include issue */
 #define FB_IOCTL_ENABLE_3D                 0xffee

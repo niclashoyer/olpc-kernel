@@ -162,8 +162,15 @@ struct pxa168fb_info {
 	int			fb_size_bak;
 	u32			scrn_act_bak;
 	atomic_t		op_count;
+	atomic_t		irq_en_count;
 	atomic_t		w_intr;
+	atomic_t		vsync_cnt;
 	wait_queue_head_t	w_intr_wq;
+
+	atomic_t		vsync_en_count;
+	atomic_t		vsync_intr;
+	wait_queue_head_t	vsync_intr_wq;
+
 	struct mutex		access_ok;
 	spinlock_t		buf_lock;
 	struct _sOvlySurface    surface;
@@ -194,8 +201,10 @@ struct pxa168fb_info {
 	*/
 	int			mem_status;
 	unsigned                wait_vsync;
-	unsigned                vsync_u_en;
-	struct work_struct	uevent_work;
+	unsigned                vsync_en;
+	uint64_t		vsync_ts_nano;
+	struct work_struct	vsync_work;
+	struct workqueue_struct	*workqueue;
 
 	/* Compatibility mode global switch .....
 	 *

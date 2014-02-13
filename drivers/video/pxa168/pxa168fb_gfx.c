@@ -620,6 +620,10 @@ static void debug_identify_called_ioctl(struct fb_info *info, int cmd,
 		dev_dbg(info->dev, "FB_IOCTL_FLIP_VID_BUFFER with arg = %08x\n",
 			 (unsigned int)arg);
 		break;
+	case FB_IOCTL_FLIP_VSYNC:
+		dev_dbg(info->dev, "FB_IOCTL_FLIP_VSYNC with arg = %08x\n",
+			 (unsigned int)arg);
+		break;
 	case FB_IOCTL_GET_FREELIST:
 		dev_dbg(info->dev, "FB_IOCTL_GET_FREELIST with arg = %08x\n",
 			 (unsigned int)arg);
@@ -727,6 +731,8 @@ static int pxa168_graphic_ioctl(struct fb_info *info, unsigned int cmd,
 		dma_ctrl_set(fbi->id, 0, mask, val);
 		break;
 
+	case FB_IOCTL_FLIP_VSYNC:
+		return flip_buffer_vsync(info, arg);
 	case FB_IOCTL_FLIP_VID_BUFFER:
 		val = flip_buffer(info, arg);
 		return val;
@@ -1031,6 +1037,18 @@ static int __init get_fb_share(char *str)
 }
 __setup("fb_share", get_fb_share);
 
+static void vsync_notify_work(struct work_struct *data)
+{
+	struct pxa168fb_info *fbi;
+
+	fbi = container_of(data, struct pxa168fb_info, vsync_work);
+	if (!fbi) {
+		dev_err(fbi->dev, "failed to get fb info\n");
+		return;
+	}
+	sysfs_notify(&fbi->dev->kobj, NULL, "vsync_ts");
+}
+
 static size_t vsync_help(char *buf)
 {
 	int s = 0, f = DUMP_SPRINTF;
@@ -1041,7 +1059,8 @@ static size_t vsync_help(char *buf)
 	mvdisp_dump(f, "\tcat vsync\n");
 	mvdisp_dump(f, " - enable[1]/disable[0] wait vsync @ pan_display\n");
 	mvdisp_dump(f, "\techo [en/dis:1/0] > vsync\n");
-
+	mvdisp_dump(f, " - enable[1]/disable[0] vsync uevent report\n");
+	mvdisp_dump(f, "\techo [en/dis:u1/u0] > vsync\n");
 
 	return s;
 }
@@ -1054,6 +1073,10 @@ static ssize_t vsync_show(struct device *dev, struct device_attribute *attr,
 
 	s += sprintf(buf, "path %d wait vsync @ pan_display %s\n",
 			 fbi->id, fbi->wait_vsync ? "enabled" : "disabled");
+	s += sprintf(buf + s, "%s vsync uevent report\n\n",
+			 fbi->vsync_en ? "enable" : "disable");
+	s += sprintf(buf + s, "vsyn: irq enable count: %d\n\n",
+			 atomic_read(&fbi->irq_en_count));
 
 	s += vsync_help(buf + s);
 
@@ -1065,15 +1088,36 @@ static ssize_t vsync_store(
 		const char *buf, size_t size)
 {
 	struct pxa168fb_info *fbi = dev_get_drvdata(dev);
-
-	if (sscanf(buf, "%d", &fbi->wait_vsync) != 1)
+	if (sysfs_streq(buf, "u1")) {
+		fbi->vsync_en = 1;
+		irq_unmask_eof(fbi->id);
+	} else if (sysfs_streq(buf, "u0")) {
+		fbi->vsync_en = 0;
+		irq_mask_eof(fbi->id);
+	} else if (sscanf(buf, "%d", &fbi->wait_vsync) != 1)
 		pr_err("%s %d erro input of wait vsync flag\n",\
 			__func__, __LINE__);
+
+	dev_dbg(fbi->dev, "fbi->vsync_en = %d, fbi->wait_vsync = %d\n",
+			fbi->vsync_en, fbi->wait_vsync);
 	return size;
 }
 static DEVICE_ATTR(vsync, S_IRUGO | S_IWUSR, vsync_show, vsync_store);
 
-static int __init pxa168fb_gfx_probe(struct platform_device *pdev)
+/* Get time stamp of vsync */
+static ssize_t vsync_ts_show(struct device *dev, struct device_attribute *attr,
+		char *buf)
+{
+	struct pxa168fb_info *fbi = dev_get_drvdata(dev);
+
+	if (!fbi->vsync_en)
+		return 0;
+
+	return sprintf(buf, "%llx\n", fbi->vsync_ts_nano);
+}
+static DEVICE_ATTR(vsync_ts, S_IRUGO, vsync_ts_show, NULL);
+
+static int __devinit pxa168fb_gfx_probe(struct platform_device *pdev)
 {
 	struct pxa168fb_mach_info *mi;
 	struct fb_info *info = 0;
@@ -1081,7 +1125,6 @@ static int __init pxa168fb_gfx_probe(struct platform_device *pdev)
 	struct dsi_info *di = NULL;
 	struct pxa168fb_vdma_info *lcd_vdma = 0;
 	int irq_mask, irq_enable_value, ret = 0;
-	int place = 0;
 
 	pr_info("pxa168fb_probe: %d\n", pdev->id);
 
@@ -1315,6 +1358,21 @@ static int __init pxa168fb_gfx_probe(struct platform_device *pdev)
 		pr_err("device attr create fail: %d\n", ret);
 		goto failed_free_cmap;
 	}
+
+	ret = device_create_file(&pdev->dev, &dev_attr_vsync_ts);
+	if (ret < 0) {
+		pr_err("device attr create fail: %d\n", ret);
+		return ret;
+	}
+
+	fbi->workqueue = alloc_workqueue(pdev->name, WQ_HIGHPRI | WQ_UNBOUND |
+							WQ_MEM_RECLAIM, 1);
+	if (!fbi->workqueue) {
+		dev_err(&pdev->dev, "alloc_workqueue failed\n");
+		goto failed_free_cmap;
+	}
+
+	INIT_WORK(&fbi->vsync_work, vsync_notify_work);
 
 	return 0;
 

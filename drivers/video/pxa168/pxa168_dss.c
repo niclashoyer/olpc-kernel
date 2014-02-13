@@ -733,7 +733,7 @@ static ssize_t vsync_show(struct device *dev, struct device_attribute *attr,
 	s += sprintf(buf, "path %d wait vsync @ pan_display %s\n",
 			 fbi->id, fbi->wait_vsync ? "enabled" : "disabled");
 	s += sprintf(buf + s, "%s vsync uevent report\n\n",
-			 fbi->vsync_u_en ? "enable" : "disable");
+			 fbi->vsync_en ? "enable" : "disable");
 
 	s += vsync_help(buf + s);
 
@@ -749,7 +749,7 @@ static ssize_t vsync_store(
 
 	if ('u' == buf[0]) {
 		memcpy(vol, (void *)((u32)buf + 1), size - 1);
-		if (sscanf(vol, "%d", &fbi->vsync_u_en) != 1)
+		if (sscanf(vol, "%d", &fbi->vsync_en) != 1)
 			pr_err("%s %d erro input of vsync uevent flag\n",\
 				__func__, __LINE__);
 	} else if (sscanf(buf, "%d", &fbi->wait_vsync) != 1)
@@ -1137,11 +1137,11 @@ static int __init pxa168fb_dss_probe(struct platform_device *pdev)
 		goto failed_free_irq;
 	}
 
-        ret = device_create_file(&pdev->dev, &dev_attr_vsync);
-        if (ret < 0) {
-                pr_err("device attr create fail: %d\n", ret);
-                goto failed_free_irq;
-        }
+    ret = device_create_file(&pdev->dev, &dev_attr_vsync);
+    if (ret < 0) {
+            pr_err("device attr create fail: %d\n", ret);
+            goto failed_free_irq;
+    }
 
 	pxa168fb_dss.active = 1;
 

@@ -276,6 +276,10 @@ static void debug_identify_called_ioctl(struct fb_info *fi, int cmd,
 		dev_dbg(fi->dev, "FB_IOCTL_FLIP_VID_BUFFER with arg =\
 			 %08x\n", (unsigned int)arg);
 		break;
+	case FB_IOCTL_FLIP_VSYNC:
+		dev_dbg(fi->dev, "FB_IOCTL_FLIP_VSYNC with arg =\
+			 %08x\n", (unsigned int)arg);
+		break;
 	case FB_IOCTL_GET_FREELIST:
 		dev_dbg(fi->dev, "FB_IOCTL_GET_FREELIST with arg =\
 			 %08x\n", (unsigned int)arg);
@@ -463,6 +467,8 @@ static int pxa168fb_ovly_ioctl(struct fb_info *fi, unsigned int cmd,
 		return flip_buffer(fi, arg);
 	case FB_IOCTL_GET_FREELIST:
 		return get_freelist(fi, arg);
+	case FB_IOCTL_FLIP_VSYNC:
+		return flip_buffer_vsync(fi, arg);
 	case FB_IOCTL_GET_BUFF_ADDR:
 	{
 		return copy_to_user(argp, &fbi->surface.videoBufferAddr,

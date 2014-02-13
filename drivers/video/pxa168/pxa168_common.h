@@ -26,6 +26,25 @@
 		pr_info(fmt, ##__VA_ARGS__);			\
 } while (0)
 
+enum VSYNC_JOB_TYPE {
+	VSYNC_DSI_SEND_COMMAND = 1,
+	VSYNC_DSI_READ_COMMAND,
+	VSYNC_DSI_LANE_RESET,
+};
+
+struct VSYNC_JOB {
+	enum VSYNC_JOB_TYPE type;
+	void *data;
+};
+
+struct VSYNC_DSI_TX_CMD_DATA {
+	struct pxa168fb_info *fbi;
+	struct dsi_cmd_desc *cmds;
+	int count;
+	u8 *buffer;
+	u8 *packet_len;
+};
+
 extern int fb_share;
 extern int gfx_udflow_count;
 extern int vid_udflow_count;
@@ -57,6 +76,7 @@ extern void buf_endframe(void *point);
 extern void clear_buffer(struct pxa168fb_info *fbi);
 extern void pxa168fb_list_init(struct pxa168fb_info *fbi);
 extern int flip_buffer(struct fb_info *info, unsigned long arg);
+extern int flip_buffer_vsync(struct fb_info *info, unsigned long arg);
 extern int get_freelist(struct fb_info *info, unsigned long arg);
 
 extern void set_dma_active(struct pxa168fb_info *fbi);
@@ -74,5 +94,10 @@ extern void pxa168fb_set_regs(struct pxa168fb_info *fbi,
 		 struct regshadow *shadowreg);
 extern irqreturn_t pxa168_fb_isr(int id);
 extern irqreturn_t pxa168_v4l2_isr(int id);
+extern void handle_vsync_irq(struct pxa168fb_info *fbi);
+extern int wait_for_vsync_job(struct pxa168fb_info *fbi, struct VSYNC_JOB *job);
 extern int wakeup_ddr_fc_seq(void);
+
+extern void irq_unmask_eof(int id);
+extern void irq_mask_eof(int id);
 #endif

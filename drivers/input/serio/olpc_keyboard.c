@@ -251,7 +251,7 @@ static int __devinit olpc_keyboard_probe(struct platform_device *pdev)
 	serio_register_port(pad_serio);
 
 	if_priv->dev = &pdev->dev;
-	device_init_wakeup(if_priv->dev, 1);
+	device_init_wakeup(if_priv->dev, 0);
 
 	platform_set_drvdata(pdev, if_priv);
 

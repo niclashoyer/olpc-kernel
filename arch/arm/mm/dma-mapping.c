@@ -49,9 +49,9 @@
  * before transfers and delay cache invalidation until transfer completion.
  *
  */
-static void __dma_page_cpu_to_dev(struct page *, unsigned long,
+void ___dma_page_cpu_to_dev(struct page *, unsigned long,
 		size_t, enum dma_data_direction);
-static void __dma_page_dev_to_cpu(struct page *, unsigned long,
+void ___dma_page_dev_to_cpu(struct page *, unsigned long,
 		size_t, enum dma_data_direction);
 
 /**
@@ -73,7 +73,7 @@ static dma_addr_t arm_dma_map_page(struct device *dev, struct page *page,
 	     struct dma_attrs *attrs)
 {
 	if (!arch_is_coherent())
-		__dma_page_cpu_to_dev(page, offset, size, dir);
+		___dma_page_cpu_to_dev(page, offset, size, dir);
 	return pfn_to_dma(dev, page_to_pfn(page)) + offset;
 }
 
@@ -96,7 +96,7 @@ static void arm_dma_unmap_page(struct device *dev, dma_addr_t handle,
 		struct dma_attrs *attrs)
 {
 	if (!arch_is_coherent())
-		__dma_page_dev_to_cpu(pfn_to_page(dma_to_pfn(dev, handle)),
+		___dma_page_dev_to_cpu(pfn_to_page(dma_to_pfn(dev, handle)),
 				      handle & ~PAGE_MASK, size, dir);
 }
 
@@ -106,7 +106,7 @@ static void arm_dma_sync_single_for_cpu(struct device *dev,
 	unsigned int offset = handle & (PAGE_SIZE - 1);
 	struct page *page = pfn_to_page(dma_to_pfn(dev, handle-offset));
 	if (!arch_is_coherent())
-		__dma_page_dev_to_cpu(page, offset, size, dir);
+		___dma_page_dev_to_cpu(page, offset, size, dir);
 }
 
 static void arm_dma_sync_single_for_device(struct device *dev,
@@ -115,7 +115,7 @@ static void arm_dma_sync_single_for_device(struct device *dev,
 	unsigned int offset = handle & (PAGE_SIZE - 1);
 	struct page *page = pfn_to_page(dma_to_pfn(dev, handle-offset));
 	if (!arch_is_coherent())
-		__dma_page_cpu_to_dev(page, offset, size, dir);
+		___dma_page_cpu_to_dev(page, offset, size, dir);
 }
 
 static int arm_dma_set_mask(struct device *dev, u64 dma_mask);
@@ -835,7 +835,7 @@ static void dma_cache_maint_page(struct page *page, unsigned long offset,
  * platforms with CONFIG_DMABOUNCE.
  * Use the driver DMA support - see dma-mapping.h (dma_sync_*)
  */
-static void __dma_page_cpu_to_dev(struct page *page, unsigned long off,
+void ___dma_page_cpu_to_dev(struct page *page, unsigned long off,
 	size_t size, enum dma_data_direction dir)
 {
 	unsigned long paddr;
@@ -850,8 +850,9 @@ static void __dma_page_cpu_to_dev(struct page *page, unsigned long off,
 	}
 	/* FIXME: non-speculating: flush on bidirectional mappings? */
 }
+EXPORT_SYMBOL(___dma_page_cpu_to_dev);
 
-static void __dma_page_dev_to_cpu(struct page *page, unsigned long off,
+void ___dma_page_dev_to_cpu(struct page *page, unsigned long off,
 	size_t size, enum dma_data_direction dir)
 {
 	unsigned long paddr = page_to_phys(page) + off;
@@ -869,9 +870,11 @@ static void __dma_page_dev_to_cpu(struct page *page, unsigned long off,
 	if (dir != DMA_TO_DEVICE && off == 0 && size >= PAGE_SIZE)
 		set_bit(PG_dcache_clean, &page->flags);
 }
+EXPORT_SYMBOL(___dma_page_dev_to_cpu);
 
 /**
- * arm_dma_map_sg - map a set of SG buffers for streaming mode DMA
+ * arm_dmaEXPORT_SYMBOL(___dma_page_dev_to_cpu);
+_map_sg - map a set of SG buffers for streaming mode DMA
  * @dev: valid struct device pointer, or NULL for ISA and EISA-like devices
  * @sg: list of buffers
  * @nents: number of buffers to map
@@ -1337,7 +1340,7 @@ static int __map_sg_chunk(struct device *dev, struct scatterlist *sg,
 		unsigned int len = PAGE_ALIGN(s->offset + s->length);
 
 		if (!arch_is_coherent())
-			__dma_page_cpu_to_dev(sg_page(s), s->offset, s->length, dir);
+			___dma_page_cpu_to_dev(sg_page(s), s->offset, s->length, dir);
 
 		ret = iommu_map(mapping->domain, iova, phys, len, 0);
 		if (ret < 0)
@@ -1431,7 +1434,7 @@ void arm_iommu_unmap_sg(struct device *dev, struct scatterlist *sg, int nents,
 			__iommu_remove_mapping(dev, sg_dma_address(s),
 					       sg_dma_len(s));
 		if (!arch_is_coherent())
-			__dma_page_dev_to_cpu(sg_page(s), s->offset,
+			___dma_page_dev_to_cpu(sg_page(s), s->offset,
 					      s->length, dir);
 	}
 }
@@ -1451,7 +1454,7 @@ void arm_iommu_sync_sg_for_cpu(struct device *dev, struct scatterlist *sg,
 
 	for_each_sg(sg, s, nents, i)
 		if (!arch_is_coherent())
-			__dma_page_dev_to_cpu(sg_page(s), s->offset, s->length, dir);
+			___dma_page_dev_to_cpu(sg_page(s), s->offset, s->length, dir);
 
 }
 
@@ -1470,7 +1473,7 @@ void arm_iommu_sync_sg_for_device(struct device *dev, struct scatterlist *sg,
 
 	for_each_sg(sg, s, nents, i)
 		if (!arch_is_coherent())
-			__dma_page_cpu_to_dev(sg_page(s), s->offset, s->length, dir);
+			___dma_page_cpu_to_dev(sg_page(s), s->offset, s->length, dir);
 }
 
 
@@ -1493,7 +1496,7 @@ static dma_addr_t arm_iommu_map_page(struct device *dev, struct page *page,
 	int ret, len = PAGE_ALIGN(size + offset);
 
 	if (!arch_is_coherent())
-		__dma_page_cpu_to_dev(page, offset, size, dir);
+		___dma_page_cpu_to_dev(page, offset, size, dir);
 
 	dma_addr = __alloc_iova(mapping, len);
 	if (dma_addr == DMA_ERROR_CODE)
@@ -1532,7 +1535,7 @@ static void arm_iommu_unmap_page(struct device *dev, dma_addr_t handle,
 		return;
 
 	if (!arch_is_coherent())
-		__dma_page_dev_to_cpu(page, offset, size, dir);
+		___dma_page_dev_to_cpu(page, offset, size, dir);
 
 	iommu_unmap(mapping->domain, iova, len);
 	__free_iova(mapping, iova, len);
@@ -1550,7 +1553,7 @@ static void arm_iommu_sync_single_for_cpu(struct device *dev,
 		return;
 
 	if (!arch_is_coherent())
-		__dma_page_dev_to_cpu(page, offset, size, dir);
+		___dma_page_dev_to_cpu(page, offset, size, dir);
 }
 
 static void arm_iommu_sync_single_for_device(struct device *dev,
@@ -1564,7 +1567,7 @@ static void arm_iommu_sync_single_for_device(struct device *dev,
 	if (!iova)
 		return;
 
-	__dma_page_cpu_to_dev(page, offset, size, dir);
+	___dma_page_cpu_to_dev(page, offset, size, dir);
 }
 
 struct dma_map_ops iommu_ops = {

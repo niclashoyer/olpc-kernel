@@ -107,7 +107,7 @@ config MACH_MMP2_DT
 config MACH_OLPC_XO_1_75
 	bool "OLPC XO-1.75"
 	select CPU_MMP2
-	select MMP2_GPU
+#	select MMP2_GPU
 	select MMP2_AUDIO_SINGLE_DEV
 	select MIGHT_HAVE_CACHE_L2X0
 	help
@@ -136,10 +136,10 @@ config CPU_MMP2
 config MMP2_GPU
 tristate "Vivante Graphics Accelerator GCx00"
 	depends on CPU_MMP2
-	select GALCORE 
-	select GALCORE_ENABLE_ARM_L2_CACHE
-	select GALCORE_PLATFORM_GPU
-	select GALCORE_USE_3D_VG
+#	select GALCORE 
+#	select GALCORE_ENABLE_ARM_L2_CACHE
+#	select GALCORE_PLATFORM_GPU
+#	select GALCORE_USE_3D_VG
         default y
         help
           Say 'Y' here if you want to build the GCx00 support.

@@ -11,20 +11,29 @@
 #ifndef __GPUFREQ_H__
 #define __GPUFREQ_H__
 
+#include "gc_hal.h"
+
+#if MRVL_CONFIG_ENABLE_GPUFREQ
 #include <linux/kobject.h>
 #include <linux/completion.h>
 #include <linux/notifier.h>
 #include <linux/workqueue.h>
 #include <linux/sysfs.h>
 
-#include "gc_hal.h"
-
 #define IN
 #define OUT
 #define INOUT
 #define __GPUFREQ_EXPORT_TO_GC
 
-#if MRVL_PLATFORM_MMP3
+#if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_PXA1088 || MRVL_PLATFORM_PXA1L88
+#   define GPUFREQ_HAVE_MULTI_CORES     1
+#else /* default */
+#   define GPUFREQ_HAVE_MULTI_CORES     0
+#endif
+
+#if GPUFREQ_HAVE_MULTI_CORES && MRVL_CONFIG_SHADER_CLK_CONTROL
+#   define GPUFREQ_GPU_NUMS     3
+#elif GPUFREQ_HAVE_MULTI_CORES /* 3D & 2D*/
 #   define GPUFREQ_GPU_NUMS     2
 #else /* default */
 #   define GPUFREQ_GPU_NUMS     1
@@ -54,6 +63,9 @@ extern unsigned int log_level;
         gcmkPRINT("%d| gpufreq: %s: " fmt, level, __FUNCTION__, ##__VA_ARGS__); \
     }
 
+#define for_each_gpu(gpu)           \
+    for ((gpu) = 0; (gpu) < GPUFREQ_GPU_NUMS; (gpu)++)
+
 #define KHZ_TO_HZ(val)     ((val) * 1000)
 #define HZ_TO_KHZ(val)     ((val) / 1000)
 
@@ -77,6 +89,9 @@ struct gpufreq_real_policy {
     unsigned int        max_freq;
     struct gpufreq_governor *governor;
 };
+
+#define GPUFREQ_PRECHANGE   (0)
+#define GPUFREQ_POSTCHANGE  (1)
 
 struct gpufreq_freqs {
     unsigned int gpu;
@@ -114,6 +129,15 @@ int gpufreq_late_exit(void);
 int __GPUFREQ_EXPORT_TO_GC gpufreq_init(gckOS Os);
 void __GPUFREQ_EXPORT_TO_GC gpufreq_exit(gckOS Os);
 
+/*********************************************************************
+ *                      gpufreq notifier interface                   *
+ *********************************************************************/
+#define GPUFREQ_TRANSITION_NOTIFIER     (0)
+
+int gpufreq_register_notifier(struct notifier_block *nb, unsigned int list);
+int gpufreq_unregister_notifier(struct notifier_block *nb, unsigned int list);
+
+void gpufreq_notify_transition(struct gpufreq_freqs *freqs, unsigned int state);
 /*********************************************************************
  *                      gpufreq governor interface                   *
  *********************************************************************/
@@ -230,4 +254,6 @@ int gpufreq_frequency_table_target(struct gpufreq_policy *policy,
 
 struct gpufreq_policy * gpufreq_policy_get(unsigned int gpu);
 void gpufreq_policy_put(struct gpufreq_policy *policy_data);
+
+#endif /* END of MRVL_CONFIG_ENABLE_GPUFREQ */
 #endif /* END of __GPUFREQ_H__ */

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -48,6 +57,22 @@ extern "C" {
 /******************************************************************************\
 ********************************* Private Macro ********************************
 \******************************************************************************/
+
+#define gcmGETFENCEENABLE(fenceEnable) \
+{ \
+    gcsTLS_PTR __tls__; \
+    \
+    gcoOS_GetTLS(&__tls__); \
+    fenceEnable = __tls__ ? __tls__->fenceEnable : gcvFALSE; \
+}
+#define gcmENABLEFENCE() \
+{ \
+    gcsTLS_PTR __tls__; \
+    \
+    gcoOS_GetTLS(&__tls__); \
+    if (__tls__); \
+        __tls__->fenceEnable = gcvTRUE; \
+}
 
 #define gcmGETHARDWARE(Hardware) \
 { \
@@ -173,6 +198,7 @@ typedef struct _gcsSAMPLER
     gctUINT32               faces;
 
     gceSURF_FORMAT          format;
+    gceTILING               tiling;
 
     gctBOOL                 endianHint;
 
@@ -184,6 +210,7 @@ typedef struct _gcsSAMPLER
     gctINT                  roundUV;
 
     gceSURF_ALIGNMENT       hAlignment;
+    gceSURF_ADDRESSING      addressing;
 
     gctBOOL                 hasTileStatus;
     gctUINT32               tileStatusAddr;
@@ -248,6 +275,11 @@ gco3D_ClearHzTileStatus(
     IN gcsSURF_NODE_PTR TileStatus
     );
 
+gceSTATUS
+gcoHARDWARE_IsSurfaceRenderableEx(
+    IN gcsSURF_INFO_PTR Surface
+    );
+
 #endif /* VIVANTE_NO_3D */
 
 /******************************************************************************\
@@ -279,7 +311,9 @@ gcoHARDWARE_QueryChipIdentity(
     OUT gctUINT32* ChipFeatures,
     OUT gctUINT32* ChipMinorFeatures,
     OUT gctUINT32* ChipMinorFeatures1,
-    OUT gctUINT32* ChipMinorFeatures2
+    OUT gctUINT32* ChipMinorFeatures2,
+    OUT gctUINT32* ChipMinorFeatures3,
+    OUT gctUINT32* ChipMinorFeatures4
     );
 
 /* Verify whether the specified feature is available in hardware. */
@@ -294,6 +328,12 @@ gcoHARDWARE_QueryCommandBuffer(
     OUT gctSIZE_T * Alignment,
     OUT gctSIZE_T * ReservedHead,
     OUT gctSIZE_T * ReservedTail
+    );
+
+gceSTATUS gcoHARDWARE_QueryPixelPipesInfo(
+    OUT gctUINT32 * pixelPipes,
+    OUT gctUINT32 * resolveAlignmentX,
+    OUT gctUINT32 * resolveAlignmentY
     );
 
 /* Select a graphics pipe. */
@@ -487,6 +527,7 @@ gcoHARDWARE_AllocateTemporarySurface(
 /* Free the temporary surface. */
 gceSTATUS
 gcoHARDWARE_FreeTemporarySurface(
+    IN gcoHARDWARE Hardware,
     IN gctBOOL Synchronized
     );
 
@@ -532,6 +573,11 @@ gcoHARDWARE_WriteBuffer(
     IN gctCONST_POINTER Data,
     IN gctSIZE_T Bytes,
     IN gctBOOL Aligned
+    );
+
+gceSTATUS
+gcoHARDWARE_QuerySpecialHint(
+    gceSPECIAL_HINT Hint
     );
 #endif /* VIVANTE_NO_3D */
 
@@ -600,7 +646,6 @@ gcoHARDWARE_SetDepthOnly(
 gceSTATUS
 gcoHARDWARE_QueryAlphaBlend(
     );
-
 
 /*----------------------------------------------------------------------------*/
 /*------------------------------- gcoHARDWARE 2D ------------------------------*/
@@ -886,6 +931,7 @@ gcoHARDWARE_QueryShaderCapsEx(
 gceSTATUS
 gcoHARDWARE_QueryTexture(
     IN gceSURF_FORMAT Format,
+    IN gceTILING Tiling,
     IN gctUINT Level,
     IN gctUINT Width,
     IN gctUINT Height,
@@ -950,6 +996,37 @@ gceSTATUS
 gcoHARDWARE_IsSurfaceRenderable(
     IN gcsSURF_INFO_PTR Surface
     );
+
+#if gcdSYNC
+gceSTATUS
+gcoHARDWARE_ConstructFence(
+     IN gcoHARDWARE Hardware,
+     IN OUT gcoFENCE * Fence
+     );
+
+gceSTATUS
+gcoHARDWARE_DestroyFence(gcoFENCE fence);
+
+gceSTATUS
+gcoHARDWARE_WaitFence(
+    IN gcsSYNC_CONTEXT_PTR ctx
+    );
+
+gceSTATUS
+gcoHARDWARE_SendFenceByCommand();
+
+gceSTATUS
+gcoHARDWARE_SendFenceByCommit();
+
+gceSTATUS
+gcoHARDWARE_SendFence();
+
+gceSTATUS
+gcoHARDWARE_GetFence(
+    IN gcsSYNC_CONTEXT_PTR *ctx
+    );
+
+#endif
 
 #endif /* VIVANTE_NO_3D */
 
@@ -1408,7 +1485,8 @@ gcoHARDWARE_SetAlphaCompare(
 
 gceSTATUS
 gcoHARDWARE_SetAlphaReference(
-    IN gctUINT8 Reference
+    IN gctUINT8 Reference,
+    IN gctFLOAT FloatReference
     );
 
 gceSTATUS
@@ -1571,6 +1649,16 @@ gcoCMDBUF_Destroy(
 #define PENDING_FREED_MEMORY_SIZE_LIMIT     (4 * 1024 * 1024)
 #endif
 
+#if gcdSYNC
+typedef enum _gceFENCE_STATUS
+{
+    gcvFENCE_DISABLE,
+    gcvFENCE_GET,
+    gcvFENCE_ENABLE,
+}
+gceFENCE_STATUS;
+#endif
+
 /******************************************************************************\
 ********************************* gcoHAL object *********************************
 \******************************************************************************/
@@ -1607,6 +1695,17 @@ struct _gcoHAL
 /******************************************************************************\
 ********************************* gcoSURF object ********************************
 \******************************************************************************/
+#if gcdSYNC
+typedef struct _gcsSYNC_CONTEXT
+{
+    gctUINT64               fenceID;
+    gctUINT32               oqSlot;
+    gctPOINTER              fence;
+    gctBOOL                 mark;
+    gcsSYNC_CONTEXT_PTR     next;
+}
+gcsSYNC_CONTEXT;
+#endif
 
 typedef struct _gcsSURF_NODE
 {
@@ -1682,6 +1781,9 @@ typedef struct _gcsSURF_INFO
     gctUINT                 alignedWidth;
     gctUINT                 alignedHeight;
     gctBOOL                 is16Bit;
+#ifdef EGL_API_DRI
+    gctSIZE_T               bitsPerPixel;
+#endif
 
     /* Rotation flag. */
     gceSURF_ROTATION        rotation;
@@ -1716,6 +1818,7 @@ typedef struct _gcsSURF_INFO
     gctBOOL                 tileStatusDisabled;
     gctBOOL                 superTiled;
     gctUINT32               clearValue;
+    gctBOOL                 needFiller;
 
     /* Hierarchical Z buffer pointer. */
     gcsSURF_NODE            hzNode;
@@ -1743,6 +1846,11 @@ typedef struct _gcsSURF_INFO
     gceSURF_FORMAT              tileStatusFormat;
     gctUINT32                   tileStatusClearValue;
     gctUINT32                   tileStatusGpuAddress;
+
+#if gcdSYNC
+    gceFENCE_STATUS             fenceStatus;
+    gcsSYNC_CONTEXT_PTR         fenceCtx;
+#endif
 }
 gcsSURF_INFO;
 
@@ -1919,7 +2027,18 @@ typedef struct _gcs2D_State
     gcsFILTER_BLIT_ARRAY        verUserFilterKernel;
 
     gctBOOL                     specialFilterMirror;
+#if MRVL_GCU_TUNING_OPF
+    gctBOOL                     OPFBWConfigChanged;
+    gctBOOL                     OPFBWConfigCustom;
+    gctBOOL                     OPFBWLinearRotOpt;
+    gctBOOL                     OPFBWBlockDirT2B;
+    gctBOOL                     OPFBWPixelDirT2B;
+    gctUINT32                   OPFBWBlockWSize;
+    gctUINT32                   OPFBWBlockHSize;
 
+    gctUINT32                   VerticalMask;
+    gctUINT32                   HorizontalMask;
+#endif
 } gcs2D_State;
 
 /******************************************************************************\
@@ -2155,6 +2274,11 @@ gcoSTREAM_UnAlias(
     OUT gctUINT8_PTR * Logical,
     OUT gctUINT32 * Physical
     );
+
+gctSIZE_T
+gcoSTREAM_GetSize(
+        IN gcoSTREAM Stream
+        );
 
 #if OPT_VERTEX_ARRAY
 gceSTATUS

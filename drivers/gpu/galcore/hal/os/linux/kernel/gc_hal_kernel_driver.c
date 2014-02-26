@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -30,10 +39,11 @@
 #   include <linux/platform_device.h>
 #endif
 
-#ifdef MRVL_VIDEO_MEMORY_USE_ION
+#if (MRVL_VIDEO_MEMORY_USE_TYPE == gcdMEM_TYPE_ION)
 #include <linux/ion.h>
 #include <linux/pxa_ion.h>
 #endif
+
 #ifdef CONFIG_PXA_DVFM
 #   include <mach/dvfm.h>
 #   include <mach/pxa3xx_dvfm.h>
@@ -42,8 +52,6 @@
 #if MRVL_PLATFORM_NEVO
 #include <mach/hardware.h>
 #endif
-
-#include <linux/of_platform.h>
 
 /* Zone used for header/footer. */
 #define _GC_OBJ_ZONE    gcvZONE_DRIVER
@@ -54,6 +62,7 @@ MODULE_LICENSE("GPL");
 static struct class* gpuClass;
 
 static gckGALDEVICE galDevice;
+static struct device *pdevice = gcvNULL;
 
 static uint major = 199;
 module_param(major, uint, 0644);
@@ -85,19 +94,19 @@ module_param(registerMemBaseVG, ulong, 0644);
 static ulong registerMemSizeVG = 2 << 10;
 module_param(registerMemSizeVG, ulong, 0644);
 
-static ulong contiguousSize = 50 << 20;
+static ulong contiguousSize = 32 << 20;
 module_param(contiguousSize, ulong, 0644);
 
 static ulong contiguousBase = 0;
 module_param(contiguousBase, ulong, 0644);
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
 #if MRVL_PLATFORM_MMP3
 static long pmemSize = 128 << 20;
 #else
 static long pmemSize = 32 << 20;
 #endif
-/*module_param(pmemSize, long, 0644);*/
+module_param(pmemSize, long, 0644);
 #endif
 
 static long bankSize = 32 << 20;
@@ -108,6 +117,9 @@ module_param(fastClear, int, 0644);
 
 static int compression = -1;
 module_param(compression, int, 0644);
+
+static int powerManagement = 1;
+module_param(powerManagement, int, 0644);
 
 static int signal = 48;
 module_param(signal, int, 0644);
@@ -142,25 +154,6 @@ module_param(showArgs, int, 0644);
 #endif
 #endif
     module_param(coreClock, ulong, 0644);
-#endif
-
-#if MRVL_CONFIG_USE_GPUFREQ
-static int gpufreq = 1;
-#else
-static int gpufreq = 0;
-#endif
-#if MRVL_CONFIG_ENABLE_GPUFREQ
-module_param(gpufreq, int, 0644);
-#endif
-/******************************************************************************\
-* function declaration
-\******************************************************************************/
-#if MRVL_CONFIG_ENABLE_GPUFREQ
-static int __enable_gpufreq(gckGALDEVICE device);
-static int __disable_gpufreq(gckGALDEVICE device);
-#else
-static int __enable_gpufreq(gckGALDEVICE device) { return 0; }
-static int __disable_gpufreq(gckGALDEVICE device) { return 0; }
 #endif
 
 /******************************************************************************\
@@ -199,10 +192,6 @@ static gceSTATUS _gc_gather_infomation(char *buf, ssize_t* length)
 {
     gceSTATUS status;
     ssize_t len = 0;
-    gctUINT32 idle[2];
-    gctBOOL   isIdle[2];
-    gctUINT32 clockControl = ~0;
-    gctUINT32 clockRate = ~0;
     gctUINT32 pid = 0;
 
     /* #################### [START ==DO NOT CHANGE THE FIRST LINE== START] #################### */
@@ -212,26 +201,6 @@ static gceSTATUS _gc_gather_infomation(char *buf, ssize_t* length)
     len += sprintf(buf+len, "[%3d]%s(%s)\n", pid, _VENDOR_STRING_, _GC_VERSION_STRING_);
     /* @Ziyi: If any change happened between these 2 comments please contact zyxu@marvell.com, Thanks. */
     /* #################### [END ====DO NOT CHANGE THE FIRST LINE==== END] #################### */
-
-    gcmkONERROR(gckHARDWARE_QueryIdleEx(galDevice->kernels[gcvCORE_MAJOR]->hardware, &idle[gcvCORE_MAJOR], &isIdle[gcvCORE_MAJOR]));
-    if(galDevice->kernels[gcvCORE_2D]!=gcvNULL)
-    {
-        gcmkONERROR(gckHARDWARE_QueryIdleEx(galDevice->kernels[gcvCORE_2D]->hardware, &idle[gcvCORE_2D], &isIdle[gcvCORE_2D]));
-        len += sprintf(buf+len, "idle register: [3D][0x%02x][%s], [2D][0x%02x][%s]\n",
-            idle[gcvCORE_MAJOR], (gcvTRUE == isIdle[gcvCORE_MAJOR])?"idle":"busy",
-            idle[gcvCORE_2D], (gcvTRUE == isIdle[gcvCORE_2D])?"idle":"busy");
-    }
-    else
-    {
-        len += sprintf(buf+len, "idle register: [3D][0x%02x][%s]\n",
-        idle[gcvCORE_MAJOR], (gcvTRUE == isIdle[gcvCORE_MAJOR])?"idle":"busy");
-    }
-
-    gcmkONERROR(gckOS_ReadRegister(galDevice->os, 0x00000, &clockControl));
-    len += sprintf(buf+len, "clock register: [0x%02x]\n", clockControl);
-
-    gcmkONERROR(gckOS_QueryClkRate(galDevice->os, &clockRate));
-    len += sprintf(buf+len, "clock rate: [%d] MHz\n", (gctUINT32)clockRate/1000/1000);
 
     if(1)
     {
@@ -286,6 +255,8 @@ static ssize_t gc_proc_write(
         gcuDATABASE_INFO    gpuIdle;
         static gctUINT64    startTime = 0;
         static gctUINT64    endTime = 0;
+
+        gcmkVERIFY_OK(gckOS_ZeroMemory((gctPOINTER)&gpuIdle, gcmSIZEOF(gcuDATABASE_INFO)));
 
         sscanf(messages+9, "%d", &option);
 
@@ -546,8 +517,6 @@ int drv_release(
     gcsHAL_PRIVATE_DATA_PTR data = gcvNULL;
     gckGALDEVICE device;
     gctINT i;
-    ssize_t len = 0;
-    char buf[1000];
 
     gcmkHEADER_ARG("inode=0x%08X filp=0x%08X", inode, filp);
 
@@ -615,12 +584,30 @@ int drv_release(
         }
     }
 
-    /* A process gets detached. */
     for (i = 0; i < gcdMAX_GPU_COUNT; i++)
     {
         if (galDevice->kernels[i] != gcvNULL)
         {
-            gcmkONERROR(gckKERNEL_ShowProcessMemUsage(galDevice->kernels[i], data->pidOpen));
+#define FIXME_STALL 1
+#if FIXME_STALL
+            if (i == gcvCORE_2D)
+                galDevice->kernels[i]->command->kernel->timeOut = 2000;
+#endif
+            gcmkONERROR(gckCOMMAND_Stall(galDevice->kernels[i]->command, gcvFALSE));
+#if FIXME_STALL
+            if (i == gcvCORE_2D)
+                galDevice->kernels[i]->command->kernel->timeOut = gcdGPU_TIMEOUT;
+#endif
+        }
+    }
+
+    /* A process gets detached. */
+    gcmkPRINT("Process %d released (%s)\n", data->pidOpen, _GC_VERSION_STRING_);
+    for (i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if (galDevice->kernels[i] != gcvNULL)
+        {
+            /* gcmkONERROR(gckKERNEL_ShowProcessMemUsage(galDevice->kernels[i], data->pidOpen)); */
             gcmkONERROR(gckKERNEL_AttachProcessEx(galDevice->kernels[i], gcvFALSE, data->pidOpen));
         }
     }
@@ -628,9 +615,9 @@ int drv_release(
     kfree(data);
     filp->private_data = gcvNULL;
 
-    /* Print memory information */
+    /* Print memory information
     _gc_gather_infomation(buf, &len);
-    printk("%s", buf);
+    printk("%s", buf);*/
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -893,7 +880,7 @@ static int drv_mmap(
     struct vm_area_struct* vma
     )
 {
-    gceSTATUS status;
+    gceSTATUS status = gcvSTATUS_OK;
     gcsHAL_PRIVATE_DATA_PTR data;
     gckGALDEVICE device;
 
@@ -938,7 +925,7 @@ static int drv_mmap(
 
 #if !gcdPAGED_MEMORY_CACHEABLE
     vma->vm_page_prot = pgprot_writecombine(vma->vm_page_prot);
-    vma->vm_flags    |= VM_IO | VM_DONTCOPY | VM_DONTEXPAND;
+    vma->vm_flags    |= gcdVM_FLAGS;
 #endif
     vma->vm_pgoff     = 0;
 
@@ -961,7 +948,7 @@ static int drv_mmap(
         ret = io_remap_pfn_range(
             vma,
             vma->vm_start,
-            (gctUINT32) device->contiguousPhysical >> PAGE_SHIFT,
+            device->requestedContiguousBase >> PAGE_SHIFT,
             size,
             vma->vm_page_prot
             );
@@ -981,11 +968,12 @@ static int drv_mmap(
         }
 
         data->mappedMemory = (gctPOINTER) vma->vm_start;
+
+        /* Success. */
+        gcmkFOOTER_NO();
+        return 0;
     }
 
-    /* Success. */
-    gcmkFOOTER_NO();
-    return 0;
 
 OnError:
     gcmkFOOTER();
@@ -1007,10 +995,20 @@ static int drv_init(struct platform_device *pdev)
 
     gcmkHEADER();
 
-
 #if 0
 #if ENABLE_GPU_CLOCK_BY_DRIVER && (LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28))
-    gcmkONERROR(gckOS_GpuPowerEnable(gcvNULL, gcvTRUE, gcvTRUE, coreClock*1000*1000));
+    /* All platforms: enable clock and power of MAJOR core */
+    gcmkONERROR(gckOS_GpuPowerEnable(gcvNULL, gcvCORE_MAJOR, gcvTRUE, gcvTRUE, coreClock*1000*1000));
+
+#  if MRVL_2D3D_CLOCK_SEPARATED
+#    if MRVL_2D3D_POWER_SEPARATED
+        /* PXA1920: enable 2D power, too */
+        gcmkONERROR(gckOS_GpuPowerEnable(gcvNULL, gcvCORE_2D, gcvTRUE, gcvTRUE, coreClock*1000*1000));
+#    else
+        /* PXA1088: 2D power is shared with 3D */
+        gcmkONERROR(gckOS_GpuPowerEnable(gcvNULL, gcvCORE_2D, gcvTRUE, gcvFALSE, coreClock*1000*1000));
+#    endif
+#  endif
 #endif
 #endif
 
@@ -1024,6 +1022,9 @@ static int drv_init(struct platform_device *pdev)
         baseAddress = 0x80000000;
     }
 #endif
+
+    printk(KERN_INFO "Galcore version %d.%d.%d.%d\n",
+        gcvVERSION_MAJOR, gcvVERSION_MINOR, gcvVERSION_PATCH, gcvVERSION_BUILD);
 
     if (showArgs)
     {
@@ -1049,7 +1050,7 @@ static int drv_init(struct platform_device *pdev)
         printk("  contiguousSize    = %ld\n",     contiguousSize);
         printk("  contiguousBase    = 0x%08lX\n", contiguousBase);
         printk("  bankSize          = 0x%08lX\n", bankSize);
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
         printk("  pmemSize          = %ld\n",     pmemSize);
 #endif
         printk("  fastClear         = %d\n",      fastClear);
@@ -1057,12 +1058,14 @@ static int drv_init(struct platform_device *pdev)
         printk("  signal            = %d\n",      signal);
         printk("  baseAddress       = 0x%08lX\n", baseAddress);
         printk("  physSize          = 0x%08lX\n", physSize);
-    printk(" logFileSize         = %d KB \n",     logFileSize);
+        printk("  logFileSize       = %d KB \n",  logFileSize);
+        printk("  powerManagement   = %d\n",      powerManagement);
 #if ENABLE_GPU_CLOCK_BY_DRIVER
         printk("  coreClock       = %lu\n",     coreClock);
 #endif
     }
-
+    /* physSize = 0x80000000; */
+    /* printk("  physSize modified to          = 0x%08lX\n", physSize); */
     if(logFileSize != 0)
     {
         gckDebugFileSystemInitialize();
@@ -1077,11 +1080,12 @@ static int drv_init(struct platform_device *pdev)
         irqLineVG,
         registerMemBaseVG, registerMemSizeVG,
         contiguousBase, contiguousSize,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
         pmemSize,
 #endif
         bankSize, fastClear, compression, baseAddress, physSize, signal,
         logFileSize, &pdev->dev,
+        powerManagement,
         &device
         ));
 
@@ -1149,10 +1153,13 @@ static int drv_init(struct platform_device *pdev)
         gcmkONERROR(gcvSTATUS_OUT_OF_RESOURCES);
     }
 
+    if (pdevice == gcvNULL)
+        gcmkONERROR(gcvSTATUS_DEVICE);
+
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,27)
-    device_create(device_class, NULL, MKDEV(major, 0), NULL, "galcore");
+    device_create(device_class, pdevice, MKDEV(major, 0), NULL, "galcore");
 #else
-    device_create(device_class, NULL, MKDEV(major, 0), "galcore");
+    device_create(device_class, pdevice, MKDEV(major, 0), "galcore");
 #endif
 
     galDevice = device;
@@ -1211,7 +1218,14 @@ static void drv_exit(void)
 
 #if ENABLE_GPU_CLOCK_BY_DRIVER && LINUX_VERSION_CODE >= KERNEL_VERSION(2,6,28)
     {
-        gcmkVERIFY_OK(gckOS_GpuPowerDisable(galDevice->os, gcvTRUE, gcvTRUE));
+#  if MRVL_2D3D_CLOCK_SEPARATED
+#    if MRVL_2D3D_POWER_SEPARATED
+        gcmkVERIFY_OK(gckOS_GpuPowerDisable(galDevice->os, gcvCORE_2D, gcvTRUE, gcvTRUE));
+#    else
+        gcmkVERIFY_OK(gckOS_GpuPowerDisable(galDevice->os, gcvCORE_2D, gcvTRUE, gcvFALSE));
+#    endif
+#  endif
+        gcmkVERIFY_OK(gckOS_GpuPowerDisable(galDevice->os, gcvCORE_MAJOR, gcvTRUE, gcvTRUE));
     }
 #endif
 
@@ -1313,7 +1327,7 @@ static int __enable_gpufreq(gckGALDEVICE device)
     gceSTATUS status;
     int i;
 
-    status = gckOS_QueryClkRate(device->os, &clockRate);
+    status = gckOS_QueryClkRate(device->os, gcvCORE_MAJOR, &clockRate);
 
     if(gcmIS_SUCCESS(status) && clockRate != 0)
     {
@@ -1337,6 +1351,16 @@ static int __enable_gpufreq(gckGALDEVICE device)
         }
     }
 
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+        if(device->kernels[gcvCORE_MAJOR]->hardware->devShObj.kobj)
+        {
+            gckOS_GPUFreqNotifierCallChain(
+                            device->os,
+                            GPUFREQ_GPU_EVENT_INIT,
+                            (gctPOINTER) &device->kernels[gcvCORE_MAJOR]->hardware->devShObj);
+        }
+#endif
+
     return 0;
 }
 
@@ -1359,10 +1383,23 @@ static int __disable_gpufreq(gckGALDEVICE device)
                             device->os,
                             GPUFREQ_GPU_EVENT_DESTORY,
                             (gctPOINTER) &hardware->devObj);
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+            if(i == 0)
+            {
+                if(!hardware->devShObj.kobj)
+                    continue;
+
+                gckOS_GPUFreqNotifierCallChain(
+                                device->os,
+                                GPUFREQ_GPU_EVENT_DESTORY,
+                                (gctPOINTER) &hardware->devShObj);
+            }
+#endif
         }
     }
 
-    status = gckOS_QueryClkRate(device->os, &clockRate);
+    status = gckOS_QueryClkRate(device->os, gcvCORE_MAJOR, &clockRate);
 
     if(gcmIS_SUCCESS(status) && clockRate != 0)
     {
@@ -1374,10 +1411,11 @@ static int __disable_gpufreq(gckGALDEVICE device)
 }
 #endif
 
-#ifdef MRVL_VIDEO_MEMORY_USE_ION
+#if (MRVL_VIDEO_MEMORY_USE_TYPE == gcdMEM_TYPE_ION)
 extern struct ion_device *pxa_ion_dev;
 struct ion_client *gc_ion_client = NULL;
 #endif
+
 static int __devinit gpu_probe(struct platform_device *pdev)
 {
     int ret = -ENODEV;
@@ -1447,6 +1485,8 @@ static int __devinit gpu_probe(struct platform_device *pdev)
     printk("\n[galcore] GC Version: %s\n", _GC_VERSION_STRING_);
     printk("\ncontiguousBase:%08x, contiguousSize:%08x\n", (gctUINT32)contiguousBase, (gctUINT32)contiguousSize);
 
+    pdevice = &pdev->dev;
+
     ret = drv_init(pdev);
 
     if (!ret)
@@ -1459,17 +1499,20 @@ static int __devinit gpu_probe(struct platform_device *pdev)
 
         create_gc_sysfs_file(pdev);
 
-        if(gpufreq)
-        {
-            __enable_gpufreq(galDevice);
-        }
+#if MRVL_CONFIG_ENABLE_GPUFREQ
+        __enable_gpufreq(galDevice);
+#endif
 
 #if MRVL_CONFIG_ENABLE_EARLYSUSPEND
         register_early_suspend(&gpu_early_suspend_handler);
 #endif
 
-#ifdef MRVL_VIDEO_MEMORY_USE_ION
+#if (MRVL_VIDEO_MEMORY_USE_TYPE == gcdMEM_TYPE_ION)
+#if (gcdMEM_TYPE_IONAF_3_4_39 == 1)
+        gc_ion_client = ion_client_create(pxa_ion_dev, "gc ion");
+#else
         gc_ion_client = ion_client_create(pxa_ion_dev, ION_HEAP_CARVEOUT_MASK, "gc ion");
+#endif
 #endif
 
 #if MRVL_CONFIG_USE_PM_RUNTIME
@@ -1497,10 +1540,9 @@ static int __devinit gpu_remove(struct platform_device *pdev)
     pm_runtime_disable(&pdev->dev);
 #endif
 
-    if(gpufreq)
-    {
-        __disable_gpufreq(galDevice);
-    }
+#if MRVL_CONFIG_ENABLE_GPUFREQ
+    __disable_gpufreq(galDevice);
+#endif
 
     remove_gc_sysfs_file(pdev);
 

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -227,6 +236,13 @@ gcoHAL_QueryStreamCaps(
     OUT gctUINT32 * Alignment
     );
 
+gceSTATUS gcoHAL_QueryPixelPipesInfo(
+    OUT gctUINT32 * pixelPipes,
+    OUT gctUINT32 * resolveAlignmentX,
+    OUT gctUINT32 * resolveAlignmentY
+    );
+
+
 /******************************************************************************\
 ********************************* gcoSURF Object ********************************
 \******************************************************************************/
@@ -388,6 +404,37 @@ gcoSURF_IsRenderable(
     IN gcoSURF Surface
     );
 
+#if gcdSYNC
+gceSTATUS
+gcoSURF_GetFence(
+    IN gcoSURF Surface
+    );
+gceSTATUS
+gcoSURF_WaitFence(
+    IN gcoSURF Surface
+    );
+
+gceSTATUS
+gcoSTREAM_GetFence(
+    IN gcoSTREAM stream
+    );
+
+gceSTATUS
+gcoSTREAM_WaitFence(
+    IN gcoSTREAM stream
+    );
+
+gceSTATUS
+gcoINDEX_GetFence(
+    IN gcoINDEX index
+    );
+
+gceSTATUS
+gcoINDEX_WaitFence(
+    IN gcoINDEX index
+    );
+#endif
+
 /******************************************************************************\
 ******************************** gcoINDEX Object *******************************
 \******************************************************************************/
@@ -464,6 +511,22 @@ gcoINDEX_UploadOffset(
     IN gctUINT32 Offset,
     IN gctCONST_POINTER Buffer,
     IN gctSIZE_T Bytes
+    );
+
+/*Merge index2 to index1 from 0, index2 must subset of inex1*/
+gceSTATUS
+gcoINDEX_Merge(
+    IN gcoINDEX Index1,
+    IN gcoINDEX Index2
+    );
+
+/*check if index buffer is enough for this draw*/
+gctBOOL
+gcoINDEX_CheckRange(
+    IN gcoINDEX Index,
+    IN gceINDEX_TYPE Type,
+    IN gctINT Count,
+    IN gctUINT32  Indices
     );
 
 /* Query the index capabilities. */
@@ -1002,6 +1065,7 @@ typedef struct _gcsALPHA_INFO
     gctBOOL                 test;
     gceCOMPARE              compare;
     gctUINT8                reference;
+    gctFLOAT                floatReference;
 
     /* Alpha blending states. */
     gctBOOL                 blend;
@@ -1036,7 +1100,8 @@ gco3D_SetAlphaCompare(
 gceSTATUS
 gco3D_SetAlphaReference(
     IN gco3D Engine,
-    IN gctUINT8 Reference
+    IN gctUINT8 Reference,
+    IN gctFLOAT FloatReference
     );
 
 /* Set alpha test reference in fixed point. */
@@ -1207,6 +1272,12 @@ gco3D_SetWClipEnable(
     );
 
 gceSTATUS
+gco3D_GetWClipEnable(
+    IN gco3D Engine,
+    OUT gctBOOL * Enable
+    );
+
+gceSTATUS
 gco3D_SetWPlaneLimitF(
     IN gco3D Engine,
     IN gctFLOAT Value
@@ -1217,6 +1288,13 @@ gco3D_SetWPlaneLimitX(
     IN gco3D Engine,
     IN gctFIXED_POINT Value
     );
+
+
+gceSTATUS
+gco3D_SetWPlaneLimit(
+        IN gco3D Engine,
+        IN gctFLOAT Value
+        );
 
 /*----------------------------------------------------------------------------*/
 /*-------------------------- gco3D Fragment Processor ------------------------*/
@@ -1369,6 +1447,16 @@ typedef enum _gceTEXTURE_FACE
 }
 gceTEXTURE_FACE;
 
+#if gcdFORCE_MIPMAP
+typedef enum
+{
+    gcvForceMipDisabled  = 0,
+    gcvForceMipEnable    = 1,
+    gcvForceMipGenerated = 2,
+    gcvForceMipNever     = 3,
+}gceFORCE_MIPMAP;
+#endif
+
 typedef struct _gcsTEXTURE
 {
     /* Addressing modes. */
@@ -1384,11 +1472,17 @@ typedef struct _gcsTEXTURE
     gceTEXTURE_FILTER           magFilter;
     gceTEXTURE_FILTER           mipFilter;
     gctUINT                     anisoFilter;
-
+    gctBOOL                     forceTopLevel;
+    gctBOOL                     autoMipmap;
+#if gcdFORCE_MIPMAP
+    gceFORCE_MIPMAP             forceMipmap;
+#endif
     /* Level of detail. */
     gctFIXED_POINT              lodBias;
     gctFIXED_POINT              lodMin;
     gctFIXED_POINT              lodMax;
+
+    gctBOOL                     forceDisableRoundUV;
 }
 gcsTEXTURE, * gcsTEXTURE_PTR;
 
@@ -1438,6 +1532,33 @@ gctBOOL gcoTEXTURE_BConsistent(
 gctINT gcoTEXTURE_GetMaxLOD(
     IN gctINT Width,
     IN gctINT Height
+    );
+
+#if gcdFORCE_MIPMAP
+gceSTATUS
+gcoTEXTURE_DestroyForceMipmap(
+    IN gcoTEXTURE Texture
+    );
+
+gceSTATUS
+gcoTEXTURE_GetMipLevels(
+    IN gcoTEXTURE Texture,
+    OUT gctINT * levels
+    );
+#endif
+
+/* Replace a mipmap in gcoTEXTURE object. */
+gceSTATUS
+gcoTEXTURE_ReplaceMipMap(
+    IN gcoTEXTURE Texture,
+    IN gctUINT Level,
+    IN gctUINT Width,
+    IN gctUINT Height,
+    IN gctINT imageFormat,
+    IN gceSURF_FORMAT Format,
+    IN gctUINT Depth,
+    IN gctUINT Faces,
+    IN gcePOOL Pool
     );
 
 /* Upload data to an gcoTEXTURE object. */
@@ -1528,6 +1649,14 @@ gcoTEXTURE_Upload_Physical(
     IN gceSURF_FORMAT Format
     );
 
+/* GetImageFormat of texture. */
+gceSTATUS
+gcoTEXTURE_GetImageFormat(
+    IN gcoTEXTURE Texture,
+    IN gctUINT MipMap,
+    OUT gctINT *  ImageFormat
+    );
+
 /* Get gcoSURF object for a mipmap level. */
 gceSTATUS
 gcoTEXTURE_GetMipMap(
@@ -1584,6 +1713,12 @@ gcoTEXTURE_AddMipMapFromSurface(
     );
 
 gceSTATUS
+gcoTEXTURE_SetMaxLevel(
+    IN gcoTEXTURE Texture,
+    IN gctUINT Levels
+    );
+
+gceSTATUS
 gcoTEXTURE_SetEndianHint(
     IN gcoTEXTURE Texture,
     IN gceENDIAN_HINT EndianHint
@@ -1627,6 +1762,12 @@ gcoTEXTURE_RenderIntoMipMap(
 
 gceSTATUS
 gcoTEXTURE_IsRenderable(
+    IN gcoTEXTURE Texture,
+    IN gctUINT Level
+    );
+
+gceSTATUS
+gcoTEXTURE_IsRenderableEx(
     IN gcoTEXTURE Texture,
     IN gctUINT Level
     );
@@ -1838,6 +1979,10 @@ typedef struct _gcsVERTEXARRAY
 
     /* Vertex shader linkage. */
     gctUINT             linkage;
+
+#if gcdUSE_WCLIP_PATCH
+    gctBOOL             isPosition;
+#endif
 }
 gcsVERTEXARRAY,
 * gcsVERTEXARRAY_PTR;
@@ -1849,14 +1994,6 @@ gcoVERTEXARRAY_Construct(
     IN gctINT32 IndexCacheSize,
     OUT gcoVERTEXARRAY * Vertex
     );
-
-/*weizhang add */
-gceSTATUS
-gcoVERTEXARRAY_ConstructViv(
-    IN gcoHAL Hal,
-    OUT gcoVERTEXARRAY * Vertex
-    );
-
 
 gceSTATUS
 gcoVERTEXARRAY_Destroy(
@@ -1874,8 +2011,15 @@ gcoVERTEXARRAY_Bind(
     IN gcoINDEX IndexObject,
     IN gctPOINTER IndexMemory,
     IN OUT gcePRIMITIVE * PrimitiveType,
+#if gcdUSE_WCLIP_PATCH
     IN OUT gctUINT * PrimitiveCount,
-    IN OUT gctBOOL * VBODirty
+    IN OUT gctFLOAT * wLimitRms,
+    IN OUT gctBOOL * wLimitDirty,
+#else
+    IN OUT gctUINT * PrimitiveCount,
+#endif
+    IN OUT gctBOOL * VBODirty,
+    IN gctBOOL EnableWClip
     );
 
 gceSTATUS

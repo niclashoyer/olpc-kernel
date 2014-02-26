@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -139,6 +148,7 @@ typedef enum _gceDATABASE_TYPE
 gceDATABASE_TYPE;
 
 typedef struct _gcsDATABASE_RECORD *    gcsDATABASE_RECORD_PTR;
+typedef gcsDATABASE_RECORD_PTR *        gcsDATABASE_RECORD_PTR_PTR;
 typedef struct _gcsDATABASE_RECORD
 {
     /* Pointer to kernel. */
@@ -196,7 +206,7 @@ typedef struct _gcsDATABASE
 
     /* Pointer to database. */
     gcsDATABASE_RECORD_PTR              list;
-
+    gcsDATABASE_RECORD_PTR_PTR          htable;
 #if gcdSECURE_USER
     /* Secure cache. */
     gcskSECURE_CACHE                    cache;
@@ -293,6 +303,11 @@ gckKERNEL_QueryIdleProfile(
     OUT    gctUINT32_PTR IdleTime
     );
 
+/* Dump the process database. */
+gceSTATUS
+gckKERNEL_DumpProcessDB(
+    IN gckKERNEL Kernel
+    );
 
 #if gcdSECURE_USER
 /* Get secure cache from the process database. */
@@ -301,6 +316,18 @@ gckKERNEL_GetProcessDBCache(
     IN gckKERNEL Kernel,
     IN gctUINT32 ProcessID,
     OUT gcskSECURE_CACHE_PTR * Cache
+    );
+#endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+gceSTATUS
+gckKERNEL_QueryPulseEaterIdleProfile(
+    IN gckKERNEL      Kernel,
+    IN gctBOOL        Start,
+    IN gcePulseEaterDomain Domain,
+    OUT gctUINT32_PTR BusyRatio,
+    OUT gctUINT32_PTR TimeGap,
+    IN OUT gctUINT32_PTR TotalTime
     );
 #endif
 
@@ -391,6 +418,10 @@ struct _gckKERNEL
 
     /* The profile file name */
     gctCHAR                     profileFileName[gcdMAX_PROFILE_FILE_NAME];
+
+    /* Clear profile register or not*/
+    gctBOOL                     profileCleanRegister;
+
 #endif
 
 #ifdef QNX_SINGLE_THREADED_DEBUGGING
@@ -405,6 +436,7 @@ struct _gckKERNEL
 #if gcdENABLE_RECOVERY
     gctPOINTER                  resetFlagClearTimer;
     gctPOINTER                  resetAtom;
+    gctUINT64                   resetTimeStamp;
 #endif
 
     /* Pointer to gckEVENT object. */
@@ -414,13 +446,37 @@ struct _gckKERNEL
     /* Enable _TryToIdleGPU calling. */
     gctBOOL                     bTryIdleGPUEnable;
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     gctBOOL                     bDisablePmem;
 #endif
 
 #if gcdENABLE_VG
     gckVGKERNEL                 vg;
 #endif
+
+#if gcdDVFS
+    gckDVFS                     dvfs;
+#endif
+};
+
+struct _FrequencyHistory
+{
+    gctUINT32                   frequency;
+    gctUINT32                   count;
+};
+
+/* gckDVFS object. */
+struct _gckDVFS
+{
+    gckOS                       os;
+    gckHARDWARE                 hardware;
+    gctPOINTER                  timer;
+    gctUINT32                   pollingTime;
+    gctBOOL                     stop;
+    gctUINT32                   totalConfig;
+    gctUINT32                   loads[8];
+    gctUINT8                    currentScale;
+    struct _FrequencyHistory    frequencyHistory[16];
 };
 
 /* gckCOMMAND object. */
@@ -523,6 +579,8 @@ typedef struct _gcsEVENT
     /* Kernel. */
     gckKERNEL                   kernel;
 #endif
+
+    gctBOOL                     fromKernel;
 }
 gcsEVENT;
 
@@ -694,7 +752,7 @@ typedef union _gcuVIDMEM_NODE
         /* Contiguously allocated? */
         gctBOOL                 contiguous;
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
         gctBOOL                 bPmem;
 #endif
         /* mdl record pointer... a kmalloc address. Process agnostic. */
@@ -863,6 +921,13 @@ gckKERNEL_FlushTranslationCache(
 #endif
 
 gceSTATUS
+gckKERNEL_QueryLastProfNode(
+    IN gckKERNEL Kernel,
+    OUT gctUINT32_PTR Index,
+    OUT gckProfNode_PTR * ProfNode
+    );
+
+gceSTATUS
 gckHARDWARE_QueryIdle(
     IN gckHARDWARE Hardware,
     OUT gctBOOL_PTR IsIdle
@@ -898,6 +963,23 @@ gckCONTEXT_Update(
     IN gctUINT32 ProcessID,
     IN gcsSTATE_DELTA_PTR StateDelta
     );
+
+#if gcdLINK_QUEUE_SIZE
+void
+gckLINKQUEUE_Enqueue(
+    IN gckLINKQUEUE LinkQueue,
+    IN gctUINT32 start,
+    IN gctUINT32 end
+    );
+
+void
+gckLINKQUEUE_GetData(
+    IN gckLINKQUEUE LinkQueue,
+    IN gctUINT32 Index,
+    OUT gckLINKDATA * Data
+    );
+#endif
+
 
 #ifdef __cplusplus
 }

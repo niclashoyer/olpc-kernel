@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -14,7 +23,6 @@
 
 
 #include "gc_hal_kernel_precomp.h"
-
 
 #define _GC_OBJ_ZONE    gcvZONE_VIDMEM
 
@@ -212,7 +220,7 @@ gceSTATUS
 gckVIDMEM_ConstructVirtual(
     IN gckKERNEL Kernel,
     IN gctBOOL Contiguous,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     IN gctBOOL  IsPmem,
 #endif
     IN gctSIZE_T Bytes,
@@ -247,7 +255,7 @@ gckVIDMEM_ConstructVirtual(
     /* Initialize gcuVIDMEM_NODE union for virtual memory. */
     node->Virtual.kernel        = Kernel;
     node->Virtual.contiguous    = Contiguous;
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     node->Virtual.bPmem         = IsPmem;
 #endif
     node->Virtual.logical       = gcvNULL;
@@ -288,7 +296,7 @@ gckVIDMEM_ConstructVirtual(
     gcmkONERROR(gckKERNEL_FindDatabase(Kernel, processID, gcvFALSE, &database));
 
     gckOS_GetTicks(&startTime);
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     if(IsPmem)
     {
         /* Allocate the pmem memory. */
@@ -1454,6 +1462,11 @@ gckVIDMEM_Free(
                  node != gcvNULL && node->VidMem.nextFree == gcvNULL;
                  node = node->VidMem.next) ;
 
+            if(node == gcvNULL)
+            {
+                gcmkONERROR(gcvSTATUS_NOT_FOUND);
+            }
+
             /* Insert this node in the free list. */
             Node->VidMem.nextFree = node;
             Node->VidMem.prevFree = node->VidMem.prevFree;
@@ -1544,7 +1557,7 @@ gckVIDMEM_Free(
         gcmkONERROR(gckOS_GetPageSize(kernel->os, &pageSize));
         bytesAligned = gcmALIGN(bytes, pageSize);
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
         if(Node->Virtual.bPmem)
         {
             /* Free the pmem memory. */
@@ -1557,10 +1570,11 @@ gckVIDMEM_Free(
 #endif
         {
             /* Free the virtual memory. */
-            gcmkVERIFY_OK(
+            gcmkONERROR(
                 gckOS_FreePagedMemory(kernel->os,
                                     Node->Virtual.physical,
                                     Node->Virtual.bytes));
+            Node->Virtual.physical = gcvNULL;
         }
 
         /* Update video memory usage according to surface type. */
@@ -1753,11 +1767,10 @@ _NeedVirtualMapping(
 #endif
         {
             /* For cores which can't access all physical address. */
-            gcmkONERROR(gckHARDWARE_ConvertLogicalByHandle(Kernel->hardware,
+            gcmkONERROR(gckHARDWARE_ConvertLogicalMdl(Kernel->hardware,
                         Node->Virtual.logical,
-                        Node->Virtual.physical,
-                        &phys));
-
+                        &phys,
+                        Node->Virtual.physical));
             /* If part of region is belong to gcvPOOL_VIRTUAL,
             ** whole region has to be mapped. */
             end = phys + Node->Virtual.bytes - 1;
@@ -1928,7 +1941,7 @@ gckVIDMEM_Lock(
 
             locked = gcvTRUE;
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
             if(!Node->Virtual.bPmem)
             {
                 gcmkONERROR(_NeedVirtualMapping(Kernel, Kernel->core, Node, &needMapping));
@@ -1944,15 +1957,13 @@ gckVIDMEM_Lock(
             else if(needMapping == gcvFALSE)
             {
                 /* Get physical address directly */
-                 gcmkONERROR(gckOS_GetPhysicalAddressByHandle(os,
-                             Node->Virtual.logical,
-                             Node->Virtual.physical,
-                             &Node->Virtual.addresses[Kernel->core]));
-
+                gcmkONERROR(gckOS_GetPhysicalAddressByHandle(os,
+                            Node->Virtual.logical,
+                            Node->Virtual.physical,
+                            &Node->Virtual.addresses[Kernel->core]));
             }
 #else
             gcmkONERROR(_NeedVirtualMapping(Kernel, Kernel->core, Node, &needMapping));
-
             if (needMapping == gcvFALSE)
             {
                 /* Get hardware specific address. */
@@ -1966,10 +1977,11 @@ gckVIDMEM_Lock(
                 else
 #endif
                 {
-                    gcmkONERROR(gckHARDWARE_ConvertLogicalByHandle(Kernel->hardware,
+                    gcmkONERROR(gckHARDWARE_ConvertLogicalMdl(Kernel->hardware,
                                 Node->Virtual.logical,
-                                Node->Virtual.physical,
-                                &Node->Virtual.addresses[Kernel->core]));
+                                &Node->Virtual.addresses[Kernel->core],
+                                Node->Virtual.physical));
+
                 }
             }
 #endif
@@ -2035,6 +2047,7 @@ gckVIDMEM_Lock(
 
         /* Return hardware address. */
         *Address = Node->Virtual.addresses[Kernel->core];
+        gcmkONERROR(gckOS_SetGCPhysByMdl(os, Node->Virtual.physical, *Address));
 
         /* Release the mutex. */
         gcmkVERIFY_OK(gckOS_ReleaseMutex(os, Node->Virtual.mutex));
@@ -2292,7 +2305,7 @@ gckVIDMEM_Unlock(
                     gcmkONERROR(gckOS_GetPageSize(Kernel->os, &pageSize));
                     bytesAligned = gcmALIGN(Node->Virtual.bytes, pageSize);
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
                     if(Node->Virtual.bPmem)
                     {
                         /* Free the pmem memory. */
@@ -2305,9 +2318,10 @@ gckVIDMEM_Unlock(
 #endif
                     {
                         /* Free the virtual memory. */
-                        gcmkVERIFY_OK(gckOS_FreePagedMemory(Kernel->os,
+                        gcmkONERROR(gckOS_FreePagedMemory(Kernel->os,
                                                             Node->Virtual.physical,
                                                             Node->Virtual.bytes));
+                        Node->Virtual.physical = gcvNULL;
                     }
 
                     gcmkVERIFY_OK(gckOS_UpdateVidMemUsage(Kernel->os, gcvFALSE, bytesAligned, Node->Virtual.surfType));
@@ -2364,6 +2378,9 @@ gckVIDMEM_Unlock(
 
             if (!Node->Virtual.contiguous
             &&  (Node->Virtual.lockeds[Kernel->core] == 1)
+#if gcdENABLE_VG
+            && (Kernel->vg == gcvNULL)
+#endif
             )
             {
                 if (Type == gcvSURF_BITMAP)
@@ -2387,33 +2404,44 @@ gckVIDMEM_Unlock(
                     flush = (gceKERNEL_FLUSH) 0;
                 }
 
+                /* Acquire the command queue. */
+                gcmkONERROR(gckCOMMAND_EnterCommit(command, gcvFALSE));
+                commitEntered = gcvTRUE;
+
                 gcmkONERROR(
                     gckHARDWARE_Flush(hardware, flush, gcvNULL, &requested));
 
-                if (requested != 0)
-                {
-                    /* Acquire the command queue. */
-                    gcmkONERROR(gckCOMMAND_EnterCommit(command, gcvFALSE));
-                    commitEntered = gcvTRUE;
+                    if (requested != 0)
+                    {
+                        gcmkONERROR(gckCOMMAND_Reserve(
+                            command, requested, &buffer, &bufferSize
+                            ));
 
-                    gcmkONERROR(gckCOMMAND_Reserve(
-                        command, requested, &buffer, &bufferSize
-                        ));
+                        gcmkONERROR(gckHARDWARE_Flush(
+                            hardware, flush, buffer, &bufferSize
+                            ));
 
-                    gcmkONERROR(gckHARDWARE_Flush(
-                        hardware, flush, buffer, &bufferSize
-                        ));
-
-                    /* Mark node as pending. */
+                        /* Mark node as pending. */
 #ifdef __QNXNTO__
-                    Node->Virtual.unlockPendings[Kernel->core] = gcvTRUE;
+                        Node->Virtual.unlockPendings[Kernel->core] = gcvTRUE;
 #endif
 
-                    gcmkONERROR(gckCOMMAND_Execute(command, requested));
+                        gcmkONERROR(gckCOMMAND_Execute(command, requested));
+                    }
+                /* Release the command queue. */
+                gcmkONERROR(gckCOMMAND_ExitCommit(command, gcvFALSE));
+                commitEntered = gcvFALSE;
+            }
+            /* Release the mutex. */
+            gcmkVERIFY_OK(gckOS_ReleaseMutex(os, Node->Virtual.mutex));
+            acquired = gcvFALSE;
 
-                    /* Release the command queue. */
-                    gcmkONERROR(gckCOMMAND_ExitCommit(command, gcvFALSE));
-                    commitEntered = gcvFALSE;
+            if(IsDrvRelease)
+            {
+                status = gckCOMMAND_Stall(Kernel->command, gcvFALSE);
+                if(gcmIS_ERROR(status))
+                {
+                    gckOS_Log(_GFX_LOG_NOTIFY_, "gcvDB_VIDEO_MEMORY Unlock gcdGPU_ADVANCETIMER_STALL fail ERR");
                 }
             }
 
@@ -2423,6 +2451,10 @@ gckVIDMEM_Unlock(
 
             /* Schedule the surface to be unlocked. */
             *Asynchroneous = gcvTRUE;
+
+            /* Success. */
+            gcmkFOOTER_ARG("*Asynchroneous=%d", gcmOPT_VALUE(Asynchroneous));
+            return gcvSTATUS_OK;
         }
 
         /* Release the mutex. */

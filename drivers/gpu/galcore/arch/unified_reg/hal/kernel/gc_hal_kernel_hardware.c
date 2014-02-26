@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -15,8 +24,85 @@
 
 #include "gc_hal.h"
 #include "gc_hal_kernel.h"
+#include "gc_hal_kernel_precomp.h"
+
+#include "linux/kernel.h"
 
 #define _GC_OBJ_ZONE    gcvZONE_HARDWARE
+
+typedef struct _gcsiDEBUG_REGISTERS * gcsiDEBUG_REGISTERS_PTR;
+typedef struct _gcsiDEBUG_REGISTERS
+{
+    gctSTRING       module;
+    gctUINT         index;
+    gctUINT         shift;
+    gctUINT         data;
+    gctUINT         count;
+    gctUINT32       signature;
+}
+gcsiDEBUG_REGISTERS;
+
+struct _pulseEater_frequency_table majorCoreFreq_table[] =
+{
+    [0] = {
+            .index     = 0,
+            .hwPeriod  = 0xD,
+            .swPeriod  = 12,
+            .frequency = 156000,
+          },
+    [1] = {
+            .index     = 1,
+            .hwPeriod  = 0xE,
+            .swPeriod  = 12,
+            .frequency = 312000,
+          },
+    [2] = {
+            .index     = 2,
+            .hwPeriod  = 0xE,
+            .swPeriod  = 10,
+            .frequency = 416000,
+          },
+    [3] = {
+            .index     = 3,
+            .hwPeriod  = 0xF,
+            .swPeriod  = 12,
+            .frequency = 624000,
+          },
+    [4] = {
+            .index     = 4,
+            .hwPeriod  = 0,
+            .swPeriod  = 0,
+            .frequency = ~0,
+          }
+};
+
+struct _pulseEater_frequency_table TwoDCoreFreq_table[] =
+{
+    [0] = {
+            .index     = 0,
+            .hwPeriod  = 0xD,
+            .swPeriod  = 12,
+            .frequency = 156000,
+          },
+    [1] = {
+            .index     = 1,
+            .hwPeriod  = 0xE,
+            .swPeriod  = 12,
+            .frequency = 312000,
+          },
+    [2] = {
+            .index     = 2,
+            .hwPeriod  = 0xE,
+            .swPeriod  = 10,
+            .frequency = 416000,
+          },
+    [3] = {
+            .index     = 4,
+            .hwPeriod  = 0,
+            .swPeriod  = 0,
+            .frequency = ~0,
+          }
+};
 
 /******************************************************************************\
 ********************************* Support Code *********************************
@@ -64,14 +150,14 @@ _IdentifyHardware(
                              &chipIdentity));
 
     /* Special case for older graphic cores. */
-	if (((((gctUINT32) (chipIdentity)) >> (0 ? 31:24) & ((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1)))))) == (0x01 & ((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))))
-	    {
-        Identity->chipModel    = gcv500;
+    if (	((((gctUINT32) (chipIdentity)) >> (0 ? 31:24) & ((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1)))))) == (0x01 & ((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1)))))))){
+	        Identity->chipModel    = gcv500;
 	Identity->chipRevision = (((((gctUINT32)(chipIdentity)) >> (0 ? 15:12)) &((gctUINT32) ((((1 ? 15:12) - (0 ? 15:12) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:12) - (0 ? 15:12) + 1)))))));
 	    }
 
     else
     {
+#if 1 
         /* Read chip identity register. */
         gcmkONERROR(
             gckOS_ReadRegisterEx(Os, Core,
@@ -87,7 +173,12 @@ _IdentifyHardware(
         {
             Identity->chipModel = (gceCHIPMODEL) (Identity->chipModel & 0x0400);
         }
+#else
+        gcmkONERROR(gcvSTATUS_NOT_SUPPORTED);
 
+#endif
+
+#if 1 
         /* Read CHIP_REV register. */
         gcmkONERROR(
             gckOS_ReadRegisterEx(Os, Core,
@@ -118,6 +209,10 @@ _IdentifyHardware(
                 Identity->chipRevision = 0x1051;
             }
         }
+#else
+	Identity->chipRevision = (((((gctUINT32)(chipIdentity)) >> (0 ? 15:12)) &((gctUINT32) ((((1 ? 15:12) - (0 ? 15:12) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:12) - (0 ? 15:12) + 1)))))));
+	
+#endif
     }
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
@@ -146,6 +241,7 @@ _IdentifyHardware(
         Identity->chipFeatures
 	= ((((gctUINT32)(Identity->chipFeatures)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32)(0x0 & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)));
 	    }
+
 #endif
 
     if (((Identity->chipModel == gcv500) && (Identity->chipRevision < 2))
@@ -167,6 +263,7 @@ _IdentifyHardware(
                                  0x00034,
                                  &Identity->chipMinorFeatures));
 
+#if 1 
 	if (((((gctUINT32) (Identity->chipMinorFeatures)) >> (0 ? 21:21) & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))))
 	        {
             /* Read chip minor featuress register #1. */
@@ -176,28 +273,53 @@ _IdentifyHardware(
                                      &Identity->chipMinorFeatures1));
 
             /* Read chip minor featuress register #2. */
+#if 1 
             gcmkONERROR(
                 gckOS_ReadRegisterEx(Os, Core,
                                      0x00084,
                                      &Identity->chipMinorFeatures2));
+#else
+            /* Chip doesn't has minor features register 2. */
+            Identity->chipMinorFeatures2 = 0;
 
+#endif
 
             /*Identity->chipMinorFeatures2 &= ~(0x1 << 3);*/
 
+#if 1 
             /* Read chip minor featuress register #1. */
             gcmkONERROR(
                 gckOS_ReadRegisterEx(Os, Core,
                                      0x00088,
                                      &Identity->chipMinorFeatures3));
+#else
+            /* Chip doesn't has minor features register 3. */
+            Identity->chipMinorFeatures3 = 0;
 
+#endif
 
+#if 1 
+            /*The chip has no compression supertiled*/
+            if(Identity->chipModel == gcv1000 && Identity->chipRevision == 0x5036)
+            {
+                Identity->chipMinorFeatures3
+                    = ((((gctUINT32) (Identity->chipMinorFeatures3)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5))) | (((gctUINT32) (0x0 & ((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5)));
+            }
+
+            /* Read chip minor featuress register #4. */
             gcmkONERROR(
                 gckOS_ReadRegisterEx(Os, Core,
                                      0x00094,
                                      &Identity->chipMinorFeatures4));
+#else
+            /* Chip doesn't has minor features register 4. */
+            Identity->chipMinorFeatures4 = 0;
 
+#endif
         }
         else
+
+#endif
         {
             /* Chip doesn't has minor features register #1 or 2 or 3 or 4. */
             Identity->chipMinorFeatures1 = 0;
@@ -208,7 +330,8 @@ _IdentifyHardware(
     }
 
     /* Get the Supertile layout in the hardware. */
-	if (((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 26:26) & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))))|| ((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 8:8) & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1))))))))
+    if (	((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 26:26) & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))))
+		|| ((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 8:8) & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1))))))))
 	    {
         Identity->superTileMode = 2;
     }
@@ -221,16 +344,19 @@ _IdentifyHardware(
         Identity->superTileMode = 0;
     }
 
-    /* If new HZ is available, disable other early z modes. */
-	if (((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 26:26) & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))))|| ((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 8:8) & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1))))))))
-	    {
-        /* Disable EZ. */
-        Identity->chipFeatures
-	= ((((gctUINT32)(Identity->chipFeatures)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16)));
-	    }
+    /* Exception for GC1000, revision 5035 &  GC800, revision 4612 */
+    if (((Identity->chipModel == gcv1000) && ((Identity->chipRevision == 0x5035)
+                                           || (Identity->chipRevision == 0x5036)
+                                           || (Identity->chipRevision == 0x5037)))
+    || ((Identity->chipModel == gcv800) && (Identity->chipRevision == 0x4612)))
+    {
+        Identity->superTileMode = 1;
+    }
+
+
 
     /* Disable HZ when EZ is present for older chips. */
-	else if (!((((gctUINT32) (Identity->chipFeatures)) >> (0 ? 16:16) & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))))
+    if (	!((((gctUINT32) (Identity->chipFeatures)) >> (0 ? 16:16) & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))))
 	    {
         /* Disable HIERARCHICAL_Z. */
         Identity->chipMinorFeatures
@@ -244,6 +370,13 @@ _IdentifyHardware(
         Identity->chipMinorFeatures2
 	= ((((gctUINT32)(Identity->chipMinorFeatures2)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5))) | (((gctUINT32)(0x0 & ((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5)));
 	    }
+
+    if ((Identity->chipModel == gcv800) && (Identity->chipRevision == 0x4605))
+    {
+        /* Correct feature bit: RTL does not have such feature. */
+        Identity->chipFeatures
+            = ((((gctUINT32) (Identity->chipFeatures)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1))))))) << (0 ? 31:31))) | (((gctUINT32) (0x0 & ((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1))))))) << (0 ? 31:31)));
+    }
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
                    "Identity: chipFeatures=0x%08X",
@@ -286,7 +419,7 @@ _IdentifyHardware(
     ** Get chip specs.
     */
 
-	if (((((gctUINT32) (Identity->chipMinorFeatures)) >> (0 ? 21:21) & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))))
+    if (	((((gctUINT32) (Identity->chipMinorFeatures)) >> (0 ? 21:21) & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))))
 	    {
         gctUINT32 specs, specs2, specs3;
 
@@ -417,7 +550,7 @@ _IdentifyHardware(
         }
     }
 
-	if (((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 3:3) & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1))))))))
+    if (	((((gctUINT32) (Identity->chipMinorFeatures3)) >> (0 ? 3:3) & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1))))))))
 	    {
         Identity->instructionCount = 512;
     }
@@ -428,7 +561,7 @@ _IdentifyHardware(
                    (instructionCount == 0) ? " (default)" : "");
 
     /* Get the number of constants. */
-    Identity->numConstants = numConstants;
+    Identity->numConstants = (numConstants == 0) ? 168 : numConstants;
 
     gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
                    "Specs: numConstants=%u%s",
@@ -444,20 +577,29 @@ _IdentifyHardware(
                    (bufferSize == 0) ? " (default)" : "");
 
 
-     if (varyingsCount != 0)
-     {
-         /* Bug 4480. */
-         /*Identity->varyingsCount = varyingsCount;*/
-         Identity->varyingsCount = 12;
-     }
+    if (varyingsCount != 0)
+    {
+        /* Bug 4480. */
+        /*Identity->varyingsCount = varyingsCount;*/
+        Identity->varyingsCount = 12;
+    }
 	else if (((((gctUINT32) (Identity->chipMinorFeatures1)) >> (0 ? 23:23) & ((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1))))))))
-	     {
-         Identity->varyingsCount = 12;
-     }
-     else
-     {
-         Identity->varyingsCount = 8;
-     }
+	    {
+        Identity->varyingsCount = 12;
+    }
+    else
+    {
+        Identity->varyingsCount = 8;
+    }
+
+    /* For some cores, it consumes two varying for position, so the max varying vectors should minus one. */
+    if ((Identity->chipModel == gcv4000 && Identity->chipRevision == 0x5222) ||
+        (Identity->chipModel == gcv4000 && Identity->chipRevision == 0x5208) ||
+        (Identity->chipModel == gcv2100 && Identity->chipRevision == 0x5108) ||
+        (Identity->chipModel == gcv880 && (Identity->chipRevision == 0x5107 || Identity->chipRevision == 0x5106)))
+    {
+        Identity->varyingsCount -= 1;
+    }
 
     gckOS_Print("  streamCount            = %d\n", Identity->streamCount);
     gckOS_Print("  registerMax            = %d\n", Identity->registerMax);
@@ -489,9 +631,443 @@ _PowerTimerFunction(
 {
     gckHARDWARE hardware = (gckHARDWARE)Data;
     gcmkVERIFY_OK(
-        gckHARDWARE_SetPowerManagementState(hardware, gcvPOWER_OFF_TIMEOUT));
+        gckOS_Broadcast(hardware->os, hardware, gcvBROADCAST_POWER_OFF_TIMEOUT));
 }
+
 #endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+void
+_PulseEaterTimerFunc(
+    gctPOINTER Data)
+{
+    gckHARDWARE hardware = (gckHARDWARE)Data;
+    gckPulseEaterDB db = gcvNULL;
+    gctUINT32 index = 0;
+    gctUINT32 curTime, pulseCount[2], regAddr0, regAddr1, i = 0;
+    gcePulseEaterDomain domain = gcvPulse_Core;
+    gctUINT64 tick;
+
+    gcmkVERIFY_OK(gckOS_AcquireMutex(hardware->os, hardware->pulseEaterMutex, gcvINFINITE));
+
+    db = hardware->pulseEaterDB[domain];
+
+    if(hardware->chipPowerState != gcvPOWER_ON)
+    {
+        goto Out;
+    }
+
+    regAddr0 = 0x00110;
+    regAddr1 = 0x00114;
+
+    gcmkVERIFY_OK(gckOS_ReadRegisterEx(hardware->os,
+                                       hardware->core,
+                                       regAddr0,
+                                       &pulseCount[0]));
+
+    gcmkVERIFY_OK(gckOS_ReadRegisterEx(hardware->os,
+                                       hardware->core,
+                                       regAddr0,
+                                       &pulseCount[1]));
+
+    /* error code*/
+    if(pulseCount[0] == 0x3c001000 ||
+       pulseCount[1] == 0x3c001000)
+    {
+        goto ErrorCode;
+    }
+
+    for(; domain < 2; domain++)
+    {
+        db = hardware->pulseEaterDB[domain];
+        index = db->lastIndex;
+
+        gcmkVERIFY_OK(gckOS_GetProfileTick(&tick));
+
+        curTime = gckOS_ProfileToMS(tick);
+
+        /*start polling*/
+        if(db->startTime != 0 && db->startIndex == ~0)
+        {
+            db->startIndex = index;
+        }
+        /*Count all pulse after one cycle
+            ([0,MRVL_PULSE_EATER_COUNT_NUM-1] get busyRatio in ahead records*/
+        else if(db->startIndex == index)
+        {
+            gctUINT32 tmp;
+
+            if(db->moreRound)
+            {
+                tmp = db->timeStamp - db->timeStampInLastRound;
+            }
+            else
+            {
+                tmp = db->timeStamp- db->startTime;
+            }
+
+            gckHARDWARE_QueryPulseEaterIdleProfile(hardware, 0, &tmp, domain);
+            db->moreRound = gcvTRUE;
+            db->timeStampInLastRound = db->timeStamp;
+        }
+
+        /*record the time stamp && record 0-3 pulse counter*/
+        for(i = 0; i < gcmCOUNTOF(db->data[index].pulseCount); i++)
+        {
+            gctUINT8 tmp = 0;
+
+            tmp = (pulseCount[domain] & (0xFF000000 >> i*8))>>(gcmCOUNTOF(db->data[index].pulseCount) - i - 1)*8;
+
+            if ((gctINT8)tmp <= 64 && (gctINT8)tmp >= 0)
+            {
+                db->data[index].pulseCount[i] = tmp;
+            }
+            else
+            {
+                db->data[index].pulseCount[i] = 0;
+            }
+        }
+        db->data[index].freq     = hardware->freq;
+        db->data[index].sfPeriod = hardware->sfPeriod;
+        db->data[index].time     = curTime;
+        db->timeStamp            = curTime;
+
+        /*update index*/
+        db->lastIndex = gckMATH_ModuloInt((index + 1), gcmCOUNTOF(db->data));
+
+        //gcmkPRINT("domain: %d, index: %d, sfPeriod: %d, PulseC: 0x%08x", domain, index, db->data[index].sfPeriod, pulseCount[domain]);
+    }
+
+ErrorCode:
+    gckOS_StartTimer(hardware->os, hardware->pulseEaterTimer, hardware->sfPeriod);
+
+Out:
+    gcmkVERIFY_OK(gckOS_ReleaseMutex(hardware->os, hardware->pulseEaterMutex));
+}
+
+gceSTATUS
+_CountPulseRecord(
+    IN gceCORE Core,
+    IN gckPulseEaterDB DB,
+    IN gctUINT32 Start,
+    IN gctUINT32 End,
+    OUT gctUINT32_PTR sfPeriod,
+    OUT gctUINT32_PTR totalTime,
+    OUT gctUINT32_PTR pulseCount)
+{
+    gctINT i, j = 0;
+    pulseEaterFTL freq_table =gcvNULL;
+    gctUINT32 indexFreq = 0;
+
+    for(i = Start; i < End; i++)
+    {
+        if(Core == gcvCORE_MAJOR)
+        {
+            freq_table = majorCoreFreq_table;
+        }
+        else
+        {
+            freq_table = TwoDCoreFreq_table;
+        }
+
+        /* Count frequency index 0->156M; 1->312M; 2->416M; 3->624M*/
+        while(gcvTRUE)
+        {
+            if(freq_table[j].frequency != ~0)
+            {
+                if(DB->data[i].freq == freq_table[j].frequency)
+                {
+                    break;
+                }
+                j++;
+            }
+            else
+            {
+                return gcvSTATUS_INVALID_ARGUMENT;
+            }
+        }
+
+        indexFreq = j;
+        sfPeriod[indexFreq] = DB->data[i].sfPeriod;
+
+        /* count total time*/
+        totalTime[indexFreq] += DB->data[i].sfPeriod;
+
+        /* Count all pulse*/
+        {
+            gctINT k = 0;
+
+            while(k < gcmCOUNTOF(DB->data[i].pulseCount))
+            {
+                /* Get All pulseCounts in one record*/
+                pulseCount[indexFreq] += DB->data[i].pulseCount[k];
+                k++;
+            }
+        }
+    }
+    return gcvSTATUS_OK;
+}
+
+gceSTATUS
+_GetPulseEaterIdleTime(
+    IN gctUINT32 Time,
+    IN gctUINT TimeGap,
+    IN gckPulseEaterDB DB,
+    IN gceCORE Core)
+{
+    gceSTATUS status = gcvSTATUS_OK;
+    gctINT32 i = 0;
+    gctUINT32 pulseCount[4], totalTime[4], busyRatio[4], sfPeriod[4];
+
+    /* Initialize variables*/
+    while(i < gcmCOUNTOF(pulseCount))
+    {
+        pulseCount[i] = 0;
+        totalTime[i]  = 0;
+        busyRatio[i]  = 0;
+        sfPeriod[i]   = 0;
+        i++;
+    }
+
+    if(DB->startIndex == DB->lastIndex)
+    {
+        _CountPulseRecord(Core, DB, 0, MRVL_PULSE_EATER_COUNT_NUM - 1,
+                          sfPeriod, totalTime, pulseCount);
+    }
+    else if(DB->startIndex < DB->lastIndex)
+    {
+        _CountPulseRecord(Core, DB, DB->startIndex, DB->lastIndex - 1,
+                          sfPeriod, totalTime, pulseCount);
+    }
+    else
+    {
+        _CountPulseRecord(Core, DB, 0, DB->lastIndex - 1,
+                          sfPeriod, totalTime, pulseCount);
+        _CountPulseRecord(Core, DB, DB->startIndex, MRVL_PULSE_EATER_COUNT_NUM - 1,
+                          sfPeriod, totalTime, pulseCount);
+    }
+
+    //gcmkPRINT("Domain: 0x%08x , StartTime: %d, StartIndex: %d, EndIndex: %d, ", DB, DB->startTime, DB->startIndex, DB->lastIndex);
+
+    i = 0;
+    while(i < gcmCOUNTOF(DB->totalTime))
+    {
+        /*add it to global variable*/
+        DB->totalTime[i] += totalTime[i];
+
+        //gcmkPRINT("%d, TotalTime: %d, pTotal: %d, PulseCount: %d", i, DB->totalTime[i], totalTime[i], pulseCount[i]);
+
+        if(pulseCount[i] != 0 && totalTime[i] > 0)
+        {
+            /*        busyRatio = (100 * pulseCountAll/(64*4*sampleTotal))%TimeGap + [busyRatio before ahead(200) records]  */
+            /*        sampleTotal = TimeGap/samplingPeriod*/
+            busyRatio[i] = (100 * pulseCount[i] /(64 * gcmCOUNTOF(DB->data[i].pulseCount) * (totalTime[i]/sfPeriod[i]))) * (totalTime[i]/100);
+            DB->busyRatio[i] += busyRatio[i];
+
+            //gcmkPRINT("[Liang] %d: PtotalT:%d, TotalTime: %d, PbusyRatio: %d, busyRatio:%d\n", i, totalTime[i], DB->totalTime[i], busyRatio[i], DB->busyRatio[i]);
+        }
+        i++;
+    }
+
+    return status;
+}
+
+#endif
+
+static gceSTATUS
+_VerifyDMA(
+    IN gckOS Os,
+    IN gceCORE Core,
+    gctUINT32_PTR Address1,
+    gctUINT32_PTR Address2,
+    gctUINT32_PTR State1,
+    gctUINT32_PTR State2
+    )
+{
+    gceSTATUS status;
+    gctUINT32 i;
+
+    gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, 0x660, State1));
+    gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, 0x664, Address1));
+
+    for (i = 0; i < 500; i += 1)
+    {
+        gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, 0x660, State2));
+        gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, 0x664, Address2));
+
+        if (*Address1 != *Address2)
+        {
+            break;
+        }
+
+        if (*State1 != *State2)
+        {
+            break;
+        }
+    }
+
+OnError:
+    return status;
+}
+
+static gceSTATUS
+_DumpDebugRegisters(
+    IN gckOS Os,
+    IN gceCORE Core,
+    IN gcsiDEBUG_REGISTERS_PTR Descriptor
+    )
+{
+    gceSTATUS status;
+    gctUINT32 select;
+    gctUINT32 data;
+    gctUINT i;
+
+    gcmkHEADER_ARG("Os=0x%X Descriptor=0x%X", Os, Descriptor);
+
+    gcmkPRINT_N(4, "    %s debug registers:\n", Descriptor->module);
+
+    for (i = 0; i < Descriptor->count; i += 1)
+    {
+        select = i << Descriptor->shift;
+
+        gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, Descriptor->index, select));
+#if gcdFPGA_BUILD
+        gcmkONERROR(gckOS_Delay(Os, 1000));
+
+#endif
+        gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, Descriptor->data, &data));
+
+        gcmkPRINT_N(12, "      [0x%02X] 0x%08X\n", i, data);
+    }
+
+    select = 0xF << Descriptor->shift;
+
+    for (i = 0; i < 500; i += 1)
+    {
+        gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, Descriptor->index, select));
+#if gcdFPGA_BUILD
+        gcmkONERROR(gckOS_Delay(Os, 1000));
+
+#endif
+        gcmkONERROR(gckOS_ReadRegisterEx(Os, Core, Descriptor->data, &data));
+
+        if (data == Descriptor->signature)
+        {
+            break;
+        }
+    }
+
+    if (i == 500)
+    {
+        gcmkPRINT_N(4, "      failed to obtain the signature (read 0x%08X).\n", data);
+    }
+    else
+    {
+        gcmkPRINT_N(8, "      signature = 0x%08X (%d read attempt(s))\n", data, i + 1);
+    }
+
+OnError:
+    /* Return the error. */
+    gcmkFOOTER();
+    return status;
+}
+
+#if MRVL_ENABLE_VIV_POWER_MANAGEMENT
+#if gcdPOWER_MANAGEMENT
+static gceSTATUS
+_IsGPUPresent(
+    IN gckHARDWARE Hardware
+    )
+{
+    gceSTATUS status;
+    gcsHAL_QUERY_CHIP_IDENTITY identity;
+    gctUINT32 control;
+
+    gcmkHEADER_ARG("Hardware=0x%x", Hardware);
+
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+
+    gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                     Hardware->core,
+                                     0x00000,
+                                     &control));
+
+    control = ((((gctUINT32) (control)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1)));
+    control = ((((gctUINT32) (control)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)));
+
+    gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                      Hardware->core,
+                                      0x00000,
+                                      control));
+
+    /* Identify the hardware. */
+    gcmkONERROR(_IdentifyHardware(Hardware->os,
+                                  Hardware->core,
+                                  &identity));
+
+    /* Check if these are the same values as saved before. */
+    if ((Hardware->identity.chipModel          != identity.chipModel)
+    ||  (Hardware->identity.chipRevision       != identity.chipRevision)
+    ||  (Hardware->identity.chipFeatures       != identity.chipFeatures)
+    ||  (Hardware->identity.chipMinorFeatures  != identity.chipMinorFeatures)
+    ||  (Hardware->identity.chipMinorFeatures1 != identity.chipMinorFeatures1)
+    ||  (Hardware->identity.chipMinorFeatures2 != identity.chipMinorFeatures2)
+    )
+    {
+        gcmkPRINT("[galcore]: GPU is not present.");
+        gcmkONERROR(gcvSTATUS_GPU_NOT_RESPONDING);
+    }
+
+    /* Success. */
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    /* Return the error. */
+    gcmkFOOTER();
+    return status;
+}
+
+#endif
+
+#endif
+
+gceSTATUS
+_FlushCache(
+    gckHARDWARE Hardware,
+    gckCOMMAND Command
+    )
+{
+    gceSTATUS status;
+    gctSIZE_T bytes, requested;
+    gctPOINTER buffer;
+
+    /* Get the size of the flush command. */
+    gcmkONERROR(gckHARDWARE_Flush(Hardware,
+                                  gcvFLUSH_ALL,
+                                  gcvNULL,
+                                  &requested));
+
+    /* Reserve space in the command queue. */
+    gcmkONERROR(gckCOMMAND_Reserve(Command,
+                                   requested,
+                                   &buffer,
+                                   &bytes));
+
+    /* Append a flush. */
+    gcmkONERROR(gckHARDWARE_Flush(
+        Hardware, gcvFLUSH_ALL, buffer, &bytes
+        ));
+
+    /* Execute the command queue. */
+    gcmkONERROR(gckCOMMAND_Execute(Command, requested));
+
+    return gcvSTATUS_OK;
+
+OnError:
+    return status;
+}
 
 /******************************************************************************\
 ****************************** gckHARDWARE API code *****************************
@@ -526,7 +1102,7 @@ gckHARDWARE_Construct(
 {
     gceSTATUS status;
     gckHARDWARE hardware = gcvNULL;
-    gctUINT16 data = 0xff00;
+    gctUINT16 data = 0xff00, i = 0;
     gctPOINTER pointer = gcvNULL;
 
     gcmkHEADER_ARG("Os=0x%x", Os);
@@ -535,13 +1111,22 @@ gckHARDWARE_Construct(
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
     gcmkVERIFY_ARGUMENT(Hardware != gcvNULL);
 
+    /* Enable the GPU. */
+    /* gcmkONERROR(gckOS_SetGPUPower(Os, Core, gcvTRUE, gcvTRUE)); */
 #if MRVL_PLATFORM_988_FPGA
     /* Soft reset the GPU. */
-    gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900 | 0x1000));
+    /* gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900 | 0x1000)); */
 #else
-    gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900));
+    /* gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900)); */
+
 #endif
 
+    /* Disable auto pulse eater before reading hardware identities. */
+    gcmkONERROR(gckOS_WriteRegisterEx(Os,
+                Core,
+                0x0010C,
+	((((gctUINT32)(0x01590880)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17)))));
+	
     /* Allocate the gckHARDWARE object. */
     gcmkONERROR(gckOS_Allocate(Os,
                                gcmSIZEOF(struct _gckHARDWARE),
@@ -567,6 +1152,7 @@ gckHARDWARE_Construct(
 
     case gcv300:
     case gcv320:
+    case gcv420:
         hardware->type = gcvHARDWARE_2D;
         break;
 
@@ -596,24 +1182,36 @@ gckHARDWARE_Construct(
 
     hardware->powerMutex = gcvNULL;
 
+#if 1 
     hardware->mmuVersion
 	= (((((gctUINT32)(hardware->identity.chipMinorFeatures1)) >> (0 ? 28:28)) &((gctUINT32) ((((1 ? 28:28) - (0 ? 28:28) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 28:28) - (0 ? 28:28) + 1)))))));
-	
+	#else
+    hardware->mmuVersion = 0;
+
+#endif
+
     /* Determine whether bug fixes #1 are present. */
+#if 1 
 	hardware->extraEventStates = ((((gctUINT32) (hardware->identity.chipMinorFeatures1)) >> (0 ? 3:3) & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1)))))) == (0x0 & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1)))))));
-	
+	#else
+    hardware->extraEventStates = (chipModel >= gcv800);
+
+#endif
+
     /* Check if big endian */
     hardware->bigEndian = (*(gctUINT8 *)&data == 0xff);
 
     /* Initialize the fast clear. */
     gcmkONERROR(gckHARDWARE_SetFastClear(hardware, -1, -1));
 
-#if !gcdENABLE_128B_MERGE && 1 && 1
-	if (((((gctUINT32) (hardware->identity.chipMinorFeatures2)) >> (0 ? 21:21) & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))))
+#if !gcdENABLE_128B_MERGE
+
+    if (	((((gctUINT32) (hardware->identity.chipMinorFeatures2)) >> (0 ? 21:21) & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))))
 	    {
         /* 128B merge is turned on by default. Disable it. */
         gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00558, 0));
     }
+
 
 #endif
 
@@ -625,10 +1223,15 @@ gckHARDWARE_Construct(
     hardware->globalSemaphore = gcvNULL;
 #if gcdENABLE_FSCALE_VAL_ADJUST
     hardware->powerOnFscaleVal = 64;
+
 #endif
     hardware->recMutexPower   = gcvNULL;
     hardware->clk2D3D_Enable  = gcvTRUE;
-
+    hardware->dvfs            = gcvDVFS_ENABLE_INTERNAL;
+    hardware->refExtClock     = 1;
+    hardware->refExtPower     = 1;
+    hardware->outstandingRequest = 0;
+    hardware->outstandingLimitation = 0;
     gcmkONERROR(gckOS_CreateMutex(Os, &hardware->powerMutex));
     gcmkONERROR(gckOS_CreateSemaphore(Os, &hardware->globalSemaphore));
     gcmkONERROR(gckOS_CreateRecMutex(Os, &hardware->recMutexPower));
@@ -642,6 +1245,7 @@ gckHARDWARE_Construct(
                                     _PowerTimerFunction,
                                     (gctPOINTER)hardware,
                                     &hardware->powerOffTimer));
+
 #endif
 
     gcmkONERROR(gckOS_AtomConstruct(Os, &hardware->pageTableDirty));
@@ -649,6 +1253,59 @@ gckHARDWARE_Construct(
 #if MRVL_CONFIG_ENABLE_GPUFREQ
     hardware->devObj.id       = (gctINT32)Core;
     hardware->devObj.kobj     = gcvNULL;
+#   if MRVL_CONFIG_SHADER_CLK_CONTROL
+    if(Core == gcvCORE_MAJOR)
+    {
+        hardware->devShObj.id   = (gctINT32)gcvCORE_SH;
+        hardware->devShObj.kobj = gcvNULL;
+    }
+#   endif
+
+#endif
+
+#if gcdLINK_QUEUE_SIZE
+    hardware->linkQueue.front = 0;
+    hardware->linkQueue.rear = 0;
+    hardware->linkQueue.count = 0;
+
+#endif
+
+    /* Enable power management by default. */
+    hardware->powerManagement = gcvTRUE;
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+    for(i=0; i< gcmCOUNTOF(hardware->pulseEaterDB); i++)
+    {
+        gctINT j = 0;
+        gcmkONERROR(gckOS_Allocate(Os,
+                                   gcmSIZEOF(struct _gckPulseEaterDB),
+                                   &pointer));
+        hardware->pulseEaterDB[i] = (gckPulseEaterDB)pointer;
+
+        hardware->pulseEaterDB[i]->lastIndex = 0;
+        hardware->pulseEaterDB[i]->timeStamp = 0;
+        hardware->pulseEaterDB[i]->startTime = 0;
+        hardware->pulseEaterDB[i]->moreRound = gcvFALSE;
+        hardware->pulseEaterDB[i]->timeStampInLastRound = 0;
+        hardware->pulseEaterDB[i]->startIndex = ~0;
+        while (j < gcmCOUNTOF(hardware->pulseEaterDB[i]->busyRatio))
+        {
+            hardware->pulseEaterDB[i]->busyRatio[j] = 0;
+            hardware->pulseEaterDB[i]->totalTime[j] = 0;
+            j++;
+        }
+    }
+    hardware->freq      = 416000;
+    hardware->hwPeriod  = 0xE;
+    hardware->sfPeriod  = gcdPulseEaterPeriode;
+
+    gcmkONERROR(gckOS_CreateMutex(Os, &hardware->pulseEaterMutex));
+    gcmkVERIFY_OK(gckOS_CreateTimer(Os,
+                                    _PulseEaterTimerFunc,
+                                    (gctPOINTER)hardware,
+                                    &hardware->pulseEaterTimer));
+
+
 #endif
 
     /* Return pointer to the gckHARDWARE object. */
@@ -688,10 +1345,28 @@ OnError:
         if (hardware->powerOffTimer != gcvNULL)
         {
             gcmkVERIFY_OK(gckOS_StopTimer(Os, hardware->powerOffTimer));
-            gcmkVERIFY_OK(gckOS_DestoryTimer(Os, hardware->powerOffTimer));
+            gcmkVERIFY_OK(gckOS_DestroyTimer(Os, hardware->powerOffTimer));
         }
+
 #endif
 
+#if MRVL_PULSE_EATER_COUNT_NUM
+        if (hardware->pulseEaterMutex != gcvNULL)
+        {
+            /*destroy the PulseEater mutex*/
+            gcmkVERIFY_OK(gckOS_DeleteMutex(Os, hardware->pulseEaterMutex));
+            hardware->pulseEaterMutex = gcvNULL;
+        }
+
+        if (hardware->pulseEaterTimer != gcvNULL)
+        {
+            /* Destroy the PulseEater timer */
+            gcmkVERIFY_OK(gckOS_StopTimer(Os, hardware->pulseEaterTimer));
+            gcmkVERIFY_OK(gckOS_DestroyTimer(Os, hardware->pulseEaterTimer));
+            hardware->pulseEaterTimer = gcvNULL;
+        }
+
+#endif
         if (hardware->pageTableDirty != gcvNULL)
         {
             gcmkVERIFY_OK(gckOS_AtomDestroy(Os, hardware->pageTableDirty));
@@ -726,6 +1401,7 @@ gckHARDWARE_Destroy(
     )
 {
     gceSTATUS status;
+    gctINT i = 0;
 
     gcmkHEADER_ARG("Hardware=0x%x", Hardware);
 
@@ -744,7 +1420,20 @@ gckHARDWARE_Destroy(
 
 #if gcdPOWEROFF_TIMEOUT
     gcmkVERIFY_OK(gckOS_StopTimer(Hardware->os, Hardware->powerOffTimer));
-    gcmkVERIFY_OK(gckOS_DestoryTimer(Hardware->os, Hardware->powerOffTimer));
+    gcmkVERIFY_OK(gckOS_DestroyTimer(Hardware->os, Hardware->powerOffTimer));
+
+#endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+    gcmkVERIFY_OK(gckOS_DeleteMutex(Hardware->os, Hardware->pulseEaterMutex));
+    gcmkVERIFY_OK(gckOS_StopTimer(Hardware->os, Hardware->pulseEaterTimer));
+    gcmkVERIFY_OK(gckOS_DestroyTimer(Hardware->os, Hardware->pulseEaterTimer));
+
+    for(; i<2; i++)
+    {
+        gcmkONERROR(gcmkOS_SAFE_FREE(Hardware->os, Hardware->pulseEaterDB[i]));
+    }
+
 #endif
 
     gcmkVERIFY_OK(gckOS_AtomDestroy(Hardware->os, Hardware->pageTableDirty));
@@ -837,12 +1526,15 @@ gckHARDWARE_InitializeHardware(
         gcmkONERROR(gcvSTATUS_CONTEXT_LOSSED);
     }
 
+#if 1 
     /* Disable isolate GPU bit. */
     gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
                                       Hardware->core,
                                       0x00000,
 	((((gctUINT32)(0x00000900)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 19:19) - (0 ? 19:19) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 19:19) - (0 ? 19:19) + 1))))))) << (0 ? 19:19))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 19:19) - (0 ? 19:19) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 19:19) - (0 ? 19:19) + 1))))))) << (0 ? 19:19)))));
 	
+#endif
+
     gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
                                      Hardware->core,
                                      0x00000,
@@ -854,6 +1546,7 @@ gckHARDWARE_InitializeHardware(
                                       0x00000,
 	((((gctUINT32)(control)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 11:11) - (0 ? 11:11) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 11:11) - (0 ? 11:11) + 1))))))) << (0 ? 11:11))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 11:11) - (0 ? 11:11) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 11:11) - (0 ? 11:11) + 1))))))) << (0 ? 11:11)))));
 	
+#if 1 
     /* Reset memory counters. */
     gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
                                       Hardware->core,
@@ -864,6 +1557,8 @@ gckHARDWARE_InitializeHardware(
                                       Hardware->core,
                                       0x0003C,
                                       0));
+
+#endif
 
     /* Get the system's physical base address. */
     gcmkONERROR(gckOS_GetBaseAddress(Hardware->os, &baseAddress));
@@ -894,7 +1589,7 @@ gckHARDWARE_InitializeHardware(
                                       0x00424,
                                       baseAddress));
 
-#if !VIVANTE_PROFILER && 1
+#if !VIVANTE_PROFILER
     {
         gctUINT32 data;
 
@@ -948,8 +1643,10 @@ gckHARDWARE_InitializeHardware(
                                       data));
         }
 
+
 #endif
     }
+
 #endif
 
     /* Special workaround for this core
@@ -1003,8 +1700,9 @@ gckHARDWARE_InitializeHardware(
     }
 
     if (Hardware->identity.chipModel >= gcv400
-    &&  Hardware->identity.chipModel != gcv420)
-    {
+    &&  Hardware->identity.chipModel != gcv420
+	&&  (((((gctUINT32) (Hardware->identity.chipMinorFeatures3)) >> (0 ? 15:15) & ((gctUINT32) ((((1 ? 15:15) - (0 ? 15:15) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:15) - (0 ? 15:15) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 15:15) - (0 ? 15:15) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:15) - (0 ? 15:15) + 1))))))) != gcvTRUE))
+	    {
         gctUINT32 data;
 
         gcmkONERROR(
@@ -1024,6 +1722,30 @@ gckHARDWARE_InitializeHardware(
                                   + 0x00104,
                                   data));
     }
+
+#if gcdHZ_L2_DISALBE
+    /* Disable HZ-L2. */
+    if (	((((gctUINT32) (Hardware->identity.chipMinorFeatures3)) >> (0 ? 26:26) & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 26:26) - (0 ? 26:26) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 26:26) - (0 ? 26:26) + 1))))))) == gcvTRUE ||
+		((((gctUINT32) (Hardware->identity.chipMinorFeatures3)) >> (0 ? 8:8) & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 8:8) - (0 ? 8:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:8) - (0 ? 8:8) + 1))))))) == gcvTRUE)
+	    {
+        gctUINT32 data;
+
+        gcmkONERROR(
+            gckOS_ReadRegisterEx(Hardware->os,
+                                 Hardware->core,
+                                 0x00414,
+                                 &data));
+
+	data = ((((gctUINT32)(data)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 12:12) - (0 ? 12:12) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 12:12) - (0 ? 12:12) + 1))))))) << (0 ? 12:12))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 12:12) - (0 ? 12:12) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 12:12) - (0 ? 12:12) + 1))))))) << (0 ? 12:12)));
+	
+        gcmkONERROR(
+            gckOS_WriteRegisterEx(Hardware->os,
+                                  Hardware->core,
+                                  0x00414,
+                                  data));
+    }
+
+#endif
 
     /* Limit 2D outstanding request. */
     if ((Hardware->identity.chipModel == gcv320)
@@ -1212,15 +1934,13 @@ gckHARDWARE_QueryChipIdentity(
     /* Return feature set. */
     features = Hardware->identity.chipFeatures;
 
-	if ((((((gctUINT32)(features)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))))
-	    {
-        /* Override fast clear by command line. */
+    if (	(((((gctUINT32)(features)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1)))))))){
+	        /* Override fast clear by command line. */
 	features = ((((gctUINT32)(features)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32)((gctUINT32)(Hardware->allowFastClear)&((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)));
 	    }
 
-	if ((((((gctUINT32)(features)) >> (0 ? 5:5)) &((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))))
-	    {
-        /* Override compression by command line. */
+    if (	(((((gctUINT32)(features)) >> (0 ? 5:5)) &((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1)))))))){
+	        /* Override compression by command line. */
 	features = ((((gctUINT32)(features)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5))) | (((gctUINT32)((gctUINT32)(Hardware->allowCompression)&((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1))))))) << (0 ? 5:5)));
 	    }
 
@@ -1240,6 +1960,7 @@ gckHARDWARE_QueryChipIdentity(
     Identity->chipMinorFeatures1 = Hardware->identity.chipMinorFeatures1;
     Identity->chipMinorFeatures2 = Hardware->identity.chipMinorFeatures2;
     Identity->chipMinorFeatures3 = Hardware->identity.chipMinorFeatures3;
+    Identity->chipMinorFeatures4 = Hardware->identity.chipMinorFeatures4;
 
     /* Return chip specs. */
     Identity->streamCount            = Hardware->identity.streamCount;
@@ -1348,11 +2069,14 @@ gckHARDWARE_SplitMemory(
 **      gctPOINTER Logical
 **          Logical address of command buffer.
 **
-**      gctPHYS_ADDR Handle
-**          the mdl handle of the 'Logical' memory
+**      gctPOINTER LogicalBase
+**          Logical Base address of command buffer.
 **
 **      gctSIZE_T Bytes
 **          Number of bytes for the prefetch unit (until after the first LINK).
+**
+**      gctPHYS_ADDR Handle
+**          the mdl handle of the 'Logical' memory
 **
 **  OUTPUT:
 **
@@ -1362,12 +2086,14 @@ gceSTATUS
 gckHARDWARE_Execute(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
+    IN gctPOINTER LogicalBase,
 #ifdef __QNXNTO__
     IN gctPOINTER Physical,
     IN gctBOOL PhysicalAddresses,
+
 #endif
-    IN gctPHYS_ADDR Handle,
-    IN gctSIZE_T Bytes
+    IN gctSIZE_T Bytes,
+    IN gctPHYS_ADDR Physmdl
     )
 {
     gceSTATUS status;
@@ -1389,12 +2115,23 @@ gckHARDWARE_Execute(
     }
     else
     {
+
 #endif
-    /* Convert logical into hardware specific address. */
-    gcmkONERROR(
-        gckHARDWARE_ConvertLogicalByHandle(Hardware, Logical, Handle, &address));
+
+        if( Logical >= LogicalBase)
+        {
+            gcmkONERROR(
+                gckHARDWARE_ConvertLogicalMdl(Hardware, LogicalBase, &address, Physmdl));
+            address= address + ((gctUINT32)Logical - (gctUINT32)LogicalBase);
+        }
+        else
+        {
+            gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
+        }
+
 #ifdef __QNXNTO__
     }
+
 #endif
 
     /* Enable all events. */
@@ -1450,8 +2187,8 @@ OnError:
 **          WAIT/LINK command sequence at or gcvNULL just to query the size of the
 **          WAIT/LINK command sequence.
 **
-**      gctPHYS_ADDR Handle
-**          the mdl handle of the 'Logical' memory
+**      gctPOINTER LogicalBase
+**          Logical Base address of Logical.
 **
 **      gctUINT32 Offset
 **          Offset into command buffer required for alignment.
@@ -1459,6 +2196,9 @@ OnError:
 **      gctSIZE_T * Bytes
 **          Pointer to the number of bytes available for the WAIT/LINK command
 **          sequence.  If 'Logical' is gcvNULL, this argument will be ignored.
+**
+**      gctPHYS_ADDR Handle
+**          the mdl handle of the 'Logical' memory
 **
 **  OUTPUT:
 **
@@ -1480,11 +2220,12 @@ gceSTATUS
 gckHARDWARE_WaitLink(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
-    IN gctPHYS_ADDR Handle,
+    IN gctPOINTER LogicalBase,
     IN gctUINT32 Offset,
     IN OUT gctSIZE_T * Bytes,
     OUT gctUINT32 * WaitOffset,
-    OUT gctSIZE_T * WaitSize
+    OUT gctSIZE_T * WaitSize,
+    IN gctPHYS_ADDR Physmdl
     )
 {
     static const gctUINT waitCount = 200;
@@ -1506,6 +2247,7 @@ gckHARDWARE_WaitLink(
     bytes = gcmALIGN(Offset + 96, 8) - Offset;
 #else
     bytes = gcmALIGN(Offset + 16, 8) - Offset;
+
 #endif
 
     /* Cast the input pointer. */
@@ -1520,8 +2262,16 @@ gckHARDWARE_WaitLink(
             gcmkONERROR(gcvSTATUS_BUFFER_TOO_SMALL);
         }
 
-        /* Convert logical into hardware specific address. */
-        gcmkONERROR(gckHARDWARE_ConvertLogicalByHandle(Hardware, logical, Handle, &address));
+        if( Logical >= LogicalBase)
+        {
+            gcmkONERROR(
+                gckHARDWARE_ConvertLogicalMdl(Hardware, LogicalBase, &address, Physmdl));
+            address= address + ((gctUINT32)Logical - (gctUINT32)LogicalBase);
+        }
+        else
+        {
+            gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
+        }
 
         /* Store the WAIT/LINK address. */
         Hardware->lastWaitLink = address;
@@ -1641,6 +2391,7 @@ gckHARDWARE_WaitLink(
             "0x%08x: LINK 0x%08x, #%lu",
             address + 8, address, bytes
             );
+
 #endif
 
         if (WaitOffset != gcvNULL)
@@ -1899,6 +2650,7 @@ gckHARDWARE_Wait(
                 "0x%08x: WAIT %u", address, Count
                 );
         }
+
 #endif
     }
 
@@ -2021,6 +2773,7 @@ gckHARDWARE_Event(
             gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
                            "0x%08x: EVENT %d", phys, Event);
         }
+
 #endif
 
         /* Append the extra states. These are needed for the chips that do not
@@ -2203,8 +2956,8 @@ OnError:
 **      gctPOINTER FetchAddress
 **          Logical address of destination of LINK.
 **
-**      gctPHYS_ADDR Handle
-**          the mdl handle of the 'FetchAddress' memory that is the destination of LINK
+**      gctPOINTER FetchAddressBase
+**          Logical Base address of destination of LINK.
 **
 **      gctSIZE_T FetchSize
 **          Number of bytes in destination of LINK.
@@ -2212,6 +2965,9 @@ OnError:
 **      gctSIZE_T * Bytes
 **          Pointer to the number of bytes available for the LINK command.  If
 **          'Logical' is gcvNULL, this argument will be ignored.
+**
+**      gctPHYS_ADDR Handle
+**          the mdl handle of the 'Logical' memory
 **
 **  OUTPUT:
 **
@@ -2223,10 +2979,11 @@ gceSTATUS
 gckHARDWARE_Link(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
+    IN gctPOINTER FetchAddressBase,
     IN gctPOINTER FetchAddress,
-    IN gctPHYS_ADDR Handle,
     IN gctSIZE_T FetchSize,
-    IN OUT gctSIZE_T * Bytes
+    IN OUT gctSIZE_T * Bytes,
+    IN gctPHYS_ADDR  Physmdl
     )
 {
     gceSTATUS status;
@@ -2252,9 +3009,17 @@ gckHARDWARE_Link(
             gcmkONERROR(gcvSTATUS_BUFFER_TOO_SMALL);
         }
 
-        /* Convert logical address to hardware address. */
-        gcmkONERROR(
-            gckHARDWARE_ConvertLogicalByHandle(Hardware, FetchAddress, Handle, &address));
+        if(FetchAddress >= FetchAddressBase)
+        {
+            gcmkONERROR(
+                gckHARDWARE_ConvertLogicalMdl(Hardware, FetchAddressBase, &address, Physmdl));
+            address= address + ((gctUINT32)FetchAddress - (gctUINT32)FetchAddressBase);
+
+        }
+        else
+        {
+            gcmkONERROR(gcvSTATUS_INVALID_ARGUMENT);
+        }
 
         gcmkONERROR(
             gckOS_WriteMemory(Hardware->os, logical + 1, address));
@@ -2276,6 +3041,7 @@ gckHARDWARE_Link(
         /* Memory barrier. */
         gcmkONERROR(
             gckOS_MemoryBarrier(Hardware->os, logical));
+
     }
 
     if (Bytes != gcvNULL)
@@ -2423,80 +3189,53 @@ OnError:
     gcmkFOOTER();
     return status;
 }
-
-/*******************************************************************************
-**
-**  gckHARDWARE_ConvertLogicalByHandle
-**
-**  Convert a logical system address into a hardware specific address with passed mdl handle.
-**
-**  INPUT:
-**
-**      gckHARDWARE Hardware
-**          Pointer to an gckHARDWARE object.
-**
-**      gctPOINTER Logical
-**          Logical address to convert.
-**
-**      gctPHYS_ADDR Handle
-**          mdl handle of underlying memory associated with the logical address
-**
-**      gctUINT32* Address
-**          Return hardware specific address.
-**
-**  OUTPUT:
-**
-**      Nothing.
-*/
-
 gceSTATUS
-gckHARDWARE_ConvertLogicalByHandle(
+gckHARDWARE_ConvertLogicalMdl(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
-    IN gctPHYS_ADDR Handle,
-    OUT gctUINT32 * Address
+    OUT gctUINT32 * Address,
+    IN gctPHYS_ADDR  Physmdl
     )
 {
-        gctUINT32 address;
-        gceSTATUS status;
-        gctUINT32 baseAddress;
+    gctUINT32 address;
+    gceSTATUS status;
+    gctUINT32 baseAddress;
 
-        gcmkHEADER_ARG("Hardware=0x%x Logical=0x%x", Hardware, Logical);
+    gcmkHEADER_ARG("Hardware=0x%x Logical=0x%x", Hardware, Logical);
 
-        /* Verify the arguments. */
-        gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
-        gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
-        gcmkVERIFY_ARGUMENT(Address != gcvNULL);
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+    gcmkVERIFY_ARGUMENT(Logical != gcvNULL);
+    gcmkVERIFY_ARGUMENT(Address != gcvNULL);
 
-        /* Convert logical address into a physical address. */
-        gcmkONERROR(
-            gckOS_GetPhysicalAddressByHandle(Hardware->os, Logical, Handle, &address));
+    /* Convert logical address into a physical address. */
+    gcmkONERROR(
+        gckOS_GetGCPhysByMdl(Hardware->os, Logical, Physmdl, &address));
 
-        /* For old MMU, get GPU address according to baseAddress. */
-        if (Hardware->mmuVersion == 0)
-        {
-            gcmkONERROR(gckOS_GetBaseAddress(Hardware->os, &baseAddress));
+    /* For old MMU, get GPU address according to baseAddress. */
+    if (Hardware->mmuVersion == 0)
+    {
+        gcmkONERROR(gckOS_GetBaseAddress(Hardware->os, &baseAddress));
 
-            /* Subtract base address to get a GPU address. */
-            gcmkASSERT(address >= baseAddress);
-            address -= baseAddress;
-        }
+        /* Subtract base address to get a GPU address. */
+        gcmkASSERT(address >= baseAddress);
+        address -= baseAddress;
+    }
 
-        /* Return hardware specific address. */
-        *Address = (Hardware->mmuVersion == 0)
+    /* Return hardware specific address. */
+    *Address = (Hardware->mmuVersion == 0)
 	? ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1))))))) << (0 ? 31:31))) | (((gctUINT32)(0x0 & ((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1))))))) << (0 ? 31:31)))
 		| ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 30:0) - (0 ? 30:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 30:0) - (0 ? 30:0) + 1))))))) << (0 ? 30:0))) | (((gctUINT32)((gctUINT32)(address)&((gctUINT32) ((((1 ? 30:0) - (0 ? 30:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 30:0) - (0 ? 30:0) + 1))))))) << (0 ? 30:0)))
-	                 : address;
+	             : address;
 
-        /* Success. */
-        gcmkFOOTER_ARG("*Address=0x%08x", *Address);
-        return gcvSTATUS_OK;
+    /* Success. */
+    gcmkFOOTER_ARG("*Address=0x%08x", *Address);
+    return gcvSTATUS_OK;
 
-    OnError:
-        /* Return the status. */
-        gcmkFOOTER();
-        return status;
-
+OnError:
+    /* Return the status. */
+    gcmkFOOTER();
+    return status;
 }
 
 /*******************************************************************************
@@ -2597,7 +3336,6 @@ gckHARDWARE_Interrupt(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
 
-    gcmkVERIFY_OBJECT(Hardware->kernel, gcvOBJ_KERNEL);
     /* Extract gckEVENT object. */
     eventObj = Hardware->kernel->eventObj;
     gcmkVERIFY_OBJECT(eventObj, gcvOBJ_EVENT);
@@ -2606,10 +3344,10 @@ gckHARDWARE_Interrupt(
     {
         /* Read AQIntrAcknowledge register. */
         gcmkONERROR(
-            gckOS_ReadRegisterEx(Hardware->os,
-                                 Hardware->core,
-                                 0x00010,
-                                 &data));
+            gckOS_DirectReadRegister(Hardware->os,
+                                     Hardware->core,
+                                     0x00010,
+                                     &data));
 
         if (data == 0)
         {
@@ -2747,7 +3485,7 @@ gckHARDWARE_QuerySystemMemory(
     return gcvSTATUS_OK;
 }
 
-#if !defined(VIVANTE_NO_3D)
+#ifndef VIVANTE_NO_3D
 /*******************************************************************************
 **
 **  gckHARDWARE_QueryShaderCaps
@@ -2779,44 +3517,44 @@ gckHARDWARE_QueryShaderCaps(
     OUT gctUINT * Varyings
     )
 {
+    gctUINT32 vsConstMax;
+    gctUINT32 psConstMax;
+
     gcmkHEADER_ARG("Hardware=0x%x VertexUniforms=0x%x "
                    "FragmentUniforms=0x%x Varyings=0x%x",
                    Hardware, VertexUniforms,
                    FragmentUniforms, Varyings);
 
+    if ((Hardware->identity.chipModel == gcv2000)
+     && (Hardware->identity.chipRevision == 0x5118))
+    {
+        vsConstMax   = 256;
+        psConstMax   = 64;
+    }
+    else if (Hardware->identity.numConstants > 256)
+    {
+        vsConstMax   = 256;
+        psConstMax   = 256;
+    }
+    else if (Hardware->identity.numConstants == 256)
+    {
+        vsConstMax   = 256;
+        psConstMax   = 256;
+    }
+    else
+    {
+        vsConstMax   = 168;
+        psConstMax   = 64;
+    }
+
     if (VertexUniforms != gcvNULL)
     {
-        /* Return the vs shader const count. */
-
-        if(Hardware->identity.chipModel < gcv4000)
-        {
-            if(Hardware->identity.chipModel == gcv1000 &&
-                 Hardware->identity.chipRevision >= 0x5032)
-            {
-                *VertexUniforms = 256;
-            }
-            else
-            {
-                *VertexUniforms = 168;
-            }
-        }
-        else
-        {
-            *VertexUniforms = 256;
-        }
+        *VertexUniforms = vsConstMax;
     }
 
     if (FragmentUniforms != gcvNULL)
     {
-        /* Return the ps shader const count. */
-        if(Hardware->identity.chipModel < gcv4000)
-        {
-            *FragmentUniforms = 64;
-        }
-        else
-        {
-            *FragmentUniforms = 256;
-        }
+        *FragmentUniforms = psConstMax;
     }
 
     if (Varyings != gcvNULL)
@@ -2829,6 +3567,7 @@ gckHARDWARE_QueryShaderCaps(
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 }
+
 #endif
 
 /*******************************************************************************
@@ -3126,6 +3865,7 @@ gckHARDWARE_SetMMUv2(
     IN gctBOOL FromPower
     )
 {
+#if 1 
     gceSTATUS status;
     gctUINT32 config, address;
     gckCOMMAND command;
@@ -3133,7 +3873,6 @@ gckHARDWARE_SetMMUv2(
     gctSIZE_T bufferSize;
     gctBOOL commitEntered = gcvFALSE;
     gctPOINTER pointer = gcvNULL;
-    gctBOOL acquired = gcvFALSE;
 
     gcmkHEADER_ARG("Hardware=0x%x Enable=%d", Hardware, Enable);
 
@@ -3210,17 +3949,6 @@ gckHARDWARE_SetMMUv2(
 
     gcmkONERROR(gckCOMMAND_Execute(command, 16));
 
-    if (FromPower == gcvFALSE)
-    {
-        /* Acquire global semaphore to suspend power management until MMU
-        ** is enabled. And acquired it before gckCOMMAND_ExitCommit to
-        ** make sure GPU keeps ON. */
-        gcmkONERROR(
-            gckOS_AcquireSemaphore(Hardware->os, Hardware->globalSemaphore));
-
-        acquired = gcvTRUE;
-    }
-
     /* Release the command queue. */
     gcmkONERROR(gckCOMMAND_ExitCommit(command, FromPower));
     commitEntered = gcvFALSE;
@@ -3239,16 +3967,7 @@ gckHARDWARE_SetMMUv2(
                               Hardware->core,
                               0x0018C,
 	((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32)((gctUINT32)(Enable)&((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)))));
-	    if (FromPower == gcvFALSE)
-    {
-        /* Relase global semaphore. */
-        gcmkVERIFY_OK(
-            gckOS_ReleaseSemaphore(Hardware->os, Hardware->globalSemaphore));
-
-        acquired = gcvFALSE;
-    }
-
-    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
+	    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
         "call gckCOMMAND_Stall to check MMU available.\n");
 
     gcmkONERROR(gckCOMMAND_Stall(command, FromPower));
@@ -3268,15 +3987,13 @@ OnError:
                                             FromPower));
     }
 
-    if (acquired)
-    {
-        gcmkVERIFY_OK(
-            gckOS_ReleaseSemaphore(Hardware->os, Hardware->globalSemaphore));
-    }
-
     /* Return the status. */
     gcmkFOOTER();
     return status;
+#else
+    return gcvSTATUS_NOT_SUPPORTED;
+
+#endif
 }
 
 /*******************************************************************************
@@ -3405,6 +4122,8 @@ gckHARDWARE_Flush(
     gctUINT32 flush = 0;
     gctUINT32_PTR logical = (gctUINT32_PTR) Logical;
     gceSTATUS status;
+    gctBOOL fcFlushStall;
+    gctUINT32 reserveBytes = 8;
 
     gcmkHEADER_ARG("Hardware=0x%x Flush=0x%x Logical=0x%x *Bytes=%lu",
                    Hardware, Flush, Logical, gcmOPT_VALUE(Bytes));
@@ -3414,6 +4133,16 @@ gckHARDWARE_Flush(
 
     /* Get current pipe. */
     pipe = Hardware->kernel->command->pipeSelect;
+
+    fcFlushStall
+        = ((((gctUINT32) (Hardware->identity.chipMinorFeatures1)) >> (0 ? 31:31) & ((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 31:31) - (0 ? 31:31) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:31) - (0 ? 31:31) + 1)))))))
+        && (Flush == gcvFLUSH_ALL)
+        ;
+
+    if (fcFlushStall)
+    {
+        reserveBytes += 8;
+    }
 
     /* Flush 3D color cache. */
     if ((Flush & gcvFLUSH_COLOR) && (pipe == 0x0))
@@ -3431,7 +4160,8 @@ gckHARDWARE_Flush(
     if ((Flush & gcvFLUSH_TEXTURE) && (pipe == 0x0))
     {
 	flush |= ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2)));
-	    }
+	        flush |= ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 4:4) - (0 ? 4:4) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 4:4) - (0 ? 4:4) + 1))))))) << (0 ? 4:4))) | (((gctUINT32) (0x1 & ((gctUINT32) ((((1 ? 4:4) - (0 ? 4:4) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 4:4) - (0 ? 4:4) + 1))))))) << (0 ? 4:4)));
+    }
 
     /* Flush 2D cache. */
     if ((Flush & gcvFLUSH_2D) && (pipe == 0x1))
@@ -3454,7 +4184,7 @@ gckHARDWARE_Flush(
         /* Copy to command queue. */
         if (Logical != gcvNULL)
         {
-            if (*Bytes < 8)
+            if (*Bytes < reserveBytes)
             {
                 /* Command queue too small. */
                 gcmkONERROR(gcvSTATUS_BUFFER_TOO_SMALL);
@@ -3469,12 +4199,26 @@ gckHARDWARE_Flush(
 
             gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
                            "0x%x: FLUSH 0x%x", logical, flush);
+
+            if (fcFlushStall)
+            {
+                logical[2] = ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))) << (0 ? 31:27))) | (((gctUINT32) (0x01 & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))) << (0 ? 31:27)))
+                           | ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 15:0) - (0 ? 15:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:0) - (0 ? 15:0) + 1))))))) << (0 ? 15:0))) | (((gctUINT32) ((gctUINT32) (0x0594) & ((gctUINT32) ((((1 ? 15:0) - (0 ? 15:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:0) - (0 ? 15:0) + 1))))))) << (0 ? 15:0)))
+                           | ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 25:16) - (0 ? 25:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 25:16) - (0 ? 25:16) + 1))))))) << (0 ? 25:16))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 25:16) - (0 ? 25:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 25:16) - (0 ? 25:16) + 1))))))) << (0 ? 25:16)));
+
+                logical[3] = ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32) (0x1 & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)));
+
+
+                gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
+                               "0x%x: FLUSH 0x%x", logical + 3, logical[3]);
+            }
+
         }
 
         if (Bytes != gcvNULL)
         {
-            /* 8 bytes required. */
-            *Bytes = 8;
+            /* bytes required. */
+            *Bytes = reserveBytes;
         }
     }
 
@@ -3503,9 +4247,8 @@ gckHARDWARE_SetFastClear(
                    Hardware, Enable, Compression);
 
     /* Only process if fast clear is available. */
-	if ((((((gctUINT32)(Hardware->identity.chipFeatures)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))))
-	    {
-        if (Enable == -1)
+    if (	(((((gctUINT32)(Hardware->identity.chipFeatures)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1)))))))){
+	        if (Enable == -1)
         {
             /* Determine automatic value for fast clear. */
             Enable = (  (Hardware->identity.chipModel    != gcv500)
@@ -3513,12 +4256,17 @@ gckHARDWARE_SetFastClear(
                      ) ? 1 : 0;
         }
 
+#if 1 
         if (Compression == -1)
         {
             /* Determine automatic value for compression. */
             Compression = Enable
 	& (((((gctUINT32)(Hardware->identity.chipFeatures)) >> (0 ? 5:5)) &((gctUINT32) ((((1 ? 5:5) - (0 ? 5:5) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 5:5) - (0 ? 5:5) + 1)))))));
 	        }
+#else
+        Compression = 0;
+
+#endif
 
         /* Read AQMemoryDebug register. */
         gcmkONERROR(
@@ -3527,9 +4275,20 @@ gckHARDWARE_SetFastClear(
         /* Set fast clear bypass. */
 	debug = ((((gctUINT32)(debug)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 20:20) - (0 ? 20:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 20:20) - (0 ? 20:20) + 1))))))) << (0 ? 20:20))) | (((gctUINT32)((gctUINT32)(Enable == 0)&((gctUINT32) ((((1 ? 20:20) - (0 ? 20:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 20:20) - (0 ? 20:20) + 1))))))) << (0 ? 20:20)));
 	
+        if (
+#if 1 
+	((((gctUINT32) (Hardware->identity.chipMinorFeatures2)) >> (0 ? 27:27) & ((gctUINT32) ((((1 ? 27:27) - (0 ? 27:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 27:27) - (0 ? 27:27) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 27:27) - (0 ? 27:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 27:27) - (0 ? 27:27) + 1))))))) ||
+	
+#endif
+            (Hardware->identity.chipModel >= gcv4000))
+        {
+#if 1 
         /* Set compression bypass. */
 	debug = ((((gctUINT32)(debug)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))) << (0 ? 21:21))) | (((gctUINT32)((gctUINT32)(Compression == 0)&((gctUINT32) ((((1 ? 21:21) - (0 ? 21:21) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 21:21) - (0 ? 21:21) + 1))))))) << (0 ? 21:21)));
 	
+#endif
+        }
+
         /* Write back AQMemoryDebug register. */
         gcmkONERROR(
             gckOS_WriteRegisterEx(Hardware->os,
@@ -3537,7 +4296,7 @@ gckHARDWARE_SetFastClear(
                                   0x00414,
                                   debug));
 
-        /* Store fast clear and compression flags. */
+        /* Store fast clear and comprersison flags. */
         Hardware->allowFastClear   = Enable;
         Hardware->allowCompression = Compression;
 
@@ -3555,6 +4314,7 @@ OnError:
     return status;
 #else
     return gcvSTATUS_OK;
+
 #endif
 }
 
@@ -3574,7 +4334,7 @@ typedef enum
 }
 gcePOWER_FLAGS;
 
-#if gcmIS_DEBUG(gcdDEBUG_TRACE) && gcdPOWER_MANAGEMENT
+#if gcmIS_DEBUG(gcdDEBUG_TRACE)
 static gctCONST_STRING
 _PowerEnum(gceCHIPPOWERSTATE State)
 {
@@ -3600,6 +4360,7 @@ _PowerEnum(gceCHIPPOWERSTATE State)
 
     return "unknown";
 }
+
 #endif
 
 gceSTATUS
@@ -3705,7 +4466,6 @@ gckHARDWARE_SetPowerManagementState(
     IN gceCHIPPOWERSTATE State
     )
 {
-#if gcdPOWER_MANAGEMENT
     gceSTATUS status;
     gckCOMMAND command = gcvNULL;
     gckOS os;
@@ -3720,6 +4480,7 @@ gckHARDWARE_SetPowerManagementState(
     gctBOOL timeout = gcvFALSE;
     gctBOOL isAfter = gcvFALSE;
     gctUINT32 currentTime;
+
 #endif
     gctBOOL commitEntered = gcvFALSE;
     gctBOOL commandStarted = gcvFALSE;
@@ -3729,6 +4490,7 @@ gckHARDWARE_SetPowerManagementState(
     gctUINT64 time, freq, mutexTime, ntfoffTime, onTime, stallTime, acqTime, stopTime,
               regTime, delayTime, initTime, offTime, startTime, ntfonTime, totalTime;
     gceCHIPPOWERSTATE pre_st, cur_st;
+
 #endif
     gctBOOL configMmu = gcvFALSE;
 
@@ -3820,6 +4582,7 @@ gckHARDWARE_SetPowerManagementState(
     gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
                    "Switching to power state %d(%s)",
                    State, _PowerEnum(State));
+
 #endif
 
     /* Verify the arguments. */
@@ -3833,6 +4596,12 @@ gckHARDWARE_SetPowerManagementState(
     gcmkVERIFY_OBJECT(Hardware->kernel, gcvOBJ_KERNEL);
     command = Hardware->kernel->command;
     gcmkVERIFY_OBJECT(command, gcvOBJ_COMMAND);
+
+    if (Hardware->powerManagement == gcvFALSE)
+    {
+        gcmkFOOTER_NO();
+        return gcvSTATUS_OK;
+    }
 
     /* Start profiler. */
     gcmkPROFILE_INIT(freq, time);
@@ -3883,13 +4652,14 @@ gckHARDWARE_SetPowerManagementState(
         break;
 
 #if gcdPOWEROFF_TIMEOUT
-    case gcvPOWER_OFF_TIMEOUT:
+    case gcvPOWER_OFF_TIMEOUT_BROADCAST:
         /* Convert to OFF and note we are inside broadcast. */
         State     = gcvPOWER_OFF;
         broadcast = gcvTRUE;
         /* Check time out */
         timeout = gcvTRUE;
         break;
+
 #endif
 
     default:
@@ -3952,26 +4722,8 @@ gckHARDWARE_SetPowerManagementState(
     {
 	clock = ((((gctUINT32)(clock)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) | (((gctUINT32)((gctUINT32)(Hardware->powerOnFscaleVal)&((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2)));
 	    }
+
 #endif
-
-    if (State == gcvPOWER_SUSPEND && Hardware->chipPowerState == gcvPOWER_OFF && broadcast)
-    {
-#if gcdPOWER_SUSNPEND_WHEN_IDLE
-    /* Do nothing */
-
-        /* Release the power mutex. */
-        gcmkONERROR(gckOS_ReleaseMutex(os, Hardware->powerMutex));
-
-        gcmkFOOTER_NO();
-        return gcvSTATUS_OK;
-#else
-    /* Clock should be on when switch power from off to suspend */
-	clock = ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) |
-		((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) |
-		((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 8:2) - (0 ? 8:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 8:2) - (0 ? 8:2) + 1))))))) << (0 ? 8:2))) |
-		((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) ;
-	#endif
-    }
 
 #if gcdPOWEROFF_TIMEOUT
     if (timeout)
@@ -3989,7 +4741,7 @@ gckHARDWARE_SetPowerManagementState(
         )
         {
             /* Release the power mutex. */
-            gcmkONERROR(gckOS_ReleaseMutex(os, Hardware->powerMutex));
+            gcmkONERROR(gckOS_ReleaseRecMutex(os, Hardware->recMutexPower));
 
             /* No need to do anything. */
             gcmkFOOTER_NO();
@@ -4000,6 +4752,7 @@ gckHARDWARE_SetPowerManagementState(
                        "Power Off GPU[%d] at %u [supposed to be at %u]",
                        Hardware->core, currentTime, Hardware->powerOffTime);
     }
+
 #endif
 
     if (flag == 0)
@@ -4012,6 +4765,14 @@ gckHARDWARE_SetPowerManagementState(
         return gcvSTATUS_SKIP;
     }
 
+    if((flag & gcvPOWER_FLAG_CLOCK_OFF))
+    {
+        /*To-do: IF gap of On->off < Polling interval, we may lost some data.*/
+        gcmkONERROR(
+            gckOS_StopTimer(Hardware->os,
+            Hardware->pulseEaterTimer));
+    }
+
 #if MRVL_CONFIG_ENABLE_GPUFREQ
     /* suspend GPUFreq governor. */
     if(flag & gcvPOWER_FLAG_POWER_OFF)
@@ -4020,7 +4781,19 @@ gckHARDWARE_SetPowerManagementState(
                         os,
                         GPUFREQ_GPU_EVENT_POWER_OFF,
                         (gctPOINTER) &Hardware->devObj));
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+        if(Hardware->core == gcvCORE_MAJOR)
+        {
+            gcmkONERROR(gckOS_GPUFreqNotifierCallChain(
+                            os,
+                            GPUFREQ_GPU_EVENT_POWER_OFF,
+                            (gctPOINTER) &Hardware->devShObj));
+        }
+
+#endif
     }
+
 #endif
 
     /* Get time until notified GPUFreq power off. */
@@ -4028,6 +4801,7 @@ gckHARDWARE_SetPowerManagementState(
 
     if (flag & (gcvPOWER_FLAG_INITIALIZE | gcvPOWER_FLAG_CLOCK_ON))
     {
+
         /* Turn on the power. */
 #if MRVL_ENABLE_GC_POWER_CLOCK
         /* gcvPOWER_FLAG_INITIALIZE --> power+clock [on] [off    ->on] [off    ->idle]
@@ -4037,13 +4811,53 @@ gckHARDWARE_SetPowerManagementState(
                                             gcvTRUE,
                                             (flag & gcvPOWER_FLAG_CLOCK_ON) ? gcvFALSE : gcvTRUE));
 #else
-        gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvTRUE,
-				      (flag & gcvPOWER_FLAG_CLOCK_ON) ? gcvFALSE : gcvTRUE));
+        gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvTRUE, gcvTRUE));
+
 #endif
 
         /* Mark clock and power as enabled. */
         Hardware->clockState = gcvTRUE;
         Hardware->powerState = gcvTRUE;
+
+#if MRVL_ENABLE_VIV_POWER_MANAGEMENT
+        for (;;)
+        {
+            /* Check if GPU is present and awake. */
+            status = _IsGPUPresent(Hardware);
+
+            /* Check if the GPU is not responding. */
+            if (status == gcvSTATUS_GPU_NOT_RESPONDING)
+            {
+                /* Turn off the power and clock. */
+                gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvFALSE, gcvFALSE));
+
+                Hardware->clockState = gcvFALSE;
+                Hardware->powerState = gcvFALSE;
+
+                /* Wait a little. */
+                gckOS_Delay(os, 1);
+
+                /* Turn on the power and clock. */
+                gcmkONERROR(gckOS_SetGPUPower(os, Hardware->core, gcvTRUE, gcvTRUE));
+
+                Hardware->clockState = gcvTRUE;
+                Hardware->powerState = gcvTRUE;
+
+                /* We need to initialize the hardware and start the command
+                 * processor. */
+                flag |= gcvPOWER_FLAG_INITIALIZE | gcvPOWER_FLAG_START;
+            }
+            else
+            {
+                /* Test for error. */
+                gcmkONERROR(status);
+
+                /* Break out of loop. */
+                break;
+            }
+        }
+
+#endif
     }
 
     /* Get time until powered on. */
@@ -4076,6 +4890,7 @@ gckHARDWARE_SetPowerManagementState(
                 goto OnError;
             }
         }
+
         else
         {
             /* Acquire the command queue. */
@@ -4136,6 +4951,57 @@ gckHARDWARE_SetPowerManagementState(
         }
     }
 
+    /* Flush Cache before Power Off. */
+    if (flag & gcvPOWER_FLAG_POWER_OFF)
+    {
+        if (Hardware->clockState == gcvFALSE)
+        {
+            /* Turn on the GPU clock. */
+#if MRVL_ENABLE_GC_POWER_CLOCK
+            gcmkONERROR(
+                gckOS_SetGPUPowerOnMRVL(os,
+                                 Hardware,
+                                 gcvTRUE,
+                                 gcvFALSE));
+#else
+            gcmkONERROR(
+                    gckOS_SetGPUPower(os,
+                        Hardware->core,
+                        gcvTRUE,
+                        gcvTRUE));
+
+#endif
+
+            Hardware->clockState = gcvTRUE;
+
+            if (gckHARDWARE_IsFeatureAvailable(Hardware, gcvFEATURE_DYNAMIC_FREQUENCY_SCALING) != gcvTRUE)
+            {
+                /* Write the clock control register. */
+                gcmkONERROR(gckOS_WriteRegisterEx(os,
+                                                  Hardware->core,
+                                                  0x00000,
+                                                  clocks[0]));
+
+                /* Done loading the frequency scaler. */
+                gcmkONERROR(gckOS_WriteRegisterEx(os,
+                                                  Hardware->core,
+                                                  0x00000,
+                                                  ((((gctUINT32) (clocks[0])) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9)))));
+            }
+        }
+
+        gcmkONERROR(gckCOMMAND_Start(command));
+
+        gcmkONERROR(_FlushCache(Hardware, command));
+
+        gckOS_Delay(gcvNULL, 1);
+
+        /* Stop the command parser. */
+        gcmkONERROR(gckCOMMAND_Stop(command, gcvFALSE));
+
+        flag |= gcvPOWER_FLAG_CLOCK_OFF;
+    }
+
     /* Get time until stopped. */
     gcmkPROFILE_QUERY(time, stopTime);
 
@@ -4159,24 +5025,34 @@ gckHARDWARE_SetPowerManagementState(
                                               0x00000,
                                               0x00000900));
 
-	Hardware->clk2D3D_Enable = !( (((((gctUINT32)(clock)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1)))))))|| (((((gctUINT32)(clock)) >> (0 ? 1:1)) &((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))));
-	
             gcmkONERROR(_ResetGPU(Hardware, os, Hardware->core));
         }
 
-        /* Write the clock control register. */
-        gcmkONERROR(gckOS_WriteRegisterEx(os,
-                                          Hardware->core,
-                                          0x00000,
-                                          clock));
+        /* Don't touch clock control if dynamic frequency scaling is available. */
+        if(gcvSTATUS_TRUE != gckHARDWARE_IsFeatureAvailable(Hardware, gcvFEATURE_DYNAMIC_FREQUENCY_SCALING))
+        {
+            /*
+                Since clock gating internal 2D/3D clocks only save little
+                more power on the basis of scaling internal frequency to
+                1/64, 2D_DIS/3D_DIS bits would be kept untouched.
+             */
+            if (State == gcvPOWER_SUSPEND || State == gcvPOWER_OFF)
+            {
+                 clock &= ~3U;
+            }
 
-        /* Done loading the frequency scaler. */
-        gcmkONERROR(gckOS_WriteRegisterEx(os,
-                                          Hardware->core,
-                                          0x00000,
+            /* Write the clock control register. */
+            gcmkONERROR(gckOS_WriteRegisterEx(os,
+                                              Hardware->core,
+                                              0x00000,
+                                              clock));
+
+            /* Done loading the frequency scaler. */
+            gcmkONERROR(gckOS_WriteRegisterEx(os,
+                                              Hardware->core,
+                                              0x00000,
 	((((gctUINT32)(clock)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1))))))) << (0 ? 9:9)))));
-	        /* Update 2D and 3D disable flag. */
-	Hardware->clk2D3D_Enable = !( (((((gctUINT32)(clock)) >> (0 ? 0:0)) &((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1)))))))|| (((((gctUINT32)(clock)) >> (0 ? 1:1)) &((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))));
+	        }
     }
 
     /* Get time until set register. */
@@ -4213,6 +5089,23 @@ gckHARDWARE_SetPowerManagementState(
 
     if (flag & (gcvPOWER_FLAG_POWER_OFF | gcvPOWER_FLAG_CLOCK_OFF))
     {
+
+        if(Hardware->core == gcvCORE_MAJOR)
+        {
+            gctUINT32 outstandingNum;
+
+            if(flag & gcvPOWER_FLAG_CLOCK_OFF)
+            {
+                gckOS_ReadRegisterEx(Hardware->os, gcvCORE_MAJOR, 0x00414, &outstandingNum);
+                outstandingNum = outstandingNum & 0x000000FF;
+                if((Hardware->outstandingLimitation != 0)&&
+                    (outstandingNum != Hardware->outstandingLimitation))
+                {
+                    outstandingNum = Hardware->outstandingLimitation & 0x000000FF;
+                }
+                Hardware->outstandingRequest = outstandingNum;
+            }
+        }
         /* Turn off the GPU power. */
 #if MRVL_ENABLE_GC_POWER_CLOCK
         gcmkONERROR(
@@ -4230,6 +5123,7 @@ gckHARDWARE_SetPowerManagementState(
                                                                 : gcvTRUE,
                                (flag & gcvPOWER_FLAG_POWER_OFF) ? gcvFALSE
                                                                 : gcvTRUE));
+
 #endif
 
         /* Save current hardware power and clock states. */
@@ -4268,6 +5162,14 @@ gckHARDWARE_SetPowerManagementState(
                         gcvTRUE
                         ));
         }
+        if(Hardware->core == gcvCORE_MAJOR)
+        {
+            gctUINT32 data;
+
+            gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os, gcvCORE_MAJOR, 0x00414, &data));
+	data = ((((gctUINT32)(data)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(Hardware->outstandingRequest)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)));
+	            gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, gcvCORE_MAJOR, 0x00414, data));
+        }
     }
 
     /* Get time until started. */
@@ -4281,7 +5183,19 @@ gckHARDWARE_SetPowerManagementState(
                         os,
                         GPUFREQ_GPU_EVENT_POWER_ON,
                         (gctPOINTER) &Hardware->devObj));
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+        if(Hardware->core == gcvCORE_MAJOR)
+        {
+            gcmkONERROR(gckOS_GPUFreqNotifierCallChain(
+                            os,
+                            GPUFREQ_GPU_EVENT_POWER_ON,
+                            (gctPOINTER) &Hardware->devShObj));
+        }
+
+#endif
     }
+
 #endif
 
     /* Get time until notified GPUFreq power on. */
@@ -4297,10 +5211,19 @@ gckHARDWARE_SetPowerManagementState(
 #if gcdENABLE_KERNEL_PROFILING
     pre_st = Hardware->chipPowerState;
     cur_st = State;
+
 #endif
 
     /* Save the new power state. */
     Hardware->chipPowerState = State;
+
+#if gcdDVFS
+    if (State == gcvPOWER_ON && Hardware->kernel->dvfs)
+    {
+        gckDVFS_Start(Hardware->kernel->dvfs);
+    }
+
+#endif
 
 #if gcdPOWEROFF_TIMEOUT
     /* Reset power off time */
@@ -4322,6 +5245,18 @@ gckHARDWARE_SetPowerManagementState(
         /* Cancel running timer when GPU enters ON or OFF. */
         gcmkVERIFY_OK(gckOS_StopTimer(os, Hardware->powerOffTimer));
     }
+
+#endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+    if(flag & gcvPOWER_FLAG_CLOCK_ON)
+    {
+        gcmkONERROR(
+            gckOS_StartTimer(Hardware->os,
+            Hardware->pulseEaterTimer,
+            Hardware->sfPeriod));
+    }
+
 #endif
 
     /* Release the power mutex. */
@@ -4335,6 +5270,7 @@ gckHARDWARE_SetPowerManagementState(
               "  reg: %llu delay:%llu init:%llu off:%llu start:%llu ntfon:%llu = total:%llu",
                freq, pre_st, cur_st, mutexTime, ntfoffTime, onTime, stallTime, acqTime, stopTime,
                regTime, delayTime, initTime, offTime, startTime, ntfonTime, totalTime);
+
 #endif
 
     /* Success. */
@@ -4373,10 +5309,6 @@ OnError:
     /* Return the status. */
     gcmkFOOTER();
     return status;
-#else /* gcdPOWER_MANAGEMENT */
-    /* Do nothing */
-    return gcvSTATUS_OK;
-#endif
 }
 
 /*******************************************************************************
@@ -4414,6 +5346,40 @@ gckHARDWARE_QueryPowerManagementState(
     return gcvSTATUS_OK;
 }
 
+/*******************************************************************************
+**
+**  gckHARDWARE_SetPowerManagement
+**
+**  Configure GPU power management function.
+**  Only used in driver initialization stage.
+**
+**  INPUT:
+**
+**      gckHARDWARE Harwdare
+**          Pointer to an gckHARDWARE object.
+**
+**      gctBOOL PowerManagement
+**          Power Mangement State.
+**
+*/
+gceSTATUS
+gckHARDWARE_SetPowerManagement(
+    IN gckHARDWARE Hardware,
+    IN gctBOOL PowerManagement
+    )
+{
+    gcmkHEADER_ARG("Hardware=0x%x", Hardware);
+
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+
+    Hardware->powerManagement = PowerManagement;
+
+    /* Success. */
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+}
+
 #if gcdENABLE_FSCALE_VAL_ADJUST
 gceSTATUS
 gckHARDWARE_SetFscaleValue(
@@ -4430,7 +5396,7 @@ gckHARDWARE_SetFscaleValue(
     gcmkVERIFY_ARGUMENT(FscaleValue > 0 && FscaleValue <= 64);
 
     gcmkONERROR(
-        gckOS_AcquireMutex(Hardware->os, Hardware->powerMutex, gcvINFINITE));
+        gckOS_AcquireRecMutex(Hardware->os, Hardware->recMutexPower, gcvINFINITE));
     acquired =  gcvTRUE;
 
     Hardware->powerOnFscaleVal = FscaleValue;
@@ -4489,7 +5455,7 @@ gckHARDWARE_SetFscaleValue(
                                   data));
     }
 
-    gcmkVERIFY(gckOS_ReleaseMutex(Hardware->os, Hardware->powerMutex));
+    gcmkVERIFY(gckOS_ReleaseRecMutex(Hardware->os, Hardware->recMutexPower));
 
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
@@ -4497,7 +5463,7 @@ gckHARDWARE_SetFscaleValue(
 OnError:
     if (acquired)
     {
-        gcmkVERIFY(gckOS_ReleaseMutex(Hardware->os, Hardware->powerMutex));
+        gcmkVERIFY(gckOS_ReleaseRecMutex(Hardware->os, Hardware->recMutexPower));
     }
 
     gcmkFOOTER();
@@ -4518,6 +5484,7 @@ gckHARDWARE_GetFscaleValue(
 
     return gcvSTATUS_OK;
 }
+
 
 #endif
 
@@ -4550,6 +5517,7 @@ gckHARDWARE_QueryPowerOffTimeout(
     gcmkFOOTER_ARG("*Timeout=%d", *Timeout);
     return gcvSTATUS_OK;
 }
+
 #endif
 
 gceSTATUS
@@ -4636,6 +5604,18 @@ OnError:
                              GC_DEBUG_SIGNALS_##block##_Address, \
                              &profiler->data))
 
+#define gcmkREAD_DEBUG_REGISTER_N(control, block, index, data) \
+    gcmkONERROR(\
+        gckOS_WriteRegisterEx(Hardware->os, \
+                              Hardware->core, \
+                              GC_DEBUG_CONTROL##control##_Address, \
+	((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? \GC_DEBUG_CONTROL##control_\block) - (0 ? \GC_DEBUG_CONTROL##control_\block) + 1) == 32) ? ~0 : (~(~0 << ((1 ? \GC_DEBUG_CONTROL##control_\block) - (0 ? \GC_DEBUG_CONTROL##control_\block) + 1))))))) << (0 ? \GC_DEBUG_CONTROL##control_\block))) | (((gctUINT32)((gctUINT32)(\index)&((gctUINT32) ((((1 ? \GC_DEBUG_CONTROL##control_\block) - (0 ? \GC_DEBUG_CONTROL##control_\block) + 1) == 32) ? ~0 : (~(~0 << ((1 ? \GC_DEBUG_CONTROL##control_\block) - (0 ? \GC_DEBUG_CONTROL##control_\block) + 1))))))) << (0 ? \GC_DEBUG_CONTROL##control_\block))))); \
+	    gcmkONERROR(\
+        gckOS_ReadRegisterEx(Hardware->os, \
+                             Hardware->core, \
+                             GC_DEBUG_SIGNALS_##block##_Address, \
+                             &data))
+
 #define gcmkRESET_DEBUG_REGISTER(control, block) \
     gcmkONERROR( \
         gckOS_WriteRegisterEx(Hardware->os, \
@@ -4673,6 +5653,7 @@ gckHARDWARE_ProfileEngine2D(
     OPTIONAL gcs2D_PROFILE_PTR Profile
     )
 {
+#if 1 
     gceSTATUS status;
     gcs2D_PROFILE_PTR profiler = Profile;
 
@@ -4696,7 +5677,7 @@ gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00454,&profiler-
 	
         /* Reset counter. */
 	gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));;
 	    }
 
     /* Success. */
@@ -4707,17 +5688,26 @@ OnError:
     /* Return the status. */
     gcmkFOOTER();
     return status;
+#else
+    /* Not supported. */
+    return gcvSTATUS_NOT_SUPPORTED;
+
+#endif
 }
 
 #if VIVANTE_PROFILER
 gceSTATUS
 gckHARDWARE_QueryProfileRegisters(
     IN gckHARDWARE Hardware,
+    IN gctBOOL   Reset,
     OUT gcsPROFILER_COUNTERS * Counters
     )
 {
     gceSTATUS status;
     gcsPROFILER_COUNTERS * profiler = Counters;
+    gctUINT i, clock;
+    gctUINT32 colorKilled, colorDrawn, depthKilled, depthDrawn;
+    gctUINT32 totalRead, totalWrite;
 
     gcmkHEADER_ARG("Hardware=0x%x Counters=0x%x", Hardware, Counters);
 
@@ -4725,16 +5715,6 @@ gckHARDWARE_QueryProfileRegisters(
     gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
 
     /* Read the counters. */
-    gcmkONERROR(
-        gckOS_ReadRegisterEx(Hardware->os,
-                             Hardware->core,
-                             0x00040,
-                             &profiler->gpuTotalRead64BytesPerFrame));
-    gcmkONERROR(
-        gckOS_ReadRegisterEx(Hardware->os,
-                             Hardware->core,
-                             0x00044,
-                             &profiler->gpuTotalWrite64BytesPerFrame));
     gcmkONERROR(
         gckOS_ReadRegisterEx(Hardware->os,
                              Hardware->core,
@@ -4753,28 +5733,75 @@ gckHARDWARE_QueryProfileRegisters(
                              0x0007C,
                              &profiler->gpuIdleCyclesCounter));
 
-    /* Reset counters. */
-    gcmkONERROR(
-        gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x0003C, 1));
-    gcmkONERROR(
-        gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x0003C, 0));
-    gcmkONERROR(
-        gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x00438, 0));
-    gcmkONERROR(
-        gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x00078, 0));
+    /* Read clock control register. */
+    gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                     Hardware->core,
+                                     0x00000,
+                                     &clock));
 
-    /* PE */
-	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00454,&profiler->pe_pixel_count_killed_by_color_pipe));
-		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00454,&profiler->pe_pixel_count_killed_by_depth_pipe));
-		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(2)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00454,&profiler->pe_pixel_count_drawn_by_color_pipe));
-		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(3)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00454,&profiler->pe_pixel_count_drawn_by_depth_pipe));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
+    profiler->gpuTotalRead64BytesPerFrame = 0;
+    profiler->gpuTotalWrite64BytesPerFrame = 0;
+    profiler->pe_pixel_count_killed_by_color_pipe = 0;
+    profiler->pe_pixel_count_killed_by_depth_pipe = 0;
+    profiler->pe_pixel_count_drawn_by_color_pipe = 0;
+    profiler->pe_pixel_count_drawn_by_depth_pipe = 0;
+
+     /* Walk through all avaiable pixel pipes. */
+    for (i = 0; i < Hardware->identity.pixelPipes; ++i)
+    {
+        /* Select proper pipe. */
+        gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                           Hardware->core,
+                                           0x00000,
+	((((gctUINT32)(clock)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:20) - (0 ? 23:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:20) - (0 ? 23:20) + 1))))))) << (0 ? 23:20))) | (((gctUINT32)((gctUINT32)(i)&((gctUINT32) ((((1 ? 23:20) - (0 ? 23:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:20) - (0 ? 23:20) + 1))))))) << (0 ? 23:20)))));
 	
+        /* BW */
+        gcmkONERROR(
+        gckOS_ReadRegisterEx(Hardware->os,
+                             Hardware->core,
+                             0x00040,
+                             &totalRead));
+        gcmkONERROR(
+        gckOS_ReadRegisterEx(Hardware->os,
+                             Hardware->core,
+                             0x00044,
+                             &totalWrite));
+
+        profiler->gpuTotalRead64BytesPerFrame += totalRead;
+        profiler->gpuTotalWrite64BytesPerFrame += totalWrite;
+
+        /* PE */
+        gcmkREAD_DEBUG_REGISTER_N(0, PE, 0, colorKilled);
+        gcmkREAD_DEBUG_REGISTER_N(0, PE, 1, depthKilled);
+        gcmkREAD_DEBUG_REGISTER_N(0, PE, 2, colorDrawn);
+        gcmkREAD_DEBUG_REGISTER_N(0, PE, 3, depthDrawn);
+
+        profiler->pe_pixel_count_killed_by_color_pipe += colorKilled;
+        profiler->pe_pixel_count_killed_by_depth_pipe += depthKilled;
+        profiler->pe_pixel_count_drawn_by_color_pipe += colorDrawn;
+        profiler->pe_pixel_count_drawn_by_depth_pipe += depthDrawn;
+    }
+
+    /* Reset clock control register. */
+    gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                      Hardware->core,
+                                      0x00000,
+                                      clock));
+
+    if(Reset){
+            /* Reset counters. */
+            gcmkONERROR(
+                gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x0003C, 1));
+            gcmkONERROR(
+                gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x0003C, 0));
+            gcmkONERROR(
+                gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x00438, 0));
+            gcmkONERROR(
+                gckOS_WriteRegisterEx(Hardware->os, Hardware->core, 0x00078, 0));
+	gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));;
+	    }
+
     /* SH */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(7)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0045C,&profiler->ps_inst_counter));
@@ -4792,10 +5819,9 @@ gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0045C,&profiler-
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0045C,&profiler->pxl_branch_inst_counter));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(14)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0045C,&profiler->pxl_texld_inst_counter));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
-	
-    /* PA */
+	    if(	Reset){  gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00470,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));;}
+	    /* PA */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(3)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00460,&profiler->pa_input_vtx_counter));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(4)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
@@ -4808,18 +5834,16 @@ gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00460,&profiler-
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00460,&profiler->pa_trivial_rejected_counter));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(8)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00460,&profiler->pa_culled_counter));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
-	
-    /* SE */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));;}
+	    /* SE */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00464,&profiler->se_culled_triangle_count));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00464,&profiler->se_culled_lines_count));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
-	
-    /* RA */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));;}
+	    /* RA */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00448,&profiler->ra_valid_pixel_count));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
@@ -4832,10 +5856,9 @@ gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00448,&profiler-
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00448,&profiler->ra_pipe_cache_miss_counter));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(10)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00448,&profiler->ra_prefetch_cache_miss_counter));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
-	
-    /* TX */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 23:16) - (0 ? 23:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:16) - (0 ? 23:16) + 1))))))) << (0 ? 23:16)))));;}
+	    /* TX */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0044C,&profiler->tx_total_bilinear_requests));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
@@ -4854,30 +5877,27 @@ gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0044C,&profiler-
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0044C,&profiler->tx_cache_hit_texel_count));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(9)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0044C,&profiler->tx_cache_miss_texel_count));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
-	
-    /* MC */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00474,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 31:24) - (0 ? 31:24) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:24) - (0 ? 31:24) + 1))))))) << (0 ? 31:24)))));;}
+	    /* MC */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00468,&profiler->mc_total_read_req_8B_from_pipeline));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(2)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00468,&profiler->mc_total_read_req_8B_from_IP));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(3)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x00468,&profiler->mc_total_write_req_8B_from_pipeline));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
-	
-    /* HI */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 7:0) - (0 ? 7:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 7:0) - (0 ? 7:0) + 1))))))) << (0 ? 7:0)))));;}
+	    /* HI */
 	gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0046C,&profiler->hi_axi_cycles_read_request_stalled));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0046C,&profiler->hi_axi_cycles_write_request_stalled));
 		gcmkONERROR( gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(2)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
 gcmkONERROR( gckOS_ReadRegisterEx(Hardware->os,Hardware->core,0x0046C,&profiler->hi_axi_cycles_write_data_stalled));
-		gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
-gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
-	
-    /* Success. */
+	    if(	Reset){ gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os, Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(15)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
+gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,Hardware->core,0x00478,((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));;}
+	    /* Success. */
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 
@@ -4886,6 +5906,7 @@ OnError:
     gcmkFOOTER();
     return status;
 }
+
 #endif
 
 static gceSTATUS
@@ -4895,6 +5916,7 @@ _ResetGPU(
     IN gceCORE Core
     )
 {
+#if 1 
     gctUINT32 control, idle;
     gceSTATUS status;
     gctBOOL   delayed = gcvFALSE;
@@ -5015,6 +6037,43 @@ _ResetGPU(
             continue;
         }
 
+
+        if(Hardware->dvfs == gcvDVFS_DISABLE)
+        {
+            /* Disable auto pulse eater after soft-reset. */
+            gcmkONERROR(gckOS_WriteRegisterEx(Os,
+                        Core,
+                        0x0010C,
+	((((gctUINT32)(0x01590880)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17))) | (((gctUINT32)((gctUINT32)(1)&((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17)))));
+	        }
+        else
+        {
+            gctUINT32 data;
+            gctUINT32 data1;
+
+            /* We re-enable auto_pulse explictly here, because there may be bug
+                that PulseEaterDebug0/1 register won't update even though value of
+                PulseEaterReg[17:17] is already 0 after soft-reset.*/
+            gcmkONERROR(gckOS_WriteRegisterEx(Os,
+                        Core,
+                        0x0010C,
+	((((gctUINT32)(0x01590880)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17)))));
+	
+	data1 = ((((gctUINT32)(0x01590880)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 17:17) - (0 ? 17:17) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 17:17) - (0 ? 17:17) + 1))))))) << (0 ? 17:17)));
+	            /* Update period*/
+	data = ((((gctUINT32)(data1)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(Hardware->hwPeriod)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)));
+	
+
+            /* Enable shader pulse eater*/
+	data = ((((gctUINT32)(data)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16))) | (((gctUINT32)((gctUINT32)(0)&((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16)));
+	
+            gcmkONERROR(gckOS_WriteRegisterEx(Os,
+                               Core,
+                               0x0010C,
+                               data));
+
+        }
+
         /* GPU is idle. */
         break;
     }
@@ -5026,6 +6085,11 @@ OnError:
 
     /* Return the error. */
     return status;
+#else
+    /* Not supported. */
+    return gcvSTATUS_NOT_SUPPORTED;
+
+#endif
 }
 
 gceSTATUS
@@ -5033,6 +6097,7 @@ gckHARDWARE_Reset(
     IN gckHARDWARE Hardware
     )
 {
+#if 1 
     gceSTATUS status;
     gckCOMMAND command;
     gctBOOL acquired = gcvFALSE;
@@ -5116,6 +6181,11 @@ OnError:
     /* Return the error. */
     gcmkFOOTER();
     return status;
+#else
+    /* Not supported. */
+    return gcvSTATUS_NOT_SUPPORTED;
+
+#endif
 }
 
 gceSTATUS
@@ -5133,7 +6203,7 @@ gckHARDWARE_GetBaseAddress(
     gcmkVERIFY_ARGUMENT(BaseAddress != gcvNULL);
 
     /* Test if we have a new Memory Controller. */
-	if (((((gctUINT32) (Hardware->identity.chipMinorFeatures)) >> (0 ? 22:22) & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1))))))))
+    if (	((((gctUINT32) (Hardware->identity.chipMinorFeatures)) >> (0 ? 22:22) & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1))))))))
 	    {
         /* No base address required. */
         *BaseAddress = 0;
@@ -5170,7 +6240,7 @@ gckHARDWARE_NeedBaseAddress(
     gcmkVERIFY_ARGUMENT(NeedBase != gcvNULL);
 
     /* Make sure this is a load state. */
-	if (((((gctUINT32) (State)) >> (0 ? 31:27) & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1)))))) == (0x01 & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))))
+    if (	((((gctUINT32) (State)) >> (0 ? 31:27) & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1)))))) == (0x01 & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))))
 	    {
 #ifndef VIVANTE_NO_3D
         /* Get the state address. */
@@ -5187,6 +6257,7 @@ gckHARDWARE_NeedBaseAddress(
         }
 #else
         /* 2D addresses don't need a base address. */
+
 #endif
     }
 
@@ -5291,6 +6362,7 @@ gckHARDWARE_Compose(
         Hardware->os, ProcessID, gcvNULL,
         Physical, Logical, Offset + Size
         ));
+
 #endif
 
     /* Start composition. */
@@ -5310,6 +6382,7 @@ OnError:
 #else
     /* Return the status. */
     return gcvSTATUS_NOT_SUPPORTED;
+
 #endif
 }
 
@@ -5344,12 +6417,29 @@ gckHARDWARE_IsFeatureAvailable(
     switch (Feature)
     {
     case gcvFEATURE_END_EVENT:
+#if 1 
 	/*available = ((((gctUINT32) (Hardware->identity.chipMinorFeatures2)) >> (0 ? 9:9) & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 9:9) - (0 ? 9:9) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 9:9) - (0 ? 9:9) + 1)))))));*/
 	        available = gcvFALSE;
+#else
+        available = gcvFALSE;
+
+#endif
         break;
     case gcvFEATURE_MC20:
 	available = ((((gctUINT32) (Hardware->identity.chipMinorFeatures)) >> (0 ? 22:22) & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1)))))));
 	        break;
+    case gcvFEATURE_DYNAMIC_FREQUENCY_SCALING:
+        if(Hardware->dvfs == gcvDVFS_DISABLE)
+        {
+            available = gcvFALSE;
+        }
+        else
+        {
+            /* This feature doesn't apply for 2D cores. */
+	available = ((((gctUINT32) (Hardware->identity.chipMinorFeatures2)) >> (0 ? 14:14) & ((gctUINT32) ((((1 ? 14:14) - (0 ? 14:14) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 14:14) - (0 ? 14:14) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 14:14) - (0 ? 14:14) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 14:14) - (0 ? 14:14) + 1)))))))
+		&&      ((((gctUINT32) (Hardware->identity.chipFeatures)) >> (0 ? 2:2) & ((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1)))))) == (0x1 & ((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1)))))));
+	        }
+        break;
 
     default:
         gcmkFATAL("Invalid feature has been requested.");
@@ -5381,9 +6471,11 @@ gckHARDWARE_DumpMMUException(
     IN gckHARDWARE Hardware
     )
 {
+#if !gcdPOWER_SUSNPEND_WHEN_IDLE && !gcdPOWEROFF_TIMEOUT
     gctUINT32 mmu, mmuStatus, address, i;
 #if gcdDEBUG
     gctUINT32 mtlb, stlb, offset;
+
 #endif
 
     gcmkHEADER_ARG("Hardware=0x%x", Hardware);
@@ -5391,8 +6483,14 @@ gckHARDWARE_DumpMMUException(
     /* Verify the arguments. */
     gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
 
-    gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                   "  *** MMU ERROR ***\n");
+    gcmkPRINT("GPU[%d](ChipModel=0x%x ChipRevision=0x%x):\n",
+              Hardware->core,
+              Hardware->identity.chipModel,
+              Hardware->identity.chipRevision);
+
+    gcmkPRINT("**************************\n");
+    gcmkPRINT("***   MMU ERROR DUMP   ***\n");
+    gcmkPRINT("**************************\n");
 
     gcmkVERIFY_OK(
         gckOS_ReadRegisterEx(Hardware->os,
@@ -5400,9 +6498,7 @@ gckHARDWARE_DumpMMUException(
                              0x00188,
                              &mmuStatus));
 
-    gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                   "  MMU status = 0x%08X\n",
-                   mmuStatus);
+    gcmkPRINT("  MMU status = 0x%08X\n", mmuStatus);
 
     for (i = 0; i < 4; i += 1)
     {
@@ -5417,60 +6513,287 @@ gckHARDWARE_DumpMMUException(
         switch (mmu)
         {
         case 1:
-              gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                            "  MMU%d: slave not present\n",
-                            i);
+              gcmkPRINT("  MMU%d: slave not present\n", i);
               break;
 
         case 2:
-              gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                            "  MMU%d: page not present\n",
-                            i);
+              gcmkPRINT("  MMU%d: page not present\n", i);
               break;
 
         case 3:
-              gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                            "  MMU%d: write violation\n",
-                            i);
+              gcmkPRINT("  MMU%d: write violation\n", i);
               break;
 
         default:
-              gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                            "  MMU%d: unknown state\n",
-                            i);
+              gcmkPRINT("  MMU%d: unknown state\n", i);
         }
 
         gcmkVERIFY_OK(
             gckOS_ReadRegisterEx(Hardware->os,
                                  Hardware->core,
-                                 0x00190 + i,
+                                 0x00190 + i * 4,
                                  &address));
 
-#if gcdDEBUG
         mtlb   = (address & gcdMMU_MTLB_MASK) >> gcdMMU_MTLB_SHIFT;
         stlb   = (address & gcdMMU_STLB_4K_MASK) >> gcdMMU_STLB_4K_SHIFT;
         offset =  address & gcdMMU_OFFSET_4K_MASK;
-#endif
 
-        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                     "  MMU%d: exception address = 0x%08X\n",
-                     i, address);
+        gcmkPRINT("  MMU%d: exception address = 0x%08X\n", i, address);
 
-        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                     "    MTLB entry = %d\n",
-                     mtlb);
+        gcmkPRINT("    MTLB entry = %d\n", mtlb);
 
-        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                     "    STLB entry = %d\n",
-                     stlb);
+        gcmkPRINT("    STLB entry = %d\n", stlb);
 
-        gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_HARDWARE,
-                     "    Offset = 0x%08X (%d)\n",
-                     offset, offset);
+        gcmkPRINT("    Offset = 0x%08X (%d)\n", offset, offset);
+
+        gckMMU_DumpPageTableEntry(Hardware->kernel->mmu, address);
+
     }
 
     gcmkFOOTER_NO();
+#else
+    /* If clock could be off automatically, we can't read mmu debug
+    ** register here; build driver with gcdPOWER_SUSPEND_WHEN_IDLE = 0
+    ** and gcdPOWEROFF_TIMEOUT = 0 to make it safe to read mmu register. */
+    gcmkPRINT("[galcore] %s(%d): MMU Exception!", __FUNCTION__, __LINE__);
+
+#endif
+
     return gcvSTATUS_OK;
+}
+
+/*******************************************************************************
+**
+**  gckHARDWARE_DumpGPUState
+**
+**  Dump the GPU debug registers.
+**
+**  INPUT:
+**
+**      gckHARDWARE Harwdare
+**          Pointer to an gckHARDWARE object.
+**
+**  OUTPUT:
+**
+**      Nothing.
+*/
+gceSTATUS
+gckHARDWARE_DumpGPUState(
+    IN gckHARDWARE Hardware
+    )
+{
+    static gctCONST_STRING _cmdState[] =
+    {
+        "PAR_IDLE_ST", "PAR_DEC_ST", "PAR_ADR0_ST", "PAR_LOAD0_ST",
+        "PAR_ADR1_ST", "PAR_LOAD1_ST", "PAR_3DADR_ST", "PAR_3DCMD_ST",
+        "PAR_3DCNTL_ST", "PAR_3DIDXCNTL_ST", "PAR_INITREQDMA_ST",
+        "PAR_DRAWIDX_ST", "PAR_DRAW_ST", "PAR_2DRECT0_ST", "PAR_2DRECT1_ST",
+        "PAR_2DDATA0_ST", "PAR_2DDATA1_ST", "PAR_WAITFIFO_ST", "PAR_WAIT_ST",
+        "PAR_LINK_ST", "PAR_END_ST", "PAR_STALL_ST"
+    };
+
+    static gctCONST_STRING _cmdDmaState[] =
+    {
+        "CMD_IDLE_ST", "CMD_START_ST", "CMD_REQ_ST", "CMD_END_ST"
+    };
+
+    static gctCONST_STRING _cmdFetState[] =
+    {
+        "FET_IDLE_ST", "FET_RAMVALID_ST", "FET_VALID_ST"
+    };
+
+    static gctCONST_STRING _reqDmaState[] =
+    {
+        "REQ_IDLE_ST", "REQ_WAITIDX_ST", "REQ_CAL_ST"
+    };
+
+    static gctCONST_STRING _calState[] =
+    {
+        "CAL_IDLE_ST", "CAL_LDADR_ST", "CAL_IDXCALC_ST"
+    };
+
+    static gctCONST_STRING _veReqState[] =
+    {
+        "VER_IDLE_ST", "VER_CKCACHE_ST", "VER_MISS_ST"
+    };
+
+    static gcsiDEBUG_REGISTERS _dbgRegs[] =
+    {
+        { "RA", 0x474, 16, 0x448, 16, 0x12344321 },
+        { "TX", 0x474, 24, 0x44C, 16, 0x12211221 },
+        { "FE", 0x470, 0, 0x450, 16, 0xBABEF00D },
+        { "PE", 0x470, 16, 0x454, 16, 0xBABEF00D },
+        { "DE", 0x470, 8, 0x458, 16, 0xBABEF00D },
+        { "SH", 0x470, 24, 0x45C, 16, 0xDEADBEEF },
+        { "PA", 0x474, 0, 0x460, 16, 0x0000AAAA },
+        { "SE", 0x474, 8, 0x464, 16, 0x5E5E5E5E },
+        { "MC", 0x478, 0, 0x468, 16, 0x12345678 },
+        { "HI", 0x478, 8, 0x46C, 16, 0xAAAAAAAA }
+    };
+
+    static gctUINT32 _otherRegs[] =
+    {
+        0x040, 0x044, 0x04C, 0x050, 0x054, 0x058, 0x05C, 0x060,
+        0x43c, 0x440, 0x444, 0x414,
+    };
+
+    gceSTATUS status;
+    gckKERNEL kernel;
+    gctUINT32 idle, axi;
+    gctUINT32 dmaAddress1, dmaAddress2;
+    gctUINT32 dmaState1, dmaState2;
+    gctUINT32 dmaLow, dmaHigh;
+    gctUINT32 cmdState, cmdDmaState, cmdFetState;
+    gctUINT32 dmaReqState, calState, veReqState;
+    gctUINT i;
+    gctUINT pipe, pixelPipes;
+    gctUINT32 control, oldControl;
+    gckOS os = Hardware->os;
+    gceCORE core = Hardware->core;
+
+    gcmkHEADER_ARG("Hardware=0x%X", Hardware);
+
+    kernel = Hardware->kernel;
+
+    gcmkPRINT_N(12, "GPU[%d](ChipModel=0x%x ChipRevision=0x%x):\n",
+                core,
+                Hardware->identity.chipModel,
+                Hardware->identity.chipRevision);
+
+    pixelPipes = Hardware->identity.pixelPipes
+               ? Hardware->identity.pixelPipes
+               : 1;
+
+    /* Reset register values. */
+    idle        = axi         =
+    dmaState1   = dmaState2   =
+    dmaAddress1 = dmaAddress2 =
+    dmaLow      = dmaHigh     = 0;
+
+    /* Verify whether DMA is running. */
+    gcmkONERROR(_VerifyDMA(
+        os, core, &dmaAddress1, &dmaAddress2, &dmaState1, &dmaState2
+        ));
+
+    cmdState    =  dmaState2        & 0x1F;
+    cmdDmaState = (dmaState2 >>  8) & 0x03;
+    cmdFetState = (dmaState2 >> 10) & 0x03;
+    dmaReqState = (dmaState2 >> 12) & 0x03;
+    calState    = (dmaState2 >> 14) & 0x03;
+    veReqState  = (dmaState2 >> 16) & 0x03;
+
+    gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x004, &idle));
+    gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x00C, &axi));
+    gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x668, &dmaLow));
+    gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x66C, &dmaHigh));
+
+    gcmkPRINT_N(0, "**************************\n");
+    gcmkPRINT_N(0, "***   GPU STATE DUMP   ***\n");
+    gcmkPRINT_N(0, "**************************\n");
+
+    gcmkPRINT_N(4, "  axi      = 0x%08X\n", axi);
+
+    gcmkPRINT_N(4, "  idle     = 0x%08X\n", idle);
+    if ((idle & 0x00000001) == 0) gcmkPRINT_N(0, "    FE not idle\n");
+    if ((idle & 0x00000002) == 0) gcmkPRINT_N(0, "    DE not idle\n");
+    if ((idle & 0x00000004) == 0) gcmkPRINT_N(0, "    PE not idle\n");
+    if ((idle & 0x00000008) == 0) gcmkPRINT_N(0, "    SH not idle\n");
+    if ((idle & 0x00000010) == 0) gcmkPRINT_N(0, "    PA not idle\n");
+    if ((idle & 0x00000020) == 0) gcmkPRINT_N(0, "    SE not idle\n");
+    if ((idle & 0x00000040) == 0) gcmkPRINT_N(0, "    RA not idle\n");
+    if ((idle & 0x00000080) == 0) gcmkPRINT_N(0, "    TX not idle\n");
+    if ((idle & 0x00000100) == 0) gcmkPRINT_N(0, "    VG not idle\n");
+    if ((idle & 0x00000200) == 0) gcmkPRINT_N(0, "    IM not idle\n");
+    if ((idle & 0x00000400) == 0) gcmkPRINT_N(0, "    FP not idle\n");
+    if ((idle & 0x00000800) == 0) gcmkPRINT_N(0, "    TS not idle\n");
+    if ((idle & 0x80000000) != 0) gcmkPRINT_N(0, "    AXI low power mode\n");
+
+    if (
+        (dmaAddress1 == dmaAddress2)
+     && (dmaState1 == dmaState2)
+    )
+    {
+        gcmkPRINT_N(0, "  DMA appears to be stuck at this address:\n");
+        gcmkPRINT_N(4, "    0x%08X\n", dmaAddress1);
+    }
+    else
+    {
+        if (dmaAddress1 == dmaAddress2)
+        {
+            gcmkPRINT_N(0, "  DMA address is constant, but state is changing:\n");
+            gcmkPRINT_N(4, "    0x%08X\n", dmaState1);
+            gcmkPRINT_N(4, "    0x%08X\n", dmaState2);
+        }
+        else
+        {
+            gcmkPRINT_N(0, "  DMA is running; known addresses are:\n");
+            gcmkPRINT_N(4, "    0x%08X\n", dmaAddress1);
+            gcmkPRINT_N(4, "    0x%08X\n", dmaAddress2);
+        }
+    }
+    gcmkPRINT_N(4, "  dmaLow   = 0x%08X\n", dmaLow);
+    gcmkPRINT_N(4, "  dmaHigh  = 0x%08X\n", dmaHigh);
+    gcmkPRINT_N(4, "  dmaState = 0x%08X\n", dmaState2);
+    gcmkPRINT_N(8, "    command state       = %d (%s)\n", cmdState, _cmdState   [cmdState]);
+    gcmkPRINT_N(8, "    command DMA state   = %d (%s)\n", cmdDmaState, _cmdDmaState[cmdDmaState]);
+    gcmkPRINT_N(8, "    command fetch state = %d (%s)\n", cmdFetState, _cmdFetState[cmdFetState]);
+    gcmkPRINT_N(8, "    DMA request state   = %d (%s)\n", dmaReqState, _reqDmaState[dmaReqState]);
+    gcmkPRINT_N(8, "    cal state           = %d (%s)\n", calState, _calState   [calState]);
+    gcmkPRINT_N(8, "    VE request state    = %d (%s)\n", veReqState, _veReqState [veReqState]);
+
+    /* Record control. */
+    gckOS_ReadRegisterEx(os, core, 0x0, &oldControl);
+
+    for (pipe = 0; pipe < pixelPipes; pipe++)
+    {
+        gcmkPRINT_N(4, "  Debug registers of pipe[%d]:\n", pipe);
+
+        /* Switch pipe. */
+        gckOS_ReadRegisterEx(os, core, 0x0, &control);
+        control &= ~(0xF << 20);
+        control |= (pipe << 20);
+        gckOS_WriteRegisterEx(os, core, 0x0, control);
+
+        for (i = 0; i < gcmCOUNTOF(_dbgRegs); i += 1)
+        {
+            gcmkONERROR(_DumpDebugRegisters(os, core, &_dbgRegs[i]));
+        }
+
+        gcmkPRINT_N(0, "    Other Registers:\n");
+        for (i = 0; i < gcmCOUNTOF(_otherRegs); i += 1)
+        {
+            gctUINT32 read;
+            gcmkONERROR(gckOS_ReadRegisterEx(os, core, _otherRegs[i], &read));
+            gcmkPRINT_N(12, "      [0x%04X] 0x%08X\n", _otherRegs[i], read);
+        }
+    }
+
+    if (kernel->hardware->identity.chipFeatures & (1 << 4))
+    {
+        gctUINT32 read0, read1, write;
+
+        read0 = read1 = write = 0;
+
+        gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x43C, &read0));
+        gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x440, &read1));
+        gcmkONERROR(gckOS_ReadRegisterEx(os, core, 0x444, &write));
+
+        gcmkPRINT_N(4, "  read0    = 0x%08X\n", read0);
+        gcmkPRINT_N(4, "  read1    = 0x%08X\n", read1);
+        gcmkPRINT_N(4, "  write    = 0x%08X\n", write);
+    }
+
+    /* Restore control. */
+    gckOS_WriteRegisterEx(os, core, 0x0, oldControl);
+
+    /* dump stack. */
+    gckOS_DumpCallStack(os);
+
+OnError:
+
+    /* Return the error. */
+    gcmkFOOTER();
+    return status;
 }
 
 
@@ -5532,6 +6855,7 @@ gckHARDWARE_GetFrameInfo(
     gcsHAL_FRAME_INFO info;
 #if gcdFRAME_DB_RESET
     gctUINT reset;
+
 #endif
 
     gcmkHEADER_ARG("Hardware=0x%x", Hardware);
@@ -5583,6 +6907,7 @@ gckHARDWARE_GetFrameInfo(
         24,
         15,
         &reset));
+
 #endif
 
     /* Read PA counters and reset them. */
@@ -5636,6 +6961,7 @@ gckHARDWARE_GetFrameInfo(
         0,
         15,
         &reset));
+
 #endif
 
     /* Read RA counters and reset them. */
@@ -5682,6 +7008,7 @@ gckHARDWARE_GetFrameInfo(
         16,
         15,
         &reset));
+
 #endif
 
     /* Read TX counters and reset them. */
@@ -5728,6 +7055,7 @@ gckHARDWARE_GetFrameInfo(
         24,
         15,
         &reset));
+
 #endif
 
     /* Read clock control register. */
@@ -5853,6 +7181,7 @@ gckHARDWARE_GetFrameInfo(
         16,
         15,
         &reset));
+
 #endif
 
     /* Copy to user. */
@@ -5870,4 +7199,315 @@ OnError:
     gcmkFOOTER();
     return status;
 }
+
 #endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+gceSTATUS
+gckHARDWARE_QueryPulseEaterIdleProfile(
+    IN gckHARDWARE Hardware,
+    IN gctUINT32   Time,
+    IN gctUINT32_PTR  TimeGap,
+    IN gcePulseEaterDomain Domain)
+{
+    gckPulseEaterDB db;
+    gctUINT32 currentTick, timeGap, lastIndex;
+    gceSTATUS status = gcvSTATUS_OK;
+
+    gcmkHEADER_ARG("Hardware=0x%x TimeGap=0x%x", Hardware, TimeGap);
+
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+    gcmkVERIFY_ARGUMENT(TimeGap != gcvNULL);
+
+    currentTick = Time;
+    timeGap     = *TimeGap;
+    db          = Hardware->pulseEaterDB[Domain];
+    lastIndex   = db->lastIndex;
+
+    /*Case A
+        |-------------|---------------|
+        |---------lastRecord---------currTick
+                                         |-timeGap--|*/
+    if((gctINT)(currentTick - db->timeStamp) >= (gctINT)timeGap)
+    {
+        status = gcvSTATUS_OK;
+    }
+    /* Case B
+        |-------------|---------------|
+        |---------lastRecord--------currTick
+                 |---------timeGap--------|*/
+
+    /* Case C
+                                              currTick
+        |--------------------------|-|
+                                                   lastRecord
+     ...|----------- timeGap   --------|*/
+    else if(((gctINT)(currentTick -db->timeStamp) >= 0) || /*Case B*/
+            ((gctINT)(currentTick -db->timeStamp) < 0 || currentTick == 0)) /*Case C*/
+    {
+        status = _GetPulseEaterIdleTime(currentTick, timeGap, db, Hardware->core);
+    }
+
+    return status;
+}
+
+gceSTATUS
+gckHARDWARE_ModifyPeriod(
+    IN gckHARDWARE Hardware,
+    IN gctUINT32 Freq
+    )
+{
+    gctINT32 swPeriod = 0, hwPeriod = 0, i = 0;
+    gctUINT32 data;
+    pulseEaterFTL freq_table = gcvNULL;
+
+    if(Hardware->core == gcvCORE_MAJOR)
+    {
+        freq_table = majorCoreFreq_table;
+    }
+    else
+    {
+        freq_table = TwoDCoreFreq_table;
+    }
+
+    while(gcvTRUE)
+    {
+        if(freq_table[i].frequency != ~0)
+        {
+            if(Freq == freq_table[i].frequency)
+            {
+                hwPeriod = freq_table[i].hwPeriod;
+                swPeriod = freq_table[i].swPeriod;
+                break;
+            }
+            i++;
+        }
+        else
+        {
+            return gcvSTATUS_INVALID_DATA;
+        }
+    }
+
+    Hardware->hwPeriod  = hwPeriod;
+    Hardware->sfPeriod  = swPeriod;
+    Hardware->freq      = Freq;
+
+    //gcmkPRINT("[Liang]: shifBits %d, newPeriod: %d, sfPeriod: %d, tmp: %d", shiftBits, newPeriod, Hardware->sfPeriod, defaultPeriod / (gctUINT32)newPeriod);
+
+    gcmkVERIFY_OK(gckOS_ReadRegisterEx(
+                    Hardware->os,
+                    Hardware->core,
+                    0x0010C,
+                    &data));
+
+	data = ((((gctUINT32)(data)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32)((gctUINT32)(Hardware->hwPeriod)&((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)));
+	
+    gcmkVERIFY_OK(gckOS_WriteRegisterEx(
+                    Hardware->os,
+                    Hardware->core,
+                    0x0010C,
+                    data));
+
+    return gcvSTATUS_OK;
+}
+
+#endif
+
+#if gcdDVFS
+#define READ_FROM_EATER1 0
+
+gceSTATUS
+gckHARDWARE_QueryLoad(
+    IN gckHARDWARE Hardware,
+    OUT gctUINT32 * Load
+    )
+{
+    gctUINT32 debug1;
+    gceSTATUS status;
+    gcmkHEADER_ARG("Hardware=0x%X", Hardware);
+
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+    gcmkVERIFY_ARGUMENT(Load != gcvNULL);
+
+    gckOS_AcquireMutex(Hardware->os, Hardware->powerMutex, gcvINFINITE);
+
+    if (Hardware->chipPowerState == gcvPOWER_ON)
+    {
+        gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                         Hardware->core,
+                                         0x00110,
+                                         Load));
+#if READ_FROM_EATER1
+        gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                         Hardware->core,
+                                         0x00134,
+                                         Load));
+
+#endif
+
+        gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                         Hardware->core,
+                                         0x00114,
+                                         &debug1));
+
+        /* Patch result of 0x110 with result of 0x114. */
+        if ((debug1 & 0xFF) == 1)
+        {
+            *Load &= ~0xFF;
+            *Load |= 1;
+        }
+
+        if (((debug1 & 0xFF00) >> 8) == 1)
+        {
+            *Load &= ~(0xFF << 8);
+            *Load |= 1 << 8;
+        }
+
+        if (((debug1 & 0xFF0000) >> 16) == 1)
+        {
+            *Load &= ~(0xFF << 16);
+            *Load |= 1 << 16;
+        }
+
+        if (((debug1 & 0xFF000000) >> 24) == 1)
+        {
+            *Load &= ~(0xFF << 24);
+            *Load |= 1 << 24;
+        }
+    }
+    else
+    {
+        status = gcvSTATUS_INVALID_REQUEST;
+    }
+
+OnError:
+
+    gckOS_ReleaseMutex(Hardware->os, Hardware->powerMutex);
+
+    gcmkFOOTER();
+    return status;
+}
+
+gceSTATUS
+gckHARDWARE_SetDVFSPeroid(
+    IN gckHARDWARE Hardware,
+    OUT gctUINT32 Frequency
+    )
+{
+    gceSTATUS status;
+    gctUINT32 period;
+    gctUINT32 eater;
+
+#if READ_FROM_EATER1
+    gctUINT32 period1;
+    gctUINT32 eater1;
+
+#endif
+
+    gcmkHEADER_ARG("Hardware=0x%X Frequency=%d", Hardware, Frequency);
+
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+
+    period = 0;
+
+    while((64 << period) < (gcdDVFS_ANAYLSE_WINDOW * Frequency * 1000) )
+    {
+        period++;
+    }
+
+#if READ_FROM_EATER1
+    /*
+    *  Peroid = F * 1000 * 1000 / (60 * 16 * 1024);
+    */
+    period1 = Frequency * 6250 / 6114;
+
+#endif
+
+    gckOS_AcquireMutex(Hardware->os, Hardware->powerMutex, gcvINFINITE);
+
+    if (Hardware->chipPowerState == gcvPOWER_ON)
+    {
+        /* Get current configure. */
+        gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                         Hardware->core,
+                                         0x0010C,
+                                         &eater));
+
+        /* Change peroid. */
+        gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                          Hardware->core,
+                                          0x0010C,
+                                          ((((gctUINT32) (eater)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8))) | (((gctUINT32) ((gctUINT32) (period) & ((gctUINT32) ((((1 ? 15:8) - (0 ? 15:8) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 15:8) - (0 ? 15:8) + 1))))))) << (0 ? 15:8)))));
+
+#if READ_FROM_EATER1
+        /* Config eater1. */
+        gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                         Hardware->core,
+                                         0x00130,
+                                         &eater1));
+
+        gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                          Hardware->core,
+                                          0x00130,
+                                          ((((gctUINT32) (eater1)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 31:16) - (0 ? 31:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:16) - (0 ? 31:16) + 1))))))) << (0 ? 31:16))) | (((gctUINT32) ((gctUINT32) (period1) & ((gctUINT32) ((((1 ? 31:16) - (0 ? 31:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:16) - (0 ? 31:16) + 1))))))) << (0 ? 31:16)))));
+
+#endif
+    }
+    else
+    {
+        status = gcvSTATUS_INVALID_REQUEST;
+    }
+
+OnError:
+    gckOS_ReleaseMutex(Hardware->os, Hardware->powerMutex);
+
+    gcmkFOOTER();
+    return status;
+}
+
+gceSTATUS
+gckHARDWARE_InitDVFS(
+    IN gckHARDWARE Hardware
+    )
+{
+    gceSTATUS status;
+    gctUINT32 data;
+
+    gcmkHEADER_ARG("Hardware=0x%X", Hardware);
+
+    gcmkVERIFY_OBJECT(Hardware, gcvOBJ_HARDWARE);
+
+    gcmkONERROR(gckOS_ReadRegisterEx(Hardware->os,
+                                     Hardware->core,
+                                     0x0010C,
+                                     &data));
+
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 16:16) - (0 ? 16:16) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 16:16) - (0 ? 16:16) + 1))))))) << (0 ? 16:16)));
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 18:18) - (0 ? 18:18) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 18:18) - (0 ? 18:18) + 1))))))) << (0 ? 18:18))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 18:18) - (0 ? 18:18) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 18:18) - (0 ? 18:18) + 1))))))) << (0 ? 18:18)));
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 19:19) - (0 ? 19:19) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 19:19) - (0 ? 19:19) + 1))))))) << (0 ? 19:19))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 19:19) - (0 ? 19:19) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 19:19) - (0 ? 19:19) + 1))))))) << (0 ? 19:19)));
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 20:20) - (0 ? 20:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 20:20) - (0 ? 20:20) + 1))))))) << (0 ? 20:20))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 20:20) - (0 ? 20:20) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 20:20) - (0 ? 20:20) + 1))))))) << (0 ? 20:20)));
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1))))))) << (0 ? 23:23))) | (((gctUINT32) ((gctUINT32) (1) & ((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1))))))) << (0 ? 23:23)));
+    data = ((((gctUINT32) (data)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1))))))) << (0 ? 22:22))) | (((gctUINT32) ((gctUINT32) (0) & ((gctUINT32) ((((1 ? 22:22) - (0 ? 22:22) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 22:22) - (0 ? 22:22) + 1))))))) << (0 ? 22:22)));
+
+    gcmkTRACE_ZONE(gcvLEVEL_INFO, gcvZONE_HARDWARE,
+                   "DVFS Configure=0x%X",
+                   data);
+
+    gcmkONERROR(gckOS_WriteRegisterEx(Hardware->os,
+                                      Hardware->core,
+                                      0x0010C,
+                                      data));
+
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+
+OnError:
+    gcmkFOOTER();
+    return status;
+}
+
+#endif
+
+
+

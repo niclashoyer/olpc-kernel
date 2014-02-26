@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -13,22 +24,30 @@
 
 #ifndef __gc_hal_options_h_
 #define __gc_hal_options_h_
+
+/* pmem or ion definition. */
+#define gcdMEM_TYPE_NONE                        0x0
+#define gcdMEM_TYPE_PMEM                        0x1
+#define gcdMEM_TYPE_ION                         0x2
+
+#if (defined ANDROID || defined X11) && !defined(__QNXNTO__)
 #include <linux/version.h>
-/* macro to define wmmx support */
-
-/* Use pmem flag */
-#if defined(ANDROID) && !defined(__QNXNTO__)
-#define MRVL_VIDEO_MEMORY_USE_PMEM              1
-#define MRVL_PMEM_MINOR_FLAG                    1
-
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,4,0))
-#define MRVL_VIDEO_MEMORY_USE_ION               1
-#endif
-
+#   if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,4,0))
+#       define MRVL_VIDEO_MEMORY_USE_TYPE       gcdMEM_TYPE_ION
+#   else
+#       define MRVL_VIDEO_MEMORY_USE_TYPE       gcdMEM_TYPE_PMEM
+#       define MRVL_PMEM_MINOR_FLAG             1
+#   endif
+#   if (LINUX_VERSION_CODE >= KERNEL_VERSION(3,4,39))
+#       define gcdMEM_TYPE_IONAF_3_4_39      1
+#   else
+#       define gcdMEM_TYPE_IONAF_3_4_39      0
+#   endif
 #else
-#define MRVL_VIDEO_MEMORY_USE_PMEM              0
+#define MRVL_VIDEO_MEMORY_USE_TYPE              gcdMEM_TYPE_NONE
 #endif
 
+/* macro to define wmmx support */
 #ifdef SUPPORT_WMMX
 #define MRVL_SUPPORT_WMMX                   1
 #else
@@ -61,13 +80,16 @@
 #endif
 
 /*
-    NO_USER_DIRECT_ACCESS_FROM_KERNEL
+    OPTION_ENABLE_GPUTEX
 
-        This define enables the Linux kernel behavior accessing user memory.
+        This define enables gpu tex.
 */
-#ifndef NO_USER_DIRECT_ACCESS_FROM_KERNEL
-#   define NO_USER_DIRECT_ACCESS_FROM_KERNEL    0
+#ifdef CONFIG_ENABLE_GPUTEX
+#define MRVL_ENABLE_GPUTEX                 1
+#else
+#define MRVL_ENABLE_GPUTEX                 0
 #endif
+
 
 /*
     VIVANTE_PROFILER
@@ -76,6 +98,10 @@
 */
 #ifndef VIVANTE_PROFILER
 #   define VIVANTE_PROFILER                     0
+#endif
+
+#ifndef VIVANTE_PROFILER_PERDRAW
+#   define  VIVANTE_PROFILER_PERDRAW    0
 #endif
 
 /*
@@ -110,7 +136,7 @@
         counter profiling depends on this.
 */
 #ifndef PROFILE_HAL_COUNTERS
-#   define PROFILE_HAL_COUNTERS                 0
+#   define PROFILE_HAL_COUNTERS                 1
 #endif
 
 /*
@@ -119,7 +145,7 @@
         This define enables HW counter profiling support.
 */
 #ifndef PROFILE_HW_COUNTERS
-#   define PROFILE_HW_COUNTERS                  0
+#   define PROFILE_HW_COUNTERS                  1
 #endif
 
 /*
@@ -128,7 +154,7 @@
         This define enables SHADER counter profiling support.
 */
 #ifndef PROFILE_SHADER_COUNTERS
-#   define PROFILE_SHADER_COUNTERS              0
+#   define PROFILE_SHADER_COUNTERS              1
 #endif
 
 /*
@@ -137,6 +163,30 @@
         The version of the command buffer and task manager.
 */
 #define COMMAND_PROCESSOR_VERSION               1
+
+/*
+    gcdDUMP_KEY
+
+        Set this to a string that appears in 'cat /proc/<pid>/cmdline'. E.g. 'camera'.
+        HAL will create dumps for the processes matching this key.
+*/
+#ifndef gcdDUMP_KEY
+#   define gcdDUMP_KEY                          "process"
+#endif
+
+/*
+    gcdDUMP_PATH
+
+        The dump file location. Some processes cannot write to the sdcard.
+        Try apps' data dir, e.g. /data/data/com.android.launcher
+*/
+#ifndef gcdDUMP_PATH
+#if defined(ANDROID)
+#   define gcdDUMP_PATH                         "/mnt/sdcard/"
+#else
+#   define gcdDUMP_PATH                         "./"
+#endif
+#endif
 
 /*
     gcdDUMP
@@ -278,13 +328,27 @@
 #endif
 
 /*
+    gcdMIRROR_PAGETABLE
+
+        Enable it when GPUs with old MMU and new MMU exist at same SoC. It makes
+        each GPU use same virtual address to access same physical memory.
+*/
+#ifndef gcdMIRROR_PAGETABLE
+#   define gcdMIRROR_PAGETABLE                  0
+#endif
+
+/*
     gcdMMU_SIZE
 
         Size of the MMU page table in bytes.  Each 4 bytes can hold 4kB worth of
         virtual data.
 */
 #ifndef gcdMMU_SIZE
-#   define gcdMMU_SIZE                          (128 << 10)
+#if gcdMIRROR_PAGETABLE
+#   define gcdMMU_SIZE                          0x200000
+#else
+#   define gcdMMU_SIZE                          (1024 << 10)
+#endif
 #endif
 
 /*
@@ -355,16 +419,7 @@
         too big.
 */
 #ifndef gcdHEAP_SIZE
-#   define gcdHEAP_SIZE                         (128 << 10)
-#endif
-
-/*
-    gcdPOWER_MANAGEMENT
-
-        This define enables the power management code.
-*/
-#ifndef gcdPOWER_MANAGEMENT
-#   define gcdPOWER_MANAGEMENT                  1
+#   define gcdHEAP_SIZE                         (64 << 10)
 #endif
 
 /*
@@ -374,7 +429,7 @@
         otherwise GPU will enter gcvPOWER_IDLE.
 */
 #ifndef gcdPOWER_SUSNPEND_WHEN_IDLE
-#   define gcdPOWER_SUSNPEND_WHEN_IDLE          0
+#   define gcdPOWER_SUSNPEND_WHEN_IDLE          1
 #endif
 
 /*
@@ -399,7 +454,7 @@
 #   if gcdFPGA_BUILD
 #       define gcdGPU_TIMEOUT                   0
 #   else
-#       define gcdGPU_TIMEOUT                   (2000 * 5)
+#       define gcdGPU_TIMEOUT                   20000
 #   endif
 #endif
 
@@ -446,7 +501,7 @@
         This define enables no-context 2D command buffer.
 */
 #ifndef gcdCMD_NO_2D_CONTEXT
-#   define gcdCMD_NO_2D_CONTEXT                 0
+#   define gcdCMD_NO_2D_CONTEXT                 1
 #endif
 
 /*
@@ -645,18 +700,6 @@
 #endif
 
 /*
-    gcdPOWEROFF_TIMEOUT
-
-        When non-zero, GPU will power off automatically from
-        idle state, and gcdPOWEROFF_TIMEOUT is also the default
-        timeout in milliseconds.
- */
-
-#ifndef gcdPOWEROFF_TIMEOUT
-#   define gcdPOWEROFF_TIMEOUT                  2000
-#endif
-
-/*
     gcdUSE_VIDMEM_PER_PID
 */
 #ifndef gcdUSE_VIDMEM_PER_PID
@@ -768,7 +811,15 @@
 #   define gcdENABLE_OUTER_CACHE_PATCH          1
 #endif
 
-#define  gcdANDROID_UNALIGNED_LINEAR_COMPOSITION_ADJUST    1
+#if defined(ANDROID)
+    #define  gcdANDROID_UNALIGNED_LINEAR_COMPOSITION_ADJUST    1
+#else
+    #define  gcdANDROID_UNALIGNED_LINEAR_COMPOSITION_ADJUST    0
+#endif
+
+#ifndef gcdENABLE_PE_DITHER_FIX
+#   define gcdENABLE_PE_DITHER_FIX              1
+#endif
 
 #ifndef gcdSHARED_PAGETABLE
 #   define gcdSHARED_PAGETABLE                  1
@@ -801,6 +852,25 @@
 #   define gcdCONTIGUOUS_SIZE_LIMIT             0
 #endif
 
+#ifndef gcdDISALBE_EARLY_EARLY_Z
+#   define gcdDISALBE_EARLY_EARLY_Z             1
+#endif
+
+#ifndef gcdSHADER_SRC_BY_MACHINECODE
+#   define gcdSHADER_SRC_BY_MACHINECODE         1
+#endif
+
+/*
+    gcdLINK_QUEUE_SIZE
+
+        When non-zero, driver maintains a queue to record information of
+        latest lined context buffer and command buffer. Data in this queue
+        is be used to debug.
+*/
+#ifndef gcdLINK_QUEUE_SIZE
+#   define gcdLINK_QUEUE_SIZE                  0
+#endif
+
 /*  gcdALPHA_KILL_IN_SHADER
  *
  *  Enable alpha kill inside the shader. This will be set automatically by the
@@ -814,6 +884,25 @@
 #   define gcdUSE_WCLIP_PATCH                   1
 #endif
 
+#ifndef gcdUSE_NPOT_PATCH
+#define gcdUSE_NPOT_PATCH                       0
+#endif
+
+
+#ifndef gcdHZ_L2_DISALBE
+#   define gcdHZ_L2_DISALBE                     1
+#endif
+
+#ifndef gcdBUGFIX15_DISABLE
+#   define gcdBUGFIX15_DISABLE                  1
+#endif
+
+#ifndef gcdDISABLE_HZ_FAST_CLEAR
+#   define gcdDISABLE_HZ_FAST_CLEAR             1
+#endif
+
+#define gcdCONTEXT_CLIENT_VERSION_OES11         0x00000001
+#define gcdCONTEXT_CLIENT_VERSION_OES20         0x00000002
 
 /********************************************************************************\
 ************************* MRVL Macro Definition *************************************
@@ -886,7 +975,7 @@
 #define MRVL_SWAP_BUFFER_IN_EVERY_DRAW          0
 
 #ifdef CONFIG_CPU_MMP2
-#define MRVL_PLATFORM_MMP2                      0 //1
+#define MRVL_PLATFORM_MMP2                      1
 #else
 #define MRVL_PLATFORM_MMP2                      0
 #endif
@@ -894,7 +983,7 @@
 #ifdef CONFIG_CPU_MMP3
 #define MRVL_PLATFORM_MMP3                      1
 #else
-#define MRVL_PLATFORM_MMP3                      1 //0
+#define MRVL_PLATFORM_MMP3                      0
 #endif
 
 #ifdef  CONFIG_CPU_PXA978
@@ -915,6 +1004,18 @@
 #define MRVL_PLATFORM_988                       0
 #endif
 
+#if (defined CONFIG_CPU_PXA1088) && !(defined CONFIG_CPU_PXA1L88)
+#define MRVL_PLATFORM_PXA1088                   1
+#else
+#define MRVL_PLATFORM_PXA1088                   0
+#endif
+
+#ifdef CONFIG_CPU_PXA1L88
+#define MRVL_PLATFORM_PXA1L88                   1
+#else
+#define MRVL_PLATFORM_PXA1L88                   0
+#endif
+
 /* Do not align u/v stride to 16 */
 #define VIVANTE_ALIGN_UVSTRIDE                  0
 
@@ -922,15 +1023,9 @@
  * Power Management
  */
 #if defined(ANDROID)
-#define MRVL_ENABLE_GC_POWER_CLOCK              1
+#define MRVL_ENABLE_GC_POWER_CLOCK              0
 #else
-#define MRVL_ENABLE_GC_POWER_CLOCK              1
-#endif
-
-#if (defined ANDROID) && ((MRVL_PLATFORM_NEVO))
-#define MRVL_PROFILE_THREAD                     1
-#else
-#define MRVL_PROFILE_THREAD                     0
+#define MRVL_ENABLE_GC_POWER_CLOCK              0
 #endif
 
 #if MRVL_PLATFORM_NEVO
@@ -939,10 +1034,34 @@
 #define MRVL_CONFIG_AXICLK_CONTROL              0
 #endif
 
-#if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_NEVO || MRVL_PLATFORM_988
-#define MRVL_CONFIG_POWER_CLOCK_SEPARATED       0 //1
+#if MRVL_PLATFORM_PXA1L88
+#define MRVL_CONFIG_SHADER_CLK_CONTROL          1
+#else
+#define MRVL_CONFIG_SHADER_CLK_CONTROL          0
+#endif
+
+#if MRVL_PLATFORM_MMP3 || MRVL_PLATFORM_NEVO || MRVL_PLATFORM_988 || \
+    MRVL_PLATFORM_PXA1088 || MRVL_PLATFORM_PXA1L88
+#define MRVL_CONFIG_POWER_CLOCK_SEPARATED       1
 #else
 #define MRVL_CONFIG_POWER_CLOCK_SEPARATED       0
+#endif
+
+/*
+    gcdPOWEROFF_TIMEOUT
+
+        When non-zero, GPU will power off automatically from
+        idle state, and gcdPOWEROFF_TIMEOUT is also the default
+        timeout in milliseconds.
+ */
+
+#ifndef gcdPOWEROFF_TIMEOUT
+#if (defined ANDROID) && (!VIVANTE_PROFILER) && \
+    ((MRVL_PLATFORM_988) || (MRVL_PLATFORM_PXA1088) || (MRVL_PLATFORM_PXA1L88))
+#   define gcdPOWEROFF_TIMEOUT                  2000
+#else
+#   define gcdPOWEROFF_TIMEOUT                  0
+#endif
 #endif
 
 /*
@@ -951,10 +1070,11 @@
         -- make core clock gated when it's idle, thus there are only
            THREE power status considered (ON/SUSPEND/OFF)
 */
-#if (defined ANDROID) && ((MRVL_PLATFORM_NEVO) || (MRVL_PLATFORM_988))
+#if (defined ANDROID)  && (!VIVANTE_PROFILER) && ((MRVL_PLATFORM_NEVO) || \
+    (MRVL_PLATFORM_988) || (MRVL_PLATFORM_PXA1088) || (MRVL_PLATFORM_PXA1L88))
 #define MRVL_POLICY_CLKOFF_WHEN_IDLE            1
 #else
-#define MRVL_POLICY_CLKOFF_WHEN_IDLE            1
+#define MRVL_POLICY_CLKOFF_WHEN_IDLE            0
 #endif
 
 /*
@@ -971,7 +1091,7 @@
     MRVL_CONFIG_USE_PM_RUNTIME
         -- use PM_RUNTIME power management
 */
-#if (defined CONFIG_PM_RUNTIME) && (MRVL_PLATFORM_988)
+#if (defined CONFIG_PM_RUNTIME) && ((MRVL_PLATFORM_988) || (MRVL_PLATFORM_PXA1088))
 #define MRVL_CONFIG_USE_PM_RUNTIME              1
 #else
 #define MRVL_CONFIG_USE_PM_RUNTIME              0
@@ -995,28 +1115,60 @@
 
 /*
     MRVL_CONFIG_ENABLE_GPUFREQ
-        -- mediate marco for passing user compile flag
-
-    MRVL_CONFIG_USE_GPUFREQ
-        -- Marco for enabling GPUFREQ on specific PLATFORM
+        -- Marco for enabling GPUFREQ
 */
-#if (defined ANDROID) && (USE_GPU_FREQ) && (MRVL_CONFIG_SYSFS)
+#if (defined ANDROID || defined X11) && (USE_GPU_FREQ) && (MRVL_CONFIG_SYSFS) \
+    && ((MRVL_PLATFORM_NEVO) || (MRVL_PLATFORM_988) || (MRVL_PLATFORM_PXA1088) || (MRVL_PLATFORM_PXA1L88))
 #define MRVL_CONFIG_ENABLE_GPUFREQ              1
 #else
 #define MRVL_CONFIG_ENABLE_GPUFREQ              0
 #endif
 
-#if (MRVL_CONFIG_ENABLE_GPUFREQ) &&  ((MRVL_PLATFORM_NEVO) || (MRVL_PLATFORM_988))
-#define MRVL_CONFIG_USE_GPUFREQ                 1
+/*Pulse Eater counter --- record Nums*/
+#ifndef MRVL_PULSE_EATER_COUNT_NUM
+#define MRVL_PULSE_EATER_COUNT_NUM            200
+#endif
+
+#ifndef gcdPulseEaterPeriode
+#define gcdPulseEaterPeriode                  10
+#endif
+/*
+    Reference count for HW clock/power enable/disable:
+
+    MRVL_2D3D_CLOCK_SEPARATED
+        -- 2D & 3D has separated *clock* domains
+
+    MRVL_2D3D_POWER_SEPARATED
+        -- 2D & 3D has separated *power* domains
+
+    MRVL_MAX_CLOCK_DEPTH
+        -- reference count for 2D&3D combined *clock* domains
+
+    MRVL_MAX_POWER_DEPTH
+        -- reference count for 2D&3D combined *power* domains
+*/
+
+#if MRVL_PLATFORM_PXA1088 || MRVL_PLATFORM_PXA1L88
+#define MRVL_2D3D_CLOCK_SEPARATED               1
 #else
-#define MRVL_CONFIG_USE_GPUFREQ                 0
+#define MRVL_2D3D_CLOCK_SEPARATED               0
+#endif
+
+#if (MRVL_PLATFORM_PXA1L88)
+#define MRVL_2D3D_POWER_SEPARATED               1
+#else
+#define MRVL_2D3D_POWER_SEPARATED               0
 #endif
 
 #if (MRVL_PLATFORM_MMP3)
 #   define MRVL_MAX_CLOCK_DEPTH                 2
-#   define MRVL_MAX_POWER_DEPTH                 2
 #else  /* default */
 #   define MRVL_MAX_CLOCK_DEPTH                 1
+#endif
+
+#if (MRVL_PLATFORM_MMP3) || (MRVL_PLATFORM_PXA1088)
+#   define MRVL_MAX_POWER_DEPTH                 2
+#else  /* default */
 #   define MRVL_MAX_POWER_DEPTH                 1
 #endif
 
@@ -1035,12 +1187,39 @@
 
 /* Used for benchmark GC performance on critial section. */
 #define MRVL_BENCH                              0
-
-#if (defined ANDROID)
+/*USR leak need to cowork with ps -t, this hook start&end_report at gcoOS_Construct/ _TLSDestructor*/
+/*when you found the one thread exit. But mm alloc record exist in Process & come from that thread. Bingo Leak*/
+#define MRVL_ENABLE_USER_LEAK_CHECK             0
+#if (defined ANDROID)&&(!MRVL_ENABLE_USER_LEAK_CHECK)
 #define MRVL_ENABLE_WHITE_LIST                  1
 #else
 #define MRVL_ENABLE_WHITE_LIST                  0
 #endif
+
+#ifndef MRVL_ENABLE_VIV_POWER_MANAGEMENT
+#define MRVL_ENABLE_VIV_POWER_MANAGEMENT        0
+#endif
+
+#if MRVL_PLATFORM_PXA1L88
+#define gcdENABLE_4K_MMU_CONGIG                 0
+#define gcdENABLE_SET_LIMITED_OUTSTANDING       0
+#else
+/* Enable 4k mmu config for big panel LCD flicker. */
+#define gcdENABLE_4K_MMU_CONGIG                 1
+
+/* Enable set limited outstanding for big panel LCD flicker. */
+#define gcdENABLE_SET_LIMITED_OUTSTANDING       1
+#endif
+
+/*
+* Tune OPF using gcuSet() interface.
+*/
+#define MRVL_GCU_TUNING_OPF                     0
+
+/*
+#define MRVL_OLD_FLUSHCACHE                   1
+*/
+#define MRVL_GC_FLUSHCACHE_PFN                1
 
 /*
 *  Definitions for vendor, renderer and version strings
@@ -1064,7 +1243,25 @@
 
 #define _OPENVG_VERSION_STRING_                 "OpenVG 1.1"
 
-#define _GC_VERSION_STRING_                     "GC Ver0.8.4609p8"
+#define _GC_VERSION_STRING_                     "GC Ver T7_rls_pxa988_JB42_R1_RC2_GC17.5"
 
+#ifndef gcdSYNC
+#   define gcdSYNC                              1
+#endif
 
+#ifndef gcdENABLE_SPECIAL_HINT3
+#   define gcdENABLE_SPECIAL_HINT3               1
+#endif
+
+/*
+    gcdDVFS
+
+        When non-zero, software will make use of dynamic voltage and
+        frequency feature.
+ */
+#ifndef gcdDVFS
+#   define gcdDVFS                               0
+#   define gcdDVFS_ANAYLSE_WINDOW                4
+#   define gcdDVFS_POLLING_TIME                  (gcdDVFS_ANAYLSE_WINDOW * 4)
+#endif
 #endif /* __gc_hal_options_h_ */

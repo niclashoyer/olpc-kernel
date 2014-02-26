@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -78,6 +87,24 @@ extern "C" {
 #define gcSL_CG_TEMP3_XYZ       125
 #define gcSL_CG_TEMP3_XYZW      126
 #define gcSL_CG_CONSTANT        127
+
+/* now opcode is encoded with sat,src[0|1]'s neg and abs modifier */
+#define gcdSL_OPCODE_Opcode                  0 : 9
+#define gcdSL_OPCODE_Round                   9 : 2  /* rounding mode */
+#define gcdSL_OPCODE_Sat                    11 : 1  /* target sat modifier */
+#define gcdSL_OPCODE_Neg0                   12 : 1  /* src0 negate modifier */
+#define gcdSL_OPCODE_Abs0                   13 : 1  /* src0 absolute modifier */
+#define gcdSL_OPCODE_Neg1                   14 : 1  /* src1 negate modifier */
+#define gcdSL_OPCODE_Abs1                   15 : 1  /* src1 absolute modifier */
+
+#define gcmSL_OPCODE_GET(Value, Field) \
+       gcmGETBITS(Value, gctUINT16, gcdSL_OPCODE_##Field)
+
+#define gcmSL_OPCODE_SET(Value, Field, NewValue) \
+       gcmSETBITS(Value, gctUINT16, gcdSL_OPCODE_##Field, NewValue)
+
+#define gcmSL_OPCODE_UPDATE(Value, Field, NewValue) \
+        (Value) = gcmSL_OPCODE_SET(Value, Field, NewValue)
 
 /* 4-bit enable bits. */
 #define gcdSL_TARGET_Enable                  0 : 4
@@ -177,6 +204,24 @@ typedef struct _gcSL_INSTRUCTION
 /******************************************************************************\
 |*********************************** SHADERS **********************************|
 \******************************************************************************/
+enum gceATTRIBUTE_Flag
+{
+    gcATTRIBUTE_ISTEXTURE  = 0x01,
+    /* Flag to indicate the attribute is a varying packed with othe attribute
+       and is no longer in use in the shader, but it cannot be removed from
+       attribute array due to the shader maybe loaded from saved file and keep
+       the index fro the attributes is needed */
+    gcATTRIBUTE_PACKEDAWAY = 0x02
+};
+
+#define gcmATTRIBUTE_isTexture(att)   ((att)->flags & gcATTRIBUTE_ISTEXTURE)
+#define gcmATTRIBUTE_packedAway(att)  ((att)->flags & gcATTRIBUTE_PACKEDAWAY)
+#define gcmATTRIBUTE_SetIsTexture(att, v)   \
+        ((att)->flags = ((att)->flags & ~gcATTRIBUTE_ISTEXTURE) | \
+                          ((v) == gcvFALSE ? 0 : gcATTRIBUTE_ISTEXTURE))
+#define gcmATTRIBUTE_SetPackedAway(att,v )  \
+        ((att)->flags = ((att)->flags & ~gcATTRIBUTE_PACKEDAWAY) | \
+                          ((v) == gcvFALSE ? 0 : gcATTRIBUTE_PACKEDAWAY))
 
 /* Structure the defines an attribute (input) for a shader. */
 struct _gcATTRIBUTE
@@ -193,11 +238,16 @@ struct _gcATTRIBUTE
     /* Number of array elements for this attribute. */
     gctSIZE_T                   arraySize;
 
-    /* Flag to indicate this attribute is used as a texture coordinate. */
-    gctBOOL                     isTexture;
+   /* Flag to indicate this attribute is used as a texture coordinate
+       or packedAway. */
+   gctINT8                     flags;
 
     /* when another texture coord packed with this attribute (2-2 packing) */
-    gctBOOL                     isZWTexture;
+    gctBOOL                        isZWTexture;
+
+#if gcdUSE_WCLIP_PATCH
+    gctBOOL                     isPosition;
+#endif
 
     /* Flag to indicate this attribute is enabeld or not. */
     gctBOOL                     enabled;
@@ -218,8 +268,9 @@ typedef struct _gcBINARY_ATTRIBUTE
     /* Type for this attribute of type gcATTRIBUTE_TYPE. */
     gctINT8                     type;
 
-    /* Flag to indicate this attribute is used as a texture coordinate. */
-    gctINT8                     isTexture;
+   /* Flag to indicate this attribute is used as a texture coordinate
+       or packedAway. */
+   gctINT8                     flags;
 
     /* Number of array elements for this attribute. */
     gctINT16                    arraySize;
@@ -298,9 +349,6 @@ struct _gcUNIFORM
 
     /* Length of the uniform name. */
     gctSIZE_T                   nameLength;
-
-    /* workaround for uniform array[1]. */
-    gctBOOL                           uniformArray1;
 
     /* The uniform name. */
     char                        name[1];
@@ -411,7 +459,7 @@ struct _gcOUTPUT
     gctUINT16                   tempIndex;
 
     /* Converted to physical register. */
-    gctBOOL                     convertedToPhysical;
+   gctBOOL                     convertedToPhysical;
 
     /* Length of the output name. */
     gctSIZE_T                   nameLength;
@@ -750,6 +798,16 @@ struct _gcSHADER_LABEL
     gcSHADER_LINK               referenced;
 };
 
+typedef struct _gcShaderCodeInfo
+{
+    gctUINT codeCounter[gcSL_MAXOPCODE];
+    gctBOOL hasLoop;
+    gctBOOL hasBranch;
+    gctBOOL hadBiasedTexld;
+    gctBOOL hasLodTexld;
+    gctINT  effectiveTexld;   /* the estimated effective dynamic texld count */
+} gcShaderCodeInfo;
+
 /* The structure that defines the gcSHADER object to the outside world. */
 struct _gcSHADER
 {
@@ -789,24 +847,24 @@ struct _gcSHADER
     gctINT                  samplerIndex;
 
     /* Outputs. */
-    gctSIZE_T               outputArraySize;    /* the size of 'outputs' be allocated */
-    gctSIZE_T               outputCount;        /* the output current be added, each
+   gctSIZE_T               outputArraySize;    /* the size of 'outputs' be allocated */
+   gctSIZE_T               outputCount;        /* the output current be added, each
                                                    item in an array count as one output */
-    gcOUTPUT *              outputs;            /* pointer to the output array */
+   gcOUTPUT *              outputs;            /* pointer to the output array */
 
     /* Global variables. */
-    gctSIZE_T               variableArraySize;
+   gctSIZE_T               variableArraySize;
     gctSIZE_T               variableCount;
     gcVARIABLE *                variables;
 
     /* Functions. */
-    gctSIZE_T               functionArraySize;
+   gctSIZE_T               functionArraySize;
     gctSIZE_T               functionCount;
     gcFUNCTION *                functions;
     gcFUNCTION              currentFunction;
 
     /* Kernel Functions. */
-    gctSIZE_T               kernelFunctionArraySize;
+   gctSIZE_T               kernelFunctionArraySize;
     gctSIZE_T               kernelFunctionCount;
     gcKERNEL_FUNCTION *         kernelFunctions;
     gcKERNEL_FUNCTION           currentKernelFunction;
@@ -831,8 +889,21 @@ struct _gcSHADER
     gcSL_INSTRUCTION        ltcExpressions;           /* the expression array for ltc uniforms, which is a list of instructions */
 #endif /* GC_ENABLE_LOADTIME_OPT */
 
+    gctBOOL                 vsPositionZDependsOnW;
+
     /* Optimization option. */
     gctUINT                 optimizationOption;
+
+#if gcdSHADER_SRC_BY_MACHINECODE
+    /* It is used to do high level GLSL shader detection, and give a BE a replacement index hint to replace
+       automatically compiled machine code with manually written extremely optimized machine code. So it is
+       a dynamic info based on driver client code, and supposedly it is not related to gcSL structure. So DO
+       NOT CONSIDER IT IN LOAD/SAVE ROUTINES. Putting this info in gcSL structure because we don't want to
+       break existed prototype of gcLinkShaders. If later somebody find another better place to pass this info
+       into gcLinkShaders, feel free to change it */
+    gctUINT32               replaceIndex;
+#endif
+
 };
 
 /******************************************************************************\
@@ -941,6 +1012,7 @@ typedef struct _gcLINKTREE_TEMP
     gcSL_FORMAT                 format;
 }
 * gcLINKTREE_TEMP;
+
 enum PackingMode
 {
     PackingVec2_2,
@@ -952,7 +1024,7 @@ enum PackingMode
 /* Structure that defines the outputs. */
 typedef struct _gcLINKTREE_OUTPUT
 {
-    gctBOOL     inUse : 1;       /* In-use flag. */
+    gctBOOL        inUse : 1;       /* In-use flag. */
     gctBOOL     isArray : 1;     /* true if the corresponding varying is array */
     gctBOOL     isPacked : 1;    /* true if it is packed with other varying */
     gctINT      packedWith : 8;  /* the output index which packed with, if it the
@@ -965,13 +1037,13 @@ typedef struct _gcLINKTREE_OUTPUT
     gctINT      elementInArray;
 
     /* Temporary register holding the output value. */
-    gctINT      tempHolding;
+   gctINT      tempHolding;
     gctINT      vsOutputIndex;
 
     /* Fragment attribute linked to this vertex output. */
-    gctINT      fragmentAttribute;
-    gctINT      fragmentIndex;
-    gctINT      fragmentIndexEnd;
+   gctINT      fragmentAttribute;
+   gctINT      fragmentIndex;
+   gctINT      fragmentIndexEnd;
     gctINT      skippedFragmentAttributeRows;
 }
 * gcLINKTREE_OUTPUT;
@@ -1062,7 +1134,7 @@ typedef struct _gcLINKTREE
     gctSIZE_T                   outputCount;
 
     /* Number of outputs be packed with output hence be removed from output array */
-    gctSIZE_T                   packedAwayOutputCount;
+   gctSIZE_T                   packedAwayOutputCount;
 
     /* Outputs. */
     gcLINKTREE_OUTPUT           outputArray;
@@ -1088,8 +1160,15 @@ gcLINKTREE_GenerateStates(
     IN gceSHADER_FLAGS Flags,
     IN OUT gctSIZE_T * StateBufferSize,
     IN OUT gctPOINTER * StateBuffer,
-    OUT gcsHINT_PTR * Hints
+    OUT gcsHINT_PTR * Hints,
+    OUT gcMACHINECODE_PTR* ppMachineCode
     );
+
+void
+gcSetSrcABS(
+     IN OUT gctUINT32 * States,
+     IN gctUINT         Src
+     );
 
 typedef struct _gcsCODE_GENERATOR   gcsCODE_GENERATOR;
 typedef struct _gcsCODE_GENERATOR   * gcsCODE_GENERATOR_PTR;
@@ -1148,6 +1227,17 @@ gcSHADER_CheckBugFixes10(
 
 /* dump instruction to stdout */
 void dbg_dumpIR(gcSL_INSTRUCTION Inst,gctINT n);
+
+gceSTATUS
+gcSHADER_CountCode(
+    IN  gcSHADER           Shader,
+    OUT gcShaderCodeInfo * CodeInfo
+    );
+
+gceSTATUS
+gcSHADER_SpecialHint(
+    OUT   gctUINT32_PTR hint
+    );
 
 #ifdef __cplusplus
 }

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -36,6 +45,12 @@ typedef struct __BITFIELDINFO{
     BITMAPINFO    bmi;
     RGBQUAD       bmiColors[2];
 } BITFIELDINFO;
+
+#elif defined(LINUX) && defined(EGL_API_DFB) && !defined(__APPLE__)
+#include <directfb.h>
+typedef struct _DFBDisplay * HALNativeDisplayType;
+typedef IDirectFBWindow *  HALNativeWindowType;
+typedef struct _DFBPixmap *  HALNativePixmapType;
 
 #elif defined(LINUX) && defined(EGL_API_FB) && !defined(__APPLE__)
 
@@ -108,7 +123,7 @@ struct egl_native_pixmap_t;
 
 #if ANDROID_SDK_VERSION >= 9
 #if ANDROID_SDK_VERSION <=15
-    #include <android/native_window.h>
+    /* #include <android/native_window.h> */
 #else
     #include <ui/ANativeObjectBase.h>
 #endif
@@ -219,7 +234,8 @@ gcoOS_GetDisplayInfoEx(
     );
 
 gceSTATUS
-gcoOS_GetNextDisplayInfoEx(
+gcoOS_GetNextDisplayInfoExByIndex(
+    IN gctINT Index,
     IN HALNativeDisplayType Display,
     IN HALNativeWindowType Window,
     IN gctUINT DisplayInfoSize,
@@ -248,6 +264,17 @@ gceSTATUS
 gcoOS_SetDisplayVirtual(
     IN HALNativeDisplayType Display,
     IN HALNativeWindowType Window,
+    IN gctUINT Offset,
+    IN gctINT X,
+    IN gctINT Y
+    );
+
+gceSTATUS
+gcoOS_SetDisplayVirtualEx(
+    IN HALNativeDisplayType Display,
+    IN HALNativeWindowType Window,
+    IN gctPOINTER Context,
+    IN gcoSURF Surface,
     IN gctUINT Offset,
     IN gctINT X,
     IN gctINT Y
@@ -590,6 +617,16 @@ gcoOS_SwapBuffers(
     OUT gctUINT *Width,
     OUT gctUINT *Height
     );
+#if defined(X11)
+gceSTATUS
+gcoOS_UpdatePixmapData(
+    IN gctPOINTER Image
+    );
+
+void gcoOS_DeletePixmapData(
+    IN gctPOINTER Image
+    );
+#endif
 #ifdef __cplusplus
 }
 #endif

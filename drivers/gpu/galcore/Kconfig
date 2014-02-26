@@ -13,28 +13,28 @@ menuconfig GALCORE
 # Galcore device configuration
 
 config GALCORE_ENABLE_ARM_L2_CACHE
-        tristate "Enable L2 Cache Support"
+        bool "Enable L2 Cache Support"
         default y
         depends on GALCORE
         help
           Enable the ENABLE_ARM_L2_CACHE option for the galcore driver
 
 config GALCORE_NO_DMA_COHERENT
-        tristate "Disable support for DMA Coherent memory"
+        bool "Disable support for DMA Coherent memory"
         default n
         depends on GALCORE
         help
           Enable the NO_DMA_COHERENT option for the galcore driver
 
 config GALCORE_PLATFORM_GPU
-        tristate "Build driver as a platform device"
+        bool "Build driver as a platform device"
         default y
         depends on GALCORE
         help
           Enable the PLATFORM_GPU option for the galcore driver
 
 config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
-        tristate "Allow the driver to manage the GPU Clock"
+        bool "Allow the driver to manage the GPU Clock"
         default n
         depends on GALCORE
         help
@@ -48,42 +48,49 @@ config GALCORE_USE_3D_VG
           Enable the USE_3D_VG option for the galcore driver
 
 config GALCORE_FORCE_ALL_VIDEO_MEMORY_CACHED
-        tristate "Force all video memory to be cached "
+        bool "Force all video memory to be cached "
         default n
         depends on GALCORE
         help
           Enable the FORCE_ALL_VIDEO_MEMORY_CACHED option for the galcore driver
 
 config GALCORE_NONPAGED_MEMORY_CACHEABLE
-        tristate "NonPaged memory is cacheable "
+        bool "NonPaged memory is cacheable "
         default n
         depends on GALCORE
         help
           Enable the NONPAGED_MEMORY_CACHEABLE option for the galcore driver
 
 config GALCORE_NONPAGED_MEMORY_BUFFERABLE
-        tristate "Nonpaged memory is bufferable "
+        bool "Nonpaged memory is bufferable "
         default y
         depends on GALCORE
         help
           Enable the NONPAGED_MEMORY_BUFFERABLE option for the galcore driver
 
 config GALCORE_CACHE_FUNCTION_UNIMPLEMENTED
-        tristate "Platform dependent cache function is implemented "
+        bool "Platform dependent cache function is implemented "
         default n
         depends on GALCORE
         help
           Enable the CACHE_FUNCTION_UNIMPLEMENTED option for the galcore driver
 
 config GALCORE_ENABLE_OUTER_CACHE_PATCH
-        tristate "Fix for outer cache coherency "
+        bool "Fix for outer cache coherency "
         default y
         depends on GALCORE
         help
           Enable the ENABLE_OUTER_CACHE_PATCH option for the galcore driver
 
+config GALCORE_ANDROID
+        bool "Enable Android options"
+        default y
+        depends on GALCORE
+        help
+          Enable the Android option for the galcore driver
+
 config GALCORE_DEBUG
-        tristate "Enable debug output"
+        bool "Enable debug output"
         default n
         depends on GALCORE
         help

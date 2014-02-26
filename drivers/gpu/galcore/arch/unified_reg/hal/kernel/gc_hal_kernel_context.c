@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -19,6 +28,7 @@
 #include "gc_hal_kernel_context.h"
 #include "gc_hal_user_buffer.h"
 
+#define CNTBUF_OLDLOGIC 1
 /******************************************************************************\
 ******************************** Debugging Macro *******************************
 \******************************************************************************/
@@ -148,6 +158,7 @@ _TerminateStateBlock(
     /* Return alignment requirement. */
     return align;
 }
+
 #endif
 
 
@@ -176,8 +187,9 @@ _FlushPipe(
 	?   ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1))))))) << (0 ? 3:3))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 3:3) - (0 ? 3:3) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 3:3) - (0 ? 3:3) + 1))))))) << (0 ? 3:3)))
 		:   ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 0:0) - (0 ? 0:0) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 0:0) - (0 ? 0:0) + 1))))))) << (0 ? 0:0)))
 		| ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 1:1) - (0 ? 1:1) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 1:1) - (0 ? 1:1) + 1))))))) << (0 ? 1:1)))
-		| ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2))) | (((gctUINT32)(0x1 & ((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2)));
-	
+	                  | ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2))) | (((gctUINT32) (0x1 & ((gctUINT32) ((((1 ? 2:2) - (0 ? 2:2) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 2:2) - (0 ? 2:2) + 1))))))) << (0 ? 2:2)))
+                  | ((((gctUINT32) (0)) & ~(((gctUINT32) (((gctUINT32) ((((1 ? 4:4) - (0 ? 4:4) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 4:4) - (0 ? 4:4) + 1))))))) << (0 ? 4:4))) | (((gctUINT32) (0x1 & ((gctUINT32) ((((1 ? 4:4) - (0 ? 4:4) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 4:4) - (0 ? 4:4) + 1))))))) << (0 ? 4:4)));
+
         /* Semaphore from FE to PE. */
         *buffer++
 	= ((((gctUINT32)(0)) & ~(((gctUINT32)(((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))) << (0 ? 31:27))) | (((gctUINT32)(0x01 & ((gctUINT32) ((((1 ? 31:27) - (0 ? 31:27) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 31:27) - (0 ? 31:27) + 1))))))) << (0 ? 31:27)))
@@ -237,6 +249,7 @@ _SemaphoreStall(
     /* Semaphore/stall takes 4 slots. */
     return 4;
 }
+
 #endif
 
 static gctSIZE_T
@@ -343,6 +356,7 @@ _State(
                 {
                     Context->hint[Address + i] = Hinted;
                 }
+
 #endif
             }
         }
@@ -379,6 +393,7 @@ _State(
             {
                 Context->hint[Address + i] = Hinted;
             }
+
 #endif
         }
     }
@@ -416,7 +431,116 @@ _StateMirror(
     /* Return the number of required maps. */
     return Size;
 }
+
 #endif
+static gceSTATUS
+_gckCntxBuffer_Allocate(
+    IN gckOS Os,
+    IN gckHARDWARE Hardware,
+    IN gckCONTEXT context,
+    IN gcsCONTEXT_PTR buffer
+    )
+{
+        gceSTATUS status;
+#ifdef CNTBUF_OLDLOGIC
+        gctPOINTER pointer = gcvNULL;
+
+#endif
+        gctUINT32  BufferPhysical = gcvINVALID_ADDRESS;
+        gcmkHEADER_ARG("Os=0x%08X Hardware=0x%08X", Os, Hardware);
+#ifdef CNTBUF_OLDLOGIC
+        buffer->oldlogic = gcvTRUE;
+        gcmkONERROR(gckOS_AllocateContiguous(
+                            Os,
+                            gcvFALSE,
+                            &context->totalSize,
+                            &buffer->physical,
+                            &pointer
+                            ));
+        buffer->logical = pointer;
+        gcmkONERROR(gckOS_GetPhysicalAddressByHandle(Os,buffer->logical,buffer->physical,&BufferPhysical));
+
+        context->node = gcvNULL;
+#else
+        {
+            buffer->oldlogic = gcvFALSE;
+            gcmkONERROR(gckVIDMEM_ConstructVirtual(Hardware->kernel, gcvFALSE, gcvFALSE, context->totalSize, &(context->node)));
+            buffer->physical = context->node->Virtual.physical;
+
+            gcmkONERROR(gckVIDMEM_Lock(Hardware->kernel,
+                                        context->node,
+                                        gcvFALSE,
+                                        &BufferPhysical));
+            buffer->logical =(gctUINT32_PTR)context->node->Virtual.logical;
+        }
+
+#endif
+        gcmkONERROR(gckOS_SetGCPhysByMdl(Os, buffer->physical, BufferPhysical));
+
+        gcmkFOOTER_NO();
+        return gcvSTATUS_OK;
+
+OnError:
+    /* Return the status. */
+    gcmkFOOTER();
+    return status;
+}
+
+static gceSTATUS
+_gckCntxBuffer_Free(
+    IN gckCONTEXT Context,
+    IN gcsCONTEXT_PTR buffer
+    )
+{
+    gceSTATUS status;
+
+    gcmkHEADER_ARG("Context=0x%08X buffer=0x%08X", Context, buffer);
+
+#ifdef CNTBUF_OLDLOGIC
+    {
+        if (buffer->logical != gcvNULL)
+        {
+            gcmkONERROR(gckEVENT_FreeContiguousMemory(
+                Context->hardware->kernel->eventObj,
+                Context->totalSize,
+                buffer->physical,
+                buffer->logical,
+                gcvKERNEL_PIXEL
+            ));
+        }
+    }
+#else
+    {
+        gctUINT32    ProcessID;
+        gctBOOL      Asynchroneous = 0;
+        if(buffer->logical)
+        {
+            gckOS_GetProcessID(&ProcessID);
+            gcmkONERROR(
+                gckVIDMEM_Unlock(Context->hardware->kernel,
+                                 Context->node,
+                                 (gctUINT)ProcessID,
+                                 gcvSURF_BITMAP,
+                                 &Asynchroneous,
+                                 gcvFALSE));
+        }
+        /* Free video memory. */
+        if(Context->node)
+        {
+            gcmkONERROR(
+                gckVIDMEM_Free(Context->node));
+        }
+    }
+
+#endif
+    buffer->logical = gcvNULL;
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+OnError:
+    /* Return the status. */
+    gcmkFOOTER();
+    return status;
+}
 
 static gceSTATUS
 _InitializeContextBuffer(
@@ -430,6 +554,7 @@ _InitializeContextBuffer(
     gctUINT i;
     gctUINT vertexUniforms, fragmentUniforms;
     gctUINT fe2vsCount;
+
 #endif
 
     /* Reset the buffer index. */
@@ -466,9 +591,10 @@ _InitializeContextBuffer(
     index += _SwitchPipe(Context, index, gcvPIPE_3D);
 
     /* Current context pointer. */
-#if gcdDEBUG && 1
+#if gcdDEBUG 
 	index += _State( Context, index,0x03850 >> 2,0x00000000,1,gcvFALSE,gcvFALSE);
-	#endif
+	
+#endif
 
     index += _FlushPipe(Context, index, gcvPIPE_3D);
 
@@ -485,7 +611,7 @@ _InitializeContextBuffer(
 	
     /* Front End states. */
     fe2vsCount = 12;
-	if ((((((gctUINT32)(Context->hardware->identity.chipMinorFeatures1)) >> (0 ? 23:23)) &((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1))))))))
+    if (	(((((gctUINT32)(Context->hardware->identity.chipMinorFeatures1)) >> (0 ? 23:23)) &((gctUINT32) ((((1 ? 23:23) - (0 ? 23:23) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 23:23) - (0 ? 23:23) + 1))))))))
 	    {
         fe2vsCount = 16;
     }
@@ -604,7 +730,7 @@ _InitializeContextBuffer(
 		index += _State( Context, index,((0x02740 >> 2) + (0<<4)),0x00000000,12,gcvFALSE,gcvTRUE);
 	    index += _CLOSE_RANGE();
 
-	if ((((((gctUINT32)(Context->hardware->identity.chipMinorFeatures2)) >> (0 ? 11:11)) &((gctUINT32) ((((1 ? 11:11) - (0 ? 11:11) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 11:11) - (0 ? 11:11) + 1))))))))
+    if (	(((((gctUINT32)(Context->hardware->identity.chipMinorFeatures2)) >> (0 ? 11:11)) &((gctUINT32) ((((1 ? 11:11) - (0 ? 11:11) + 1) == 32) ? ~0 : (~(~0 << ((1 ? 11:11) - (0 ? 11:11) + 1))))))))
 	    {
         gctUINT texBlockCount;
 
@@ -615,6 +741,7 @@ _InitializeContextBuffer(
 		index += _State( Context, index,0x10180 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10200 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10280 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
+		index += _State( Context, index,0x02C00 >> 2,0x00000000,256,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10300 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10380 >> 2,0x00321000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10400 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
@@ -797,6 +924,7 @@ _InitializeContextBuffer(
 
     /* Semaphore/stall. */
     index += _SemaphoreStall(Context, index);
+
 #endif
 
     /**************************************************************************/
@@ -897,14 +1025,7 @@ _DestroyContext(
             /* Free state delta map. */
             if (buffer->logical != gcvNULL)
             {
-                gcmkONERROR(gckOS_FreeContiguous(
-                    Context->os,
-                    buffer->physical,
-                    buffer->logical,
-                    Context->totalSize
-                    ));
-
-                buffer->logical = gcvNULL;
+                gcmkONERROR(_gckCntxBuffer_Free(Context,buffer));
             }
 
             /* Free context buffer. */
@@ -920,6 +1041,7 @@ _DestroyContext(
         {
             gcmkONERROR(gcmkOS_SAFE_FREE(Context->os, Context->hint));
         }
+
 #endif
         /* Free record array copy. */
         if (Context->recordArray != gcvNULL)
@@ -1027,6 +1149,7 @@ gckCONTEXT_Construct(
 	            ? gcvPIPE_2D
             : gcvPIPE_3D;
     context->exitPipe = gcvPIPE_3D;
+
 #endif
 
     /* Get the command buffer requirements. */
@@ -1087,6 +1210,7 @@ gckCONTEXT_Construct(
             ));
 
         context->hint = pointer;
+
 #endif
     }
 
@@ -1127,6 +1251,7 @@ gckCONTEXT_Construct(
         /* Set the number of delta in the order of creation. */
 #if gcmIS_DEBUG(gcdDEBUG_CODE)
         buffer->num = i;
+
 #endif
 
         /* Create the busy signal. */
@@ -1140,15 +1265,7 @@ gckCONTEXT_Construct(
             ));
 
         /* Create a new physical context buffer. */
-        gcmkONERROR(gckOS_AllocateContiguous(
-            Os,
-            gcvFALSE,
-            &context->totalSize,
-            &buffer->physical,
-            &pointer
-            ));
-
-        buffer->logical = pointer;
+        gcmkONERROR(_gckCntxBuffer_Allocate(Os, Hardware, context, buffer));
 
         /* Set gckEVENT object pointer. */
         buffer->eventObj = Hardware->kernel->eventObj;
@@ -1185,17 +1302,18 @@ gckCONTEXT_Construct(
 
             /* Query LINK size. */
             gcmkONERROR(gckHARDWARE_Link(
-                Hardware, gcvNULL, gcvNULL, gcvNULL, 0, &linkBytes
+                Hardware, gcvNULL, gcvNULL, gcvNULL, 0, &linkBytes, 0
                 ));
 
             /* Generate a LINK. */
             gcmkONERROR(gckHARDWARE_Link(
                 Hardware,
                 xdLink,
+                buffer->logical,
                 xdEntryLogical,
-                buffer->physical,
                 xdEntrySize,
-                &linkBytes
+                &linkBytes,
+                buffer->physical
                 ));
         }
     }
@@ -1337,6 +1455,7 @@ gckCONTEXT_Update(
 
 #if gcdSECURE_USER
     gcskSECURE_CACHE_PTR cache;
+
 #endif
 
     gcmkHEADER_ARG(
@@ -1376,11 +1495,15 @@ gckCONTEXT_Update(
 #if gcdSECURE_USER
     /* Get the cache form the database. */
     gcmkONERROR(gckKERNEL_GetProcessDBCache(kernel, ProcessID, &cache));
+
 #endif
 
-#if gcmIS_DEBUG(gcdDEBUG_CODE) && 1 && !defined(VIVANTE_NO_3D)    /* Update current context token. */
+#if gcmIS_DEBUG(gcdDEBUG_CODE) && !defined(VIVANTE_NO_3D)
+
+    /* Update current context token. */
     buffer->logical[Context->map[0x0E14].index]
         = gcmPTR2INT(Context);
+
 #endif
 
     /* Are there any pending deltas? */
@@ -1453,6 +1576,7 @@ gckCONTEXT_Update(
                      && (address != 0x0E03)
                         )
                     {
+
 #endif
                         gcmkTRACE(
                             gcvLEVEL_ERROR,
@@ -1462,6 +1586,7 @@ gckCONTEXT_Update(
                             );
 #if (gcdDEBUG || MRVL_ALWAYS_PRINT_ERROR)
                     }
+
 #endif
                     continue;
                 }
@@ -1493,6 +1618,7 @@ gckCONTEXT_Update(
                             kernel, cache, (gctPOINTER) &data
                             ));
                     }
+
 #endif
 
                     /* Set new data. */
@@ -1690,5 +1816,6 @@ OnError:
     return status;
 #else
     return gcvSTATUS_OK;
+
 #endif
 }

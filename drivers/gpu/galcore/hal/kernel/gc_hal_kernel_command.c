@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -101,12 +110,13 @@ _NewQueue(
     Command->logical  = Command->queues[newIndex].logical;
     Command->offset   = 0;
 
-    gcmkONERROR(
-        gckOS_GetPhysicalAddress(
-            Command->os,
-            Command->logical,
-            (gctUINT32 *) &Command->physical
-            ));
+    gcmkONERROR(gckOS_GetPhysicalAddressByHandle(
+                        Command->os,
+                        Command->logical,
+                        Command->queues[newIndex].physical,
+                        (gctUINT32 *) &Command->physical));
+
+    gcmkONERROR(gckOS_SetGCPhysByMdl(Command->os, Command->queues[newIndex].physical, (gctUINT32)Command->physical));
 
     if (currentIndex != -1)
     {
@@ -654,8 +664,9 @@ gckCOMMAND_EnterCommit(
                                     gcvBROADCAST_GPU_COMMIT));
 
         /* Acquire the power management semaphore. */
-        gcmkONERROR(gckOS_AcquireSemaphore(Command->os,
-                                           Command->powerSemaphore));
+        gcmkONERROR(gckOS_AcquireSemaphore_Timeout(Command->os,
+                                                   Command->powerSemaphore,
+                                                   (gcdGPU_ADVANCETIMER_STALL*50)));
         semaAcquired = gcvTRUE;
     }
 
@@ -799,11 +810,12 @@ gckCOMMAND_Start(
     gcmkONERROR(gckHARDWARE_WaitLink(
         hardware,
         Command->logical,
-        Command->queues[Command->index].physical,
+        Command->logical,
         0,
         &waitLinkBytes,
         &waitOffset,
-        &Command->waitSize
+        &Command->waitSize,
+        Command->queues[Command->index].physical
         ));
 
     Command->waitLogical  = (gctUINT8_PTR) Command->logical  + waitOffset;
@@ -838,8 +850,9 @@ gckCOMMAND_Start(
     gcmkONERROR(gckHARDWARE_Execute(
         hardware,
         Command->logical,
-        Command->queues[Command->index].physical,
-        waitLinkBytes
+        Command->logical,
+        waitLinkBytes,
+        Command->queues[Command->index].physical
         ));
 #endif
 
@@ -1006,7 +1019,7 @@ gckCOMMAND_Commit(
     gcoCMDBUF commandBufferObject = gcvNULL;
 
 #if !gcdNULL_DRIVER
-    gcsCONTEXT_PTR contextBuffer;
+    gcsCONTEXT_PTR contextBuffer = gcvNULL;
     struct _gcoCMDBUF _commandBufferObject;
     gctPHYS_ADDR commandBufferPhysical;
     gctPHYS_ADDR commandBufferHandle;
@@ -1022,16 +1035,21 @@ gckCOMMAND_Commit(
     gctPHYS_ADDR entryPhysical;
 #endif
     gctPOINTER entryLogical;
-    gctPHYS_ADDR entryHandle;
+    gctPOINTER entryLogicalBase;
+    gctPHYS_ADDR entryMdlHandle;
     gctSIZE_T entryBytes;
 #if gcdNONPAGED_MEMORY_CACHEABLE
     gctPHYS_ADDR exitPhysical;
 #endif
     gctPOINTER exitLogical;
-    gctPHYS_ADDR exitHandle;
+    gctPOINTER exitLogicalBase;
+    gctPOINTER exitMdlHandle;
+
     gctSIZE_T exitBytes;
     gctPHYS_ADDR waitLinkPhysical;
     gctPOINTER waitLinkLogical;
+    gctPOINTER waitLinkLogicalBase;
+    gctPHYS_ADDR waitLinkMdlHandle;
     gctSIZE_T waitLinkBytes;
     gctPHYS_ADDR waitPhysical;
     gctPOINTER waitLogical;
@@ -1131,7 +1149,7 @@ gckCOMMAND_Commit(
 
     /* Query the size of LINK command. */
     gcmkONERROR(gckHARDWARE_Link(
-        hardware, gcvNULL, gcvNULL, gcvNULL, 0, &linkBytes
+        hardware, gcvNULL, gcvNULL, gcvNULL, 0, &linkBytes, 0
         ));
 
     /* Compute the command buffer entry and the size. */
@@ -1139,16 +1157,14 @@ gckCOMMAND_Commit(
         = (gctUINT8_PTR) commandBufferObject->logical
         +                commandBufferObject->startOffset;
 
-    /* shortcut to command buffer mdl handle */
-    commandBufferHandle = commandBufferObject->physical;
 
-    gcmkONERROR(gckOS_GetPhysicalAddressByHandle(
-        Command->os,
-        commandBufferLogical,
-        commandBufferHandle,
-        (gctUINT32_PTR)&commandBufferPhysical
-        ));
+     /* shortcut to command buffer mdl handle */
+    commandBufferHandle = (gctPHYS_ADDR)commandBufferObject->physical;
 
+    gcmkONERROR(gckOS_GetGCPhysByMdl(Command->os,
+                                commandBufferObject->logical,
+                                commandBufferHandle,
+                                (gctUINT32 *)&commandBufferPhysical));
     commandBufferSize
         = commandBufferObject->offset
         + Command->reservedTail
@@ -1167,6 +1183,7 @@ gckCOMMAND_Commit(
         gcvNULL,
         offset,
         &waitLinkBytes,
+        gcvNULL,
         gcvNULL,
         gcvNULL
         ));
@@ -1188,6 +1205,8 @@ gckCOMMAND_Commit(
     /* Compute the location if WAIT/LINK command sequence. */
     waitLinkPhysical = (gctUINT8_PTR) Command->physical + offset;
     waitLinkLogical  = (gctUINT8_PTR) Command->logical  + offset;
+    waitLinkLogicalBase = (gctUINT8_PTR) Command->logical;
+    waitLinkMdlHandle   =  Command->queues[Command->index].physical;
 
     /* Context switch required? */
     if (Context == gcvNULL)
@@ -1218,7 +1237,8 @@ gckCOMMAND_Commit(
         entryPhysical = (gctUINT8_PTR) commandBufferPhysical + offset;
 #endif
         entryLogical  =                commandBufferLogical  + offset;
-        entryHandle   =                commandBufferHandle;
+        entryLogicalBase =             commandBufferObject->logical;
+        entryMdlHandle =               commandBufferHandle;
         entryBytes    =                commandBufferSize     - offset;
     }
     else if (Command->currContext != Context)
@@ -1247,24 +1267,26 @@ gckCOMMAND_Commit(
                 /* Reset 3D dirty flag. */
                 Context->dirty3D = gcvFALSE;
 
-                entryHandle   =  contextBuffer->physical;
-
                 /* Compute the entry. */
                 if (Command->pipeSelect == gcvPIPE_2D)
                 {
 #if gcdNONPAGED_MEMORY_CACHEABLE
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical + pipeBytes;
 #endif
-                    entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + pipeBytes;
-                    entryBytes    =                Context->bufferSize     - pipeBytes;
+                    entryLogical     = (gctUINT8_PTR) contextBuffer->logical  + pipeBytes;
+                    entryLogicalBase = (gctUINT8_PTR)contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->bufferSize     - pipeBytes;
                 }
                 else
                 {
 #if gcdNONPAGED_MEMORY_CACHEABLE
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical;
 #endif
-                    entryLogical  = (gctUINT8_PTR) contextBuffer->logical;
-                    entryBytes    =                Context->bufferSize;
+                    entryLogical     = (gctUINT8_PTR) contextBuffer->logical;
+                    entryLogicalBase = (gctUINT8_PTR)contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->bufferSize;
                 }
 
                 /* See if we have to switch pipes between the context
@@ -1302,10 +1324,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link3D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
 
                 /* Mark context as not dirty. */
@@ -1320,8 +1343,6 @@ gckCOMMAND_Commit(
                 /* Mark 3D as dirty. */
                 Context->dirty3D = gcvTRUE;
 
-                entryHandle   =  contextBuffer->physical;
-
                 /* Compute the entry. */
                 if (Command->pipeSelect == gcvPIPE_2D)
                 {
@@ -1329,7 +1350,9 @@ gckCOMMAND_Commit(
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical + pipeBytes;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + pipeBytes;
-                    entryBytes    =                Context->entryOffset3D  - pipeBytes;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->entryOffset3D  - pipeBytes;
                 }
                 else
                 {
@@ -1337,7 +1360,9 @@ gckCOMMAND_Commit(
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical;
-                    entryBytes    =                Context->entryOffset3D;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->entryOffset3D;
                 }
 
                 /* Store the current context buffer. */
@@ -1370,10 +1395,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link2D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
         }
@@ -1409,9 +1435,11 @@ gckCOMMAND_Commit(
 #if gcdNONPAGED_MEMORY_CACHEABLE
                 entryPhysical = (gctUINT8_PTR) contextBuffer->physical + offset;
 #endif
+
                 entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + offset;
-                entryHandle   =  contextBuffer->physical;
-                entryBytes    =                Context->bufferSize     - offset;
+                entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                entryMdlHandle   =  contextBuffer->physical;
+                entryBytes       =  Context->bufferSize     - offset;
 
                 /* See if we have to switch pipes between the context
                    and command buffers. */
@@ -1440,10 +1468,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link3D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
             else
@@ -1454,8 +1483,6 @@ gckCOMMAND_Commit(
 
                 /* Mark 3D as dirty. */
                 Context->dirty3D = gcvTRUE;
-
-                entryHandle   =  contextBuffer->physical;
 
                 /* Compute the entry. */
                 if (Command->pipeSelect == gcvPIPE_3D)
@@ -1468,6 +1495,8 @@ gckCOMMAND_Commit(
                     entryLogical
                         = (gctUINT8_PTR) contextBuffer->logical
                         + Context->entryOffsetXDFrom3D;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   = contextBuffer->physical;
 
                     entryBytes
                         = Context->bufferSize
@@ -1483,6 +1512,8 @@ gckCOMMAND_Commit(
                     entryLogical
                         = (gctUINT8_PTR) contextBuffer->logical
                         + Context->entryOffsetXDFrom2D;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   = contextBuffer->physical;
 
                     entryBytes
                         = Context->totalSize
@@ -1516,10 +1547,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link3D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
         }
@@ -1562,8 +1594,6 @@ gckCOMMAND_Commit(
                 /* Reset 3D dirty flag. */
                 Context->dirty3D = gcvFALSE;
 
-                entryHandle   =  contextBuffer->physical;
-
                 /* Compute the entry. */
                 if (Command->pipeSelect == gcvPIPE_2D)
                 {
@@ -1571,7 +1601,9 @@ gckCOMMAND_Commit(
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical + pipeBytes;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + pipeBytes;
-                    entryBytes    =                Context->bufferSize     - pipeBytes;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->bufferSize     - pipeBytes;
                 }
                 else
                 {
@@ -1579,7 +1611,9 @@ gckCOMMAND_Commit(
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical;
-                    entryBytes    =                Context->bufferSize;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->bufferSize;
                 }
 
                 /* See if we have to switch pipes between the context
@@ -1617,24 +1651,25 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link3D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
             else
             {
                 /* Compute the entry. */
-                entryHandle   =  contextBuffer->physical;
-
                 if (Command->pipeSelect == gcvPIPE_2D)
                 {
 #if gcdNONPAGED_MEMORY_CACHEABLE
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical + pipeBytes;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + pipeBytes;
-                    entryBytes    =                Context->entryOffset3D  - pipeBytes;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   =  contextBuffer->physical;
+                    entryBytes       =  Context->entryOffset3D  - pipeBytes;
                 }
                 else
                 {
@@ -1642,7 +1677,9 @@ gckCOMMAND_Commit(
                     entryPhysical = (gctUINT8_PTR) contextBuffer->physical;
 #endif
                     entryLogical  = (gctUINT8_PTR) contextBuffer->logical;
-                    entryBytes    =                Context->entryOffset3D;
+                    entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                    entryMdlHandle   = contextBuffer->physical;
+                    entryBytes       = Context->entryOffset3D;
                 }
 
                 /* See if we have to switch pipes between the context
@@ -1672,10 +1709,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link2D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
         }
@@ -1703,8 +1741,9 @@ gckCOMMAND_Commit(
                 entryPhysical = (gctUINT8_PTR) contextBuffer->physical + offset;
 #endif
                 entryLogical  = (gctUINT8_PTR) contextBuffer->logical  + offset;
-                entryBytes    =                Context->bufferSize     - offset;
-                entryHandle   =  contextBuffer->physical;
+                entryLogicalBase = (gctUINT8_PTR) contextBuffer->logical;
+                entryMdlHandle   = contextBuffer->physical;
+                entryBytes       = Context->bufferSize     - offset;
 
                 /* See if we have to switch pipes between the context
                    and command buffers. */
@@ -1733,10 +1772,11 @@ gckCOMMAND_Commit(
                 gcmkONERROR(gckHARDWARE_Link(
                     hardware,
                     contextBuffer->link3D,
+                    commandBufferObject->logical,
                     commandBufferLogical + offset,
-                    commandBufferHandle,
                     commandBufferSize    - offset,
-                    &linkBytes
+                    &linkBytes,
+                    commandBufferHandle
                     ));
             }
             else
@@ -1766,9 +1806,10 @@ gckCOMMAND_Commit(
 #if gcdNONPAGED_MEMORY_CACHEABLE
                 entryPhysical = (gctUINT8_PTR) commandBufferPhysical + offset;
 #endif
-                entryHandle   =                commandBufferHandle;
                 entryLogical  =                commandBufferLogical  + offset;
-                entryBytes    =                commandBufferSize     - offset;
+                entryLogicalBase  =            commandBufferObject->logical;
+                entryMdlHandle    =            commandBufferHandle ;
+                entryBytes        =            commandBufferSize     - offset;
             }
         }
     }
@@ -1792,7 +1833,9 @@ gckCOMMAND_Commit(
         exitPhysical = Command->physical;
 #endif
         exitLogical  = Command->logical;
-        exitBytes    = Command->offset + waitLinkBytes;
+        exitLogicalBase = Command->logical;
+        exitMdlHandle   = Command->queues[Command->index].physical;
+        exitBytes       = Command->offset + waitLinkBytes;
     }
     else
     {
@@ -1802,21 +1845,23 @@ gckCOMMAND_Commit(
         exitPhysical = waitLinkPhysical;
 #endif
         exitLogical  = waitLinkLogical;
-        exitBytes    = waitLinkBytes;
+        exitLogicalBase = waitLinkLogicalBase;
+        exitMdlHandle   = waitLinkMdlHandle;
+        exitBytes       = waitLinkBytes;
     }
 
-    exitHandle = Command->queues[Command->index].physical;
     /* Add a new WAIT/LINK command sequence. When the command buffer which is
        currently being scheduled is fully executed by the GPU, the FE will
        jump to this WAIT/LINK sequence. */
     gcmkONERROR(gckHARDWARE_WaitLink(
         hardware,
         waitLinkLogical,
-        Command->queues[Command->index].physical,
+        waitLinkLogicalBase,
         offset,
         &waitLinkBytes,
         &waitOffset,
-        &waitSize
+        &waitSize,
+        waitLinkMdlHandle
         ));
 
     /* Compute the location if WAIT command. */
@@ -1845,12 +1890,12 @@ gckCOMMAND_Commit(
     gcmkONERROR(gckHARDWARE_Link(
         hardware,
         commandBufferLink,
+        exitLogicalBase,
         exitLogical,
-        exitHandle,
         exitBytes,
-        &linkBytes
+        &linkBytes,
+        exitMdlHandle
         ));
-
 #if gcdNONPAGED_MEMORY_CACHEABLE
     /* Flush the command buffer cache. */
     gcmkONERROR(gckOS_CacheClean(
@@ -1862,21 +1907,20 @@ gckCOMMAND_Commit(
         commandBufferSize
         ));
 #endif
-
     /* Generate a LINK from the previous WAIT/LINK command sequence to the
        entry determined above (either the context or the command buffer).
        This LINK replaces the WAIT instruction from the previous WAIT/LINK
        pair, therefore we use WAIT metrics for generation of this LINK.
-       This action will execute the entire sequence. */
+       This action will execHandleute the entire sequence. */
     gcmkONERROR(gckHARDWARE_Link(
         hardware,
         Command->waitLogical,
+        entryLogicalBase,
         entryLogical,
-        entryHandle,
         entryBytes,
-        &Command->waitSize
+        &Command->waitSize,
+        entryMdlHandle
         ));
-
 #if gcdNONPAGED_MEMORY_CACHEABLE
     /* Flush the cache for the link. */
     gcmkONERROR(gckOS_CacheClean(
@@ -1977,7 +2021,7 @@ gckCOMMAND_Commit(
 
         /* Append event record to event queue. */
         gcmkONERROR(gckEVENT_AddList(
-            Command->kernel->eventObj, &eventRecord->iface, gcvKERNEL_PIXEL, gcvTRUE
+            Command->kernel->eventObj, &eventRecord->iface, gcvKERNEL_PIXEL, gcvTRUE, gcvFALSE
             ));
 
         /* Next record in the queue. */
@@ -1996,14 +2040,14 @@ gckCOMMAND_Commit(
         EventQueue = nextEventRecord;
     }
 
-#if gcdPOWER_MANAGEMENT
-    if (Command->kernel->eventObj->queueHead == gcvNULL)
+    if (Command->kernel->eventObj->queueHead == gcvNULL
+     && Command->kernel->hardware->powerManagement == gcvTRUE
+    )
     {
         /* Commit done event by which work thread knows all jobs done. */
         gcmkVERIFY_OK(
             gckEVENT_CommitDone(Command->kernel->eventObj, gcvKERNEL_PIXEL));
     }
-#endif
 
     /* Submit events. */
     status = gckEVENT_Submit(Command->kernel->eventObj, gcvTRUE, gcvFALSE);
@@ -2134,6 +2178,7 @@ gckCOMMAND_Reserve(
         Command->offset + requestedAligned,
         &requiredBytes,
         gcvNULL,
+        gcvNULL,
         gcvNULL
         ));
 
@@ -2206,11 +2251,15 @@ gckCOMMAND_Execute(
 
     gctPHYS_ADDR waitLinkPhysical;
     gctUINT8_PTR waitLinkLogical;
+    gctUINT8_PTR waitLinkLogicalBase;
+    gctPHYS_ADDR waitLinkMdlHandle;
+
     gctUINT32 waitLinkOffset;
     gctSIZE_T waitLinkBytes;
 
     gctPHYS_ADDR waitPhysical;
     gctPOINTER waitLogical;
+
     gctUINT32 waitOffset;
     gctSIZE_T waitBytes;
 
@@ -2218,6 +2267,7 @@ gckCOMMAND_Execute(
     gctPHYS_ADDR execPhysical;
 #endif
     gctPOINTER execLogical;
+    gctPOINTER execLogicalBase;
     gctPHYS_ADDR execHandle;
 
     gctSIZE_T execBytes;
@@ -2236,16 +2286,19 @@ gckCOMMAND_Execute(
     /* Compute the location if WAIT/LINK command sequence. */
     waitLinkPhysical = (gctUINT8_PTR) Command->physical + waitLinkOffset;
     waitLinkLogical  = (gctUINT8_PTR) Command->logical  + waitLinkOffset;
+    waitLinkLogicalBase  = (gctUINT8_PTR) Command->logical;
+    waitLinkMdlHandle    = Command->queues[Command->index].physical;
 
     /* Append WAIT/LINK in command queue. */
     gcmkONERROR(gckHARDWARE_WaitLink(
         Command->kernel->hardware,
         waitLinkLogical,
-        Command->queues[Command->index].physical,
+        waitLinkLogicalBase,
         waitLinkOffset,
         &waitLinkBytes,
         &waitOffset,
-        &waitBytes
+        &waitBytes,
+        waitLinkMdlHandle
         ));
 
     /* Compute the location if WAIT command. */
@@ -2273,7 +2326,9 @@ gckCOMMAND_Execute(
         execLogical  = (gctUINT8 *) Command->logical  + Command->offset;
         execBytes    = RequestedBytes + waitLinkBytes;
     }
+    execLogicalBase = Command->logical;
     execHandle = Command->queues[Command->index].physical;
+
 #if gcdNONPAGED_MEMORY_CACHEABLE
     /* Flush the cache. */
     gcmkONERROR(gckOS_CacheClean(
@@ -2290,12 +2345,12 @@ gckCOMMAND_Execute(
     gcmkONERROR(gckHARDWARE_Link(
         Command->kernel->hardware,
         Command->waitLogical,
+        execLogicalBase,
         execLogical,
-        execHandle,
         execBytes,
-        &Command->waitSize
+        &Command->waitSize,
+        execHandle
         ));
-
 #if gcdNONPAGED_MEMORY_CACHEABLE
     /* Flush the cache. */
     gcmkONERROR(gckOS_CacheClean(
@@ -2501,16 +2556,22 @@ gckCOMMAND_Stall(
            && (timer < Command->kernel->timeOut)
 #endif
            );
-
+    if((status == gcvSTATUS_TIMEOUT)
+        &&  (timer < Command->kernel->timeOut))
+    {
+        gckOS_Log(_GFX_LOG_NOTIFY_, "gcdGPU_ADVANCETIMER_STALL gckOS_WaitSignal retried fail ERR");
+    }
     /* Bail out on timeout. */
     if (gcmIS_ERROR(status))
     {
         gcmkTRACE_N(
             gcvLEVEL_ERROR,
-            gcmSIZEOF(gctCONST_STRING) + gcmSIZEOF(gctINT),
-            "%s(%d): command stall is out of time\n",
-            __FUNCTION__, __LINE__
+            gcmSIZEOF(gceCORE) + gcmSIZEOF(gctCONST_STRING) + gcmSIZEOF(gctINT),
+            "[%d] %s(%d): command stall is out of time\n",
+            hardware->core, __FUNCTION__, __LINE__
             );
+
+        /* gckOS_DumpCallStack(os); */
 
         /* Broadcast the stuck GPU. */
         gcmkONERROR(gckOS_Broadcast(

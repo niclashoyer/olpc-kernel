@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -136,6 +147,14 @@ typedef enum _gceFEATURE
     gcvFEATURE_PE_DITHER_FIX,
     gcvFEATURE_2D_YUV_SEPARATE_STRIDE,
     gcvFEATURE_FRUSTUM_CLIP_FIX,
+    gcvFEATURE_TEXTURE_LINEAR,
+    gcvFEATURE_TEXTURE_YUV_ASSEMBLER,
+    gcvFEATURE_DYNAMIC_FREQUENCY_SCALING,
+    gcvFEATURE_BUGFIX15,
+    gcvFEATURE_2D_MIRROR_EXTENSION,
+    gcvFEATURE_ELEMENT_INDEX_UINT,
+    gcvFEATURE_DECOMPRESS_Z16,
+    gcvFEATURE_BUG_FIXES8,
 }
 gceFEATURE;
 
@@ -151,11 +170,21 @@ typedef enum _gceCHIPPOWERSTATE
     gcvPOWER_IDLE_BROADCAST,
     gcvPOWER_SUSPEND_BROADCAST,
     gcvPOWER_OFF_BROADCAST,
+    gcvPOWER_OFF_TIMEOUT_BROADCAST,
     gcvPOWER_OFF_RECOVERY,
     gcvPOWER_OFF_TIMEOUT,
     gcvPOWER_ON_AUTO
 }
 gceCHIPPOWERSTATE;
+
+/* Pulse Eater(DVFS) Control. */
+typedef enum _gceDVFS
+{
+    gcvDVFS_DISABLE = 0,
+    gcvDVFS_ENABLE_INTERNAL,    /* enable pulse eater count, and set to hw */
+    gcvDVFS_ENABLE_EXTERNAL     /* enable pulse eater count, but NOT set to hw */
+}
+gceDVFS;
 
 /* CPU cache operations */
 typedef enum _gceCACHEOPERATION
@@ -340,6 +369,16 @@ typedef enum _gceSURF_FORMAT
     gcvSURF_DXT5,
     gcvSURF_CXV8U8,
     gcvSURF_ETC1,
+    gcvSURF_R11_EAC,
+    gcvSURF_SIGNED_R11_EAC,
+    gcvSURF_RG11_EAC,
+    gcvSURF_SIGNED_RG11_EAC,
+    gcvSURF_RGB8_ETC2,
+    gcvSURF_SRGB8_ETC2,
+    gcvSURF_RGB8_PUNCHTHROUGH_ALPHA1_ETC2,
+    gcvSURF_SRGB8_PUNCHTHROUGH_ALPHA1_ETC2,
+    gcvSURF_RGBA8_ETC2_EAC,
+    gcvSURF_SRGB8_ALPHA8_ETC2_EAC,
 
     /* YUV formats. */
     gcvSURF_YUY2                = 500,
@@ -469,6 +508,17 @@ typedef enum _gceSURF_ALIGNMENT
     gcvSURF_SPLIT_SUPER_TILED,
 }
 gceSURF_ALIGNMENT;
+
+
+/* Surface Addressing. */
+typedef enum _gceSURF_ADDRESSING
+{
+    gcvSURF_NO_STRIDE_TILED = 0,
+    gcvSURF_NO_STRIDE_LINEAR,
+    gcvSURF_STRIDE_TILED,
+    gcvSURF_STRIDE_LINEAR
+}
+gceSURF_ADDRESSING;
 
 /* Transparency modes. */
 typedef enum _gce2D_TRANSPARENCY
@@ -646,6 +696,16 @@ gce2D_QUERY;
 typedef enum _gce2D_STATE
 {
     gcv2D_STATE_SPECIAL_FILTER_MIRROR_MODE       = 1,
+#if MRVL_GCU_TUNING_OPF
+    gcv2D_STATE_OPF_BLOCK_WALK_CONFIG,
+    gcv2D_STATE_OPF_BLOCK_WALK_LINEAR_ROT_OPT,
+    gcv2D_STATE_OPF_BLOCK_WALK_BLOCK_DIR_T2B,
+    gcv2D_STATE_OPF_BLOCK_WALK_PIXEL_DIR_T2B,
+    gcv2D_STATE_OPF_BLOCK_WALK_BLOCK_W_SIZE,
+    gcv2D_STATE_OPF_BLOCK_WALK_BLOCK_H_SIZE,
+    gcv2D_STATE_OPF_VERTICAL_MASK,
+    gcv2D_STATE_OPF_HORIZONTAL_MASK,
+#endif
 }
 gce2D_STATE;
 
@@ -832,6 +892,40 @@ typedef enum _gceDEBUG_MESSAGE_TYPE
     gcvMESSAGE_DUMP
 }
 gceDEBUG_MESSAGE_TYPE;
+
+typedef enum _gceSPECIAL_HINT
+{
+    gceSPECIAL_HINT0,
+    gceSPECIAL_HINT1,
+    gceSPECIAL_HINT2,
+    gceSPECIAL_HINT3,
+    /* For disable dynamic stream/index */
+    gceSPECIAL_HINT4
+}
+gceSPECIAL_HINT;
+
+typedef enum _gceMACHINECODE
+{
+    gcvMACHINECODE_HOVERJET0       = 0x0,
+    gcvMACHINECODE_HOVERJET1       = 0x1,
+
+    gcvMACHINECODE_TAIJI0          = 0x2,
+    gcvMACHINECODE_TAIJI1          = 0x3,
+    gcvMACHINECODE_TAIJI2          = 0x4,
+
+    gcvMACHINECODE_ANTUTU0         = 0x5,
+
+    gcvMACHINECODE_GLB27_RELEASE_0 = 0x6,
+    gcvMACHINECODE_GLB27_RELEASE_1 = 0x7,
+
+    gcvMACHINECODE_WAVESCAPE0      = 0x8,
+    gcvMACHINECODE_WAVESCAPE1      = 0x9,
+
+    gcvMACHINECODE_NENAMARKV2_4_0  = 0xA,
+    gcvMACHINECODE_NENAMARKV2_4_1  = 0xB,
+}
+gceMACHINECODE;
+
 
 /******************************************************************************\
 ****************************** Object Declarations *****************************

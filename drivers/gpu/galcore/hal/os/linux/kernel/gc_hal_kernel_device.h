@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -76,10 +85,6 @@ typedef struct _gckGALDEVICE
     gctBOOL             threadInitializeds[gcdMAX_GPU_COUNT];
     gctBOOL             killThread;
 
-#if MRVL_PROFILE_THREAD
-    /* The profile thread */
-    struct task_struct  *profilethread;
-#endif
     gctBOOL             powerOffWhenIdle;
     gctBOOL             needPowerOff;
     gctUINT32           profileStep;
@@ -104,14 +109,14 @@ typedef struct _gckGALDEVICE
     /* GC memory profile*/
     gctSIZE_T           reservedMem;
     gctINT32            vidMemUsage;
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     gctSIZE_T           reservedPmemMem;
     gctINT32            pmemUsage;
 #endif
     gctINT32            contiguousNonPagedMemUsage;
     gctINT32            contiguousPagedMemUsage;
     gctINT32            virtualPagedMemUsage;
-
+    gctINT32            wastBytes;
     /* GC video memory usage in detail. */
     gctINT32            indexVidMemUsage;
     gctINT32            vertexVidMemUsage;
@@ -132,13 +137,8 @@ typedef struct _gckGALDEVICE
     /*Device Debug File System Entry in Kernel*/
    struct _gcsDebugFileSystemNode * dbgnode;
 
-/* current power mode */
+    /* current power mode */
     gcePOWER_MODE       currentPMode;
-
-#if gcdPOWEROFF_TIMEOUT
-    struct task_struct  *pmThreadCtxts[gcdMAX_GPU_COUNT];
-    gctBOOL             pmThreadInitializeds[gcdMAX_GPU_COUNT];
-#endif
 }
 * gckGALDEVICE;
 
@@ -224,7 +224,7 @@ gceSTATUS gckGALDEVICE_Construct(
     IN gctSIZE_T RegisterMemSizeVG,
     IN gctUINT32 ContiguousBase,
     IN gctSIZE_T ContiguousSize,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     IN gctSIZE_T PmemSize,
 #endif
     IN gctSIZE_T BankSize,
@@ -235,6 +235,7 @@ gceSTATUS gckGALDEVICE_Construct(
     IN gctINT Signal,
     IN gctUINT LogFileSize,
     IN struct device *dev,
+    IN gctINT PowerManagement,
     OUT gckGALDEVICE *Device
     );
 

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -20,6 +29,7 @@
 
 #ifdef __cplusplus
 extern "C" {
+
 #endif
 
 /* Maps state locations within the context buffer. */
@@ -41,6 +51,7 @@ typedef struct _gcsCONTEXT
     /* For debugging: the number of context buffer in the order of creation. */
 #if gcmIS_DEBUG(gcdDEBUG_CODE)
     gctUINT                     num;
+
 #endif
 
     /* Pointer to gckEVENT object. */
@@ -51,7 +62,7 @@ typedef struct _gcsCONTEXT
 
     /* Physical address of the context buffer. */
     gctPHYS_ADDR                physical;
-
+    gctBOOL                     oldlogic;
     /* Logical address of the context buffer. */
     gctUINT32_PTR               logical;
 
@@ -109,7 +120,7 @@ struct _gckCONTEXT
 
     /* List of context buffers. */
     gcsCONTEXT_PTR              buffer;
-
+    gcuVIDMEM_NODE_PTR          node;
     /* A copy of the user record array. */
     gctUINT                     recordArraySize;
     gcsSTATE_DELTA_RECORD_PTR   recordArray;
@@ -127,11 +138,14 @@ struct _gckCONTEXT
     /* Hint array. */
 #if gcdSECURE_USER
     gctBOOL_PTR                 hint;
+
 #endif
 };
 
 #ifdef __cplusplus
 }
+
 #endif
+
 
 #endif /* __gc_hal_kernel_context_h_ */

@@ -17,7 +17,10 @@
 #if MRVL_CONFIG_SYSFS
 #include <linux/sysfs.h>
 
+#define ENABLE_DUTYCYCLE_STATES 1
+
 static gckGALDEVICE galDevice = NULL;
+static gctUINT32 nodes_count = 10;
 
 static inline int __create_sysfs_file_debug(void);
 static inline void __remove_sysfs_file_debug(void);
@@ -119,6 +122,80 @@ static ssize_t store_pm_state (struct device *dev,
     return count;
 }
 
+static ssize_t _print_profiling_states(gckKERNEL Kernel,
+                    gctUINT32 Count,
+                    char *buf)
+{
+    gctUINT32 len   = 0;
+    gctUINT32 i     = 0;
+    gctUINT32 index = 0;
+    gctUINT64 tick  = 0;
+    gceSTATUS status;
+    gctUINT32 preTick, curTick;
+    gckProfNode_PTR profNode = gcvNULL;
+
+    gcmkONERROR(gckKERNEL_QueryLastProfNode(Kernel, &index, &profNode));
+    gcmkONERROR(gckOS_GetProfileTick(&tick));
+
+    preTick = gckOS_ProfileToMS(tick);
+
+    len += sprintf(buf+len, " [GPU%d] tick = %d\n", Kernel->core, preTick);
+    len += sprintf(buf+len, " index  duration  idle_ticks  busy_ticks\n");
+    len += sprintf(buf+len, "-------+-------+-----------+-----------+\n");
+
+    for(i = 0; i < Count; i++)
+    {
+        gctUINT32 idx = (index + gcdPROFILE_NODES_NUM - i) % gcdPROFILE_NODES_NUM;
+
+        curTick = profNode[idx].tick;
+
+        len += sprintf(buf+len, "%2d(%3d):%8d%s%12d\n", i, idx,
+                                preTick-curTick,
+                                profNode[idx].idle ? "" : "\t    ",
+                                curTick);
+        preTick = curTick;
+    }
+
+    len += sprintf(buf+len, "\n");
+
+    return len;
+
+OnError:
+    return sprintf(buf, "Failed to load stats for gpu %d\n", Kernel->core);
+}
+
+static ssize_t show_profiling_stats (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    gctUINT32 i     = 0;
+    gctUINT32 len   = 0;
+
+    for(i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if(galDevice->kernels[i] == gcvNULL)
+            continue;
+
+        len += _print_profiling_states(galDevice->kernels[i], nodes_count, buf+len);
+    }
+
+    return len;
+}
+
+static ssize_t store_profiling_stats (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    int value_count = 0;
+
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d", &value_count), 1);
+    SYSFS_VERIFY_INPUT_RANGE(value_count, 5, 50);
+
+    nodes_count = value_count;
+
+    return count;
+}
+
 static ssize_t show_profiler_debug (struct device *dev,
                     struct device_attribute *attr,
                     char * buf)
@@ -182,6 +259,55 @@ static ssize_t store_runtime_debug (struct device *dev,
     return count;
 }
 
+static ssize_t show_enable_dvfs (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    int i, len = 0;
+
+    /*
+        State value:
+        - 0     disable dvfs
+        - 1     enable internal dvfs
+        - 2     enable external dvfs
+    */
+    for (i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if (galDevice->kernels[i] != gcvNULL)
+        {
+
+            len += sprintf(buf+len, "[%s] enable_dfs = %d\n",
+                                    _core_desc[i],
+                                    galDevice->kernels[i]->hardware->dvfs);
+        }
+    }
+
+    return len;
+}
+
+static ssize_t store_enable_dvfs (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    int core, state, i, gpu_count;
+
+    /* count core numbers */
+    for (i = 0, gpu_count = 0; i < gcdMAX_GPU_COUNT; i++)
+        if (galDevice->kernels[i] != gcvNULL)
+            gpu_count++;
+
+    /* read input and verify */
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d,%d", &core, &state), 2);
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, (gpu_count-1));
+    SYSFS_VERIFY_INPUT_RANGE(state, 0, 2);
+
+    /* double check kernel object */
+    if(galDevice->kernels[core] != gcvNULL)
+        galDevice->kernels[core]->hardware->dvfs = state;
+
+    return count;
+}
+
 static ssize_t show_show_commands (struct device *dev,
                     struct device_attribute *attr,
                     char * buf)
@@ -218,18 +344,257 @@ static ssize_t store_show_commands (struct device *dev,
     return count;
 }
 
+static ssize_t show_fscale (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    int len = 0, i;
+    gctUINT32 fscale = 64, minscale = 1, maxscale = 64;
+
+    for (i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if (galDevice->kernels[i] != gcvNULL)
+        {
+#if gcdENABLE_FSCALE_VAL_ADJUST
+            gcmkVERIFY_OK(gckHARDWARE_GetFscaleValue(
+                                    galDevice->kernels[i]->hardware,
+                                    &fscale, &minscale, &maxscale));
+#endif
+        }
+
+        len += sprintf(buf+len, "[%s] internal fscale value = %d\n", _core_desc[i], fscale);
+    }
+
+    return len;
+}
+
+static ssize_t store_fscale (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    int core, fscale, i, gpu_count;
+
+    for (i = 0, gpu_count = 0; i < gcdMAX_GPU_COUNT; i++)
+        if (galDevice->kernels[i] != gcvNULL)
+            gpu_count++;
+
+    /* read input and verify */
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d,%d", &core, &fscale), 2);
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, (gpu_count-1));
+    SYSFS_VERIFY_INPUT_RANGE(fscale, 1, 64);
+
+#if gcdENABLE_FSCALE_VAL_ADJUST
+    if(galDevice->kernels[core] != gcvNULL)
+        gcmkVERIFY_OK(gckHARDWARE_SetFscaleValue(
+                                galDevice->kernels[core]->hardware,
+                                fscale));
+#endif
+
+    return count;
+}
+
+static ssize_t show_register_stats (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    return sprintf(buf, "options:\n"
+                        " default 0x0            idle & clock & current-cmd\n"
+                        " offset  0xaddr         register's offset\n");
+}
+
+static ssize_t store_register_stats (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    gctCHAR type[10];
+    gctUINT32 offset, clkState = 0;
+    gctINT t = ~0;
+
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%s 0x%x", type, &offset), 2);
+    SYSFS_VERIFY_INPUT_RANGE(offset, 0, 0x30001);
+
+    if(strstr(type, "default"))
+    {
+        t = 0;
+    }
+    else if(strstr(type, "offset"))
+    {
+        t = 1;
+    }
+    else
+    {
+        gcmkPRINT("Invalid Command~");
+        return count;
+    }
+
+    gcmkVERIFY_OK(gckOS_QueryRegisterStats( galDevice->os, t, offset, &clkState));
+
+    if(t && clkState)
+    {
+        gcmkPRINT("Some Registers can't be read because of %s disabled",
+            (clkState&0x11)?("External/Internal clk"):((clkState&0x01)?"External":"Internal"));
+    }
+
+    return count;
+}
+
+static ssize_t show_clk_rate (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    gceSTATUS status;
+    unsigned int clockRate = 0;
+    int i = 0, len = 0;
+
+    for(i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if(galDevice->kernels[i] != gcvNULL)
+        {
+            status = gckOS_QueryClkRate(galDevice->os, i, &clockRate);
+            if(status == gcvSTATUS_OK)
+                len += sprintf(buf+len, "[%5s] current frequency: %u MHZ\n", _core_desc[i], clockRate/1000/1000);
+            else
+                len += sprintf(buf+len, "get clk rate failed, core: %5s", _core_desc[i]);
+
+#           if MRVL_CONFIG_SHADER_CLK_CONTROL
+            if(i == 0)
+            {
+                unsigned int shClkRate = 0;
+
+                status = gckOS_QueryShClkRate(galDevice->os, &shClkRate);
+                if(!status)
+                {
+                    len += sprintf(buf+len, "[%5s] current frequency: %u MHZ\n", "Shader", shClkRate/1000/1000);
+                }
+                else
+                {
+                    len += sprintf(buf+len, "get shader clk rate failed, core: %5s", "Shader");
+                }
+            }
+#           endif
+        }
+    }
+
+    return len;
+}
+
+static ssize_t store_clk_rate (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    gceSTATUS status;
+    int core, frequency, i, gpu_count;
+
+    for (i = 0, gpu_count = 0; i < gcdMAX_GPU_COUNT; i++)
+        if (galDevice->kernels[i] != gcvNULL)
+            gpu_count++;
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+    gpu_count++;
+#endif
+
+    /* read input and verify */
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d,%d", &core, &frequency), 2);
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, (gpu_count-1));
+    SYSFS_VERIFY_INPUT_RANGE(frequency, 156, 624);
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+    if(core ==gcvCORE_SH)
+    {
+        status = gckOS_SetShClkRate(galDevice->os, frequency*1000*1000);
+    }
+    else
+#endif
+    {
+        status = gckOS_SetClkRate(galDevice->os, core, frequency*1000*1000);
+    }
+
+    if(gcmIS_ERROR(status))
+    {
+        printk("fail to set core[%d] frequency to %d MHZ\n", core, frequency);
+    }
+
+    return count;
+}
+
+#if gcdPOWEROFF_TIMEOUT
+static ssize_t show_poweroff_timeout (struct device *dev,
+                    struct device_attribute *attr,
+                    char * buf)
+{
+    gctUINT32 timeout, i;
+    ssize_t len = 0;
+
+    for (i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if (galDevice->kernels[i] != gcvNULL)
+        {
+            gcmkVERIFY_OK(gckHARDWARE_QueryPowerOffTimeout(
+                                    galDevice->kernels[i]->hardware,
+                                    &timeout));
+
+            len += sprintf(buf+len, "[%s] power_off_timeout = %d ms\n", _core_desc[i], timeout);
+        }
+    }
+
+    len += sprintf(buf+len, "\n* Usage:\n"
+                            "  $ cat /sys/devices/.../poweroff_timeout\n"
+                            "  $ echo [core],[timeout] > /sys/devices/.../poweroff_timeout\n"
+                            );
+    return len;
+}
+
+static ssize_t store_poweroff_timeout (struct device *dev,
+                    struct device_attribute *attr,
+                    const char *buf, size_t count)
+{
+    int core, timeout, i, gpu_count;
+
+    /* count core numbers */
+    for (i = 0, gpu_count = 0; i < gcdMAX_GPU_COUNT; i++)
+        if (galDevice->kernels[i] != gcvNULL)
+            gpu_count++;
+
+    /* read input and verify */
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d,%d", &core, &timeout), 2);
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, (gpu_count-1));
+    SYSFS_VERIFY_INPUT_RANGE(timeout, 0, 3600000);
+
+    gcmkVERIFY_OK(gckHARDWARE_SetPowerOffTimeout(
+                            galDevice->kernels[core]->hardware,
+                            timeout));
+
+    return count;
+}
+
+gc_sysfs_attr_rw(poweroff_timeout);
+#endif
+
 gc_sysfs_attr_rw(pm_state);
 gc_sysfs_attr_rw(profiler_debug);
 gc_sysfs_attr_rw(power_debug);
 gc_sysfs_attr_rw(runtime_debug);
+gc_sysfs_attr_rw(enable_dvfs);
 gc_sysfs_attr_rw(show_commands);
+gc_sysfs_attr_rw(fscale);
+gc_sysfs_attr_rw(register_stats);
+gc_sysfs_attr_rw(clk_rate);
+gc_sysfs_attr_rw(profiling_stats);
 
 static struct attribute *gc_debug_attrs[] = {
     &gc_attr_pm_state.attr,
+    &gc_attr_profiling_stats.attr,
     &gc_attr_profiler_debug.attr,
+    &gc_attr_enable_dvfs.attr,
     &gc_attr_power_debug.attr,
     &gc_attr_runtime_debug.attr,
     &gc_attr_show_commands.attr,
+    &gc_attr_fscale.attr,
+    &gc_attr_register_stats.attr,
+    &gc_attr_clk_rate.attr,
+#if gcdPOWEROFF_TIMEOUT
+    &gc_attr_poweroff_timeout.attr,
+#endif
     NULL
 };
 
@@ -326,6 +691,7 @@ static ssize_t store_mem_stats (struct device *dev,
     return count;
 }
 
+#if ENABLE_DUTYCYCLE_STATES
 // TODO: finish *ticks* and *dutycycle* implementation
 static ssize_t show_ticks (struct device *dev,
                     struct device_attribute *attr,
@@ -346,16 +712,73 @@ static ssize_t show_dutycycle (struct device *dev,
                     struct device_attribute *attr,
                     char * buf)
 {
-    return sprintf(buf, "Oops, %s is under working\n", __func__);
+    return sprintf(buf, "options:\n"
+                        "(1|0) (0|1)      Start/End 3D/2D\n"
+                        "e.g.\n"
+                        "step1 # echo 1 0 > /sys/.../dutycycle\n"
+                        "step2 # echo 0 0 > /sys/.../dutycycle\n");
 }
 
 static ssize_t store_dutycycle (struct device *dev,
                     struct device_attribute *attr,
                     const char *buf, size_t count)
 {
-    printk("Oops, %s is under working\n", __func__);
+    gctBOOL start;
+    gctUINT core;
+    gctUINT32 busyRatio[4], totalTime[4], timeGap = 0;
+    gcePulseEaterDomain domain = gcvPulse_Core;
+    gceSTATUS status;
+
+    SYSFS_VERIFY_INPUT(sscanf(buf, "%d %d", &start, &core), 2);
+    SYSFS_VERIFY_INPUT_RANGE(start, 0, 1);
+#if gcdENABLE_VG
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, 2);
+#else
+    SYSFS_VERIFY_INPUT_RANGE(core, 0, 1);
+#endif
+
+    for(; domain < 2; domain++)
+    {
+        status = gckKERNEL_QueryPulseEaterIdleProfile(galDevice->kernels[core],
+                                                      start,
+                                                      domain,
+                                                      busyRatio,
+                                                      &timeGap,
+                                                      totalTime);
+
+        if(!start && !status)
+        {
+            gctINT i = 0;
+            gcmkPRINT("\n|Domain: %6s    totalTime: %8d|", domain ==0 ?"Core":"Shader" ,timeGap);
+            gcmkPRINT("|Freq   RunTime|    BusyRatio|     DutyCycle|\n");
+            for(; i < gcmCOUNTOF(busyRatio); i++)
+            {
+                gcmkPRINT("|%dM    %6u|     %8u|     %8d%%|\n", i==2?416: 156*(i+1),
+                                                               totalTime[i],
+                                                               busyRatio[i],
+                                                               totalTime[i]==0?0: ((100*((gctINT)busyRatio[i]))/(gctINT)totalTime[i]));
+            }
+        }
+        else if(status)
+        {
+            switch(status)
+            {
+                case gcvSTATUS_INVALID_ARGUMENT:
+                    printk("Invalidate argument: %d, cat /sys/../dutycycle for more info\n", status);
+                    break;
+                case gcvSTATUS_INVALID_REQUEST:
+                    printk("Statistics has started alreay, echo 0 x > /sys/.../dutycycle to stop it\n");
+                    break;
+                default:
+                    printk("cat /sys/../dutycycle for more info, status: %d\n", status);
+            }
+        }
+
+    }
+
     return count;
 }
+#endif
 
 static ssize_t show_current_freq (struct device *dev,
                     struct device_attribute *attr,
@@ -363,10 +786,18 @@ static ssize_t show_current_freq (struct device *dev,
 {
     gceSTATUS status;
     unsigned int clockRate = 0;
+    int i = 0, len = 0;
 
-    status = gckOS_QueryClkRate(galDevice->os, &clockRate);
+    for(i = 0; i < gcdMAX_GPU_COUNT; i++)
+    {
+        if(galDevice->kernels[i] != gcvNULL)
+        {
+            status = gckOS_QueryClkRate(galDevice->os, i, &clockRate);
+            len += sprintf(buf+len, "[%s] current frequency: %u KHZ\n", _core_desc[i], clockRate/1000);
+        }
+    }
 
-    return sprintf(buf, "current frequency: %u\n", clockRate);
+    return len;
 }
 
 static ssize_t show_control (struct device *dev,
@@ -421,16 +852,20 @@ static ssize_t store_control (struct device *dev,
 }
 
 gc_sysfs_attr_rw(mem_stats);
+#if ENABLE_DUTYCYCLE_STATES
 gc_sysfs_attr_rw(ticks);
 gc_sysfs_attr_rw(dutycycle);
+#endif
 gc_sysfs_attr_ro(current_freq);
 gc_sysfs_attr_rw(control);
 
 static struct attribute *gc_default_attrs[] = {
     &gc_attr_control.attr,
     &gc_attr_mem_stats.attr,
+#if ENABLE_DUTYCYCLE_STATES
     &gc_attr_ticks.attr,
     &gc_attr_dutycycle.attr,
+#endif
     &gc_attr_current_freq.attr,
     NULL
 };
@@ -491,6 +926,24 @@ static inline int __create_sysfs_file_gpufreq(void)
         }
     }
 
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+    if(galDevice->kernels[gcvCORE_MAJOR] != gcvNULL)
+    {
+        len = sprintf(buf, "gpuSh");
+        buf[len] = '\0';
+
+        kobj = kobject_create_and_add(buf,&kset_gpu->kobj);
+        if (!kobj)
+        {
+            printk("error: allocate kobj for shader core\n");
+        }
+        else
+        {
+            galDevice->kernels[gcvCORE_MAJOR]->hardware->devShObj.kobj = kobj;
+        }
+    }
+#endif
+
     return 0;
 }
 
@@ -506,6 +959,15 @@ static inline void __remove_sysfs_file_gpufreq(void)
                 continue ;
 
             kobject_put((struct kobject *)galDevice->kernels[i]->hardware->devObj.kobj);
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+            if(i == 0)
+            {
+                if(!galDevice->kernels[i]->hardware->devShObj.kobj)
+                    continue ;
+
+                kobject_put((struct kobject *)galDevice->kernels[i]->hardware->devShObj.kobj);
+            }
+#endif
         }
     }
 }

@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -85,6 +96,9 @@ typedef enum _gceHAL_COMMAND_CODES
 
     gcvHAL_READ_ALL_PROFILE_REGISTERS,
     gcvHAL_PROFILE_REGISTERS_2D,
+#if VIVANTE_PROFILER_PERDRAW
+    gcvHAL_READ_PROFILER_REGISTER_SETTING,
+#endif
 
     /* Power management. */
     gcvHAL_SET_POWER_MANAGEMENT_STATE,
@@ -154,6 +168,9 @@ typedef enum _gceHAL_COMMAND_CODES
 
     /* get mmu version */
     gcvHAL_GET_MMU_VERSION,
+
+    /* Reset time stamp. */
+    gcvHAL_QUERY_RESET_TIME_STAMP,
 }
 gceHAL_COMMAND_CODES;
 
@@ -380,6 +397,7 @@ typedef struct _gcsHAL_INTERFACE
             /* Name and line of the calling function */
             IN gctCHAR                 funcName[gcdMAX_FUNC_NAME_LEN];
             IN gctINT                   line;
+            IN OUT  gctPHYS_ADDR       physical;
         }
         AllocateLinearVideoMemory;
 
@@ -682,6 +700,16 @@ typedef struct _gcsHAL_INTERFACE
         }
         SetProfileSetting;
 
+#if VIVANTE_PROFILER_PERDRAW
+        /* gcvHAL_READ_PROFILER_REGISTER_SETTING */
+        struct _gcsHAL_READ_PROFILER_REGISTER_SETTING
+         {
+            /*Should Clear Register*/
+            IN gctBOOL               bclear;
+         }
+        SetProfilerRegisterClear;
+#endif
+
         /* gcvHAL_READ_ALL_PROFILE_REGISTERS */
         struct _gcsHAL_READ_ALL_PROFILE_REGISTERS
         {
@@ -938,6 +966,12 @@ typedef struct _gcsHAL_INTERFACE
             OUT gctUINT             maxValue;
         }
         GetFscaleValue;
+
+        struct _gcsHAL_QUERY_RESET_TIME_STAMP
+        {
+            OUT gctUINT64           timeStamp;
+        }
+        QueryResetTimeStamp;
     }
     u;
 }

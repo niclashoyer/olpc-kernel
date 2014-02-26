@@ -13,11 +13,17 @@ galcore-y   :=  hal/os/linux/kernel/gc_hal_kernel_device.o \
                 hal/os/linux/kernel/gc_hal_kernel_os.o \
                 hal/os/linux/kernel/gc_hal_kernel_sysfs.o \
                 hal/os/linux/kernel/gc_hal_kernel_debugfs.o \
+                hal/os/linux/kernel/gc_hal_kernel_sysfs_test.o \
                 hal/kernel/gc_hal_kernel.o \
                 hal/kernel/gc_hal_kernel_command.o \
+                hal/kernel/gc_hal_kernel_debug.o \
+                hal/kernel/gc_hal_kernel_db.o \
+                hal/kernel/gc_hal_kernel_event.o \
                 hal/kernel/gc_hal_kernel_heap.o \
                 hal/kernel/gc_hal_kernel_mmu.o \
                 hal/kernel/gc_hal_kernel_video_memory.o \
+                hal/kernel/gc_hal_kernel_power.o \
+                arch/unified_reg/hal/kernel/gc_hal_kernel_context.o \
                 arch/unified_reg/hal/kernel/gc_hal_kernel_hardware.o
 
 ifeq ($(CONFIG_GALCORE_USE_3D_VG),y)
@@ -26,13 +32,10 @@ galcore-y   +=  hal/kernel/gc_hal_kernel_debug.o \
 		hal/kernel/gc_hal_kernel_db.o \
 		hal/kernel/gc_hal_kernel_event.o \
                 arch/unified_reg/hal/kernel/gc_hal_kernel_context.o
-else
-galcore-y   +=  hal/kernel/gc_hal_kernel_interrupt.o \
-                arch/unified_reg/hal/kernel/gc_hal_kernel_hardware_command.o
 endif
 
 ifeq ($(CONFIG_GALCORE_DEBUG),y)
-ccflags-y += -DDBG=1 -DDEBUG=1 -D_DEBUG=1
+ccflags-y += -DDBG=1 -DDEBUG -D_DEBUG
 else
 ccflags-y += -DDBG=0
 endif
@@ -99,6 +102,12 @@ ifeq ($(CONFIG_GALCORE_CACHE_FUNCTION_UNIMPLEMENTED), 1)
 ccflags-y += -DgcdCACHE_FUNCTION_UNIMPLEMENTED=1
 else
 ccflags-y += -DgcdCACHE_FUNCTION_UNIMPLEMENTED=0
+endif
+
+ifeq ($(CONFIG_GALCORE_ANDROID), y)
+ccflags-y += -DANDROID=1 -DUSE_GPU_FREQ=1 -DCONFIG_DOVE_GPU=0
+else
+ccflags-y += -DANDROID=0 -DUSE_GPU_FREQ=0 -DCONFIG_DOVE_GPU=0
 endif
 
 ifeq ($(CONFIG_SMP), y)

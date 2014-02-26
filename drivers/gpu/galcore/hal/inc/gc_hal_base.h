@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -51,6 +62,8 @@ typedef struct _gckRecursiveMutex *     gckRecursiveMutex;
 typedef struct _gcsSPINLOCK *           gcsSPINLOCK;
 typedef struct _gcsDPContext *          gcoDPContext;
 
+typedef struct gcsATOM *                gcsATOM_PTR;
+
 #if gcdENABLE_VG
 typedef struct _gcoVG *                 gcoVG;
 typedef struct _gcsCOMPLETION_SIGNAL *  gcsCOMPLETION_SIGNAL_PTR;
@@ -69,23 +82,24 @@ struct gcWhiteList
 
 typedef enum _gceWhiteList
 {
-    gcvWhiteList_Limited   = 1,
-    gcvWhiteList_UnLimited = 2,
-    gcvWhiteList_Customize = 3
+    gcvWhiteList_UnLimited = 1,
+    gcvWhiteList_Customize = 2
 }gceWhiteList;
 
 struct _gcsDPContext
 {
     gco3D           engine3D;
-    gco2D           engine2D;
     gcoHARDWARE     hardware;
-    gcoHARDWARE     hardware2D;
 };
+
+#if gcdSYNC
+typedef struct _gcoFENCE *              gcoFENCE;
+typedef struct _gcsSYNC_CONTEXT  *      gcsSYNC_CONTEXT_PTR;
+#endif
 
 /******************************************************************************\
 ******************************* Process local storage *************************
 \******************************************************************************/
-
 typedef struct _gcsPLS * gcsPLS_PTR;
 typedef struct _gcsPLS
 {
@@ -113,18 +127,38 @@ typedef struct _gcsPLS
     gctPOINTER                  eglSurfaceInfo;
     gceSURF_FORMAT              eglConfigFormat;
 
+    /* PorcessID of the constrcutor process */
+    gctUINT32                   processID;
+
+    /* Reference count for destructor. */
+    gcsATOM_PTR                 reference;
+
 #if MRVL_ENABLE_WHITE_LIST
     /* White List*/
-    struct gcWhiteList *       gFpsBenchHead;
-    struct gcWhiteList *       gFpsBenchCur;
-    struct gcWhiteList *       gFpsSpecialHead;
-    struct gcWhiteList *       gFpsSpecialCur;
-    struct gcWhiteList *       gFpsCustomizeHead;
-    struct gcWhiteList *       gFpsCustomizeCur;
-    gctBOOL                    gFpsEnable;
+    struct gcWhiteList *        gFpsBenchHead;
+    struct gcWhiteList *        gFpsBenchCur;
+    struct gcWhiteList *        gFpsCustomizeHead;
+    struct gcWhiteList *        gFpsCustomizeCur;
+    gctBOOL                     gFpsEnable;
 #endif
 
-    gctBOOL                    bBasemarkGUI;
+    gctBOOL                     bBasemarkGUI;
+    gctBOOL                     bGLBenchmark;
+
+    gctBOOL                     bKFS;
+#if gcdUSE_NPOT_PATCH
+    gctBOOL                     bNeedSupportNP2Texture;
+
+#endif
+
+    gctBOOL                     bDungeonDefenders;
+    gctBOOL                     bBypassMode;
+
+    /* Workaround for chrome createContext setting states to wrong HW issue.*/
+    gctBOOL                     bChrome;
+
+    /* Game patch for F18CarrierLanding to force it choose suitable EGL config. */
+    gctBOOL                     bF18;
 }
 gcsPLS;
 
@@ -133,11 +167,22 @@ extern gcsPLS gcPLS;
 /******************************************************************************\
 ******************************* Thread local storage *************************
 \******************************************************************************/
-
+#if MRVL_ENABLE_USER_LEAK_CHECK
+typedef struct _OsMemRecord * OsMemRecord_PTR;
+typedef struct _OsMemRecord
+{
+    gctSIZE_T  Bytes;
+    gctPOINTER Memory;
+    gctUINT32  tid;
+    gctCHAR    funcName[128];
+    gctINT     line;
+    OsMemRecord_PTR next;
+}OsMemRecord;
+#endif
 typedef struct _gcsTLS * gcsTLS_PTR;
 
 typedef void (* gctTLS_DESTRUCTOR) (
-    gcsTLS_PTR TLS
+    gcsTLS_PTR
     );
 
 typedef struct _gcsTLS
@@ -158,6 +203,9 @@ typedef struct _gcsTLS
 
 #ifndef VIVANTE_NO_3D
     gco3D                       engine3D;
+#endif
+#if gcdSYNC
+    gctBOOL                     fenceEnable;
 #endif
     gco2D                       engine2D;
     gctBOOL                     copied;
@@ -191,10 +239,10 @@ typedef enum _gcePOOL
     gcvPOOL_CONTIGUOUS,
     gcvPOOL_DEFAULT_FORCE_CONTIGUOUS,
     gcvPOOL_DEFAULT_FORCE_CONTIGUOUS_CACHEABLE,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     gcvPOOL_PMEM,
 #endif
-
+    gcvPOOL_CMDBUF,
     gcvPOOL_NUMBER_OF_POOLS
 }
 gcePOOL;
@@ -393,6 +441,11 @@ gcoHAL_GetFscaleValue(
     OUT gctUINT * MaxFscaleValue
     );
 
+gceSTATUS
+gcoHAL_SetBltNP2Texture(
+    gctBOOL enable
+    );
+
 #ifndef VIVANTE_NO_3D
 /* Get pointer to gco3D object. */
 gceSTATUS
@@ -451,6 +504,13 @@ gceSTATUS gcoHAL_QueryChipMinorFeatures(
     OUT gctUINT32* NumFeatures,
     OUT gctUINT32* ChipMinorFeatures
     );
+
+/*Check whether support NP2 texture*/
+gctBOOL
+gcoOS_IsNeededSupportNP2Texture(
+    IN gctCHAR* ProcName
+    );
+
 
 /* Query the amount of video memory. */
 gceSTATUS
@@ -648,6 +708,11 @@ gcoHAL_QuerySeparated3D2D(
     IN gcoHAL Hal
     );
 
+gceSTATUS
+gcoHAL_QuerySpecialHint(
+    IN gceSPECIAL_HINT Hint
+    );
+
 /* Get pointer to gcoVG object. */
 gceSTATUS
 gcoHAL_GetVGEngine(
@@ -691,6 +756,13 @@ gcoOS_SetPLSValue(
     IN gcePLS_VALUE key,
     OUT gctPOINTER value
     );
+
+/* Judge the TLS is null or not*/
+gceSTATUS
+gcoOS_IsNULLTLS(
+    void
+    );
+
 
 /* Get access to the thread local storage. */
 gceSTATUS
@@ -765,12 +837,29 @@ gcoOS_GetMmuVersion(
     );
 
 /* Allocate memory from the heap. */
+#if !MRVL_ENABLE_USER_LEAK_CHECK
 gceSTATUS
 gcoOS_Allocate(
     IN gcoOS Os,
     IN gctSIZE_T Bytes,
     OUT gctPOINTER * Memory
     );
+#else
+gceSTATUS
+_gcoOS_Allocate(
+    IN gcoOS Os,
+    IN gctSIZE_T Bytes,
+    OUT gctPOINTER * Memory,
+    IN gctCONST_STRING Function,
+    IN gctINT Line
+     );
+
+#define gcoOS_Allocate(Os, Bytes, Memory) \
+    _gcoOS_Allocate(Os, Bytes, Memory, __FUNCTION__, __LINE__)
+#define gcoOS_AllocateC(Os, Bytes, Memory,__FUNCTION__,__LINE__) \
+    _gcoOS_Allocate(Os, Bytes, Memory, __FUNCTION__, __LINE__)
+#endif
+
 
 /* Get allocated memory size. */
 gceSTATUS
@@ -1297,6 +1386,11 @@ gcoOS_DetectProcessByName(
     IN gctCONST_STRING Name
     );
 
+gceSTATUS
+gcoOS_DetectProcessByEncryptedName(
+    IN gctCONST_STRING Name
+    );
+
 /*----------------------------------------------------------------------------*/
 /*----- MRVL_BENCH -----------------------------------------------------------*/
 /* Used for benchmark GC performance on critial section. */
@@ -1449,8 +1543,6 @@ gcoDUMP_ApiBenchStateEnd(
 
 /*----------------------------------------------------------------------------*/
 /*----- Atoms ----------------------------------------------------------------*/
-
-typedef struct gcsATOM * gcsATOM_PTR;
 
 /* Construct an atom. */
 gceSTATUS
@@ -2123,6 +2215,15 @@ gcoSURF_GetAlignedSize(
     OUT gctINT * Stride
     );
 
+/* Get surface aligned sizes. */
+gceSTATUS
+gcoSURF_GetAlignedSizeEx(
+    IN gcoSURF Surface,
+    OUT gctUINT * Width,
+    OUT gctUINT * Height,
+    OUT gctINT * Strides
+    );
+
 /* Get alignments. */
 gceSTATUS
 gcoSURF_GetAlignment(
@@ -2189,6 +2290,9 @@ gcoSURF_FillFromTile(
     IN gcoSURF Surface
     );
 
+/* Check if surface needs a filler. */
+gceSTATUS gcoSURF_NeedFiller(IN gcoSURF Surface);
+
 /* Fill surface with a value. */
 gceSTATUS
 gcoSURF_Fill(
@@ -2238,6 +2342,14 @@ gcoSURF_SetWindow(
     IN gctUINT Height
     );
 
+/* Set width/height alignment of the surface directly and calculate stride/size. This is only for dri backend now. Please be careful before use. */
+gceSTATUS
+gcoSURF_SetAlignment(
+    IN gcoSURF Surface,
+    IN gctUINT Width,
+    IN gctUINT Height
+    );
+
 /* Increase reference count of the surface. */
 gceSTATUS
 gcoSURF_ReferenceSurface(
@@ -2269,6 +2381,12 @@ gceSTATUS
 gcoSURF_SetOffset(
     IN gcoSURF Surface,
     IN gctUINT Offset
+    );
+
+gceSTATUS
+gcoSURF_GetOffset(
+    IN gcoSURF Surface,
+    OUT gctUINT *Offset
     );
 
 gceSTATUS
@@ -2726,6 +2844,7 @@ gcoOS_DebugTrace(
 #define gcvZONE_DEVICE          (1 << 10)
 #define gcvZONE_DATABASE        (1 << 11)
 #define gcvZONE_INTERRUPT       (1 << 12)
+#define gcvZONE_POWER           (1 << 13)
 
 /* User zones. */
 #define gcvZONE_HAL             (1 << 3)
@@ -3769,7 +3888,6 @@ gckOS_DebugStatus2Name(
 **
 **      func    Function to evaluate.
 */
-#if 0
 #define _gcmONERROR(prefix, func) \
     do \
     { \
@@ -3784,19 +3902,6 @@ gckOS_DebugStatus2Name(
         } \
     } \
     while (gcvFALSE)
-#endif
-#if 1
-#define _gcmONERROR(prefix, func) \
-    do \
-    { \
-        status = func; \
-        if (gcmIS_ERROR(status)) \
-        { \
-            goto OnError; \
-        } \
-    } \
-    while (gcvFALSE)
-#endif
 #define _gcmkONERROR(prefix, func) \
     do \
     { \
@@ -3930,7 +4035,7 @@ gckOS_DebugStatus2Name(
        { \
            if (!(arg)) \
            { \
-               prefix##TRACE(gcvLEVEL_ERROR, #prefix "VERIFY_ARGUMENT failed:"); \
+               prefix##TRACE(gcvLEVEL_ERROR, #prefix "VERIFY_ARGUMENT failed: %s (%d)", __func__, __LINE__); \
                prefix##ASSERT(arg); \
                prefix##FOOTER_ARG("status=%d", gcvSTATUS_INVALID_ARGUMENT); \
                return gcvSTATUS_INVALID_ARGUMENT; \
@@ -4092,6 +4197,7 @@ gcGetUserDebugOption(
     void
     );
 
+#if gcdHAS_ELLIPSES
 #define gcmUSER_DEBUG_MSG(level, ...) \
     do \
     { \
@@ -4103,6 +4209,11 @@ gcGetUserDebugOption(
 
 #define gcmUSER_DEBUG_ERROR_MSG(...)   gcmUSER_DEBUG_MSG(gcvDEBUG_MSG_ERROR, "Error: " __VA_ARGS__)
 #define gcmUSER_DEBUG_WARNING_MSG(...) gcmUSER_DEBUG_MSG(gcvDEBUG_MSG_WARNING, "Warring: " __VA_ARGS__)
+#else
+#define gcmUSER_DEBUG_MSG
+#define gcmUSER_DEBUG_ERROR_MSG
+#define gcmUSER_DEBUG_WARNING_MSG
+#endif
 
 #ifdef __cplusplus
 }

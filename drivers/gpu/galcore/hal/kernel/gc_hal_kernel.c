@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -14,8 +23,9 @@
 
 
 #include "gc_hal_kernel_precomp.h"
+#include "linux/kernel.h"
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
 #include <asm/page.h>
 #endif
 
@@ -66,6 +76,9 @@ gctCONST_STRING _DispatchText[] =
     gcmDEFINE2TEXT(gcvHAL_GET_PROFILE_SETTING),
     gcmDEFINE2TEXT(gcvHAL_SET_PROFILE_SETTING),
     gcmDEFINE2TEXT(gcvHAL_READ_ALL_PROFILE_REGISTERS),
+#if VIVANTE_PROFILER_PERDRAW
+    gcmDEFINE2TEXT(gcvHAL_READ_PROFILER_REGISTER_SETTING),
+#endif
     gcmDEFINE2TEXT(gcvHAL_PROFILE_REGISTERS_2D),
     gcmDEFINE2TEXT(gcvHAL_SET_POWER_MANAGEMENT_STATE),
     gcmDEFINE2TEXT(gcvHAL_QUERY_POWER_MANAGEMENT_STATE),
@@ -126,9 +139,9 @@ _ResetFinishFunction(
 */
 #ifdef ANDROID
 #if gcdNEW_PROFILER_FILE
-#define DEFAULT_PROFILE_FILE_NAME   "/sdcard/vprofiler.vpd"
+#define DEFAULT_PROFILE_FILE_NAME   "/data/dump/vprofiler.vpd"
 #else
-#define DEFAULT_PROFILE_FILE_NAME   "/sdcard/vprofiler.xml"
+#define DEFAULT_PROFILE_FILE_NAME   "/data/dump/vprofiler.xml"
 #endif
 #else
 #if gcdNEW_PROFILER_FILE
@@ -170,6 +183,9 @@ gckKERNEL_Construct(
     kernel->command      = gcvNULL;
     kernel->eventObj     = gcvNULL;
     kernel->mmu          = gcvNULL;
+#if gcdDVFS
+    kernel->dvfs         = gcvNULL;
+#endif
 
     if (SharedDB == gcvNULL)
     {
@@ -281,7 +297,7 @@ gckKERNEL_Construct(
 
         /* Construct the gckMMU object. */
         gcmkONERROR(
-            gckMMU_Construct(kernel, gcdMMU_SIZE, &kernel->mmu));
+            gckMMU_Construct(kernel, gcdMMU_SIZE, Core, &kernel->mmu));
 
 #if gcdENABLE_RECOVERY
         gcmkONERROR(
@@ -292,16 +308,23 @@ gckKERNEL_Construct(
                               (gctTIMERFUNCTION)_ResetFinishFunction,
                               (gctPOINTER)kernel,
                               &kernel->resetFlagClearTimer));
+        kernel->resetTimeStamp = 0;
+#endif
+
+#if gcdDVFS
+        if (gckHARDWARE_IsFeatureAvailable(kernel->hardware,
+                                           gcvFEATURE_DYNAMIC_FREQUENCY_SCALING))
+        {
+            gcmkONERROR(gckDVFS_Construct(kernel->hardware, &kernel->dvfs));
+            gcmkONERROR(gckDVFS_Start(kernel->dvfs));
+        }
 #endif
     }
 
 #if VIVANTE_PROFILER
     /* Initialize profile setting */
-#if defined ANDROID
-    kernel->profileEnable = gcvFALSE;
-#else
     kernel->profileEnable = gcvTRUE;
-#endif
+    kernel->profileCleanRegister = gcvTRUE;
 
     gcmkVERIFY_OK(
         gckOS_MemCopy(kernel->profileFileName,
@@ -360,7 +383,7 @@ OnError:
         if (kernel->resetFlagClearTimer)
         {
             gcmkVERIFY_OK(gckOS_StopTimer(Os, kernel->resetFlagClearTimer));
-            gcmkVERIFY_OK(gckOS_DestoryTimer(Os, kernel->resetFlagClearTimer));
+            gcmkVERIFY_OK(gckOS_DestroyTimer(Os, kernel->resetFlagClearTimer));
         }
 #endif
 
@@ -379,6 +402,14 @@ OnError:
 
             gcmkVERIFY_OK(gcmkOS_SAFE_FREE(Os, kernel->db));
         }
+
+#if gcdDVFS
+        if (kernel->dvfs)
+        {
+            gcmkVERIFY_OK(gckDVFS_Stop(kernel->dvfs));
+            gcmkVERIFY_OK(gckDVFS_Destroy(kernel->dvfs));
+        }
+#endif
 
         gcmkVERIFY_OK(gcmkOS_SAFE_FREE(Os, kernel));
     }
@@ -438,6 +469,7 @@ gckKERNEL_Destroy(
              database = databaseNext)
         {
             databaseNext = database->next;
+            gcmkVERIFY_OK(gcmkOS_SAFE_FREE(Kernel->os, database->htable));
             gcmkVERIFY_OK(gcmkOS_SAFE_FREE(Kernel->os, database));
         }
 
@@ -485,13 +517,22 @@ gckKERNEL_Destroy(
         if (Kernel->resetFlagClearTimer)
         {
             gcmkVERIFY_OK(gckOS_StopTimer(Kernel->os, Kernel->resetFlagClearTimer));
-            gcmkVERIFY_OK(gckOS_DestoryTimer(Kernel->os, Kernel->resetFlagClearTimer));
+            gcmkVERIFY_OK(gckOS_DestroyTimer(Kernel->os, Kernel->resetFlagClearTimer));
         }
 #endif
     }
 
     /* Detsroy the client atom. */
     gcmkVERIFY_OK(gckOS_AtomDestroy(Kernel->os, Kernel->atomClients));
+
+
+#if gcdDVFS
+    if (Kernel->dvfs)
+    {
+        gcmkVERIFY_OK(gckDVFS_Stop(Kernel->dvfs));
+        gcmkVERIFY_OK(gckDVFS_Destroy(Kernel->dvfs));
+    }
+#endif
 
     /* Mark the gckKERNEL object as unknown. */
     Kernel->object.type = gcvOBJ_UNKNOWN;
@@ -504,37 +545,33 @@ gckKERNEL_Destroy(
     return gcvSTATUS_OK;
 }
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
 /*******************************************************************************
 **
-** _UsePmem
+** _UseSmallSizePool
 **
-** Calculate whether use PMEM memory or reserved memory to reduce memory fragment
+** Calculate whether reserved memory to reduce memory fragment
 **
 ** The rule is the mon-aligned bytes take the ratio of total size.
 **
 ** current ration is 10%, if waste bytes larger than 10% of total size, we use
 **
-** Reserved memory to avoid too many fragment, else use Pmem.
+** Reserved memory to avoid too many fragment, else use other.
 **
 */
-static inline gctBOOL _UsePmem(IN gctSIZE_T Bytes)
+static inline gctBOOL _UseSmallSizePool(IN gctSIZE_T Bytes)
 {
     gctSIZE_T wasteBytes = (PAGE_SIZE - (Bytes & (PAGE_SIZE - 1))) % PAGE_SIZE;
 
-    /* For those memory size less than 512k, let them go to reserve memory to allocate. */
-    if(Bytes <= (512 << 10))
+    /* For those memory size less than 512k, let them go to reserve memory to allocate. remove for shrink*/
+    /* WasteBytes /Bytes < 0.1. */
+    if((wasteBytes * 10) < Bytes)
     {
         return gcvFALSE;
-    }
-    /* WasteBytes /Bytes < 0.1. */
-    else if((wasteBytes * 10) < Bytes)
-    {
-        return gcvTRUE;
     }
     else
     {
-        return gcvFALSE;
+        return gcvTRUE;
     }
 }
 
@@ -616,6 +653,7 @@ _AllocateMemory(
     case gcvPOOL_DEFAULT:
     case gcvPOOL_LOCAL:
     case gcvPOOL_UNIFIED:
+    case gcvPOOL_CMDBUF:
         pool= gcvPOOL_SYSTEM;
         break;
 
@@ -635,38 +673,46 @@ _AllocateMemory(
             gckOS_GetPageSize(Kernel->os, &pageSize));
 
         bytesAligned = gcmALIGN(Bytes, pageSize);
-
         /* Get pointer to gckVIDMEM object for pool. */
+
         gcmkERR_BREAK(
             gckKERNEL_GetVideoMemoryPool(Kernel, pool, &videoMemory));
-
-        if(_UsePmem(Bytes))
+        if((Kernel->hardware->mmuVersion == 0)&&(*Pool == gcvPOOL_CMDBUF))
         {
-            /* Try to allocate memory from pmem firstly. */
+            if(_UseSmallSizePool(Bytes))
+            {
+                /* Try to allocate memory from reserve */
+                gckVIDMEM_AllocateReserve();
+            }
+
+            /* Try to allocate memory from pmem */
             gckVIDMEM_AllocateMemory(gcvTRUE, gcvTRUE);
 
-            /* Try to allocate memory from reserve if pmem failed. */
-            gckVIDMEM_AllocateReserve();
+            /* Try to allocate memory from contiguous memory if above allocate failed. */
+            gckVIDMEM_AllocateMemory(gcvTRUE, gcvFALSE);
         }
         else
         {
-            /* Try to allocate memory from reserve first. */
-            gckVIDMEM_AllocateReserve();
+            if(_UseSmallSizePool(Bytes))
+            {
+                /* Try to allocate memory from reserve first. */
+                gckVIDMEM_AllocateReserve();
 
-            /* Try to allocate memory from pmem if reserved failed. */
+            }
+
+            /* Try to allocate memory from pmem */
             gckVIDMEM_AllocateMemory(gcvTRUE, gcvTRUE);
-        }
 
-        /* Try to allocate memory from contiguous memory if above allocate failed. */
-        gckVIDMEM_AllocateMemory(gcvTRUE, gcvFALSE);
+            /* Try to allocate memory from contiguous memory if above allocate failed. */
+            gckVIDMEM_AllocateMemory(gcvTRUE, gcvFALSE);
 
-
-        /* Try to allocate memory from vmalloc if above allocate failed. */
-        if((Type != gcvSURF_TILE_STATUS) ||
-            ((Type == gcvSURF_TILE_STATUS) &&
-            (gcvSTATUS_TRUE == gckHARDWARE_IsFeatureAvailable(Kernel->hardware, gcvFEATURE_MC20))))
-        {
-            gckVIDMEM_AllocateMemory(gcvFALSE, gcvFALSE);
+            /* Try to allocate memory from vmalloc if above allocate failed. */
+            if((Type != gcvSURF_TILE_STATUS) ||
+                ((Type == gcvSURF_TILE_STATUS) &&
+                (gcvSTATUS_TRUE == gckHARDWARE_IsFeatureAvailable(Kernel->hardware, gcvFEATURE_MC20))))
+            {
+                gckVIDMEM_AllocateMemory(gcvFALSE, gcvFALSE);
+            }
         }
     }
     while(gcvFALSE);
@@ -689,9 +735,9 @@ _AllocateMemory(
     else
     {
         gcmkTRACE(gcvLEVEL_ERROR,
-            "%s(%d), _AllocateMemory failed, Type %d, Pool %d, Byte %d, UsePmem %d",
+            "%s(%d), _AllocateMemory failed, Type %d, Pool %d, Byte %d, _UseSmallSizePool %d",
             __FUNCTION__, __LINE__,
-            Type, *Pool, Bytes, _UsePmem(Bytes));
+            Type, *Pool, Bytes, _UseSmallSizePool(Bytes));
     }
 
     gcmkFOOTER_ARG("*Node=0x%x", *Node);
@@ -983,6 +1029,10 @@ gckKERNEL_Dispatch(
     gcsDATABASE_RECORD record;
     gctPOINTER    data;
 
+#if gcdREGISTER_ACCESS_FROM_USER
+    gctBOOL acquiredMtx = gcvFALSE;
+#endif
+
     gcmkHEADER_ARG("Kernel=0x%x FromUser=%d Interface=0x%x",
                    Kernel, FromUser, Interface);
 
@@ -1196,9 +1246,12 @@ gckKERNEL_Dispatch(
             gckOS_Sprintf(node->VidMem.funcName,
                    Interface->u.AllocateLinearVideoMemory.funcName);
             node->VidMem.line = Interface->u.AllocateLinearVideoMemory.line;
+            Interface->u.AllocateLinearVideoMemory.physical = 0;
         }
         else
         {
+            Interface->u.AllocateLinearVideoMemory.physical = node->Virtual.physical;
+
             bytes = node->Virtual.bytes;
             gckOS_Sprintf(node->Virtual.funcName,
                    Interface->u.AllocateLinearVideoMemory.funcName);
@@ -1454,7 +1507,7 @@ gckKERNEL_Dispatch(
             break;
 
         case gcvUSER_SIGNAL_WAIT:
-#if gcdGPU_TIMEOUT
+#if 0 /* gcdGPU_TIMEOUT */
             if (Interface->u.UserSignal.wait == gcvINFINITE)
             {
                 gckHARDWARE hardware;
@@ -1471,7 +1524,7 @@ gckKERNEL_Dispatch(
                     {
                         gcmkONERROR(
                             gckOS_SignalQueryHardware(Kernel->os,
-                                                      (gctSIGNAL)Interface->u.UserSignal.id,
+                                                      (gctSIGNAL)(gctUINTPTR_T)Interface->u.UserSignal.id,
                                                       &hardware));
 
                         if (hardware)
@@ -1538,8 +1591,8 @@ gckKERNEL_Dispatch(
         case gcvUSER_SIGNAL_MAP:
             gcmkONERROR(
                 gckOS_MapSignal(Kernel->os,
-                               (gctSIGNAL)Interface->u.UserSignal.id,
-                               (gctHANDLE)processID,
+                               (gctSIGNAL)(gctUINTPTR_T)Interface->u.UserSignal.id,
+                               (gctHANDLE)(gctUINTPTR_T)processID,
                                &signal));
 
             gcmkVERIFY_OK(
@@ -1598,7 +1651,8 @@ gckKERNEL_Dispatch(
         {
             gceCHIPPOWERSTATE power;
 
-            gckOS_AcquireMutex(Kernel->os, Kernel->hardware->powerMutex, gcvINFINITE);
+            gckOS_AcquireRecMutex(Kernel->os, Kernel->hardware->recMutexPower, gcvINFINITE);
+            acquiredMtx = gcvTRUE;
             gcmkONERROR(gckHARDWARE_QueryPowerManagementState(Kernel->hardware,
                                                               &power));
             if (power == gcvPOWER_ON)
@@ -1616,7 +1670,8 @@ gckKERNEL_Dispatch(
                 Interface->u.ReadRegisterData.data = 0;
                 status = gcvSTATUS_CHIP_NOT_READY;
             }
-            gcmkONERROR(gckOS_ReleaseMutex(Kernel->os, Kernel->hardware->powerMutex));
+            gcmkONERROR(gckOS_ReleaseRecMutex(Kernel->os, Kernel->hardware->recMutexPower));
+            acquiredMtx = gcvFALSE;
         }
 #else
         /* No access from user land to read registers. */
@@ -1630,7 +1685,8 @@ gckKERNEL_Dispatch(
         {
             gceCHIPPOWERSTATE power;
 
-            gckOS_AcquireMutex(Kernel->os, Kernel->hardware->powerMutex, gcvINFINITE);
+            gckOS_AcquireRecMutex(Kernel->os, Kernel->hardware->recMutexPower, gcvINFINITE);
+            acquiredMtx = gcvTRUE;
             gcmkONERROR(gckHARDWARE_QueryPowerManagementState(Kernel->hardware,
                                                                   &power));
             if (power == gcvPOWER_ON)
@@ -1648,7 +1704,8 @@ gckKERNEL_Dispatch(
                 Interface->u.WriteRegisterData.data = 0;
                 status = gcvSTATUS_CHIP_NOT_READY;
             }
-            gcmkONERROR(gckOS_ReleaseMutex(Kernel->os, Kernel->hardware->powerMutex));
+            gcmkONERROR(gckOS_ReleaseRecMutex(Kernel->os, Kernel->hardware->recMutexPower));
+            acquiredMtx = gcvFALSE;
         }
 #else
         /* No access from user land to write registers. */
@@ -1662,6 +1719,7 @@ gckKERNEL_Dispatch(
         gcmkONERROR(
             gckHARDWARE_QueryProfileRegisters(
                 Kernel->hardware,
+                Kernel->profileCleanRegister,
                 &Interface->u.RegisterProfileData.counters));
 #else
         status = gcvSTATUS_OK;
@@ -1693,7 +1751,6 @@ gckKERNEL_Dispatch(
 
         status = gcvSTATUS_OK;
         break;
-
     case gcvHAL_SET_PROFILE_SETTING:
 #if VIVANTE_PROFILER
         /* Set profile setting */
@@ -1707,6 +1764,15 @@ gckKERNEL_Dispatch(
 
         status = gcvSTATUS_OK;
         break;
+
+#if VIVANTE_PROFILER_PERDRAW
+    case gcvHAL_READ_PROFILER_REGISTER_SETTING:
+    #if VIVANTE_PROFILER
+        Kernel->profileCleanRegister = Interface->u.SetProfilerRegisterClear.bclear;
+    #endif
+        status = gcvSTATUS_OK;
+        break;
+#endif
 
     case gcvHAL_QUERY_KERNEL_SETTINGS:
         /* Get kernel settings. */
@@ -1759,7 +1825,7 @@ gckKERNEL_Dispatch(
             {
                 Interface->u.ReadRegisterData.data = 1;
                 gcmkVERIFY_OK(
-                    gckOS_DumpGPUState(Kernel->os, Kernel->core));
+                    gckHARDWARE_DumpGPUState(Kernel->hardware));
             }
             else
             {
@@ -1771,8 +1837,10 @@ gckKERNEL_Dispatch(
 
     case gcvHAL_DUMP_EVENT:
         /* Dump GPU event */
-        gcmkVERIFY_OK(
-            gckEVENT_Dump(Kernel->eventObj));
+        gcmkVERIFY_OK(gckEVENT_Dump(Kernel->eventObj));
+
+        /* Dump Process DB. */
+        gcmkVERIFY_OK(gckKERNEL_DumpProcessDB(Kernel));
         break;
 
     case gcvHAL_CACHE:
@@ -2215,9 +2283,18 @@ gckKERNEL_Dispatch(
 
     /* Flush Cache --- Port from bmm-lib module */
     case gcvHAL_FLUSH_CACHE:
+#ifdef MRVL_OLD_FLUSHCACHE
         gcmkONERROR(gckOS_FlushCache(Interface->u.CacheFlush.vaddr,
                                      Interface->u.CacheFlush.offset,
                                      Interface->u.CacheFlush.dir));
+
+#else
+        gcmkONERROR(gckOS_FlushCache(Kernel->os,
+                                     Kernel->core,
+                                     Interface->u.CacheFlush.vaddr,
+                                     Interface->u.CacheFlush.offset,
+                                     Interface->u.CacheFlush.dir));
+#endif
         break;
 
     case gcvHAL_SET_FSCALE_VALUE:
@@ -2236,6 +2313,14 @@ gckKERNEL_Dispatch(
                                             &Interface->u.GetFscaleValue.maxValue);
 #else
         status = gcvSTATUS_NOT_SUPPORTED;
+#endif
+        break;
+
+    case gcvHAL_QUERY_RESET_TIME_STAMP:
+#if gcdENABLE_RECOVERY
+        Interface->u.QueryResetTimeStamp.timeStamp = Kernel->resetTimeStamp;
+#else
+        Interface->u.QueryResetTimeStamp.timeStamp = 0;
 #endif
         break;
 
@@ -2273,7 +2358,16 @@ OnError:
                                      gcvFALSE));
             }
         }
+
+#if gcdREGISTER_ACCESS_FROM_USER
+        if(acquiredMtx)
+        {
+            gcmkVERIFY_OK(gckOS_ReleaseRecMutex(Kernel->os,
+                                Kernel->hardware->recMutexPower));
+        }
+#endif
     }
+
 
 #if QNX_SINGLE_THREADED_DEBUGGING
     gckOS_ReleaseMutex(Kernel->os, Kernel->debugMutex);
@@ -3046,6 +3140,8 @@ gckKERNEL_Recovery(
 #endif
     gcmkONERROR(gckEVENT_Notify(eventObj, 2));
 
+    Kernel->resetTimeStamp++;
+
     /* Success. */
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
@@ -3244,7 +3340,55 @@ gckKERNEL_SetTimeOut(
     gcmkFOOTER_NO();
 }
 
+#if gcdLINK_QUEUE_SIZE
+static void
+gckLINKQUEUE_Dequeue(
+    IN gckLINKQUEUE LinkQueue
+    )
+{
+    gcmASSERT(LinkQueue->count == gcdLINK_QUEUE_SIZE);
 
+    LinkQueue->count--;
+    LinkQueue->front = (LinkQueue->front + 1) % gcdLINK_QUEUE_SIZE;
+}
+
+void
+gckLINKQUEUE_Enqueue(
+    IN gckLINKQUEUE LinkQueue,
+    IN gctUINT32 start,
+    IN gctUINT32 end
+    )
+{
+    if (LinkQueue->count == gcdLINK_QUEUE_SIZE)
+    {
+        gckLINKQUEUE_Dequeue(LinkQueue);
+    }
+
+    gcmkASSERT(LinkQueue->count < gcdLINK_QUEUE_SIZE);
+
+    LinkQueue->count++;
+
+    LinkQueue->data[LinkQueue->rear].start = start;
+    LinkQueue->data[LinkQueue->rear].end = end;
+
+    gcmkVERIFY_OK(
+        gckOS_GetProcessID(&LinkQueue->data[LinkQueue->rear].pid));
+
+    LinkQueue->rear = (LinkQueue->rear + 1) % gcdLINK_QUEUE_SIZE;
+}
+
+void
+gckLINKQUEUE_GetData(
+    IN gckLINKQUEUE LinkQueue,
+    IN gctUINT32 Index,
+    OUT gckLINKDATA * Data
+    )
+{
+    gcmkASSERT(Index >= 0 && Index < gcdLINK_QUEUE_SIZE);
+
+    *Data = &LinkQueue->data[(Index + LinkQueue->front) % gcdLINK_QUEUE_SIZE];
+}
+#endif
 
 /*******************************************************************************
 ***** Test Code ****************************************************************

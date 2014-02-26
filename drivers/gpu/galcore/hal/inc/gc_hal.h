@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -29,6 +40,8 @@
 extern "C" {
 #endif
 
+#define DEF_MIN_SAMPLING_RATE  (100)
+
 /******************************************************************************\
 ******************************* Alignment Macros *******************************
 \******************************************************************************/
@@ -40,7 +53,7 @@ extern "C" {
 
 #define gcmALIGN_BASE(n, align) \
 ( \
-    (n) & ~((align) - 1) \
+    ((n) & ~((align) - 1)) \
 )
 
 /******************************************************************************\
@@ -164,7 +177,8 @@ typedef enum _gceCORE
 {
     gcvCORE_MAJOR       = 0x0,
     gcvCORE_2D          = 0x1,
-    gcvCORE_VG          = 0x2
+    gcvCORE_VG          = 0x2,
+    gcvCORE_SH          = 0x2
 }
 gceCORE;
 
@@ -185,7 +199,6 @@ gceCORE;
 **      obj     Object to test.
 **      t       Expected type of the object.
 */
-#if gcmIS_DEBUG(gcdDEBUG_TRACE)
 #define _gcmVERIFY_OBJECT(prefix, obj, t) \
     if ((obj) == gcvNULL) \
     { \
@@ -209,12 +222,8 @@ gceCORE;
         return gcvSTATUS_INVALID_OBJECT; \
     }
 
-#   define gcmVERIFY_OBJECT(obj, t)     _gcmVERIFY_OBJECT(gcm, obj, t)
-#   define gcmkVERIFY_OBJECT(obj, t)    _gcmVERIFY_OBJECT(gcmk, obj, t)
-#else
-#   define gcmVERIFY_OBJECT(obj, t)     do {} while (gcvFALSE)
-#   define gcmkVERIFY_OBJECT(obj, t)    do {} while (gcvFALSE)
-#endif
+#define gcmVERIFY_OBJECT(obj, t)     _gcmVERIFY_OBJECT(gcm, obj, t)
+#define gcmkVERIFY_OBJECT(obj, t)    _gcmVERIFY_OBJECT(gcmk, obj, t)
 
 /******************************************************************************/
 /*VERIFY_OBJECT if special return expected*/
@@ -333,7 +342,7 @@ gckOS_AllocatePagedMemoryEx(
     OUT gctPHYS_ADDR * Physical
     );
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
 /* Allocate pmem memory. */
 gceSTATUS
 gckOS_AllocatePmemMemory(
@@ -490,6 +499,21 @@ gckOS_GetPhysicalAddressByHandle(
     OUT gctUINT32 * Address
     );
 
+gceSTATUS
+gckOS_SetGCPhysByMdl(
+    IN gckOS Os,
+    IN gctPHYS_ADDR PhysMdl,
+    IN gctUINT32 GCAddress
+    );
+
+gceSTATUS
+gckOS_GetGCPhysByMdl(
+    IN gckOS Os,
+    IN gctPOINTER Logical,
+    IN gctPHYS_ADDR PhysMdl,
+    OUT gctUINT32 * Address
+    );
+
 /* Get the physical address of a corresponding logical address. */
 gceSTATUS
 gckOS_GetPhysicalAddressProcess(
@@ -537,6 +561,7 @@ gckOS_ReadRegisterEx(
 gceSTATUS
 gckOS_DirectReadRegister(
     IN gckOS Os,
+    IN gceCORE Core,
     IN gctUINT32 Address,
     OUT gctUINT32 * Data
     );
@@ -605,12 +630,14 @@ gckOS_UnmapUserLogical(
     IN gctPOINTER Logical
     );
 
+#if !defined(LINUX)
 /* Create a new mutex. */
 gceSTATUS
 gckOS_CreateMutex(
     IN gckOS Os,
     OUT gctPOINTER * Mutex
     );
+#endif
 
 /* Delete a mutex. */
 gceSTATUS
@@ -632,13 +659,6 @@ gceSTATUS
 gckOS_ReleaseMutex(
     IN gckOS Os,
     IN gctPOINTER Mutex
-    );
-
-/* Create a new spinlock. */
-gceSTATUS
-gckOS_CreateSpinlock(
-    IN gckOS Os,
-    OUT gcsSPINLOCK * Spinlock
     );
 
 /* Delete a spinlock. */
@@ -742,10 +762,24 @@ gckOS_ShowVidMemUsage(
 );
 
 gceSTATUS
-gckOS_DumpGPUState(
-    IN gckOS Os,
-    IN gceCORE Core
+gckOS_DumpCallStack(
+    IN gckOS Os
     );
+
+gceSTATUS
+gckOS_GetProcessNameByPid(
+    IN gctINT Pid,
+    IN gctSIZE_T Length,
+    OUT gctUINT8_PTR String
+    );
+
+gceSTATUS
+gckOS_ModifyPulseEaterPollingPeriod(
+    IN gckOS Os,
+    IN gctUINT32 Freq,
+    IN gctUINT32 Core
+    );
+
 
 /*******************************************************************************
 **
@@ -1347,14 +1381,24 @@ gckOS_CacheInvalidate(
     gctPOINTER Logical,
     gctSIZE_T Bytes
     );
-
-/* Flush Cache */
+#ifdef MRVL_OLD_FLUSHCACHE
 gceSTATUS
 gckOS_FlushCache(
     IN gctSIZE_T start,
     IN gctSIZE_T length,
     IN gctINT direction
     );
+#else
+/* Flush Cache */
+gceSTATUS
+gckOS_FlushCache(
+    IN gckOS Os,
+    IN gceCORE Core,
+    IN gctSIZE_T start,
+    IN gctSIZE_T length,
+    IN gctINT direction
+    );
+#endif
 
 
 /******************************************************************************\
@@ -1411,6 +1455,11 @@ typedef enum _gceBROADCAST
 
     /* Try to Power Off GPU*/
     gcvBROADCAST_IDLE_PROFILE,
+
+#if gcdPOWEROFF_TIMEOUT
+    /* Power off GPU if idle for a period of time. */
+    gcvBROADCAST_POWER_OFF_TIMEOUT,
+#endif
 
     /* AXI bus error. */
     gcvBROADCAST_AXI_BUS_ERROR,
@@ -1490,6 +1539,7 @@ gckOS_SetGPUPowerOffMRVL(
 gceSTATUS
 gckOS_GpuPowerEnable(
     IN gckOS Os,
+    IN gceCORE Core,
     IN gctBOOL enableClk,
     IN gctBOOL enablePwr,
     IN gctUINT32 Frequency
@@ -1498,6 +1548,7 @@ gckOS_GpuPowerEnable(
 gceSTATUS
 gckOS_GpuPowerDisable(
     IN gckOS Os,
+    IN gceCORE Core,
     IN gctBOOL disableClk,
     IN gctBOOL disablePwr
     );
@@ -1511,15 +1562,54 @@ gckOS_QueryIdleProfile(
     );
 
 gceSTATUS
+gckOS_QueryPulseCountProfile(
+    IN gckOS Os,
+    IN gceCORE Core,
+    IN gcePulseEaterDomain Domain,
+    OUT gctUINT32_PTR DutyCycle
+    );
+
+gceSTATUS
 gckOS_PowerOffWhenIdle(
     IN gckOS Os,
+    IN gceCORE Core,
     IN gctBOOL NeedProfile
     );
+
+#if MRVL_CONFIG_SHADER_CLK_CONTROL
+gceSTATUS
+gckOS_QueryShClkRate(
+    IN gckOS Os,
+    OUT gctUINT32_PTR Rate
+    );
+
+gceSTATUS
+gckOS_SetShClkRate(
+    IN gckOS Os,
+    IN gctUINT32 Rate
+    );
+#endif
 
 gceSTATUS
 gckOS_QueryClkRate(
     IN gckOS Os,
+    IN gceCORE Core,
     OUT gctUINT32_PTR Rate
+    );
+
+gceSTATUS
+gckOS_SetClkRate(
+    IN gckOS Os,
+    IN gceCORE Core,
+    IN gctUINT32 Rate
+    );
+
+gceSTATUS
+gckOS_QueryRegisterStats(
+    IN gckOS Os,
+    IN gctBOOL Type,
+    IN gctUINT32 Offset,
+    OUT gctUINT32* ClkState
     );
 
 #if MRVL_CONFIG_ENABLE_GPUFREQ
@@ -1580,7 +1670,6 @@ gckOS_ResetGPU(
     IN gceCORE Core
 );
 
-
 gceSTATUS
 gckOS_InitDeferrableWork(
     IN gckOS Os,
@@ -1594,6 +1683,34 @@ gckOS_ScheduleDelayedWork(
     IN gceCHIPPOWERSTATE State,
     IN gctUINT32 Delay
 );
+
+gceSTATUS
+gckOS_PrepareGPUFrequency(
+    IN gckOS Os,
+    IN gceCORE Core
+    );
+
+gceSTATUS
+gckOS_FinishGPUFrequency(
+    IN gckOS Os,
+    IN gceCORE Core
+    );
+
+gceSTATUS
+gckOS_QueryGPUFrequency(
+    IN gckOS Os,
+    IN gceCORE Core,
+    OUT gctUINT32 * Frequency,
+    OUT gctUINT8 * Scale
+    );
+
+gceSTATUS
+gckOS_SetGPUFrequency(
+    IN gckOS Os,
+    IN gceCORE Core,
+    IN gctUINT8 Scale
+    );
+
 /*******************************************************************************
 ** Semaphores.
 */
@@ -1620,11 +1737,19 @@ gckOS_DestroySemaphore(
     IN gctPOINTER Semaphore
     );
 
-/* Acquire a semahore. */
+/* Acquire a semahore interupted. */
 gceSTATUS
 gckOS_AcquireSemaphore(
     IN gckOS Os,
     IN gctPOINTER Semaphore
+    );
+
+/* Acquire a semahore uninterupted timeout. */
+gceSTATUS
+gckOS_AcquireSemaphore_Timeout(
+    IN gckOS Os,
+    IN gctPOINTER Semaphore,
+    IN gctUINT32 Wait
     );
 
 /* Try to acquire a semahore. */
@@ -1658,7 +1783,7 @@ gckOS_CreateTimer(
 
 /* Destory a timer. */
 gceSTATUS
-gckOS_DestoryTimer(
+gckOS_DestroyTimer(
     IN gckOS Os,
     IN gctPOINTER Timer
     );
@@ -1768,6 +1893,7 @@ gckHEAP_ProfileEnd(
 typedef struct _gckVIDMEM *         gckVIDMEM;
 typedef struct _gckKERNEL *         gckKERNEL;
 typedef struct _gckDB *             gckDB;
+typedef struct _gckDVFS *           gckDVFS;
 
 /* Construct a new gckVIDMEM object. */
 gceSTATUS
@@ -1842,7 +1968,7 @@ gceSTATUS
 gckVIDMEM_ConstructVirtual(
     IN gckKERNEL Kernel,
     IN gctBOOL Contiguous,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     IN gctBOOL IsPmem,
 #endif
     IN gctSIZE_T Bytes,
@@ -2098,6 +2224,27 @@ gckKERNEL_PrintFlagedProcessDB(
     IN gctCHAR* Filename
 );
 
+gceSTATUS
+gckDVFS_Construct(
+    IN gckHARDWARE Hardware,
+    OUT gckDVFS * Frequency
+    );
+
+gceSTATUS
+gckDVFS_Destroy(
+    IN gckDVFS Dvfs
+    );
+
+gceSTATUS
+gckDVFS_Start(
+    IN gckDVFS Dvfs
+    );
+
+gceSTATUS
+gckDVFS_Stop(
+    IN gckDVFS Dvfs
+    );
+
 /******************************************************************************\
 ******************************* gckHARDWARE Object *****************************
 \******************************************************************************/
@@ -2154,11 +2301,12 @@ gceSTATUS
 gckHARDWARE_WaitLink(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
-    IN gctPHYS_ADDR Handle,
+    IN gctPOINTER LogicalBase,
     IN gctUINT32 Offset,
     IN OUT gctSIZE_T * Bytes,
     OUT gctUINT32 * WaitOffset,
-    OUT gctSIZE_T * WaitBytes
+    OUT gctSIZE_T * WaitSize,
+    IN gctPHYS_ADDR Physmdl
     );
 
 /* Kickstart the command processor. */
@@ -2166,12 +2314,13 @@ gceSTATUS
 gckHARDWARE_Execute(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
+    IN gctPOINTER LogicalBase,
 #ifdef __QNXNTO__
     IN gctPOINTER Physical,
     IN gctBOOL PhysicalAddresses,
 #endif
-    IN gctPHYS_ADDR Handle,
-    IN gctSIZE_T Bytes
+    IN gctSIZE_T Bytes,
+    IN gctPHYS_ADDR Physmdl
     );
 
 /* Add an END command in the command queue. */
@@ -2213,10 +2362,11 @@ gceSTATUS
 gckHARDWARE_Link(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
+    IN gctPOINTER FetchAddressBase,
     IN gctPOINTER FetchAddress,
-    IN gctPHYS_ADDR Handle,
     IN gctSIZE_T FetchSize,
-    IN OUT gctSIZE_T * Bytes
+    IN OUT gctSIZE_T * Bytes,
+    IN gctPHYS_ADDR  Physmdl
     );
 
 /* Add an EVENT command in the command queue. */
@@ -2283,16 +2433,14 @@ gckHARDWARE_ConvertLogical(
     IN gctPOINTER Logical,
     OUT gctUINT32 * Address
     );
-
-/* Convert logical address to hardware specific address with passed mdl handle. */
+/* Convert logical address to hardware specific address.or get hardware specific address by mdl */
 gceSTATUS
-gckHARDWARE_ConvertLogicalByHandle(
+gckHARDWARE_ConvertLogicalMdl(
     IN gckHARDWARE Hardware,
     IN gctPOINTER Logical,
-    IN gctPHYS_ADDR Handle,
-    OUT gctUINT32 * Address
+    OUT gctUINT32 * Address,
+    IN gctPHYS_ADDR  Physmdl
     );
-
 #ifdef __QNXNTO__
 /* Convert physical address to hardware specific address. */
 gceSTATUS
@@ -2378,6 +2526,12 @@ gckHARDWARE_QueryPowerManagementState(
     OUT gceCHIPPOWERSTATE* State
     );
 
+gceSTATUS
+gckHARDWARE_SetPowerManagement(
+    IN gckHARDWARE Hardware,
+    IN gctBOOL PowerManagement
+    );
+
 #if gcdENABLE_FSCALE_VAL_ADJUST
 gceSTATUS
 gckHARDWARE_SetFscaleValue(
@@ -2459,6 +2613,43 @@ gckHARDWARE_DumpMMUException(
     IN gckHARDWARE Hardware
     );
 
+gceSTATUS
+gckHARDWARE_DumpGPUState(
+    IN gckHARDWARE Hardware
+    );
+
+gceSTATUS
+gckHARDWARE_InitDVFS(
+    IN gckHARDWARE Hardware
+    );
+
+gceSTATUS
+gckHARDWARE_QueryLoad(
+    IN gckHARDWARE Hardware,
+    OUT gctUINT32 * Load
+    );
+
+gceSTATUS
+gckHARDWARE_SetDVFSPeroid(
+    IN gckHARDWARE Hardware,
+    IN gctUINT32 Frequency
+    );
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+gceSTATUS
+gckHARDWARE_QueryPulseEaterIdleProfile(
+    IN gckHARDWARE Hardware,
+    IN gctUINT32   Time,
+    IN gctUINT32_PTR  TimeGap,
+    IN gcePulseEaterDomain Domain);
+
+gceSTATUS
+gckHARDWARE_ModifyPeriod(
+    IN gckHARDWARE Hardware,
+    IN gctUINT32 Freq);
+
+#endif
+
 #if !gcdENABLE_VG
 /******************************************************************************\
 ***************************** gckINTERRUPT Object ******************************
@@ -2528,7 +2719,8 @@ gckEVENT_AddList(
     IN gckEVENT Event,
     IN gcsHAL_INTERFACE_PTR Interface,
     IN gceKERNEL_WHERE FromWhere,
-    IN gctBOOL AllocateAllowed
+    IN gctBOOL AllocateAllowed,
+    IN gctBOOL FromKernel
     );
 
 /* Schedule a FreeNonPagedMemory event. */
@@ -2728,6 +2920,7 @@ gceSTATUS
 gckMMU_Construct(
     IN gckKERNEL Kernel,
     IN gctSIZE_T MmuSize,
+    IN gceCORE Core,
     OUT gckMMU * Mmu
     );
 
@@ -2796,11 +2989,18 @@ gckMMU_Flush(
     IN gckMMU Mmu
     );
 
+gceSTATUS
+gckMMU_DumpPageTableEntry(
+    IN gckMMU Mmu,
+    IN gctUINT32 Address
+    );
+
 
 #if VIVANTE_PROFILER
 gceSTATUS
 gckHARDWARE_QueryProfileRegisters(
     IN gckHARDWARE Hardware,
+    IN gctBOOL   Clear,
     OUT gcsPROFILER_COUNTERS * Counters
     );
 #endif

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -17,8 +26,22 @@
 
 #define _GC_OBJ_ZONE    gcvZONE_DATABASE
 
+#define RECORD_HASH_TABLE_SIZE 4096
 /*******************************************************************************
 ***** Private fuctions ********************************************************/
+
+static
+gctUINT32 _gcRecordHash( gctUINT32 a)
+{
+       a = (a+0x7ed55d16) + (a<<12);
+       a = (a^0xc761c23c) ^ (a>>19);
+       a = (a+0x165667b1) + (a<<5);
+       a = (a+0xd3a2646c) ^ (a<<9);
+       a = (a+0xfd7046c5) + (a<<3);
+       a = (a^0xb55a4f09) ^ (a>>16);
+       return a % RECORD_HASH_TABLE_SIZE;
+}
+
 
 /*******************************************************************************
 **  gckKERNEL_NewDatabase
@@ -47,15 +70,32 @@ gckKERNEL_NewDatabase(
     )
 {
     gceSTATUS status;
-    gcsDATABASE_PTR database;
+    gcsDATABASE_PTR database = gcvNULL;
     gctBOOL acquired = gcvFALSE;
     gctSIZE_T slot;
+    gctBOOL newAllocation = gcvFALSE;
+    gcsDATABASE_PTR existingDatabase;
 
     gcmkHEADER_ARG("Kernel=0x%x ProcessID=%d", Kernel, ProcessID);
 
     /* Acquire the database mutex. */
     gcmkONERROR(gckOS_AcquireMutex(Kernel->os, Kernel->db->dbMutex, gcvINFINITE));
     acquired = gcvTRUE;
+
+    /* Compute the hash for the database. */
+    slot = ProcessID % gcmCOUNTOF(Kernel->db->db);
+
+    /* Walk the hash list. */
+    for (existingDatabase = Kernel->db->db[slot];
+         existingDatabase != gcvNULL;
+         existingDatabase = existingDatabase->next)
+    {
+        if (existingDatabase->processID == ProcessID)
+        {
+            /* One process can't be added twice. */
+            gcmkONERROR(gcvSTATUS_NOT_SUPPORTED);
+        }
+    }
 
     if (Kernel->db->freeDatabase != gcvNULL)
     {
@@ -66,6 +106,7 @@ gckKERNEL_NewDatabase(
     else
     {
         gctPOINTER pointer = gcvNULL;
+        newAllocation = gcvTRUE;
 
         /* Allocate a new database from the heap. */
         gcmkONERROR(gckOS_Allocate(Kernel->os,
@@ -73,10 +114,12 @@ gckKERNEL_NewDatabase(
                                    &pointer));
 
         database = pointer;
-    }
 
-    /* Compute the hash for the database. */
-    slot = ProcessID % gcmCOUNTOF(Kernel->db->db);
+        database->htable = gcvNULL;
+        gcmkONERROR(gckOS_Allocate(Kernel->os,
+                                    gcmSIZEOF(gctPOINTER)*RECORD_HASH_TABLE_SIZE,
+                                    (gctPOINTER *)&database->htable));
+    }
 
     /* Insert the database into the hash. */
     database->next   = Kernel->db->db[slot];
@@ -100,6 +143,18 @@ OnError:
     {
         /* Release the database mutex. */
         gcmkVERIFY_OK(gckOS_ReleaseMutex(Kernel->os, Kernel->db->dbMutex));
+    }
+
+    if(newAllocation)
+    {
+        if(database)
+        {
+            if(database->htable)
+            {
+                gcmkVERIFY_OK(gckOS_Free(Kernel->os, database->htable));
+            }
+            gcmkVERIFY_OK(gckOS_Free(Kernel->os, database));
+        }
     }
 
     /* Return the status. */
@@ -344,12 +399,14 @@ static gceSTATUS
 gckKERNEL_NewRecord(
     IN gckKERNEL Kernel,
     IN gcsDATABASE_PTR Database,
+    IN gctPOINTER Data,
     OUT gcsDATABASE_RECORD_PTR * Record
     )
 {
     gceSTATUS status;
     gctBOOL acquired = gcvFALSE;
     gcsDATABASE_RECORD_PTR record = gcvNULL;
+    gctUINT32 recordslot;
 
     gcmkHEADER_ARG("Kernel=0x%x Database=0x%x", Kernel, Database);
 
@@ -376,9 +433,10 @@ gckKERNEL_NewRecord(
         record = pointer;
     }
 
-    /* Insert the record in the database. */
-    record->next   = Database->list;
-    Database->list = record;
+    recordslot = _gcRecordHash((gctUINT32)Data);
+
+    record->next = Database->htable[recordslot];
+    Database->htable[recordslot] = record;
 
     /* Release the database mutex. */
     gcmkONERROR(gckOS_ReleaseMutex(Kernel->os, Kernel->db->dbMutex));
@@ -443,6 +501,7 @@ gckKERNEL_DeleteRecord(
     gceSTATUS status;
     gctBOOL acquired = gcvFALSE;
     gcsDATABASE_RECORD_PTR record, previous;
+    gctUINT32 recordslot = 0;
 
     gcmkHEADER_ARG("Kernel=0x%x Database=0x%x Type=%d Data=0x%x",
                    Kernel, Database, Type, Data);
@@ -452,11 +511,11 @@ gckKERNEL_DeleteRecord(
         gckOS_AcquireMutex(Kernel->os, Kernel->db->dbMutex, gcvINFINITE));
     acquired = gcvTRUE;
 
-    /* Scan the database for this record. */
-    for (record = Database->list, previous = gcvNULL;
-         record != gcvNULL;
-         record = record->next
-    )
+    recordslot = _gcRecordHash((gctUINT32)Data);
+
+    for(record = Database->htable[recordslot], previous = gcvNULL;
+        record != gcvNULL;
+        record = record->next)
     {
         if ((record->type == Type)
         &&  (record->data == Data)
@@ -484,7 +543,7 @@ gckKERNEL_DeleteRecord(
     /* Remove record from database. */
     if (previous == gcvNULL)
     {
-        Database->list = record->next;
+        Database->htable[recordslot] = record->next;
     }
     else
     {
@@ -551,7 +610,7 @@ gckKERNEL_FindRecord(
     gceSTATUS status;
     gctBOOL acquired = gcvFALSE;
     gcsDATABASE_RECORD_PTR record;
-
+    gctUINT32 recordslot = 0;
     gcmkHEADER_ARG("Kernel=0x%x Database=0x%x Type=%d Data=0x%x",
                    Kernel, Database, Type, Data);
 
@@ -560,11 +619,11 @@ gckKERNEL_FindRecord(
         gckOS_AcquireMutex(Kernel->os, Kernel->db->dbMutex, gcvINFINITE));
     acquired = gcvTRUE;
 
-    /* Scan the database for this record. */
-    for (record = Database->list;
-         record != gcvNULL;
-         record = record->next
-    )
+    recordslot = _gcRecordHash((gctUINT32)Data);
+
+    for(record = Database->htable[recordslot];
+        record != gcvNULL;
+        record = record->next)
     {
         if ((record->type == Type)
         &&  (record->data == Data)
@@ -680,6 +739,7 @@ gckKERNEL_CreateProcessDB(
     database->resAllocFail          = 0;
     database->resAllocTime          = 0;
     database->list                  = gcvNULL;
+    gckOS_ZeroMemory(database->htable, gcmSIZEOF(gctPOINTER)*RECORD_HASH_TABLE_SIZE);
 
 #if gcdSECURE_USER
     {
@@ -831,7 +891,7 @@ gckKERNEL_AddProcessDB(
 #if gcdDYNAMIC_SPEED
         {
             /* Test for first call. */
-            if (Kernel->db->lastSlowdown == 0)
+            if (Kernel->db->lastSlowdown[Kernel->core] == 0)
             {
                 /* Save milliseconds. */
                 Kernel->db->lastSlowdown[Kernel->core]     = time;
@@ -875,7 +935,7 @@ gckKERNEL_AddProcessDB(
     gcmkONERROR(gckKERNEL_FindDatabase(Kernel, ProcessID, gcvFALSE, &database));
 
     /* Create a new record in the database. */
-    gcmkONERROR(gckKERNEL_NewRecord(Kernel, database, &record));
+    gcmkONERROR(gckKERNEL_NewRecord(Kernel, database, Pointer, &record));
 
     /* Initialize the record. */
     record->kernel   = Kernel;
@@ -1107,33 +1167,38 @@ static gctSTRING _gc_VIDMEM_type_name[]={
 };
 
 void _print_VIDMEM_by_pid(
-    gcsDATABASE_RECORD_PTR record,
+    gcsDATABASE_PTR database,
     gctUINT ProcessID
 )
 {
     gcuVIDMEM_NODE_PTR node;
+    gcsDATABASE_RECORD_PTR record;
     gctINT32 size[gcvSURF_NUM_TYPES] = {0};
-    gctINT i;
+    gctINT i, j;
 
     gcmkPRINT("VIDMEM detail for PID %d \n", ProcessID);
 
-    while(record)
+    for(j = 0; j < RECORD_HASH_TABLE_SIZE; j++)
     {
-        if(record->type == gcvDB_VIDEO_MEMORY)
+        /* go through each hash table slot */
+        for(record = database->htable[j]; record != gcvNULL; record = record->next)
         {
-            node = (gcuVIDMEM_NODE_PTR)record->data;
-            if((node->VidMem.memory != gcvNULL) &&
-               (node->VidMem.memory->object.type == gcvOBJ_VIDMEM))
+            if(record->type == gcvDB_VIDEO_MEMORY)
             {
-                size[node->VidMem.surfType] += node->VidMem.bytes;
-            }
-            else
-            {
-                size[node->Virtual.surfType] += node->Virtual.bytes;
+                node = (gcuVIDMEM_NODE_PTR)record->data;
+                if((node->VidMem.memory != gcvNULL) &&
+                   (node->VidMem.memory->object.type == gcvOBJ_VIDMEM))
+                {
+                    size[node->VidMem.surfType] += node->VidMem.bytes;
+                }
+                else
+                {
+                    size[node->Virtual.surfType] += node->Virtual.bytes;
+                }
             }
         }
-        record = record->next;
     }
+
     for(i = 0 ; i < gcvSURF_NUM_TYPES; i++)
     {
         if(size[i] >= 1024)
@@ -1154,7 +1219,7 @@ void _print_VIDMEM_by_type(
 {
     gcuVIDMEM_NODE_PTR node;
     gctINT32 size = 0;
-    gctINT i;
+    gctINT i, j;
     gcsDATABASE_PTR database;
     gcsDATABASE_RECORD_PTR record;
 
@@ -1166,30 +1231,34 @@ void _print_VIDMEM_by_type(
         while(database)
         {
             size = 0;
-            record = database->list;
-            while(record)
+
+            for(j = 0; j < RECORD_HASH_TABLE_SIZE; j++)
             {
-                if(record->type == gcvDB_VIDEO_MEMORY)
+                /* go through each hash table slot */
+                for(record = database->htable[j]; record != gcvNULL; record = record->next)
                 {
-                    node = (gcuVIDMEM_NODE_PTR)record->data;
-                    if((node->VidMem.memory != gcvNULL) &&
-                       (node->VidMem.memory->object.type == gcvOBJ_VIDMEM))
+                    if(record->type == gcvDB_VIDEO_MEMORY)
                     {
-                        if(node->VidMem.surfType == Type)
+                        node = (gcuVIDMEM_NODE_PTR)record->data;
+                        if((node->VidMem.memory != gcvNULL) &&
+                           (node->VidMem.memory->object.type == gcvOBJ_VIDMEM))
                         {
-                            size += node->VidMem.bytes;
+                            if(node->VidMem.surfType == Type)
+                            {
+                                size += node->VidMem.bytes;
+                            }
                         }
-                    }
-                    else
-                    {
-                        if(node->Virtual.surfType == Type)
+                        else
                         {
-                            size += node->Virtual.bytes;
+                            if(node->Virtual.surfType == Type)
+                            {
+                                size += node->Virtual.bytes;
+                            }
                         }
                     }
                 }
-                record = record->next;
             }
+
             if(size >= 1024)
             {
                 gcmkPRINT("  -- pid %-5d: size: %d KB\n", database->processID, size/1024);
@@ -1256,7 +1325,7 @@ gckKERNEL_ShowVidMemUsageDetails(
                 database = Kernel->db->db[i];
                 while(database)
                 {
-                    _print_VIDMEM_by_pid(database->list, database->processID);
+                    _print_VIDMEM_by_pid(database, database->processID);
                     database = database->next;
                 }
             }
@@ -1266,13 +1335,17 @@ gckKERNEL_ShowVidMemUsageDetails(
             gctINT slot = Value % gcmCOUNTOF(Kernel->db->db);
             database = Kernel->db->db[slot];
 
-            while(database->processID != Value)
+            while(database && database->processID != Value)
             {
                 database = database->next;
             }
             if(database)
             {
-                _print_VIDMEM_by_pid(database->list, database->processID);
+                _print_VIDMEM_by_pid(database, database->processID);
+            }
+            else
+            {
+                gcmkPRINT("No such process in memory record: %d \n", Value);
             }
         }
     }
@@ -1534,7 +1607,8 @@ gckKERNEL_PrintVIDMEMProcessDB(
     char buf[1000];
     gctINT len = 0;
     gcuVIDMEM_NODE_PTR node;
-    gctINT i;
+    gctINT i, j;
+    gctBOOL bFirstFound = gcvFALSE;
 
     gcmkHEADER_ARG("Kernel=0x%x", Kernel);
 
@@ -1559,73 +1633,78 @@ gckKERNEL_PrintVIDMEMProcessDB(
         database = Kernel->db->db[i];
         while(database)
         {
+            bFirstFound = gcvFALSE;
             /* Walk all records. */
-            record = database->list;
-
-            if(record)
+            for(j = 0; j < RECORD_HASH_TABLE_SIZE; j++)
             {
-                len = sprintf(buf, "\npid: %d\n  %-32s| %5s | %5s | %s\n",
-                              database->processID, "function name", "line", "type", "bytes");
-                gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
-            }
+                record = database->htable[j];
 
-            while(record)
-            {
-                if(record->type == gcvDB_VIDEO_MEMORY)
+                /* only print the info when first non-empty record found */
+                if(record && !bFirstFound)
                 {
-                    len = 0;
-                    node = (gcuVIDMEM_NODE_PTR)record->data;
-
-                    if(node->VidMem.memory->object.type == gcvOBJ_VIDMEM)
-                    {
-                        if((Type >= gcvSURF_TYPE_UNKNOWN) && (Type < gcvSURF_NUM_TYPES))
-                        {
-                            if(Type == node->VidMem.surfType)
-                            {
-                                len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->VidMem.funcName,
-                                        node->VidMem.line,
-                                        node->VidMem.surfType,
-                                        (gctUINT)record->bytes);
-                            }
-                        }
-                        else
-                        {
-                            len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->VidMem.funcName,
-                                        node->VidMem.line,
-                                        node->VidMem.surfType,
-                                        (gctUINT)record->bytes);
-                        }
-                    }
-                    else
-                    {
-                        if((Type >= gcvSURF_TYPE_UNKNOWN) && (Type < gcvSURF_NUM_TYPES))
-                        {
-                            if(Type == node->Virtual.surfType)
-                            {
-                                len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->Virtual.funcName,
-                                        node->Virtual.line,
-                                        node->Virtual.surfType,
-                                        (gctUINT)record->bytes);
-                            }
-                        }
-                        else
-                        {
-                            len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->Virtual.funcName,
-                                        node->Virtual.line,
-                                        node->Virtual.surfType,
-                                        (gctUINT)record->bytes);
-                        }
-                    }
-                    if(len > 0)
-                    {
-                        gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
-                    }
+                    bFirstFound = gcvTRUE;
+                    len = sprintf(buf, "\npid: %d\n  %-32s| %5s | %5s | %s\n",
+                                  database->processID, "function name", "line", "type", "bytes");
+                    gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
                 }
-                record = record->next;
+
+                for(; record != gcvNULL; record = record->next)
+                {
+                    if(record->type == gcvDB_VIDEO_MEMORY)
+                     {
+                         len = 0;
+                         node = (gcuVIDMEM_NODE_PTR)record->data;
+
+                         if(node->VidMem.memory->object.type == gcvOBJ_VIDMEM)
+                         {
+                             if((Type >= gcvSURF_TYPE_UNKNOWN) && (Type < gcvSURF_NUM_TYPES))
+                             {
+                                 if(Type == node->VidMem.surfType)
+                                 {
+                                     len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                             node->VidMem.funcName,
+                                             node->VidMem.line,
+                                             node->VidMem.surfType,
+                                             (gctUINT)record->bytes);
+                                 }
+                             }
+                             else
+                             {
+                                 len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                             node->VidMem.funcName,
+                                             node->VidMem.line,
+                                             node->VidMem.surfType,
+                                             (gctUINT)record->bytes);
+                             }
+                         }
+                         else
+                         {
+                             if((Type >= gcvSURF_TYPE_UNKNOWN) && (Type < gcvSURF_NUM_TYPES))
+                             {
+                                 if(Type == node->Virtual.surfType)
+                                 {
+                                     len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                             node->Virtual.funcName,
+                                             node->Virtual.line,
+                                             node->Virtual.surfType,
+                                             (gctUINT)record->bytes);
+                                 }
+                             }
+                             else
+                             {
+                                 len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                             node->Virtual.funcName,
+                                             node->Virtual.line,
+                                             node->Virtual.surfType,
+                                             (gctUINT)record->bytes);
+                             }
+                         }
+                         if(len > 0)
+                         {
+                             gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
+                         }
+                     }
+                }
             }
             database = database->next;
         }
@@ -1696,6 +1775,7 @@ gckKERNEL_PrintFlagedProcessDB(
     char buf[1000];
     gctINT i, len = 0;
     gcuVIDMEM_NODE_PTR node;
+    gctINT j;
 
     gcmkHEADER_ARG("Kernel=0x%x", Kernel);
 
@@ -1710,72 +1790,73 @@ gckKERNEL_PrintFlagedProcessDB(
         database = Kernel->db->db[i];
         while(database)
         {
-            /* Walk all records. */
-            record = database->list;
+            len = sprintf(buf, "\npid: %d, All flaged records in DB:\n"
+                               " %-24s | %10s | %10s | %5s \n",
+               database->processID, "record type", "record data", "record physical", "record bytes");
+            gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
 
-            if(record == gcvNULL)
+            for(j = 0; j < RECORD_HASH_TABLE_SIZE; j++)
             {
-                break;
-            }
-            else
-            {
-                len = sprintf(buf, "\npid: %d, All flaged records in DB:\n"
-                                   " %-24s | %10s | %10s | %5s \n",
-                   database->processID, "record type", "record data", "record physical", "record bytes");
-                gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
-            }
-
-            while(record)
-            {
-                if(record->flag)
+                record = database->htable[j];
+                while(record != gcvNULL)
                 {
-                    len = sprintf(buf, "  %-24s | %10x | %10x | %5d \n",
-                                         _gc_DB_type_name[record->type],
-                                        (gctUINT)record->data,
-                                        (gctUINT)record->physical,
-                                        (gctUINT)record->bytes);
-                    gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
+                    if(record->flag)
+                    {
+                        len = sprintf(buf, "  %-24s | %10x | %10x | %5d \n",
+                                             _gc_DB_type_name[record->type],
+                                            (gctUINT)record->data,
+                                            (gctUINT)record->physical,
+                                            (gctUINT)record->bytes);
+                        gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
+                    }
+
+                    record = record->next;
                 }
-                record = record->next;
             }
 
             /* print out VIDMEM records detail */
-            record = database->list;
+
             len = sprintf(buf, "\npid: %d, VIDMEM records detail:\n  %-32s| %5s | %5s | %s\n",
                               database->processID, "function name", "line", "type", "bytes");
             gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
 
-            while(record)
+            for(j = 0; j < RECORD_HASH_TABLE_SIZE; j++)
             {
-                if(record->type == gcvDB_VIDEO_MEMORY && record->flag)
-                {
-                    node = (gcuVIDMEM_NODE_PTR)record->data;
+                record = database->htable[j];
 
-                    if(node->VidMem.memory->object.type == gcvOBJ_VIDMEM)
-                    {
-                        len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->VidMem.funcName,
-                                        node->VidMem.line,
-                                        node->VidMem.surfType,
-                                        (gctUINT)record->bytes);
-                    }
-                    else
-                    {
-                        len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
-                                        node->Virtual.funcName,
-                                        node->Virtual.line,
-                                        node->Virtual.surfType,
-                                        (gctUINT)record->bytes);
-                    }
-                    gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
-                }
-                /* Clear the record flag */
-                if(record->flag)
+                while(record)
                 {
-                    record->flag = gcvFALSE;
+                    if(record->type == gcvDB_VIDEO_MEMORY && record->flag)
+                    {
+                        node = (gcuVIDMEM_NODE_PTR)record->data;
+
+                        if(node->VidMem.memory->object.type == gcvOBJ_VIDMEM)
+                        {
+                            len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                            node->VidMem.funcName,
+                                            node->VidMem.line,
+                                            node->VidMem.surfType,
+                                            (gctUINT)record->bytes);
+                        }
+                        else
+                        {
+                            len = sprintf(buf, "  %-32s| %5d | %5d | %d\n",
+                                            node->Virtual.funcName,
+                                            node->Virtual.line,
+                                            node->Virtual.surfType,
+                                            (gctUINT)record->bytes);
+                        }
+                        gcmkONERROR(gckOS_WriteFile(Kernel->os, fp, buf, len));
+                    }
+                    /* Clear the record flag */
+                    if(record->flag)
+                    {
+                        record->flag = gcvFALSE;
+                    }
+                    record = record->next;
                 }
-                record = record->next;
             }
+
             database = database->next;
         }
     }
@@ -1824,7 +1905,7 @@ gckKERNEL_DestroyProcessDB(
     gcsDATABASE_PTR database;
     gcsDATABASE_RECORD_PTR record, next;
     gctBOOL asynchronous;
-
+    gctUINT32 i;
     gcmkHEADER_ARG("Kernel=0x%x ProcessID=%d", Kernel, ProcessID);
 
     /* Verify the arguments. */
@@ -1865,152 +1946,156 @@ gckKERNEL_DestroyProcessDB(
     }
 
     /* Walk all records. */
-    for (record = database->list; record != gcvNULL; record = next)
+
+    for(i = 0; i < RECORD_HASH_TABLE_SIZE; i++)
     {
-        /* Next next record. */
-        next = record->next;
-
-        /* Dispatch on record type. */
-        switch (record->type)
+        for(record = database->htable[i]; record != gcvNULL; record = next)
         {
-        case gcvDB_VIDEO_MEMORY:
-            /* Free the video memory. */
-            status = gckVIDMEM_Free(record->data);
+            /* Next next record. */
+            next = record->next;
 
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: VIDEO_MEMORY 0x%x (status=%d)",
-                           record->data, status);
-            break;
+            /* Dispatch on record type. */
+            switch (record->type)
+            {
+            case gcvDB_VIDEO_MEMORY:
+                /* Free the video memory. */
+                status = gckVIDMEM_Free(record->data);
 
-        case gcvDB_NON_PAGED:
-            /* Unmap user logical memory first. */
-            status = gckOS_UnmapUserLogical(Kernel->os,
-                                            record->physical,
-                                            record->bytes,
-                                            record->data);
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: VIDEO_MEMORY 0x%x (status=%d)",
+                               record->data, status);
+                break;
 
-            /* Free the non paged memory. */
-            status = gckOS_FreeNonPagedMemory(Kernel->os,
-                                              record->bytes,
-                                              record->physical,
-                                              record->data);
+            case gcvDB_NON_PAGED:
+                /* Unmap user logical memory first. */
+                status = gckOS_UnmapUserLogical(Kernel->os,
+                                                record->physical,
+                                                record->bytes,
+                                                record->data);
 
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: NON_PAGED 0x%x, bytes=%lu (status=%d)",
-                           record->data, record->bytes, status);
-            break;
+                /* Free the non paged memory. */
+                status = gckOS_FreeNonPagedMemory(Kernel->os,
+                                                  record->bytes,
+                                                  record->physical,
+                                                  record->data);
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: NON_PAGED 0x%x, bytes=%lu (status=%d)",
+                               record->data, record->bytes, status);
+                break;
 
-        case gcvDB_CONTIGUOUS:
-            /* Unmap user logical memory first. */
-            status = gckOS_UnmapUserLogical(Kernel->os,
-                                            record->physical,
-                                            record->bytes,
-                                            record->data);
+            case gcvDB_CONTIGUOUS:
+                /* Unmap user logical memory first. */
+                status = gckOS_UnmapUserLogical(Kernel->os,
+                                                record->physical,
+                                                record->bytes,
+                                                record->data);
 
-            /* Free the contiguous memory. */
-            status = gckOS_FreeContiguous(Kernel->os,
-                                          record->physical,
-                                          record->data,
-                                          record->bytes);
+                /* Free the contiguous memory. */
+                status = gckEVENT_FreeContiguousMemory(Kernel->eventObj,
+                                                       record->bytes,
+                                                       record->physical,
+                                                       record->data,
+                                                       gcvKERNEL_PIXEL);
 
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: CONTIGUOUS 0x%x bytes=%lu (status=%d)",
-                           record->data, record->bytes, status);
-            break;
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: CONTIGUOUS 0x%x bytes=%lu (status=%d)",
+                               record->data, record->bytes, status);
+                break;
 
-        case gcvDB_SIGNAL:
+            case gcvDB_SIGNAL:
 #if USE_NEW_LINUX_SIGNAL
-            status = gcvSTATUS_NOT_SUPPORTED;
+                status = gcvSTATUS_NOT_SUPPORTED;
 #else
-            /* Free the user signal. */
-            status = gckOS_DestroyUserSignal(Kernel->os,
-                                             gcmPTR2INT(record->data));
+                /* Free the user signal. */
+                status = gckOS_DestroyUserSignal(Kernel->os,
+                                                 gcmPTR2INT(record->data));
 #endif /* USE_NEW_LINUX_SIGNAL */
 
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: SIGNAL %d (status=%d)",
-                           (gctINT) record->data, status);
-            break;
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: SIGNAL %d (status=%d)",
+                           (gctINT)(gctUINTPTR_T)record->data, status);
+                break;
 
-        case gcvDB_VIDEO_MEMORY_LOCKED:
+            case gcvDB_VIDEO_MEMORY_LOCKED:
 
-            /* Unlock what we still locked */
-            status = gckVIDMEM_Unlock(record->kernel,
-                                      record->data,
-                                      ProcessID,
-                                      gcvSURF_TYPE_UNKNOWN,
-                                      &asynchronous,
-                                      gcvTRUE);
-
-            if (gcmIS_SUCCESS(status) && (gcvTRUE == asynchronous))
-            {
-                /* TODO: we maybe need to schedule a event here */
+                /* Unlock what we still locked */
                 status = gckVIDMEM_Unlock(record->kernel,
                                           record->data,
                                           ProcessID,
                                           gcvSURF_TYPE_UNKNOWN,
-                                          gcvNULL,
+                                          &asynchronous,
                                           gcvTRUE);
+
+                if (gcmIS_SUCCESS(status) && (gcvTRUE == asynchronous))
+                {
+                    /* TODO: we maybe need to schedule a event here */
+                    status = gckVIDMEM_Unlock(record->kernel,
+                                              record->data,
+                                              ProcessID,
+                                              gcvSURF_TYPE_UNKNOWN,
+                                              gcvNULL,
+                                              gcvTRUE);
+                }
+
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: VIDEO_MEMORY_LOCKED 0x%x (status=%d)",
+                               record->data, status);
+                break;
+
+            case gcvDB_CONTEXT:
+                /* TODO: Free the context */
+                status = gckCOMMAND_Detach(Kernel->command, record->data);
+
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: CONTEXT 0x%x (status=%d)",
+                               record->data, status);
+                break;
+
+            case gcvDB_MAP_MEMORY:
+                /* Unmap memory. */
+                status = gckOS_UnmapMemoryEx(Kernel->os,
+                                            record->physical,
+                                            record->bytes,
+                                            record->data,
+                                            ProcessID);
+
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: MAP MEMORY %d (status=%d)",
+                               gcmPTR2INT(record->data), status);
+                break;
+
+            case gcvDB_MAP_USER_MEMORY:
+                /* TODO: Unmap user memory. */
+                status = gckOS_UnmapUserMemory(Kernel->os,
+                                               Kernel->core,
+                                               record->physical,
+                                               record->bytes,
+                                               record->data,
+                                               0);
+
+                gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
+                               "DB: MAP USER MEMORY %d (status=%d)",
+                               gcmPTR2INT(record->data), status);
+                break;
+
+            case gcvDB_SHARED_INFO:
+                status = gckOS_FreeMemory(Kernel->os, record->physical);
+                break;
+
+            default:
+                gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DATABASE,
+                               "DB: Correcupted record=0x%08x type=%d",
+                               record, record->type);
+                break;
             }
 
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: VIDEO_MEMORY_LOCKED 0x%x (status=%d)",
-                           record->data, status);
-            break;
-
-        case gcvDB_CONTEXT:
-            /* TODO: Free the context */
-            status = gckCOMMAND_Detach(Kernel->command, record->data);
-
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: CONTEXT 0x%x (status=%d)",
-                           record->data, status);
-            break;
-
-        case gcvDB_MAP_MEMORY:
-            /* Unmap memory. */
-            status = gckOS_UnmapMemoryEx(Kernel->os,
-                                        record->physical,
-                                        record->bytes,
-                                        record->data,
-                                        ProcessID);
-
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: MAP MEMORY %d (status=%d)",
-                           gcmPTR2INT(record->data), status);
-            break;
-
-        case gcvDB_MAP_USER_MEMORY:
-            /* TODO: Unmap user memory. */
-            status = gckOS_UnmapUserMemory(Kernel->os,
-                                           Kernel->core,
-                                           record->physical,
-                                           record->bytes,
-                                           record->data,
-                                           0);
-
-            gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_DATABASE,
-                           "DB: MAP USER MEMORY %d (status=%d)",
-                           gcmPTR2INT(record->data), status);
-            break;
-
-        case gcvDB_SHARED_INFO:
-            status = gckOS_FreeMemory(Kernel->os, record->physical);
-            break;
-
-        default:
-            gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_DATABASE,
-                           "DB: Correcupted record=0x%08x type=%d",
-                           record, record->type);
-            break;
+            /* Delete the record. */
+            gcmkONERROR(gckKERNEL_DeleteRecord(Kernel,
+                                               database,
+                                               record->type,
+                                               record->data,
+                                               gcvNULL));
         }
-
-        /* Delete the record. */
-        gcmkONERROR(gckKERNEL_DeleteRecord(Kernel,
-                                           database,
-                                           record->type,
-                                           record->data,
-                                           gcvNULL));
     }
 
     /* Delete the database. */
@@ -2273,6 +2358,79 @@ gckKERNEL_AddProfNode(
     return gcvSTATUS_OK;
 }
 
+/*******************************************************************************
+**  gckKERNEL_QueryLastProfNode
+**
+**  Return the last index and head address of profiling node array
+**
+**  INPUT:
+**
+**      gckKERNEL Kernel
+**          Pointer to a gckKERNEL object.
+**
+**  OUTPUT:
+**
+**      gctUINT32_PTR Index
+**          the last index of profNode
+**
+**      gckProfNode_PTR * ProfNode
+**          the head address of profiling nodes array
+**
+*/
+gceSTATUS
+gckKERNEL_QueryLastProfNode(
+    IN gckKERNEL Kernel,
+    OUT gctUINT32_PTR Index,
+    OUT gckProfNode_PTR * ProfNode
+    )
+{
+    gceSTATUS status = gcvSTATUS_OK;
+    gctBOOL acquired;
+    gceCORE core;
+
+    gcmkHEADER_ARG("Kernel=0x%x", Kernel);
+    gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+
+    /* Verify arguments */
+    gcmkVERIFY_ARGUMENT(Index != gcvNULL);
+    gcmkVERIFY_ARGUMENT(ProfNode != gcvNULL);
+
+    if(Index == gcvNULL || ProfNode == gcvNULL)
+    {
+        status = gcvSTATUS_INVALID_ARGUMENT;
+        goto OnError;
+    }
+
+    gcmkONERROR(gckOS_AcquireMutex(Kernel->os, Kernel->db->profMutex, gcvINFINITE));
+    acquired = gcvTRUE;
+
+    core = Kernel->core;
+    *Index = Kernel->db->lastNodeIndex[core];
+
+    /*
+        return corresponding head address of prof nodes,
+        if not exsits, just return NULL
+    */
+    if(core == gcvCORE_MAJOR)
+        *ProfNode = &Kernel->db->profNode[0];
+    else if(core == gcvCORE_2D)
+        *ProfNode = &Kernel->db->profNode2D[0];
+    else
+        *ProfNode = gcvNULL;
+
+    gcmkVERIFY_OK(gckOS_ReleaseMutex(Kernel->os, Kernel->db->profMutex));
+    acquired = gcvFALSE;
+
+OnError:
+    gcmkFOOTER_NO();
+
+    if(acquired)
+    {
+        gcmkVERIFY_OK(gckOS_ReleaseMutex(Kernel->os, Kernel->db->profMutex));
+    }
+
+    return status;
+}
 /*******************************************************************************
 **  gckKERNEL_QueryIdleProfile
 **
@@ -2598,3 +2756,185 @@ OnError:
     return status;
 }
 #endif
+
+#if MRVL_PULSE_EATER_COUNT_NUM
+gceSTATUS
+gckKERNEL_QueryPulseEaterIdleProfile(
+    IN gckKERNEL      Kernel,
+    IN gctBOOL        Start,
+    IN gcePulseEaterDomain Domain,
+    OUT gctUINT32_PTR BusyRatio,
+    IN OUT gctUINT32_PTR TimeGap,
+    OUT gctUINT32_PTR TotalTime)
+{
+    gckHARDWARE hardware;
+    gckPulseEaterDB dbPulse;
+    gctUINT64 tick;
+    gceSTATUS status = gcvSTATUS_OK;
+
+    gcmkHEADER_ARG("Kernel=0x%x Start=%d", Kernel, Start);
+
+    /* Verify the arguments. */
+    gcmkVERIFY_OBJECT(Kernel, gcvOBJ_KERNEL);
+    gcmkVERIFY_ARGUMENT(BusyRatio != gcvNULL);
+    gcmkVERIFY_ARGUMENT(TimeGap != gcvNULL);
+    gcmkVERIFY_ARGUMENT(TotalTime != gcvNULL);
+
+    hardware = Kernel->hardware;
+
+    gcmkVERIFY_OK(gckOS_AcquireMutex(hardware->os, hardware->pulseEaterMutex, gcvINFINITE));
+
+    dbPulse = hardware->pulseEaterDB[Domain];
+    gcmkVERIFY_OK(gckOS_GetProfileTick(&tick));
+
+    if(*TimeGap == DEF_MIN_SAMPLING_RATE)
+    {
+        gctINT index;
+        gctUINT32 curTime, busyRatio = 0, totalTime = 0;
+        gctINT32 diff;
+
+        curTime = gckOS_ProfileToMS(tick);
+        index   = dbPulse->lastIndex?(dbPulse->lastIndex -1):(MRVL_PULSE_EATER_COUNT_NUM-1);
+        diff    = (gctUINT32)(curTime - dbPulse->data[index].time);
+
+        do
+        {
+            gctINT i = 0, tmp = index;
+
+            /*find the record in Sampling Window*/
+            if(diff > DEF_MIN_SAMPLING_RATE)
+            {
+                 break;
+            }
+
+            while(i < gcmCOUNTOF(dbPulse->data[index].pulseCount))
+            {
+                busyRatio += dbPulse->data[index].pulseCount[i];
+                i++;
+            }
+            totalTime += dbPulse->data[index].sfPeriod;
+
+            /*index couldn't be negative*/
+            index = (tmp > 0)? (--tmp):(MRVL_PULSE_EATER_COUNT_NUM-1);
+            diff    = (gctUINT32)(curTime - dbPulse->data[index].time);
+        }while(gcvTRUE);
+
+        *TotalTime = totalTime;
+        *BusyRatio = busyRatio;
+    }
+    /*set start time*/
+    else if(Start)
+    {
+        gctUINT32 startTime;
+
+        /*Avoid re-type "echo 1 0 > .../dutycycle"*/
+        if(dbPulse->startTime == 0)
+        {
+            startTime = gckOS_ProfileToMS(tick);
+
+            dbPulse->startTime    = startTime;
+            //gckOS_StartTimer(hardware->os, hardware->pulseEaterTimer, hardware->sfPeriod);
+        }
+        else
+        {
+            status = gcvSTATUS_INVALID_REQUEST;
+        }
+    }
+    /*set end time and calculate idle Time and Time Gap*/
+    else if(dbPulse->startTime != 0)
+    {
+        gctUINT32 timeGap, diff, endTime, i = 0;
+        gctUINT32_PTR busyRatio = gcvNULL, totalTime = gcvNULL;
+
+        endTime= gckOS_ProfileToMS(tick);
+
+        busyRatio = BusyRatio;
+        totalTime = TotalTime;
+
+        timeGap = endTime - dbPulse->startTime;
+
+        /* recordsNum > MRVL_PULSE_EATER_COUNT_NUM*/
+        if(dbPulse->moreRound)
+        {
+            diff    = endTime - dbPulse->data[0].time + dbPulse->data[0].sfPeriod;
+        }
+        /* recordsNum < MRVL_PULSE_EATER_COUNT_NUM*/
+        else
+        {
+            diff    = timeGap;
+        }
+
+        gckHARDWARE_QueryPulseEaterIdleProfile(hardware, endTime, &diff, Domain);
+
+        while(i < gcmCOUNTOF(dbPulse->busyRatio))
+        {
+            busyRatio[i]         = dbPulse->busyRatio[i];
+            totalTime[i]         = dbPulse->totalTime[i];
+            dbPulse->busyRatio[i] = 0;
+            dbPulse->totalTime[i]= 0;
+            i++;
+        }
+
+        dbPulse->moreRound = gcvFALSE;
+        dbPulse->startTime = 0;
+        dbPulse->startIndex = ~0;
+
+        *TimeGap  = timeGap;
+    }
+    else
+    {
+        status = gcvSTATUS_INVALID_ARGUMENT;
+    }
+
+    gcmkVERIFY_OK(gckOS_ReleaseMutex(hardware->os, hardware->pulseEaterMutex));
+
+    /* Success. */
+    gcmkFOOTER_ARG("*IdleTime=%d, *TimeGap=%d", *BusyRatio, *TimeGap);
+    return status;
+}
+#endif
+
+gceSTATUS
+gckKERNEL_DumpProcessDB(
+    IN gckKERNEL Kernel
+    )
+{
+    gcsDATABASE_PTR database;
+    gctINT i, pid;
+    gctUINT8 name[24];
+
+    gcmkHEADER_ARG("Kernel=0x%x", Kernel);
+
+    /* Acquire the database mutex. */
+    gcmkVERIFY_OK(
+        gckOS_AcquireMutex(Kernel->os, Kernel->db->dbMutex, gcvINFINITE));
+
+    gcmkPRINT("**************************\n");
+    gcmkPRINT("***  PROCESS DB DUMP   ***\n");
+    gcmkPRINT("**************************\n");
+
+    gcmkPRINT_N(8, "%-8s%s\n", "PID", "NAME");
+    /* Walk the databases. */
+    for (i = 0; i < gcmCOUNTOF(Kernel->db->db); ++i)
+    {
+        for (database = Kernel->db->db[i];
+             database != gcvNULL;
+             database = database->next)
+        {
+            pid = database->processID;
+
+            gcmkVERIFY_OK(gckOS_ZeroMemory(name, gcmSIZEOF(name)));
+
+            gcmkVERIFY_OK(gckOS_GetProcessNameByPid(pid, gcmSIZEOF(name), name));
+
+            gcmkPRINT_N(8, "%-8d%s\n", pid, name);
+        }
+    }
+
+    /* Release the database mutex. */
+    gcmkVERIFY_OK(gckOS_ReleaseMutex(Kernel->os, Kernel->db->dbMutex));
+
+    /* Success. */
+    gcmkFOOTER_NO();
+    return gcvSTATUS_OK;
+}

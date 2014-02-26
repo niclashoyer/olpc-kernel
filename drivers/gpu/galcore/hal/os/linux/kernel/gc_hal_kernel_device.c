@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -222,7 +231,7 @@ _AllocateContiguousMemory(gckGALDEVICE device,
             }
 #endif
 
-            device->contiguousPhysical = (gctPHYS_ADDR) ContiguousBase;
+            device->contiguousPhysical = (gctPHYS_ADDR)(gctUINTPTR_T) ContiguousBase;
             device->contiguousSize     = ContiguousSize;
             device->contiguousMapped   = gcvTRUE;
         }
@@ -395,100 +404,6 @@ static int threadRoutineVG(void *ctxt)
     }
 }
 
-#if MRVL_PROFILE_THREAD
-int profile_thread(void *context)
-{
-    gceSTATUS    status    = gcvSTATUS_OK;
-    gckGALDEVICE device    = (gckGALDEVICE) context;
-    gckKERNEL    kernel    = device->kernels[gcvCORE_MAJOR];
-#if MRVL_PLATFORM_MMP3
-    gckKERNEL    kernel2D  = device->kernels[gcvCORE_2D];
-    gctINT32     value2D = 0;
-#endif
-    gctUINT32    delayTime = 300; /* should be the max time of one draw */
-    gctINT32     value = 0;
-
-    while (1)
-    {
-//        delayTime = device->profileStep;
-        gcmkONERROR(gckOS_AtomGet(device->os, kernel->atomClients, &value));
-#if MRVL_PLATFORM_MMP3
-        gcmkONERROR(gckOS_AtomGet(device->os, kernel2D->atomClients, &value2D));
-#endif
-
-        /* FIXME: enhanced this condition */
-        if((device->os != gcvNULL)
-            && (value > 0
-#if MRVL_PLATFORM_MMP3
-                || value2D > 0
-#endif
-               )
-            && (device->currentPMode != gcvPM_NORMAL)
-        )
-        {
-            /* Try acquiring power semaphore to see if GC is off/suspend/idle */
-            status = gckOS_TryAcquireSemaphore(device->os, kernel->command->powerSemaphore);
-            if (gcmIS_SUCCESS(status))
-            {
-                gcmkVERIFY_OK(gckOS_ReleaseSemaphore(device->os, kernel->command->powerSemaphore));
-                goto OnSUCCESS;
-            }
-            else if (status == gcvSTATUS_TIMEOUT && kernel->hardware->chipPowerState != gcvPOWER_OFF)
-            {
-                /* 3D power semaphore is already acquired, but power
-                     is not off, hardware is in suspend/idle status,
-                     goto success to power off 3D.
-                  */
-                goto OnSUCCESS;
-            }
-
-            /* otherwise, time out to acquire 3D power semaphore, it shall mean 3D is powered off. */
-
-#if MRVL_PLATFORM_MMP3
-            status = gckOS_TryAcquireSemaphore(device->os, kernel2D->command->powerSemaphore);
-            if (gcmIS_SUCCESS(status))
-            {
-                gcmkVERIFY_OK(gckOS_ReleaseSemaphore(device->os, kernel2D->command->powerSemaphore));
-                goto OnSUCCESS;
-            }
-            else if (status == gcvSTATUS_TIMEOUT && kernel2D->hardware->chipPowerState != gcvPOWER_OFF)
-            {
-                /* 2D power semaphore is already acquired, but power
-                     is not off, hardware is in suspend/idle status,
-                     goto success to power off 2D.
-                  */
-                goto OnSUCCESS;
-            }
-#endif
-
-            /* otherwise, time out to acquire 2D power semaphore, it shall mean 2D is powered off. */
-            gcmkONERROR(gckOS_Delay(device->os, 1000));
-            goto OnBailOut;
-
-OnSUCCESS:
-            /* power off GC when idle */
-            if(device->powerOffWhenIdle)
-            {
-                gckOS_PowerOffWhenIdle(device->os, gcvTRUE);
-            }
-
-OnBailOut:
-            gcmkONERROR(gckOS_Delay(device->os, delayTime));
-        }
-        else
-        {
-            gcmkONERROR(gckOS_Delay(device->os, 10000));
-        }
-    }
-
-    return 0;
-
-OnError:
-    gcmkPRINT("%s(%d): thread has an exception!", __FUNCTION__, __LINE__);
-    return status;
-}
-#endif
-
 #if MRVL_CONFIG_USE_PM_RUNTIME
 static inline void _profile_autosuspend(void *pDev)
 {
@@ -526,7 +441,7 @@ static inline void _profile_autosuspend(void *pDev)
             /* power off GC when idle */
             if(device->powerOffWhenIdle)
             {
-                gckOS_PowerOffWhenIdle(device->os, gcvTRUE);
+                gckOS_PowerOffWhenIdle(device->os, i, gcvTRUE);
             }
         }
     }
@@ -595,7 +510,7 @@ gckGALDEVICE_Construct(
     IN gctSIZE_T RegisterMemSizeVG,
     IN gctUINT32 ContiguousBase,
     IN gctSIZE_T ContiguousSize,
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     IN gctSIZE_T PmemSize,
 #endif
     IN gctSIZE_T BankSize,
@@ -606,6 +521,7 @@ gckGALDEVICE_Construct(
     IN gctINT Signal,
     IN gctUINT LogFileSize,
     IN struct device *dev,
+    IN gctINT PowerManagement,
     OUT gckGALDEVICE *Device
     )
 {
@@ -778,6 +694,9 @@ gckGALDEVICE_Construct(
             device->kernels[gcvCORE_MAJOR]->hardware, FastClear, Compression
             ));
 
+        gcmkONERROR(gckHARDWARE_SetPowerManagement(
+            device->kernels[gcvCORE_MAJOR]->hardware, PowerManagement
+            ));
 
 #if COMMAND_PROCESSOR_VERSION == 1
         /* Start the command queue. */
@@ -788,7 +707,6 @@ gckGALDEVICE_Construct(
     {
         device->kernels[gcvCORE_MAJOR] = gcvNULL;
     }
-
 
     if (IrqLine2D != -1)
     {
@@ -827,19 +745,15 @@ gckGALDEVICE_Construct(
         }
 
         /* Setup the ISR manager. */
-#ifdef FIXME
         gcmkONERROR(gckHARDWARE_SetIsrManager(
             device->kernels[gcvCORE_2D]->hardware,
             (gctISRMANAGERFUNC) gckGALDEVICE_Setup_ISR_2D,
             (gctISRMANAGERFUNC) gckGALDEVICE_Release_ISR_2D,
             device
             ));
-#endif
-        gcmkONERROR(gckHARDWARE_SetIsrManager(
-            device->kernels[gcvCORE_2D]->hardware,
-            (gctISRMANAGERFUNC) gckGALDEVICE_Enable_ISR_2D,
-            (gctISRMANAGERFUNC) gckGALDEVICE_Disable_ISR_2D,
-            device
+
+        gcmkONERROR(gckHARDWARE_SetPowerManagement(
+            device->kernels[gcvCORE_2D]->hardware, PowerManagement
             ));
 
 #if COMMAND_PROCESSOR_VERSION == 1
@@ -873,12 +787,19 @@ gckGALDEVICE_Construct(
             device->coreMapping[gcvHARDWARE_VG] = gcvCORE_VG;
         }
 
+
+        gcmkONERROR(gckVGHARDWARE_SetPowerManagement(
+            device->kernels[gcvCORE_VG]->vg->hardware,
+            PowerManagement
+            ));
 #endif
     }
     else
     {
         device->kernels[gcvCORE_VG] = gcvNULL;
     }
+
+    device->dev                     = gcvNULL;
 
     /* Initialize power related values. */
     device->powerOffWhenIdle        = gcvTRUE;
@@ -901,7 +822,7 @@ gckGALDEVICE_Construct(
     device->irqLines[gcvCORE_2D]    = IrqLine2D;
     device->irqLines[gcvCORE_VG]    = IrqLineVG;
 
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     for (i = 0; i < gcdMAX_GPU_COUNT; i++)
     {
         if(device->kernels[i] != gcvNULL)
@@ -965,7 +886,6 @@ gckGALDEVICE_Construct(
             ));
     }
 
-
     /* Set up the internal memory region. */
     if (device->internalSize > 0)
     {
@@ -991,7 +911,7 @@ gckGALDEVICE_Construct(
                 gcmkONERROR(gcvSTATUS_OUT_OF_RESOURCES);
             }
 
-            device->internalPhysical = (gctPHYS_ADDR) physical;
+            device->internalPhysical = (gctPHYS_ADDR)(gctUINTPTR_T) physical;
             physical += device->internalSize;
         }
     }
@@ -1021,7 +941,7 @@ gckGALDEVICE_Construct(
                 gcmkONERROR(gcvSTATUS_OUT_OF_RESOURCES);
             }
 
-            device->externalPhysical = (gctPHYS_ADDR) physical;
+            device->externalPhysical = (gctPHYS_ADDR)(gctUINTPTR_T) physical;
             physical += device->externalSize;
         }
     }
@@ -1041,7 +961,7 @@ gckGALDEVICE_Construct(
     /* Initialize GC memory profile*/
     device->reservedMem                     = device->contiguousSize;
     device->vidMemUsage                     = 0;
-#if MRVL_VIDEO_MEMORY_USE_PMEM
+#if (MRVL_VIDEO_MEMORY_USE_TYPE != gcdMEM_TYPE_NONE)
     device->reservedPmemMem                 = PmemSize;
     device->pmemUsage                       = 0;
     gcmkPRINT("[galcore] GC use pmem as video memory is limited to Size = 0x%08x\n", (gctUINT32)device->reservedPmemMem);
@@ -1049,6 +969,7 @@ gckGALDEVICE_Construct(
     device->contiguousNonPagedMemUsage      = 0;
     device->contiguousPagedMemUsage         = 0;
     device->virtualPagedMemUsage            = 0;
+    device->wastBytes                       = 0;
     device->indexVidMemUsage                = 0;
     device->vertexVidMemUsage               = 0;
     device->textureVidMemUsage              = 0;
@@ -1911,9 +1832,6 @@ gckGALDEVICE_Start(
         gcmkONERROR(gckGALDEVICE_Setup_ISR_VG(Device));
     }
 
-#if MRVL_PROFILE_THREAD
-    Device->profilethread = kthread_run(profile_thread, Device, "galcore profile thread");
-#endif
 #if MRVL_CONFIG_USE_PM_RUNTIME
     gcmkONERROR(gckOS_InitDeferrableWork(Device->os, &Device->pm_work, profile_worker));
     Device->is_work_inited = gcvTRUE;
@@ -1958,10 +1876,6 @@ gckGALDEVICE_Stop(
     gcmkHEADER_ARG("Device=0x%x", Device);
 
     gcmkVERIFY_ARGUMENT(Device != NULL);
-
-#if MRVL_PROFILE_THREAD
-    kthread_stop(Device->profilethread);
-#endif
 
     if (Device->kernels[gcvCORE_MAJOR] != gcvNULL)
     {

@@ -1,12 +1,21 @@
 /****************************************************************************
 *
-*    Copyright (c) 2005 - 2012 by Vivante Corp.  All rights reserved.
+*    Copyright (c) 2005 - 2012 by Vivante Corp.
+*    
+*    This program is free software; you can redistribute it and/or modify
+*    it under the terms of the GNU General Public License as published by
+*    the Free Software Foundation; either version 2 of the license, or
+*    (at your option) any later version.
+*    
+*    This program is distributed in the hope that it will be useful,
+*    but WITHOUT ANY WARRANTY; without even the implied warranty of
+*    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+*    GNU General Public License for more details.
+*    
+*    You should have received a copy of the GNU General Public License
+*    along with this program; if not write to the Free Software
+*    Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
 *
-*    The material in this file is confidential and contains trade secrets
-*    of Vivante Corporation. This is proprietary information owned by
-*    Vivante Corporation. No part of this work may be disclosed,
-*    reproduced, copied, transmitted, or used in any way for any purpose,
-*    without the express written permission of Vivante Corporation.
 *
 *****************************************************************************/
 
@@ -263,6 +272,21 @@ __RemoveRecordFromProcessDB(
 
     while (Record != gcvNULL)
     {
+        if (Record->info.command == gcvHAL_SIGNAL)
+        {
+            /* TODO: Find a better place to bind signal to hardware.*/
+            gcmkVERIFY_OK(gckOS_SignalSetHardware(Event->os,
+                        Record->info.u.Signal.signal,
+                        Event->kernel->hardware));
+        }
+
+        if (Record->fromKernel)
+        {
+            /* No need to check db if event is from kernel. */
+            Record = Record->next;
+            continue;
+        }
+
         switch (Record->info.command)
         {
         case gcvHAL_FREE_NON_PAGED_MEMORY:
@@ -303,12 +327,6 @@ __RemoveRecordFromProcessDB(
                 Record->processID,
                 gcvDB_MAP_USER_MEMORY,
                 Record->info.u.UnmapUserMemory.info));
-            break;
-
-        case gcvHAL_SIGNAL:
-            gcmkVERIFY_OK(gckOS_SignalSetHardware(Event->os,
-                Record->info.u.Signal.signal,
-                Event->kernel->hardware));
             break;
 
         default:
@@ -517,7 +535,7 @@ gckEVENT_Destroy(
     if (Event->submitTimer != gcvNULL)
     {
         gcmkVERIFY_OK(gckOS_StopTimer(Event->os, Event->submitTimer));
-        gcmkVERIFY_OK(gckOS_DestoryTimer(Event->os, Event->submitTimer));
+        gcmkVERIFY_OK(gckOS_DestroyTimer(Event->os, Event->submitTimer));
     }
 
     /* Delete the pending list spinlock. */
@@ -869,7 +887,8 @@ gckEVENT_AddList(
     IN gckEVENT Event,
     IN gcsHAL_INTERFACE_PTR Interface,
     IN gceKERNEL_WHERE FromWhere,
-    IN gctBOOL AllocateAllowed
+    IN gctBOOL AllocateAllowed,
+    IN gctBOOL FromKernel
     )
 {
     gceSTATUS           status      = gcvSTATUS_OK;
@@ -925,6 +944,9 @@ gckEVENT_AddList(
 
     /* Termninate the record. */
     record->next = gcvNULL;
+
+    /* Record the committer. */
+    record->fromKernel = FromKernel;
 
     /* Copy the event interface into the record. */
     gcmkONERROR(gckOS_MemCopy(&record->info, Interface, gcmSIZEOF(record->info)));
@@ -1085,7 +1107,7 @@ gckEVENT_Unlock(
     iface.u.UnlockVideoMemory.asynchroneous = 0;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1140,7 +1162,7 @@ gckEVENT_FreeVideoMemory(
     iface.u.FreeVideoMemory.node = VideoMemory;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1204,7 +1226,7 @@ gckEVENT_FreeNonPagedMemory(
     iface.u.FreeNonPagedMemory.logical  = Logical;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1268,7 +1290,7 @@ gckEVENT_FreeContiguousMemory(
     iface.u.FreeContiguousMemory.logical  = Logical;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1329,7 +1351,7 @@ gckEVENT_Signal(
     iface.u.Signal.process   = gcvNULL;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1376,7 +1398,7 @@ gckEVENT_CommitDone(
     iface.command = gcvHAL_COMMIT_DONE;
 
     /* Append it to the queue. */
-    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE));
+    gcmkONERROR(gckEVENT_AddList(Event, &iface, FromWhere, gcvFALSE, gcvTRUE));
 
     /* Success. */
     gcmkFOOTER_NO();
@@ -1599,6 +1621,7 @@ gckEVENT_Commit(
 {
     gceSTATUS status;
     gcsQUEUE_PTR record = gcvNULL, next;
+    gcsQUEUE queue;
     gctUINT32 processID;
     gctBOOL needCopy = gcvFALSE;
 
@@ -1616,8 +1639,6 @@ gckEVENT_Commit(
     /* Loop while there are records in the queue. */
     while (Queue != gcvNULL)
     {
-        gcsQUEUE queue;
-
         if (needCopy)
         {
             /* Point to stack record. */
@@ -1644,7 +1665,7 @@ gckEVENT_Commit(
 
         /* Append event record to event queue. */
         gcmkONERROR(
-            gckEVENT_AddList(Event, &record->iface, gcvKERNEL_PIXEL, gcvTRUE));
+            gckEVENT_AddList(Event, &record->iface, gcvKERNEL_PIXEL, gcvTRUE, gcvFALSE));
 
         /* Next record in the queue. */
         next = record->next;
@@ -1664,7 +1685,21 @@ gckEVENT_Commit(
     }
 
     /* Submit the event list. */
-    gcmkONERROR(gckEVENT_Submit(Event, gcvTRUE, gcvFALSE));
+    status = gckEVENT_Submit(Event, gcvTRUE, gcvFALSE);
+
+    if (status == gcvSTATUS_INTERRUPTED)
+    {
+        gcmkTRACE(
+            gcvLEVEL_INFO,
+            "%s(%d): Intterupted in gckEVENT_Submit",
+            __FUNCTION__, __LINE__
+            );
+        status = gcvSTATUS_OK;
+    }
+    else
+    {
+        gcmkONERROR(status);
+    }
 
     /* Success */
     gcmkFOOTER_NO();
@@ -1710,9 +1745,9 @@ gckEVENT_Compose(
     )
 {
     gceSTATUS status;
-    gcsEVENT_PTR headRecord;
-    gcsEVENT_PTR tailRecord;
-    gcsEVENT_PTR tempRecord;
+    gcsEVENT_PTR headRecord = gcvNULL;
+    gcsEVENT_PTR tailRecord = gcvNULL;
+    gcsEVENT_PTR tempRecord = gcvNULL;
     gctUINT8 id = 0xFF;
     gctUINT32 processID;
 
@@ -1800,6 +1835,13 @@ gckEVENT_Compose(
     return gcvSTATUS_OK;
 
 OnError:
+    while(headRecord != gcvNULL)
+    {
+        tempRecord = headRecord;
+        headRecord = tempRecord->next;
+        gcmkVERIFY_OK(gckEVENT_FreeRecord(Event, tempRecord));
+    }
+
     /* Return the status. */
     gcmkFOOTER();
     return status;
@@ -1949,6 +1991,20 @@ gckEVENT_Notify(
         {
             gcmkTRACE_ZONE(gcvLEVEL_ERROR, gcvZONE_EVENT, "AXI BUS ERROR");
             pending &= 0x7FFFFFFF;
+
+            mask  = 1 << 31;
+            gckOS_Spinlock(Event->os, Event->pendingLock, gcvSPINLOCK_IRQSAVE);
+
+            /* Mark pending interrupts as handled. */
+#if gcdSMP
+            gckOS_AtomClearMask(Event->pending, mask);
+#elif defined(__QNXNTO__)
+            atomic_clr((gctUINT32_PTR)&Event->pending, mask);
+#else
+            Event->pending &= ~mask;
+#endif
+            gckOS_Spinunlock(Event->os, Event->pendingLock, gcvSPINLOCK_IRQSAVE);
+            mask = 0;
         }
 
         if (pending & 0x40000000)
@@ -1956,6 +2012,21 @@ gckEVENT_Notify(
             gckHARDWARE_DumpMMUException(Event->kernel->hardware);
 
             pending &= 0xBFFFFFFF;
+
+            mask  = 1 << 30;
+            gckOS_Spinlock(Event->os, Event->pendingLock, gcvSPINLOCK_IRQSAVE);
+
+            /* Mark pending interrupts as handled. */
+#if gcdSMP
+            gckOS_AtomClearMask(Event->pending, mask);
+#elif defined(__QNXNTO__)
+            atomic_clr((gctUINT32_PTR)&Event->pending, mask);
+#else
+            Event->pending &= ~mask;
+#endif
+            gckOS_Spinunlock(Event->os, Event->pendingLock, gcvSPINLOCK_IRQSAVE);
+            mask = 0;
+
         }
 
         gcmkTRACE_ZONE_N(
@@ -2628,7 +2699,7 @@ gckEVENT_Stop(
 {
     gceSTATUS status;
    /* gctSIZE_T waitSize;*/
-    gcsEVENT_PTR record;
+    gcsEVENT_PTR record = gcvNULL;
     gctUINT8 id = 0xFF;
 
     gcmkHEADER_ARG("Event=0x%x ProcessID=%u Handle=0x%x Logical=0x%x "
@@ -2686,7 +2757,11 @@ gckEVENT_Stop(
     return gcvSTATUS_OK;
 
 OnError:
-
+    if(record != gcvNULL)
+    {
+        gcmkVERIFY_OK(gckEVENT_FreeRecord(Event, record));
+        record = gcvNULL;
+    }
     /* Return the status. */
     gcmkFOOTER();
     return status;

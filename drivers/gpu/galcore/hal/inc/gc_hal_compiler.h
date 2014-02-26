@@ -1,10 +1,21 @@
 /******************************************************************************\
 |*                                                                            *|
-|* Copyright (c) 2005 - 2011 by Vivante Corp.  All rights reserved.           *|
+|* Copyright (c) 2005 - 2012 by Vivante Corp.                                 *|
 |*                                                                            *|
-|* The material in this file is confidential and contains trade secrets of    *|
-|* Vivante Corporation.  This is proprietary information owned by Vivante     *|
-|* Corporation.                                                               *|
+|* This program is free software; you can redistribute it and/or modify       *|
+|* it under the terms of the GNU General Public License as published by       *|
+|* the Free Software Foundation; either version 2 of the license, or          *|
+|* (at your option) any later version.                                        *|
+|*                                                                            *|
+|* This program is distributed in the hope that it will be useful,            *|
+|* but WITHOUT ANY WARRANTY; without even the implied warranty of             *|
+|* MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the               *|
+|* GNU General Public License for more details.                               *|
+|*                                                                            *|
+|* You should have received a copy of the GNU General Public License          *|
+|* along with this program; if not write to the Free Software                 *|
+|* Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.                  *|
+|*                                                                            *|
 |*                                                                            *|
 \******************************************************************************/
 
@@ -27,14 +38,23 @@
 extern "C" {
 #endif
 
-#if defined(LINUX)
+#if !defined(ANDROID)
 #define GC_ENABLE_LOADTIME_OPT      0
 #endif
 
 #ifndef GC_ENABLE_LOADTIME_OPT
-#define GC_ENABLE_LOADTIME_OPT      1
+#define GC_ENABLE_LOADTIME_OPT           1
 #endif
 
+#define TEMP_OPT_CONSTANT_TEXLD_COORD    1
+
+#define TEMP_SHADER_PATCH            1
+
+#define TEMP_INLINE_ALL_EXPANSION            1
+
+#define ADD_PRE_ROTATION_TO_VS           0
+
+#define TEMP_INLINE_ALL_EXPANSION            1
 /******************************* IR VERSION ******************/
 #define gcdSL_IR_VERSION gcmCC('\0','\0','\0','\1')
 
@@ -260,6 +280,7 @@ typedef enum _gcSL_OPCODE
     gcSL_ADDSAT,                        /* 0x5C */  /* Integer only. */
     gcSL_SUBSAT,                        /* 0x5D */  /* Integer only. */
     gcSL_MULSAT,                        /* 0x5E */  /* Integer only. */
+       gcSL_MAXOPCODE
 }
 gcSL_OPCODE;
 
@@ -454,6 +475,17 @@ struct _gcsHINT
     /* Flag whether the VS has point size or not. */
     gctBOOL     vsHasPointSize;
 
+#if gcdUSE_WCLIP_PATCH
+    /* Flag whether the VS gl_position.z depends on gl_position.w
+       it's a hint for wclipping */
+    gctBOOL     vsPositionZDependsOnW;
+#endif
+
+    gctBOOL     clipW;
+
+    /* Flag whether or not the shader has a KILL instruction. */
+    gctBOOL     hasKill;
+
     /* Element count. */
     gctUINT32   elementCount;
 
@@ -475,6 +507,9 @@ struct _gcsHINT
     /* Balance maximum. */
     gctUINT32   balanceMax;
 
+    /* Auto-shift balancing. */
+    gctBOOL     autoShift;
+
     /* Flag whether the PS outputs the depth value or not. */
     gctBOOL     psHasFragDepthOut;
 
@@ -493,12 +528,19 @@ struct _gcsHINT
     gctUINT32   colorKillInstruction[3];
 #endif
 
+#if TEMP_SHADER_PATCH
+    gctUINT32   pachedShaderIdentifier;
+#endif
 };
+
+#if TEMP_SHADER_PATCH
+#define INVALID_SHADER_IDENTIFIER 0xFFFFFFFF
+#endif
 
 /* gcSHADER_TYPE enumeration. */
 typedef enum _gcSHADER_TYPE
 {
-    gcSHADER_FLOAT_X1   = 0,        /* 0x00 */
+    gcSHADER_FLOAT_X1,              /* 0x00 */
     gcSHADER_FLOAT_X2,              /* 0x01 */
     gcSHADER_FLOAT_X3,              /* 0x02 */
     gcSHADER_FLOAT_X4,              /* 0x03 */
@@ -661,8 +703,22 @@ typedef enum _gceSHADER_FLAGS
     gcvSHADER_USE_ALPHA_KILL            = 0x100,
 #endif
 
+#if TEMP_INLINE_ALL_EXPANSION
+    gcvSHADER_INLINE_ALL_EXPANSION      = 0x400,
+#endif
+
+#if ADD_PRE_ROTATION_TO_VS
+    gcvSHADER_VS_PRE_ROTATION           = 0x200,
+#endif
+
 }
 gceSHADER_FLAGS;
+
+gceSTATUS
+gcSHADER_CheckClipW(
+    IN gctCONST_STRING VertexSource,
+    IN gctCONST_STRING FragmentSource,
+    OUT gctBOOL * clipW);
 
 /*******************************************************************************
 **                          gcOptimizer Data Structures
@@ -743,10 +799,15 @@ typedef enum _gceSHADER_OPTIMIZATION
     /* optimize varying packing */
     gcvOPTIMIZATION_VARYINGPACKING              = 1 << 22,
 
+#if TEMP_INLINE_ALL_EXPANSION
+    gcvOPTIMIZATION_INLINE_ALL_EXPANSION        = 1 << 23,
+#endif
+
     /*  Full optimization. */
     /*  Note that gcvOPTIMIZATION_LOAD_SW_WORKAROUND is off. */
     gcvOPTIMIZATION_FULL                        = 0x7FFFFFFF &
                                                   ~gcvOPTIMIZATION_LOAD_SW_WORKAROUND &
+                                                  ~gcvOPTIMIZATION_INLINE_ALL_EXPANSION &
                                                   ~gcvOPTIMIZATION_POWER_OPTIMIZATION,
 
     /* Optimization Unit Test flag. */
@@ -874,10 +935,20 @@ typedef struct _gcOPTIMIZER_OPTION
           Note: n must be decimal number
      */
     gctUINT     featureBits;
+
+    /* inline level (default 2 at O1):
+
+          VC_OPTION=-INLINELEVEL:[0-3]
+             0:  no inline
+             1:  only inline the function only called once or small function
+             2:  inline functions be called less than 5 times or medium size function
+             3:  inline everything possible
+     */
+    gctUINT     inlineLevel;
 } gcOPTIMIZER_OPTION;
 
 extern gcOPTIMIZER_OPTION theOptimizerOption;
-#define gcmGetOptimizerOption() gcGetOptimizerOption(0)
+#define gcmGetOptimizerOption() gcGetOptimizerOption()
 
 #define gcmOPT_DUMP_SHADER_SRC()         \
              (gcmGetOptimizerOption()->dumpShaderSource != 0)
@@ -907,6 +978,8 @@ extern gcOPTIMIZER_OPTION theOptimizerOption;
 #define gcmOPT_PACKVARYING_triageStart()   (gcmGetOptimizerOption()->_triageStart)
 #define gcmOPT_PACKVARYING_triageEnd()     (gcmGetOptimizerOption()->_triageEnd)
 
+#define gcmOPT_INLINELEVEL()     (gcmGetOptimizerOption()->inlineLevel)
+
 /* Setters */
 #define gcmOPT_SetPatchTexld(m,n) (gcmGetOptimizerOption()->patchEveryTEXLDs = (m),\
                                    gcmGetOptimizerOption()->patchDummyTEXLDs = (n))
@@ -919,10 +992,12 @@ extern gcOPTIMIZER_OPTION theOptimizerOption;
 #define gcmOPT_SetSplitVecDP4() (gcmGetOptimizerOption()->splitVec = gcvTRUE, \
                                  gcmGetOptimizerOption()->splitVec4DP4 = gcvTRUE)
 
+#define gcmOPT_SetPackVarying(v)     (gcmGetOptimizerOption()->packVarying = v)
+
 #define FB_LIVERANGE_FIX1     0x0001
 
 
-#define PredefinedDummySamplerId       7
+#define PredefinedDummySamplerId       8
 
 /* Function argument qualifier */
 typedef enum _gceINPUT_OUTPUT
@@ -975,10 +1050,49 @@ typedef enum _gceVARIABLE_UPDATE_FLAGS
     gcvVARIABLE_UPDATE_TYPE_QUALIFIER,
 }gceVARIABLE_UPDATE_FLAGS;
 
-gcOPTIMIZER_OPTION *
-gcGetOptimizerOption(
+typedef struct _gcMACHINE_INST
+{
+    gctUINT        state0;
+    gctUINT        state1;
+    gctUINT        state2;
+    gctUINT        state3;
+}gcMACHINE_INST, *gcMACHINE_INST_PTR;
+
+typedef struct _gcMACHINECODE
+{
+    gcMACHINE_INST_PTR   pCode;          /* machine code  */
+    gctUINT              instCount;      /* 128-bit count */
+    gctUINT              maxConstRegNo;
+    gctUINT              maxTempRegNo;
+    gctUINT              endPCOfMainRoutine;
+}gcMACHINECODE, *gcMACHINECODE_PTR;
+
+typedef enum NP2_ADDRESS_MODE
+{
+    NP2_ADDRESS_MODE_CLAMP  = 0,
+    NP2_ADDRESS_MODE_REPEAT = 1,
+    NP2_ADDRESS_MODE_MIRROR = 2
+}NP2_ADDRESS_MODE;
+
+typedef struct _gcNPOT_PATCH_PARAM
+{
+    gctINT               samplerSlot;
+    NP2_ADDRESS_MODE     addressMode[3];
+    gctINT               texDimension;    /* 2 or 3 */
+}gcNPOT_PATCH_PARAM, *gcNPOT_PATCH_PARAM_PTR;
+
+void
+gcGetOptionFromEnv(
+    IN OUT gcOPTIMIZER_OPTION * Option
+    );
+
+void
+gcSetOptimizerOption(
     IN gceSHADER_FLAGS Flags
     );
+
+gcOPTIMIZER_OPTION *
+gcGetOptimizerOption();
 
 /*******************************************************************************
 **  gcSHADER_SetCompilerVersion
@@ -1040,6 +1154,9 @@ gcSHADER_GetType(
     IN gcSHADER Shader,
     OUT gctINT *Type
     );
+
+gctUINT
+gcSHADER_NextId();
 /*******************************************************************************
 **                             gcSHADER_Construct
 ********************************************************************************
@@ -2945,6 +3062,14 @@ gcSHADER_CheckValidity(
     IN gcSHADER Shader
     );
 
+#if gcdUSE_WCLIP_PATCH
+gceSTATUS
+gcATTRIBUTE_IsPosition(
+        IN gcATTRIBUTE Attribute,
+        OUT gctBOOL * IsPosition
+        );
+#endif
+
 /*******************************************************************************
 **                             gcATTRIBUTE_GetType
 ********************************************************************************
@@ -3212,54 +3337,6 @@ gcUNIFORM_GetFormat(
     IN gcUNIFORM Uniform,
     OUT gcSL_FORMAT * Format,
     OUT gctBOOL * IsPointer
-    );
-
-/* workaround for uniform array[1]. */
-/*******************************************************************************
-**  gcUNIFORM_GetArrayLen1Flag
-**
-**  Get the ArrayLen1Flag of a uniform.
-**
-**  INPUT:
-**
-**      gcUNIFORM Uniform
-**          Pointer to a gcUNIFORM object.
-**
-**  OUTPUT:
-**
-**      gctBOOL *  isArray.
-**          Pointer to a variable receiving the state wheter the uniform is a array[1].
-*/
-gceSTATUS
-gcUNIFORM_GetArrayLen1Flag(
-    IN gcUNIFORM Uniform,
-    OUT gctBOOL *  isArray
-    );
-
-/* workaround for uniform array[1]. */
-/*******************************************************************************
-**  gcUNIFORM_SetArrayLen1Flag
-**
-**  Set the ArrayLen1Flag of a uniform.
-**
-**  INPUT:
-**
-**      gcUNIFORM Uniform
-**          Pointer to a gcUNIFORM object.
-**
-**
-**      gctBOOL    Flags
-**          Flags whether the uniform is a array[1].
-**
-**  OUTPUT:
-**
-**       Nothing;
-*/
-
-gceSTATUS
-gcUNIFORM_SetArrayLen1Flag(
-    IN gcUNIFORM Uniform,
-    IN gctBOOL    Flags
     );
 
 /*******************************************************************************
@@ -3800,7 +3877,9 @@ gcLinkShaders(
     IN gceSHADER_FLAGS Flags,
     OUT gctSIZE_T * StateBufferSize,
     OUT gctPOINTER * StateBuffer,
-    OUT gcsHINT_PTR * Hints
+    OUT gcsHINT_PTR * Hints,
+    OUT gcMACHINECODE_PTR *ppVsMachineCode,
+    OUT gcMACHINECODE_PTR *ppFsMachineCode
     );
 
 /*******************************************************************************
@@ -3830,6 +3909,26 @@ gcLoadShaders(
     IN gctSIZE_T StateBufferSize,
     IN gctPOINTER StateBuffer,
     IN gcsHINT_PTR Hints
+    );
+
+
+gceSTATUS
+gcRecompileShaders(
+    IN gcoHAL Hal,
+    IN gcMACHINECODE_PTR pVsMachineCode,
+    IN gcMACHINECODE_PTR pPsMachineCode,
+    /*Recompile variables*/
+    IN OUT gctPOINTER *ppRecompileStateBuffer,
+    IN OUT gctSIZE_T *pRecompileStateBufferSize,
+    IN OUT gcsHINT_PTR *ppRecompileHints,
+    /* natvie state*/
+    IN gctPOINTER pNativeStateBuffer,
+    IN gctSIZE_T nativeStateBufferSize,
+    IN gcsHINT_PTR pNativeHints,
+    /* npt info */
+    IN gctUINT32 Samplers,
+    IN gctUINT32 *SamplerWrapS,
+    IN gctUINT32 *SamplerWrapT
     );
 
 /*******************************************************************************
@@ -3872,6 +3971,18 @@ gcSaveProgram(
     IN gcsHINT_PTR Hints,
     OUT gctPOINTER * Binary,
     OUT gctSIZE_T * BinarySize
+    );
+
+gceSTATUS
+gcSHADER_PatchNPOTForMachineCode(
+    IN     gcSHADER_KIND          shaderType,
+    IN     gcMACHINECODE_PTR      pMachineCode,
+    IN     gcNPOT_PATCH_PARAM_PTR pPatchParam,
+    IN     gctUINT                countOfPatchParam,
+    IN     gctUINT                hwSupportedInstCount,
+    OUT    gctPOINTER*            ppCmdBuffer,
+    OUT    gctUINT32*             pByteSizeOfCmdBuffer,
+    IN OUT gcsHINT_PTR            pHints /* User needs copy original hints to this one, then passed this one in */
     );
 
 /*******************************************************************************

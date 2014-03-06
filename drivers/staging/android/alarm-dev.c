@@ -23,12 +23,14 @@
 #include <linux/spinlock.h>
 #include <linux/uaccess.h>
 #include <linux/alarmtimer.h>
+#include <linux/wakelock.h>
+#include <linux/rtc.h>
+#include <linux/mfd/88pm80x.h>
 #include "android_alarm.h"
 
 #define ANDROID_ALARM_PRINT_INFO (1U << 0)
 #define ANDROID_ALARM_PRINT_IO (1U << 1)
 #define ANDROID_ALARM_PRINT_INT (1U << 2)
-
 
 static int debug_mask = ANDROID_ALARM_PRINT_INFO;
 module_param_named(debug_mask, debug_mask, int, S_IRUGO | S_IWUSR | S_IWGRP);
@@ -44,17 +46,18 @@ module_param_named(debug_mask, debug_mask, int, S_IRUGO | S_IWUSR | S_IWGRP);
 	ANDROID_ALARM_RTC_WAKEUP_MASK | \
 	ANDROID_ALARM_ELAPSED_REALTIME_WAKEUP_MASK)
 
-/* support old userspace code */
+/* support old usespace code */
 #define ANDROID_ALARM_SET_OLD               _IOW('a', 2, time_t) /* set alarm */
 #define ANDROID_ALARM_SET_AND_WAIT_OLD      _IOW('a', 3, time_t)
 
 static int alarm_opened;
 static DEFINE_SPINLOCK(alarm_slock);
-static struct wakeup_source alarm_wake_lock;
+static struct wake_lock alarm_wake_lock;
 static DECLARE_WAIT_QUEUE_HEAD(alarm_wait_queue);
 static uint32_t alarm_pending;
 static uint32_t alarm_enabled;
 static uint32_t wait_pending;
+static struct rtc_device *pwr_rtc_dev;
 
 struct devalarm {
 	union {
@@ -66,15 +69,86 @@ struct devalarm {
 
 static struct devalarm alarms[ANDROID_ALARM_TYPE_COUNT];
 
+static inline int rtc_match(struct device *dev, void *data)
+{
+	return strcmp(dev_name(dev), "rtc0");
+}
+
+/**
+ * alarmpwr_get_rtcdev - Return power up rtcdevice
+ *
+ * This function returns the rtc device to power up for wakealarms.
+ * If one has not already been chosen, it checks to see if a
+ * functional rtc device is available.
+ */
+struct rtc_device *alarmpwr_get_rtcdev(void)
+{
+	struct rtc_device *ret;
+	struct device *dev;
+
+	dev = class_find_device(rtc_class, NULL, NULL, rtc_match);
+	if (dev == NULL)
+		return NULL;
+
+	ret = to_rtc_device(dev);
+
+	return ret;
+}
 
 static int is_wakeup(enum android_alarm_type type)
 {
 	if (type == ANDROID_ALARM_RTC_WAKEUP ||
-			type == ANDROID_ALARM_ELAPSED_REALTIME_WAKEUP)
+	    type == ANDROID_ALARM_ELAPSED_REALTIME_WAKEUP ||
+	    type == ANDROID_ALARM_POWER_UP)
 		return 1;
 	return 0;
 }
 
+int alarm_irq_enable(unsigned int enabled)
+{
+	int err;
+	if (pwr_rtc_dev != NULL) {
+		err = rtc_alarm_irq_enable(pwr_rtc_dev, enabled);
+		if (err < 0)
+			return err;
+	}
+	return 0;
+}
+
+int alarm_set_rtc_ring(struct timespec alarm_time)
+{
+	struct rtc_wkalrm   rtc_alarm;
+	unsigned long       rtc_alarm_time;
+
+	if (pwr_rtc_dev != NULL) {
+		rtc_alarm_time = alarm_time.tv_sec;
+		pr_alarm(INT, "%s, alarm time: %lu\n",
+				__func__, rtc_alarm_time);
+		rtc_time_to_tm(rtc_alarm_time, &rtc_alarm.time);
+		rtc_alarm.enabled = 1;
+		rtc_set_alarm(pwr_rtc_dev, &rtc_alarm);
+	}
+	return 0;
+}
+
+int alarm_read_rtc_ring(int *flag, unsigned long *alarm_time)
+{
+	struct rtc_wkalrm rtc_alarm;
+	int ret = 0;
+
+	if (pwr_rtc_dev != NULL) {
+		if (pwr_rtc_dev->dev.platform_data)
+			*flag = *(int *)(pwr_rtc_dev->dev.platform_data);
+		ret = rtc_read_alarm(pwr_rtc_dev, &rtc_alarm);
+		if (ret < 0)
+			goto out;
+		rtc_tm_to_time(&rtc_alarm.time, alarm_time);
+		pr_alarm(INT, "%s, flag: %d, alarm time: %lu\n",
+				__func__, *flag, *alarm_time);
+	}
+out:
+	return ret;
+}
 
 static void devalarm_start(struct devalarm *alrm, ktime_t exp)
 {
@@ -137,17 +211,30 @@ static long alarm_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 
 	switch (ANDROID_ALARM_BASE_CMD(cmd)) {
 	case ANDROID_ALARM_CLEAR(0):
-		spin_lock_irqsave(&alarm_slock, flags);
-		pr_alarm(IO, "alarm %d clear\n", alarm_type);
-		devalarm_try_to_cancel(&alarms[alarm_type]);
-		if (alarm_pending) {
-			alarm_pending &= ~alarm_type_mask;
-			if (!alarm_pending && !wait_pending)
-				__pm_relax(&alarm_wake_lock);
+		switch (alarm_type) {
+		case ANDROID_ALARM_POWER_UP:
+			/* disable power up alarm interrupt */
+			rv = alarm_irq_enable(0);
+			break;
+		case ANDROID_ALARM_RTC_WAKEUP:
+		case ANDROID_ALARM_RTC:
+		case ANDROID_ALARM_ELAPSED_REALTIME_WAKEUP:
+		case ANDROID_ALARM_ELAPSED_REALTIME:
+		case ANDROID_ALARM_SYSTEMTIME:
+			spin_lock_irqsave(&alarm_slock, flags);
+			pr_alarm(IO, "alarm %d clear\n", alarm_type);
+			devalarm_try_to_cancel(&alarms[alarm_type]);
+			if (alarm_pending) {
+				alarm_pending &= ~alarm_type_mask;
+				if (!alarm_pending && !wait_pending)
+					wake_unlock(&alarm_wake_lock);
+			}
+			alarm_enabled &= ~alarm_type_mask;
+			spin_unlock_irqrestore(&alarm_slock, flags);
+			break;
+		default:
+			break;
 		}
-		alarm_enabled &= ~alarm_type_mask;
-		spin_unlock_irqrestore(&alarm_slock, flags);
-		break;
 
 	case ANDROID_ALARM_SET_OLD:
 	case ANDROID_ALARM_SET_AND_WAIT_OLD:
@@ -173,6 +260,8 @@ from_old_alarm_set:
 		devalarm_start(&alarms[alarm_type],
 			timespec_to_ktime(new_alarm_time));
 		spin_unlock_irqrestore(&alarm_slock, flags);
+		if (alarm_type == ANDROID_ALARM_POWER_UP)
+			alarm_set_rtc_ring(new_alarm_time);
 		if (ANDROID_ALARM_BASE_CMD(cmd) != ANDROID_ALARM_SET_AND_WAIT(0)
 		    && cmd != ANDROID_ALARM_SET_AND_WAIT_OLD)
 			break;
@@ -181,7 +270,7 @@ from_old_alarm_set:
 		spin_lock_irqsave(&alarm_slock, flags);
 		pr_alarm(IO, "alarm wait\n");
 		if (!alarm_pending && wait_pending) {
-			__pm_relax(&alarm_wake_lock);
+			wake_unlock(&alarm_wake_lock);
 			wait_pending = 0;
 		}
 		spin_unlock_irqrestore(&alarm_slock, flags);
@@ -207,6 +296,10 @@ from_old_alarm_set:
 			goto err1;
 		if (rtc_dev)
 			rv = rtc_set_time(rtc_dev, &new_rtc_tm);
+
+		if (pwr_rtc_dev)
+			rv = rtc_set_time(pwr_rtc_dev, &new_rtc_tm);
+
 		spin_lock_irqsave(&alarm_slock, flags);
 		alarm_pending |= ANDROID_ALARM_TIME_CHANGE_MASK;
 		wake_up(&alarm_wait_queue);
@@ -217,6 +310,7 @@ from_old_alarm_set:
 	case ANDROID_ALARM_GET_TIME(0):
 		switch (alarm_type) {
 		case ANDROID_ALARM_RTC_WAKEUP:
+		case ANDROID_ALARM_POWER_UP:
 		case ANDROID_ALARM_RTC:
 			getnstimeofday(&tmp_time);
 			break;
@@ -273,7 +367,7 @@ static int alarm_release(struct inode *inode, struct file *file)
 			if (alarm_pending)
 				pr_alarm(INFO, "alarm_release: clear "
 					"pending alarms %x\n", alarm_pending);
-			__pm_relax(&alarm_wake_lock);
+			wake_unlock(&alarm_wake_lock);
 			wait_pending = 0;
 			alarm_pending = 0;
 		}
@@ -291,7 +385,7 @@ static void devalarm_triggered(struct devalarm *alarm)
 	pr_alarm(INT, "devalarm_triggered type %d\n", alarm->type);
 	spin_lock_irqsave(&alarm_slock, flags);
 	if (alarm_enabled & alarm_type_mask) {
-		__pm_wakeup_event(&alarm_wake_lock, 5000); /* 5secs */
+		wake_lock_timeout(&alarm_wake_lock, 5 * HZ);
 		alarm_enabled &= ~alarm_type_mask;
 		alarm_pending |= alarm_type_mask;
 		wake_up(&alarm_wait_queue);
@@ -340,6 +434,8 @@ static int __init alarm_dev_init(void)
 	if (err)
 		return err;
 
+	pwr_rtc_dev = alarmpwr_get_rtcdev();
+
 	alarm_init(&alarms[ANDROID_ALARM_RTC_WAKEUP].u.alrm,
 			ALARM_REALTIME, devalarm_alarmhandler);
 	hrtimer_init(&alarms[ANDROID_ALARM_RTC].u.hrt,
@@ -351,20 +447,26 @@ static int __init alarm_dev_init(void)
 	hrtimer_init(&alarms[ANDROID_ALARM_SYSTEMTIME].u.hrt,
 			CLOCK_MONOTONIC, HRTIMER_MODE_ABS);
 
+	/* power up alarm */
+	alarm_init(&alarms[ANDROID_ALARM_POWER_UP].u.alrm,
+			ALARM_REALTIME, devalarm_alarmhandler);
+
 	for (i = 0; i < ANDROID_ALARM_TYPE_COUNT; i++) {
 		alarms[i].type = i;
 		if (!is_wakeup(i))
 			alarms[i].u.hrt.function = devalarm_hrthandler;
 	}
 
-	wakeup_source_init(&alarm_wake_lock, "alarm");
+	wake_lock_init(&alarm_wake_lock, WAKE_LOCK_SUSPEND, "alarm");
+
+
 	return 0;
 }
 
 static void  __exit alarm_dev_exit(void)
 {
 	misc_deregister(&alarm_device);
-	wakeup_source_trash(&alarm_wake_lock);
+	wake_lock_destroy(&alarm_wake_lock);
 }
 
 module_init(alarm_dev_init);

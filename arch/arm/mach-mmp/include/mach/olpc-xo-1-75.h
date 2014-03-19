@@ -232,6 +232,7 @@ void olpc_ec_deregister_event_callback(int);
 #define EVENT_TIMED_HOST_WAKE      8    // Host wake timer
 #define EVENT_OLS_HIGH_LIMIT       9    // OLS crossed dark threshold
 #define EVENT_OLS_LOW_LIMIT       10    // OLS crossed light threshold
+#define EVENT_POWER_RELEASED      11    // power button was pressed 
 
 #define MMP2_GPU_PHYS_BASE		0xd420d000
 

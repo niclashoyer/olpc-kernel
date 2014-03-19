@@ -310,6 +310,7 @@ static void
 olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 {
 	unsigned long flags;
+	static int power_pressed;
 
 	switch (channel) {
 
@@ -399,12 +400,26 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		printk(KERN_DEBUG DRIVER_NAME ": got event %.2x\n", byte);
 		switch (byte) {
 
-		case EVENT_POWER_PRESSED:
-		case EVENT_POWER_PRESS_WAKE:
-			input_report_key(ec->pwrbtn, KEY_POWER, 1);
-			input_sync(ec->pwrbtn);
+		case EVENT_POWER_RELEASED:
 			input_report_key(ec->pwrbtn, KEY_POWER, 0);
 			input_sync(ec->pwrbtn);
+			power_pressed = 0;
+			break;
+
+		case EVENT_POWER_PRESSED:
+		case EVENT_POWER_PRESS_WAKE:
+			if (power_pressed) {
+			    /* then we may be on an older EC release
+			     * that only sends PRESS events.  avoid
+			     * confusing upper layers (too much) by
+			     * sending a very late RELEASE.
+			     */
+			    input_report_key(ec->pwrbtn, KEY_POWER, 0);
+			    input_sync(ec->pwrbtn);
+			}
+			input_report_key(ec->pwrbtn, KEY_POWER, 1);
+			input_sync(ec->pwrbtn);
+			power_pressed = 1;
 			// fall through
 
 		case EVENT_TIMED_HOST_WAKE:

@@ -41,7 +41,7 @@ config GALCORE_ENABLE_GPU_CLOCK_BY_DRIVER
           Enable the ENABLE_GPU_CLOCK_BY_DRIVER option for the galcore driver
 
 config GALCORE_USE_3D_VG
-        tristate "Enable 3D_VG support"
+        bool "Enable 3D_VG support"
         default y
         depends on GALCORE
         help

@@ -1,4 +1,3 @@
-ifeq ($(CONFIG_GALCORE),y)
 ccflags-y   :=  -Idrivers/gpu/galcore/hal/inc \
                 -Idrivers/gpu/galcore/hal/kernel \
                 -Idrivers/gpu/galcore/arch/unified_reg/hal/kernel \
@@ -127,4 +126,3 @@ ccflags-y += -DgcdENABLE_OUTER_CACHE_PATCH=0
 endif
 
 obj-$(CONFIG_GALCORE)        += galcore.o
-endif

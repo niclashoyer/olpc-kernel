@@ -207,7 +207,7 @@ static int mmpcam_probe(struct platform_device *pdev)
 	mcam->dev = &pdev->dev;
 	mcam->use_smbus = 0;
 	mcam->chip_id = V4L2_IDENT_ARMADA610;
-	mcam->buffer_mode = B_DMA_sg;
+	mcam->buffer_mode = B_DMA_contig;
 	mcam->clk = clk_get(&pdev->dev, NULL);
 	spin_lock_init(&mcam->dev_lock);
 

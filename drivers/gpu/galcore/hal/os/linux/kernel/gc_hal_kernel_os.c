@@ -8247,7 +8247,8 @@ gckOS_Broadcast(
     case gcvBROADCAST_GPU_STUCK:
         gcmkTRACE_N(gcvLEVEL_ERROR, 0, "gcvBROADCAST_GPU_STUCK\n");
 #if gcdENABLE_RECOVERY
-        gcmkONERROR(gckHARDWARE_DumpGPUState(Hardware));
+        // TODO: FIXME work around the GPU dump, we can't fix it without Marvell's help
+        /* gcmkONERROR(gckHARDWARE_DumpGPUState(Hardware)); */
 #endif
         gcmkONERROR(gckKERNEL_Recovery(Hardware->kernel));
         break;

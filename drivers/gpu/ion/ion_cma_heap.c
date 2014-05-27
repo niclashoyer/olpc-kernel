@@ -94,7 +94,7 @@ static int ion_cma_allocate(struct ion_heap *heap, struct ion_buffer *buffer,
 	info->cpu_addr = dma_alloc_coherent(dev, len, &(info->handle), 0);
 
 	if (!info->cpu_addr) {
-		dev_err(dev, "Fail to allocate buffer\n");
+		pr_err_once("%s: Fail to allocate buffer\n", __func__);
 		goto err;
 	}
 

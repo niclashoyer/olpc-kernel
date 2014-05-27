@@ -25,6 +25,7 @@
 #include <linux/sysfs.h>
 #include <linux/kernel.h>
 #include <linux/slab.h>
+#include <linux/ratelimit.h>
 #include <linux/vmalloc.h>
 #include <linux/elf.h>
 #include <linux/proc_fs.h>
@@ -115,6 +116,10 @@ static BLOCKING_NOTIFIER_HEAD(module_notify_list);
 /* Bounds of module allocation, for speeding __module_address.
  * Protected by module_mutex. */
 static unsigned long module_addr_min = -1UL, module_addr_max = 0;
+
+static DEFINE_RATELIMIT_STATE(vmsb_rs,
+		120 * HZ,
+		1);
 
 int register_module_notifier(struct notifier_block * nb)
 {
@@ -2552,8 +2557,10 @@ static int check_modinfo(struct module *mod, struct load_info *info)
 		if (err)
 			return err;
 	} else if (!same_magic(modmagic, vermagic, info->index.vers)) {
-		printk(KERN_ERR "%s: version magic '%s' should be '%s'\n",
-		       mod->name, modmagic, vermagic);
+		if (__ratelimit(&vmsb_rs))
+			printk(KERN_ERR
+			       "%s: version magic '%s' should be '%s'\n",
+			       mod->name, modmagic, vermagic);
 		return -ENOEXEC;
 	}
 

@@ -5913,7 +5913,8 @@ gckOS_AllocatePmemMemory(
     handle = ion_alloc(gc_ion_client,
                         bytes,
                         PAGE_SIZE,
-                        ION_HEAP_TYPE_DMA_MASK,
+                        /* ION_HEAP_TYPE_DMA_MASK, */
+                        ION_HEAP_CARVEOUT_MASK, 
                         ION_FLAG_CACHED | ION_FLAG_CACHED_NEEDS_SYNC);
     if (IS_ERR(handle))
     {

@@ -110,6 +110,7 @@ config MACH_OLPC_XO_1_75
 #	select MMP2_GPU
 	select MMP2_AUDIO_SINGLE_DEV
 	select MIGHT_HAVE_CACHE_L2X0
+	select ARM_HAS_SG_CHAIN
 	help
 	  Say 'Y' here if you want to support the OLPC XO-1.75.
 endmenu

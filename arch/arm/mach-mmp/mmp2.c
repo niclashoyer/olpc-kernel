@@ -13,6 +13,7 @@
 #include <linux/kernel.h>
 #include <linux/init.h>
 #include <linux/io.h>
+#include <linux/memblock.h>
 #include <linux/platform_device.h>
 #include <linux/err.h>
 
@@ -193,13 +194,28 @@ static void mmp3_fabric_ddr_config(void)
 
 #if defined(CONFIG_ION_MMP)
 struct ion_platform_heap mmp2_ion_heaps[] = {
-	[0] = {
-		.type = ION_HEAP_TYPE_DMA,
-		.id = ION_HEAP_TYPE_DMA,
-		.name = "ion-cma-heap-1",
-		.base = 0,
-		.size = 0,
-	},
+	/* [0] = { */
+		/* .type = ION_HEAP_TYPE_DMA, */
+		/* .id = ION_HEAP_TYPE_DMA, */
+		/* .name = "ion-cma-heap-1", */
+		/* .base = 0, */
+		/* .size = 0, */
+	/* }, */
+
+    // 64M reserved for all ion memory usage
+    [0] = {
+        .type	= ION_HEAP_TYPE_CARVEOUT,
+        .id	= ION_HEAP_TYPE_CARVEOUT,
+        .name	= "carveout_heap",
+        .size   = 0x10000000,
+        .base   = 0x09000000,
+    },
+    [1] = {
+        .type	= ION_HEAP_TYPE_SYSTEM,
+        .id	= ION_HEAP_TYPE_SYSTEM,
+        .name	= "system_heap",
+    },
+
 };
 
 static struct ion_platform_data mmp2_ion_data = {
@@ -225,8 +241,23 @@ static void __init mmp2_ion_mm(void)
         platform_add_devices(ARRAY_AND_SIZE(mmp2_platform_devs));
 }
 
+static void __init mmp2_reserve_ion(void)
+{
+	BUG_ON(memblock_reserve(mmp2_ion_heaps[0].base,
+		mmp2_ion_heaps[0].size));
+
+	pr_info("ION carveout memory: 0x%08x@0x%08x\n",
+		(u32)mmp2_ion_heaps[0].size, (u32)mmp2_ion_heaps[0].base);
+}
+
 #endif
 
+extern void __init mmp2_reserve(void) 
+{
+#if defined(CONFIG_ION_MMP)
+    mmp2_reserve_ion();
+#endif
+}
 
 static int __init mmp2_init(void)
 {
@@ -247,7 +278,6 @@ static int __init mmp2_init(void)
 #if defined(CONFIG_ION_MMP)
 	mmp2_ion_mm();
 #endif
-
 	return 0;
 }
 postcore_initcall(mmp2_init);

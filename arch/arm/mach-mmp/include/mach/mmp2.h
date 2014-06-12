@@ -36,6 +36,8 @@ extern struct pxa_device_desc mmp2_device_fb;
 
 extern struct platform_device mmp2_device_gpio;
 
+extern void __init mmp2_reserve(void);
+
 static inline int mmp2_add_uart(int id)
 {
 	struct pxa_device_desc *d = NULL;

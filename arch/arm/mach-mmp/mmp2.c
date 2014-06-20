@@ -207,8 +207,8 @@ struct ion_platform_heap mmp2_ion_heaps[] = {
         .type	= ION_HEAP_TYPE_CARVEOUT,
         .id	= ION_HEAP_TYPE_CARVEOUT,
         .name	= "carveout_heap",
-        .size   = 0x10000000,
-        .base   = 0x09000000,
+        .size   = 0x08000000,
+        .base   = 0x10000000,
     },
     [1] = {
         .type	= ION_HEAP_TYPE_SYSTEM,

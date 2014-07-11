@@ -2787,9 +2787,10 @@ gckKERNEL_QueryPulseEaterIdleProfile(
     dbPulse = hardware->pulseEaterDB[Domain];
     gcmkVERIFY_OK(gckOS_GetProfileTick(&tick));
 
+    /* this path is for gpufreq polling*/
     if(*TimeGap == DEF_MIN_SAMPLING_RATE)
     {
-        gctINT index;
+        gctINT index, j = 0;
         gctUINT32 curTime, busyRatio = 0, totalTime = 0;
         gctINT32 diff;
 
@@ -2813,6 +2814,7 @@ gckKERNEL_QueryPulseEaterIdleProfile(
                 i++;
             }
             totalTime += dbPulse->data[index].sfPeriod;
+            j++;
 
             /*index couldn't be negative*/
             index = (tmp > 0)? (--tmp):(MRVL_PULSE_EATER_COUNT_NUM-1);
@@ -2820,7 +2822,7 @@ gckKERNEL_QueryPulseEaterIdleProfile(
         }while(gcvTRUE);
 
         *TotalTime = totalTime;
-        *BusyRatio = busyRatio;
+        *BusyRatio = (j==0)?0:(((busyRatio * 100)/(64*4*j))* totalTime)/100;
     }
     /*set start time*/
     else if(Start)
@@ -2891,6 +2893,18 @@ gckKERNEL_QueryPulseEaterIdleProfile(
     /* Success. */
     gcmkFOOTER_ARG("*IdleTime=%d, *TimeGap=%d", *BusyRatio, *TimeGap);
     return status;
+}
+#else
+gceSTATUS
+gckKERNEL_QueryPulseEaterIdleProfile(
+    IN gckKERNEL      Kernel,
+    IN gctBOOL        Start,
+    IN gcePulseEaterDomain Domain,
+    OUT gctUINT32_PTR BusyRatio,
+    IN OUT gctUINT32_PTR TimeGap,
+    OUT gctUINT32_PTR TotalTime)
+{
+    return gcvSTATUS_NOT_SUPPORTED;
 }
 #endif
 

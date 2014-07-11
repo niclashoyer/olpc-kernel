@@ -142,8 +142,9 @@ typedef enum _gceDATABASE_TYPE
     gcvDB_CONTEXT,                      /* Context */
     gcvDB_IDLE,                         /* GPU idle. */
     gcvDB_MAP_MEMORY,                   /* Map memory */
-    gcvDB_SHARED_INFO,                 /* Private data */
-    gcvDB_MAP_USER_MEMORY               /* Map user memory */
+    gcvDB_SHARED_INFO,                  /* Private data */
+    gcvDB_MAP_USER_MEMORY,              /* Map user memory */
+    gcvDB_SYNC_POINT,                   /* Sync point. */
 }
 gceDATABASE_TYPE;
 
@@ -457,6 +458,10 @@ struct _gckKERNEL
 #if gcdDVFS
     gckDVFS                     dvfs;
 #endif
+
+#if gcdANDROID_NATIVE_FENCE_SYNC
+    gctHANDLE                   timeline;
+#endif
 };
 
 struct _FrequencyHistory
@@ -666,6 +671,8 @@ struct _gckEVENT
     gcsSPINLOCK                 pendingLock;
 
     gctPOINTER                  debugSignal;
+
+    volatile gctBOOL            inNotify;
 };
 
 /* Free all events belonging to a process. */
@@ -683,6 +690,11 @@ gckEVENT_Stop(
     IN gctPOINTER Logical,
     IN gctSIGNAL Signal,
     IN OUT gctSIZE_T * waitSize
+    );
+
+gceSTATUS
+gckEVENT_WaitEmpty(
+    IN gckEVENT Event
     );
 
 /* gcuVIDMEM_NODE structure. */

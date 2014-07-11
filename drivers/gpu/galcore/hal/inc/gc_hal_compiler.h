@@ -46,7 +46,7 @@ extern "C" {
 #define GC_ENABLE_LOADTIME_OPT           1
 #endif
 
-#define TEMP_OPT_CONSTANT_TEXLD_COORD    1
+#define TEMP_OPT_CONSTANT_TEXLD_COORD    0
 
 #define TEMP_SHADER_PATCH            1
 
@@ -280,7 +280,8 @@ typedef enum _gcSL_OPCODE
     gcSL_ADDSAT,                        /* 0x5C */  /* Integer only. */
     gcSL_SUBSAT,                        /* 0x5D */  /* Integer only. */
     gcSL_MULSAT,                        /* 0x5E */  /* Integer only. */
-       gcSL_MAXOPCODE
+    gcSL_DP2,                           /* 0x5F */
+    gcSL_MAXOPCODE
 }
 gcSL_OPCODE;
 
@@ -516,6 +517,9 @@ struct _gcsHINT
     /* Flag whether the ThreadWalker is in PS. */
     gctBOOL     threadWalkerInPS;
 
+    /* HW reg number for position of VS */
+    gctUINT32   hwRegNoOfSIVPos;
+
 #if gcdALPHA_KILL_IN_SHADER
     /* States to set when alpha kill is enabled. */
     gctUINT32   killStateAddress;
@@ -703,14 +707,13 @@ typedef enum _gceSHADER_FLAGS
     gcvSHADER_USE_ALPHA_KILL            = 0x100,
 #endif
 
-#if TEMP_INLINE_ALL_EXPANSION
-    gcvSHADER_INLINE_ALL_EXPANSION      = 0x400,
-#endif
-
 #if ADD_PRE_ROTATION_TO_VS
     gcvSHADER_VS_PRE_ROTATION           = 0x200,
 #endif
 
+#if TEMP_INLINE_ALL_EXPANSION
+    gcvSHADER_INLINE_ALL_EXPANSION      = 0x400,
+#endif
 }
 gceSHADER_FLAGS;
 
@@ -1080,6 +1083,13 @@ typedef struct _gcNPOT_PATCH_PARAM
     NP2_ADDRESS_MODE     addressMode[3];
     gctINT               texDimension;    /* 2 or 3 */
 }gcNPOT_PATCH_PARAM, *gcNPOT_PATCH_PARAM_PTR;
+
+typedef struct _gcZBIAS_PATCH_PARAM
+{
+    /* Driver uses this to program uniform that designating zbias */
+    gctINT               uniformAddr;
+    gctINT               channel;
+}gcZBIAS_PATCH_PARAM, *gcZBIAS_PATCH_PARAM_PTR;
 
 void
 gcGetOptionFromEnv(
@@ -3455,6 +3465,34 @@ gcUNIFORM_SetValueF(
     );
 
 /*******************************************************************************
+**  gcUNIFORM_ProgramF
+**
+**  Set the value of a uniform in floating point.
+**
+**  INPUT:
+**
+**      gctUINT32 Address
+**          Address of Uniform.
+**
+**      gctSIZE_T Row/Col
+**
+**      const gctFLOAT * Value
+**          Pointer to a buffer holding the floating point values for the
+**          uniform.
+**
+**  OUTPUT:
+**
+**      Nothing.
+*/
+gceSTATUS
+gcUNIFORM_ProgramF(
+    IN gctUINT32 Address,
+    IN gctSIZE_T Row,
+    IN gctSIZE_T Col,
+    IN const gctFLOAT * Value
+    );
+
+/*******************************************************************************
 **                       gcUNIFORM_GetModelViewProjMatrix
 ********************************************************************************
 **
@@ -3931,6 +3969,22 @@ gcRecompileShaders(
     IN gctUINT32 *SamplerWrapT
     );
 
+gceSTATUS
+gcRecompileDepthBias(
+    IN gcoHAL Hal,
+    IN gcMACHINECODE_PTR pVsMachineCode,
+    /*Recompile variables*/
+    IN OUT gctPOINTER *ppRecompileStateBuffer,
+    IN OUT gctSIZE_T *pRecompileStateBufferSize,
+    IN OUT gcsHINT_PTR *ppRecompileHints,
+    /* natvie state*/
+    IN gctPOINTER pNativeStateBuffer,
+    IN gctSIZE_T nativeStateBufferSize,
+    IN gcsHINT_PTR pNativeHints,
+    OUT gctINT * uniformAddr,
+    OUT gctINT * uniformChannel
+    );
+
 /*******************************************************************************
 **                                gcSaveProgram
 ********************************************************************************
@@ -4155,6 +4209,16 @@ gcTYPE_GetTypeInfo(
 gctBOOL
 gcOPT_doVaryingPackingForShader(
     IN gcSHADER Shader
+    );
+
+gceSTATUS
+gcSHADER_PatchZBiasForMachineCodeVS(
+    IN     gcMACHINECODE_PTR       pMachineCode,
+    IN OUT gcZBIAS_PATCH_PARAM_PTR pPatchParam,
+    IN     gctUINT                 hwSupportedInstCount,
+    OUT    gctPOINTER*             ppCmdBuffer,
+    OUT    gctUINT32*              pByteSizeOfCmdBuffer,
+    IN OUT gcsHINT_PTR             pHints /* User needs copy original hints to this one, then passed this one in */
     );
 
 #ifdef __cplusplus

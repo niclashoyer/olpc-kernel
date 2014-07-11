@@ -657,7 +657,7 @@ gckGALDEVICE_Construct(
     gcmkONERROR(gckOS_Construct(device, &device->os));
 
     /* Power the GPU and Clocks. */
-    gcmkONERROR(gckOS_SetGPUPower(device->os, gcvCORE_MAJOR, gcvTRUE, gcvTRUE));
+    /* gcmkONERROR(gckOS_SetGPUPower(device->os, gcvCORE_MAJOR, gcvTRUE, gcvTRUE)); */
 
     if (IrqLine != -1)
     {

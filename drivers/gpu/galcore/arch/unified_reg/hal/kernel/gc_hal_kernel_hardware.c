@@ -1112,12 +1112,13 @@ gckHARDWARE_Construct(
     gcmkVERIFY_ARGUMENT(Hardware != gcvNULL);
 
     /* Enable the GPU. */
-    /* gcmkONERROR(gckOS_SetGPUPower(Os, Core, gcvTRUE, gcvTRUE)); */
+
+    gckOS_GpuPowerEnable(Os, Core, gcvTRUE, gcvTRUE, 533*1000*1000);
 #if MRVL_PLATFORM_988_FPGA
     /* Soft reset the GPU. */
-    /* gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900 | 0x1000)); */
+    gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900 | 0x1000));
 #else
-    /* gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900)); */
+    gcmkONERROR(gckOS_WriteRegisterEx(Os, Core, 0x00000, 0x00000900));
 
 #endif
 

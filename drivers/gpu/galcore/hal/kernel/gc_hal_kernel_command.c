@@ -1120,7 +1120,7 @@ gckCOMMAND_Commit(
             gcmSIZEOF(struct _gcoCMDBUF)
             ));
 
-        gcmkVERIFY_OBJECT(commandBufferObject, gcvOBJ_COMMANDBUFFER);
+        gcmkVERIFY_OBJECT_NORETUNE(commandBufferObject, gcvOBJ_COMMANDBUFFER);
     }
     else
     {
@@ -1133,7 +1133,7 @@ gckCOMMAND_Commit(
 
         commandBufferObject = pointer;
 
-        gcmkVERIFY_OBJECT(commandBufferObject, gcvOBJ_COMMANDBUFFER);
+        gcmkVERIFY_OBJECT_NORETUNE(commandBufferObject, gcvOBJ_COMMANDBUFFER);
         commandBufferMapped = gcvTRUE;
     }
 
@@ -2571,7 +2571,7 @@ gckCOMMAND_Stall(
             hardware->core, __FUNCTION__, __LINE__
             );
 
-        /* gckOS_DumpCallStack(os); */
+        gckOS_DumpCallStack(os);
 
         /* Broadcast the stuck GPU. */
         gcmkONERROR(gckOS_Broadcast(

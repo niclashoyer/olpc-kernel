@@ -167,6 +167,7 @@ typedef struct _gcsINTEGER_DB
 {
     struct idr                  idr;
     spinlock_t                  lock;
+    gctINT                      curr;
 }
 gcsINTEGER_DB;
 
@@ -212,7 +213,7 @@ struct _gckOS
     gctUINT32                   powerDepth;
 
     gctPOINTER                  pmCtrlAtom;
-    gcsSPINLOCK                 pmCtrlLock;
+    gctPOINTER                  pmCtrlLock;
 
 #if MRVL_CONFIG_ENABLE_GPUFREQ
     struct srcu_notifier_head   nb_list_head;
@@ -879,7 +880,32 @@ _AllocateIntegerId(
     )
 {
     int result;
+    gctINT next;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 9, 0)
+    idr_preload(GFP_KERNEL | gcdNOWARN);
+
+    spin_lock(&Database->lock);
+
+    next = (Database->curr + 1 <= 0) ? 1 : Database->curr + 1;
+    result = idr_alloc(&Database->idr, KernelPointer, next, 0, GFP_ATOMIC);
+
+    if (!result)
+    {
+        Database->curr = *Id;
+    }
+
+    spin_unlock(&Database->lock);
+
+    idr_preload_end();
+
+    if (result < 0)
+    {
+        return gcvSTATUS_OUT_OF_RESOURCES;
+    }
+
+    *Id = result;
+#else
 again:
     if (idr_pre_get(&Database->idr, GFP_KERNEL | gcdNOWARN) == 0)
     {
@@ -888,8 +914,15 @@ again:
 
     spin_lock(&Database->lock);
 
-    /* Try to get a id greater than 0. */
-    result = idr_get_new_above(&Database->idr, KernelPointer, 1, Id);
+    next = (Database->curr + 1 <= 0) ? 1 : Database->curr + 1;
+
+    /* Try to get a id greater than current id. */
+    result = idr_get_new_above(&Database->idr, KernelPointer, next, Id);
+
+    if (!result)
+    {
+        Database->curr = *Id;
+    }
 
     spin_unlock(&Database->lock);
 
@@ -902,7 +935,7 @@ again:
     {
         return gcvSTATUS_OUT_OF_RESOURCES;
     }
-
+#endif
     return gcvSTATUS_OK;
 }
 
@@ -1100,7 +1133,7 @@ gckOS_Construct(
 
     /* Create debug lock mutex. */
     gcmkONERROR(gckOS_CreateMutex(os, &os->debugLock));
-    gcmkONERROR(gckOS_CreateSpinlock(os, &os->pmCtrlLock));
+    gcmkONERROR(gckOS_CreateMutex(os, &os->pmCtrlLock));
     gcmkONERROR(gckOS_AtomConstruct(os, &os->pmCtrlAtom));
 
     os->mdlHead = os->mdlTail = gcvNULL;
@@ -1175,7 +1208,7 @@ OnError:
     if(os->pmCtrlLock != gcvNULL)
     {
         gcmkVERIFY_OK(
-            gckOS_DeleteSpinlock(os, os->pmCtrlLock));
+            gckOS_DeleteMutex(os, os->pmCtrlLock));
     }
 
     if (os->memoryMapLock != gcvNULL)
@@ -2624,7 +2657,7 @@ gckOS_WriteRegisterEx(
         }
         else
         {
-           gcmkTRACE_ZONE(gcvLEVEL_WARNING, gcvZONE_OS,"GPU%d_REG[%#x] (%d, %d) writing data(0x%08x) failure!",
+            gcmkPRINT("GPU%d_REG[%#x] (%d, %d) writing data(0x%08x) failure!",
                 Core, Address, Os->clockDepth, kernel->hardware->clk2D3D_Enable, Data);
         }
     }
@@ -5187,13 +5220,13 @@ gckOS_LockPages(
         }
 
         mdlMap->vma->vm_flags |= gcdVM_FLAGS;
-#if !gcdPAGED_MEMORY_CACHEABLE
+
         if (Cacheable == gcvFALSE)
         {
             /* Make this mapping non-cached. */
             mdlMap->vma->vm_page_prot = gcmkPAGED_MEMROY_PROT(mdlMap->vma->vm_page_prot);
         }
-#endif
+
         addr = mdl->addr;
 
         /* Now map all the vmalloc pages to this user address. */
@@ -5913,8 +5946,7 @@ gckOS_AllocatePmemMemory(
     handle = ion_alloc(gc_ion_client,
                         bytes,
                         PAGE_SIZE,
-                        /* ION_HEAP_TYPE_DMA_MASK, */
-                        ION_HEAP_CARVEOUT_MASK, 
+                        ION_HEAP_CARVEOUT_MASK,
                         ION_FLAG_CACHED | ION_FLAG_CACHED_NEEDS_SYNC);
     if (IS_ERR(handle))
     {
@@ -8248,8 +8280,7 @@ gckOS_Broadcast(
     case gcvBROADCAST_GPU_STUCK:
         gcmkTRACE_N(gcvLEVEL_ERROR, 0, "gcvBROADCAST_GPU_STUCK\n");
 #if gcdENABLE_RECOVERY
-        // TODO: FIXME work around the GPU dump, we can't fix it without Marvell's help
-        /* gcmkONERROR(gckHARDWARE_DumpGPUState(Hardware)); */
+        gcmkONERROR(gckHARDWARE_DumpGPUState(Hardware));
 #endif
         gcmkONERROR(gckKERNEL_Recovery(Hardware->kernel));
         break;
@@ -10896,6 +10927,7 @@ gckOS_QueryPulseCountProfile(
     IN gcePulseEaterDomain Domain,
     OUT gctUINT32_PTR DutyCycle)
 {
+#if MRVL_PULSE_EATER_COUNT_NUM
     gctUINT32 busyRatio, totalTime, timeSlice;
     gceSTATUS status;
     gckKERNEL kernel;
@@ -10916,11 +10948,16 @@ gckOS_QueryPulseCountProfile(
 
     *DutyCycle = totalTime?((busyRatio * 100)/totalTime):0;
 
-    return gcvSTATUS_OK;
 OnError:
     gcmkFOOTER();
     return status;
+#else
+    *DutyCycle = 100/100;
+
+    return gcvSTATUS_OK;
+#endif
 }
+
 gceSTATUS
 gckOS_PowerOffWhenIdle(
     IN gckOS Os,
@@ -11131,7 +11168,7 @@ gckOS_GPURuntimeGet(
     gcmkHEADER_ARG("Os = 0x%08X", Os);
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
 
-    spin_lock(&Os->pmCtrlLock->lock);
+    gckOS_AcquireMutex(Os, Os->pmCtrlLock, gcvINFINITE);
     if(!(Os && Os->device && Os->device->dev))
         goto out;
 
@@ -11154,7 +11191,7 @@ gckOS_GPURuntimeGet(
             atomic_read(&Os->device->dev->power.usage_count));
     }
 out:
-    spin_unlock(&Os->pmCtrlLock->lock);
+    gckOS_ReleaseMutex(Os, Os->pmCtrlLock);
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 }
@@ -11167,7 +11204,7 @@ gckOS_GPURuntimePut(
     gcmkHEADER_ARG("Os = 0x%08X", Os);
     gcmkVERIFY_OBJECT(Os, gcvOBJ_OS);
 
-    spin_lock(&Os->pmCtrlLock->lock);
+    gckOS_AcquireMutex(Os, Os->pmCtrlLock, gcvINFINITE);
     if(!(Os && Os->device && Os->device->dev))
         goto out;
 
@@ -11187,7 +11224,7 @@ gckOS_GPURuntimePut(
             atomic_read(&Os->device->dev->power.usage_count));
     }
 out:
-    spin_unlock(&Os->pmCtrlLock->lock);
+    gckOS_ReleaseMutex(Os, Os->pmCtrlLock);
     gcmkFOOTER_NO();
     return gcvSTATUS_OK;
 }
@@ -11556,7 +11593,7 @@ gceSTATUS gckOS_FlushCache(
                        }
                        else
                        {
-                            __dma_page_cpu_to_dev(pages[i], 0, PAGE_SIZE, direction);
+                            __dma_page_cpu_to_dev(pages[i], 0, PAGE_SIZE, DMA_BIDIRECTIONAL);
                        }
 
                        page_cache_release(pages[i]);
@@ -11979,6 +12016,7 @@ gckOS_GetProcessNameByPid(
     return gcvSTATUS_OK;
 }
 
+#if MRVL_PULSE_EATER_COUNT_NUM
 gceSTATUS
 gckOS_ModifyPulseEaterPollingPeriod(
     IN gckOS Os,
@@ -11999,3 +12037,4 @@ gckOS_ModifyPulseEaterPollingPeriod(
 
     return gcvSTATUS_OK;
 }
+#endif

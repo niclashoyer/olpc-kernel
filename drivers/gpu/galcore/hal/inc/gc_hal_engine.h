@@ -290,34 +290,34 @@ gcoSURF_ClearRect(
     );
 
 /* TO BE REMOVED */
-    gceSTATUS
-    depr_gcoSURF_Resolve(
-        IN gcoSURF SrcSurface,
-        IN gcoSURF DestSurface,
-        IN gctUINT32 DestAddress,
-        IN gctPOINTER DestBits,
-        IN gctINT DestStride,
-        IN gceSURF_TYPE DestType,
-        IN gceSURF_FORMAT DestFormat,
-        IN gctUINT DestWidth,
-        IN gctUINT DestHeight
-        );
+gceSTATUS
+depr_gcoSURF_Resolve(
+    IN gcoSURF SrcSurface,
+    IN gcoSURF DestSurface,
+    IN gctUINT32 DestAddress,
+    IN gctPOINTER DestBits,
+    IN gctINT DestStride,
+    IN gceSURF_TYPE DestType,
+    IN gceSURF_FORMAT DestFormat,
+    IN gctUINT DestWidth,
+    IN gctUINT DestHeight
+    );
 
-    gceSTATUS
-    depr_gcoSURF_ResolveRect(
-        IN gcoSURF SrcSurface,
-        IN gcoSURF DestSurface,
-        IN gctUINT32 DestAddress,
-        IN gctPOINTER DestBits,
-        IN gctINT DestStride,
-        IN gceSURF_TYPE DestType,
-        IN gceSURF_FORMAT DestFormat,
-        IN gctUINT DestWidth,
-        IN gctUINT DestHeight,
-        IN gcsPOINT_PTR SrcOrigin,
-        IN gcsPOINT_PTR DestOrigin,
-        IN gcsPOINT_PTR RectSize
-        );
+gceSTATUS
+depr_gcoSURF_ResolveRect(
+    IN gcoSURF SrcSurface,
+    IN gcoSURF DestSurface,
+    IN gctUINT32 DestAddress,
+    IN gctPOINTER DestBits,
+    IN gctINT DestStride,
+    IN gceSURF_TYPE DestType,
+    IN gceSURF_FORMAT DestFormat,
+    IN gctUINT DestWidth,
+    IN gctUINT DestHeight,
+    IN gcsPOINT_PTR SrcOrigin,
+    IN gcsPOINT_PTR DestOrigin,
+    IN gcsPOINT_PTR RectSize
+    );
 
 /* Resample surface. */
 gceSTATUS
@@ -375,6 +375,15 @@ gceSTATUS
 gcoSURF_GetRTSignal(
     IN gcoSURF RTSurface,
     OUT gctSIGNAL * resolveSubmittedSignal
+    );
+
+gceSTATUS
+gcoSURF_IsHWResolveable(
+    IN gcoSURF SrcSurface,
+    IN gcoSURF DestSurface,
+    IN gcsPOINT_PTR SrcOrigin,
+    IN gcsPOINT_PTR DestOrigin,
+    IN gcsPOINT_PTR RectSize
     );
 
 /* Resolve rectangular area of a surface. */
@@ -1517,7 +1526,8 @@ gcoTEXTURE_Destroy(
 gceSTATUS
 gcoTEXTURE_DestroyLevel(
     IN gcoTEXTURE Texture,
-    IN gctINT Level
+    IN gctINT Level,
+    IN gceSURF_FORMAT Format
     );
 
 /*check texture surface can be reuse*/
@@ -1546,6 +1556,12 @@ gcoTEXTURE_GetMipLevels(
     OUT gctINT * levels
     );
 #endif
+
+gceSTATUS
+gcoTEXTURE_GetFormat(
+    IN gcoTEXTURE Texture,
+    OUT gceSURF_FORMAT * Format
+    );
 
 /* Replace a mipmap in gcoTEXTURE object. */
 gceSTATUS
@@ -1587,6 +1603,19 @@ gcoTEXTURE_UploadSub(
     IN gctUINT Slice,
     IN gctCONST_POINTER Memory,
     IN gctINT Stride,
+    IN gceSURF_FORMAT Format
+    );
+
+/* Upload YUV data to an gcoTEXTURE object. */
+gceSTATUS
+gcoTEXTURE_UploadYUV(
+    IN gcoTEXTURE Texture,
+    IN gceTEXTURE_FACE Face,
+    IN gctUINT Width,
+    IN gctUINT Height,
+    IN gctUINT Slice,
+    IN gctPOINTER Memory[3],
+    IN gctINT Stride[3],
     IN gceSURF_FORMAT Format
     );
 
@@ -1745,6 +1774,13 @@ gcoTEXTURE_QueryCaps(
     OUT gctBOOL * NonPowerOfTwo,
     OUT gctUINT * VertexSamplers,
     OUT gctUINT * PixelSamplers
+    );
+
+gceSTATUS
+gcoTEXTURE_GetTiling(
+    IN gcoTEXTURE Texture,
+    IN gctINT preferLevel,
+    OUT gceTILING * Tiling
     );
 
 gceSTATUS

@@ -741,8 +741,11 @@ _InitializeContextBuffer(
 		index += _State( Context, index,0x10180 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10200 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10280 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
-		index += _State( Context, index,0x02C00 >> 2,0x00000000,256,gcvFALSE,gcvFALSE);
-		index += _State( Context, index,0x10300 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
+	        for (i = 0; i < 256 / 16; i += 1)
+        {
+	index += _State( Context, index,(0x02C00 >> 2) + i * 16,0x00000000,14,gcvFALSE,gcvFALSE);
+	        }
+	index += _State( Context, index,0x10300 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10380 >> 2,0x00321000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10400 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);
 		index += _State( Context, index,0x10480 >> 2,0x00000000,32,gcvFALSE,gcvFALSE);

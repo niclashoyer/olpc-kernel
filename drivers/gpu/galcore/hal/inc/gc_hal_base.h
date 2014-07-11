@@ -97,10 +97,17 @@ typedef struct _gcoFENCE *              gcoFENCE;
 typedef struct _gcsSYNC_CONTEXT  *      gcsSYNC_CONTEXT_PTR;
 #endif
 
+typedef struct _gcoOS_SymbolsList gcoOS_SymbolsList;
+
 /******************************************************************************\
 ******************************* Process local storage *************************
 \******************************************************************************/
 typedef struct _gcsPLS * gcsPLS_PTR;
+
+typedef void (* gctPLS_DESTRUCTOR) (
+    gcsPLS_PTR
+    );
+
 typedef struct _gcsPLS
 {
     /* Global objects. */
@@ -129,6 +136,13 @@ typedef struct _gcsPLS
 
     /* PorcessID of the constrcutor process */
     gctUINT32                   processID;
+
+#if gcdFORCE_GAL_LOAD_TWICE
+    /* ThreadID of the constrcutor process. */
+    gctSIZE_T                   threadID;
+    /* Flag for calling module destructor. */
+    gctBOOL                     exiting;
+#endif
 
     /* Reference count for destructor. */
     gcsATOM_PTR                 reference;
@@ -159,6 +173,9 @@ typedef struct _gcsPLS
 
     /* Game patch for F18CarrierLanding to force it choose suitable EGL config. */
     gctBOOL                     bF18;
+
+    /* Destructor for eglDisplayInfo. */
+    gctPLS_DESTRUCTOR           destructor;
 }
 gcsPLS;
 
@@ -209,6 +226,11 @@ typedef struct _gcsTLS
 #endif
     gco2D                       engine2D;
     gctBOOL                     copied;
+
+#if gcdFORCE_GAL_LOAD_TWICE
+    /* libGAL.so handle */
+    gctHANDLE                   handle;
+#endif
 }
 gcsTLS;
 
@@ -221,6 +243,7 @@ typedef enum _gcePLS_VALUE
   gcePLS_VALUE_EGL_DISPLAY_INFO,
   gcePLS_VALUE_EGL_SURFACE_INFO,
   gcePLS_VALUE_EGL_CONFIG_FORMAT_INFO,
+  gcePLS_VALUE_EGL_DESTRUCTOR_INFO,
 }
 gcePLS_VALUE;
 
@@ -648,6 +671,12 @@ gcoHAL_Call(
     IN OUT gcsHAL_INTERFACE_PTR Interface
     );
 
+gceSTATUS
+gcoHAL_GetPatchID(
+    IN  gcoHAL Hal,
+    OUT gcePATCH_ID * PatchID
+    );
+
 /* Schedule an event. */
 gceSTATUS
 gcoHAL_ScheduleEvent(
@@ -711,6 +740,11 @@ gcoHAL_QuerySeparated3D2D(
 gceSTATUS
 gcoHAL_QuerySpecialHint(
     IN gceSPECIAL_HINT Hint
+    );
+
+gceSTATUS
+gcoHAL_SetSpecialHintData(
+    IN gcoHARDWARE Hardware
     );
 
 /* Get pointer to gcoVG object. */
@@ -910,7 +944,6 @@ gcoOS_FreeContiguous(
     IN gctSIZE_T Bytes
     );
 
-#if gcdENABLE_BANK_ALIGNMENT
 gceSTATUS
 gcoSURF_GetBankOffsetBytes(
     IN gcoSURF Surfce,
@@ -918,7 +951,6 @@ gcoSURF_GetBankOffsetBytes(
     IN gctUINT32 Stride,
     IN gctUINT32_PTR Bytes
     );
-#endif
 
 /* Map user memory. */
 gceSTATUS
@@ -1049,6 +1081,21 @@ gceSTATUS
 gcoOS_Flush(
     IN gcoOS Os,
     IN gctFILE File
+    );
+
+/* Close a file descriptor. */
+gceSTATUS
+gcoOS_CloseFD(
+    IN gcoOS Os,
+    IN gctINT FD
+    );
+
+/* Dup file descriptor to another. */
+gceSTATUS
+gcoOS_DupFD(
+    IN gcoOS Os,
+    IN gctINT FD,
+    OUT gctINT * FD2
     );
 
 /* Create an endpoint for communication. */
@@ -1225,6 +1272,12 @@ gcoOS_StrDup(
     OUT gctSTRING * Target
     );
 
+gceSTATUS
+gcoOS_StrCpy(
+    IN gctSTRING Destination,
+    IN gctCONST_STRING Source
+    );
+
 /* Copy a string. */
 gceSTATUS
 gcoOS_StrCopySafe(
@@ -1286,6 +1339,13 @@ gceSTATUS
 gcoOS_StrCat(
     IN OUT gctSTRING DestString,
     IN gctCONST_STRING SrcString
+    );
+
+gceSTATUS
+gcoOS_StrNCat(
+    IN OUT gctSTRING DestString,
+    IN gctCONST_STRING SrcString,
+    IN gctSIZE_T Num
     );
 
 gceSTATUS
@@ -1390,6 +1450,14 @@ gceSTATUS
 gcoOS_DetectProcessByEncryptedName(
     IN gctCONST_STRING Name
     );
+
+#if defined(ANDROID)
+gceSTATUS
+gcoOS_DetectProgrameByEncryptedSymbols(
+    IN gcoOS_SymbolsList Symbols
+    );
+#endif
+
 
 /*----------------------------------------------------------------------------*/
 /*----- MRVL_BENCH -----------------------------------------------------------*/
@@ -1733,6 +1801,42 @@ gceSTATUS
 gcoOS_UnmapSignal(
     IN gctSIGNAL Signal
     );
+
+/*----------------------------------------------------------------------------*/
+/*----- Android Native Fence -------------------------------------------------*/
+
+/* Create sync point. */
+gceSTATUS
+gcoOS_CreateSyncPoint(
+    IN gcoOS Os,
+    OUT gctSYNC_POINT * SyncPoint
+    );
+
+/* Destroy sync point. */
+gceSTATUS
+gcoOS_DestroySyncPoint(
+    IN gcoOS Os,
+    IN gctSYNC_POINT SyncPoint
+    );
+
+/* Create native fence. */
+gceSTATUS
+gcoOS_CreateNativeFence(
+    IN gcoOS Os,
+    IN gctSYNC_POINT SyncPoint,
+    OUT gctINT * FenceFD
+    );
+
+/* Wait on native fence. */
+gceSTATUS
+gcoOS_WaitNativeFence(
+    IN gcoOS Os,
+    IN gctINT FenceFD,
+    IN gctUINT32 Timeout
+    );
+
+/*----------------------------------------------------------------------------*/
+/*----- Memory Access and Cache ----------------------------------------------*/
 
 /* Write a register. */
 gceSTATUS
@@ -3110,14 +3214,14 @@ gcoOS_ProfileDB(
 #   define gcmFOOTER() \
     gcmSTACK_POP(__FUNCTION__); \
     gcmPROFILE_ONLY(gcmTRACE_ZONE(gcdHEADER_LEVEL, _GC_OBJ_ZONE, \
-                                  "--%s(%d) [%llu,%llu]: status=%d(%s)", \
+                                  "--%s(%d) [%llu,%llu]: status=%d"/*"(%s)"*/, \
                                   __FUNCTION__, __LINE__, \
                                   __ticks__, __total__, \
-                                  status, gcoOS_DebugStatus2Name(status))); \
+                                  status/*, gcoOS_DebugStatus2Name(status)*/)); \
     gcmPROFILE_ELSE(gcmTRACE_ZONE(gcdHEADER_LEVEL, _GC_OBJ_ZONE, \
-                                  "--%s(%d): status=%d(%s)", \
+                                  "--%s(%d): status=%d"/*"(%s)"*/, \
                                   __FUNCTION__, __LINE__, \
-                                  status, gcoOS_DebugStatus2Name(status))); \
+                                  status/*, gcoOS_DebugStatus2Name(status)*/)); \
     *__user_ptr__ -= 1
 #else
     gcmINLINE static void
@@ -4196,6 +4300,12 @@ gcsUSER_DEBUG_OPTION *
 gcGetUserDebugOption(
     void
     );
+
+struct _gcoOS_SymbolsList
+{
+    gcePATCH_ID patchId;
+    const char * symList[10];
+};
 
 #if gcdHAS_ELLIPSES
 #define gcmUSER_DEBUG_MSG(level, ...) \

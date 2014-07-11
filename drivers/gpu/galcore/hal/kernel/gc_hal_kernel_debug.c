@@ -36,11 +36,11 @@ _debugZones config value
 Please Reference define in gc_hal_base.h
 */
 
-/* #if MRVL_ALWAYS_PRINT_ERROR */
+#if MRVL_ALWAYS_PRINT_ERROR
 static gctUINT32 _debugZones = gcvZONE_ALL;
-/* #else */
-/* static gctUINT32 _debugZones = gcvZONE_NONE; */
-/* #endif */
+#else
+static gctUINT32 _debugZones = gcvZONE_NONE;
+#endif
 
 /******************************************************************************\
 ********************************* Debug Switches *******************************

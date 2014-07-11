@@ -712,22 +712,27 @@ static ssize_t show_dutycycle (struct device *dev,
                     struct device_attribute *attr,
                     char * buf)
 {
+#if MRVL_PULSE_EATER_COUNT_NUM
     return sprintf(buf, "options:\n"
                         "(1|0) (0|1)      Start/End 3D/2D\n"
                         "e.g.\n"
                         "step1 # echo 1 0 > /sys/.../dutycycle\n"
                         "step2 # echo 0 0 > /sys/.../dutycycle\n");
+#else
+    return sprintf(buf, "Oops, %s is under working\n", __func__);
+#endif
 }
 
 static ssize_t store_dutycycle (struct device *dev,
                     struct device_attribute *attr,
                     const char *buf, size_t count)
 {
+#if MRVL_PULSE_EATER_COUNT_NUM
     gctBOOL start;
     gctUINT core;
     gctUINT32 busyRatio[4], totalTime[4], timeGap = 0;
     gcePulseEaterDomain domain = gcvPulse_Core;
-    gceSTATUS status;
+    gceSTATUS status = gcvSTATUS_OK;
 
     SYSFS_VERIFY_INPUT(sscanf(buf, "%d %d", &start, &core), 2);
     SYSFS_VERIFY_INPUT_RANGE(start, 0, 1);
@@ -769,12 +774,18 @@ static ssize_t store_dutycycle (struct device *dev,
                 case gcvSTATUS_INVALID_REQUEST:
                     printk("Statistics has started alreay, echo 0 x > /sys/.../dutycycle to stop it\n");
                     break;
+                case gcvSTATUS_NOT_SUPPORTED:
+                    printk("Pulse Eater for dutycycle Is Not supported\n");
+                    break;
                 default:
                     printk("cat /sys/../dutycycle for more info, status: %d\n", status);
             }
         }
 
     }
+#else
+    printk("Oops, %s is under working\n", __func__);
+#endif
 
     return count;
 }

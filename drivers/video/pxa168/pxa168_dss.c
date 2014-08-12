@@ -953,7 +953,7 @@ static struct pxa168fb_mach_info *pxa168fb_dss_dt_get_mi(struct device_node *chi
         mi->modes = of_get_video_modes(child, &mi->num_modes);
 
         /* Nonzero default values, possibly overridden below */
-        mi->pix_fmt = PIX_FMT_RGB565;   /* Default value if property is missing */
+        mi->pix_fmt = PIX_FMT_RGBA888;   /* Default value if property is missing */
 	mi->phy_type = 0;
         mi->active = 1;
 	mi->mmap = 1;

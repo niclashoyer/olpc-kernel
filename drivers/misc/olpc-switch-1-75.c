@@ -50,7 +50,6 @@ struct olpc_switch_1_75_platform_data {
 	int	gpio_lid;
 };
  
-
 static ssize_t wake_on_close_show(struct device *dev, struct device_attribute *attr,
 		char *buf)
 {
@@ -189,13 +188,38 @@ err:
 static void olpc_switch_synchronize(struct olpc_switch_1_75 *sw)
 {
 	sw->ebook_state = gpio_get_value(sw->gpio_ebook);
+	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !!sw->ebook_state);
 	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !sw->ebook_state);
 	input_sync(sw->ebook_dev);
 
 	sw->lid_state = gpio_get_value(sw->gpio_lid);
 	input_report_switch(sw->lid_dev, SW_LID, !sw->lid_state);
 	input_sync(sw->lid_dev);
+
+	printk(KERN_INFO "olpc-switch: synchronize requested\n");
 }
+
+static ssize_t olpc_switch_show_ebook_state(struct device *dev, struct device_attribute *attr,
+                         char *buf)
+{
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+
+	return sprintf(buf, "%i\n", !sw->ebook_state);
+}
+
+static ssize_t olpc_switch_sync_ebook_state(struct device *dev,
+				       struct device_attribute *attr,
+				       const char *buf, size_t count) {
+	struct platform_device *pdev = to_platform_device(dev);
+	struct olpc_switch_1_75  *sw = platform_get_drvdata(pdev);
+
+	olpc_switch_synchronize(sw);
+	return count;
+}
+
+static DEVICE_ATTR(ebook_state_sync, 0644,
+		   olpc_switch_show_ebook_state, olpc_switch_sync_ebook_state);
 
 #ifdef CONFIG_OF
 static struct of_device_id olpc_switch_driver_dt_ids[] = {
@@ -232,14 +256,15 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 		if (!gpio_is_valid(sw->gpio_ebook) ||
 				!gpio_is_valid(sw->gpio_lid)) {
 			printk(KERN_CRIT "invalid GPIO supplied from device-tree\n");
-			return -EINVAL;
+			ret = -EINVAL;
+			goto out_free;
 		}
 	} else {
 #endif
 		pd = pdev->dev.platform_data;
 		if (pd == NULL) {
 			ret = -EINVAL;
-			goto out;
+			goto out_free;
 		}
 
 		sw->gpio_ebook = pd->gpio_ebook;
@@ -270,12 +295,16 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 	olpc_switch_synchronize(sw);
 
 	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
-	if (ret) 
-		goto out_sysfs_woc;
+	if (ret)
+		goto out_gpio_lid;
 
 	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
 	if (ret)
-		goto out_sysfs_ebook;
+		goto out_sysfs_ebook_1;
+
+	ret = sysfs_create_file(&pdev->dev.kobj, &dev_attr_ebook_state_sync.attr);
+	if (ret)
+		goto out_sysfs_ebook_2;
 
 	ret = request_irq(gpio_to_irq(sw->gpio_ebook), olpc_switch_1_75_ebook_irq,
 			IRQF_SHARED|IRQF_TRIGGER_RISING|IRQF_TRIGGER_FALLING,
@@ -283,7 +312,7 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 	if (ret) {
 		printk(KERN_CRIT DRIVER_NAME ": error requesting ebook irq\n");
 		ret = -EBUSY;
-		goto out_gpio_lid;
+		goto out_sysfs_ebook_3;
 	}
 
 	ret = request_irq(gpio_to_irq(sw->gpio_lid), olpc_switch_1_75_lid_irq,
@@ -302,14 +331,17 @@ static int olpc_switch_1_75_probe(struct platform_device *pdev)
 
 	return 0;
 
-out_sysfs_ebook:
-	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
-
-out_sysfs_woc:
-	free_irq(gpio_to_irq(sw->gpio_lid), olpc_switch_1_75_lid_irq);
-
 out_irq_ebook:
 	free_irq(gpio_to_irq(sw->gpio_ebook), olpc_switch_1_75_ebook_irq);
+
+out_sysfs_ebook_3:
+	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_ebook_state_sync.attr);
+
+out_sysfs_ebook_2:
+	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_ebook.attr);
+
+out_sysfs_ebook_1:
+	sysfs_remove_file(&pdev->dev.kobj, &dev_attr_wake_on_close.attr);
 
 out_gpio_lid:
 	gpio_free(sw->gpio_lid);

@@ -189,6 +189,7 @@ static void olpc_switch_synchronize(struct olpc_switch_1_75 *sw)
 {
 	sw->ebook_state = gpio_get_value(sw->gpio_ebook);
 	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !!sw->ebook_state);
+	input_sync(sw->ebook_dev);
 	input_report_switch(sw->ebook_dev, SW_TABLET_MODE, !sw->ebook_state);
 	input_sync(sw->ebook_dev);
 

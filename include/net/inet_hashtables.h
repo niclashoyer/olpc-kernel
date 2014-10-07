@@ -83,7 +83,7 @@ struct inet_bind_bucket {
 	unsigned short		port;
 	signed char		fastreuse;
 	signed char		fastreuseport;
-	kuid_t			fastuid;
+	int			fastuid;
 	int			num_owners;
 	struct hlist_node	node;
 	struct hlist_head	owners;

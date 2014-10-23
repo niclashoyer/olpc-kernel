@@ -805,7 +805,7 @@ static int pxa168fb_open(struct fb_info *info, int user)
 	if (fbi->debug & (1<<4))
 		return 0;
 
-	pr_info("%s GFX layer, fbi %d opened %d times ----\n",
+	pr_debug("%s GFX layer, fbi %d opened %d times ----\n",
 		 __func__, fbi->id, atomic_read(&fbi->op_count));
 
 	/* Save screen info */
@@ -837,7 +837,7 @@ static int pxa168fb_release(struct fb_info *info, int user)
 	if (fbi->debug & (1<<4))
 		return 0;
 
-	pr_info("%s GFX layer, fbi %d opened %d times ----\n",
+	pr_debug("%s GFX layer, fbi %d opened %d times ----\n",
 		__func__, fbi->id, atomic_read(&fbi->op_count));
 
 	if (atomic_dec_and_test(&fbi->op_count))

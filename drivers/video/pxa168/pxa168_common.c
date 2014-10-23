@@ -1262,7 +1262,7 @@ void set_screen(struct pxa168fb_info *fbi, struct regshadow *shadowreg)
 	u32 xres, yres, xres_z, yres_z, xres_virtual, bits_per_pixel;
 	u32 left = 0, top = 0, pitch[3], x;
 
-	pr_info("pxa168fb: set_screen for fbi %d\n", fbi->id);
+	pr_debug("pxa168fb: set_screen for fbi %d\n", fbi->id);
 
 	var = &fbi->fb_info->var;
 	xres = var->xres; yres = var->yres;

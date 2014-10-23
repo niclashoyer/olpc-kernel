@@ -325,7 +325,7 @@ static void dcon_source_switch(struct work_struct *work)
 
 	switch (source) {
 	case DCON_SOURCE_CPU:
-		printk(KERN_INFO "dcon_source_switch to CPU\n");
+		printk(KERN_DEBUG "dcon_source_switch to CPU\n");
 		/* Enable the scanline interrupt bit */
 		if (dcon_write(dcon, DCON_REG_MODE,
 				dcon->disp_mode | MODE_SCAN_INT))
@@ -362,14 +362,14 @@ static void dcon_source_switch(struct work_struct *work)
 		pdata->set_dconload(dcon, 1);
 		getnstimeofday(&dcon->load_time);
 
-		printk(KERN_INFO "olpc-dcon: The CPU has control\n");
+		printk(KERN_DEBUG "olpc-dcon: The CPU has control\n");
 		break;
 	case DCON_SOURCE_DCON:
 	{
 		int t;
 		struct timespec delta_t;
 
-		printk(KERN_INFO "dcon_source_switch to DCON\n");
+		printk(KERN_DEBUG "dcon_source_switch to DCON\n");
 
 		add_wait_queue(&dcon_wait_queue, &wait);
 		set_current_state(TASK_UNINTERRUPTIBLE);
@@ -409,7 +409,7 @@ static void dcon_source_switch(struct work_struct *work)
 		}
 
 		dcon_blank_fb(dcon, true);
-		printk(KERN_INFO "olpc-dcon: The DCON has control\n");
+		printk(KERN_DEBUG "olpc-dcon: The DCON has control\n");
 		break;
 	}
 	default:
@@ -497,7 +497,7 @@ static ssize_t dcon_freeze_store(struct device *dev,
 	if (ret)
 		return ret;
 
-	printk(KERN_INFO "dcon_freeze_store: %lu\n", output);
+	printk(KERN_DEBUG "dcon_freeze_store: %lu\n", output);
 
 	if (olpc_missing_dcon_ram()) {
 		printk(KERN_INFO "dcon_freeze_store: no DCON ram, ignoring\n");

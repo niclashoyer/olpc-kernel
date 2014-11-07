@@ -139,8 +139,11 @@ static int drm_platform_set_busid(struct drm_device *dev, struct drm_master *mas
 	if (id == -1)
 		id = 0;
 
+	//len = snprintf(master->unique, master->unique_len,
+	//		"platform:%s:%02d", dev->platformdev->name, id);
+
 	len = snprintf(master->unique, master->unique_len,
-			"platform:%s:%02d", dev->platformdev->name, id);
+		       "platform:%s", dev->platformdev->name);
 
 	if (len > master->unique_len) {
 		DRM_ERROR("Unique buffer overflowed\n");

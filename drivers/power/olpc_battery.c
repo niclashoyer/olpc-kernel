@@ -221,6 +221,9 @@ static int olpc_bat_get_mfr(union power_supply_propval *val)
 	case 2:
 		val->strval = "BYD";
 		break;
+	case 3:
+		val->strval = "Simplo";
+		break;
 	default:
 		val->strval = "Unknown";
 		break;
@@ -245,6 +248,9 @@ static int olpc_bat_get_tech(union power_supply_propval *val)
 		break;
 	case 2:
 		val->intval = POWER_SUPPLY_TECHNOLOGY_LiFe;
+		break;
+	case 3:
+		val->intval = POWER_SUPPLY_TECHNOLOGY_LIPO;
 		break;
 	default:
 		val->intval = POWER_SUPPLY_TECHNOLOGY_UNKNOWN;
@@ -289,6 +295,16 @@ static int olpc_bat_get_charge_full_design(union power_supply_propval *val)
 			break;
 		case 2: /* BYD */
 			val->intval = 2800000;
+			break;
+		default:
+			return -EIO;
+		}
+		break;
+
+	case POWER_SUPPLY_TECHNOLOGY_LIPO:
+		switch (mfr) {
+		case 3: /* Simplo */
+			val->intval = 2700000;
 			break;
 		default:
 			return -EIO;
@@ -355,6 +371,16 @@ static int olpc_bat_get_voltage_max_design(union power_supply_propval *val)
 			break;
 		case 2: /* BYD */
 			val->intval = 6500000;
+			break;
+		default:
+			return -EIO;
+		}
+		break;
+
+	case POWER_SUPPLY_TECHNOLOGY_LIPO:
+		switch (mfr) {
+		case 3: /* Simplo */
+			val->intval = 7400000;
 			break;
 		default:
 			return -EIO;

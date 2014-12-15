@@ -831,8 +831,9 @@ static void __exit olpc_bat_exit(void)
 	return platform_driver_unregister(&olpc_battery_driver);
 }
 
-module_init(olpc_bat_init);
-module_exit(olpc_bat_exit);
+//TODO Failes to report property when GIC is enabled, Need to Fix.
+//module_init(olpc_bat_init);
+//module_exit(olpc_bat_exit);
 
 MODULE_AUTHOR("David Woodhouse <dwmw2@infradead.org>");
 MODULE_LICENSE("GPL");

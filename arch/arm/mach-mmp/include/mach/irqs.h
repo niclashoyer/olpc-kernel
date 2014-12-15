@@ -116,12 +116,16 @@
 /*
  * Interrupt numbers for MMP2
  */
+#define IRQ_MMP2_OFFSET			32 //Offset of IRQs which are requested from below Macro instead of device tree.
+#define IRQ_LOCALTIMER			29
+#define IRQ_LOCALWDOG			30
+#define IRQ_LEGACYIRQ			31
 #define IRQ_MMP2_NONE			(-1)
-#define IRQ_MMP2_SSP1			0
-#define IRQ_MMP2_SSP2			1
-#define IRQ_MMP2_SSPA1			2
-#define IRQ_MMP2_SSPA2			3
-#define IRQ_MMP2_PMIC_MUX		4	/* PMIC & Charger */
+#define IRQ_MMP2_SSP1			0 + IRQ_MMP2_OFFSET
+#define IRQ_MMP2_SSP2			1 + IRQ_MMP2_OFFSET
+#define IRQ_MMP2_SSPA1			2 + IRQ_MMP2_OFFSET
+#define IRQ_MMP2_SSPA2			3 + IRQ_MMP2_OFFSET
+#define IRQ_MMP2_PMIC_MUX		4	/* PMIC & Charger*/
 #define IRQ_MMP2_RTC_MUX		5
 #define IRQ_MMP2_TWSI1			7
 #define IRQ_MMP2_GPU			8
@@ -135,7 +139,7 @@
 #define IRQ_MMP2_RIPC			16
 #define IRQ_MMP2_TWSI_MUX		17	/* TWSI2 ~ TWSI6 */
 #define IRQ_MMP2_HDMI			19
-#define IRQ_MMP2_SSP3			20
+#define IRQ_MMP2_SSP3			20 + IRQ_MMP2_OFFSET
 #define IRQ_MMP2_SSP4			21
 #define IRQ_MMP2_USB_HS1		22
 #define IRQ_MMP2_USB_HS2		23
@@ -161,8 +165,8 @@
 #define IRQ_MMP2_NAND			45
 #define IRQ_MMP2_UART4			46
 #define IRQ_MMP2_DMA_FIQ		47
-#define IRQ_MMP2_DMA_RIQ		48
-#define IRQ_MMP2_GPIO			49
+#define IRQ_MMP2_DMA_RIQ		(48 + IRQ_MMP2_OFFSET)  //offset of 32 for GIC
+#define IRQ_MMP2_GPIO			(49 + IRQ_MMP2_OFFSET)  //offset of 32 for GIC
 #define IRQ_MMP2_MIPI_HSI1_MUX		51
 #define IRQ_MMP2_MMC2			52
 #define IRQ_MMP2_MMC3			53
@@ -179,7 +183,7 @@
 /* secondary interrupt of INT #4 */
 #define IRQ_MMP2_PMIC_BASE		(IRQ_MMP2_MUX_BASE)
 #define IRQ_MMP2_CHARGER		(IRQ_MMP2_PMIC_BASE + 0)
-#define IRQ_MMP2_PMIC			(IRQ_MMP2_PMIC_BASE + 1)
+#define IRQ_MMP2_PMIC			(IRQ_MMP2_PMIC_BASE + 1 + IRQ_MMP2_OFFSET) //offset of 32 for GIC
 
 /* secondary interrupt of INT #5 */
 #define IRQ_MMP2_RTC_BASE		(IRQ_MMP2_PMIC_BASE + 2)
@@ -240,5 +244,4 @@
 
 #define IRQ_BOARD_START			(IRQ_GPIO_START + MMP_NR_BUILTIN_GPIO)
 #define MMP_NR_IRQS			IRQ_BOARD_START
-
 #endif /* __ASM_MACH_IRQS_H */

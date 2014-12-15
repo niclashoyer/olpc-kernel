@@ -726,8 +726,9 @@ static int __devinit pxa_gpio_probe(struct platform_device *pdev)
 			set_irq_flags(irq, IRQF_VALID | IRQF_PROBE);
 		}
 	}
-
-	irq_set_chained_handler(irq_mux, pxa_gpio_demux_handler);
+	/* TODO Enabling below chained handler causes hang to Serio Drivers. Probably it causes some issue to
+	 * Security Processor, Need to Fix it. */
+	//irq_set_chained_handler(irq_mux, pxa_gpio_demux_handler);
 	return 0;
 }
 

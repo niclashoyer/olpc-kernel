@@ -15,6 +15,9 @@ obj-$(CONFIG_CPU_PXA910)	+= pm-pxa910.o
 obj-$(CONFIG_CPU_MMP2)		+= pm-mmp3.o
 endif
 
+obj-$(CONFIG_SMP)		+= platsmp.o headsmp.o mmp3_coherent_fix.o
+obj-$(CONFIG_HOTPLUG_CPU)	+= hotplug.o
+
 # USB PHY support
 obj-$(CONFIG_USB_SUPPORT)	+= u2o_phy.o
 

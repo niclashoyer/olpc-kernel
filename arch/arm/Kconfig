@@ -608,6 +608,7 @@ config ARCH_MMP
 	select SPARSE_IRQ
 	select GENERIC_ALLOCATOR
 	select ARM_GIC
+	select HAVE_SMP
 	help
 	  Support for Marvell's PXA168/PXA910(MMP) and MMP2 processor line.
 

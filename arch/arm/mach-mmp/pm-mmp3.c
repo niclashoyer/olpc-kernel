@@ -60,7 +60,6 @@ void txdbg(char c)
 #endif
 }
 
-
 #define hard_smp_processor_id()                 \
         ({                                              \
                 unsigned int cpunum;                    \
@@ -122,8 +121,10 @@ enum ipi_msg_type {
 static u32 num_cpus;
 static char *sync_buf;
 static volatile int *coherent_state;
+static DEFINE_SPINLOCK(dfcsch_lock);
 
 extern int mmp3_coherent_handler(u32 buf_base);
+extern int mmp3_enter_c2(u32 buf_base);
 
 static inline u32 cyc2us(u32 cycle)
 {
@@ -651,6 +652,52 @@ recover:
 }
 
 #ifdef CONFIG_SMP
+
+void mmp3_pm_enter_c2(int cpu, int hpg)
+{
+	u32 state = MMP3_PM_C2_L1_PWD;
+	struct mmp3_cpu_idle_config *cic;
+	int core_id = mmp3_smpid();
+	u32 c1_cfg, c2_cfg;
+
+	if (atomic_read(&glb_hp_lock) && !hpg)
+		return;
+
+	cic = &(mmp3_percpu[core_id].cic);
+
+	c2_cfg  = readl(cic->idle_config);
+	c2_cfg &= cic->idle_config_keep_mask;
+	c2_cfg |= (MMP3_PM_C2_L1_PWD & cic->idle_config_valid_mask);
+
+	c1_cfg  = readl(cic->idle_config);
+	c1_cfg &= cic->idle_config_keep_mask;
+	c1_cfg |= (MMP3_PM_C1_INCG & cic->idle_config_valid_mask);
+
+	/*if (core_id == 0 || core_id == 2)
+		set_sync_buf(CM_CID_OFFSET, core_id);
+
+	if (core_id == 0) {
+		set_sync_buf(MP1_C1_CFG_OFFSET, c1_cfg);
+		set_sync_buf(MP1_C2_CFG_OFFSET, c2_cfg);
+	} else if (core_id == 1) {
+		set_sync_buf(MP2_C1_CFG_OFFSET, c1_cfg);
+		set_sync_buf(MP2_C2_CFG_OFFSET, c2_cfg);
+	} else if (core_id == 2) {
+		set_sync_buf(MM_C1_CFG_OFFSET, c1_cfg);
+		set_sync_buf(MM_C2_CFG_OFFSET, c2_cfg);
+	}*/
+
+	//mmp3_enter_c2((u32)sync_buf);
+
+	/* disable global irq of ICU for MP1, MP2, MM*/
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
+	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
+}
+
 extern unsigned long c2_reserve_pa;
 #define C2_RESERVE_SIZE	(1024 * 1024)
 #endif
@@ -673,7 +720,7 @@ static int __init mmp3_pm_init(void)
 	mutex_init(&(pmu->mmp3_fc_lock));
 #endif
 
-#ifdef CONFIG_SMP
+#ifdef CONFIG_MMP3
 	sync_buf = __arm_ioremap(c2_reserve_pa, PAGE_SIZE, MT_UNCACHED);
 	if (sync_buf == NULL) {
 		pr_err("%s: failed to remap memory for C2\n", __func__);

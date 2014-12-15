@@ -251,7 +251,7 @@ static int __init mmp2_init(void)
 	return 0;
 }
 postcore_initcall(mmp2_init);
-
+#if 0
 static void __init mmp2_timer_init(void)
 {
 	unsigned long clk_rst;
@@ -273,3 +273,4 @@ struct sys_timer mmp2_timer = {
 };
 
 MMP2_DEVICE(twsi1, "pxa2xx-i2c", 0, TWSI1, 0xd4011000, 0x70);
+#endif

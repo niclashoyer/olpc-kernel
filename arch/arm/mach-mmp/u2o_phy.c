@@ -131,8 +131,6 @@ static int mmp3_usb_phy_init_internal(unsigned int base)
 	int loops = 0;
 	u32 temp;
 
-	printk("mmp3_usb_phy_init_internal: Init usb phy!!!\n");
-
 	temp = __raw_readl(PMUA_REG(0x100));
 	temp &= ~0xF00;
 	// temp |= 0xd00;   // Select 26 MHz VCXO clock

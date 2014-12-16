@@ -83,9 +83,8 @@ c;
 \ systemd.log_target=console loglevel=7
 : olpc-fth-boot-me
    " rw console=ttyS2,115200 console=tty0 root=/dev/mmcblk0p2 earlyprintk" expand$ to boot-file
-   " nfs:\\192.168.2.127\home\darshan\NFS\zImage"    expand$ to boot-device
-   \ " u:\boot\zImage"    expand$ to boot-device
-   " u:\boot\output.img" expand$ to ramdisk
+   " int:\boot\vmlinuz"    to boot-device
+   " int:\boot\initrd.img" to ramdisk
    \ visible unfreeze
    boot
 ;

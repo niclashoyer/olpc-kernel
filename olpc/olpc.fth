@@ -125,6 +125,7 @@ c;
 \ enable GIC
 e000.0000 d4282c94 l!
 fff0.0001 d4282c9c l!
+20000000 d4282a00 l!
 
 0 d4282c24 l! \ clear SW_BRANCH register
 essid VT_AY-1

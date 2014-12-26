@@ -155,6 +155,7 @@ ENDPROC(cpu_v7_do_resume)
  */
 __v7_ca5mp_setup:
 __v7_ca9mp_setup:
+__v7_setup:
 	mov	r10, #(1 << 0)			@ TLB ops broadcasting
 	b	1f
 __v7_ca7mp_setup:
@@ -169,7 +170,6 @@ __v7_ca15mp_setup:
 	orreq	r0, r0, r10			@ Enable CPU-specific SMP bits
 	mcreq	p15, 0, r0, c1, c0, 1
 #endif
-__v7_setup:
 #if defined(CONFIG_CPU_PJ4B) && defined(CONFIG_NEON)
         mrc     p15, 1, r0, c15, c1, 1
         orr     r0, r0, #(1 << 11)              @ PJ4B NEON enable bit

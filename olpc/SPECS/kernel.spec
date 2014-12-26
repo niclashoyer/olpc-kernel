@@ -177,7 +177,7 @@ BuildKernel() {
     mkdir -p $RPM_BUILD_ROOT/%{image_install_path}
 
     # remove blank lines and comments from .config to save space, and compress
-    grep "^[^#]" .config | xz -9 > $RPM_BUILD_ROOT/boot/config-$KernelVer.xz
+    grep "^[^#]" .config | xz -1 > $RPM_BUILD_ROOT/boot/config-$KernelVer.xz
 
     cp $KernelImage $RPM_BUILD_ROOT/%{image_install_path}/vmlinuz-$KernelVer
     if [ -f arch/$Arch/boot/zImage.stub ]; then

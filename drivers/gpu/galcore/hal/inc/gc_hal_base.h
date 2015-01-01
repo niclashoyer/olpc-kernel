@@ -3930,7 +3930,6 @@ gckOS_DebugStatus2Name(
        { \
            if (!(arg)) \
            { \
-               prefix##TRACE(gcvLEVEL_ERROR, #prefix "VERIFY_ARGUMENT failed:"); \
                prefix##ASSERT(arg); \
                prefix##FOOTER_ARG("status=%d", gcvSTATUS_INVALID_ARGUMENT); \
                return gcvSTATUS_INVALID_ARGUMENT; \

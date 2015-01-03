@@ -93,6 +93,12 @@ struct olpc_ec_1_75 {
 	unsigned long save_ecirq_mfpr;
 
 	/*
+	 * Receive buffer.
+	 */
+	unsigned char rx[2];
+	unsigned int rx_bytes;
+
+	/*
 	 * Receive state machine state.
 	 */
 	int pkts_to_ignore;
@@ -239,7 +245,7 @@ static void olpc_ec_1_75_reset_sse(struct olpc_ec_1_75 *ec)
 	/* configure */
 	writel(SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 	writel(SSCR1_SCFR | SSCR1_SCLKDIR | SSCR1_SFRMDIR |
-		SSCR1_RxTresh(2) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
+		SSCR1_RxTresh(1) | SSCR1_SPH | SSCR1_RIE, ec->base + SSCR1);
 	/* enable */
 	writel(SSCR0_SSE | SSCR0_Motorola | SSCR0_DataSize(8), ec->base + SSCR0);
 }
@@ -518,7 +524,6 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
 	u32 sssr;
-	u8 channel, byte;
 
 	ec = dev_id;
 	sssr = readl(ec->base + SSSR);
@@ -535,7 +540,7 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 		ec->flummoxed = true;
 	}
 
-	if (!(sssr & SSSR_RNE)) {
+	if (!(sssr & (SSSR_TUR | SSSR_ROR | SSSR_RNE))) {
 		printk(KERN_WARNING DRIVER_NAME ": received interrupt "
 				    "without data waiting: 0x%x\n", sssr);
 		return IRQ_HANDLED;
@@ -552,13 +557,18 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 		return IRQ_HANDLED;
 	}
 
-	/* the fifo threshold is set to two, so there are (at least)
-	 * two bytes available.  don't read more.
+	/*
+	 * While the RXFIFO is not empty, read, and send pairs to
+	 * handler.
 	 */
-	channel = readl(ec->base + SSDR);
-	byte = readl(ec->base + SSDR);
-
-	olpc_ec_1_75_received_pkt(ec, channel, byte);
+	while (sssr & SSSR_RNE) {
+		ec->rx[ec->rx_bytes++] = readl(ec->base + SSDR);
+		if (ec->rx_bytes == 2) {
+			olpc_ec_1_75_received_pkt(ec, ec->rx[0], ec->rx[1]);
+			ec->rx_bytes = 0;
+		}
+		sssr = readl(ec->base + SSSR);
+	}
 
 	return IRQ_HANDLED;
 }
@@ -1033,6 +1043,7 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->gpio_ecirq = pd->gpio_ecirq;
 
+	ec->rx_bytes = 0;
 	ec->pkts_to_ignore = 0;
 
 	spin_lock_init(&ec->cmd_state_lock);

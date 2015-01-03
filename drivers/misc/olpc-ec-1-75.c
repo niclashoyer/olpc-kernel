@@ -93,12 +93,6 @@ struct olpc_ec_1_75 {
 	unsigned long save_ecirq_mfpr;
 
 	/*
-	 * Receive buffer.
-	 */
-	unsigned char rx[2];
-	unsigned int rx_bytes;
-
-	/*
 	 * Receive state machine state.
 	 */
 	int pkts_to_ignore;
@@ -143,13 +137,6 @@ struct olpc_ec_1_75 {
 	 * debugfs interface.
 	 */
 	struct olpc_ec_1_75_debugfs *ecd;
-
-	/*
-	 * Counters.
-	 */
-	unsigned int nrx;
-	unsigned int nirq;
-	unsigned int nrne;
 };
 
 static struct olpc_ec_1_75 *olpc_ec;     // only used in one place -- FIXME
@@ -531,9 +518,9 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 {
 	struct olpc_ec_1_75 *ec;
 	u32 sssr;
+	u8 channel, byte;
 
 	ec = dev_id;
-	ec->nirq++;
 	sssr = readl(ec->base + SSSR);
 
 	if (sssr & SSSR_TUR) {
@@ -565,21 +552,13 @@ static irqreturn_t olpc_ec_1_75_ssp_handler(int irq, void *dev_id)
 		return IRQ_HANDLED;
 	}
 
-	/*
-	 * The RX FIFO threshold is set to two, so there should be (at
-	 * least) two bytes available.  But there may be more.  And
-	 * because of an as yet unknown cause, we might not get this
-	 * interrupt again.
+	/* the fifo threshold is set to two, so there are (at least)
+	 * two bytes available.  don't read more.
 	 */
-	while (sssr & SSSR_RNE) {
-		ec->rx[ec->rx_bytes++] = readl(ec->base + SSDR);
-		ec->nrx++;
-		if (ec->rx_bytes == 2) {
-			olpc_ec_1_75_received_pkt(ec, ec->rx[0], ec->rx[1]);
-			ec->rx_bytes = 0;
-		}
-		sssr = readl(ec->base + SSSR);
-	}
+	channel = readl(ec->base + SSDR);
+	byte = readl(ec->base + SSDR);
+
+	olpc_ec_1_75_received_pkt(ec, channel, byte);
 
 	return IRQ_HANDLED;
 }
@@ -751,50 +730,11 @@ olpc_ec_1_75_cmd(void *cookie, u8 *cmd, u8 *resp, int resp_len)
 
 	/* the irq handler should do the rest */
 	if (!wait_for_completion_timeout(&ec->cmd_done,
-			msecs_to_jiffies(500))) {
-		/*
-		 * Despite timing out, check for received data available.
-		 * FIXME: missed interrupts occur since 1243347.
-		 */
-		if (readl(ec->base + SSSR) & SSSR_RNE) {
-			int old_cmd_state = ec->cmd_state;
-			/*
-			 * A missed interrupt has certainly happened;
-			 * if RNE was set the interrupt handler should
-			 * have been called already.
-			 */
-			ec->nrne++;
-			/*
-			 * Poll the SSP to read the missed data.
-			 * FIXME: is this safe; what if IRQ occurs during this?
-			 */
-			olpc_ec_1_75_ssp_handler(0, ec);
-			ec->nirq--;
-			if (!wait_for_completion_timeout(&ec->cmd_done,
-							 msecs_to_jiffies(100))) {
-				pr_err(DRIVER_NAME ": EC cmd error: timeout in STATE %d, RNE on, poll fail\n",
-				       old_cmd_state);
-				return -ETIMEDOUT;
-			} else {
-				/*
-				 * Report statistics on the lost
-				 * interrupts when recovery is
-				 * completed.
-				 */
-				pr_err(DRIVER_NAME ": lost irq, nrne=%d, nirq=%d, nrx=%d, s=%d\n",
-				       ec->nrne, ec->nirq, ec->nrx,
-				       old_cmd_state);
-			}
-		} else {
-			pr_err(DRIVER_NAME ": EC cmd error: timeout in STATE %d, RNE off\n",
-			       ec->cmd_state);
-			quiesce_ec(ec);
-			msleep(500);
-			writel(0, ec->base + SSDR);
-			writel(0, ec->base + SSDR);
-			gpio_set_value(ec->gpio_ack, 0);
-			return -ETIMEDOUT;
-		}
+			msecs_to_jiffies(4000))) {
+		pr_err(DRIVER_NAME ": EC cmd error: timeout in STATE %d\n",
+				ec->cmd_state);
+		gpio_set_value(ec->gpio_cmd, 0);
+		return -ETIMEDOUT;
 	}
 
 	/*
@@ -1093,7 +1033,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 
 	ec->gpio_ecirq = pd->gpio_ecirq;
 
-	ec->rx_bytes = 0;
 	ec->pkts_to_ignore = 0;
 
 	spin_lock_init(&ec->cmd_state_lock);
@@ -1101,9 +1040,6 @@ static int olpc_ec_1_75_probe(struct platform_device *pdev)
 	init_completion(&ec->cmd_done);
 
 	ec->logbuf_len = 0;
-	ec->nrx = 0;
-	ec->nirq = 0;
-	ec->nrne = 0;
 
 	// shut down the hardware before we start
 	writel(0, ec->base + SSCR0);

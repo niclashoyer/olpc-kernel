@@ -77,7 +77,15 @@ static void __init mmp2_dt_init(void)
 
 static const char *mmp2_dt_board_compat[] __initdata = {
 	"mrvl,mmp2-brownstone",
+	NULL,
+};
+
+static const char *xo_1_75_dt_board_compat[] __initdata = {
 	"olpc,xo-1.75",
+	NULL,
+};
+
+static const char *xo_4_dt_board_compat[] __initdata = {
 	"olpc,xo-cl4",
 	NULL,
 };
@@ -88,4 +96,20 @@ DT_MACHINE_START(MMP2_DT, "Marvell MMP2 (Device Tree Support)")
 	.timer		= &mmp_dt_timer,
 	.init_machine	= mmp2_dt_init,
 	.dt_compat	= mmp2_dt_board_compat,
+MACHINE_END
+
+DT_MACHINE_START(XO_1_75_DT, "Marvell MMP2 (Device Tree Support) OLPC XO-1.75")
+	.map_io		= mmp_map_io,
+	.init_irq	= mmp_dt_irq_init,
+	.timer		= &mmp_dt_timer,
+	.init_machine	= mmp2_dt_init,
+	.dt_compat	= xo_1_75_dt_board_compat,
+MACHINE_END
+
+DT_MACHINE_START(XO_4_DT, "Marvell MMP3 (Device Tree Support) OLPC XO-4")
+	.map_io		= mmp_map_io,
+	.init_irq	= mmp_dt_irq_init,
+	.timer		= &mmp_dt_timer,
+	.init_machine	= mmp2_dt_init,
+	.dt_compat	= xo_4_dt_board_compat,
 MACHINE_END

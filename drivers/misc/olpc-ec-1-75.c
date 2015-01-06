@@ -403,7 +403,9 @@ olpc_ec_1_75_received_pkt(struct olpc_ec_1_75 *ec, u8 channel, u8 byte)
 		break;
 
 	case CHAN_EVENT:
-		printk(KERN_DEBUG DRIVER_NAME ": got event %.2x\n", byte);
+		if (ec_debug)
+			printk(KERN_DEBUG DRIVER_NAME ": got event %.2x\n",
+			       byte);
 		switch (byte) {
 
 		case EVENT_POWER_RELEASED:
@@ -830,7 +832,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		ec_cmd[i] = ec_cmd_int[i];
 
 
-	printk(KERN_DEBUG DRIVER_NAME
+	if (ec_debug) printk(KERN_DEBUG DRIVER_NAME
 		": cmd 0x%02x with %d args %02x %02x %02x %02x %02x, want %d returns\n",
 		ec_cmd[0], ec_cmd_bytes, ec_cmd[1], ec_cmd[2], ec_cmd[3],
 		ec_cmd[4], ec_cmd[5], ec_resp_bytes);
@@ -839,7 +841,7 @@ static ssize_t ec_gen_write(struct file *file, const char __user *buf,
 		(ec_cmd_bytes == 0) ? NULL : &ec_cmd[1], ec_cmd_bytes,
 		ec_resp, ec_resp_bytes);
 
-	printk(KERN_DEBUG DRIVER_NAME ": response "
+	if (ec_debug) printk(KERN_DEBUG DRIVER_NAME ": response "
 		"%02x %02x %02x %02x %02x %02x %02x %02x (%d bytes expected)\n",
 		ec_resp[0], ec_resp[1], ec_resp[2], ec_resp[3],
 		ec_resp[4], ec_resp[5], ec_resp[6], ec_resp[7], ec_resp_bytes);
@@ -1185,7 +1187,9 @@ static int olpc_ec_1_75_suspend(struct device *dev)
 	olpc_ec_1_75_set_event_mask(ec->wakeup_mask);
 
 	suspend_count++;
-	printk(KERN_DEBUG "%s: suspend sync %08x\n", __func__, suspend_count);
+	if (ec_debug)
+		printk(KERN_DEBUG "%s: suspend sync %08x\n", __func__,
+		       suspend_count);
 
 	// first byte is 1 to indicate suspend, the rest is an
 	// integer counter.

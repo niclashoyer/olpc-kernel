@@ -128,34 +128,10 @@ request_threaded_irq(unsigned int irq, irq_handler_t handler,
 		     irq_handler_t thread_fn,
 		     unsigned long flags, const char *name, void *dev);
 
-static inline void irq_workaround (unsigned int *irq1)
-{
-	static int count = 0;
-	int irq = *irq1;
-	if(irq == 141 && count == 2)
-	{
-			irq = 145;
-			count ++;
-	}
-	if(irq == 141 && count == 1)
-	{
-			irq = 143;
-			count ++;
-	}
-	if(irq == 141)
-	{
-		count++;
-	}
-	*irq1 = irq;
-
-	//pr_err("\n%s: at line %d and jiffies %lu\n", __func__, __LINE__, jiffies);
-}
 static inline int __must_check
 request_irq(unsigned int irq, irq_handler_t handler, unsigned long flags,
 	    const char *name, void *dev)
 {
-	//pr_info("=====> Requested IRQ %d with Handler %pF\n", irq, handler);
-	irq_workaround(&irq);	
 	return request_threaded_irq(irq, handler, NULL, flags, name, dev);
 }
 

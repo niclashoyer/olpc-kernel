@@ -230,7 +230,7 @@ static int mmp3_usb_phy_init_internal(unsigned int base)
 static int mmp3_usb_phy_deinit_internal(unsigned int base)
 {
 	// pr_info("Deinit usb phy!!!\n");
-	printk("mmp3_usb_phy_deinit_internal: Deinit usb phy!!!\n");
+	//printk("mmp3_usb_phy_deinit_internal: Deinit usb phy!!!\n");
 	return 0;
 }
 

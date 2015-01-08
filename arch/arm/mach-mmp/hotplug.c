@@ -19,7 +19,7 @@ extern volatile int __cpuinitdata pen_release;
 
 static DECLARE_COMPLETION(cpu_killed);
 
-void mmp3_pm_enter_c2(int cpu, int hpg);
+void mmp3_pm_enter_d2(void);
 
 static inline void __cpuinit platform_do_lowpower(unsigned int cpu)
 {
@@ -32,7 +32,7 @@ static inline void __cpuinit platform_do_lowpower(unsigned int cpu)
 		/*
 		 * here's the WFI
 		 */
-		mmp3_pm_enter_c2(cpu, 1);
+		mmp3_pm_enter_d2();
 
 		if (pen_release == cpu) {
 			/*

@@ -290,7 +290,7 @@ static void mmp3_set_wakeup(enum mmp3_wakeup_src_t wakeup, bool enable)
 }
 
 /* secondary interrupt of INT #5 */
-#define IRQ_MMP3_RTC_BASE               (IRQ_MMP2_MUX_BASE + 4)
+#define IRQ_MMP3_RTC_BASE               (IRQ_MMP2_MUX_BASE + 4 + 64)
 #define IRQ_MMP3_RTC_ALARM              (IRQ_MMP3_RTC_BASE + 0)
 #define IRQ_MMP3_RTC                    (IRQ_MMP3_RTC_BASE + 1)
 
@@ -361,7 +361,7 @@ static struct mmp3_percpu_config {
 	},
 	[1] = {
 		.cic = {
-			.idle_config_valid_mask = 0x00000062,
+			.idle_config_valid_mask = 0x000000e2,
 			.idle_config_keep_mask = 0x0deffc1d,
 			.idle_config = MK_APMU_REG_VADDR(0x200),
 			.wake_status = WAKE_STAT,
@@ -571,13 +571,15 @@ void mmp3_pm_enter_d2(void)
 {
 	struct mmp3_cpu_idle_config *cic;
 	int core_id = mmp3_smpid();
-	u32 the_value;
-	u32 wake_status;
+	u32 the_value, wake_status;
 
-pr_err("%s\n", __func__);
+	pr_info("%s: CPU%d\n", __func__, core_id);
 	cic = &(mmp3_percpu[core_id].cic);
 
-	d2();
+	if (core_id == 0) {
+		d2();
+	}
+
 	mmp3_mod_idle_config(cic, MMP3_PM_D2_L2_PWD);
 
 	/* d2 workaround: shut down AT clock by setting bit [31]
@@ -586,10 +588,12 @@ pr_err("%s\n", __func__);
 	the_value &= ~(1 << 31);
 	writel(the_value, cic->idle_config);
 
-        /* workaround: keep SL2 power off */
-        __raw_writel(__raw_readl(0xfe282a48) & ~(1 << 15), 0xfe282a48);
-        __raw_writel(__raw_readl(0xfe282a4c) & ~(1 << 15), 0xfe282a4c);
-        __raw_writel(__raw_readl(0xfe282a50) & ~(1 << 15), 0xfe282a50);
+	if (core_id == 0) {
+		/* workaround: keep SL2 power off */
+		__raw_writel(__raw_readl(APMU_REG(0x248)) & ~(1 << 15), APMU_REG(0x248));
+		__raw_writel(__raw_readl(APMU_REG(0x24c)) & ~(1 << 15), APMU_REG(0x24c));
+		__raw_writel(__raw_readl(APMU_REG(0x250)) & ~(1 << 15), APMU_REG(0x250));
+	}
 
 	printk("before suspend\n");
 	txdbg('B');
@@ -599,9 +603,10 @@ pr_err("%s\n", __func__);
 	/* flush outer cache */
 	outer_flush_all();
 	dsb();
-        outer_disable();
+	outer_disable();
 
 	wake_status = 0;
+
 	if (__raw_readl(cic->wake_status) & 0x40000000) {
 		wake_status = __raw_readl(cic->wake_status);
 		txdbg('R');
@@ -609,40 +614,45 @@ pr_err("%s\n", __func__);
 	}
 
 	__asm__ __volatile__ ("wfi");
+
 recover:
 
-	/* disable irqs we still want off -- they're automatically
-	 * enabled on resume.  */
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_FIQ_MSK);
-
+	if (core_id == 0) {
+		/* disable irqs we still want off -- they're automatically
+		 * enabled on resume.  */
+		__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
+		__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
+		__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
+		__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
+		__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
+		__raw_writel(0x1, MMP3_ICU_GBL_FIQ_MSK);
+	}
 	txdbg('A');
 
-	outer_inv_all();
-	dsb();
-	outer_resume();
-	dsb();
-
+	if (core_id == 0) {
+		outer_inv_all();
+		dsb();
+		outer_resume();
+		dsb();
+	}
 	printk("after resume\n");
+
 	if (wake_status) {
 		printk("suspend avoided, wake_status 0x%08x\n", wake_status);
 	}
 
-	__raw_writel(apcr, MPMU_APCR);
+	if (core_id == 0) {
+		__raw_writel(apcr, MPMU_APCR);
 
-	/* resotre audio clocks otherwise will hang later */
-	__raw_writel(audio_clk, APMU_AUDIO_CLK_RES_CTRL);
-	__raw_writel(audio_dsa, APMU_AUDIO_DSA);
-	__raw_writel(isld, APMU_ISLD_DSPA_CTRL);
+		/* restore audio clocks otherwise will hang later */
+		__raw_writel(audio_clk, APMU_AUDIO_CLK_RES_CTRL);
+		__raw_writel(audio_dsa, APMU_AUDIO_DSA);
+		__raw_writel(isld, APMU_ISLD_DSPA_CTRL);
 
-	__raw_writel(ccic, APMU_CCIC_RST);
-	__raw_writel(gc, APMU_GC);
-	__raw_writel(vmeta, APMU_VMETA);
-
+		__raw_writel(ccic, APMU_CCIC_RST);
+		__raw_writel(gc, APMU_GC);
+		__raw_writel(vmeta, APMU_VMETA);
+	}
 	/* re-enable AT clock */
 	the_value = readl(cic->idle_config);
 	the_value |= (1 << 31);
@@ -650,57 +660,6 @@ recover:
 
 	mmp3_mod_idle_config(cic, MMP3_PM_C1_INCG);
 }
-
-#ifdef CONFIG_SMP
-
-void mmp3_pm_enter_c2(int cpu, int hpg)
-{
-	u32 state = MMP3_PM_C2_L1_PWD;
-	struct mmp3_cpu_idle_config *cic;
-	int core_id = mmp3_smpid();
-	u32 c1_cfg, c2_cfg;
-
-	if (atomic_read(&glb_hp_lock) && !hpg)
-		return;
-
-	cic = &(mmp3_percpu[core_id].cic);
-
-	c2_cfg  = readl(cic->idle_config);
-	c2_cfg &= cic->idle_config_keep_mask;
-	c2_cfg |= (MMP3_PM_C2_L1_PWD & cic->idle_config_valid_mask);
-
-	c1_cfg  = readl(cic->idle_config);
-	c1_cfg &= cic->idle_config_keep_mask;
-	c1_cfg |= (MMP3_PM_C1_INCG & cic->idle_config_valid_mask);
-
-	/*if (core_id == 0 || core_id == 2)
-		set_sync_buf(CM_CID_OFFSET, core_id);
-
-	if (core_id == 0) {
-		set_sync_buf(MP1_C1_CFG_OFFSET, c1_cfg);
-		set_sync_buf(MP1_C2_CFG_OFFSET, c2_cfg);
-	} else if (core_id == 1) {
-		set_sync_buf(MP2_C1_CFG_OFFSET, c1_cfg);
-		set_sync_buf(MP2_C2_CFG_OFFSET, c2_cfg);
-	} else if (core_id == 2) {
-		set_sync_buf(MM_C1_CFG_OFFSET, c1_cfg);
-		set_sync_buf(MM_C2_CFG_OFFSET, c2_cfg);
-	}*/
-
-	//mmp3_enter_c2((u32)sync_buf);
-
-	/* disable global irq of ICU for MP1, MP2, MM*/
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ1_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ2_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ3_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ4_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ5_MSK);
-	__raw_writel(0x1, MMP3_ICU_GBL_IRQ6_MSK);
-}
-
-extern unsigned long c2_reserve_pa;
-#define C2_RESERVE_SIZE	(1024 * 1024)
-#endif
 
 static int __init mmp3_pm_init(void)
 {
@@ -718,26 +677,6 @@ static int __init mmp3_pm_init(void)
 	pmu->swstat = &(pmu->swstat_store);
 	spin_lock_init(&(pmu->mmp3_fc_spin));
 	mutex_init(&(pmu->mmp3_fc_lock));
-#endif
-
-#ifdef CONFIG_MMP3
-	sync_buf = __arm_ioremap(c2_reserve_pa, PAGE_SIZE, MT_UNCACHED);
-	if (sync_buf == NULL) {
-		pr_err("%s: failed to remap memory for C2\n", __func__);
-		BUG();
-	}
-
-	memset(sync_buf, 0x0, PAGE_SIZE);
-
-	set_sync_buf(INT_STATUS_ADDR_OFFSET, (u32)INTR_STAT);
-	set_sync_buf(WAKE_STATUS_ADDR_OFFSET, (u32)WAKE_STAT);
-	set_sync_buf(SGIR_ADDR_OFFSET, (u32)(GIC_DIST_VIRT_BASE + GIC_DIST_SOFTINT));
-	set_sync_buf(APMU_BASE_ADDR_OFFSET, APMU_VIRT_BASE);
-
-	coherent_state = (unsigned int *)sync_buf;
-	/* we are at coherent state */
-	for (i = 0; i < num_cpus; i++)
-		coherent_state[i] = 1;
 #endif
 
 #if 0

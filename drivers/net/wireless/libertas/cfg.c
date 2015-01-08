@@ -1095,7 +1095,7 @@ static int lbs_associate(struct lbs_private *priv,
 	size_t len, resp_ie_len;
 	int status;
 	int ret;
-	u8 *pos = &(cmd->iebuf[0]);
+	u8 *pos;
 	u8 *tmp;
 
 	lbs_deb_enter(LBS_DEB_CFG80211);
@@ -1123,6 +1123,8 @@ static int lbs_associate(struct lbs_private *priv,
 	memcpy(cmd->bssid, bss->bssid, ETH_ALEN);
 	cmd->listeninterval = cpu_to_le16(MRVDRV_DEFAULT_LISTEN_INTERVAL);
 	cmd->capability = cpu_to_le16(bss->capability);
+
+	pos = cmd->iebuf;
 
 	/* add SSID TLV */
 	ssid_eid = ieee80211_bss_get_ie(bss, WLAN_EID_SSID);

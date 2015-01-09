@@ -87,72 +87,9 @@ static inline int mmp3_smpid(void)
 	return hard_smp_processor_id();
 }
 
-#ifdef CONFIG_SMP
-enum ipi_msg_type {
-	IPI_TIMER = 2,
-	IPI_RESCHEDULE,
-	IPI_CALL_FUNC,
-	IPI_CALL_FUNC_SINGLE,
-	IPI_CPU_STOP,
-	IPI_CPU_BACKTRACE,
-	IPI_CPU_SYNC_COHERENCY,
-};
+#if 0
 
-#define MP1_COHT_STATE_OFFSET	0x0
-#define MP2_COHT_STATE_OFFSET	0x4
-#define MP1_HANDSHAKE_OFFSET	0x8
-#define MP2_HANDSHAKE_OFFSET	0xc
-
-#define SEM4_OFFSET		0x20
-
-#define MP1_C1_CFG_OFFSET	0x100
-#define MP1_C2_CFG_OFFSET	0x104
-#define MP2_C1_CFG_OFFSET	0x108
-#define MP2_C2_CFG_OFFSET	0x10c
-#define MM_C1_CFG_OFFSET	0x110
-#define MM_C2_CFG_OFFSET	0x114
-#define CM_CID_OFFSET		0x118
-
-#define INT_STATUS_ADDR_OFFSET	0x200
-#define WAKE_STATUS_ADDR_OFFSET	0x204
-#define SGIR_ADDR_OFFSET	0x208
-#define APMU_BASE_ADDR_OFFSET	0x20c
-
-static u32 num_cpus;
-static char *sync_buf;
-static volatile int *coherent_state;
 static DEFINE_SPINLOCK(dfcsch_lock);
-
-extern int mmp3_coherent_handler(u32 buf_base);
-extern int mmp3_enter_c2(u32 buf_base);
-
-static inline u32 cyc2us(u32 cycle)
-{
-	return (cycle >> 2) + (cycle >> 5) + (cycle >> 6)
-		+ (cycle >> 7) + (cycle >> 9) + (cycle >> 10);
-}
-
-static inline u32 read_timestamp(void)
-{
-	unsigned long r1, r2;
-	__asm__ __volatile__ ("mrrc p15, 0, %0, %1, c14"
-		: "=r" (r1), "=r" (r2) : : "cc");
-	return r1;
-}
-
-static void set_sync_buf(u32 offset, u32 val)
-{
-	u32 *data;
-
-	data = (u32 *)(sync_buf + offset);
-	*data = val;
-	return;
-}
-
-void handle_coherency_maint_req(void *p)
-{
-	mmp3_coherent_handler((u32)sync_buf);
-}
 
 static void do_nothing(void *unused)
 {
@@ -666,11 +603,6 @@ static int __init mmp3_pm_init(void)
 //	int i, j;
 	u32 ddrt;
 //	struct mmp3_pmu *pmu = &mmp3_pmu_config;
-
-#ifdef CONFIG_SMP
-	/* FIXME: Here we assume all cores will be on before here! */
-	num_cpus = num_online_cpus();
-#endif
 
 #if 0
 	pmu->swstat_store = 0;

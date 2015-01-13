@@ -131,6 +131,9 @@ static int dcon_hw_init(struct dcon_priv *dcon, int is_init)
 	/* Set the scanline to interrupt on during resume */
 	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
 
+	/* DETTL drive strength */
+	i2c_smbus_write_word_data(client, 0x4c, 0x1b70);
+
 err:
 	return rc;
 }

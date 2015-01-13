@@ -56,44 +56,12 @@
 
 #define US2CYC_SCALE_FACTOR	10
 static inline cycle_t timer_read(int counter);
-static unsigned long us2cyc_scale;
-//static DEFINE_CLOCK_DATA(cd);
 static DEFINE_SPINLOCK(timer_lock);
 struct local_timer_ops timer_ops;
 static int irq_timer0, irq_timer1;
 
 static void __iomem *mmp_timer_base = TIMERS_VIRT_BASE;
 extern void __init pxa_clocks_init(void);
-
-extern unsigned long long sched_clock(void);
-/*
-{
-	u32 cyc = timer_read(2);
-	return cyc_to_sched_clock(&cd, cyc, (u32)~0);
-}
-*/
-
-/*
-static void notrace mmp_update_sched_clock(void)
-{
-	u32 cyc = timer_read(2);
-	update_sched_clock(&cd, cyc, (u32)~0);
-}
-*/
-
-static void __init set_us2cyc_scale(unsigned long cyc_rate)
-{
-	unsigned long long v = (unsigned long long)cyc_rate <<
-				US2CYC_SCALE_FACTOR;
-	do_div(v, USEC_PER_SEC);
-	us2cyc_scale = v;
-}
-
-unsigned long us2cyc(unsigned long usecs)
-{
-	return ((unsigned long long)usecs * us2cyc_scale) >>
-				US2CYC_SCALE_FACTOR;
-}
 
 static int timer_set_next_event(unsigned long delta,
 				struct clock_event_device *dev)
@@ -347,26 +315,21 @@ static void generic_timer_config(void)
 	__raw_writel(value, GEN_TMR_CFG);
 }
 
-void __init timer_init(int irq0, int irq1, int irq2)
+void __init timer_init(int irq0, int irq1)
 {
 	timer_config();
 
 #ifdef CONFIG_PXA_32KTIMER
 	setup_sched_clock(read_timer, 32, 32768);
-	//init_sched_clock(&cd, mmp_update_sched_clock, 32, 32768);
-	//clocksource_calc_mult_shift(&cksrc, 32768, 4);
 	clockevents_calc_mult_shift(&ckevt0, 32768, 4);
 	clockevents_calc_mult_shift(&ckevt1, 32768, 4);
 #else
 	setup_sched_clock(read_timer, 32, CLOCK_TICK_RATE);
-	//init_sched_clock(&cd, mmp_update_sched_clock, 32, CLOCK_TICK_RATE);
-	//clocksource_calc_mult_shift(&cksrc, CLOCK_TICK_RATE, 4);
 	clockevents_calc_mult_shift(&ckevt0, CLOCK_TICK_RATE, 4);
 	clockevents_calc_mult_shift(&ckevt1, CLOCK_TICK_RATE, 4);
 #endif
 
 	generic_timer_config();
-	set_us2cyc_scale(CLOCK_TICK_RATE / 2);	/* use generic timer */
 #ifdef CONFIG_PXA_32KTIMER
 	clocksource_register_hz(&cksrc, 32768);
 #else
@@ -447,7 +410,7 @@ void __init mmp_dt_init_timer(void)
 	__raw_writel(APBC_APBCLK | APBC_RST, APBC_MMP2_TIMERS);
 	__raw_writel((APBC_APBCLK | APBC_FNCLK | APBC_FNCLKSEL(1)), APBC_MMP2_TIMERS);
 
-	timer_init(13 + 32, 14 + 32, 15 + 32);
+	timer_init(IRQ_MMP2_TIMER1, IRQ_MMP2_TIMER2);
 	timer_ops.setup = local_timer_setup;
 	timer_ops.stop = local_timer_stop;
 	local_timer_register(&timer_ops);

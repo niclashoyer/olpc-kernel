@@ -510,7 +510,6 @@ void mmp3_pm_enter_d2(void)
 	int core_id = mmp3_smpid();
 	u32 the_value, wake_status;
 
-	pr_info("%s: CPU%d\n", __func__, core_id);
 	cic = &(mmp3_percpu[core_id].cic);
 
 	if (core_id == 0) {
@@ -532,7 +531,6 @@ void mmp3_pm_enter_d2(void)
 		__raw_writel(__raw_readl(APMU_REG(0x250)) & ~(1 << 15), APMU_REG(0x250));
 	}
 
-	printk("before suspend\n");
 	txdbg('B');
 
 	flush_cache_all();
@@ -572,7 +570,6 @@ recover:
 		outer_resume();
 		dsb();
 	}
-	printk("after resume\n");
 
 	if (wake_status) {
 		printk("suspend avoided, wake_status 0x%08x\n", wake_status);

@@ -1264,7 +1264,6 @@ static void gpu_early_suspend(struct early_suspend *h)
 {
     gctINT ret;
 
-    printk("[galcore] enter %s\n", __FUNCTION__);
     ret = __set_gpu_power(galDevice, gcvPOWER_OFF);
 
     if(ret)
@@ -1273,14 +1272,12 @@ static void gpu_early_suspend(struct early_suspend *h)
     }
 
     galDevice->currentPMode = gcvPM_EARLY_SUSPEND;
-    printk("[galcore] leave %s\n", __FUNCTION__);
 }
 
 static void gpu_late_resume(struct early_suspend *h)
 {
     gctINT ret;
 
-    printk("[galcore] enter %s\n", __FUNCTION__);
     ret = __set_gpu_power(galDevice, gcvPOWER_ON);
 
     if(ret)
@@ -1289,7 +1286,6 @@ static void gpu_late_resume(struct early_suspend *h)
     }
 
     galDevice->currentPMode = gcvPM_NORMAL;
-    printk("[galcore] leave %s\n", __FUNCTION__);
 }
 
 static struct early_suspend gpu_early_suspend_handler = {
@@ -1527,8 +1523,6 @@ static int __devinit gpu_suspend(struct platform_device *dev, pm_message_t state
 
     device = platform_get_drvdata(dev);
 
-    printk("[galcore] enter %s\n", __FUNCTION__);
-
     for (i = 0; i < gcdMAX_GPU_COUNT; i++)
     {
         if (device->kernels[i] != gcvNULL)
@@ -1573,7 +1567,6 @@ static int __devinit gpu_suspend(struct platform_device *dev, pm_message_t state
     }
 
 err_out:
-    printk("[galcore] exit %s, return %d\n", __FUNCTION__, ret);
     return ret;
 }
 
@@ -1586,8 +1579,6 @@ static int __devinit gpu_resume(struct platform_device *dev)
     gceCHIPPOWERSTATE   statesStored;
 
     device = platform_get_drvdata(dev);
-
-    printk("[galcore] enter %s\n", __FUNCTION__);
 
     for (i = 0; i < gcdMAX_GPU_COUNT; i++)
     {
@@ -1656,7 +1647,6 @@ static int __devinit gpu_resume(struct platform_device *dev)
     }
 
 err_out:
-    printk("[galcore] exit %s, return %d\n", __FUNCTION__, ret);
     return ret;
 }
 

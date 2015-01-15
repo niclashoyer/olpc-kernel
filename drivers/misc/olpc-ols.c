@@ -261,7 +261,7 @@ static int olpc_ols_probe(struct platform_device *pdev)
 
 	device_init_wakeup(&pdev->dev, 1);
 
-	printk(KERN_CRIT "OLPC Outdoor Light Sensor driver probed\n");
+	printk(KERN_INFO "OLPC Outdoor Light Sensor driver probed\n");
 	return 0;
 
     out3:

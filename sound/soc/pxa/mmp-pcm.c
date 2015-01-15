@@ -303,7 +303,6 @@ static __devinit int mmp_pcm_probe(struct platform_device *pdev)
 	struct device_node *np = pdev->dev.of_node;
 	int pbbuf, pbper, capbuf, capper;
 
-	pr_err("mmp_pcm_probe\n");
 	pbbuf = 4096;
 	pbper = 2048;
 	capbuf = 4096;

@@ -16,7 +16,7 @@
 
 : set-path-name  ( -- )
    alternate?  if
-      [ifdef] mmp3  true to no-mmp3-gic?  [then]  \ for android
+      [ifdef] no-mmp3-gic?  true to no-mmp3-gic?  [then]  \ for android
       " \boot-alt"
    else
       " \boot"

@@ -573,6 +573,13 @@ config VIDEO_SIV121C
 	  This is a Video4Linux2 sensor-level driver for the SETi SIV121C
 	  VGA camera.
 
+config VIDEO_SIV121D
+	tristate "SETi SIV121D sensor support"
+	depends on I2C && VIDEO_V4L2
+	---help---
+	  This is a Video4Linux2 sensor-level driver for the SETi SIV121D
+	  VGA camera.
+
 source "drivers/media/video/smiapp/Kconfig"
 
 comment "Flash devices"

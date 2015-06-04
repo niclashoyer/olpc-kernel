@@ -75,7 +75,7 @@ static s32 dcon_read(struct dcon_priv *dcon, u8 reg)
  * Fetch the MD property from device tree node mfg-data, compare against
  * year, and set drive strength.  See dev.laptop.org #12852 for details.
  */
-static void dcon_set_dettl_by_date(struct i2c_client *client)
+static void dcon_set_dettl_by_date(struct dcon_priv *dcon)
 {
 	struct device_node *mfg_data;
 	const char *md;
@@ -87,10 +87,11 @@ static void dcon_set_dettl_by_date(struct i2c_client *client)
 	if (of_property_read_string(mfg_data, "MD", &md) != 0)
 		return;
 
-	if (strncmp(md, "2014", 4) <= 0)
-		return;
-
-	i2c_smbus_write_word_data(client, 0x4c, 0x1b70);
+	if (strncmp(md, "2014", 4) > 0) {
+		dcon_write(dcon, 0x4c, 0x1b70);
+	} else {
+		dcon_write(dcon, 0x4c, 0x1830);
+	}
 }
 
 /* ===== API functions - these are called by a variety of users ==== */
@@ -156,7 +157,7 @@ static int dcon_hw_init(struct dcon_priv *dcon, int is_init)
 	/* Set the scanline to interrupt on during resume */
 	i2c_smbus_write_word_data(client, DCON_REG_SCAN_INT, resumeline);
 
-	dcon_set_dettl_by_date(client);
+	dcon_set_dettl_by_date(dcon);
 
 err:
 	return rc;

@@ -578,12 +578,31 @@ static ssize_t dcon_sleep_store(struct device *dev,
 	return count;
 }
 
+static ssize_t dcon_drive_strength_store(struct device *dev,
+	struct device_attribute *attr, const char *buf, size_t count)
+{
+	unsigned long drive_strength;
+	int rc;
+
+	rc = strict_strtoul(buf, 0x10, &drive_strength);
+	if (rc)
+		return rc;
+	drive_strength = drive_strength & 0xffff;
+
+	dcon_write(dev_get_drvdata(dev), 0x4c, drive_strength);
+	pr_err("olpc-dcon: you set drive strength register to 0x%04lx\n",
+	       drive_strength);
+
+	return count;
+}
+
 static struct device_attribute dcon_device_files[] = {
 	__ATTR(mode, 0444, dcon_mode_show, NULL),
 	__ATTR(sleep, 0644, dcon_sleep_show, dcon_sleep_store),
 	__ATTR(freeze, 0644, dcon_freeze_show, dcon_freeze_store),
 	__ATTR(monochrome, 0644, dcon_mono_show, dcon_mono_store),
 	__ATTR(resumeline, 0644, dcon_resumeline_show, dcon_resumeline_store),
+	__ATTR(drive-strength, 0644, NULL, dcon_drive_strength_store),
 };
 
 static int dcon_bl_update(struct backlight_device *dev)

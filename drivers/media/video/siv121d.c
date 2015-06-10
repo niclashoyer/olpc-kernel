@@ -151,8 +151,8 @@ static const struct siv121d_format_struct {
 		.regs 		= siv121d_yuv422_regs,
 	},
 	{
-		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8,
-		.colorspace	= V4L2_COLORSPACE_JPEG,
+		.mbus_code	= V4L2_MBUS_FMT_RGB565_2X8_LE,
+		.colorspace	= V4L2_COLORSPACE_SRGB,
 		.regs 		= siv121d_rgb565_regs,
 	},
 };

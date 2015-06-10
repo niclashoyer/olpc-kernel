@@ -130,6 +130,11 @@ static const struct regval_list siv121d_yuv422_regs[] = {
 	{0xff, 0xff},
 };
 
+static const struct regval_list siv121d_rgb565_regs[] = {
+	{REG_OUTFMT, 0x8b},
+	{0xff, 0xff},
+};
+
 static const struct regval_list siv121d_vga_regs[] = {
 	{REG_VMODE, 0x4},
 	{0xff, 0xff},
@@ -144,6 +149,11 @@ static const struct siv121d_format_struct {
 		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8,
 		.colorspace	= V4L2_COLORSPACE_JPEG,
 		.regs 		= siv121d_yuv422_regs,
+	},
+	{
+		.mbus_code	= V4L2_MBUS_FMT_YUYV8_2X8,
+		.colorspace	= V4L2_COLORSPACE_JPEG,
+		.regs 		= siv121d_rgb565_regs,
 	},
 };
 #define N_SIV121D_FMTS ARRAY_SIZE(siv121d_formats)

@@ -64,7 +64,14 @@
 
 /* --- Bank 4 IDP block --- */
 #define	REG_OUTFMT	0x412
-#define	  OUTFMT_WINDOW_MODE_ENABLE 0x8
+#define	  OUTFMT_UV_MEAN_VALUE_OUTPUT	0x80
+#define	  OUTFMT_COLOUR_MODE_SELECT	0x30
+#define	  OUTFMT_WINDOW_ENABLE	0x08
+#define	  OUTFMT_BAYER		0b000
+#define	  OUTFMT_BAYER_DPC	0b001
+#define	  OUTFMT_BW		0b010
+#define	  OUTFMT_RGB565		0b011
+#define	  OUTFMT_YUV422		0b101
 
 #define	REG_CRGAIN	0x4A9
 #define	REG_CBGAIN	0x4AA

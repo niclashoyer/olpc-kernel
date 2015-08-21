@@ -14,6 +14,7 @@
  * published by the Free Software Foundation.
  *
  */
+
 #include <linux/module.h>
 #include <linux/moduleparam.h>
 #include <linux/init.h>
@@ -21,7 +22,7 @@
 #include <linux/pm.h>
 #include <linux/i2c.h>
 #include <linux/gpio.h>
-#include <linux/platform_device.h>
+#include <linux/gpio.h>
 #include <linux/spi/spi.h>
 #include <sound/core.h>
 #include <sound/pcm.h>
@@ -32,7 +33,59 @@
 #include <sound/tlv.h>
 #include "alc5631.h"
 
-#define GPIO_DC_MODE		143
+
+/* The following configuration defines customize the widget set and the routes */
+/* to eliminate choices that are impossible due to chip inputs and output that */
+/* are not connected at the board level. It is an attempt to simplify the user */
+/* facing control set to something that a human has a chance of understanding. */
+
+/* #define HAVE_AXI */               /* Define if the AXI inputs are used */
+/* #define HAVE_MONO_IN */           /* Define if the MONO input is used */
+/* #define HAVE_DMIC */              /* Define if the digital MIC input is used */
+/* #define HAVE_AXO */               /* Define if the AXI outputs are used */
+/* #define HAVE_MONO_OUT */          /* Define if the MONO output is used */
+/* #define USING_PLL */              /* Define if the PLL is used */
+/* #define USING_VDAC */             /* Define if the Voice DAC is used */
+/* #define SELECTABLE_SPK_RATIO */   /* Define for a speaker ratio control */
+   #define SELECTABLE_ADC_VOLUME     /* Define for an ADC volume control */
+/* #define SELECTABLE_DAC_VOLUME */  /* Define for a DAC volume control */
+/* #define SPEAKER_CHANNEL_SWAPPING */ /* Define to support L/R channel swapping */
+/* #define USING_ADC_MONO_MODE */    /* Define for an ADC MONO MODE control */
+/* #define DAC_TO_HP_BYPASS */       /* Define to support direct-to-output paths */
+/* #define MULTI_ROUTE */            /* Define for rich mixer routing */
+
+/* The alternative to MULTI_ROUTE is a heavily-simplified set of controls */
+/* that uses a single route from DAC to outputs, forcing various mixers */
+/* to specific settings.  It exposes only a bare-minumum control set */
+/* so the user can play audio and control the volume without having to */
+/* infer a complex graph from a large collection of named widgets. */
+/* Experience showed that the full control set baffled even highly-technical */
+/* users. */
+
+/* #define SELECTABLE_INPUT_MODE */  /* Define for diff input mode controls */
+/* Usually the input mode (differential vs. single-ended) is a property */
+/* of the hardware, so user controls are just mistakes waiting to happen. */
+
+/* A SILLY_SWITCH is a two-position "mux" at the input to a volume control */
+/* with one position connected to Vmid, so it is effectively an on/off switch. */
+/* Exposing it as a separate control is a poor user interface choice, compared */
+/* to automatically turning it off when the associated volume control is turned */
+/* way down.  Having too many separate controls confuses people. */
+/* #define SILLY_SWITCH */ /* Define to include controls for pre-volume switches */
+
+#define SIMPLE_UI             /* Define to gang all play vol. controls into one */
+#define HAVE_MIC              /* Define if the MIC inputs are used */
+#define HAVE_SPEAKERS         /* Define if the speaker outputs are used */
+#define HAVE_HEADPHONES       /* Define if the headphone outputs are used */
+#define FORCE_MONO_MIC        /* Define to send MIC1 to both channels */
+
+#ifdef FORCE_MONO_MIC
+#define BOOST_NAME "Analog Mic Boost"
+#else
+#define BOOST_NAME "MIC1 Boost"
+#endif
+
+#define HAVE_DC_MODE          /* Define if DC mode is present */
 
 struct rt5631_priv {
 	struct snd_soc_codec *codec;
@@ -42,6 +95,9 @@ struct rt5631_priv {
 	int rx_rate;
 	int bclk_rate;
 	int dmic_used_flag;
+	int volume;		/* user requested volume */
+	int mute;		/* user requested mute */
+	int hp;			/* plugged headphones requested mute */
 };
 
 static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
@@ -73,33 +129,68 @@ static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
 	[RT5631_ALC_CTRL_3] = 0x2000,
 	[RT5631_PSEUDO_SPATL_CTRL] = 0x0553,
 };
+#ifdef HAVE_DC_MODE
+/* This needs to be set from the device tree - or better yet, */
+/* all of the DC Mode stuff should be moved to olpc-xo-1-75.c*/
+#define GPIO_DC_MODE		143
+
+// TODO - make the bias control three states, off, low, high
+// Setting to either low or high affects bits 3,7 in R22
+// The control type will need to be an enum instead of a bool
+
+static int dc_mode_bias = 1;
+static int dc_mode = 0;
+static int check_bias_on(struct snd_soc_dapm_widget *source,
+			 struct snd_soc_dapm_widget *sink)
+{
+	return (!dc_mode) || (!!dc_mode_bias);
+}
+
+static int dc_mode_bias_get(struct snd_kcontrol *kcontrol,
+			    struct snd_ctl_elem_value *ucontrol)
+{
+	ucontrol->value.enumerated.item[0] = dc_mode_bias;
+	return 0;
+}
+
+static int dc_mode_bias_put(struct snd_kcontrol *kcontrol,
+			    struct snd_ctl_elem_value *ucontrol)
+{
+	dc_mode_bias = ucontrol->value.enumerated.item[0];
+	return 0;
+}
 
 
 static int dc_mode_get(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
-	ucontrol->value.enumerated.item[0] = gpio_get_value(GPIO_DC_MODE);
+	dc_mode = !!gpio_get_value(GPIO_DC_MODE);
+	ucontrol->value.enumerated.item[0] = dc_mode;
 	return 0;
 }
 
 static int dc_mode_put(struct snd_kcontrol *kcontrol,
 			       struct snd_ctl_elem_value *ucontrol)
 {
-	int setting = ucontrol->value.enumerated.item[0];
 	struct snd_soc_codec *codec = kcontrol->private_data;
 
-	if (setting != 0) {
-		snd_soc_update_bits(codec, RT5631_MIC_CTRL_2, 0xff00, 0);
-		snd_soc_update_bits(codec, RT5631_GEN_PUR_CTRL_REG, 0x0400, 0);
+	dc_mode = ucontrol->value.enumerated.item[0];
+
+	if (dc_mode) {
+		/* Turn off the ADC highpass filter */
+		snd_soc_update_bits(codec, RT5631_GEN_PUR_CTRL_REG,
+				    0x0400, 0);
 	}
 	else {
-		snd_soc_write(codec, RT5631_MIC_CTRL_2, 0x5500);
+		/* Turn on the ADC highpass filter */
 		snd_soc_update_bits(codec, RT5631_GEN_PUR_CTRL_REG,
 				    0x0400, 0x0400);
 	}
-	gpio_set_value(GPIO_DC_MODE, setting);
+	gpio_set_value(GPIO_DC_MODE, dc_mode);
+
 	return 0;
 }
+#endif
 
 /**
  * rt5631_write_index - write index register of 2nd layer
@@ -136,13 +227,12 @@ static int rt5631_volatile_register(struct snd_soc_codec *codec,
 	switch (reg) {
 	case RT5631_RESET:
 	case RT5631_INT_ST_IRQ_CTRL_2:
-	case RT5631_INDEX_ADD:
 	case RT5631_INDEX_DATA:
-	case RT5631_EQ_CTRL:
-		return 1;
+		return true;
 	default:
-		return 0;
+		break;
 	}
+	return false;
 }
 
 static int rt5631_readable_register(struct snd_soc_codec *codec,
@@ -209,7 +299,104 @@ static const DECLARE_TLV_DB_SCALE(out_vol_tlv, -4650, 150, 0);
 /* Really -95.665 @ .375dB steps */
 static const DECLARE_TLV_DB_SCALE(dac_vol_tlv, -9690, 38, 0);
 static const DECLARE_TLV_DB_SCALE(in_vol_tlv, -3450, 150, 0);
-/* {0, +20, +24, +30, +35, +40, +44, +50, +52} dB */
+/* Really -95.665 @ .375dB steps */
+static const DECLARE_TLV_DB_SCALE(adc_vol_tlv, -9690, 38, 0);
+
+#ifdef SIMPLE_UI
+/* The datasheet says that the speaker volume goes from -46.5dB to +12dB */
+/* but we call it -58.5dB to 0dB because we are using the same control for */
+/* both speakers and headphones.  Headphones go from -46.5dB to 0dB, and we */
+/* want the top end of the range to track (volume truncation is less */
+/* noticeable at the bottom end).  It is just easier to understand if we */
+/* say the max is 0dB for both. */
+static const DECLARE_TLV_DB_SCALE(master_vol_tlv, -5850, 150, 0);
+
+
+static int snd_soc_get_vol_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	ucontrol->value.integer.value[0] = rt5631->volume;
+
+	return 0;
+}
+
+static void update_volumes(struct snd_soc_codec *codec, struct rt5631_priv *rt5631)
+{
+	unsigned short volume, mask, value;
+	unsigned short mutes = 0x8080;
+
+	/* Invert so that 0 means +12dB, 39 means -46.5 dB */
+	volume = 39 - rt5631->volume;
+
+	mask = 0x3f3f | mutes;
+	value = (volume << 8) | volume;
+	if (rt5631->mute || rt5631->hp) {
+		value |= mutes;
+	}
+	snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL, mask, value);
+
+	/* Copy the volume setting into the Headphone Volume, accounting */
+	/* for the fact that the HP range is -46.5dB (31) to 0dB (0) */
+	/* We truncate at the low-volume end of the range, so that high */
+	/* volume settings have distinct steps for both SPK and HP. */
+
+	mask = 0x1f1f | mutes;
+	value = (volume << 8) | volume;
+	if (volume > 31) {
+		value = 0x1f1f | mutes; /* mute at low volume #12721 */
+	}
+	if (rt5631->mute) {
+		value |= mutes;
+	}
+	snd_soc_update_bits(codec, RT5631_HP_OUT_VOL, mask, value);
+}
+
+static int snd_soc_put_vol_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	if (rt5631->volume != ucontrol->value.integer.value[0]) {
+		rt5631->volume = ucontrol->value.integer.value[0];
+		update_volumes(codec, rt5631);
+	}
+
+	return 0;
+}
+
+static int snd_soc_get_volsw_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	ucontrol->value.enumerated.item[0] = rt5631->mute ? 0 : 1;
+
+	return 0;
+}
+
+static int snd_soc_put_volsw_rt5631(struct snd_kcontrol *kcontrol,
+				    struct snd_ctl_elem_value *ucontrol)
+{
+	struct snd_soc_codec *codec = snd_kcontrol_chip(kcontrol);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	int val = ucontrol->value.enumerated.item[0] ? 0 : 1;
+
+	if (rt5631->mute != val) {
+		rt5631->mute = val;
+		update_volumes(codec, rt5631);
+	}
+
+	return 0;
+}
+
+#endif
+
+/* {0, +20, +24, +30, +35, +40, +44, +50, +52}dB */
 static unsigned int mic_bst_tlv[] = {
 	TLV_DB_RANGE_HEAD(7),
 	0, 0, TLV_DB_SCALE_ITEM(0, 0, 0),
@@ -221,6 +408,7 @@ static unsigned int mic_bst_tlv[] = {
 	8, 8, TLV_DB_SCALE_ITEM(5200, 0, 0),
 };
 
+#ifdef HAVE_DMIC
 static int rt5631_dmic_get(struct snd_kcontrol *kcontrol,
 		struct snd_ctl_elem_value *ucontrol)
 {
@@ -241,7 +429,9 @@ static int rt5631_dmic_put(struct snd_kcontrol *kcontrol,
 	rt5631->dmic_used_flag = ucontrol->value.integer.value[0];
 	return 0;
 }
+#endif
 
+#ifdef SELECTABLE_INPUT_MODE
 /* MIC Input Type */
 static const char *rt5631_input_mode[] = {
 	"Single ended", "Differential"};
@@ -258,7 +448,9 @@ static const SOC_ENUM_SINGLE_DECL(
 static const SOC_ENUM_SINGLE_DECL(
 	rt5631_monoin_mode_enum, RT5631_MONO_INPUT_VOL,
 	RT5631_MONO_DIFF_INPUT_SHIFT, rt5631_input_mode);
+#endif
 
+#ifdef SELECTABLE_SPK_RATIO
 /* SPK Ratio Gain Control */
 static const char *rt5631_spk_ratio[] = {"1.00x", "1.09x", "1.27x", "1.44x",
 			"1.56x", "1.68x", "1.99x", "2.34x"};
@@ -266,132 +458,211 @@ static const char *rt5631_spk_ratio[] = {"1.00x", "1.09x", "1.27x", "1.44x",
 static const SOC_ENUM_SINGLE_DECL(
 	rt5631_spk_ratio_enum, RT5631_GEN_PUR_CTRL_REG,
 	RT5631_SPK_AMP_RATIO_CTRL_SHIFT, rt5631_spk_ratio);
+#endif
 
 static const struct snd_kcontrol_new rt5631_snd_controls[] = {
+#ifdef HAVE_MIC
+#ifdef SELECTABLE_INPUT_MODE
 	/* MIC */
 	SOC_ENUM("MIC1 Mode Control",  rt5631_mic1_mode_enum),
-	SOC_SINGLE_TLV("MIC1 Boost", RT5631_MIC_CTRL_2,
-		RT5631_MIC1_BOOST_SHIFT, 8, 0, mic_bst_tlv),
 	SOC_ENUM("MIC2 Mode Control", rt5631_mic2_mode_enum),
+#endif
+	SOC_SINGLE_TLV(BOOST_NAME, RT5631_MIC_CTRL_2,
+		       RT5631_MIC1_BOOST_SHIFT, 8, 0, mic_bst_tlv),
+#ifndef FORCE_MONO_MIC  /* Hide useless control */
 	SOC_SINGLE_TLV("MIC2 Boost", RT5631_MIC_CTRL_2,
-		RT5631_MIC2_BOOST_SHIFT, 8, 0, mic_bst_tlv),
-	SOC_SINGLE_BOOL_EXT("DC Mode Enable", 0, dc_mode_get, dc_mode_put),
-	SOC_SINGLE("MIC Bias", RT5631_PWR_MANAG_ADD2,
-		   RT5631_PWR_MICBIAS1_VOL_BIT, 1, 0),
-	/* MONO IN */
+		       RT5631_MIC2_BOOST_SHIFT, 8, 0, mic_bst_tlv),
+#endif
+#endif
+
+#ifdef HAVE_DC_MODE
+	SOC_SINGLE_BOOL_EXT("DC Mode Enable", 0,
+			    dc_mode_get, dc_mode_put),
+	SOC_SINGLE_BOOL_EXT("DC Input Bias", 0,
+			    dc_mode_bias_get, dc_mode_bias_put),
+#endif
+
+#ifdef HAVE_MONO_IN
+#ifdef SELECTABLE_INPUT_MODE
 	SOC_ENUM("MONOIN Mode Control", rt5631_monoin_mode_enum),
+#endif
 	SOC_DOUBLE_TLV("MONOIN_RX Capture Volume", RT5631_MONO_INPUT_VOL,
-			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-			RT5631_VOL_MASK, 1, in_vol_tlv),
-	/* AXI */
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		       RT5631_VOL_MASK, 1, in_vol_tlv),
+#endif
+
+#ifdef HAVE_AXI
 	SOC_DOUBLE_TLV("AXI Capture Volume", RT5631_AUX_IN_VOL,
-			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-			RT5631_VOL_MASK, 1, in_vol_tlv),
-	/* DAC */
-	SOC_DOUBLE_TLV("Master Playback Volume", RT5631_STEREO_DAC_VOL_2,
-			RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-			RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
-	SOC_DOUBLE("Master Playback Switch", RT5631_STEREO_DAC_VOL_1,
-			RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		       RT5631_VOL_MASK, 1, in_vol_tlv),
+#endif
+
+#ifdef SIMPLE_UI
+	SOC_SINGLE_EXT_TLV("Master Playback Volume",
+			   0, 0, 39, 0,
+			   snd_soc_get_vol_rt5631,
+			   snd_soc_put_vol_rt5631, master_vol_tlv),
+
+	SOC_SINGLE_BOOL_EXT("Master Playback Switch",
+			    0,
+			    snd_soc_get_volsw_rt5631,
+			    snd_soc_put_volsw_rt5631),
+#endif
+
+#ifdef SELECTABLE_ADC_VOLUME
+	SOC_DOUBLE_TLV("Capture Volume", RT5631_ADC_CTRL_2,
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		       RT5631_DAC_VOL_MASK, 1, adc_vol_tlv),
+
+	SOC_DOUBLE("Capture Switch", RT5631_ADC_CTRL_1,
+		   RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+#endif
+
+#ifdef SELECTABLE_DAC_VOLUME
+	SOC_DOUBLE_TLV("PCM Playback Volume", RT5631_STEREO_DAC_VOL_2,
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		       RT5631_DAC_VOL_MASK, 1, dac_vol_tlv),
+
+	SOC_DOUBLE("PCM Playback Switch", RT5631_STEREO_DAC_VOL_1,
+		   RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+#endif
+
+#if defined (HAVE_AXO) || defined (HAVE_MONO_OUT)
+#endif
+
+#ifdef HAVE_AXO
 	/* AXO */
 	SOC_SINGLE("AXO1 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_L_MUTE_SHIFT, 1, 1),
+		   RT5631_L_MUTE_SHIFT, 1, 1),
 	SOC_SINGLE("AXO2 Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_R_VOL_SHIFT, 1, 1),
-	/* OUTVOL */
-	SOC_DOUBLE("OUTVOL Channel Switch", RT5631_SPK_OUT_VOL,
-		RT5631_L_EN_SHIFT, RT5631_R_EN_SHIFT, 1, 0),
+		   RT5631_R_MUTE_SHIFT, 1, 1),
+#endif
 
-	/* SPK */
-	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
-		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
-	/* MONO OUT */
+#ifdef HAVE_MONO_OUT
 	SOC_SINGLE("MONO Playback Switch", RT5631_MONO_AXO_1_2_VOL,
-				RT5631_MUTE_MONO_SHIFT, 1, 1),
-	/* HP */
+		   RT5631_MUTE_MONO_SHIFT, 1, 1),
+#endif
+
+#ifdef HAVE_SPEAKERS
+#ifdef SIMPLE_UI
+#else
+	SOC_DOUBLE("Speaker Playback Switch", RT5631_SPK_OUT_VOL,
+		   RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+	SOC_DOUBLE_TLV("Speaker Playback Volume", RT5631_SPK_OUT_VOL,
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT, 39, 1, out_vol_tlv),
+#endif
+#endif
+
+#ifdef HAVE_HEADPHONES
+#ifdef SIMPLE_UI
+#else
 	SOC_DOUBLE("HP Playback Switch", RT5631_HP_OUT_VOL,
-		RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
+		   RT5631_L_MUTE_SHIFT, RT5631_R_MUTE_SHIFT, 1, 1),
 	SOC_DOUBLE_TLV("HP Playback Volume", RT5631_HP_OUT_VOL,
-		RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
-		RT5631_VOL_MASK, 1, out_vol_tlv),
+		       RT5631_L_VOL_SHIFT, RT5631_R_VOL_SHIFT,
+		       RT5631_VOL_MASK, 1, out_vol_tlv),
+#endif
+#endif
+
+#ifdef HAVE_DMIC
 	/* DMIC */
 	SOC_SINGLE_EXT("DMIC Switch", 0, 0, 1, 0,
-		rt5631_dmic_get, rt5631_dmic_put),
+		       rt5631_dmic_get, rt5631_dmic_put),
 	SOC_DOUBLE("DMIC Capture Switch", RT5631_DIG_MIC_CTRL,
-		RT5631_DMIC_L_CH_MUTE_SHIFT,
-		RT5631_DMIC_R_CH_MUTE_SHIFT, 1, 1),
+		   RT5631_DMIC_L_CH_MUTE_SHIFT,
+		   RT5631_DMIC_R_CH_MUTE_SHIFT, 1, 1),
+#endif
 
+#ifdef SELECTABLE_SPK_RATIO
 	/* SPK Ratio Gain Control */
 	SOC_ENUM("SPK Ratio Control", rt5631_spk_ratio_enum),
+#endif
 };
 
+#ifdef USING_PLL
 static int check_sysclk1_source(struct snd_soc_dapm_widget *source,
 			 struct snd_soc_dapm_widget *sink)
 {
 	unsigned int reg;
+
 	reg = snd_soc_read(source->codec, RT5631_GLOBAL_CLK_CTRL);
 	return reg & RT5631_SYSCLK_SOUR_SEL_PLL;
 }
+#endif
+
+#ifdef HAVE_DMIC
 static int check_dmic_used(struct snd_soc_dapm_widget *source,
 			 struct snd_soc_dapm_widget *sink)
 {
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(source->codec);
 	return rt5631->dmic_used_flag;
 }
+#endif
+
+#ifdef MULTI_ROUTE
 static int check_dacl_to_outmixl(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+				 struct snd_soc_dapm_widget *sink)
 {
 	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_OUTMIXER_L_CTRL);
 	return !(reg & RT5631_M_DAC_L_TO_OUTMIXER_L);
 }
+
 static int check_dacr_to_outmixr(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+				 struct snd_soc_dapm_widget *sink)
 {
 	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_OUTMIXER_R_CTRL);
 	return !(reg & RT5631_M_DAC_R_TO_OUTMIXER_R);
 }
+#endif
+
+#if defined (HAVE_SPEAKERS) && defined (MULTI_ROUTE)
 static int check_dacl_to_spkmixl(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+				 struct snd_soc_dapm_widget *sink)
 {
 	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_SPK_MIXER_CTRL);
 	return !(reg & RT5631_M_DAC_L_TO_SPKMIXER_L);
 }
+
 static int check_dacr_to_spkmixr(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+				 struct snd_soc_dapm_widget *sink)
 {
 	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_SPK_MIXER_CTRL);
 	return !(reg & RT5631_M_DAC_R_TO_SPKMIXER_R);
 }
+#endif
+
+#ifdef USING_ADC_MONO_MODE
+/* XXX It is unclear why you would want to enable ADC MONO Mode just because */
+/* MIC1 (MIC2) is routed to the left (right) recording mixer.  It would */
+/* seem that you also want to check that nothing is routed to the other rec mixer.
+*/
 static int check_adcl_select(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+			     struct snd_soc_dapm_widget *sink)
 {
-	unsigned int reg, ret = 0;
+	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_ADC_REC_MIXER);
-	if (reg & RT5631_M_MIC2_TO_RECMIXER_R)
-		if (!(reg & RT5631_M_MIC1_TO_RECMIXER_L))
-			ret = 1;
-	return ret;
+	return !(reg & RT5631_M_MIC1_TO_RECMIXER_L);
 }
+
 static int check_adcr_select(struct snd_soc_dapm_widget *source,
-			 struct snd_soc_dapm_widget *sink)
+			     struct snd_soc_dapm_widget *sink)
 {
-	unsigned int reg, ret = 0;
+	unsigned int reg;
 
 	reg = snd_soc_read(source->codec, RT5631_ADC_REC_MIXER);
-	if (reg & RT5631_M_MIC1_TO_RECMIXER_L)
-		if (!(reg & RT5631_M_MIC2_TO_RECMIXER_R))
-			ret = 1;
-	return ret;
+	return !(reg & RT5631_M_MIC2_TO_RECMIXER_R);
 }
+#endif
+
 /**
  * onebit_depop_power_stage - auto depop in power stage.
  * @enable: power on/off
@@ -401,9 +672,10 @@ static int check_adcr_select(struct snd_soc_dapm_widget *source,
 static void onebit_depop_power_stage(struct snd_soc_codec *codec, int enable)
 {
 	unsigned int soft_vol, hp_zc;
+
 	/* enable one-bit depop function */
 	snd_soc_update_bits(codec, RT5631_DEPOP_FUN_CTRL_2,
-				RT5631_EN_ONE_BIT_DEPOP, 0);
+			    RT5631_EN_ONE_BIT_DEPOP, 0);
 
 	/* keep soft volume and zero crossing setting */
 	soft_vol = snd_soc_read(codec, RT5631_SOFT_VOL_CTRL);
@@ -417,7 +689,7 @@ static void onebit_depop_power_stage(struct snd_soc_codec *codec, int enable)
 		rt5631_write_index(codec, RT5631_CP_INTL_REG2, 0x6530);
 		/* power on capless block */
 		snd_soc_write(codec, RT5631_DEPOP_FUN_CTRL_2,
-				RT5631_EN_CAP_FREE_DEPOP);
+			      RT5631_EN_CAP_FREE_DEPOP);
 	} else {
 		/* power off capless block */
 		snd_soc_write(codec, RT5631_DEPOP_FUN_CTRL_2, 0);
@@ -438,6 +710,7 @@ static void onebit_depop_power_stage(struct snd_soc_codec *codec, int enable)
 static void onebit_depop_mute_stage(struct snd_soc_codec *codec, int enable)
 {
 	unsigned int soft_vol, hp_zc;
+
 	/* enable one-bit depop function */
 	snd_soc_update_bits(codec, RT5631_DEPOP_FUN_CTRL_2,
 				RT5631_EN_ONE_BIT_DEPOP, 0);
@@ -547,9 +820,10 @@ static void depop_seq_power_stage(struct snd_soc_codec *codec, int enable)
 static void depop_seq_mute_stage(struct snd_soc_codec *codec, int enable)
 {
 	unsigned int soft_vol, hp_zc;
+
 	/* depop control by register */
 	snd_soc_update_bits(codec, RT5631_DEPOP_FUN_CTRL_2,
-		RT5631_EN_ONE_BIT_DEPOP, RT5631_EN_ONE_BIT_DEPOP);
+			    RT5631_EN_ONE_BIT_DEPOP, RT5631_EN_ONE_BIT_DEPOP);
 
 	/* keep soft volume and zero crossing setting */
 	soft_vol = snd_soc_read(codec, RT5631_SOFT_VOL_CTRL);
@@ -562,24 +836,26 @@ static void depop_seq_mute_stage(struct snd_soc_codec *codec, int enable)
 		/* config depop sequence parameter */
 		rt5631_write_index(codec, RT5631_SPK_INTL_CTRL, 0x302f);
 		snd_soc_write(codec, RT5631_DEPOP_FUN_CTRL_1,
-			RT5631_POW_ON_SOFT_GEN | RT5631_EN_MUTE_UNMUTE_DEPOP |
-			RT5631_EN_HP_R_M_UN_MUTE_DEPOP |
-			RT5631_EN_HP_L_M_UN_MUTE_DEPOP);
+			      RT5631_POW_ON_SOFT_GEN |
+			      RT5631_EN_MUTE_UNMUTE_DEPOP |
+			      RT5631_EN_HP_R_M_UN_MUTE_DEPOP |
+			      RT5631_EN_HP_L_M_UN_MUTE_DEPOP);
 
 		snd_soc_update_bits(codec, RT5631_HP_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE, 0);
+				    RT5631_L_MUTE | RT5631_R_MUTE, 0);
 		msleep(160);
 	} else {
 		/* config depop sequence parameter */
 		rt5631_write_index(codec, RT5631_SPK_INTL_CTRL, 0x302f);
 		snd_soc_write(codec, RT5631_DEPOP_FUN_CTRL_1,
-			RT5631_POW_ON_SOFT_GEN | RT5631_EN_MUTE_UNMUTE_DEPOP |
-			RT5631_EN_HP_R_M_UN_MUTE_DEPOP |
-			RT5631_EN_HP_L_M_UN_MUTE_DEPOP);
+			      RT5631_POW_ON_SOFT_GEN |
+			      RT5631_EN_MUTE_UNMUTE_DEPOP |
+			      RT5631_EN_HP_R_M_UN_MUTE_DEPOP |
+			      RT5631_EN_HP_L_M_UN_MUTE_DEPOP);
 
 		snd_soc_update_bits(codec, RT5631_HP_OUT_VOL,
-			RT5631_L_MUTE | RT5631_R_MUTE,
-			RT5631_L_MUTE | RT5631_R_MUTE);
+				    RT5631_L_MUTE | RT5631_R_MUTE,
+				    RT5631_L_MUTE | RT5631_R_MUTE);
 		msleep(150);
 	}
 
@@ -589,7 +865,7 @@ static void depop_seq_mute_stage(struct snd_soc_codec *codec, int enable)
 }
 
 static int hp_event(struct snd_soc_dapm_widget *w,
-	struct snd_kcontrol *kcontrol, int event)
+		    struct snd_kcontrol *kcontrol, int event)
 {
 	struct snd_soc_codec *codec = w->codec;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
@@ -622,6 +898,7 @@ static int hp_event(struct snd_soc_dapm_widget *w,
 	return 0;
 }
 
+#ifdef HAVE_DMIC
 static int set_dmic_params(struct snd_soc_dapm_widget *w,
 	struct snd_kcontrol *kcontrol, int event)
 {
@@ -632,23 +909,23 @@ static int set_dmic_params(struct snd_soc_dapm_widget *w,
 	case 44100:
 	case 48000:
 		snd_soc_update_bits(codec, RT5631_DIG_MIC_CTRL,
-			RT5631_DMIC_CLK_CTRL_MASK,
-			RT5631_DMIC_CLK_CTRL_TO_32FS);
+				    RT5631_DMIC_CLK_CTRL_MASK,
+				    RT5631_DMIC_CLK_CTRL_TO_32FS);
 		break;
 
 	case 32000:
 	case 22050:
 		snd_soc_update_bits(codec, RT5631_DIG_MIC_CTRL,
-			RT5631_DMIC_CLK_CTRL_MASK,
-			RT5631_DMIC_CLK_CTRL_TO_64FS);
+				    RT5631_DMIC_CLK_CTRL_MASK,
+				    RT5631_DMIC_CLK_CTRL_TO_64FS);
 		break;
 
 	case 16000:
 	case 11025:
 	case 8000:
 		snd_soc_update_bits(codec, RT5631_DIG_MIC_CTRL,
-			RT5631_DMIC_CLK_CTRL_MASK,
-			RT5631_DMIC_CLK_CTRL_TO_128FS);
+				    RT5631_DMIC_CLK_CTRL_MASK,
+				    RT5631_DMIC_CLK_CTRL_TO_128FS);
 		break;
 
 	default:
@@ -657,7 +934,21 @@ static int set_dmic_params(struct snd_soc_dapm_widget *w,
 
 	return 0;
 }
+#endif
 
+#ifdef HAVE_MONO_IN
+/* MONO Input */
+static const char *rt5631_mono_src_sel[] = {"MONOMIX", "MONOIN_RX", "VDAC"};
+
+static const SOC_ENUM_SINGLE_DECL(
+	rt5631_mono_src_enum, RT5631_SPK_MONO_HP_OUT_CTRL,
+	RT5631_MONO_MUX_SEL_SHIFT, rt5631_mono_src_sel);
+
+static const struct snd_kcontrol_new rt5631_mono_mux_control =
+	SOC_DAPM_ENUM("MONO SRC", rt5631_mono_src_enum);
+#endif
+
+#ifdef MULTI_ROUTE
 static const struct snd_kcontrol_new rt5631_recmixl_mixer_controls[] = {
 	SOC_DAPM_SINGLE("OUTMIXL Capture Switch", RT5631_ADC_REC_MIXER,
 			RT5631_M_OUTMIXL_RECMIXL_BIT, 1, 1),
@@ -679,71 +970,69 @@ static const struct snd_kcontrol_new rt5631_recmixr_mixer_controls[] = {
 	SOC_DAPM_SINGLE("OUTMIXR Capture Switch", RT5631_ADC_REC_MIXER,
 			RT5631_M_OUTMIXR_RECMIXR_BIT, 1, 1),
 };
+#endif
 
-static const struct snd_kcontrol_new rt5631_spkmixl_mixer_controls[] = {
-	SOC_DAPM_SINGLE("RECMIXL Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_RECMIXL_SPKMIXL_BIT, 1, 1),
-	SOC_DAPM_SINGLE("MIC1_P Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_MIC1P_SPKMIXL_BIT, 1, 1),
-	SOC_DAPM_SINGLE("DACL Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_DACL_SPKMIXL_BIT, 1, 1),
-	SOC_DAPM_SINGLE("OUTMIXL Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_OUTMIXL_SPKMIXL_BIT, 1, 1),
-};
-
-static const struct snd_kcontrol_new rt5631_spkmixr_mixer_controls[] = {
-	SOC_DAPM_SINGLE("OUTMIXR Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_OUTMIXR_SPKMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("DACR Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_DACR_SPKMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("MIC2_P Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_MIC2P_SPKMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("RECMIXR Playback Switch", RT5631_SPK_MIXER_CTRL,
-			RT5631_M_RECMIXR_SPKMIXR_BIT, 1, 1),
-};
-
+#ifdef MULTI_ROUTE
 static const struct snd_kcontrol_new rt5631_outmixl_mixer_controls[] = {
+	SOC_DAPM_SINGLE("DACL Playback Switch", RT5631_OUTMIXER_L_CTRL,
+				RT5631_M_DACL_OUTMIXL_BIT, 1, 1),
 	SOC_DAPM_SINGLE("RECMIXL Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_RECMIXL_OUTMIXL_BIT, 1, 1),
 	SOC_DAPM_SINGLE("RECMIXR Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_RECMIXR_OUTMIXL_BIT, 1, 1),
-	SOC_DAPM_SINGLE("DACL Playback Switch", RT5631_OUTMIXER_L_CTRL,
-				RT5631_M_DACL_OUTMIXL_BIT, 1, 1),
+ #ifdef HAVE_MIC
 	SOC_DAPM_SINGLE("MIC1_BST1 Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_MIC1_OUTMIXL_BIT, 1, 1),
 	SOC_DAPM_SINGLE("MIC2_BST2 Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_MIC2_OUTMIXL_BIT, 1, 1),
+ #endif
+ #ifdef HAVE_MONO_IN
 	SOC_DAPM_SINGLE("MONOIN_RXP Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_MONO_INP_OUTMIXL_BIT, 1, 1),
+ #endif
+ #ifdef HAVE_AXI
 	SOC_DAPM_SINGLE("AXILVOL Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_AXIL_OUTMIXL_BIT, 1, 1),
 	SOC_DAPM_SINGLE("AXIRVOL Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_AXIR_OUTMIXL_BIT, 1, 1),
+ #endif
+ #ifdef USING_VDAC
 	SOC_DAPM_SINGLE("VDAC Playback Switch", RT5631_OUTMIXER_L_CTRL,
 				RT5631_M_VDAC_OUTMIXL_BIT, 1, 1),
+ #endif
 };
 
 static const struct snd_kcontrol_new rt5631_outmixr_mixer_controls[] = {
-	SOC_DAPM_SINGLE("VDAC Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_VDAC_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("AXIRVOL Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_AXIR_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("AXILVOL Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_AXIL_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("MONOIN_RXN Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_MONO_INN_OUTMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("DACR Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_DACR_OUTMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("RECMIXL Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_RECMIXL_OUTMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("RECMIXR Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_RECMIXR_OUTMIXR_BIT, 1, 1),
+ #ifdef HAVE_MIC
 	SOC_DAPM_SINGLE("MIC2_BST2 Playback Switch", RT5631_OUTMIXER_R_CTRL,
 				RT5631_M_MIC2_OUTMIXR_BIT, 1, 1),
 	SOC_DAPM_SINGLE("MIC1_BST1 Playback Switch", RT5631_OUTMIXER_R_CTRL,
 				RT5631_M_MIC1_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("DACR Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_DACR_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("RECMIXR Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_RECMIXR_OUTMIXR_BIT, 1, 1),
-	SOC_DAPM_SINGLE("RECMIXL Playback Switch", RT5631_OUTMIXER_R_CTRL,
-				RT5631_M_RECMIXL_OUTMIXR_BIT, 1, 1),
-};
+ #endif
+ #ifdef HAVE_MONO_IN
+	SOC_DAPM_SINGLE("MONOIN_RXN Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_MONO_INN_OUTMIXR_BIT, 1, 1),
+ #endif
+ #ifdef HAVE_AXI
+	SOC_DAPM_SINGLE("AXILVOL Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_AXIL_OUTMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("AXIRVOL Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_AXIR_OUTMIXR_BIT, 1, 1),
+ #endif
+ #ifdef USING_VDAC
+	SOC_DAPM_SINGLE("VDAC Playback Switch", RT5631_OUTMIXER_R_CTRL,
+				RT5631_M_VDAC_OUTMIXR_BIT, 1, 1),
+ #endif
+}
+#endif
 
+#ifdef HAVE_AXO
 static const struct snd_kcontrol_new rt5631_AXO1MIX_mixer_controls[] = {
 	SOC_DAPM_SINGLE("MIC1_BST1 Playback Switch", RT5631_AXO1MIXER_CTRL,
 				RT5631_M_MIC1_AXO1MIX_BIT , 1, 1),
@@ -765,48 +1054,18 @@ static const struct snd_kcontrol_new rt5631_AXO2MIX_mixer_controls[] = {
 	SOC_DAPM_SINGLE("OUTVOLR Playback Switch", RT5631_AXO2MIXER_CTRL,
 				RT5631_M_OUTMIXR_AXO2MIX_BIT, 1 , 1),
 };
+#endif
 
-static const struct snd_kcontrol_new rt5631_spolmix_mixer_controls[] = {
-	SOC_DAPM_SINGLE("SPKVOLL Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
-				RT5631_M_SPKVOLL_SPOLMIX_BIT, 1, 1),
-	SOC_DAPM_SINGLE("SPKVOLR Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
-				RT5631_M_SPKVOLR_SPOLMIX_BIT, 1, 1),
-};
-
-static const struct snd_kcontrol_new rt5631_spormix_mixer_controls[] = {
-	SOC_DAPM_SINGLE("SPKVOLL Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
-				RT5631_M_SPKVOLL_SPORMIX_BIT, 1, 1),
-	SOC_DAPM_SINGLE("SPKVOLR Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
-				RT5631_M_SPKVOLR_SPORMIX_BIT, 1, 1),
-};
-
+#ifdef HAVE_MONO_OUT
 static const struct snd_kcontrol_new rt5631_monomix_mixer_controls[] = {
 	SOC_DAPM_SINGLE("OUTVOLL Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
 				RT5631_M_OUTVOLL_MONOMIX_BIT, 1, 1),
 	SOC_DAPM_SINGLE("OUTVOLR Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
 				RT5631_M_OUTVOLR_MONOMIX_BIT, 1, 1),
 };
+#endif
 
-/* Left SPK Volume Input */
-static const char *rt5631_spkvoll_sel[] = {"Vmid", "SPKMIXL"};
-
-static const SOC_ENUM_SINGLE_DECL(
-	rt5631_spkvoll_enum, RT5631_SPK_OUT_VOL,
-	RT5631_L_EN_SHIFT, rt5631_spkvoll_sel);
-
-static const struct snd_kcontrol_new rt5631_spkvoll_mux_control =
-	SOC_DAPM_ENUM("Left SPKVOL SRC", rt5631_spkvoll_enum);
-
-/* Left HP Volume Input */
-static const char *rt5631_hpvoll_sel[] = {"Vmid", "OUTMIXL"};
-
-static const SOC_ENUM_SINGLE_DECL(
-	rt5631_hpvoll_enum, RT5631_HP_OUT_VOL,
-	RT5631_L_EN_SHIFT, rt5631_hpvoll_sel);
-
-static const struct snd_kcontrol_new rt5631_hpvoll_mux_control =
-	SOC_DAPM_ENUM("Left HPVOL SRC", rt5631_hpvoll_enum);
-
+#if defined (HAVE_MONO_OUT) || defined (HAVE_AXO)
 /* Left Out Volume Input */
 static const char *rt5631_outvoll_sel[] = {"Vmid", "OUTMIXL"};
 
@@ -826,16 +1085,58 @@ static const SOC_ENUM_SINGLE_DECL(
 
 static const struct snd_kcontrol_new rt5631_outvolr_mux_control =
 	SOC_DAPM_ENUM("Right OUTVOL SRC", rt5631_outvolr_enum);
+#endif
 
-/* Right HP Volume Input */
-static const char *rt5631_hpvolr_sel[] = {"Vmid", "OUTMIXR"};
+#ifdef HAVE_SPEAKERS
+ #ifdef MULTI_ROUTE
+static const struct snd_kcontrol_new rt5631_spkmixl_mixer_controls[] = {
+	SOC_DAPM_SINGLE("RECMIXL Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_RECMIXL_SPKMIXL_BIT, 1, 1),
+	SOC_DAPM_SINGLE("MIC1_P Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_MIC1P_SPKMIXL_BIT, 1, 1),
+	SOC_DAPM_SINGLE("DACL Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_DACL_SPKMIXL_BIT, 1, 1),
+	SOC_DAPM_SINGLE("OUTMIXL Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_OUTMIXL_SPKMIXL_BIT, 1, 1),
+};
+static const struct snd_kcontrol_new rt5631_spkmixr_mixer_controls[] = {
+	SOC_DAPM_SINGLE("OUTMIXR Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_OUTMIXR_SPKMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("DACR Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_DACR_SPKMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("MIC2_P Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_MIC2P_SPKMIXR_BIT, 1, 1),
+	SOC_DAPM_SINGLE("RECMIXR Playback Switch", RT5631_SPK_MIXER_CTRL,
+			RT5631_M_RECMIXR_SPKMIXR_BIT, 1, 1),
+};
+ #endif
+
+
+ #ifdef SPEAKER_CHANNEL_SWAPPING
+static const struct snd_kcontrol_new rt5631_spolmix_mixer_controls[] = {
+	SOC_DAPM_SINGLE("SPKVOLL Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
+				RT5631_M_SPKVOLL_SPOLMIX_BIT, 1, 1),
+	SOC_DAPM_SINGLE("SPKVOLR Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
+				RT5631_M_SPKVOLR_SPOLMIX_BIT, 1, 1),
+};
+static const struct snd_kcontrol_new rt5631_spormix_mixer_controls[] = {
+	SOC_DAPM_SINGLE("SPKVOLL Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
+				RT5631_M_SPKVOLL_SPORMIX_BIT, 1, 1),
+	SOC_DAPM_SINGLE("SPKVOLR Playback Switch", RT5631_SPK_MONO_OUT_CTRL,
+				RT5631_M_SPKVOLR_SPORMIX_BIT, 1, 1),
+};
+ #endif
+
+ #ifdef SILLY_SWITCH
+/* Left SPK Volume Input */
+static const char *rt5631_spkvoll_sel[] = {"Vmid", "SPKMIXL"};
 
 static const SOC_ENUM_SINGLE_DECL(
-	rt5631_hpvolr_enum, RT5631_HP_OUT_VOL,
-	RT5631_R_EN_SHIFT, rt5631_hpvolr_sel);
+	rt5631_spkvoll_enum, RT5631_SPK_OUT_VOL,
+	RT5631_L_EN_SHIFT, rt5631_spkvoll_sel);
 
-static const struct snd_kcontrol_new rt5631_hpvolr_mux_control =
-	SOC_DAPM_ENUM("Right HPVOL SRC", rt5631_hpvolr_enum);
+static const struct snd_kcontrol_new rt5631_spkvoll_mux_control =
+	SOC_DAPM_ENUM("Left SPKVOL SRC", rt5631_spkvoll_enum);
 
 /* Right SPK Volume Input */
 static const char *rt5631_spkvolr_sel[] = {"Vmid", "SPKMIXR"};
@@ -846,7 +1147,9 @@ static const SOC_ENUM_SINGLE_DECL(
 
 static const struct snd_kcontrol_new rt5631_spkvolr_mux_control =
 	SOC_DAPM_ENUM("Right SPKVOL SRC", rt5631_spkvolr_enum);
+ #endif
 
+ #ifdef MULTI_ROUTE
 /* SPO Left Channel Input */
 static const char *rt5631_spol_src_sel[] = {
 	"SPOLMIX", "MONOIN_RX", "VDAC", "DACL"};
@@ -868,17 +1171,34 @@ static const SOC_ENUM_SINGLE_DECL(
 
 static const struct snd_kcontrol_new rt5631_spor_mux_control =
 	SOC_DAPM_ENUM("SPOR SRC", rt5631_spor_src_enum);
+ #endif
 
-/* MONO Input */
-static const char *rt5631_mono_src_sel[] = {"MONOMIX", "MONOIN_RX", "VDAC"};
+#endif
+
+#ifdef HAVE_HEADPHONES
+ #ifdef SILLY_SWITCH
+/* Left HP Volume Input */
+static const char *rt5631_hpvoll_sel[] = {"Vmid", "OUTMIXL"};
 
 static const SOC_ENUM_SINGLE_DECL(
-	rt5631_mono_src_enum, RT5631_SPK_MONO_HP_OUT_CTRL,
-	RT5631_MONO_MUX_SEL_SHIFT, rt5631_mono_src_sel);
+	rt5631_hpvoll_enum, RT5631_HP_OUT_VOL,
+	RT5631_L_EN_SHIFT, rt5631_hpvoll_sel);
 
-static const struct snd_kcontrol_new rt5631_mono_mux_control =
-	SOC_DAPM_ENUM("MONO SRC", rt5631_mono_src_enum);
+static const struct snd_kcontrol_new rt5631_hpvoll_mux_control =
+	SOC_DAPM_ENUM("Left HPVOL SRC", rt5631_hpvoll_enum);
 
+/* Right HP Volume Input */
+static const char *rt5631_hpvolr_sel[] = {"Vmid", "OUTMIXR"};
+
+static const SOC_ENUM_SINGLE_DECL(
+	rt5631_hpvolr_enum, RT5631_HP_OUT_VOL,
+	RT5631_R_EN_SHIFT, rt5631_hpvolr_sel);
+
+static const struct snd_kcontrol_new rt5631_hpvolr_mux_control =
+	SOC_DAPM_ENUM("Right HPVOL SRC", rt5631_hpvolr_enum);
+ #endif
+
+ #ifdef DAC_TO_HP_BYPASS
 /* Left HPO Input */
 static const char *rt5631_hpl_src_sel[] = {"Left HPVOL", "Left DAC"};
 
@@ -898,355 +1218,583 @@ static const SOC_ENUM_SINGLE_DECL(
 
 static const struct snd_kcontrol_new rt5631_hpr_mux_control =
 	SOC_DAPM_ENUM("HPR SRC", rt5631_hpr_src_enum);
+ #endif
+#endif
 
 static const struct snd_soc_dapm_widget rt5631_dapm_widgets[] = {
 	/* Vmid */
 	SND_SOC_DAPM_VMID("Vmid"),
+
+#ifdef USING_PLL
 	/* PLL1 */
 	SND_SOC_DAPM_SUPPLY("PLL1", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_PLL1_BIT, 0, NULL, 0),
-	/* Input Side */
-	/* Input Lines */
+			    RT5631_PWR_PLL1_BIT, 0, NULL, 0),
+#endif
+
+#ifdef HAVE_MIC
 	SND_SOC_DAPM_INPUT("MIC1"),
 	SND_SOC_DAPM_INPUT("MIC2"),
-	SND_SOC_DAPM_INPUT("AXIL"),
-	SND_SOC_DAPM_INPUT("AXIR"),
-	SND_SOC_DAPM_INPUT("MONOIN_RXN"),
-	SND_SOC_DAPM_INPUT("MONOIN_RXP"),
-	SND_SOC_DAPM_INPUT("DMIC"),
 
 	/* MICBIAS */
-	SND_SOC_DAPM_MICBIAS("MIC Bias1", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_MICBIAS1_VOL_BIT, 0),
+//	SND_SOC_DAPM_MICBIAS("MIC Bias1", RT5631_PWR_MANAG_ADD2,
+//			RT5631_PWR_MICBIAS1_VOL_BIT, 0),
+
+	SND_SOC_DAPM_SUPPLY("MIC Bias1", RT5631_PWR_MANAG_ADD2,
+			    RT5631_PWR_MICBIAS1_VOL_BIT, 0,
+			    NULL, 0),
 	SND_SOC_DAPM_MICBIAS("MIC Bias2", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_MICBIAS2_VOL_BIT, 0),
+			     RT5631_PWR_MICBIAS2_VOL_BIT, 0),
 
 	/* Boost */
-	SND_SOC_DAPM_PGA("MIC1 Boost", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_MIC1_BOOT_GAIN_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA(BOOST_NAME, RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_MIC1_BOOT_GAIN_BIT, 0, NULL, 0),
 	SND_SOC_DAPM_PGA("MIC2 Boost", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_MIC2_BOOT_GAIN_BIT, 0, NULL, 0),
+			 RT5631_PWR_MIC2_BOOT_GAIN_BIT, 0, NULL, 0),
+#endif
+
+#ifdef HAVE_MONO_IN
+	SND_SOC_DAPM_INPUT("MONOIN_RXN"),
+	SND_SOC_DAPM_INPUT("MONOIN_RXP"),
+
 	SND_SOC_DAPM_PGA("MONOIN_RXP Boost", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_MONO_IN_P_VOL_BIT, 0, NULL, 0),
+			 RT5631_PWR_MONO_IN_P_VOL_BIT, 0, NULL, 0),
 	SND_SOC_DAPM_PGA("MONOIN_RXN Boost", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_MONO_IN_N_VOL_BIT, 0, NULL, 0),
-	SND_SOC_DAPM_PGA("AXIL Boost", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_AXIL_IN_VOL_BIT, 0, NULL, 0),
-	SND_SOC_DAPM_PGA("AXIR Boost", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_AXIR_IN_VOL_BIT, 0, NULL, 0),
+			 RT5631_PWR_MONO_IN_N_VOL_BIT, 0, NULL, 0),
 
 	/* MONO In */
 	SND_SOC_DAPM_MIXER("MONO_IN", SND_SOC_NOPM, 0, 0, NULL, 0),
+#endif
 
+#ifdef HAVE_AXI
+	SND_SOC_DAPM_INPUT("AXIL"),
+	SND_SOC_DAPM_INPUT("AXIR"),
+
+	SND_SOC_DAPM_PGA("AXIL Boost", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_AXIL_IN_VOL_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("AXIR Boost", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_AXIR_IN_VOL_BIT, 0, NULL, 0),
+#endif
+
+#ifdef HAVE_DMIC
+	SND_SOC_DAPM_INPUT("DMIC"),
+#endif
+
+#ifdef MULTI_ROUTE
 	/* REC Mixer */
 	SND_SOC_DAPM_MIXER("RECMIXL Mixer", RT5631_PWR_MANAG_ADD2,
-		RT5631_PWR_RECMIXER_L_BIT, 0,
-		&rt5631_recmixl_mixer_controls[0],
-		ARRAY_SIZE(rt5631_recmixl_mixer_controls)),
+			   RT5631_PWR_RECMIXER_L_BIT, 0,
+			   &rt5631_recmixl_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_recmixl_mixer_controls)),
 	SND_SOC_DAPM_MIXER("RECMIXR Mixer", RT5631_PWR_MANAG_ADD2,
-		RT5631_PWR_RECMIXER_R_BIT, 0,
-		&rt5631_recmixr_mixer_controls[0],
-		ARRAY_SIZE(rt5631_recmixr_mixer_controls)),
+			   RT5631_PWR_RECMIXER_R_BIT, 0,
+			   &rt5631_recmixr_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_recmixr_mixer_controls)),
+#else
+	SND_SOC_DAPM_PGA("RECMIXL Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_RECMIXER_L_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("RECMIXR Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_RECMIXER_R_BIT, 0, NULL, 0),
+#endif
+
 	/* Because of record duplication for L/R channel,
 	 * L/R ADCs need power up at the same time */
 	SND_SOC_DAPM_MIXER("ADC Mixer", SND_SOC_NOPM, 0, 0, NULL, 0),
 
+#ifdef HAVE_DMIC
 	/* DMIC */
 	SND_SOC_DAPM_SUPPLY("DMIC Supply", RT5631_DIG_MIC_CTRL,
-		RT5631_DMIC_ENA_SHIFT, 0,
-		set_dmic_params, SND_SOC_DAPM_PRE_PMU),
+			    RT5631_DMIC_ENA_SHIFT, 0,
+			    set_dmic_params, SND_SOC_DAPM_PRE_PMU),
+#endif
+
+#ifdef USING_ADC_MONO_MODE
 	/* ADC Data Source */
+	/* This is a related to "ADC MONO Mode" which is not shown in the */
+	/* graphical MIC diagram, but which is semi-described in the */
+	/* documentation for register 4A.  The operation is unclear. */
 	SND_SOC_DAPM_SUPPLY("Left ADC Select", RT5631_INT_ST_IRQ_CTRL_2,
-			RT5631_ADC_DATA_SEL_MIC1_SHIFT, 0, NULL, 0),
+			    RT5631_ADC_DATA_SEL_MIC1_SHIFT, 0, NULL, 0),
 	SND_SOC_DAPM_SUPPLY("Right ADC Select", RT5631_INT_ST_IRQ_CTRL_2,
-			RT5631_ADC_DATA_SEL_MIC2_SHIFT, 0, NULL, 0),
+			    RT5631_ADC_DATA_SEL_MIC2_SHIFT, 0, NULL, 0),
+#endif
 
 	/* ADCs */
 	SND_SOC_DAPM_ADC("Left ADC", "HIFI Capture",
-		RT5631_PWR_MANAG_ADD1, RT5631_PWR_ADC_L_CLK_BIT, 0),
+			 RT5631_PWR_MANAG_ADD1, RT5631_PWR_ADC_L_CLK_BIT, 0),
 	SND_SOC_DAPM_ADC("Right ADC", "HIFI Capture",
-		RT5631_PWR_MANAG_ADD1, RT5631_PWR_ADC_R_CLK_BIT, 0),
+			 RT5631_PWR_MANAG_ADD1, RT5631_PWR_ADC_R_CLK_BIT, 0),
 
 	/* DAC and ADC supply power */
 	SND_SOC_DAPM_SUPPLY("I2S", RT5631_PWR_MANAG_ADD1,
-			RT5631_PWR_MAIN_I2S_BIT, 0, NULL, 0),
+			    RT5631_PWR_MAIN_I2S_BIT, 0, NULL, 0),
+
 	SND_SOC_DAPM_SUPPLY("DAC REF", RT5631_PWR_MANAG_ADD1,
-			RT5631_PWR_DAC_REF_BIT, 0, NULL, 0),
+			    RT5631_PWR_DAC_REF_BIT, 0, NULL, 0),
 
 	/* Output Side */
 	/* DACs */
 	SND_SOC_DAPM_DAC("Left DAC", "HIFI Playback",
-		RT5631_PWR_MANAG_ADD1, RT5631_PWR_DAC_L_CLK_BIT, 0),
+			 RT5631_PWR_MANAG_ADD1, RT5631_PWR_DAC_L_CLK_BIT, 0),
 	SND_SOC_DAPM_DAC("Right DAC", "HIFI Playback",
-		RT5631_PWR_MANAG_ADD1, RT5631_PWR_DAC_R_CLK_BIT, 0),
-	SND_SOC_DAPM_DAC("Voice DAC", "Voice DAC Mono Playback",
-				SND_SOC_NOPM, 0, 0),
-	SND_SOC_DAPM_PGA("Voice DAC Boost", SND_SOC_NOPM, 0, 0, NULL, 0),
+			 RT5631_PWR_MANAG_ADD1, RT5631_PWR_DAC_R_CLK_BIT, 0),
+
 	/* DAC supply power */
 	SND_SOC_DAPM_SUPPLY("Left DAC To Mixer", RT5631_PWR_MANAG_ADD1,
-			RT5631_PWR_DAC_L_TO_MIXER_BIT, 0, NULL, 0),
+			    RT5631_PWR_DAC_L_TO_MIXER_BIT, 0, NULL, 0),
 	SND_SOC_DAPM_SUPPLY("Right DAC To Mixer", RT5631_PWR_MANAG_ADD1,
-			RT5631_PWR_DAC_R_TO_MIXER_BIT, 0, NULL, 0),
+			    RT5631_PWR_DAC_R_TO_MIXER_BIT, 0, NULL, 0),
 
-	/* Left SPK Mixer */
-	SND_SOC_DAPM_MIXER("SPKMIXL Mixer", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_SPKMIXER_L_BIT, 0,
-			&rt5631_spkmixl_mixer_controls[0],
-			ARRAY_SIZE(rt5631_spkmixl_mixer_controls)),
-	/* Left Out Mixer */
+#ifdef MULTI_ROUTE
+	/* Out Mixers - feed all outputs */
 	SND_SOC_DAPM_MIXER("OUTMIXL Mixer", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_OUTMIXER_L_BIT, 0,
-			&rt5631_outmixl_mixer_controls[0],
-			ARRAY_SIZE(rt5631_outmixl_mixer_controls)),
-	/* Right Out Mixer */
+			   RT5631_PWR_OUTMIXER_L_BIT, 0,
+			   &rt5631_outmixl_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_outmixl_mixer_controls)),
 	SND_SOC_DAPM_MIXER("OUTMIXR Mixer", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_OUTMIXER_R_BIT, 0,
-			&rt5631_outmixr_mixer_controls[0],
-			ARRAY_SIZE(rt5631_outmixr_mixer_controls)),
-	/* Right SPK Mixer */
-	SND_SOC_DAPM_MIXER("SPKMIXR Mixer", RT5631_PWR_MANAG_ADD2,
-			RT5631_PWR_SPKMIXER_R_BIT, 0,
-			&rt5631_spkmixr_mixer_controls[0],
-			ARRAY_SIZE(rt5631_spkmixr_mixer_controls)),
+			   RT5631_PWR_OUTMIXER_R_BIT, 0,
+			   &rt5631_outmixr_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_outmixr_mixer_controls)),
+#else
+	/* Out Mixers - feed all outputs */
+	SND_SOC_DAPM_PGA("OUTMIXL Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_OUTMIXER_L_BIT, 0,
+			 NULL, 0),
+	SND_SOC_DAPM_PGA("OUTMIXR Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_OUTMIXER_R_BIT, 0,
+			 NULL, 0),
+#endif
 
-	/* Volume Mux */
-	SND_SOC_DAPM_MUX("Left SPKVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_SPK_L_VOL_BIT, 0,
-			&rt5631_spkvoll_mux_control),
+#ifdef USING_VDAC
+	SND_SOC_DAPM_DAC("Voice DAC", "Voice DAC Mono Playback",
+			 SND_SOC_NOPM, 0, 0),
+	SND_SOC_DAPM_PGA("Voice DAC Boost", SND_SOC_NOPM, 0, 0, NULL, 0),
+#endif
+
+#ifdef HAVE_HEADPHONES
+#ifdef SILLY_SWITCH
 	SND_SOC_DAPM_MUX("Left HPVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_HP_L_OUT_VOL_BIT, 0,
-			&rt5631_hpvoll_mux_control),
-	SND_SOC_DAPM_MUX("Left OUTVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_LOUT_VOL_BIT, 0,
-			&rt5631_outvoll_mux_control),
-	SND_SOC_DAPM_MUX("Right OUTVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_ROUT_VOL_BIT, 0,
-			&rt5631_outvolr_mux_control),
+			 RT5631_PWR_HP_L_OUT_VOL_BIT, 0,
+			 &rt5631_hpvoll_mux_control),
 	SND_SOC_DAPM_MUX("Right HPVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_HP_R_OUT_VOL_BIT, 0,
-			&rt5631_hpvolr_mux_control),
-	SND_SOC_DAPM_MUX("Right SPKVOL Mux", RT5631_PWR_MANAG_ADD4,
-			RT5631_PWR_SPK_R_VOL_BIT, 0,
-			&rt5631_spkvolr_mux_control),
+			 RT5631_PWR_HP_R_OUT_VOL_BIT, 0,
+			 &rt5631_hpvolr_mux_control),
+#else
+	SND_SOC_DAPM_PGA("Left HPVOL Mux", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_HP_L_OUT_VOL_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("Right HPVOL Mux", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_HP_R_OUT_VOL_BIT, 0, NULL, 0),
+#endif
 
-	/* DAC To HP */
-	SND_SOC_DAPM_PGA("Left DAC_HP", SND_SOC_NOPM, 0, 0, NULL, 0),
-	SND_SOC_DAPM_PGA("Right DAC_HP", SND_SOC_NOPM, 0, 0, NULL, 0),
+#ifdef DAC_TO_HP_BYPASS
+	/* DAC To HP - I think these are just to force the sequencing */
+	SND_SOC_DAPM_PGA_S("Left DAC_HP", 0, SND_SOC_NOPM, 0, 0, NULL, 0),
+	SND_SOC_DAPM_PGA_S("Right DAC_HP", 0, SND_SOC_NOPM, 0, 0, NULL, 0),
+#endif
 
 	/* HP Depop */
-	SND_SOC_DAPM_PGA_E("HP Depop", SND_SOC_NOPM, 0, 0, NULL, 0,
-		hp_event, SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMU),
+	SND_SOC_DAPM_PGA_S("HP Depop", 1, SND_SOC_NOPM, 0, 0,
+			   hp_event, SND_SOC_DAPM_PRE_PMD | SND_SOC_DAPM_POST_PMU),
 
-	/* AXO1 Mixer */
-	SND_SOC_DAPM_MIXER("AXO1MIX Mixer", RT5631_PWR_MANAG_ADD3,
-			RT5631_PWR_AXO1MIXER_BIT, 0,
-			&rt5631_AXO1MIX_mixer_controls[0],
-			ARRAY_SIZE(rt5631_AXO1MIX_mixer_controls)),
-	/* SPOL Mixer */
-	SND_SOC_DAPM_MIXER("SPOLMIX Mixer", SND_SOC_NOPM, 0, 0,
-			&rt5631_spolmix_mixer_controls[0],
-			ARRAY_SIZE(rt5631_spolmix_mixer_controls)),
-	/* MONO Mixer */
-	SND_SOC_DAPM_MIXER("MONOMIX Mixer", RT5631_PWR_MANAG_ADD3,
-			RT5631_PWR_MONOMIXER_BIT, 0,
-			&rt5631_monomix_mixer_controls[0],
-			ARRAY_SIZE(rt5631_monomix_mixer_controls)),
-	/* SPOR Mixer */
-	SND_SOC_DAPM_MIXER("SPORMIX Mixer", SND_SOC_NOPM, 0, 0,
-			&rt5631_spormix_mixer_controls[0],
-			ARRAY_SIZE(rt5631_spormix_mixer_controls)),
-	/* AXO2 Mixer */
-	SND_SOC_DAPM_MIXER("AXO2MIX Mixer", RT5631_PWR_MANAG_ADD3,
-			RT5631_PWR_AXO2MIXER_BIT, 0,
-			&rt5631_AXO2MIX_mixer_controls[0],
-			ARRAY_SIZE(rt5631_AXO2MIX_mixer_controls)),
-
-	/* Mux */
-	SND_SOC_DAPM_MUX("SPOL Mux", SND_SOC_NOPM, 0, 0,
-			&rt5631_spol_mux_control),
-	SND_SOC_DAPM_MUX("SPOR Mux", SND_SOC_NOPM, 0, 0,
-			&rt5631_spor_mux_control),
-	SND_SOC_DAPM_MUX("MONO Mux", SND_SOC_NOPM, 0, 0,
-			&rt5631_mono_mux_control),
+#ifdef MULTI_ROUTE
+	/* HP Muxes - feed HP amps */
 	SND_SOC_DAPM_MUX("HPL Mux", SND_SOC_NOPM, 0, 0,
-			&rt5631_hpl_mux_control),
+			 &rt5631_hpl_mux_control),
 	SND_SOC_DAPM_MUX("HPR Mux", SND_SOC_NOPM, 0, 0,
-			&rt5631_hpr_mux_control),
+			 &rt5631_hpr_mux_control),
+#endif
+
+	SND_SOC_DAPM_OUTPUT("HPOL"),
+	SND_SOC_DAPM_OUTPUT("HPOR"),
+#endif /* HAVE_HEADPHONES */
+
+#ifdef HAVE_SPEAKERS
+#ifdef MULTI_ROUTE
+	/* SPK Mixers - feed SPK volume and then Class-D amp */
+	SND_SOC_DAPM_MIXER("SPKMIXL Mixer", RT5631_PWR_MANAG_ADD2,
+			   RT5631_PWR_SPKMIXER_L_BIT, 0,
+			   &rt5631_spkmixl_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_spkmixl_mixer_controls)),
+	SND_SOC_DAPM_MIXER("SPKMIXR Mixer", RT5631_PWR_MANAG_ADD2,
+			   RT5631_PWR_SPKMIXER_R_BIT, 0,
+			   &rt5631_spkmixr_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_spkmixr_mixer_controls)),
+#else
+	/* SPK Mixers - feed SPK volume and then Class-D amp */
+	SND_SOC_DAPM_PGA("SPKMIXL Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_SPKMIXER_L_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("SPKMIXR Mixer", RT5631_PWR_MANAG_ADD2,
+			 RT5631_PWR_SPKMIXER_R_BIT, 0, NULL, 0),
+#endif
+
+#ifdef SILLY_SWITCH
+	/* Volume Muxes - really just on/off switches before volume controls */
+	SND_SOC_DAPM_MUX("Left SPKVOL", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_SPK_L_VOL_BIT, 0,
+			 &rt5631_spkvoll_mux_control),
+	SND_SOC_DAPM_MUX("Right SPKVOL", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_SPK_R_VOL_BIT, 0,
+			 &rt5631_spkvolr_mux_control),
+#else
+	SND_SOC_DAPM_PGA("Left SPKVOL", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_SPK_L_VOL_BIT, 0, NULL, 0),
+	SND_SOC_DAPM_PGA("Right SPKVOL", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_SPK_R_VOL_BIT, 0, NULL, 0),
+#endif
+
+#ifdef SPEAKER_CHANNEL_SWAPPING
+	/* SPO Mixers - allow speaker channel swapping */
+	SND_SOC_DAPM_MIXER("SPOLMIX Mixer", SND_SOC_NOPM, 0, 0,
+			   &rt5631_spolmix_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_spolmix_mixer_controls)),
+	SND_SOC_DAPM_MIXER("SPORMIX Mixer", SND_SOC_NOPM, 0, 0,
+			   &rt5631_spormix_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_spormix_mixer_controls)),
+#else
+	/* SPO Mixers - allow speaker channel swapping */
+	SND_SOC_DAPM_PGA("SPOLMIX Mixer", SND_SOC_NOPM, 0, 0,
+			 NULL, 0),
+	SND_SOC_DAPM_PGA("SPORMIX Mixer", SND_SOC_NOPM, 0, 0,
+			 NULL, 0),
+#endif
+
+#ifdef MULTI_ROUTE
+	/* SPO Muxes - feed Class-D Amps */
+	SND_SOC_DAPM_MUX("SPOL Mux", SND_SOC_NOPM, 0, 0,
+			 &rt5631_spol_mux_control),
+	SND_SOC_DAPM_MUX("SPOR Mux", SND_SOC_NOPM, 0, 0,
+			 &rt5631_spor_mux_control),
+#else
+	SND_SOC_DAPM_PGA("SPOL Mux", SND_SOC_NOPM, 0, 0,
+			 NULL, 0),
+	SND_SOC_DAPM_PGA("SPOR Mux", SND_SOC_NOPM, 0, 0,
+			 NULL, 0),
+#endif
+
+	SND_SOC_DAPM_SUPPLY("Class D", RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_CLASS_D_BIT, 0, NULL, 0),
+
+	SND_SOC_DAPM_OUTPUT("SPOL"),
+	SND_SOC_DAPM_OUTPUT("SPOR"),
+#endif
+
+#if defined(HAVE_AXO) || defined (HAVE_MONO_OUT)
+	SND_SOC_DAPM_MUX("Left OUTVOL Mux", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_LOUT_VOL_BIT, 0,
+			 &rt5631_outvoll_mux_control),
+	SND_SOC_DAPM_MUX("Right OUTVOL Mux", RT5631_PWR_MANAG_ADD4,
+			 RT5631_PWR_ROUT_VOL_BIT, 0,
+			 &rt5631_outvolr_mux_control),
+#endif
+
+#ifdef HAVE_AXO
+	/* AXO and MONO Mixers - feed balanced drivers */
+	SND_SOC_DAPM_MIXER("AXO1MIX Mixer", RT5631_PWR_MANAG_ADD3,
+			   RT5631_PWR_AXO1MIXER_BIT, 0,
+			   &rt5631_AXO1MIX_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_AXO1MIX_mixer_controls)),
+	SND_SOC_DAPM_MIXER("AXO2MIX Mixer", RT5631_PWR_MANAG_ADD3,
+			   RT5631_PWR_AXO2MIXER_BIT, 0,
+			   &rt5631_AXO2MIX_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_AXO2MIX_mixer_controls)),
+
+	SND_SOC_DAPM_OUTPUT("AUXO1"),
+	SND_SOC_DAPM_OUTPUT("AUXO2"),
+#endif
+
+#ifdef HAVE_MONO_OUT
+	SND_SOC_DAPM_MIXER("MONOMIX Mixer", RT5631_PWR_MANAG_ADD3,
+			   RT5631_PWR_MONOMIXER_BIT, 0,
+			   &rt5631_monomix_mixer_controls[0],
+			   ARRAY_SIZE(rt5631_monomix_mixer_controls)),
+
+	/* MONO Mux - selects HP vol or DAC bypass - feeds MONO balanced driver  */
+	SND_SOC_DAPM_MUX("MONO Mux", SND_SOC_NOPM, 0, 0,
+			 &rt5631_mono_mux_control),
 
 	/* AMP supply */
 	SND_SOC_DAPM_SUPPLY("MONO Depop", RT5631_PWR_MANAG_ADD3,
-			RT5631_PWR_MONO_DEPOP_DIS_BIT, 0, NULL, 0),
-	SND_SOC_DAPM_SUPPLY("Class D", RT5631_PWR_MANAG_ADD1,
-			RT5631_PWR_CLASS_D_BIT, 0, NULL, 0),
+			    RT5631_PWR_MONO_DEPOP_DIS_BIT, 0, NULL, 0),
 
-	/* Output Lines */
-	SND_SOC_DAPM_OUTPUT("AUXO1"),
-	SND_SOC_DAPM_OUTPUT("AUXO2"),
-	SND_SOC_DAPM_OUTPUT("SPOL"),
-	SND_SOC_DAPM_OUTPUT("SPOR"),
-	SND_SOC_DAPM_OUTPUT("HPOL"),
-	SND_SOC_DAPM_OUTPUT("HPOR"),
 	SND_SOC_DAPM_OUTPUT("MONO"),
+#endif
 };
-
 static const struct snd_soc_dapm_route rt5631_dapm_routes[] = {
-	{"MIC1 Boost", NULL, "MIC1"},
+#ifdef HAVE_DC_MODE
+	{BOOST_NAME, NULL, "MIC Bias1", check_bias_on},
+	{"MIC2 Boost", NULL, "MIC Bias2", check_bias_on},
+#else
+	{BOOST_NAME, NULL, "MIC Bias1"},
+	{"MIC2 Boost", NULL, "MIC Bias2"},
+#endif
+
+	{BOOST_NAME, NULL, "MIC1"},
 	{"MIC2 Boost", NULL, "MIC2"},
-	{"MONOIN_RXP Boost", NULL, "MONOIN_RXP"},
-	{"MONOIN_RXN Boost", NULL, "MONOIN_RXN"},
+
+#ifdef HAVE_AXI
 	{"AXIL Boost", NULL, "AXIL"},
 	{"AXIR Boost", NULL, "AXIR"},
+#endif
+
+#ifdef HAVE_MONO_IN
+	{"MONOIN_RXP Boost", NULL, "MONOIN_RXP"},
+	{"MONOIN_RXN Boost", NULL, "MONOIN_RXN"},
 
 	{"MONO_IN", NULL, "MONOIN_RXP Boost"},
 	{"MONO_IN", NULL, "MONOIN_RXN Boost"},
+#endif
+
+#ifdef MULTI_ROUTE
+	{"RECMIXL Mixer", "MIC1_BST1 Capture Switch", "MIC1 Boost"},
+	{"RECMIXR Mixer", "MIC2_BST2 Capture Switch", "MIC2 Boost"},
 
 	{"RECMIXL Mixer", "OUTMIXL Capture Switch", "OUTMIXL Mixer"},
-	{"RECMIXL Mixer", "MIC1_BST1 Capture Switch", "MIC1 Boost"},
-	{"RECMIXL Mixer", "AXILVOL Capture Switch", "AXIL Boost"},
-	{"RECMIXL Mixer", "MONOIN_RX Capture Switch", "MONO_IN"},
-
 	{"RECMIXR Mixer", "OUTMIXR Capture Switch", "OUTMIXR Mixer"},
-	{"RECMIXR Mixer", "MIC2_BST2 Capture Switch", "MIC2 Boost"},
-	{"RECMIXR Mixer", "AXIRVOL Capture Switch", "AXIR Boost"},
-	{"RECMIXR Mixer", "MONOIN_RX Capture Switch", "MONO_IN"},
 
+	{"RECMIXL Mixer", "AXILVOL Capture Switch", "AXIL Boost"},
+	{"RECMIXR Mixer", "AXIRVOL Capture Switch", "AXIR Boost"},
+
+	{"RECMIXL Mixer", "MONOIN_RX Capture Switch", "MONO_IN"},
+	{"RECMIXR Mixer", "MONOIN_RX Capture Switch", "MONO_IN"},
+#else
+	{"RECMIXL Mixer", NULL, BOOST_NAME},
+	{"RECMIXR Mixer", NULL, "MIC2 Boost"},
+#endif
+
+	/* ADC Mixer is a trick to force simultaneous power-up of the two ADCs*/
 	{"ADC Mixer", NULL, "RECMIXL Mixer"},
 	{"ADC Mixer", NULL, "RECMIXR Mixer"},
 
 	{"Left ADC", NULL, "ADC Mixer"},
+	{"Right ADC", NULL, "ADC Mixer"},
 
+#ifdef USING_ADC_MONO_MODE
 	{"Left ADC", NULL, "Left ADC Select", check_adcl_select},
-
-
-	{"Left ADC", NULL, "PLL1", check_sysclk1_source},
+	{"Right ADC", NULL, "Right ADC Select", check_adcr_select},
+#endif
 
 	{"Left ADC", NULL, "I2S"},
-	{"Left ADC", NULL, "DAC REF"},
-
-	{"Right ADC", NULL, "ADC Mixer"},
-	{"Right ADC", NULL, "Right ADC Select", check_adcr_select},
-	{"Right ADC", NULL, "PLL1", check_sysclk1_source},
-
 	{"Right ADC", NULL, "I2S"},
+
+	{"Left ADC", NULL, "DAC REF"},
 	{"Right ADC", NULL, "DAC REF"},
 
+#ifdef HAVE_DMIC
 	{"DMIC", NULL, "DMIC Supply", check_dmic_used},
+
 	{"Left ADC", NULL, "DMIC"},
 	{"Right ADC", NULL, "DMIC"},
+#endif
+
+#ifdef USING_PLL
+	{"Left ADC", NULL, "PLL1", check_sysclk1_source},
+	{"Right ADC", NULL, "PLL1", check_sysclk1_source},
 
 	{"Left DAC", NULL, "PLL1", check_sysclk1_source},
-	{"Left DAC", NULL, "I2S"},
-	{"Left DAC", NULL, "DAC REF"},
-
 	{"Right DAC", NULL, "PLL1", check_sysclk1_source},
+#endif
+
+	{"Left DAC", NULL, "I2S"},
 	{"Right DAC", NULL, "I2S"},
+
+	{"Left DAC", NULL, "DAC REF"},
 	{"Right DAC", NULL, "DAC REF"},
+
+#ifdef USING_VDAC
 	{"Voice DAC Boost", NULL, "Voice DAC"},
+#endif
+
+#ifdef MULTI_ROUTE
+	{"OUTMIXL Mixer", NULL, "Left DAC To Mixer", check_dacl_to_outmixl},
+	{"OUTMIXR Mixer", NULL, "Right DAC To Mixer", check_dacr_to_outmixr},
+
+	{"OUTMIXL Mixer", "DACL Playback Switch", "Left DAC"},
+	{"OUTMIXR Mixer", "DACR Playback Switch", "Right DAC"},
+
+	{"OUTMIXL Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
+	{"OUTMIXR Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
+
+	{"OUTMIXL Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
+	{"OUTMIXR Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
+
+ #ifdef HAVE_MIC
+	{"OUTMIXL Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
+	{"OUTMIXR Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
+
+	{"OUTMIXL Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
+	{"OUTMIXR Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
+ #endif
+
+ #ifdef HAVE_MONO_IN
+	{"OUTMIXL Mixer", "MONOIN_RXP Playback Switch", "MONOIN_RXP Boost"},
+	{"OUTMIXR Mixer", "MONOIN_RXN Playback Switch", "MONOIN_RXN Boost"},
+ #endif
+
+ #ifdef HAVE_AXI
+	{"OUTMIXL Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
+	{"OUTMIXR Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
+
+	{"OUTMIXL Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
+	{"OUTMIXR Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
+ #endif
+
+ #ifdef USING_VDAC
+	{"OUTMIXL Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+	{"OUTMIXR Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+ #endif
+#else
+	{"OUTMIXL Mixer", NULL, "Left DAC"},
+	{"OUTMIXR Mixer", NULL, "Right DAC"},
+
+	{"OUTMIXL Mixer", NULL, "Left DAC To Mixer"},
+	{"OUTMIXR Mixer", NULL, "Right DAC To Mixer"},
+#endif
+
+#ifdef HAVE_SPEAKERS
+ #ifdef MULTI_ROUTE
+	{"SPKMIXL Mixer", "OUTMIXL Playback Switch", "OUTMIXL Mixer"},
+	{"SPKMIXR Mixer", "OUTMIXR Playback Switch", "OUTMIXR Mixer"},
+
+	{"SPKMIXL Mixer", "DACL Playback Switch", "Left DAC"},
+	{"SPKMIXR Mixer", "DACR Playback Switch", "Right DAC"},
 
 	{"SPKMIXL Mixer", NULL, "Left DAC To Mixer", check_dacl_to_spkmixl},
-	{"SPKMIXL Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
-	{"SPKMIXL Mixer", "MIC1_P Playback Switch", "MIC1"},
-	{"SPKMIXL Mixer", "DACL Playback Switch", "Left DAC"},
-	{"SPKMIXL Mixer", "OUTMIXL Playback Switch", "OUTMIXL Mixer"},
-
 	{"SPKMIXR Mixer", NULL, "Right DAC To Mixer", check_dacr_to_spkmixr},
-	{"SPKMIXR Mixer", "OUTMIXR Playback Switch", "OUTMIXR Mixer"},
-	{"SPKMIXR Mixer", "DACR Playback Switch", "Right DAC"},
-	{"SPKMIXR Mixer", "MIC2_P Playback Switch", "MIC2"},
+
+	{"SPKMIXL Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
 	{"SPKMIXR Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
 
-	{"OUTMIXL Mixer", NULL, "Left DAC To Mixer", check_dacl_to_outmixl},
-	{"OUTMIXL Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
-	{"OUTMIXL Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
-	{"OUTMIXL Mixer", "DACL Playback Switch", "Left DAC"},
-	{"OUTMIXL Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
-	{"OUTMIXL Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
-	{"OUTMIXL Mixer", "MONOIN_RXP Playback Switch", "MONOIN_RXP Boost"},
-	{"OUTMIXL Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
-	{"OUTMIXL Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
-	{"OUTMIXL Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+  #ifdef HAVE_MIC
+	{"SPKMIXL Mixer", "MIC1_P Playback Switch", "MIC1"},
+	{"SPKMIXR Mixer", "MIC2_P Playback Switch", "MIC2"},
+  #endif
+ #else
+	{"SPKMIXL Mixer", NULL, "OUTMIXL Mixer"},
+	{"SPKMIXR Mixer", NULL, "OUTMIXR Mixer"},
+ #endif
 
-	{"OUTMIXR Mixer", NULL, "Right DAC To Mixer", check_dacr_to_outmixr},
-	{"OUTMIXR Mixer", "RECMIXL Playback Switch", "RECMIXL Mixer"},
-	{"OUTMIXR Mixer", "RECMIXR Playback Switch", "RECMIXR Mixer"},
-	{"OUTMIXR Mixer", "DACR Playback Switch", "Right DAC"},
-	{"OUTMIXR Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
-	{"OUTMIXR Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
-	{"OUTMIXR Mixer", "MONOIN_RXN Playback Switch", "MONOIN_RXN Boost"},
-	{"OUTMIXR Mixer", "AXILVOL Playback Switch", "AXIL Boost"},
-	{"OUTMIXR Mixer", "AXIRVOL Playback Switch", "AXIR Boost"},
-	{"OUTMIXR Mixer", "VDAC Playback Switch", "Voice DAC Boost"},
+ #ifdef SILLY_SWITCH
+	{"Left SPKVOL",  "SPKMIXL", "SPKMIXL Mixer"},
+	{"Right SPKVOL",  "SPKMIXR", "SPKMIXR Mixer"},
+	{"Left SPKVOL",  "Vmid", "Vmid"},
+	{"Right SPKVOL",  "Vmid", "Vmid"},
+ #else
+	{"Left SPKVOL",  NULL, "SPKMIXL Mixer"},
+	{"Right SPKVOL",  NULL, "SPKMIXR Mixer"},
+ #endif
 
-	{"Left SPKVOL Mux",  "SPKMIXL", "SPKMIXL Mixer"},
-	{"Left SPKVOL Mux",  "Vmid", "Vmid"},
-	{"Left HPVOL Mux",  "OUTMIXL", "OUTMIXL Mixer"},
-	{"Left HPVOL Mux",  "Vmid", "Vmid"},
-	{"Left OUTVOL Mux",  "OUTMIXL", "OUTMIXL Mixer"},
-	{"Left OUTVOL Mux",  "Vmid", "Vmid"},
-	{"Right OUTVOL Mux",  "OUTMIXR", "OUTMIXR Mixer"},
-	{"Right OUTVOL Mux",  "Vmid", "Vmid"},
-	{"Right HPVOL Mux",  "OUTMIXR", "OUTMIXR Mixer"},
-	{"Right HPVOL Mux",  "Vmid", "Vmid"},
-	{"Right SPKVOL Mux",  "SPKMIXR", "SPKMIXR Mixer"},
-	{"Right SPKVOL Mux",  "Vmid", "Vmid"},
+ #ifdef SPEAKER_CHANNEL_SWAPPING
+	{"SPOLMIX Mixer", "SPKVOLL Playback Switch", "Left SPKVOL"},
+	{"SPORMIX Mixer", "SPKVOLR Playback Switch", "Right SPKVOL"},
 
-	{"AXO1MIX Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
-	{"AXO1MIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
-	{"AXO1MIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
-	{"AXO1MIX Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
+	{"SPOLMIX Mixer", "SPKVOLR Playback Switch", "Right SPKVOL"},
+	{"SPORMIX Mixer", "SPKVOLL Playback Switch", "Left SPKVOL"},
+ #else
+	{"SPOLMIX Mixer", NULL, "Left SPKVOL"},
+	{"SPORMIX Mixer", NULL, "Right SPKVOL"},
+ #endif
 
-	{"AXO2MIX Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
-	{"AXO2MIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
-	{"AXO2MIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
-	{"AXO2MIX Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
-
-	{"SPOLMIX Mixer", "SPKVOLL Playback Switch", "Left SPKVOL Mux"},
-	{"SPOLMIX Mixer", "SPKVOLR Playback Switch", "Right SPKVOL Mux"},
-
-	{"SPORMIX Mixer", "SPKVOLL Playback Switch", "Left SPKVOL Mux"},
-	{"SPORMIX Mixer", "SPKVOLR Playback Switch", "Right SPKVOL Mux"},
-
-	{"MONOMIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
-	{"MONOMIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
-
+ #ifdef MULTI_ROUTE
 	{"SPOL Mux", "SPOLMIX", "SPOLMIX Mixer"},
-	{"SPOL Mux", "MONOIN_RX", "MONO_IN"},
-	{"SPOL Mux", "VDAC", "Voice DAC Boost"},
-	{"SPOL Mux", "DACL", "Left DAC"},
-
 	{"SPOR Mux", "SPORMIX", "SPORMIX Mixer"},
-	{"SPOR Mux", "MONOIN_RX", "MONO_IN"},
-	{"SPOR Mux", "VDAC", "Voice DAC Boost"},
+
+	{"SPOL Mux", "DACL", "Left DAC"},
 	{"SPOR Mux", "DACR", "Right DAC"},
 
-	{"MONO Mux", "MONOMIX", "MONOMIX Mixer"},
-	{"MONO Mux", "MONOIN_RX", "MONO_IN"},
-	{"MONO Mux", "VDAC", "Voice DAC Boost"},
+	{"SPOL Mux", "MONOIN_RX", "MONO_IN"},
+	{"SPOR Mux", "MONOIN_RX", "MONO_IN"},
 
+	{"SPOL Mux", "VDAC", "Voice DAC Boost"},
+	{"SPOR Mux", "VDAC", "Voice DAC Boost"},
+
+	{"SPOL", NULL, "SPOL Mux"},
+	{"SPOR", NULL, "SPOR Mux"},
+ #else
+	{"SPOL", NULL, "SPOLMIX Mixer"},
+	{"SPOR", NULL, "SPORMIX Mixer"},
+ #endif
+
+	{"SPOL", NULL, "Class D"},
+	{"SPOR", NULL, "Class D"},
+#endif /* HAVE_SPEAKERS */
+
+#ifdef HAVE_HEADPHONES
+ #ifdef SILLY_SWITCH
+	{"Left HPVOL Mux",  "OUTMIXL", "OUTMIXL Mixer"},
+	{"Right HPVOL Mux",  "OUTMIXR", "OUTMIXR Mixer"},
+	{"Left HPVOL Mux",  "Vmid", "Vmid"},
+	{"Right HPVOL Mux",  "Vmid", "Vmid"},
+ #else
+	{"Left HPVOL Mux",  NULL, "OUTMIXL Mixer"},
+	{"Right HPVOL Mux",  NULL, "OUTMIXR Mixer"},
+ #endif
+
+ #ifdef DAC_TO_HP_BYPASS
 	{"Right DAC_HP", NULL, "Right DAC"},
 	{"Left DAC_HP", NULL, "Left DAC"},
 
 	{"HPL Mux", "Left HPVOL", "Left HPVOL Mux"},
-	{"HPL Mux", "Left DAC", "Left DAC_HP"},
 	{"HPR Mux", "Right HPVOL", "Right HPVOL Mux"},
+
+	{"HPL Mux", "Left DAC", "Left DAC_HP"},
 	{"HPR Mux", "Right DAC", "Right DAC_HP"},
 
 	{"HP Depop", NULL, "HPL Mux"},
 	{"HP Depop", NULL, "HPR Mux"},
-
-	{"AUXO1", NULL, "AXO1MIX Mixer"},
-	{"AUXO2", NULL, "AXO2MIX Mixer"},
-
-	{"SPOL", NULL, "Class D"},
-	{"SPOL", NULL, "SPOL Mux"},
-	{"SPOR", NULL, "Class D"},
-	{"SPOR", NULL, "SPOR Mux"},
+ #else
+	{"HP Depop", NULL, "Left HPVOL Mux"},
+	{"HP Depop", NULL, "Right HPVOL Mux"},
+ #endif
 
 	{"HPOL", NULL, "HP Depop"},
 	{"HPOR", NULL, "HP Depop"},
+#endif /* HAVE_HEADPHONES */
+
+#if defined (HAVE_AXO) || defined (HAVE_MONO_OUT)
+	/* OUTVOL feeds both AXO and MONO line outputs */
+	{"Left OUTVOL Mux",  "OUTMIXL", "OUTMIXL Mixer"},
+	{"Right OUTVOL Mux",  "OUTMIXR", "OUTMIXR Mixer"},
+ #ifdef SILLY_SWITCH
+	{"Left OUTVOL Mux",  "Vmid", "Vmid"},
+	{"Right OUTVOL Mux",  "Vmid", "Vmid"},
+ #endif
+#endif
+
+#ifdef HAVE_AXO
+ #ifdef HAVE_MIC
+	{"AXO1MIX Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
+	{"AXO2MIX Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
+	/* LR cross */
+	{"AXO1MIX Mixer", "MIC2_BST2 Playback Switch", "MIC2 Boost"},
+	/* LR cross */
+	{"AXO2MIX Mixer", "MIC1_BST1 Playback Switch", "MIC1 Boost"},
+ #endif
+
+	{"AXO1MIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
+	{"AXO2MIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
+	/* LR cross */
+	{"AXO1MIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
+	/* LR cross */
+	{"AXO2MIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
+
+	{"AUXO1", NULL, "AXO1MIX Mixer"},
+	{"AUXO2", NULL, "AXO2MIX Mixer"},
+#endif
+
+#ifdef HAVE_MONO_OUT
+	{"MONOMIX Mixer", "OUTVOLL Playback Switch", "Left OUTVOL Mux"},
+	{"MONOMIX Mixer", "OUTVOLR Playback Switch", "Right OUTVOL Mux"},
+
+	{"MONO Mux", "MONOMIX", "MONOMIX Mixer"},
+ #ifdef HAVE_MONO_IN
+	{"MONO Mux", "MONOIN_RX", "MONO_IN"},
+ #endif
+ #ifdef USING_VDAC
+	{"MONO Mux", "VDAC", "Voice DAC Boost"},
+ #endif
 
 	{"MONO", NULL, "MONO Depop"},
 	{"MONO", NULL, "MONO Mux"},
+#endif
 };
 
 struct coeff_clk_div {
@@ -1379,6 +1927,7 @@ struct coeff_clk_div coeff_div[] = {
 	{22579200,  22050 * 32,  22050,  0x5000},
 	{22579200,  22050 * 64,  22050,  0x4000},
 };
+
 static int get_coeff(int mclk, int rate, int timesofbclk)
 {
 	int i;
@@ -1434,19 +1983,17 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 	return 0;
 }
 
+/* Used by olpc-xo-1.75.c */
 int alc5631_spkr_mute(struct snd_soc_codec *codec, int mute)
 {
-	if (mute) {
-		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE,
-				RT5631_L_MUTE | RT5631_R_MUTE);
-	} else {
-		snd_soc_update_bits(codec, RT5631_SPK_OUT_VOL,
-				RT5631_L_MUTE | RT5631_R_MUTE,
-				0);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	if (rt5631->hp != mute) {
+		rt5631->hp = mute;
+		update_volumes(codec, rt5631);
+		msleep(100);
 	}
 
-	msleep(100);
 	return 0;
 }
 
@@ -1572,22 +2119,34 @@ struct rt5631_init_reg {
 };
 
 static struct rt5631_init_reg init_list[] = {
-	{RT5631_SPK_OUT_VOL		, 0x5858},
-	{RT5631_HP_OUT_VOL		, 0xc0c0},
-	{RT5631_MONO_AXO_1_2_VOL	, 0xa080},
-	{RT5631_STEREO_DAC_VOL_2	, 0x0000},
-	{RT5631_AUX_IN_VOL		, 0x0000},
-	{RT5631_ADC_REC_MIXER		, 0xb0b0},
-	{RT5631_MIC_CTRL_2		, 0x7700},
-	{RT5631_OUTMIXER_L_CTRL		, 0xdfC0},
-	{RT5631_OUTMIXER_R_CTRL		, 0xdfC0},
-	{RT5631_SPK_MIXER_CTRL		, 0xd8d8},
-	{RT5631_MONO_INPUT_VOL		, 0x8404},
-	{RT5631_SPK_MONO_OUT_CTRL	, 0x6c00},
-	{RT5631_GEN_PUR_CTRL_REG	, 0x4e00},
-	{RT5631_SPK_MONO_HP_OUT_CTRL	, 0x0000},
-	{RT5631_INT_ST_IRQ_CTRL_2	, 0x4f18},
-	{RT5631_MIC_CTRL_1	        , 0x0000},
+#ifndef MULTI_ROUTE
+/* Forcing these settings establishes a fixed route through the mixer */
+/* We want that in the case where the widget set is abbreviated. */
+	{RT5631_SPK_OUT_VOL,          0x4040}, // R02 SPKMIX{L,R} -> SPKVOL{L,R}
+	{RT5631_HP_OUT_VOL,           0x4040}, // R04 OUTMIX{L,R} -> HPVOL{L,R}
+	{RT5631_MIC_CTRL_1,           0x0000}, // R0E Single-ended MIC{1,2}
+	{RT5631_STEREO_DAC_VOL_2,     0x0000}, // R10 PCM gain to -0.375 dB
+	{RT5631_ADC_REC_MIXER,        0xb0b0}, // R14 MIC{1,2} -> RECMIX{L,R}
+#ifndef SELECTABLE_ADC_VOLUME
+	{RT5631_ADC_CTRL_1,           0x0000}, // R12 Unmute {Left,Right} ADC
+	{RT5631_ADC_CTRL_2,           0x0000}, // R16 ADC {Left,Right} Digital 
+					       //  Volume 0dB
+#endif
+	{RT5631_OUTMIXER_L_CTRL,      0xdfc0}, // R1A DACL -> OUTMIXL
+	{RT5631_OUTMIXER_R_CTRL,      0xdfc0}, // R1C DACR -> OUTMIXR
+	{RT5631_MIC_CTRL_2,           0x5588}, // R22 +40dB MIC{1,2} Boost,
+					       //  Low MICBIAS{1,2}
+	{RT5631_SPK_MIXER_CTRL,       0xe8e8}, // R28 OUTMIX{L,R} -> SPKMIX{L,R}
+	{RT5631_SPK_MONO_OUT_CTRL,    0x6c00}, // R2A SPK{L,R}VOL -> SPO{L,R}MIX
+	{RT5631_SPK_MONO_HP_OUT_CTRL,      0}, // R2C SPO{L,R}MIX -> {L,R} Speakers
+	//     HPOVOL{L,R} -> HPO_{L,R} 
+	{RT5631_GEN_PUR_CTRL_REG,     0x4e00}, // R40 3.86dB Speaker Gain Ratio,
+					       //  use hipass filters
+#ifdef FORCE_MONO_MIC
+	{RT5631_INT_ST_IRQ_CTRL_2,    0x4f10}, // R4a Use left channel for both
+					       //  ADC L and ADC R
+#endif
+#endif
 };
 
 #define RT5631_INIT_REG_LEN ARRAY_SIZE(init_list)
@@ -1604,7 +2163,6 @@ static int rt5631_reg_init(struct snd_soc_codec *codec)
 
 static int rt5631_probe(struct snd_soc_codec *codec)
 {
-	struct snd_soc_dapm_context *dapm = &codec->dapm;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 	unsigned int val;
 	int ret;
@@ -1618,6 +2176,7 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 		return ret;
 	}
 
+	rt5631_reset(codec);
 
 	val = rt5631_read_index(codec, RT5631_ADDA_MIXER_INTL_REG3);
 	if (val & 0x0002)
@@ -1625,7 +2184,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	else
 		rt5631->codec_version = 0;
 
-	rt5631_reset(codec);
 	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS,
 		RT5631_PWR_VREF | RT5631_PWR_MAIN_BIAS);
@@ -1636,11 +2194,13 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	snd_soc_write(codec, RT5631_INT_ST_IRQ_CTRL_2, 0x0f18);
 	/* power off ClassD auto Recovery */
 	if (rt5631->codec_version)
-		snd_soc_update_bits(codec, RT5631_INT_ST_IRQ_CTRL_2,
-					0x2000, 0x2000);
+		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
+				    RT5631_PWR_CLASS_D, RT5631_PWR_CLASS_D);
 	else
-		snd_soc_update_bits(codec, RT5631_INT_ST_IRQ_CTRL_2,
-					0x2000, 0);
+		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
+				    RT5631_PWR_CLASS_D, 0);
+	// rt5631->saved_mic_ctrl2 = snd_soc_read(codec, RT5631_MIC_CTRL_2);
+
 	/* DMIC */
 	if (rt5631->dmic_used_flag) {
 		snd_soc_update_bits(codec, RT5631_GPIO_CTRL,
@@ -1654,20 +2214,30 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 			RT5631_DMIC_L_CH_LATCH_FALLING |
 			RT5631_DMIC_R_CH_LATCH_RISING);
 	}
+
+	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
+	// codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
+
+	// snd_soc_add_codec_controls(codec, rt5631_vol_snd_controls,
+        //                ARRAY_SIZE(rt5631_vol_snd_controls));
+
 	rt5631_reg_init(codec);
 
+	/* Class-D Over-Current Threshold */
+	/* Setting this too low causes failures in manufacturing test */
+	/* The register value is 0xf700 | (mA/50).  (mA/50) is 6 bits. */
+	/* Version 0.93 of the ALC5631Q datasheet says to use 0xf73c: */
+	/* 0x3c (decimal 60) * 50 mA = 3000 mA = 3A current limit */
+	/* The default value is 0xf728 for 2A, but apparently that */
+	/* is too tight when process variations are considered. */
 	rt5631_write_index(codec, 0x48, 0xf73c);
 
-	codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
-	rt5631->codec = codec;
+	snd_soc_write(codec, RT5631_STEREO_DAC_VOL_2, 0x0101);
 
-	snd_soc_add_controls(codec, rt5631_snd_controls,
-			ARRAY_SIZE(rt5631_snd_controls));
-	snd_soc_dapm_new_controls(dapm, rt5631_dapm_widgets,
-			ARRAY_SIZE(rt5631_dapm_widgets));
- 	snd_soc_dapm_add_routes(dapm, rt5631_dapm_routes,
-			ARRAY_SIZE(rt5631_dapm_routes));
-
+	/* Enable pseudo-stereo to duplicate mono sounds in both channels */
+	snd_soc_update_bits(codec, RT5631_PSEUDO_SPATL_CTRL,
+			    RT5631_PSEUDO_STEREO_EN,
+			    RT5631_PSEUDO_STEREO_EN);
 	return 0;
 }
 
@@ -1700,7 +2270,15 @@ static int rt5631_resume(struct snd_soc_codec *codec)
 #define rt5631_resume NULL
 #endif
 
-#define RT5631_STEREO_RATES SNDRV_PCM_RATE_8000_96000
+/* FIXME: capture at non-48k rates is unreliable (#12289).
+ * Also, as we require symmetric rates (for simultaneous capture/playback
+ * streams) but do want to support such simultaneous streams, we must be
+ * careful to offer exactly the same rates for both capture and playback.
+ * This avoids situations like #12498 where an active playback stream
+ * with a rate unsupported for capture prevents the mere creation of a
+ * capture stream due to the system being unable to meet symmetry requirements.
+ */
+#define RT5631_STEREO_RATES SNDRV_PCM_RATE_48000
 #define RT5631_FORMAT	(SNDRV_PCM_FMTBIT_S16_LE | \
 			SNDRV_PCM_FMTBIT_S20_3LE | \
 			SNDRV_PCM_FMTBIT_S24_LE | \
@@ -1741,25 +2319,20 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 		.id = 1,
 		.playback = {
 			.stream_name = "HIFI Playback",
-			.channels_min = 2,
+			.channels_min = 1,
 			.channels_max = 2,
-			.rate_min	= 8000,
-			.rate_max	= 48000,
-			.rates		= SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_11025 |
-			SNDRV_PCM_RATE_16000 | SNDRV_PCM_RATE_22050| SNDRV_PCM_RATE_32000 |
-			SNDRV_PCM_RATE_48000,
+			.rates = RT5631_STEREO_RATES,
 			.formats = RT5631_FORMAT,
 		},
 		.capture = {
 			.stream_name = "HIFI Capture",
 			.channels_min = 1,
 			.channels_max = 2,
-			.rate_min	= 44100,
-			.rate_max	= 48000,
-			.rates		= SNDRV_PCM_RATE_44100|SNDRV_PCM_RATE_48000,
+			.rates = RT5631_STEREO_RATES,
 			.formats = RT5631_FORMAT,
 		},
 		.ops = &rt5631_ops,
+		.symmetric_rates = 1,
 	},
 };
 
@@ -1775,12 +2348,12 @@ static struct snd_soc_codec_driver soc_codec_dev_rt5631 = {
 	.volatile_register = rt5631_volatile_register,
 	.readable_register = rt5631_readable_register,
 	.reg_cache_step = 1,
-	/*.controls = rt5631_snd_controls,
+	.controls = rt5631_snd_controls,
 	.num_controls = ARRAY_SIZE(rt5631_snd_controls),
 	.dapm_widgets = rt5631_dapm_widgets,
 	.num_dapm_widgets = ARRAY_SIZE(rt5631_dapm_widgets),
 	.dapm_routes = rt5631_dapm_routes,
-	.num_dapm_routes = ARRAY_SIZE(rt5631_dapm_routes),*/
+	.num_dapm_routes = ARRAY_SIZE(rt5631_dapm_routes),
 };
 
 static const struct i2c_device_id rt5631_i2c_id[] = {

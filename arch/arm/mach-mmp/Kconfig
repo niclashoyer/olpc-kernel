@@ -81,7 +81,6 @@ config MACH_OLPC_XO_1_75
 	bool "OLPC XO-1.75"
 	select CPU_MMP2
 	select MMP2_GPU
-	select MMP2_AUDIO_SINGLE_DEV
 	help
 	  Say 'Y' here if you want to support the OLPC XO-1.75.
 
@@ -91,15 +90,9 @@ config MACH_OLPC_XO_3
 	select CPU_MMP2
 	select MMP2_GPU
 	select ARCH_HAS_HOLES_MEMORYMODEL
-	select MMP2_AUDIO_SINGLE_DEV
 	help
 	  Say 'Y' here if you want to support the OLPC XO-3.
 endmenu
-
-config MMP2_AUDIO_SINGLE_DEV
-	bool
-	help
-	  Only use a single audio device on the MMP2 processor
 
 config CPU_PXA168
 	bool

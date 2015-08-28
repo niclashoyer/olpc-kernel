@@ -130,6 +130,9 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	if (clk_id != MMP2_I2S_SYSCLK || dir != SND_SOC_CLOCK_OUT)
 		return -EINVAL;
 
+	if (dai->active > 1)
+		return 0;
+
 	/*
 	 * jc: This code sets bit 28, which is documented as reserved.
 	 * Changing the code to 0xc0000000 doesn't appear to change
@@ -187,6 +190,9 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	u32 ctrl;
 	u32 sp_ctrl;
 	u32 val;
+
+	if (dai->active > 1)
+		return 0;
 
 	ctrl = 0x00000000;
 	sp_ctrl = SPC_PLEASE;
@@ -321,6 +327,8 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	bitclk = 2 * params_rate(params) * bits;
 	div = (priv->mclk / bitclk) & 0x3f;
 
+	if (dai->active > 1)
+		return 0;
 
 	val = __raw_readl(SSPA_AUD_CTRL0);
 	if (priv->id == 0) {

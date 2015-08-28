@@ -233,16 +233,6 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 		return -EINVAL;
 	}
 
-	switch (fmt & SND_SOC_DAIFMT_MASTER_MASK) {
-	case SND_SOC_DAIFMT_CBS_CFS:
-		sp_ctrl ^= SPC_INT_CLOCK;
-		break;
-	case SND_SOC_DAIFMT_CBM_CFM:
-		break;
-	default:
-		return -EINVAL;
-	}
-
 	sp_ctrl |= SPC_CLK_FSP_LOW; // Sync bit
 
 	val = __raw_readl(priv->regs + RX_CTRL_OFF);
@@ -317,23 +307,15 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	sp_ctrl |= (bits - 1) << 20;
 	sp_ctrl |= (2 * bits - 1) << 4;
 
+	/* release reset */
 	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK) {
 		__raw_writel(ctrl, priv->regs + TX_CTRL_OFF);
-		/* If playback, tx is master, and rx is slave */
-		tmp = sp_ctrl | SPC_INT_CLOCK | SPC_PLEASE;
+		tmp = sp_ctrl | SPC_PLEASE;
 		__raw_writel(tmp, priv->regs + TX_SP_CTRL_OFF);
-
-		tmp = __raw_readl(priv->regs + RX_SP_CTRL_OFF) & ~SPC_INT_CLOCK;
-		__raw_writel(tmp | SPC_PLEASE, priv->regs + RX_SP_CTRL_OFF);
 	} else {
 		__raw_writel(ctrl, priv->regs + RX_CTRL_OFF);
-
-		/* If capture, rx is master, and tx is slave */
-		tmp = sp_ctrl | SPC_INT_CLOCK | SPC_PLEASE;
+		tmp = sp_ctrl | SPC_PLEASE;
 		__raw_writel(tmp, priv->regs + RX_SP_CTRL_OFF);
-
-		tmp = __raw_readl(priv->regs + TX_SP_CTRL_OFF) & ~SPC_INT_CLOCK;
-		__raw_writel(tmp | SPC_PLEASE, priv->regs + TX_SP_CTRL_OFF);
 	}
 
 	bitclk = 2 * params_rate(params) * bits;
@@ -355,15 +337,6 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	else
 	  priv->saved_rx_sspa = val;
 
-	/* For recording, we enforce setting the clock before setting record 
-	   bits in codec, therefore the following is done this early. */
-	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
-		void *reg = priv->regs + RX_SP_CTRL_OFF;
-		val = __raw_readl(reg);
-		val |= SPC_ENABLE;
-		__raw_writel(val, reg);
-	}
-
 	return 0;
 }
 
@@ -371,8 +344,6 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 static void mmp2_i2s_start_playback(void *regs)
 {
 	u32 val;
-
-	// make playback the master here
 
 	val = __raw_readl(regs + TX_SP_CTRL_OFF);
 	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET,
@@ -410,15 +381,7 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 			    struct snd_soc_dai *dai)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	void *ctrl;
-	u32 val;
 
-	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
-		ctrl = priv->regs + TX_SP_CTRL_OFF;
-	else
-		ctrl = priv->regs + RX_SP_CTRL_OFF;
-
-	val = __raw_readl(ctrl);
 	if (cmd == SNDRV_PCM_TRIGGER_START) {
 	  if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK)
 		  mmp2_i2s_start_playback(priv->regs);
@@ -440,55 +403,36 @@ static int mmp2_i2s_trigger(struct snd_pcm_substream *substream, int cmd,
 static int mmp2_i2s_startup(struct snd_pcm_substream *stream,
 			    struct snd_soc_dai *dai)
 {
-	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	u32 val;
-	mmp2_reset_clock_control();
-
-	val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
-	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, priv->regs + TX_SP_CTRL_OFF);
-
-	val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
-	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET, priv->regs + RX_SP_CTRL_OFF);
-
 	return 0;
 }
-static int mmp2_i2s_hw_free(struct snd_pcm_substream *stream,
-			    struct snd_soc_dai *dai) {
+static void mmp2_i2s_shutdown(struct snd_pcm_substream *stream,
+			    struct snd_soc_dai *dai)
+{
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	u32 val;
+	int val;
 
-	if (stream->stream == SNDRV_PCM_STREAM_CAPTURE) {
-		/* WORKAROUND- shb:
-		 * if you disable receive, set master back to transmit. This is
-		 * to remedy the case where the playback stream was not closed while
-		 * recording started and ended, then playback was supposed to continue.
-		 */
-		val =__raw_readl(priv->regs + TX_SP_CTRL_OFF);
-		__raw_writel ((val | SPC_PLEASE |  SPC_INT_CLOCK) & (~SPC_RESET),
-			      priv->regs + TX_SP_CTRL_OFF);
-
-		val =__raw_readl(priv->regs + RX_SP_CTRL_OFF);
-		__raw_writel ((val & ~SPC_INT_CLOCK) | SPC_PLEASE,
-			      priv->regs + RX_SP_CTRL_OFF);
+	switch (stream->stream) {
+	case SNDRV_PCM_STREAM_PLAYBACK:
+		val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
+		val |= SPC_RESET;
+		__raw_writel(val & ~SPC_ENABLE, priv->regs + TX_SP_CTRL_OFF);
+		break;
+	case SNDRV_PCM_STREAM_CAPTURE:
+		val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
+		val |= SPC_RESET;
+		__raw_writel(val & ~SPC_ENABLE, priv->regs + RX_SP_CTRL_OFF);
+		break;
 	}
 
-	if ((stream->stream == SNDRV_PCM_STREAM_PLAYBACK)) {
-		__raw_writel(priv->saved_rx_sspa, SSPA_AUD_CTRL0);
-	      priv->saved_tx_sspa = 0;
-	}
-	else if ((stream->stream == SNDRV_PCM_STREAM_CAPTURE)) {
-	      __raw_writel(priv->saved_tx_sspa, SSPA_AUD_CTRL0);
-	      priv->saved_rx_sspa = 0;
-	}
-	return 0;
+	return;
 }
 
 static struct snd_soc_dai_ops mmp2_i2s_dai_ops = {
 	.startup        = mmp2_i2s_startup,
+	.shutdown	= mmp2_i2s_shutdown,
 	.set_sysclk	= mmp2_i2s_set_sysclk,
 	.set_fmt	= mmp2_i2s_set_fmt,
 	.hw_params	= mmp2_i2s_hw_params,
-	.hw_free	= mmp2_i2s_hw_free,
 	.trigger	= mmp2_i2s_trigger,
 };
 

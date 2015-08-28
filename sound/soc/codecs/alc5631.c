@@ -2206,7 +2206,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	else
 		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD1,
 				    RT5631_PWR_CLASS_D, 0);
-	// rt5631->saved_mic_ctrl2 = snd_soc_read(codec, RT5631_MIC_CTRL_2);
 
 	/* DMIC */
 	if (rt5631->dmic_used_flag) {
@@ -2223,10 +2222,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 	}
 
 	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
-	// codec->dapm.bias_level = SND_SOC_BIAS_STANDBY;
-
-	// snd_soc_add_codec_controls(codec, rt5631_vol_snd_controls,
-        //                ARRAY_SIZE(rt5631_vol_snd_controls));
 
 	rt5631_reg_init(codec);
 

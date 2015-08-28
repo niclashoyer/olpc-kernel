@@ -243,6 +243,7 @@ static struct snd_soc_dai_link olpc_xo_1_75_dai = {
 /* olpc_xo_1_75 audio machine driver */
 static struct snd_soc_card snd_soc_olpc_xo_1_75 = {
 	.name		= "OLPC XO-1.75",
+	.driver_name	= "OLPC_XO-1_75",
 	.dai_link	= &olpc_xo_1_75_dai,
 	.num_links	= 1,
 };

@@ -98,6 +98,7 @@ struct rt5631_priv {
 	int volume;		/* user requested volume */
 	int mute;		/* user requested mute */
 	int hp;			/* plugged headphones requested mute */
+	int capturing;
 };
 
 static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
@@ -1952,6 +1953,9 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 	dev_dbg(codec->dev, "enter %s\n", __func__);
 
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
+		rt5631->capturing = true;
+
 	rt5631->rx_rate = params_rate(params);
 	rt5631->bclk_rate = rt5631->rx_rate * timesofbclk;
 	coeff = get_coeff(rt5631->sysclk, rt5631->rx_rate, timesofbclk);
@@ -2068,20 +2072,14 @@ static int rt5631_hifi_codec_set_dai_sysclk(struct snd_soc_dai *codec_dai,
 static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 			enum snd_soc_bias_level level)
 {
-	u32 tmp = snd_soc_read(codec, RT5631_PWR_MANAG_ADD1);
-	bool is_capture = tmp & (RT5631_PWR_ADC_L_CLK | RT5631_PWR_ADC_R_CLK);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+	bool is_capture = rt5631->capturing;
 
 	switch (level) {
 	case SND_SOC_BIAS_ON:
 	case SND_SOC_BIAS_PREPARE:
-		if (is_capture)
-			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-					    RT5631_PWR_MICBIAS1_VOL |
-					    RT5631_PWR_MICBIAS2_VOL,
-					    RT5631_PWR_MICBIAS1_VOL |
-					    RT5631_PWR_MICBIAS2_VOL);
-
 		break;
+
 	case SND_SOC_BIAS_STANDBY:
 		if (codec->dapm.bias_level == SND_SOC_BIAS_OFF) {
 			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
@@ -2095,10 +2093,19 @@ static int rt5631_set_bias_level(struct snd_soc_codec *codec,
 					    RT5631_PWR_FAST_VREF_CTRL);
 			codec->cache_only = false;
 			snd_soc_cache_sync(codec);
+			if (is_capture) {
+				snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
+						    RT5631_PWR_MICBIAS1_VOL |
+						    RT5631_PWR_MICBIAS2_VOL,
+						    RT5631_PWR_MICBIAS1_VOL |
+						    RT5631_PWR_MICBIAS2_VOL);
+				msleep(170); /* depop at start */
+			}
 		}
 		break;
 
 	case SND_SOC_BIAS_OFF:
+		rt5631->capturing = false;
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD1, 0x0000);
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD2, 0x0000);
 		snd_soc_write(codec, RT5631_PWR_MANAG_ADD3, 0x0000);

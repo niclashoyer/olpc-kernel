@@ -2312,14 +2312,14 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 		.id = 1,
 		.playback = {
 			.stream_name = "HIFI Playback",
-			.channels_min = 2,
+			.channels_min = 1,
 			.channels_max = 2,
 			.rates = RT5631_STEREO_RATES,
 			.formats = RT5631_FORMAT,
 		},
 		.capture = {
 			.stream_name = "HIFI Capture",
-			.channels_min = 2,
+			.channels_min = 1,
 			.channels_max = 2,
 			.rates = RT5631_STEREO_RATES,
 			.formats = RT5631_FORMAT,

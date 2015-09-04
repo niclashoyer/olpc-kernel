@@ -2263,15 +2263,6 @@ static int rt5631_resume(struct snd_soc_codec *codec)
 #define rt5631_resume NULL
 #endif
 
-/* FIXME: capture at non-48k rates is unreliable (#12289).
- * Also, as we require symmetric rates (for simultaneous capture/playback
- * streams) but do want to support such simultaneous streams, we must be
- * careful to offer exactly the same rates for both capture and playback.
- * This avoids situations like #12498 where an active playback stream
- * with a rate unsupported for capture prevents the mere creation of a
- * capture stream due to the system being unable to meet symmetry requirements.
- */
-#define RT5631_STEREO_RATES SNDRV_PCM_RATE_48000
 #define RT5631_FORMAT	(SNDRV_PCM_FMTBIT_S16_LE | \
 			SNDRV_PCM_FMTBIT_S20_3LE | \
 			SNDRV_PCM_FMTBIT_S24_LE | \
@@ -2314,14 +2305,20 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 			.stream_name = "HIFI Playback",
 			.channels_min = 1,
 			.channels_max = 2,
-			.rates = RT5631_STEREO_RATES,
+			.rate_min	= 8000,
+			.rate_max	= 48000,
+			.rates		= SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_11025 |
+			SNDRV_PCM_RATE_16000 | SNDRV_PCM_RATE_22050| SNDRV_PCM_RATE_32000 |
+			SNDRV_PCM_RATE_48000,
 			.formats = RT5631_FORMAT,
 		},
 		.capture = {
 			.stream_name = "HIFI Capture",
 			.channels_min = 1,
 			.channels_max = 2,
-			.rates = RT5631_STEREO_RATES,
+			.rate_min	= 44100,
+			.rate_max	= 48000,
+			.rates		= SNDRV_PCM_RATE_44100|SNDRV_PCM_RATE_48000,
 			.formats = RT5631_FORMAT,
 		},
 		.ops = &rt5631_ops,

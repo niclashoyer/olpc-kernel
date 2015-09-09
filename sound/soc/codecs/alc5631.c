@@ -1576,9 +1576,6 @@ static const struct snd_soc_dapm_route rt5631_dapm_routes[] = {
 	{"Left ADC", NULL, "I2S"},
 	{"Right ADC", NULL, "I2S"},
 
-	{"Left ADC", NULL, "DAC REF"},
-	{"Right ADC", NULL, "DAC REF"},
-
 #ifdef HAVE_DMIC
 	{"DMIC", NULL, "DMIC Supply", check_dmic_used},
 

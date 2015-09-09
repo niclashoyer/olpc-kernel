@@ -99,6 +99,7 @@ struct rt5631_priv {
 	int mute;		/* user requested mute */
 	int hp;			/* plugged headphones requested mute */
 	int capturing;
+	int playing;
 };
 
 static const u16 rt5631_reg[RT5631_VENDOR_ID2 + 1] = {
@@ -1950,9 +1951,6 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 
 	dev_dbg(codec->dev, "enter %s\n", __func__);
 
-	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
-		rt5631->capturing = true;
-
 	rt5631->rx_rate = params_rate(params);
 	rt5631->bclk_rate = rt5631->rx_rate * timesofbclk;
 	coeff = get_coeff(rt5631->sysclk, rt5631->rx_rate, timesofbclk);
@@ -2057,57 +2055,6 @@ static int rt5631_hifi_codec_set_dai_sysclk(struct snd_soc_dai *codec_dai,
 	return -EINVAL;
 }
 
-static int rt5631_set_bias_level(struct snd_soc_codec *codec,
-			enum snd_soc_bias_level level)
-{
-	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
-	bool is_capture = rt5631->capturing;
-
-	switch (level) {
-	case SND_SOC_BIAS_ON:
-	case SND_SOC_BIAS_PREPARE:
-		break;
-
-	case SND_SOC_BIAS_STANDBY:
-		if (codec->dapm.bias_level == SND_SOC_BIAS_OFF) {
-			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
-					    RT5631_PWR_VREF |
-					    RT5631_PWR_MAIN_BIAS,
-					    RT5631_PWR_VREF |
-					    RT5631_PWR_MAIN_BIAS);
-			msleep(80);
-			snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
-					    RT5631_PWR_FAST_VREF_CTRL,
-					    RT5631_PWR_FAST_VREF_CTRL);
-			codec->cache_only = false;
-			snd_soc_cache_sync(codec);
-			if (is_capture) {
-				snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-						    RT5631_PWR_MICBIAS1_VOL |
-						    RT5631_PWR_MICBIAS2_VOL,
-						    RT5631_PWR_MICBIAS1_VOL |
-						    RT5631_PWR_MICBIAS2_VOL);
-				msleep(170); /* depop at start */
-			}
-		}
-		break;
-
-	case SND_SOC_BIAS_OFF:
-		rt5631->capturing = false;
-		snd_soc_write(codec, RT5631_PWR_MANAG_ADD1, 0x0000);
-		snd_soc_write(codec, RT5631_PWR_MANAG_ADD2, 0x0000);
-		snd_soc_write(codec, RT5631_PWR_MANAG_ADD3, 0x0000);
-		snd_soc_write(codec, RT5631_PWR_MANAG_ADD4, 0x0000);
-		break;
-
-	default:
-		break;
-	}
-	codec->dapm.bias_level = level;
-
-	return 0;
-}
-
 struct rt5631_init_reg {
 	u8 reg;
 	u16 val;
@@ -2209,8 +2156,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 			RT5631_DMIC_R_CH_LATCH_RISING);
 	}
 
-	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
-
 	rt5631_reg_init(codec);
 
 	/* Class-D Over-Current Threshold */
@@ -2233,8 +2178,159 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 
 static int rt5631_remove(struct snd_soc_codec *codec)
 {
-	rt5631_set_bias_level(codec, SND_SOC_BIAS_OFF);
 	return 0;
+}
+
+static void rt5631_vref_on(struct snd_soc_codec *codec)
+{
+	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
+			    RT5631_PWR_VREF |
+			    RT5631_PWR_MAIN_BIAS,
+			    RT5631_PWR_VREF |
+			    RT5631_PWR_MAIN_BIAS);
+	msleep(80);
+	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
+			    RT5631_PWR_FAST_VREF_CTRL,
+			    RT5631_PWR_FAST_VREF_CTRL);
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_MAIN_I2S_EN,
+			    RT5631_PWR_MAIN_I2S_EN);
+}
+
+static void rt5631_vref_off(struct snd_soc_codec *codec)
+{
+	pr_err("%s\n", __func__);
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_MAIN_I2S_EN,
+			    0);
+	snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD3,
+			    RT5631_PWR_VREF |
+			    RT5631_PWR_FAST_VREF_CTRL |
+			    RT5631_PWR_MAIN_BIAS,
+			    0);
+}
+
+static void rt5631_capture_on(struct snd_soc_codec *codec)
+{
+	pr_err("%s\n", __func__);
+	/* mic bias, boost gain amp, mixer */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD2,
+			    RT5631_PWR_RECMIXER_L |
+			    RT5631_PWR_MICBIAS1_VOL |
+			    RT5631_PWR_MICBIAS2_VOL |
+			    RT5631_PWR_MIC1_BOOT_GAIN |
+			    RT5631_PWR_MIC2_BOOT_GAIN,
+			    RT5631_PWR_RECMIXER_L |
+			    RT5631_PWR_MICBIAS1_VOL |
+			    RT5631_PWR_MICBIAS2_VOL |
+			    RT5631_PWR_MIC1_BOOT_GAIN |
+			    RT5631_PWR_MIC2_BOOT_GAIN);
+	/* adc */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_ADC_L_CLK |
+			    RT5631_PWR_ADC_R_CLK,
+			    RT5631_PWR_ADC_L_CLK |
+			    RT5631_PWR_ADC_R_CLK);
+	/* experimentally determined stable signal */
+	msleep(340);
+}
+
+static void rt5631_capture_off(struct snd_soc_codec *codec)
+{
+	pr_err("%s\n", __func__);
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_ADC_L_CLK |
+			    RT5631_PWR_ADC_R_CLK,
+			    0);
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD2,
+			    RT5631_PWR_RECMIXER_L |
+			    RT5631_PWR_MICBIAS1_VOL |
+			    RT5631_PWR_MICBIAS2_VOL |
+			    RT5631_PWR_MIC1_BOOT_GAIN |
+			    RT5631_PWR_MIC2_BOOT_GAIN,
+			    0);
+}
+
+static void rt5631_playback_on(struct snd_soc_codec *codec)
+{
+	pr_err("%s\n", __func__);
+	/* amp dac dac-mixer */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_CLASS_D |
+			    RT5631_PWR_DAC_REF |
+			    RT5631_PWR_DAC_L_TO_MIXER |
+			    RT5631_PWR_DAC_R_TO_MIXER,
+			    RT5631_PWR_MAIN_I2S_EN |
+			    RT5631_PWR_CLASS_D |
+			    RT5631_PWR_DAC_REF |
+			    RT5631_PWR_DAC_L_TO_MIXER |
+			    RT5631_PWR_DAC_R_TO_MIXER);
+	msleep(1);
+	/* dac-clock */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_DAC_R_CLK |
+			    RT5631_PWR_DAC_L_CLK,
+			    RT5631_PWR_DAC_R_CLK |
+			    RT5631_PWR_DAC_L_CLK);
+	/* out-mixer spk-mixer */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD2,
+			    RT5631_PWR_OUTMIXER_L |
+			    RT5631_PWR_OUTMIXER_R |
+			    RT5631_PWR_SPKMIXER_L |
+			    RT5631_PWR_SPKMIXER_R,
+			    RT5631_PWR_OUTMIXER_L |
+			    RT5631_PWR_OUTMIXER_R |
+			    RT5631_PWR_SPKMIXER_L |
+			    RT5631_PWR_SPKMIXER_R);
+	/* speaker volume */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD4,
+			    RT5631_PWR_SPK_L_VOL |
+			    RT5631_PWR_SPK_R_VOL,
+			    RT5631_PWR_SPK_L_VOL |
+			    RT5631_PWR_SPK_R_VOL);
+}
+
+static void rt5631_playback_off(struct snd_soc_codec *codec)
+{
+	pr_err("%s\n", __func__);
+	/* speaker volume */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD4,
+			    RT5631_PWR_SPK_L_VOL |
+			    RT5631_PWR_SPK_R_VOL,
+			    0);
+	/* out-mixer spk-mixer */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD2,
+			    RT5631_PWR_OUTMIXER_L |
+			    RT5631_PWR_OUTMIXER_R |
+			    RT5631_PWR_SPKMIXER_L |
+			    RT5631_PWR_SPKMIXER_R,
+			    0);
+	/* dac-clock */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_DAC_R_CLK |
+			    RT5631_PWR_DAC_L_CLK,
+			    0);
+	/* amp dac dac-mixer */
+	snd_soc_update_bits(codec,
+			    RT5631_PWR_MANAG_ADD1,
+			    RT5631_PWR_CLASS_D |
+			    RT5631_PWR_DAC_REF |
+			    RT5631_PWR_DAC_L_TO_MIXER |
+			    RT5631_PWR_DAC_R_TO_MIXER,
+			    0);
 }
 
 #ifdef CONFIG_PM
@@ -2242,16 +2338,23 @@ static int rt5631_suspend(struct snd_soc_codec *codec, pm_message_t state)
 {
 	alc5631_spkr_mute(codec, 1);
 
-	rt5631_set_bias_level(codec, SND_SOC_BIAS_OFF);
-
 	return 0;
 }
 
 static int rt5631_resume(struct snd_soc_codec *codec)
 {
-	rt5631_set_bias_level(codec, SND_SOC_BIAS_STANDBY);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
 	alc5631_spkr_mute(codec, 0);
+
+	if (rt5631->capturing || rt5631->playing)
+		rt5631_vref_on(codec);
+
+	if (rt5631->capturing)
+		rt5631_capture_on(codec);
+
+	if (rt5631->playing)
+		rt5631_playback_on(codec);
 
 	return 0;
 }
@@ -2268,11 +2371,25 @@ static int rt5631_resume(struct snd_soc_codec *codec)
 static int rt5631_startup(struct snd_pcm_substream *substream,
 			  struct snd_soc_dai *dai) {
 	struct snd_soc_codec *codec = dai->codec;
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
-	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
-		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
-				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL);
+	pr_err("%s\n", __func__);
+	if (!rt5631->capturing && !rt5631->playing) {
+		rt5631_vref_on(codec);
+	}
+
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
+	    !rt5631->capturing) {
+		rt5631_capture_on(codec);
+		rt5631->capturing = true;
+	}
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK &&
+	    !rt5631->playing) {
+		rt5631_playback_on(codec);
+		rt5631->playing = true;
+	}
+
 	return 0;
 }
 
@@ -2280,11 +2397,24 @@ static void rt5631_shutdown(struct snd_pcm_substream *substream,
 			    struct snd_soc_dai *dai)
 {
 	struct snd_soc_codec *codec = dai->codec;
-	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE)
-		snd_soc_update_bits(codec, RT5631_PWR_MANAG_ADD2,
-				    RT5631_PWR_MICBIAS1_VOL | RT5631_PWR_MICBIAS2_VOL,
-				    0);
+	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
+
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE &&
+	    rt5631->capturing) {
+		rt5631_capture_off(codec);
+		rt5631->capturing = false;
+	}
+
+	if (substream->stream == SNDRV_PCM_STREAM_PLAYBACK &&
+	    rt5631->playing) {
+		rt5631_playback_off(codec);
+		rt5631->playing = false;
+	}
+
+	if (!rt5631->capturing && !rt5631->playing)
+		rt5631_vref_off(codec);
 }
+
 
 struct snd_soc_dai_ops rt5631_ops = {
 	.hw_params 	= rt5631_hifi_pcm_params,
@@ -2328,7 +2458,6 @@ static struct snd_soc_codec_driver soc_codec_dev_rt5631 = {
 	.remove = rt5631_remove,
 	.suspend = rt5631_suspend,
 	.resume = rt5631_resume,
-	.set_bias_level = rt5631_set_bias_level,
 	.reg_cache_size = RT5631_VENDOR_ID2 + 1,
 	.reg_word_size = sizeof(u16),
 	.reg_cache_default = rt5631_reg,

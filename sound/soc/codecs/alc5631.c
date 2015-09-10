@@ -1939,6 +1939,35 @@ static int get_coeff(int mclk, int rate, int timesofbclk)
 	return -EINVAL;
 }
 
+static void rt5631_set_adc_mono(struct snd_soc_codec *codec )
+{
+	/* mic1 to adc l and adc r, sdp single phase frame */
+	snd_soc_update_bits(codec,
+			    RT5631_INT_ST_IRQ_CTRL_2,
+			    RT5631_ADC_DATA_SEL_MASK,
+			    RT5631_ADC_DATA_SEL_MIC1);
+}
+
+static void rt5631_set_adc_stereo(struct snd_soc_codec *codec )
+{
+	/* mic1 to adc l, mic2 to adc r, sdp dual phase frame */
+	snd_soc_update_bits(codec,
+			    RT5631_INT_ST_IRQ_CTRL_2,
+			    RT5631_ADC_DATA_SEL_MASK,
+			    RT5631_ADC_DATA_SEL_Disable);
+}
+
+static void rt5631_copy_mic1_mic2_boost_ctrl(struct snd_soc_codec *codec )
+{
+	int val;
+
+	val = snd_soc_read(codec, RT5631_MIC_CTRL_2);
+	val &= RT5631_MIC1_BOOST_CTRL_MASK;
+	val = val >> (RT5631_MIC1_BOOST_SHIFT - RT5631_MIC2_BOOST_SHIFT);
+	snd_soc_update_bits(codec, RT5631_MIC_CTRL_2,
+			    RT5631_MIC2_BOOST_CTRL_MASK, val);
+}
+
 static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 		struct snd_pcm_hw_params *params, struct snd_soc_dai *dai)
 {
@@ -1950,6 +1979,17 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 	unsigned int iface = 0;
 
 	dev_dbg(codec->dev, "enter %s\n", __func__);
+
+	/* adc mono or stereo mode */
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+		if (params_channels(params) == 1) {
+			rt5631_set_adc_mono(codec);
+		} else {
+			rt5631_set_adc_stereo(codec);
+			rt5631_copy_mic1_mic2_boost_ctrl(codec);
+			/* FIXME: copy micbias enable bits */
+		}
+	}
 
 	rt5631->rx_rate = params_rate(params);
 	rt5631->bclk_rate = rt5631->rx_rate * timesofbclk;
@@ -2169,10 +2209,6 @@ static int rt5631_probe(struct snd_soc_codec *codec)
 
 	snd_soc_write(codec, RT5631_STEREO_DAC_VOL_2, 0x0101);
 
-	/* Enable pseudo-stereo to duplicate mono sounds in both channels */
-	snd_soc_update_bits(codec, RT5631_PSEUDO_SPATL_CTRL,
-			    RT5631_PSEUDO_STEREO_EN,
-			    RT5631_PSEUDO_STEREO_EN);
 	return 0;
 }
 
@@ -2430,7 +2466,7 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 		.id = 1,
 		.playback = {
 			.stream_name = "HIFI Playback",
-			.channels_min = 1,
+			.channels_min = 2,
 			.channels_max = 2,
 			.rate_min	= 8000,
 			.rate_max	= 48000,

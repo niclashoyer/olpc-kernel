@@ -57,26 +57,40 @@ static int olpc_xo_1_75_hw_params(struct snd_pcm_substream *substream,
 
 	switch (params_rate(params)) {
 	case 8000:
+		clk = 2048000;
+		rfs = 256;
+		break;
+	case 11025:
+		clk = 2822400;
+		rfs = 256;
+		break;
 	case 16000:
-	case 32000:
-	case 48000:
-	case 96000:
-		clk = 12288000;
+		clk = 4096000;
 		rfs = 256;
 		break;
 	case 22050:
+		clk = 5644800;
+		rfs = 256;
+		break;
+	case 32000:
+		clk = 8192000;
+		rfs = 256;
+		break;
 	case 44100:
-	case 88200:
 		clk = 11289600;
 		rfs = 256;
 		break;
-	case 64000:
+	case 48000:
 		clk = 12288000;
-		rfs = 384;
+		rfs = 256;
 		break;
-	case 11025:
-		clk = 11289600;
-		rfs = 512;
+	case 88200:
+		clk = 22579200;
+		rfs = 256;
+		break;
+	case 96000:
+		clk = 24576000;
+		rfs = 256;
 		break;
 	}
 

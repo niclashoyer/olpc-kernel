@@ -2399,11 +2399,6 @@ static int rt5631_resume(struct snd_soc_codec *codec)
 #define rt5631_resume NULL
 #endif
 
-#define RT5631_FORMAT	(SNDRV_PCM_FMTBIT_S16_LE | \
-			SNDRV_PCM_FMTBIT_S20_3LE | \
-			SNDRV_PCM_FMTBIT_S24_LE | \
-			SNDRV_PCM_FMTBIT_S8)
-
 static int rt5631_startup(struct snd_pcm_substream *substream,
 			  struct snd_soc_dai *dai) {
 	struct snd_soc_codec *codec = dai->codec;
@@ -2460,6 +2455,21 @@ struct snd_soc_dai_ops rt5631_ops = {
 	.shutdown 	= rt5631_shutdown,
 };
 
+#define RT5631_RATE	(SNDRV_PCM_RATE_8000 | \
+			 SNDRV_PCM_RATE_11025 | \
+			 SNDRV_PCM_RATE_16000 | \
+			 SNDRV_PCM_RATE_22050 | \
+			 SNDRV_PCM_RATE_32000 | \
+			 SNDRV_PCM_RATE_44100 | \
+			 SNDRV_PCM_RATE_48000 | \
+			 SNDRV_PCM_RATE_88200 | \
+			 SNDRV_PCM_RATE_96000)
+
+#define RT5631_FORMAT	(SNDRV_PCM_FMTBIT_S16_LE | \
+			SNDRV_PCM_FMTBIT_S20_3LE | \
+			SNDRV_PCM_FMTBIT_S24_LE | \
+			SNDRV_PCM_FMTBIT_S8)
+
 struct snd_soc_dai_driver rt5631_dai[] = {
 	{
 		.name = "alc5631-hifi",
@@ -2468,20 +2478,14 @@ struct snd_soc_dai_driver rt5631_dai[] = {
 			.stream_name = "HIFI Playback",
 			.channels_min = 2,
 			.channels_max = 2,
-			.rate_min	= 8000,
-			.rate_max	= 48000,
-			.rates		= SNDRV_PCM_RATE_8000 | SNDRV_PCM_RATE_11025 |
-			SNDRV_PCM_RATE_16000 | SNDRV_PCM_RATE_22050| SNDRV_PCM_RATE_32000 |
-			SNDRV_PCM_RATE_48000,
+			.rates = RT5631_RATE,
 			.formats = RT5631_FORMAT,
 		},
 		.capture = {
 			.stream_name = "HIFI Capture",
 			.channels_min = 1,
 			.channels_max = 2,
-			.rate_min	= 44100,
-			.rate_max	= 48000,
-			.rates		= SNDRV_PCM_RATE_44100|SNDRV_PCM_RATE_48000,
+			.rates = RT5631_RATE,
 			.formats = RT5631_FORMAT,
 		},
 		.ops = &rt5631_ops,

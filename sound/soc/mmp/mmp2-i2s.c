@@ -125,7 +125,7 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 			       int clk_id, unsigned int freq, int dir)
 {
 	struct mmp2_i2s_priv *priv = dev_get_drvdata(dai->dev);
-	u32 val, val2;
+	u32 val, val2, mul, div;
 
 	if (clk_id != MMP2_I2S_SYSCLK || dir != SND_SOC_CLOCK_OUT)
 		return -EINVAL;
@@ -133,26 +133,55 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	if (dai->active > 1)
 		return 0;
 
+	switch (freq) {
+	case 2048000:
+		mul = 511;
+		div = 24868;
+		break;
+	case 2822400:
+		mul = 793;
+		div = 28003;
+		break;
+	case 4096000:
+		mul = 1025;
+		div = 24941;
+		break;
+	case 5644800:
+		mul = 1586;
+		div = 28003;
+		break;
+	case 8192000:
+		mul = 2561;
+		div = 31158;
+		break;
+	case 11289600:
+		mul = 1845;
+		div = 16288;
+		break;
+	case 12288000:
+		mul = 2561;
+		div = 20772;
+		break;
+	case 22579200:
+		mul = 1845;
+		div = 8144;
+		break;
+	case 24576000:
+		mul = 2561;
+		div = 10386;
+		break;
+	default:
+		return -EINVAL;
+	}
+	/* input frequency 99666667 Hz * mul / div = output frequency */
+
 	/*
 	 * jc: This code sets bit 28, which is documented as reserved.
 	 * Changing the code to 0xc0000000 doesn't appear to change
 	 * anything, though.
 	 */
-	if (freq == 11289600) {
-		/*
-		 * 99666667 Hz * 64 / 565 = 11289676 Hz.
-		 */
-		val = 0xd0000000 | (64 << 15) | 565;
-	} else if (freq == 12288000) {
-		/*
-		 * 99666667 Hz * 9 / 73 = 12287671 Hz.
-		 */
-		val = 0xd0000000 | (9 << 15) | 73;
-	} else {
-		return -EINVAL;
-	}
+	val = 0xd0000000 | (mul << 15) | div;
 
-	
 	val2 = __raw_readl(PMUM_ACGR);
 	if (priv->id == 0) {
 		__raw_writel(val, PMUM_ISCCR1);

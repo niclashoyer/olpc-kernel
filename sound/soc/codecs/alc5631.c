@@ -1987,7 +1987,6 @@ static int rt5631_hifi_pcm_params(struct snd_pcm_substream *substream,
 		} else {
 			rt5631_set_adc_stereo(codec);
 			rt5631_copy_mic1_mic2_boost_ctrl(codec);
-			/* FIXME: copy micbias enable bits */
 		}
 	}
 
@@ -2236,7 +2235,6 @@ static void rt5631_vref_on(struct snd_soc_codec *codec)
 
 static void rt5631_vref_off(struct snd_soc_codec *codec)
 {
-	pr_err("%s\n", __func__);
 	snd_soc_update_bits(codec,
 			    RT5631_PWR_MANAG_ADD1,
 			    RT5631_PWR_MAIN_I2S_EN,
@@ -2250,7 +2248,6 @@ static void rt5631_vref_off(struct snd_soc_codec *codec)
 
 static void rt5631_capture_on(struct snd_soc_codec *codec)
 {
-	pr_err("%s\n", __func__);
 	/* mic bias, boost gain amp, mixer */
 	snd_soc_update_bits(codec,
 			    RT5631_PWR_MANAG_ADD2,
@@ -2277,7 +2274,6 @@ static void rt5631_capture_on(struct snd_soc_codec *codec)
 
 static void rt5631_capture_off(struct snd_soc_codec *codec)
 {
-	pr_err("%s\n", __func__);
 	snd_soc_update_bits(codec,
 			    RT5631_PWR_MANAG_ADD1,
 			    RT5631_PWR_ADC_L_CLK |
@@ -2295,7 +2291,6 @@ static void rt5631_capture_off(struct snd_soc_codec *codec)
 
 static void rt5631_playback_on(struct snd_soc_codec *codec)
 {
-	pr_err("%s\n", __func__);
 	/* amp dac dac-mixer */
 	snd_soc_update_bits(codec,
 			    RT5631_PWR_MANAG_ADD1,
@@ -2338,7 +2333,6 @@ static void rt5631_playback_on(struct snd_soc_codec *codec)
 
 static void rt5631_playback_off(struct snd_soc_codec *codec)
 {
-	pr_err("%s\n", __func__);
 	/* speaker volume */
 	snd_soc_update_bits(codec,
 			    RT5631_PWR_MANAG_ADD4,
@@ -2404,7 +2398,6 @@ static int rt5631_startup(struct snd_pcm_substream *substream,
 	struct snd_soc_codec *codec = dai->codec;
 	struct rt5631_priv *rt5631 = snd_soc_codec_get_drvdata(codec);
 
-	pr_err("%s\n", __func__);
 	if (!rt5631->capturing && !rt5631->playing) {
 		rt5631_vref_on(codec);
 	}

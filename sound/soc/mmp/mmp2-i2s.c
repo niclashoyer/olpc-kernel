@@ -130,9 +130,6 @@ static int mmp2_i2s_set_sysclk(struct snd_soc_dai *dai,
 	if (clk_id != MMP2_I2S_SYSCLK || dir != SND_SOC_CLOCK_OUT)
 		return -EINVAL;
 
-	if (dai->active > 1)
-		return 0;
-
 	switch (freq) {
 	case 2048000:
 		mul = 511;
@@ -219,9 +216,6 @@ static int mmp2_i2s_set_fmt(struct snd_soc_dai *dai, unsigned int fmt)
 	u32 ctrl;
 	u32 sp_ctrl;
 	u32 val;
-
-	if (dai->active > 1)
-		return 0;
 
 	ctrl = 0x00000000;
 	sp_ctrl = SPC_PLEASE;
@@ -356,9 +350,6 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	bitclk = 2 * params_rate(params) * bits;
 	div = (priv->mclk / bitclk) & 0x3f;
 
-	if (dai->active > 1)
-		return 0;
-
 	val = __raw_readl(SSPA_AUD_CTRL0);
 	if (priv->id == 0) {
 		val &= ~0x00007f00;
@@ -373,6 +364,15 @@ static int mmp2_i2s_hw_params(struct snd_pcm_substream *substream,
 	  priv->saved_tx_sspa = val;
 	else
 	  priv->saved_rx_sspa = val;
+
+	/* For recording, we enforce setting the clock before setting record 
+	   bits in codec, therefore the following is done this early. */
+	if (substream->stream == SNDRV_PCM_STREAM_CAPTURE) {
+		void *reg = priv->regs + RX_SP_CTRL_OFF;
+		val = __raw_readl(reg);
+		val |= SPC_ENABLE;
+		__raw_writel(val, reg);
+	}
 
 	return 0;
 }
@@ -451,12 +451,10 @@ static void mmp2_i2s_shutdown(struct snd_pcm_substream *stream,
 	switch (stream->stream) {
 	case SNDRV_PCM_STREAM_PLAYBACK:
 		val = __raw_readl(priv->regs + TX_SP_CTRL_OFF);
-		val |= SPC_RESET;
 		__raw_writel(val & ~SPC_ENABLE, priv->regs + TX_SP_CTRL_OFF);
 		break;
 	case SNDRV_PCM_STREAM_CAPTURE:
 		val = __raw_readl(priv->regs + RX_SP_CTRL_OFF);
-		val |= SPC_RESET;
 		__raw_writel(val & ~SPC_ENABLE, priv->regs + RX_SP_CTRL_OFF);
 		break;
 	}

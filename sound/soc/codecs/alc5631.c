@@ -2272,7 +2272,7 @@ static void rt5631_capture_on(struct snd_soc_codec *codec)
 			    RT5631_PWR_ADC_L_CLK |
 			    RT5631_PWR_ADC_R_CLK);
 	/* experimentally determined stable signal */
-	msleep(340);
+	msleep(370);
 }
 
 static void rt5631_capture_off(struct snd_soc_codec *codec)

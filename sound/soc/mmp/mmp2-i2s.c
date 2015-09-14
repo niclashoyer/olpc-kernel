@@ -383,8 +383,7 @@ static void mmp2_i2s_start_playback(void *regs)
 	u32 val;
 
 	val = __raw_readl(regs + TX_SP_CTRL_OFF);
-	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET,
-		     regs + TX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH, regs + TX_SP_CTRL_OFF);
 	__raw_writel(val | SPC_ENABLE, regs + TX_SP_CTRL_OFF);
 }
 
@@ -401,8 +400,7 @@ static void mmp2_i2s_start_capture(void *regs)
 	u32 val;
 
 	val = __raw_readl(regs + RX_SP_CTRL_OFF);
-	__raw_writel(val | SPC_FIFO_FLUSH | SPC_RESET,
-		     regs + RX_SP_CTRL_OFF);
+	__raw_writel(val | SPC_FIFO_FLUSH, regs + RX_SP_CTRL_OFF);
 	__raw_writel(val | SPC_ENABLE, regs + RX_SP_CTRL_OFF);
 }
 

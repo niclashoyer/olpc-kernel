@@ -229,7 +229,6 @@ static int mmpcam_probe(struct platform_device *pdev)
 	if (!gpio_is_valid(cam->power_gpio) || !gpio_is_valid(cam->reset_gpio)) {
 		dev_err(&pdev->dev, "invalid GPIOs: %d, %d\n", cam->power_gpio, cam->reset_gpio);
 	}
-	pr_info("got GPIOs power=%d reset=%d\n", cam->power_gpio, cam->reset_gpio);
 
 	/* Get our I/O memory. */
 	mcam->regs = of_iomap(np, 0);

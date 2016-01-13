@@ -268,13 +268,19 @@ static int mmpcam_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Can't get sensor power gpio\n");
 		goto out_unmap2;
 	}
-	gpio_direction_output(cam->power_gpio, 0);
+	gpio_direction_output(cam->power_gpio, 0); /* active high, unpowered */
 	ret = gpio_request(cam->reset_gpio, "cam-reset");
 	if (ret) {
 		dev_err(&pdev->dev, "Can't get sensor reset gpio\n");
 		goto out_gpio;
 	}
-	gpio_direction_output(cam->reset_gpio, 0);
+
+	ret = gpio_get_value(cam->reset_gpio);
+	gpio_direction_output(cam->reset_gpio, 0); /* active low, assert */
+	if (ret) {
+		pr_err("%s cam-rst-gpio# was HIGH\n", __func__);
+		mdelay(1250);
+	}
 
 	/* Power the device up and hand it off to the core. */
 	mmpcam_power_up(mcam);

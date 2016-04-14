@@ -259,10 +259,9 @@ static bool dcon_blank_fb(struct dcon_priv *dcon, bool blank)
 		return false;
 	}
 
-	dcon->ignore_fb_events = true;
+	dcon->ignore_fb_events = blank;
 	err = fb_blank(dcon->fbinfo,
 			blank ? FB_BLANK_POWERDOWN : FB_BLANK_UNBLANK);
-	dcon->ignore_fb_events = false;
 	unlock_fb_info(dcon->fbinfo);
 	console_unlock();
 
@@ -517,8 +516,11 @@ static int dcon_bl_update(struct backlight_device *dev)
 {
 	struct dcon_priv *dcon = bl_get_data(dev);
 	u8 level = dev->props.brightness & 0x0F;
+	bool fb_blank = (dev->props.power != FB_BLANK_UNBLANK ||
+			 dev->props.fb_blank != FB_BLANK_UNBLANK ||
+			 dev->props.state & BL_CORE_FBBLANK);
 
-	if (dev->props.power != FB_BLANK_UNBLANK)
+	if (!dcon->ignore_fb_events && fb_blank)
 		level = 0;
 
 	if (level != dcon->bl_val)
@@ -526,7 +528,7 @@ static int dcon_bl_update(struct backlight_device *dev)
 
 	/* power down the DCON when the screen is blanked */
 	if (!dcon->ignore_fb_events)
-		dcon_sleep(dcon, !!(dev->props.state & BL_CORE_FBBLANK));
+		dcon_sleep(dcon, fb_blank);
 
 	return 0;
 }
@@ -534,6 +536,9 @@ static int dcon_bl_update(struct backlight_device *dev)
 static int dcon_bl_get(struct backlight_device *dev)
 {
 	struct dcon_priv *dcon = bl_get_data(dev);
+
+	if (dcon->ignore_fb_events)
+		return 0;
 
 	return dcon->bl_val;
 }
@@ -598,6 +603,7 @@ static int dcon_probe(struct i2c_client *client, const struct i2c_device_id *id)
 	INIT_WORK(&dcon->switch_source, dcon_source_switch);
 	dcon->reboot_nb.notifier_call = dcon_reboot_notify;
 	dcon->reboot_nb.priority = -1;
+	dcon->ignore_fb_events = false;
 
 	i2c_set_clientdata(client, dcon);
 

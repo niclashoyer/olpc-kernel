@@ -1,0 +1,15 @@
+commit 7e3fa7ac7f80ea5ba3b89fe24a597c83abe5b067
+Author: James Cameron <quozl@laptop.org>
+Date:   Tue Mar 10 14:20:02 2015 +1100
+
+    siv121d: add new camera sensor
+    
+    - copy driver from siv121c, with simplified register setup following
+      Open Firmware dev/olpc/seti.fth siv121d-config
+    
+    - add chip ident, detect in mcam_cam_*,
+    
+    - enable in XO-4 defconfig.
+    
+    Tested-by: James Cameron <quozl@laptop.org>
+    Signed-off-by: James Cameron <quozl@laptop.org>
